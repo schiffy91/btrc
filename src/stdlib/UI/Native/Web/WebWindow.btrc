@@ -11,6 +11,7 @@ import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.ViewportMetrics;
 import Library.UI.Native.RetiringScopeQueue;
+import Library.UI.Native.WindowModes;
 import Library.UI.Native.Web.WebView;
 
 /// Pending close decision transaction for a `WebWindow`.
@@ -107,6 +108,7 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 	private WebCallbackRegistration? _screenRegistration = null;
 	private IWindowKeyHandler? _keyHandler = null;
 	private WebCallbackRegistration? _keyRegistration = null;
+	private WindowModeEvents _modes = WindowModeEvents();
 
 	/// Creates a browser viewport root container and sets `document.title`.
 	public WebWindow(string title, double width, double height, IScopeRetirer? scopeRetirer = null) {
@@ -194,6 +196,62 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 		}
 		return false;
 	}
+
+	/// Takes one mode change the browser reported, with the numbers of `WindowMode` and `WindowModeChangeReason`, and delivers it to the mode handlers.
+	public void handleModeChanged(int mode, bool active, int reason) {
+		if (!self._open) { return; }
+		if (mode < 0 || mode > (int)WINDOW_MODE_KEYBOARD_GRAB || reason < 0 || reason > (int)WINDOW_MODE_CHANGE_REFUSED) { return; }
+		var changed = (WindowMode)mode;
+		if (changed == WINDOW_MODE_POINTER_LOCK && !active) { self._modes.dropMotion(); }
+		if (changed == WINDOW_MODE_FULL_SCREEN && reason != (int)WINDOW_MODE_CHANGE_REFUSED) { self.followFullScreen(); }
+		self._modes.note(changed, active, (WindowModeChangeReason)reason);
+		self._modes.deliver();
+	}
+
+	/// Takes the distance the pointer moved while this window holds it, in CSS pixels, and delivers it to the pointer-motion handlers.
+	public void handlePointerMotion(double deltaX, double deltaY, unsigned long long timestampNs) {
+		if (!self._open) { return; }
+		self._modes.noteMotion(deltaX, deltaY, timestampNs);
+		self._modes.deliver();
+	}
+
+	/* The browser draws a full-screen element over the whole screen whatever its style says, and entering or leaving
+	   full screen resizes the viewport. The content takes the viewport's size at once, so a mode handler already sees
+	   the new size; the viewport resize event that follows sets the same size again. */
+	private void followFullScreen() { self.handleResize(btrcWebDomViewportWidth(), btrcWebDomViewportHeight()); }
+
+	private void requestMode(WindowMode mode, bool on, string name) {
+		self.requireOpen();
+		if (on && !btrcWebDomWindowSupportsMode(self._elementId, (int)mode)) { throw f"Window: this browser has no {name}"; }
+		btrcWebDomWindowRequestMode(self._elementId, (int)mode, on);
+	}
+
+	/// Reports whether the browser has the mode's API and lets this document use it: the Fullscreen API, the Pointer Lock API, or for a keyboard grab the Keyboard Lock API together with the Fullscreen API.
+	public bool supportsMode(WindowMode mode) { self.requireOpen(); return btrcWebDomWindowSupportsMode(self._elementId, (int)mode); }
+
+	/// Asks the browser to show this window's root element in full screen, or to leave full screen. The browser grants it only from a click or key press; a request it declines is reported as off and refused.
+	public void setFullScreen(bool fullScreen) { self.requestMode(WINDOW_MODE_FULL_SCREEN, fullScreen, "full screen"); }
+
+	/// Reports whether the browser shows this window in full screen, as the last mode change said.
+	public bool isFullScreen() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_FULL_SCREEN); }
+
+	/// Asks the browser to lock the pointer to this window's root element, without pointer acceleration where the browser can, or to let it go. The person's Escape ends the lock, and so does the document losing focus.
+	public void setPointerLock(bool locked) { self.requestMode(WINDOW_MODE_POINTER_LOCK, locked, "pointer lock"); }
+
+	/// Reports whether the pointer is locked to this window, as the last mode change said.
+	public bool isPointerLocked() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_POINTER_LOCK); }
+
+	/// Asks the browser to send the system's own key combinations to the page, or to stop. The browser holds the keys only for a document in full screen, so the grab is refused unless this window is in full screen, and it ends when the window leaves full screen or the document loses focus.
+	public void setKeyboardGrab(bool grabbed) { self.requestMode(WINDOW_MODE_KEYBOARD_GRAB, grabbed, "keyboard grab"); }
+
+	/// Reports whether the browser holds the keys for this window, as the last mode change said.
+	public bool isKeyboardGrabbed() { self.requireOpen(); return btrcWebDomWindowModeActive(self._elementId, (int)WINDOW_MODE_KEYBOARD_GRAB); }
+
+	/// Registers a scoped receiver for every change of a window mode, asked for or not.
+	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onModeChanged(handler, owner, self.scope()); }
+
+	/// Registers a scoped receiver for pointer movement while the pointer is locked to this window.
+	public ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onPointerMotion(handler, owner, self.scope()); }
 
 	/// Triggers a native window close request from browser lifecycle events.
 	public void handleCloseRequested() {

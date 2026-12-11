@@ -10,6 +10,7 @@ import Library.UI.Native.ViewportMetrics;
 import Library.Media.Image;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.DisplayFrameRegistration;
+import Library.UI.Native.WindowModes;
 import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.IView;
 import Library.UI.Native.UIWatchdog;
@@ -195,6 +196,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	private ShimPainter? _painter = null;
 	private IShimView? _root = null;
 	private CallbackScope _callbacks = CallbackScope();
+	private WindowModeEvents _modes = WindowModeEvents();
 	private Vector<ShimWindowKeys> _keys = [];
 	private string _title;
 	private bool _software = false;
@@ -856,7 +858,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			if (pixel != self._pixelCursor) {
 				self._pixelCursor = pixel;
 				self._cursorKind = -1;
-				btrcShimWindowSetPixelCursor(self._window, pixel.image.data, pixel.image.width, pixel.image.height, pixel.hotX, pixel.hotY);
+				btrcShimWindowSetPixelCursor(self._window, pixel.image.data, pixel.image.width, pixel.image.height, pixel.hotX, pixel.hotY, pixel.scale);
 			}
 			return;
 		}
@@ -1289,6 +1291,20 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			self.deliverDisplayFrame(event->frameTimestampNs, event->frameTargetTimestampNs, event->frameRefreshRateMillihertz, event->frameDisplayScale, event->frameSequence);
 			return;
 		}
+		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED) {
+			if (event->data1 < 0 || event->data1 > (int)WINDOW_MODE_KEYBOARD_GRAB || event->data2 < 0 || event->data2 > (int)WINDOW_MODE_CHANGE_REFUSED) { return; }
+			var mode = (WindowMode)event->data1;
+			if (mode == WINDOW_MODE_POINTER_LOCK && event->down == 0) { self._modes.dropMotion(); }
+			self._modes.note(mode, event->down != 0, (WindowModeChangeReason)event->data2);
+			self._modes.deliver();
+			if (mode == WINDOW_MODE_FULL_SCREEN && self._window != null && !self._closing) { self.layoutRoot(); self.refreshWindowState(); self._host.invalidation.mark(); }
+			return;
+		}
+		if (type == (unsigned int)BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE) {
+			self._modes.noteMotion((double)event->x, (double)event->y, event->timestampNs != 0ULL ? event->timestampNs : btrcShimTicksNS());
+			self._modes.deliver();
+			return;
+		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED) { self._closeRequested = true; self._host.invalidation.mark(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START) { self._liveResizing = true; self.refreshWindowState(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END) { self._liveResizing = false; self.refreshWindowState(); return; }
@@ -1621,6 +1637,31 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		}
 		self.syncDisplayFrameLink();
 	}
+
+	public bool supportsMode(WindowMode mode) { self.requireOpen(); return btrcShimWindowSupportsMode(self._window, (int)mode); }
+
+	/* The shim answers every request with an event, so nothing is noted here. */
+	private void requestMode(WindowMode mode, bool on, string name) {
+		self.requireOpen();
+		if (on && !btrcShimWindowSupportsMode(self._window, (int)mode)) { throw f"Window: this system has no {name}"; }
+		btrcShimWindowRequestMode(self._window, (int)mode, on);
+	}
+
+	public void setFullScreen(bool fullScreen) { self.requestMode(WINDOW_MODE_FULL_SCREEN, fullScreen, "full screen"); }
+
+	public bool isFullScreen() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_FULL_SCREEN); }
+
+	public void setPointerLock(bool locked) { self.requestMode(WINDOW_MODE_POINTER_LOCK, locked, "pointer lock"); }
+
+	public bool isPointerLocked() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_POINTER_LOCK); }
+
+	public void setKeyboardGrab(bool grabbed) { self.requestMode(WINDOW_MODE_KEYBOARD_GRAB, grabbed, "keyboard grab"); }
+
+	public bool isKeyboardGrabbed() { self.requireOpen(); return btrcShimWindowModeActive(self._window, (int)WINDOW_MODE_KEYBOARD_GRAB); }
+
+	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onModeChanged(handler, owner, self._callbacks); }
+
+	public ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner) { self.requireOpen(); return self._modes.onPointerMotion(handler, owner, self._callbacks); }
 
 	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {
 		self.requireOpen();

@@ -83,7 +83,7 @@ binaries = ["/usr/lib/*", "/System/Library/*"]
 libraries = ["c", "m", "pthread", "dl", "objc", "System"]
 frameworks = [
 	"AudioToolbox", "AVFAudio", "AVFoundation", "CFNetwork", "CoreAudio", "CoreBluetooth", "CoreFoundation",
-	"CoreGraphics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "ImageIO",
+	"CoreGraphics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "GameController", "ImageIO",
 	"IOSurface", "Metal", "MetalKit", "MetalPerformanceShaders", "Network", "QuartzCore", "Security",
 	"SystemConfiguration",
 	"UIKit", "UniformTypeIdentifiers", "Vision", "WebKit",
@@ -91,7 +91,7 @@ frameworks = [
 headers = [
 	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h",
 	"AudioToolbox/*", "AVFAudio/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
-	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
+	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "GameController/*", "ImageIO/*",
 	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h",
 	"Metal/*", "MetalPerformanceShaders/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "mach-o/*", "mach/*",

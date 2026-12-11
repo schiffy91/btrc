@@ -9,11 +9,63 @@
 
 #include <math.h>
 
+/* What this file keeps for a window beside what Win32ShimPrivate.h shares
+ * with the other files. btrcShimWindowCreate makes every window and
+ * allocates one of these for it, so a BtrcShimWindow is always the first
+ * member of one. */
+typedef struct BtrcWinWindowState {
+	BtrcShimWindow window;
+	/* Full screen: whether it is on, whether the window is being placed for
+	 * it right now, and the frame and placement to go back to. */
+	bool fullScreen;
+	bool fitting;
+	LONG_PTR windowedStyle;
+	LONG_PTR windowedExStyle;
+	WINDOWPLACEMENT windowedPlacement;
+	/* The pixel cursor as it was given and the DPI it was last drawn for,
+	 * kept to draw it again when the window's DPI changes. */
+	unsigned char* cursorPixels;
+	int cursorWidth;
+	int cursorHeight;
+	int cursorHotX;
+	int cursorHotY;
+	double cursorScale;
+	UINT cursorDpi;
+} BtrcWinWindowState;
+
+static BtrcWinWindowState* btrcWinState(BtrcShimWindow* window) { return (BtrcWinWindowState*)window; }
+
+/* The pointer lock. Only the foreground window can hold it, so there is one. */
+static struct {
+	BtrcShimWindow* window;
+	/* The device pixel the pointer is confined to, in screen coordinates. */
+	POINT held;
+	/* The last place a device said the pointer is, for a device that reports
+	 * places and not distances. */
+	bool placed;
+	double placedX;
+	double placedY;
+} btrcWinLock;
+
+/* The keyboard grab. Only the foreground window can hold it, so there is one. */
+static struct {
+	BtrcShimWindow* window;
+	HHOOK hook;
+	/* The keys whose press the hook took, by virtual key, so that their
+	 * release is taken too and a held key is known as a repeat. */
+	unsigned char taken[256];
+	/* Whether the hook is queueing a key right now. */
+	bool hooked;
+} btrcWinGrab;
+
 static HCURSOR btrcWinResolveCursor(const BtrcShimWindow* window) {
+	if (window != NULL && btrcWinLock.window == window) { return NULL; }
 	if (window != NULL && window->customCursor != NULL) { return window->customCursor; }
 	int kind = window != NULL ? window->cursor : BTRC_SHIM_CURSOR_DEFAULT;
 	LPCWSTR id = IDC_ARROW;
 	switch (kind) {
+	/* SetCursor(NULL) takes the pointer off the screen. */
+	case BTRC_SHIM_CURSOR_NONE: return NULL;
 	case BTRC_SHIM_CURSOR_TEXT: id = IDC_IBEAM; break;
 	case BTRC_SHIM_CURSOR_POINTER: id = IDC_HAND; break;
 	case BTRC_SHIM_CURSOR_CROSSHAIR: id = IDC_CROSS; break;
@@ -301,12 +353,20 @@ double btrcWinScale(HWND handle) {
 	return dpi == 0u ? 1.0 : (double)dpi / 96.0;
 }
 
+/* Whether a key is down for the key event being queued. A key message's
+ * state is the thread's (GetKeyState). The keyboard grab's hook may run
+ * before the thread has read the key messages that came before its key, so
+ * for a key it queues the state is the keyboard's (GetAsyncKeyState). */
+static bool btrcWinKeyHeld(int key) { return (btrcWinGrab.hooked ? GetAsyncKeyState(key) : GetKeyState(key)) < 0; }
+
 unsigned int btrcShimModState(void) {
 	unsigned int state = 0u;
-	if (GetKeyState(VK_SHIFT) < 0) { state |= BTRC_SHIM_MOD_SHIFT; }
-	if (GetKeyState(VK_CONTROL) < 0) { state |= BTRC_SHIM_MOD_CTRL; }
-	if (GetKeyState(VK_MENU) < 0) { state |= BTRC_SHIM_MOD_ALT; }
-	if (GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) { state |= BTRC_SHIM_MOD_GUI; }
+	if (btrcWinKeyHeld(VK_SHIFT)) { state |= BTRC_SHIM_MOD_SHIFT; }
+	if (btrcWinKeyHeld(VK_CONTROL)) { state |= BTRC_SHIM_MOD_CTRL; }
+	if (btrcWinKeyHeld(VK_MENU)) { state |= BTRC_SHIM_MOD_ALT; }
+	if (btrcWinKeyHeld(VK_LWIN) || btrcWinKeyHeld(VK_RWIN)) { state |= BTRC_SHIM_MOD_GUI; }
+	/* A Windows key the keyboard grab took never reached the system's own key state. */
+	if (btrcWinGrab.taken[VK_LWIN] != 0u || btrcWinGrab.taken[VK_RWIN] != 0u) { state |= BTRC_SHIM_MOD_GUI; }
 	return state;
 }
 
@@ -442,6 +502,8 @@ bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wi
 	btrcWinObserveTouch(window, message, wide, value);
 	switch (message) {
 	case WM_MOUSEMOVE:
+		/* A locked pointer does not move: its motion is the mouse's raw input. */
+		if (btrcWinLock.window == window) { return true; }
 		if (!window->tracking) {
 			TRACKMOUSEEVENT track = {sizeof track, TME_LEAVE, source, 0};
 			window->tracking = TrackMouseEvent(&track) != 0;
@@ -494,6 +556,359 @@ static void btrcWinResized(BtrcShimWindow* window) {
 	btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_EXPOSED);
 }
 
+/* The window modes of ../Shim/Shim.h. Win32 changes each of them at once, so
+ * every request is answered before it returns. */
+static void btrcWinPushMode(BtrcShimWindow* window, int mode, bool on, int reason) {
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED;
+	event.window = window->id;
+	event.data1 = mode;
+	event.data2 = reason;
+	event.down = on ? 1 : 0;
+	btrcWinPush(&event, NULL);
+}
+
+/* Full screen is the window without its frame, placed over the whole monitor
+ * it is on. Windows has no control or shortcut of its own that takes a
+ * window in or out of it, and nothing forces a window out: when the displays
+ * change or the window lands on another monitor, it is placed over the
+ * monitor it is on then and stays full screen, with no mode event. So
+ * REQUESTED and REFUSED are the only reasons reported. A minimized window
+ * covers nothing and is refused. The window's menu bar, when it has one,
+ * stays at the top. */
+static const LONG_PTR btrcWinFrameStyle = WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MAXIMIZEBOX;
+/* The extended styles that draw an edge, taken off with the frame. */
+static const LONG_PTR btrcWinFrameExStyle = WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE;
+
+static bool btrcWinMonitorArea(HWND handle, RECT* area) {
+	MONITORINFO info;
+	memset(&info, 0, sizeof info);
+	info.cbSize = sizeof info;
+	HMONITOR monitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+	if (monitor == NULL || !GetMonitorInfoW(monitor, &info)) { return false; }
+	*area = info.rcMonitor;
+	return true;
+}
+
+/* Put a full-screen window over the monitor it is on, unless it is there. */
+static void btrcWinFullScreenFit(BtrcShimWindow* window) {
+	BtrcWinWindowState* state = btrcWinState(window);
+	RECT area;
+	RECT frame;
+	if (!state->fullScreen || state->fitting || IsIconic(window->handle)) { return; }
+	if (!btrcWinMonitorArea(window->handle, &area) || !GetWindowRect(window->handle, &frame) || EqualRect(&area, &frame)) { return; }
+	state->fitting = true;
+	SetWindowPos(window->handle, NULL, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+	state->fitting = false;
+}
+
+static void btrcWinFullScreenEnter(BtrcShimWindow* window) {
+	BtrcWinWindowState* state = btrcWinState(window);
+	RECT area;
+	WINDOWPLACEMENT placement;
+	memset(&placement, 0, sizeof placement);
+	placement.length = sizeof placement;
+	if (IsIconic(window->handle) || !btrcWinMonitorArea(window->handle, &area) || !GetWindowPlacement(window->handle, &placement)) {
+		btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	state->windowedStyle = GetWindowLongPtrW(window->handle, GWL_STYLE);
+	state->windowedExStyle = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
+	state->windowedPlacement = placement;
+	state->fullScreen = true;
+	state->fitting = true;
+	/* A maximized window stops being one here; the placement kept above
+	 * says it was, and maximizes it again afterwards. */
+	SetWindowLongPtrW(window->handle, GWL_STYLE, state->windowedStyle & ~(btrcWinFrameStyle | (LONG_PTR)WS_MAXIMIZE));
+	SetWindowLongPtrW(window->handle, GWL_EXSTYLE, state->windowedExStyle & ~btrcWinFrameExStyle);
+	SetWindowPos(window->handle, NULL, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	state->fitting = false;
+	btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, true, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
+/* The frame comes back and the window goes back to where it was, shown as
+ * it is shown now: a hidden window stays hidden and a minimized one
+ * minimized. A window hidden at this moment returns to its normal placement
+ * even if it was maximized before. */
+static void btrcWinFullScreenLeave(BtrcShimWindow* window) {
+	BtrcWinWindowState* state = btrcWinState(window);
+	WINDOWPLACEMENT placement = state->windowedPlacement;
+	bool maximized = placement.showCmd == SW_SHOWMAXIMIZED;
+	placement.flags = 0u;
+	if (!IsWindowVisible(window->handle)) { placement.showCmd = SW_HIDE; }
+	/* WPF_RESTORETOMAXIMIZED counts only beside SW_SHOWMINIMIZED. */
+	else if (IsIconic(window->handle)) { placement.showCmd = maximized ? SW_SHOWMINIMIZED : SW_SHOWMINNOACTIVE; placement.flags = maximized ? WPF_RESTORETOMAXIMIZED : 0u; }
+	else { placement.showCmd = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE; }
+	state->fullScreen = false;
+	LONG_PTR style = GetWindowLongPtrW(window->handle, GWL_STYLE);
+	SetWindowLongPtrW(window->handle, GWL_STYLE, (style & ~btrcWinFrameStyle) | (state->windowedStyle & btrcWinFrameStyle));
+	LONG_PTR exStyle = GetWindowLongPtrW(window->handle, GWL_EXSTYLE);
+	SetWindowLongPtrW(window->handle, GWL_EXSTYLE, (exStyle & ~btrcWinFrameExStyle) | (state->windowedExStyle & btrcWinFrameExStyle));
+	SetWindowPlacement(window->handle, &placement);
+	SetWindowPos(window->handle, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, false, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
+/* The pointer lock hides the pointer, confines it to one device pixel of the
+ * content with ClipCursor, and reads the mouse's raw input for how far it
+ * moved. Raw distances are the device's own counts, before the pointer speed
+ * and acceleration settings apply; a count is taken as one device pixel and
+ * divided by the window's scale for content points. Buttons and the wheel
+ * keep arriving as mouse messages, at the confined place. The ways out that
+ * Windows gives the person (Alt+Tab and the Windows key, while the keyboard
+ * is not grabbed) make another window active, so USER is never the reason:
+ * the lock ends when asked, with FOCUS_LOST when the window stops being the
+ * active one, or with the window. If something frees the pointer while the
+ * window stays active, the next movement confines it again. */
+
+/* Send the mouse's raw input to `target`, or to nobody when it is NULL. A
+ * process has one registration for the mouse, which is usage page 1, usage
+ * 2. Mouse messages keep arriving beside the raw input. */
+static bool btrcWinLockRawInput(HWND target) {
+	RAWINPUTDEVICE mouse = {0x01, 0x02, target != NULL ? 0u : RIDEV_REMOVE, target};
+	return RegisterRawInputDevices(&mouse, 1u, sizeof mouse) != FALSE;
+}
+
+/* Confine the pointer to one device pixel of the window's content: `wanted`
+ * when that is in the content, else the middle of it. */
+static bool btrcWinLockConfine(BtrcShimWindow* window, POINT wanted) {
+	RECT content;
+	POINT origin = {0, 0};
+	POINT pointer;
+	if (!GetClientRect(window->handle, &content) || content.right <= 0 || content.bottom <= 0 || !ClientToScreen(window->handle, &origin)) { return false; }
+	OffsetRect(&content, origin.x, origin.y);
+	if (!PtInRect(&content, wanted)) {
+		wanted.x = (content.left + content.right) / 2;
+		wanted.y = (content.top + content.bottom) / 2;
+	}
+	RECT pixel = {wanted.x, wanted.y, wanted.x + 1, wanted.y + 1};
+	if (!ClipCursor(&pixel)) { return false; }
+	btrcWinLock.held = wanted;
+	if (GetCursorPos(&pointer) && (pointer.x != wanted.x || pointer.y != wanted.y)) { SetCursorPos(wanted.x, wanted.y); }
+	return true;
+}
+
+static bool btrcWinLockConfined(void) {
+	RECT pixel;
+	return GetClipCursor(&pixel) && pixel.left == btrcWinLock.held.x && pixel.top == btrcWinLock.held.y && pixel.right == pixel.left + 1 && pixel.bottom == pixel.top + 1;
+}
+
+/* Every way out of the lock: the raw input stops, the pointer is free again
+ * and the window's own cursor shows. `report` is false for a window that is
+ * being destroyed and when the program exits. */
+static void btrcWinLockEnd(bool report, int reason) {
+	BtrcShimWindow* window = btrcWinLock.window;
+	if (window == NULL) { return; }
+	btrcWinLockRawInput(NULL);
+	/* Another program that is in the foreground by now may confine the pointer itself. */
+	if (btrcWinLockConfined()) { ClipCursor(NULL); }
+	btrcWinLock.window = NULL;
+	btrcWinApplyCursorNow(window);
+	if (report) { btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, false, reason); }
+}
+
+/* A program that exits with the lock on leaves the pointer free. */
+static void btrcWinLockAtExit(void) { btrcWinLockEnd(false, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
+
+static void btrcWinLockBegin(BtrcShimWindow* window) {
+	static bool atExit;
+	POINT pointer;
+	if (GetForegroundWindow() != window->handle || !GetCursorPos(&pointer)) {
+		btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	/* The foreground window takes the lock from a window that still has it. */
+	btrcWinLockEnd(true, BTRC_SHIM_WINDOW_MODE_FOCUS_LOST);
+	if (!btrcWinLockRawInput(window->handle)) {
+		btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	if (!atExit) { atExit = atexit(btrcWinLockAtExit) == 0; }
+	/* The lock is on before the pointer is moved, so that the move is not reported as motion. */
+	btrcWinLock.window = window;
+	btrcWinLock.placed = false;
+	if (!btrcWinLockConfine(window, pointer)) {
+		btrcWinLock.window = NULL;
+		btrcWinLockRawInput(NULL);
+		btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	SetCursor(NULL);
+	btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, true, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
+/* One raw input report while the lock is on: how far the mouse moved. */
+static void btrcWinLockMotion(BtrcShimWindow* window, HRAWINPUT input) {
+	RAWINPUT raw;
+	UINT size = sizeof raw;
+	/* A report of another kind of device may not fit, and is not the mouse's. */
+	if (GetRawInputData(input, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1 || raw.header.dwType != RIM_TYPEMOUSE) { return; }
+	const RAWMOUSE* mouse = &raw.data.mouse;
+	double distanceX = (double)mouse->lLastX;
+	double distanceY = (double)mouse->lLastY;
+	if ((mouse->usFlags & MOUSE_MOVE_ABSOLUTE) != 0) {
+		/* A tablet, a remote session or a virtual machine says where the
+		 * pointer is, from 0 to 65535 across the primary screen or across
+		 * all of them, and not how far it moved. */
+		bool everywhere = (mouse->usFlags & MOUSE_VIRTUAL_DESKTOP) != 0;
+		double placedX = (double)mouse->lLastX / 65535.0 * (double)GetSystemMetrics(everywhere ? SM_CXVIRTUALSCREEN : SM_CXSCREEN);
+		double placedY = (double)mouse->lLastY / 65535.0 * (double)GetSystemMetrics(everywhere ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
+		distanceX = btrcWinLock.placed ? placedX - btrcWinLock.placedX : 0.0;
+		distanceY = btrcWinLock.placed ? placedY - btrcWinLock.placedY : 0.0;
+		btrcWinLock.placed = true;
+		btrcWinLock.placedX = placedX;
+		btrcWinLock.placedY = placedY;
+	}
+	/* Something else may have freed the pointer or confined it elsewhere since. */
+	if (!btrcWinLockConfined()) { btrcWinLockConfine(window, btrcWinLock.held); }
+	if (distanceX == 0.0 && distanceY == 0.0) { return; }
+	double scale = btrcWinScale(window->handle);
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE;
+	event.window = window->id;
+	event.x = (float)(distanceX / scale);
+	event.y = (float)(distanceY / scale);
+	event.modifiers = btrcShimModState();
+	event.timestampNs = btrcShimTicksNS();
+	btrcWinPush(&event, NULL);
+}
+
+/* The keyboard grab is a low-level keyboard hook (WH_KEYBOARD_LL), installed
+ * only while the grab is on, and the grab is on only while the window is the
+ * foreground window. The hook takes the key presses Windows would act on
+ * itself, queues them as the window's key events through btrcWinPushKey, as
+ * every other key is queued, and keeps them from the system: the Windows
+ * keys, and so every combination with one, Alt+Tab, Alt+Esc, Ctrl+Esc,
+ * Alt+F4 and Print Screen. Every other key takes its usual way through the
+ * message queue. Alt alone, F10 and Alt+Space take it too; the menu they
+ * would open next is declined in the window procedure (SC_KEYMENU).
+ *
+ * Ctrl+Alt+Del and Windows+L cannot be taken: Windows acts on them whatever
+ * a hook answers.
+ *
+ * Windows calls the hook on this thread, while the thread retrieves
+ * messages. When the thread does not for longer than the system's
+ * LowLevelHooksTimeout, Windows skips the hook, and may remove it without
+ * saying so: the grab then lets those keys through with no event. */
+
+/* Whether Windows would act on this key press itself. */
+static bool btrcWinGrabKeeps(const KBDLLHOOKSTRUCT* key) {
+	bool alt = (key->flags & LLKHF_ALTDOWN) != 0u;
+	switch (key->vkCode) {
+	case VK_LWIN:
+	case VK_RWIN:
+	case VK_SNAPSHOT: return true;
+	case VK_TAB:
+	case VK_F4: return alt;
+	case VK_ESCAPE: return alt || GetAsyncKeyState(VK_CONTROL) < 0;
+	default: return false;
+	}
+}
+
+static LRESULT CALLBACK btrcWinGrabProcedure(int code, WPARAM message, LPARAM value) {
+	BtrcShimWindow* window = btrcWinGrab.window;
+	const KBDLLHOOKSTRUCT* key = (const KBDLLHOOKSTRUCT*)value;
+	/* The hook is called for keys meant for any program: only those pressed
+	 * while the window is the foreground window are its own. */
+	if (code == HC_ACTION && window != NULL && key->vkCode < 256u && GetForegroundWindow() == window->handle) {
+		bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+		bool held = btrcWinGrab.taken[key->vkCode] != 0u;
+		/* A key whose press was taken stays the hook's until it is released,
+		 * whatever happens to the keys held with it. */
+		if (held || (down && btrcWinGrabKeeps(key))) {
+			/* What a key message's lParam says: one press, the scan code, the
+			 * extended bit, Alt, whether the key was down before, and up. */
+			unsigned long flags = 1ul | ((unsigned long)(key->scanCode & 0xffu) << 16);
+			if ((key->flags & LLKHF_EXTENDED) != 0u) { flags |= 1ul << 24; }
+			if ((key->flags & LLKHF_ALTDOWN) != 0u) { flags |= 1ul << 29; }
+			if (held) { flags |= 1ul << 30; }
+			if (!down) { flags |= 1ul << 31; }
+			btrcWinGrab.taken[key->vkCode] = down ? 1u : 0u;
+			btrcWinSerial++;
+			btrcWinGrab.hooked = true;
+			btrcWinPushKey(window, down, (WPARAM)key->vkCode, (LPARAM)flags);
+			btrcWinGrab.hooked = false;
+			return 1;
+		}
+	}
+	return CallNextHookEx(NULL, code, message, value);
+}
+
+/* Every way out of the grab; `report` is false only for a window that is
+ * being destroyed. A key the hook took and still holds gets no release from
+ * it: the release goes the usual way. */
+static void btrcWinGrabEnd(bool report, int reason) {
+	BtrcShimWindow* window = btrcWinGrab.window;
+	if (window == NULL) { return; }
+	UnhookWindowsHookEx(btrcWinGrab.hook);
+	btrcWinGrab.hook = NULL;
+	btrcWinGrab.window = NULL;
+	memset(btrcWinGrab.taken, 0, sizeof btrcWinGrab.taken);
+	if (report) { btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB, false, reason); }
+}
+
+static void btrcWinGrabBegin(BtrcShimWindow* window) {
+	HHOOK hook = GetForegroundWindow() == window->handle ? SetWindowsHookExW(WH_KEYBOARD_LL, btrcWinGrabProcedure, btrcWinInstance, 0u) : NULL;
+	if (hook == NULL) {
+		btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	/* The foreground window takes the grab from a window that still has it. */
+	btrcWinGrabEnd(true, BTRC_SHIM_WINDOW_MODE_FOCUS_LOST);
+	btrcWinGrab.hook = hook;
+	btrcWinGrab.window = window;
+	btrcWinPushMode(window, BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB, true, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
+/* The window stopped being the active one, which ends its pointer lock and
+ * its keyboard grab. Neither comes back by itself. */
+static void btrcWinModesDeactivated(BtrcShimWindow* window) {
+	if (btrcWinLock.window == window) { btrcWinLockEnd(true, BTRC_SHIM_WINDOW_MODE_FOCUS_LOST); }
+	if (btrcWinGrab.window == window) { btrcWinGrabEnd(true, BTRC_SHIM_WINDOW_MODE_FOCUS_LOST); }
+}
+
+/* The window moved, changed size or monitor, or the displays changed: full
+ * screen and the confined pointer follow it. */
+static void btrcWinModesPlaced(BtrcShimWindow* window) {
+	btrcWinFullScreenFit(window);
+	if (btrcWinLock.window == window) { btrcWinLockConfine(window, btrcWinLock.held); }
+}
+
+bool btrcShimWindowSupportsMode(BtrcShimWindow* window, int mode) {
+	(void)window;
+	return mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN || mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK || mode == BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB;
+}
+
+bool btrcShimWindowModeActive(BtrcShimWindow* window, int mode) {
+	if (window == NULL) { return false; }
+	switch (mode) {
+	case BTRC_SHIM_WINDOW_MODE_FULL_SCREEN: return btrcWinState(window)->fullScreen;
+	case BTRC_SHIM_WINDOW_MODE_POINTER_LOCK: return btrcWinLock.window == window;
+	case BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB: return btrcWinGrab.window == window;
+	default: return false;
+	}
+}
+
+void btrcShimWindowRequestMode(BtrcShimWindow* window, int mode, bool on) {
+	if (window == NULL || window->handle == NULL || !btrcShimWindowSupportsMode(window, mode) || btrcShimWindowModeActive(window, mode) == on) { return; }
+	switch (mode) {
+	case BTRC_SHIM_WINDOW_MODE_FULL_SCREEN:
+		if (on) { btrcWinFullScreenEnter(window); } else { btrcWinFullScreenLeave(window); }
+		break;
+	case BTRC_SHIM_WINDOW_MODE_POINTER_LOCK:
+		if (on) { btrcWinLockBegin(window); } else { btrcWinLockEnd(true, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
+		break;
+	case BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB:
+		if (on) { btrcWinGrabBegin(window); } else { btrcWinGrabEnd(true, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
+		break;
+	default: break;
+	}
+}
+
+static bool btrcWinDrawPixelCursor(BtrcShimWindow* window, UINT dpi);
+
 static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM wide, LPARAM value) {
 	BtrcShimWindow* window = btrcWinWindowOf(handle);
 	if (window == NULL) { return DefWindowProcW(handle, message, wide, value); }
@@ -512,6 +927,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		/* A hidden window has lost the keyboard, whether or not the system
 		 * found another window of this thread to say so with. */
 		if (wide == 0 && window->active) { window->active = false; btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+		if (wide == 0) { btrcWinModesDeactivated(window); }
 		btrcWinPushWindow(window, wide != 0 ? BTRC_SHIM_EVENT_WINDOW_SHOWN : BTRC_SHIM_EVENT_WINDOW_HIDDEN);
 		break;
 	case WM_ENTERSIZEMOVE:
@@ -536,13 +952,19 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		return 0;
 	case WM_DPICHANGED: {
 		const RECT* suggested = (const RECT*)value;
-		SetWindowPos(handle, NULL, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+		/* A full-screen window covers its monitor at any scale. */
+		if (btrcWinState(window)->fullScreen) { btrcWinModesPlaced(window); }
+		else { SetWindowPos(handle, NULL, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE); }
 		window->lastMonitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+		/* A pixel cursor is drawn for one DPI. If it cannot be drawn for
+		 * the new one, the one it has stays. */
+		if (btrcWinState(window)->cursorPixels != NULL && HIWORD(wide) != btrcWinState(window)->cursorDpi) { btrcWinDrawPixelCursor(window, HIWORD(wide)); }
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED);
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
 		return 0;
 	}
 	case WM_DISPLAYCHANGE:
+		btrcWinModesPlaced(window);
 		window->lastMonitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
 		return 0;
@@ -552,8 +974,18 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 			window->lastMonitor = nowMon;
 			btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
 		}
-		break;
+		/* DefWindowProc sends the size and the move this message stands for. */
+		LRESULT result = DefWindowProcW(handle, message, wide, value);
+		btrcWinModesPlaced(window);
+		return result;
 	}
+	case WM_INPUT:
+		if (btrcWinLock.window == window) { btrcWinLockMotion(window, (HRAWINPUT)value); }
+		break;
+	case WM_SYSCOMMAND:
+		/* With the keyboard grabbed, Alt, F10 and Alt+Space are the window's keys and open no menu. */
+		if ((wide & 0xfff0u) == SC_KEYMENU && btrcWinGrab.window == window) { return 0; }
+		break;
 	case WM_GETMINMAXINFO: {
 		MINMAXINFO* limits = (MINMAXINFO*)value;
 		double scale = btrcWinScale(handle);
@@ -566,6 +998,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 	case WM_ACTIVATE: {
 		bool active = LOWORD(wide) != WA_INACTIVE;
 		if (!active) btrcWinTouchReset(window);
+		if (!active) { btrcWinModesDeactivated(window); }
 		if (active != window->active) {
 			window->active = active;
 			btrcWinPushWindow(window, active ? BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED : BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST);
@@ -743,7 +1176,8 @@ static void btrcWinFrame(HWND handle, DWORD style, int width, int height, int* f
 }
 
 BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height) {
-	BtrcShimWindow* window = calloc(1, sizeof *window);
+	/* The window is the first member of what is allocated for it (BtrcWinWindowState). */
+	BtrcShimWindow* window = calloc(1, sizeof(BtrcWinWindowState));
 	wchar_t* name = btrcWinWide(title);
 	if (window == NULL || name == NULL) { free(window); free(name); btrcWinFail("out of memory"); return NULL; }
 	window->id = btrcWinNextId++;
@@ -800,6 +1234,9 @@ void btrcWinQueueDiscardWindow(unsigned int id) {
 
 void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	if (window == NULL) { return; }
+	/* The window's modes end without events: the pointer is free again and the hook is gone. */
+	if (btrcWinLock.window == window) { btrcWinLockEnd(false, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
+	if (btrcWinGrab.window == window) { btrcWinGrabEnd(false, BTRC_SHIM_WINDOW_MODE_REQUESTED); }
 	btrcShimWindowSetDisplayFrameActive(window, false);
 	/* Controls still in the window leave it first: none keeps a pointer to it. */
 	btrcShimWindowBeginPlacement(window);
@@ -823,6 +1260,7 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	window->handle = NULL;
 	DestroyWindow(handle);
 	if (window->customCursor != NULL) { DestroyIcon((HICON)window->customCursor); window->customCursor = NULL; }
+	free(btrcWinState(window)->cursorPixels);
 	free(window->holes);
 	free(window);
 }
@@ -1025,27 +1463,87 @@ void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active) {
 	}
 }
 
-void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {
-	if (window == NULL) { return; }
-	if (window->customCursor != NULL) {
-		DestroyIcon((HICON)window->customCursor);
-		window->customCursor = NULL;
-	}
-	window->cursor = cursor;
+/* Forget the window's pixel cursor. The cursor is told to the system first,
+ * so that the one destroyed is not the one on screen. */
+static void btrcWinDropPixelCursor(BtrcShimWindow* window) {
+	BtrcWinWindowState* state = btrcWinState(window);
+	HCURSOR previous = window->customCursor;
+	free(state->cursorPixels);
+	state->cursorPixels = NULL;
+	window->customCursor = NULL;
 	btrcWinApplyCursorNow(window);
+	if (previous != NULL) { DestroyIcon((HICON)previous); }
 }
 
-bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
-	if (window == NULL) { return false; }
-	if (window->customCursor != NULL) {
-		DestroyIcon((HICON)window->customCursor);
-		window->customCursor = NULL;
+void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {
+	if (window == NULL) { return; }
+	window->cursor = cursor;
+	btrcWinDropPixelCursor(window);
+}
+
+static double btrcWinLesser(double a, double b) { return a < b ? a : b; }
+
+static double btrcWinGreater(double a, double b) { return a > b ? a : b; }
+
+/* A straight-alpha RGBA image drawn again at another size, as a malloc'd
+ * copy or NULL. Every pixel is the average of the part of the image it
+ * covers, weighted by alpha so that the colour of a transparent pixel does
+ * not show at an edge. Made larger, the image keeps its hard edges. */
+static unsigned char* btrcWinResample(const unsigned char* from, int width, int height, int toWidth, int toHeight) {
+	unsigned char* to = malloc((size_t)toWidth * (size_t)toHeight * 4u);
+	if (to == NULL) { return NULL; }
+	double stepX = (double)width / (double)toWidth;
+	double stepY = (double)height / (double)toHeight;
+	for (int y = 0; y < toHeight; y++) {
+		double top = (double)y * stepY;
+		double bottom = top + stepY;
+		for (int x = 0; x < toWidth; x++) {
+			double left = (double)x * stepX;
+			double right = left + stepX;
+			double colour[3] = {0.0, 0.0, 0.0};
+			double alpha = 0.0;
+			double area = 0.0;
+			for (int row = (int)top; row < height && (double)row < bottom; row++) {
+				double tall = btrcWinLesser(bottom, (double)row + 1.0) - btrcWinGreater(top, (double)row);
+				for (int column = (int)left; column < width && (double)column < right; column++) {
+					double part = tall * (btrcWinLesser(right, (double)column + 1.0) - btrcWinGreater(left, (double)column));
+					if (part <= 0.0) { continue; }
+					const unsigned char* pixel = from + ((size_t)row * (size_t)width + (size_t)column) * 4u;
+					double weight = part * (double)pixel[3];
+					colour[0] += weight * (double)pixel[0];
+					colour[1] += weight * (double)pixel[1];
+					colour[2] += weight * (double)pixel[2];
+					alpha += weight;
+					area += part;
+				}
+			}
+			unsigned char* pixel = to + ((size_t)y * (size_t)toWidth + (size_t)x) * 4u;
+			for (int channel = 0; channel < 3; channel++) { pixel[channel] = alpha > 0.0 ? (unsigned char)btrcWinLesser(colour[channel] / alpha + 0.5, 255.0) : 0u; }
+			pixel[3] = area > 0.0 ? (unsigned char)btrcWinLesser(alpha / area + 0.5, 255.0) : 0u;
+		}
 	}
-	if (rgba == NULL || width <= 0 || height <= 0) {
-		btrcWinApplyCursorNow(window);
-		return true;
+	return to;
+}
+
+/* Make the window's cursor from its pixel cursor's image for a window at
+ * `dpi`: the image is cursorWidth / cursorScale by cursorHeight /
+ * cursorScale points, which at `dpi` is so many device pixels, and it is
+ * drawn again at that size when that is not the size it has. The hot spot
+ * moves with it. False, with the cursor as it was, when it cannot be made. */
+static bool btrcWinDrawPixelCursor(BtrcShimWindow* window, UINT dpi) {
+	BtrcWinWindowState* state = btrcWinState(window);
+	double density = dpi == 0u ? 1.0 : (double)dpi / 96.0;
+	int width = (int)((double)state->cursorWidth / state->cursorScale * density + 0.5);
+	int height = (int)((double)state->cursorHeight / state->cursorScale * density + 0.5);
+	if (width < 1) { width = 1; }
+	if (height < 1) { height = 1; }
+	const unsigned char* rgba = state->cursorPixels;
+	unsigned char* drawn = NULL;
+	if (width != state->cursorWidth || height != state->cursorHeight) {
+		drawn = btrcWinResample(state->cursorPixels, state->cursorWidth, state->cursorHeight, width, height);
+		if (drawn == NULL) { return false; }
+		rgba = drawn;
 	}
-	if (width > 256 || height > 256) { return false; }
 	BITMAPV5HEADER bi;
 	memset(&bi, 0, sizeof(bi));
 	bi.bV5Size = sizeof(bi);
@@ -1064,6 +1562,7 @@ bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* r
 	ReleaseDC(NULL, dc);
 	if (colorBmp == NULL || bits == NULL) {
 		if (colorBmp != NULL) { DeleteObject(colorBmp); }
+		free(drawn);
 		return false;
 	}
 	unsigned char* dst = (unsigned char*)bits;
@@ -1074,6 +1573,10 @@ bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* r
 		dst[i * 4u + 2u] = rgba[i * 4u + 0u];
 		dst[i * 4u + 3u] = rgba[i * 4u + 3u];
 	}
+	free(drawn);
+	/* The hot spot is the middle of the image pixel it names. */
+	int hotX = (int)(((double)state->cursorHotX + 0.5) * (double)width / (double)state->cursorWidth);
+	int hotY = (int)(((double)state->cursorHotY + 0.5) * (double)height / (double)state->cursorHeight);
 	HBITMAP maskBmp = CreateBitmap(width, height, 1, 1, NULL);
 	ICONINFO ii;
 	memset(&ii, 0, sizeof(ii));
@@ -1086,8 +1589,41 @@ bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* r
 	DeleteObject(colorBmp);
 	if (maskBmp != NULL) { DeleteObject(maskBmp); }
 	if (icon == NULL) { return false; }
+	HCURSOR previous = window->customCursor;
 	window->customCursor = (HCURSOR)icon;
+	state->cursorDpi = dpi;
 	btrcWinApplyCursorNow(window);
+	if (previous != NULL) { DestroyIcon((HICON)previous); }
+	return true;
+}
+
+/* The image is kept, and drawn for the DPI the window has now and again
+ * whenever that changes (WM_DPICHANGED). A cursor over 256 points wide or
+ * high is refused; a refused cursor leaves the window with no pixel cursor. */
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale) {
+	if (window == NULL) { return false; }
+	BtrcWinWindowState* state = btrcWinState(window);
+	if (rgba == NULL || width <= 0 || height <= 0) {
+		btrcWinDropPixelCursor(window);
+		return true;
+	}
+	unsigned char* copy = scale > 0.0 && (double)width / scale <= 256.0 && (double)height / scale <= 256.0 ? malloc((size_t)width * (size_t)height * 4u) : NULL;
+	if (copy == NULL) {
+		btrcWinDropPixelCursor(window);
+		return false;
+	}
+	memcpy(copy, rgba, (size_t)width * (size_t)height * 4u);
+	free(state->cursorPixels);
+	state->cursorPixels = copy;
+	state->cursorWidth = width;
+	state->cursorHeight = height;
+	state->cursorHotX = hotX;
+	state->cursorHotY = hotY;
+	state->cursorScale = scale;
+	if (!btrcWinDrawPixelCursor(window, GetDpiForWindow(window->handle))) {
+		btrcWinDropPixelCursor(window);
+		return false;
+	}
 	return true;
 }
 

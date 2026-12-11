@@ -724,9 +724,9 @@ class ShimNodeView implements IShimView {
 		var host = self._node.host;
 		if (host == null || host.window == null) { return true; }
 		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
-			return btrcShimWindowSetPixelCursor(host.window, null, 0, 0, 0, 0);
+			return btrcShimWindowSetPixelCursor(host.window, null, 0, 0, 0, 0, 1.0);
 		}
-		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
+		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY, image.scale);
 	}
 
 	public void setAccessibilityLabel(string label) { self._node.requireOpen(); self._node.accessibilityLabel = label == null ? "" : label; }

@@ -42,7 +42,9 @@ enum BtrcWebDomCursorKind {
 	BTRC_WEB_DOM_CURSOR_RESIZE_NESW = 9,
 	BTRC_WEB_DOM_CURSOR_COPY = 10,
 	BTRC_WEB_DOM_CURSOR_MOVE = 11,
-	BTRC_WEB_DOM_CURSOR_NOT_ALLOWED = 12
+	BTRC_WEB_DOM_CURSOR_NOT_ALLOWED = 12,
+	/* No pointer is drawn over the element: CSS `cursor: none`. */
+	BTRC_WEB_DOM_CURSOR_NONE = 13
 };
 
 enum BtrcWebDomEventKind {
@@ -80,7 +82,36 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_TOUCH = 31,
 	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32,
 	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START = 33,
-	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34
+	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34,
+	/* A window mode turned on or off: the target is the window, intData the
+	 * BtrcWebDomWindowMode, button 1 when it is on now, and keyCode the
+	 * BtrcWebDomWindowModeReason. */
+	BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED = 35,
+	/* The pointer moved while the target window holds it: deltaX and deltaY
+	 * are the distance in CSS pixels, right and down positive, added up since
+	 * the last poll. Pointer-move events are not sent while a window holds the
+	 * pointer. */
+	BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE = 36
+};
+
+/* A whole-window mode. The values are those of WindowMode in IWindow.btrc. */
+enum BtrcWebDomWindowMode {
+	/* The Fullscreen API on the window's root element. */
+	BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN = 0,
+	/* The Pointer Lock API on the window's root element. */
+	BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK = 1,
+	/* The Keyboard Lock API, which holds the keys only for a document in full
+	 * screen: the grab is on only while the window is also in full screen. */
+	BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB = 2
+};
+
+/* Why a mode changed. The values are those of WindowModeChangeReason in
+ * IWindow.btrc. */
+enum BtrcWebDomWindowModeReason {
+	BTRC_WEB_DOM_WINDOW_MODE_REQUESTED = 0,
+	BTRC_WEB_DOM_WINDOW_MODE_USER = 1,
+	BTRC_WEB_DOM_WINDOW_MODE_FOCUS_LOST = 2,
+	BTRC_WEB_DOM_WINDOW_MODE_REFUSED = 3
 };
 
 enum BtrcWebDomModifierMask {
@@ -165,6 +196,18 @@ int btrcWebDomWindowRefreshRateMillihertz(int windowId);
 void btrcWebDomWindowBeginBatchUpdates(int windowId);
 void btrcWebDomWindowEndBatchUpdates(int windowId);
 int btrcWebDomWindowBatchDepth(int windowId);
+/* Window modes, with the meaning btrcShimWindowSupportsMode,
+ * btrcShimWindowRequestMode and btrcShimWindowModeActive have in Shim/Shim.h.
+ * Supported means the browser has the API and the document may use it. Every
+ * change is reported with one BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED event
+ * when the browser answers, and a request the browser declines with one that
+ * says off and BTRC_WEB_DOM_WINDOW_MODE_REFUSED. A keyboard grab asked for
+ * outside full screen is declined, and one that is on ends with the window's
+ * full screen or when the document loses focus. Destroying the window ends
+ * its modes without events. */
+bool btrcWebDomWindowSupportsMode(int windowId, int mode);
+void btrcWebDomWindowRequestMode(int windowId, int mode, bool on);
+bool btrcWebDomWindowModeActive(int windowId, int mode);
 bool btrcWebDomPushDisplayFrame(
 	int windowId,
 	uint64_t timestampNs,
@@ -179,6 +222,17 @@ void btrcWebDomElementSetRect(int elementId, double x, double y, double width, d
 void btrcWebDomElementSetVisible(int elementId, bool visible);
 void btrcWebDomElementSetEnabled(int elementId, bool enabled);
 void btrcWebDomElementSetCursor(int elementId, int cursorKind);
+/* Give the element a cursor drawn from straight-alpha RGBA8888 pixels, or with
+ * rgba NULL go back to the default cursor. scale is image pixels per CSS
+ * pixel: the cursor is drawn width / scale by height / scale CSS pixels and
+ * the hot spot, given in image pixels, scales with it. False when the image
+ * is over 256 pixels or the drawn cursor over 128 CSS pixels on a side, when
+ * the drawn cursor is under one CSS pixel, or when the browser does not take
+ * the value; the element then keeps its standard cursor. */
+bool btrcWebDomElementSetPixelCursor(int elementId, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale);
+/* The size in CSS pixels the element's pixel cursor is drawn; false when it
+ * has none. */
+bool btrcWebDomElementPixelCursorSize(int elementId, double* width, double* height);
 void btrcWebDomElementSetFont(int elementId, double sizePoints, bool bold);
 void btrcWebDomElementSetText(int elementId, const char* text);
 const char* btrcWebDomElementText(int elementId);
@@ -338,6 +392,18 @@ double btrcWebDomTestScheduledWakeDelayMs(void);
 void btrcWebDomTestResetWakeMetrics(void);
 void btrcWebDomTestSetDialogMock(int confirmIndex, bool promptConfirmed, const char* promptText);
 void btrcWebDomTestResetDialogMock(void);
+#ifndef __EMSCRIPTEN__
+/* The browser's side of window modes, for host tests, which have no browser:
+ * which modes it has (a bit per BtrcWebDomWindowMode, none at first), its
+ * answer to the request that is waiting for one, a full screen or pointer
+ * lock ended by the person, the document losing focus, and the pointer moving
+ * under a lock. */
+void btrcWebDomTestSetModeSupport(int modeMask);
+void btrcWebDomTestAnswerModeRequest(int mode, bool granted);
+void btrcWebDomTestEndMode(int mode);
+void btrcWebDomTestBlurDocument(void);
+void btrcWebDomTestMoveLockedPointer(double deltaX, double deltaY);
+#endif
 int btrcWebDomTestLastConfirmButtonCount(void);
 const char* btrcWebDomTestLastConfirmButtons(void);
 const char* btrcWebDomTestLastPromptDefault(void);

@@ -309,17 +309,18 @@ class WebDomView implements IWebDomView {
 		else if (kind == VIEW_CURSOR_COPY) { cursorKind = BTRC_WEB_DOM_CURSOR_COPY; }
 		else if (kind == VIEW_CURSOR_MOVE) { cursorKind = BTRC_WEB_DOM_CURSOR_MOVE; }
 		else if (kind == VIEW_CURSOR_NOT_ALLOWED) { cursorKind = BTRC_WEB_DOM_CURSOR_NOT_ALLOWED; }
+		else if (kind == VIEW_CURSOR_NONE) { cursorKind = BTRC_WEB_DOM_CURSOR_NONE; }
 		btrcWebDomElementSetCursor(self._elementId, cursorKind);
 	}
 
-	/// Reports that arbitrary RGBA bitmap cursors are unsupported in browser DOM.
+	/// Draws this element's cursor from the image, `width / scale` by `height / scale` CSS pixels, or with null goes back to the default cursor.
+	/// Returns false, leaving the standard cursor, for an image over 256 pixels or a drawn cursor over 128 CSS pixels on a side, which browsers ignore, and when the browser does not take the image.
 	public bool setPixelCursor(CursorImage? image) {
 		self.requireOpen();
-		if (image == null) {
-			btrcWebDomElementSetCursor(self._elementId, BTRC_WEB_DOM_CURSOR_DEFAULT);
-			return true;
+		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
+			return btrcWebDomElementSetPixelCursor(self._elementId, null, 0, 0, 0, 0, 1.0);
 		}
-		return false;
+		return btrcWebDomElementSetPixelCursor(self._elementId, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY, image.scale);
 	}
 
 	/// Sets the browser DOM `aria-label` exposed to assistive technology.

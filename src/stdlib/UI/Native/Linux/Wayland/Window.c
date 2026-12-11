@@ -3,6 +3,7 @@
 #endif
 #include "Client.h"
 #include "Clipboard.h"
+#include "Cursor.h"
 #include "WirePrivate.h"
 
 #include <errno.h>
@@ -101,6 +102,15 @@ bool btrcWaylandQueueEvent(BtrcWaylandDisplay *d, BtrcShimEvent event) {
     if (event.type == BTRC_SHIM_EVENT_MOUSE_MOTION && d->last && d->last->value.type == event.type && d->last->value.window == event.window) {
         d->last->value.x = event.x;
         d->last->value.y = event.y;
+        pthread_mutex_unlock(&d->queueLock);
+        free(copy);
+        return true;
+    }
+    /* Held-pointer movement is a distance, so what is still queued adds up. */
+    if (event.type == BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE && d->last && d->last->value.type == event.type && d->last->value.window == event.window) {
+        d->last->value.x += event.x;
+        d->last->value.y += event.y;
+        d->last->value.timestampNs = monotonicTicksNS();
         pthread_mutex_unlock(&d->queueLock);
         free(copy);
         return true;
@@ -219,6 +229,110 @@ static bool windowEvent(BtrcWaylandWindow *w, unsigned type, int a, int b) {
     return btrcWaylandQueueEvent(w->display, (BtrcShimEvent){.type = type, .window = w->id, .data1 = a, .data2 = b});
 }
 
+bool btrcWaylandWindowModeChanged(BtrcWaylandWindow *w, int mode, bool on, int reason) {
+    if (mode < 0 || mode >= (int)(sizeof(w->modes) / sizeof(w->modes[0]))) { return false; }
+    w->modes[mode] = on;
+    return btrcWaylandQueueEvent(w->display, (BtrcShimEvent){.type = BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED, .window = w->id,
+        .data1 = mode, .data2 = reason, .down = on});
+}
+
+bool btrcWaylandWindowModeActive(const BtrcWaylandWindow *w, int mode) {
+    return mode >= 0 && mode < (int)(sizeof(w->modes) / sizeof(w->modes[0])) && w->modes[mode];
+}
+
+bool btrcWaylandWindowSupportsMode(const BtrcWaylandWindow *w, int mode) {
+    const BtrcWaylandDisplay *d = w->display;
+    switch (mode) {
+    case BTRC_SHIM_WINDOW_MODE_FULL_SCREEN: return !w->fullscreenUnavailable;
+    case BTRC_SHIM_WINDOW_MODE_POINTER_LOCK: return d->pointerConstraints && d->relativePointerManager;
+    case BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB: return d->shortcutsInhibitManager != 0;
+    default: return false;
+    }
+}
+
+static void forgetFullscreenSync(BtrcWaylandWindow *w) {
+    if (w->fullscreenSync) { btrcWaylandRetire(w->display->wire, w->fullscreenSync); }
+    w->fullscreenSync = 0;
+    w->fullscreenSettling = false;
+}
+
+/* The compositor kept the state it had: a request for on is refused, and one
+ * for off, which the contract gives no answer for, is dropped. */
+static bool fullscreenKept(BtrcWaylandWindow *w) {
+    forgetFullscreenSync(w);
+    if (!w->fullscreenAsked) { return true; }
+    w->fullscreenAsked = false;
+    return !w->fullscreenWanted || w->modes[BTRC_SHIM_WINDOW_MODE_FULL_SCREEN] ||
+        btrcWaylandWindowModeChanged(w, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, false, BTRC_SHIM_WINDOW_MODE_REFUSED);
+}
+
+static bool fullscreenSeen(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
+    if (opcode) { return false; }
+    (void)btrcWaylandUint(event);
+    BtrcWaylandWindow *w = owner;
+    btrcWaylandRetire(event->wire, id);
+    if (w->fullscreenSync != id) { return true; }
+    w->fullscreenSync = 0;
+    if (w->fullscreenSettling) { return fullscreenKept(w); }
+    w->fullscreenSettling = true;
+    w->fullscreenSync = btrcWaylandObject(event->wire, "wl_callback", w, fullscreenSeen, 0);
+    return w->fullscreenSync && btrcWaylandSend(event->wire, 1, 0, "u", w->fullscreenSync);
+}
+
+/* xdg_toplevel.set_fullscreen on whichever output the compositor picks, or
+ * unset_fullscreen. The compositor answers with a configure, and the states
+ * of that configure are the truth. When it answers is up to it, so two
+ * wl_display.sync rounds follow the request:
+ *   - Until the first is done the compositor may not have read the request,
+ *     so a configure without the change decides nothing; one with it
+ *     confirms the request.
+ *   - After that, a configure without the change declines the request.
+ *   - When the second is done and still no configure decided, the
+ *     compositor has kept the window as it was (some send their answer
+ *     before the first callback, some send none), and the request is
+ *     declined. A compositor that changes the state later still has the
+ *     change reported, as USER.
+ * A hidden window keeps the request for btrcWaylandWindowShow, because
+ * unmapping discards a toplevel's states. */
+static void requestFullscreen(BtrcWaylandWindow *w, bool on) {
+    if (on == (w->fullscreenAsked ? w->fullscreenWanted : w->modes[BTRC_SHIM_WINDOW_MODE_FULL_SCREEN])) { return; }
+    BtrcWaylandWire *wire = w->display->wire;
+    w->fullscreenAsked = true;
+    w->fullscreenWanted = on;
+    if (!w->visible) { return; }
+    forgetFullscreenSync(w);
+    w->fullscreenSync = btrcWaylandObject(wire, "wl_callback", w, fullscreenSeen, 0);
+    if (!w->fullscreenSync || !(on ? btrcWaylandSend(wire, w->toplevel, 11, "u", 0u) : btrcWaylandSend(wire, w->toplevel, 12, "")) ||
+        !btrcWaylandSend(wire, 1, 0, "u", w->fullscreenSync)) { w->display->failed = true; }
+}
+
+/* Take the full-screen state of the configure being acknowledged. Any change
+ * while a request waits goes the way the program asked, at the time or just
+ * before; any other is the compositor's or the person's. */
+static bool applyFullscreen(BtrcWaylandWindow *w) {
+    bool now = w->configuredFullscreen;
+    if (now != w->modes[BTRC_SHIM_WINDOW_MODE_FULL_SCREEN]) {
+        bool asked = w->fullscreenAsked;
+        if (asked && w->fullscreenWanted == now) {
+            w->fullscreenAsked = false;
+            forgetFullscreenSync(w);
+        }
+        return btrcWaylandWindowModeChanged(w, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, now,
+                                            asked ? BTRC_SHIM_WINDOW_MODE_REQUESTED : BTRC_SHIM_WINDOW_MODE_USER);
+    }
+    /* Unchanged: only a configure sent after the compositor read the request
+     * declines it. Without a sync (a request sent at show) every one is. */
+    if (!w->fullscreenAsked || (w->fullscreenSync && !w->fullscreenSettling)) { return true; }
+    return fullscreenKept(w);
+}
+
+void btrcWaylandWindowRequestMode(BtrcWaylandWindow *w, int mode, bool on) {
+    if (mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN) { requestFullscreen(w, on); }
+    else if (mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK || mode == BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB) {
+        btrcWaylandSeatRequestMode(w, mode, on);
+    }
+}
+
 static int scaledPixels(const BtrcWaylandWindow *w, int logical) {
     if (!w || logical <= 0) { return 0; }
     if (w->fractionalScale120 > 0u && w->viewport != 0u) {
@@ -276,6 +390,8 @@ static bool changeSize(BtrcWaylandWindow *w, int width, int height, int scale) {
         for (BtrcWaylandGPUView *view = w->gpuViews; view; view = view->next) {
             if (!btrcWaylandSend(w->display->wire, view->surface, 8, "i", scale)) { return false; }
         }
+        /* A cursor that could not be built again keeps its old pixels. */
+        (void)btrcWaylandWindowCursorRescale(w);
     }
     int pxW = scaledPixels(w, width);
     int pxH = scaledPixels(w, height);
@@ -662,6 +778,15 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     if (!strcmp(interface, "wp_viewporter") && !d->viewporter) {
         return (d->viewporter = bindGlobal(d, name, "wp_viewporter", 1, d, NULL)) != 0;
     }
+    if (!strcmp(interface, "zwp_pointer_constraints_v1") && !d->pointerConstraints) {
+        return (d->pointerConstraints = bindGlobal(d, name, "zwp_pointer_constraints_v1", 1, d, NULL)) != 0;
+    }
+    if (!strcmp(interface, "zwp_relative_pointer_manager_v1") && !d->relativePointerManager) {
+        return (d->relativePointerManager = bindGlobal(d, name, "zwp_relative_pointer_manager_v1", 1, d, NULL)) != 0;
+    }
+    if (!strcmp(interface, "zwp_keyboard_shortcuts_inhibit_manager_v1") && !d->shortcutsInhibitManager) {
+        return (d->shortcutsInhibitManager = bindGlobal(d, name, "zwp_keyboard_shortcuts_inhibit_manager_v1", 1, d, NULL)) != 0;
+    }
     if (!strcmp(interface,"zwp_pointer_gestures_v1") && !d->gestures) {
         d->gestureVersion = version < 3 ? version : 3;
         d->gesturesName = name;
@@ -937,7 +1062,9 @@ static bool xdgEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent
     if (w->activated != w->configuredActivated) {
         w->activated = w->configuredActivated;
         if (w->display->accessibilityChanged) { w->display->accessibilityChanged(); }
+        if (!w->activated && !btrcWaylandSeatsDeactivated(w->display, w)) { return false; }
     }
+    if (!applyFullscreen(w)) { return false; }
     if (w->suspended != w->configuredSuspended) {
         w->suspended = w->configuredSuspended;
         if (!windowEvent(w, w->suspended ? BTRC_SHIM_EVENT_WINDOW_MINIMIZED : BTRC_SHIM_EVENT_WINDOW_RESTORED, 0, 0)) { return false; }
@@ -966,10 +1093,17 @@ static bool toplevelEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
         (void)btrcWaylandInt(event);
         return true;
     }
-    if (opcode == 3) { /* Window menu capabilities; no decoration menu here. */
+    if (opcode == 3) { /* wm_capabilities: what the compositor can do for a toplevel. */
         uint32_t size;
-        (void)btrcWaylandArray(event, &size);
-        return !(size & 3u);
+        const unsigned char *capabilities = btrcWaylandArray(event, &size);
+        if (!event->valid || (size & 3u)) { return false; }
+        w->fullscreenUnavailable = true;
+        for (size_t offset = 0; offset < size; offset += 4) {
+            uint32_t capability;
+            memcpy(&capability, capabilities + offset, sizeof(capability));
+            if (capability == 3) { w->fullscreenUnavailable = false; } /* xdg_toplevel.wm_capabilities.fullscreen */
+        }
+        return true;
     }
     if (opcode) { return false; }
     w->configuredWidth = btrcWaylandInt(event);
@@ -980,9 +1114,11 @@ static bool toplevelEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     w->configuredActivated = false;
     w->configuredSuspended = false;
     w->configuredResizing = false;
+    w->configuredFullscreen = false;
     for (size_t offset = 0; offset < size; offset += 4) {
         uint32_t state;
         memcpy(&state, states + offset, sizeof(state));
+        if (state == 2) { w->configuredFullscreen = true; } /* xdg_toplevel.state.fullscreen */
         if (state == 3) { w->configuredResizing = true; }  /* xdg_toplevel.state.resizing */
         if (state == 4) { w->configuredActivated = true; } /* xdg_toplevel.state.activated */
         if (state == 9) { w->configuredSuspended = true; } /* xdg_toplevel.state.suspended */
@@ -1081,9 +1217,13 @@ bool btrcWaylandWindowMenuBar(BtrcWaylandWindow *w, int height, BtrcWaylandBarPa
 bool btrcWaylandWindowShow(BtrcWaylandWindow *w) {
     if (w->visible) { return true; }
     BtrcWaylandWire *wire = w->display->wire;
+    /* Full screen is sent again with the title: a toplevel that was unmapped
+     * has lost it. The first configure of the new mapping answers. */
+    bool fullscreen = w->fullscreenAsked ? w->fullscreenWanted : w->modes[BTRC_SHIM_WINDOW_MODE_FULL_SCREEN];
     if (!btrcWaylandSend(wire, w->toplevel, 2, "s", w->title) ||
         !btrcWaylandSend(wire, w->toplevel, 3, "s", "btrc") ||
         !btrcWaylandSend(wire, w->toplevel, 8, "ii", w->minWidth, w->minHeight + w->barHeight) ||
+        (fullscreen && !btrcWaylandSend(wire, w->toplevel, 11, "u", 0u)) ||
         !btrcWaylandSend(wire, w->surface, 6, "")) { return false; }
     w->visible = true;
     w->dirty = true;
@@ -1094,10 +1234,14 @@ bool btrcWaylandWindowShow(BtrcWaylandWindow *w) {
 bool btrcWaylandWindowHide(BtrcWaylandWindow *w) {
     btrcWaylandWindowClosePopup(w);
     if (!w->visible) { return true; }
+    bool wasActive = w->activated;
     w->activated = w->configuredActivated = false;
     w->visible = w->configured = false;
+    /* A seat with a keyboard hears of it from the leave; one without, here. */
+    if (wasActive && !btrcWaylandSeatsDeactivated(w->display, w)) { return false; }
     if (w->frame) { btrcWaylandRetire(w->display->wire, w->frame); w->frame = 0; }
     if (w->displayFrameCallback) { btrcWaylandRetire(w->display->wire, w->displayFrameCallback); w->displayFrameCallback = 0; }
+    forgetFullscreenSync(w);
     if (!btrcWaylandSend(w->display->wire, w->surface, 1, "uii", 0u, 0, 0) || !btrcWaylandSend(w->display->wire, w->surface, 6, "")) { return false; }
     if (w->mapped) {
         w->mapped = false;
@@ -1454,6 +1598,9 @@ void btrcWaylandWindowDestroy(BtrcWaylandWindow *w) {
     w->displayFrameActive = false;
     if (w->displayFrameCallback) { btrcWaylandRetire(d->wire, w->displayFrameCallback); w->displayFrameCallback = 0u; }
     if (w->frame) { btrcWaylandRetire(d->wire, w->frame); }
+    if (w->fullscreenSync) { btrcWaylandRetire(d->wire, w->fullscreenSync); }
+    btrcWaylandCursorDestroyBuffer(d, w->customCursorImage.buffer);
+    free(w->customCursorSource.rgba);
     destroyRequest(d->wire, w->fractionalScaleObj, 0);
     destroyRequest(d->wire, w->viewport, 0);
     destroyRequest(d->wire, w->dialog, 0);
@@ -1475,6 +1622,9 @@ void btrcWaylandDisplayClose(BtrcWaylandDisplay *d) {
     destroyRequest(d->wire, d->fractionalScaleManager, 0);
     destroyRequest(d->wire, d->viewporter, 0);
     btrcWaylandSeatsClose(d);
+    destroyRequest(d->wire, d->pointerConstraints, 0);
+    destroyRequest(d->wire, d->relativePointerManager, 0);
+    destroyRequest(d->wire, d->shortcutsInhibitManager, 0);
     btrcWaylandClipboardStop(d);
     BtrcShimEvent event;
     while (btrcWaylandDisplayPop(d, &event)) { }

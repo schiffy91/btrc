@@ -1,0 +1,170 @@
+//! Holds a window's mode and pointer-motion handlers and delivers what its provider noted, on the UI thread.
+
+import Library.Interop.Callback;
+import Library.UI.Native.IWindow;
+
+/// Scoped mode handler registration whose cancellation waits for a delivery in progress.
+class WindowModeRegistration implements ICallbackRegistration {
+	private IWindowModeHandler? _handler;
+	private bool _open = true;
+	private int _active = 0;
+
+	/// Creates an open registration for `handler`.
+	public WindowModeRegistration(IWindowModeHandler handler) { self._handler = handler; }
+
+	/// Reports whether mode changes are still delivered.
+	public bool isOpen() { return self._open; }
+
+	/// Delivers one mode change while the registration is open.
+	public void invoke(WindowModeEvent event) {
+		var handler = self._handler;
+		if (!self._open || handler == null) { return; }
+		self._active++;
+		try { handler.modeChanged(event); }
+		finally {
+			self._active--;
+			if (!self._open && self._active == 0) { self._handler = null; }
+		}
+	}
+
+	/// Stops delivery, reporting pending while a delivery is on the stack.
+	public CallbackCancellation cancel() {
+		self._open = false;
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports how far cancelling has got.
+	public CallbackCancellation pollCompletion() {
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/// Scoped pointer-motion handler registration whose cancellation waits for a delivery in progress.
+class PointerMotionRegistration implements ICallbackRegistration {
+	private IWindowPointerMotionHandler? _handler;
+	private bool _open = true;
+	private int _active = 0;
+
+	/// Creates an open registration for `handler`.
+	public PointerMotionRegistration(IWindowPointerMotionHandler handler) { self._handler = handler; }
+
+	/// Reports whether movement is still delivered.
+	public bool isOpen() { return self._open; }
+
+	/// Delivers one movement while the registration is open.
+	public void invoke(PointerMotionEvent event) {
+		var handler = self._handler;
+		if (!self._open || handler == null) { return; }
+		self._active++;
+		try { handler.pointerMoved(event); }
+		finally {
+			self._active--;
+			if (!self._open && self._active == 0) { self._handler = null; }
+		}
+	}
+
+	/// Stops delivery, reporting pending while a delivery is on the stack.
+	public CallbackCancellation cancel() {
+		self._open = false;
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports how far cancelling has got.
+	public CallbackCancellation pollCompletion() {
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/// What a window provider notes about its modes between two turns of the UI thread, and the handlers it is delivered to.
+/// Mode changes are kept in order and each is delivered. Pointer movement is added up until the next delivery.
+class WindowModeEvents {
+	private Vector<WindowModeRegistration> _modeHandlers = [];
+	private Vector<PointerMotionRegistration> _motionHandlers = [];
+	private Vector<WindowModeEvent> _changes = [];
+	private double _deltaX = 0.0;
+	private double _deltaY = 0.0;
+	private unsigned long long _motionTimestampNs = 0ULL;
+	private bool _moved = false;
+	private bool _delivering = false;
+
+	/// Starts with no handlers and nothing noted.
+	public WindowModeEvents() {}
+
+	/// Registers a mode handler under both the caller's scope and the window's own.
+	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner, CallbackScope window) {
+		if (handler == null || owner == null) { throw "Window mode handler and owner are required"; }
+		var registration = WindowModeRegistration(handler);
+		try { owner.track(registration); window.track(registration); }
+		catch (string error) { registration.cancel(); throw error; }
+		self._modeHandlers.push(registration);
+		return registration;
+	}
+
+	/// Registers a pointer-motion handler under both the caller's scope and the window's own.
+	public ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner, CallbackScope window) {
+		if (handler == null || owner == null) { throw "Window pointer-motion handler and owner are required"; }
+		var registration = PointerMotionRegistration(handler);
+		try { owner.track(registration); window.track(registration); }
+		catch (string error) { registration.cancel(); throw error; }
+		self._motionHandlers.push(registration);
+		return registration;
+	}
+
+	/// Notes one mode change for the next delivery.
+	public void note(WindowMode mode, bool active, WindowModeChangeReason reason) { self._changes.push(WindowModeEvent(mode, active, reason)); }
+
+	/// Adds a distance to the movement waiting for the next delivery.
+	public void noteMotion(double deltaX, double deltaY, unsigned long long timestampNs) {
+		if (deltaX == 0.0 && deltaY == 0.0) { return; }
+		self._deltaX += deltaX;
+		self._deltaY += deltaY;
+		self._motionTimestampNs = timestampNs;
+		self._moved = true;
+	}
+
+	/// Forgets movement that was noted and not yet delivered, as when the pointer is let go.
+	public void dropMotion() { self._deltaX = 0.0; self._deltaY = 0.0; self._moved = false; }
+
+	/// Reports whether a delivery has something to hand over.
+	public bool hasPending() { return !self._changes.isEmpty() || self._moved; }
+
+	/// Hands every noted mode change, then the movement, to the open handlers. A handler that changes a mode again is served in the same delivery.
+	public void deliver() {
+		if (self._delivering) { return; }
+		self._delivering = true;
+		try {
+			while (!self._changes.isEmpty()) {
+				var event = self._changes.get(0);
+				self._changes.remove(0);
+				Vector<WindowModeRegistration> open = [];
+				for (int index = self._modeHandlers.length - 1; index >= 0; index--) {
+					var registration = self._modeHandlers.get(index);
+					if (registration.isOpen()) { open.push(registration); }
+					else if (registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._modeHandlers.remove(index); }
+				}
+				for (int index = open.length - 1; index >= 0; index--) { open.get(index).invoke(event); }
+			}
+			if (self._moved) {
+				var motion = PointerMotionEvent(self._deltaX, self._deltaY, self._motionTimestampNs);
+				self.dropMotion();
+				Vector<PointerMotionRegistration> open = [];
+				for (int index = self._motionHandlers.length - 1; index >= 0; index--) {
+					var registration = self._motionHandlers.get(index);
+					if (registration.isOpen()) { open.push(registration); }
+					else if (registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._motionHandlers.remove(index); }
+				}
+				for (int index = open.length - 1; index >= 0; index--) { open.get(index).invoke(motion); }
+			}
+		} finally { self._delivering = false; }
+	}
+}
