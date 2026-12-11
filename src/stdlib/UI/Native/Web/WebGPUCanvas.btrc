@@ -1,5 +1,6 @@
-//! HTML5 `<canvas>` view and WebGPU presentation surface for `web-wasm32`.
+//! HTML5 `<canvas>` view that presents through WebGPU on `web-wasm32`, with a 2D canvas fallback.
 
+import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.GPU.GPUDevice;
@@ -7,17 +8,77 @@ import Library.GPU.GPUReadback;
 import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUSurfaceRenderer;
 import Library.GPU.GPUTexture;
+#if defined(BTRC_PLATFORM_WEB)
+import Library.GPU.Web.WebCanvasSurface;
+#endif
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.DriverBridge;
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.Web.WebView;
 
-/// Browser `<canvas>` element implementing `IGPUView` over WebGPU (`navigator.gpu`) with 2D canvas and offscreen GPU fallback.
+#if defined(BTRC_PLATFORM_WEB)
+/// Where a `WebGPUCanvas` draws its frames in a browser: on the canvas
+/// itself, which is a WebGPU surface.
+class WebCanvasFrames {
+	/// True: frames are drawn into the canvas's own texture and the browser
+	/// presents them.
+	class bool onCanvas() { return true; }
+
+	/// Null: the canvas supplies each frame's texture.
+	class GPUTexture2D? target(GPUDevice device, int width, int height, bool preferHDR) { return null; }
+
+	/// A renderer that presents on the canvas `selector` names, at `width` by
+	/// `height` pixels. Throws when the canvas cannot give a WebGPU context.
+	class GPUSurfaceRenderer renderer(GPUDevice device, string selector, GPUTexture2D? target, int width, int height, bool capture, bool preferHDR) {
+		var renderer = GPUSurfaceRenderer.forSurface(device, WebCanvasSurface.source(selector), capture, preferHDR);
+		renderer.resize(width, height);
+		return renderer;
+	}
+}
+#else
+/// Where a `WebGPUCanvas` draws its frames in the provider's host build,
+/// which has no canvas to present on: in a texture of the view's size.
+class WebCanvasFrames {
+	/// False: nothing a frame draws reaches a canvas.
+	class bool onCanvas() { return false; }
+
+	/// The texture frames are drawn into: 16-bit float when `preferHDR`.
+	class GPUTexture2D? target(GPUDevice device, int width, int height, bool preferHDR) {
+		var format = preferHDR ? GPU_FORMAT_RGBA16_FLOAT : GPU_FORMAT_RGBA8_UNORM;
+		return GPUTexture2D.create(device, width, height, format, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE);
+	}
+
+	/// A renderer that draws into `target`, whose frames can be read back.
+	class GPUSurfaceRenderer renderer(GPUDevice device, string selector, GPUTexture2D? target, int width, int height, bool capture, bool preferHDR) {
+		if (target == null) { throw "WebGPUCanvas has no texture to draw into"; }
+		return GPUSurfaceRenderer.offscreen(device, target, true);
+	}
+}
+#endif
+
+/// A browser `<canvas>` implementing `IGPUView`.
+///
+/// Where the browser opens a WebGPU device, the view owns that device and a
+/// `GPUSurfaceRenderer` on the canvas: each frame is drawn into the canvas's
+/// own texture and the browser presents it when the page's task ends, so
+/// draw and present in the turn that began the frame. `configure()` selects
+/// depth, 4x multisampling and the canvas's color space.
+///
+/// Where the browser has no WebGPU, the canvas takes a 2D context:
+/// `beginFrame` clears it, `presentRGBA` draws an image on it and
+/// `frameRenderer()` throws, since there is nothing to render with.
+///
+/// The provider's host build, which the test suite runs against an in-memory
+/// DOM, has no canvas to present on: there the view renders into an
+/// offscreen texture on the host's device.
 class WebGPUCanvas extends WebDomView implements IGPUView {
 	private GPUDevice? _device = null;
 	private GPUTexture2D? _target = null;
 	private GPUSurfaceRenderer? _renderer = null;
+	private Vector<GPURenderPipeline> _pipelines = [];
+	private GPUViewConfiguration _configuration = GPUViewConfiguration();
+	private bool _configurationPending = false;
 	private int _targetWidth = 0;
 	private int _targetHeight = 0;
 	private CallbackScope _work = CallbackScope();
@@ -51,30 +112,62 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		self._targetHeight = 0;
 	}
 
+	/* Gives a renderer the configuration asked for before it existed, or
+	 * since its last frame. */
+	private void applyConfiguration(GPUSurfaceRenderer renderer) {
+		if (!self._configurationPending || renderer.frameActive(renderer.frameNumber())) { return; }
+		renderer.configure(self._configuration.copy());
+		self._configurationPending = false;
+	}
+
+	/* Opens the device and the renderer, or brings them to the view's size.
+	 * In a browser the canvas is the surface, so one renderer lasts the
+	 * view's life and is resized with it. The host build draws into a
+	 * texture of the view's size, made again when the size changes. */
 	private void ensureRenderer(int width, int height) {
 		if (width <= 0 || height <= 0) { return; }
-		if (self._renderer != null && self._renderer.isOpen() && self._targetWidth == width && self._targetHeight == height) {
+		var current = self._renderer;
+		bool sized = self._targetWidth == width && self._targetHeight == height;
+		/* An open frame keeps its size; the next beginFrame follows the view. */
+		if (current != null && current.isOpen() && (sized || current.frameActive(current.frameNumber()))) {
+			self.applyConfiguration(current);
 			return;
 		}
 		if (!GPUDevice.isAvailable()) { return; }
 		try {
 			var device = self._device;
 			if (device == null || device.state() != GPU_DEVICE_READY) {
+				self.releaseTargetAndRenderer();
+				current = null;
 				device = GPUDevice.open(false);
 				self._device = device;
 			}
-			self.releaseTargetAndRenderer();
-			var format = self._preferHDR ? GPU_FORMAT_RGBA16_FLOAT : GPU_FORMAT_RGBA8_UNORM;
-			var target = GPUTexture2D.create(device, width, height, format, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_COPY_SOURCE);
-			var renderer = GPUSurfaceRenderer.offscreen(device, target, true);
-			self._target = target;
-			self._renderer = renderer;
+			if (current != null && current.isOpen() && WebCanvasFrames.onCanvas()) {
+				self.applyConfiguration(current);
+				current.resize(width, height);
+			} else {
+				self.releaseTargetAndRenderer();
+				var target = WebCanvasFrames.target(device, width, height, self._preferHDR);
+				self._target = target;
+				var renderer = WebCanvasFrames.renderer(device, self.canvasSelector(), target, width, height, self._capture, self._preferHDR);
+				self._renderer = renderer;
+				self._configurationPending = self._configuration.depthFormat != GPU_DEPTH_NONE || self._configuration.sampleCount != 1 || self._configuration.colorSpace != GPU_COLOR_SPACE_SRGB;
+				self.applyConfiguration(renderer);
+			}
 			self._targetWidth = width;
 			self._targetHeight = height;
-		} catch (string err) {
+		} catch (string failure) {
 			self.releaseTargetAndRenderer();
+			/* A canvas that gave out its WebGPU context cannot take a 2D one,
+			 * so a renderer that fails there leaves nothing to present with.
+			 * The host build still has the 2D path. */
+			if (WebCanvasFrames.onCanvas()) { self._error = failure; }
 		}
 	}
+
+	/* Whether frames reach the canvas through a WebGPU surface. Otherwise
+	 * the canvas shows what the 2D path puts on it. */
+	private bool presentsOnCanvas() { return WebCanvasFrames.onCanvas() && self._renderer != null; }
 
 	/// Returns the CSS selector identifying this `<canvas>` element (for example `#btrc-canvas-1`).
 	public string canvasSelector() {
@@ -82,7 +175,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return Strings.copy((char*)btrcWebDomCanvasSelector(self.elementId()));
 	}
 
-	/// Reports whether the browser `<canvas>` WebGPU or 2D presentation context is configured and ready.
+	/// Reports whether the canvas has its presentation context, WebGPU or 2D, and is ready for frames.
 	public bool isWebGPUReady() {
 		self.requireOpen();
 		return self._webGPUReady && btrcWebDomCanvasIsWebGPUReady(self.elementId());
@@ -106,7 +199,9 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		}
 	}
 
-	/// Configures or polls the HTML5 `<canvas>` WebGPU or 2D surface context and offscreen GPU renderer.
+	/// Opens what the view presents with: a WebGPU device and a renderer on
+	/// the canvas, or the canvas's 2D context where the browser has no WebGPU.
+	/// False with error() set when neither can be had.
 	public bool poll() {
 		self.requireOpen();
 		if (!self._error.isEmpty()) { return false; }
@@ -114,6 +209,9 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		int height = self.pixelHeight();
 		if (width <= 0) { width = 1; }
 		if (height <= 0) { height = 1; }
+		/* A canvas keeps the first kind of context it gives out, so the 2D
+		 * fallback is chosen before anything asks for a WebGPU context. */
+		if (!GPUDevice.isAvailable()) { btrcWebDomCanvasUse2D(self.elementId()); }
 		bool ready = btrcWebDomCanvasConfigureWebGPU(self.elementId(), width, height, self._preferHDR);
 		self._webGPUReady = ready;
 		if (!ready) {
@@ -123,6 +221,11 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		}
 		btrcWebTelemetryRecordGpuMemory((uint64_t)((unsigned long long)width * (unsigned long long)height * 4ULL));
 		self.ensureRenderer(width, height);
+		if (!self._error.isEmpty()) {
+			self._webGPUReady = false;
+			btrcWebTelemetryRecordGpuError();
+			return false;
+		}
 		return true;
 	}
 
@@ -148,7 +251,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return btrcWebDomCanvasPixelHeight(self.elementId());
 	}
 
-	/// Returns the active GPU surface renderer bound to this canvas, initializing it on demand when available.
+	/// The renderer of this canvas's frames, opened on demand. Throws where the browser has no WebGPU.
 	public GPUSurfaceRenderer frameRenderer() {
 		self.requireOpen();
 		if (self._renderer == null) {
@@ -159,10 +262,12 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return renderer;
 	}
 
-	/// Presents an RGBA software or readback image directly onto the HTML5 `<canvas>` surface.
+	/// Draws an RGBA image on the canvas through its 2D context. False when
+	/// the image is empty or the canvas presents through WebGPU, whose frames
+	/// come from frameRenderer().
 	public bool presentRGBA(Image pixels) {
 		self.requireOpen();
-		if (pixels == null || pixels.isEmpty() || pixels.data == null) {
+		if (pixels == null || pixels.isEmpty() || pixels.data == null || self.presentsOnCanvas()) {
 			btrcWebTelemetryRecordGpuError();
 			return false;
 		}
@@ -177,7 +282,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return ok;
 	}
 
-	/// Acquires a drawable frame for the canvas, clearing its 2D/WebGPU backing surface when no native GPU driver is bound.
+	/// Acquires the canvas's next frame, cleared to the color. On the 2D fallback it clears the canvas and there is nothing to draw into.
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		self.requireOpen();
 		if (!self.isVisible() || self.pixelWidth() <= 0 || self.pixelHeight() <= 0) {
@@ -192,12 +297,16 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 				return GPU_SURFACE_FRAME_UNAVAILABLE;
 			}
 		}
-		if (self._renderer == null) {
-			self.ensureRenderer(self.pixelWidth(), self.pixelHeight());
+		/* Follows the canvas's size and takes a configuration set since the last frame. */
+		self.ensureRenderer(self.pixelWidth(), self.pixelHeight());
+		if (!self._error.isEmpty()) {
+			btrcWebTelemetryRecordGpuError();
+			return GPU_SURFACE_FRAME_UNAVAILABLE;
 		}
 		uint64_t acquiredNs = btrcWebDomMonotonicNowNs();
 		btrcWebTelemetryRecordGpuAcquire(acquiredNs >= acquireStartNs ? (acquiredNs - acquireStartNs) : (uint64_t)0, retried);
-		bool cleared = btrcWebDomCanvasClearRGBA(self.elementId(), self.clampChannel(red), self.clampChannel(green), self.clampChannel(blue), self.clampChannel(alpha));
+		/* A canvas that presents through WebGPU is cleared by the frame's render pass. */
+		bool cleared = self.presentsOnCanvas() || btrcWebDomCanvasClearRGBA(self.elementId(), self.clampChannel(red), self.clampChannel(green), self.clampChannel(blue), self.clampChannel(alpha));
 		var renderer = self._renderer;
 		if (renderer == null) {
 			uint64_t endNs = btrcWebDomMonotonicNowNs();
@@ -223,11 +332,13 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		return avail;
 	}
 
-	/// Creates a render pipeline on the canvas renderer's GPU device.
+	/// Creates a render pipeline on the canvas renderer's GPU device. The view closes it with its device.
 	public GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
 		self.requireOpen();
 		var renderer = self.frameRenderer();
-		return GPURenderPipeline.create(renderer.device(), vertex, pixel, state);
+		var pipeline = GPURenderPipeline.create(renderer.device(), vertex, pixel, state);
+		self._pipelines.push(pipeline);
+		return pipeline;
 	}
 
 	/// Starts a bounded pixel readback from a capturable WebGPU canvas frame.
@@ -243,34 +354,78 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 		self._captureRequested = true;
 	}
 
-	/// Requests extended-dynamic-range canvas presentation before `poll()`.
+	/// Asks for an extended-range canvas (16-bit float, linear sRGB, values
+	/// above 1.0 shown brighter than SDR white) before `poll()` opens the
+	/// renderer. A browser that cannot present one keeps the 8-bit canvas.
 	public void setExtendedDynamicRange(bool enabled) {
 		self.requireOpen();
 		self._preferHDR = enabled;
 	}
 
-	/// Reports whether this `<canvas>` is configured for HDR output.
+	/// True once the canvas presents an extended-range or float format.
 	public bool isHDR() {
 		self.requireOpen();
-		return self._preferHDR && btrcWebDomCanvasSupportsHDR(self.elementId());
+		var renderer = self._renderer;
+		return renderer != null && renderer.isOpen() && renderer.isHDR();
 	}
 
-	/// Returns the display's current linear EDR headroom (1.0 on standard SDR canvases).
+	/// Always 1.0: a browser does not tell a page how far above SDR white its
+	/// display reaches, on an HDR display either. An extended-range canvas
+	/// still shows values above 1.0 brighter where the display can.
 	public double currentEdrHeadroom() {
 		self.requireOpen();
-		return self.isHDR() ? 2.0 : 1.0;
+		return 1.0;
 	}
 
-	/// Returns the display's maximum linear EDR headroom (1.0 on standard SDR canvases).
+	/// Always 1.0, for the reason currentEdrHeadroom() gives.
 	public double potentialEdrHeadroom() {
 		self.requireOpen();
-		return btrcWebDomCanvasSupportsHDR(self.elementId()) ? 2.0 : 1.0;
+		return 1.0;
 	}
 
-	/// Releases any surface renderer, offscreen texture and device before closing the `<canvas>` DOM element.
+	/// Sets the depth attachment, the sample count (1 or 4) and the canvas
+	/// color space of the frames that follow. Before the view is ready the
+	/// values are kept for its first frame. Afterwards they apply now when no
+	/// frame is open, and from the next beginFrame otherwise. Pipelines made
+	/// for the old state must be made again.
+	public void configure(GPUViewConfiguration configuration) {
+		self.requireOpen();
+		if (configuration.sampleCount != 1 && configuration.sampleCount != 4) { throw f"A GPU view takes 1 or 4 samples, not {configuration.sampleCount}"; }
+		self._configuration = configuration.copy();
+		self._configurationPending = true;
+		var renderer = self._renderer;
+		if (renderer != null && renderer.isOpen()) { self.applyConfiguration(renderer); }
+	}
+
+	/// The configuration in effect. Its color space is the one the browser's
+	/// canvas accepted once the view is ready, and the requested one before.
+	public GPUViewConfiguration configuration() {
+		self.requireOpen();
+		var renderer = self._renderer;
+		if (renderer == null || !renderer.isOpen() || self._configurationPending) { return self._configuration.copy(); }
+		return renderer.configuration();
+	}
+
+	/// Whether the browser's canvases take `colorSpace`. sRGB always; Display
+	/// P3 and extended linear float16 where the browser accepts them, which
+	/// is known once poll() is true; Rec. 2020 never, as a canvas has no such
+	/// color space. The browser converts to the display, so the answer does
+	/// not say the display itself has that gamut or range.
+	public bool supportsColorSpace(GPUColorSpace colorSpace) {
+		self.requireOpen();
+		if (colorSpace == GPU_COLOR_SPACE_SRGB) { return true; }
+		var renderer = self._renderer;
+		return renderer != null && renderer.isOpen() && renderer.supportsColorSpace(colorSpace);
+	}
+
+	/// Closes the renderer, the pipelines made through the view and the device, then the `<canvas>` element.
 	public void closeSubtree() {
 		self._work.cancel();
 		self.releaseTargetAndRenderer();
+		for pipeline in self._pipelines {
+			if (pipeline.isOpen()) { pipeline.close(); }
+		}
+		self._pipelines.clear();
 		var device = self._device;
 		self._device = null;
 		if (device != null && device.state() == GPU_DEVICE_READY) { device.close(); }

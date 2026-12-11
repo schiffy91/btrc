@@ -33,6 +33,7 @@ import pytest
 from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.webgpu_browser import WebToolchain
 from tests.unit.python.provider_matrix_fixtures import MatrixClassifier, ProviderMatrix, ReferenceResolver
 
 REPO = Path(__file__).resolve().parents[3]
@@ -105,6 +106,26 @@ def test_media_dsp_format_check() -> None:
     assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
+WEB_DSP_SOURCE = """
+import Library.Media.DSP;
+import Library.Media.DSP.CPUDSP;
+import Library.Media.DSP.GPUDSP;
+import Library.Media.DSP.HybridDspScheduler;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+import Library.Media.DSP.SignalGraph;
+
+int main() {
+	int kernels = GPUDSP.shaderCatalogCount();
+	IDSP dsp = DSP.create(DSP_BACKEND_AUTO);
+	var sig = dsp.createSignal(SignalSpec(2, 2, 128, 48000));
+	dsp.sanitize(sig);
+	dsp.close();
+	return kernels == 57 ? 0 : 1;
+}
+"""
+
+
 def test_media_dsp_provider_matrix_and_six_target_portability(tmp_path: Path) -> None:
     """Library.Media.DSP has zero platform-specific leaks across all 6 target OS families and all 4 GPU backends."""
     # 1. ProviderMatrix resolution across all 6 platform families.
@@ -151,38 +172,10 @@ int main() {
         assert not plan.get("frameworks"), (target, plan)
         assert not plan.get("libraries"), (target, plan)
 
-    # 3. Full Library.Media.DSP compiles for web-wasm32 and emits valid WGSL for all 57 kernels.
-    web_source = """
-import Library.Media.DSP;
-import Library.Media.DSP.CPUDSP;
-import Library.Media.DSP.GPUDSP;
-import Library.Media.DSP.HybridDspScheduler;
-import Library.Media.DSP.IDSP;
-import Library.Media.DSP.Signal;
-import Library.Media.DSP.SignalGraph;
-
-int main() {
-	int kernels = GPUDSP.shaderCatalogCount();
-	IDSP dsp = DSP.create(DSP_BACKEND_AUTO);
-	var sig = dsp.createSignal(SignalSpec(2, 2, 128, 48000));
-	dsp.sanitize(sig);
-	dsp.close();
-	return kernels == 57 ? 0 : 1;
-}
-"""
+    # 3. The DSP program of test_media_dsp_compiles_for_web_wasm32, for every GPU target.
+    web_source = WEB_DSP_SOURCE
     web_path = tmp_path / "WebDspTarget.btrc"
     web_path.write_text(web_source, encoding="utf-8")
-    web_compiled = Compiler().compile(
-        web_source,
-        str(web_path),
-        CompilerOptions(
-            target="web-wasm32", gpu_target="auto", strict_imports=True, use_cache=False, use_ast_cache=False
-        ),
-    )
-    assert web_compiled.successful, (web_compiled.failure, web_compiled.diagnostics)
-    assert web_compiled.c_source is not None
-    wgsl_matches = WGSL_PAYLOAD.findall(web_compiled.c_source)
-    assert len(wgsl_matches) == EXPECTED_KERNEL_COUNT
 
     # 4. All 4 GPU shader targets (MSL, SPIR-V, PTX, WGSL) compile and pass spirv-val / naga.
     multi_gpu = Compiler().compile(
@@ -221,6 +214,31 @@ int main() {
             wgsl_file.write_text(bytes(vals[:-1]).decode("utf-8"), encoding="utf-8")
             chk = subprocess.run([naga, str(wgsl_file)], capture_output=True, text=True, timeout=TOOL_TIMEOUT)
             assert chk.returncode == 0, f"naga rejected {name}: {chk.stdout}{chk.stderr}"
+
+
+def test_media_dsp_compiles_for_web_wasm32(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Full Library.Media.DSP compiles for web-wasm32 and embeds WGSL for all 57 kernels.
+
+    GPUDSP runs on the WebGPU backend there, whose driver binding is read
+    from Emscripten's headers, so the compile needs Emscripten's sysroot.
+    """
+    emcc = WebToolchain.require_emcc()
+    sysroot = WebToolchain.sysroot_of(emcc)
+    assert sysroot is not None
+    monkeypatch.setenv("BTRC_NATIVE_TARGET", "wasm32-unknown-emscripten")
+    monkeypatch.setenv("BTRC_NATIVE_SYSROOT", str(sysroot))
+    web_path = tmp_path / "WebDspTarget.btrc"
+    web_path.write_text(WEB_DSP_SOURCE, encoding="utf-8")
+    web_compiled = Compiler().compile(
+        WEB_DSP_SOURCE,
+        str(web_path),
+        CompilerOptions(
+            target="web-wasm32", gpu_target="auto", strict_imports=True, use_cache=False, use_ast_cache=False
+        ),
+    )
+    assert web_compiled.successful, (web_compiled.failure, web_compiled.diagnostics)
+    assert web_compiled.c_source is not None
+    assert len(WGSL_PAYLOAD.findall(web_compiled.c_source)) == EXPECTED_KERNEL_COUNT
 
 
 PARITY_HARNESS_BTRC = r"""

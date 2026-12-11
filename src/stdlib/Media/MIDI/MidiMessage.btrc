@@ -1,0 +1,360 @@
+//! MIDI 1.0 messages as plain 32-byte values a realtime callback can read,
+//! build and copy without allocating.
+//!
+//! A `MidiMessage` holds one complete message of up to three bytes, or one
+//! chunk of a System Exclusive message. Its timestamp is in nanoseconds on
+//! the host clock the audio providers stamp their periods with
+//! (`AudioBlockView.hostNanoseconds`), so a callback can place an event on
+//! the frame it belongs to. `MidiMessages` classifies a message, reads its
+//! fields and builds new ones; every member is `@realtime`.
+//!
+//! A System Exclusive message of any length travels as a run of chunks, each
+//! carrying up to 16 bytes of it: the first has
+//! `MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_START` and begins with 0xF0, the last
+//! has `MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_END` and ends with 0xF7. System
+//! Realtime messages may arrive between the chunks of one message.
+//!
+//! @example Building and reading a message
+//!     import Library.Media.MIDI.MidiMessage;
+//!
+//!     struct MidiMessage note = MidiMessages.noteOn(9, 36, 100);
+//!     if (MidiMessages.kind(note) != MIDI_MESSAGE_NOTE_ON || MidiMessages.channel(note) != 9) { return 1; }
+//!     if (MidiMessages.note(note) != 36 || MidiMessages.velocity(note) != 100 || note.length != 3u) { return 1; }
+//!     struct MidiMessage bend = MidiMessages.pitchBend(0, -8192);
+//!     if (MidiMessages.pitchBendValue(bend) != -8192 || bend.bytes[1] != 0 || bend.bytes[2] != 0) { return 1; }
+//!     if (!MidiMessages.isRealtime(MidiMessages.clock()) || MidiMessages.isChannelVoice(MidiMessages.clock())) { return 1; }
+
+/// What a `MidiMessage` is.
+///
+/// @see MidiMessages.kind
+enum MidiMessageKind {
+	/// An empty value, or bytes that are no MIDI 1.0 message.
+	MIDI_MESSAGE_NONE,
+	/// Note Off (0x8n): a note and a release velocity.
+	MIDI_MESSAGE_NOTE_OFF,
+	/// Note On (0x9n): a note and a velocity. Velocity 0 means Note Off.
+	MIDI_MESSAGE_NOTE_ON,
+	/// Polyphonic Key Pressure (0xAn): a note and a pressure.
+	MIDI_MESSAGE_POLY_PRESSURE,
+	/// Control Change (0xBn): a controller number and a value.
+	MIDI_MESSAGE_CONTROL_CHANGE,
+	/// Program Change (0xCn): a program number.
+	MIDI_MESSAGE_PROGRAM_CHANGE,
+	/// Channel Pressure (0xDn): one pressure for the channel.
+	MIDI_MESSAGE_CHANNEL_PRESSURE,
+	/// Pitch Bend (0xEn): a 14-bit bend.
+	MIDI_MESSAGE_PITCH_BEND,
+	/// A chunk of a System Exclusive message (0xF0 ... 0xF7).
+	MIDI_MESSAGE_SYSTEM_EXCLUSIVE,
+	/// MIDI Time Code Quarter Frame (0xF1).
+	MIDI_MESSAGE_TIME_CODE,
+	/// Song Position Pointer (0xF2): a 14-bit count of MIDI beats.
+	MIDI_MESSAGE_SONG_POSITION,
+	/// Song Select (0xF3): a song number.
+	MIDI_MESSAGE_SONG_SELECT,
+	/// Tune Request (0xF6).
+	MIDI_MESSAGE_TUNE_REQUEST,
+	/// Timing Clock (0xF8), 24 per quarter note.
+	MIDI_MESSAGE_CLOCK,
+	/// Start (0xFA).
+	MIDI_MESSAGE_START,
+	/// Continue (0xFB).
+	MIDI_MESSAGE_CONTINUE,
+	/// Stop (0xFC).
+	MIDI_MESSAGE_STOP,
+	/// Active Sensing (0xFE).
+	MIDI_MESSAGE_ACTIVE_SENSING,
+	/// System Reset (0xFF).
+	MIDI_MESSAGE_RESET
+};
+
+/// The bits of `MidiMessage.flags`.
+enum MidiMessageFlag {
+	/// The value is a chunk of a System Exclusive message.
+	MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE = 1,
+	/// The chunk is the first of its message; its first byte is 0xF0.
+	MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_START = 2,
+	/// The chunk is the last of its message.
+	MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_END = 4,
+	/// The message was cut short by another status byte instead of ending
+	/// with 0xF7. Set together with the end flag; discard the message.
+	MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_ABORTED = 8,
+	/// The queue was full and dropped at least one message just before this
+	/// one. A System Exclusive message in progress is missing chunks.
+	MIDI_MESSAGE_FLAG_AFTER_OVERFLOW = 16
+};
+
+/// One MIDI 1.0 message, or one chunk of a System Exclusive message.
+///
+/// The layout is fixed at 32 bytes. `bytes[0]` is always a status byte for a
+/// message that is not System Exclusive: an input expands running status
+/// before it queues a message.
+///
+/// @see MidiMessages
+struct MidiMessage {
+	/// When the message arrived, in nanoseconds on the audio host clock.
+	/// Zero in a message built by `MidiMessages`.
+	unsigned long long timestampNanoseconds;
+	/// How many of `bytes` are used: 1 to 3 for a message, 0 to 16 for a
+	/// System Exclusive chunk.
+	unsigned int length;
+	/// A combination of `MidiMessageFlag` bits.
+	unsigned int flags;
+	/// The message's bytes; those past `length` are zero.
+	unsigned char bytes[16];
+};
+
+/// The consumer end of one input's queue, for a realtime callback.
+///
+/// A plain value: copy it into the callback's context before the stream
+/// starts. It stays valid until the input closes.
+///
+/// @see IMidiInput.realtimeQueue
+/// @see Midi.tryReceive
+struct MidiRealtimeQueue {
+	/// The queue's storage. Treat it as opaque.
+	void* storage;
+};
+
+/// Classifies, reads and builds `MidiMessage` values.
+///
+/// Channels count from 0 to 15, as they do on the wire. A builder masks each
+/// argument to the bits the message has room for.
+class MidiMessages {
+	/// What `message` is.
+	///
+	/// @returns the kind, or `MIDI_MESSAGE_NONE` for an empty value or an
+	/// undefined status byte
+	@realtime
+	class MidiMessageKind kind(struct MidiMessage message) {
+		if ((message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) != 0u) { return MIDI_MESSAGE_SYSTEM_EXCLUSIVE; }
+		if (message.length == 0u) { return MIDI_MESSAGE_NONE; }
+		int status = (int)message.bytes[0];
+		if (status < 0x80) { return MIDI_MESSAGE_NONE; }
+		if (status < 0xF0) {
+			int high = status & 0xF0;
+			if (high == 0x80) { return MIDI_MESSAGE_NOTE_OFF; }
+			if (high == 0x90) { return MIDI_MESSAGE_NOTE_ON; }
+			if (high == 0xA0) { return MIDI_MESSAGE_POLY_PRESSURE; }
+			if (high == 0xB0) { return MIDI_MESSAGE_CONTROL_CHANGE; }
+			if (high == 0xC0) { return MIDI_MESSAGE_PROGRAM_CHANGE; }
+			if (high == 0xD0) { return MIDI_MESSAGE_CHANNEL_PRESSURE; }
+			return MIDI_MESSAGE_PITCH_BEND;
+		}
+		if (status == 0xF1) { return MIDI_MESSAGE_TIME_CODE; }
+		if (status == 0xF2) { return MIDI_MESSAGE_SONG_POSITION; }
+		if (status == 0xF3) { return MIDI_MESSAGE_SONG_SELECT; }
+		if (status == 0xF6) { return MIDI_MESSAGE_TUNE_REQUEST; }
+		if (status == 0xF8) { return MIDI_MESSAGE_CLOCK; }
+		if (status == 0xFA) { return MIDI_MESSAGE_START; }
+		if (status == 0xFB) { return MIDI_MESSAGE_CONTINUE; }
+		if (status == 0xFC) { return MIDI_MESSAGE_STOP; }
+		if (status == 0xFE) { return MIDI_MESSAGE_ACTIVE_SENSING; }
+		if (status == 0xFF) { return MIDI_MESSAGE_RESET; }
+		return MIDI_MESSAGE_NONE;
+	}
+
+	/// Whether `message` is a channel voice message (0x80 to 0xEF).
+	@realtime
+	class bool isChannelVoice(struct MidiMessage message) { return (message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) == 0u && message.length > 0u && message.bytes[0] >= 0x80 && message.bytes[0] < 0xF0; }
+
+	/// Whether `message` is a System Realtime message (0xF8 to 0xFF).
+	@realtime
+	class bool isRealtime(struct MidiMessage message) { return (message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) == 0u && message.length > 0u && message.bytes[0] >= 0xF8; }
+
+	/// Whether `message` is a System Common message (0xF1 to 0xF6).
+	@realtime
+	class bool isSystemCommon(struct MidiMessage message) { return (message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) == 0u && message.length > 0u && message.bytes[0] > 0xF0 && message.bytes[0] < 0xF7; }
+
+	/// Whether `message` is a chunk of a System Exclusive message.
+	@realtime
+	class bool isSystemExclusive(struct MidiMessage message) { return (message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) != 0u; }
+
+	/// Whether `message` starts a note: a Note On with a velocity above 0.
+	@realtime
+	class bool isNoteOn(struct MidiMessage message) { return MidiMessages.isChannelVoice(message) && ((int)message.bytes[0] & 0xF0) == 0x90 && message.bytes[2] != 0; }
+
+	/// Whether `message` ends a note: a Note Off, or a Note On with velocity 0.
+	@realtime
+	class bool isNoteOff(struct MidiMessage message) {
+		if (!MidiMessages.isChannelVoice(message)) { return false; }
+		int high = (int)message.bytes[0] & 0xF0;
+		return high == 0x80 || (high == 0x90 && message.bytes[2] == 0);
+	}
+
+	/// The channel of a channel voice message.
+	///
+	/// @returns 0 to 15, or -1 for any other message
+	@realtime
+	class int channel(struct MidiMessage message) { return MidiMessages.isChannelVoice(message) ? (int)message.bytes[0] & 0x0F : -1; }
+
+	/// The first data byte: a note number, a controller number, a program, a
+	/// channel pressure, a quarter-frame value or a song number.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int note(struct MidiMessage message) { return (int)message.bytes[1] & 0x7F; }
+
+	/// The second data byte: a velocity, a key pressure or a controller value.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int velocity(struct MidiMessage message) { return (int)message.bytes[2] & 0x7F; }
+
+	/// The controller number of a Control Change.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int controller(struct MidiMessage message) { return (int)message.bytes[1] & 0x7F; }
+
+	/// The value of a Control Change.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int controllerValue(struct MidiMessage message) { return (int)message.bytes[2] & 0x7F; }
+
+	/// The program of a Program Change.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int program(struct MidiMessage message) { return (int)message.bytes[1] & 0x7F; }
+
+	/// The pressure of a Channel Pressure or Polyphonic Key Pressure message.
+	///
+	/// @returns 0 to 127
+	@realtime
+	class int pressure(struct MidiMessage message) { return ((int)message.bytes[0] & 0xF0) == 0xD0 ? (int)message.bytes[1] & 0x7F : (int)message.bytes[2] & 0x7F; }
+
+	/// The bend of a Pitch Bend message.
+	///
+	/// @returns -8192 to 8191, where 0 is no bend
+	@realtime
+	class int pitchBendValue(struct MidiMessage message) { return ((((int)message.bytes[2] & 0x7F) << 7) | ((int)message.bytes[1] & 0x7F)) - 8192; }
+
+	/// The position of a Song Position Pointer, in MIDI beats (sixteenth notes).
+	///
+	/// @returns 0 to 16383
+	@realtime
+	class int songPositionBeats(struct MidiMessage message) { return (((int)message.bytes[2] & 0x7F) << 7) | ((int)message.bytes[1] & 0x7F); }
+
+	/// A message of `length` bytes with no timestamp and no flags.
+	@realtime
+	class struct MidiMessage make(int length, int status, int first, int second) {
+		struct MidiMessage message;
+		message.timestampNanoseconds = 0ULL;
+		message.length = (uint)length;
+		message.flags = 0u;
+		for (int index = 0; index < 16; index++) { message.bytes[index] = (unsigned char)0; }
+		message.bytes[0] = (unsigned char)(status & 0xFF);
+		message.bytes[1] = (unsigned char)(first & 0x7F);
+		message.bytes[2] = (unsigned char)(second & 0x7F);
+		return message;
+	}
+
+	/// A Note On.
+	///
+	/// @param channel 0 to 15
+	/// @param note 0 to 127
+	/// @param velocity 1 to 127; 0 means Note Off
+	@realtime
+	class struct MidiMessage noteOn(int channel, int note, int velocity) { return MidiMessages.make(3, 0x90 | (channel & 0x0F), note, velocity); }
+
+	/// A Note Off.
+	///
+	/// @param channel 0 to 15
+	/// @param note 0 to 127
+	/// @param velocity the release velocity, 0 to 127
+	@realtime
+	class struct MidiMessage noteOff(int channel, int note, int velocity) { return MidiMessages.make(3, 0x80 | (channel & 0x0F), note, velocity); }
+
+	/// A Polyphonic Key Pressure message.
+	///
+	/// @param channel 0 to 15
+	/// @param note 0 to 127
+	/// @param pressure 0 to 127
+	@realtime
+	class struct MidiMessage polyPressure(int channel, int note, int pressure) { return MidiMessages.make(3, 0xA0 | (channel & 0x0F), note, pressure); }
+
+	/// A Control Change.
+	///
+	/// @param channel 0 to 15
+	/// @param controller 0 to 127
+	/// @param value 0 to 127
+	@realtime
+	class struct MidiMessage controlChange(int channel, int controller, int value) { return MidiMessages.make(3, 0xB0 | (channel & 0x0F), controller, value); }
+
+	/// A Program Change.
+	///
+	/// @param channel 0 to 15
+	/// @param program 0 to 127
+	@realtime
+	class struct MidiMessage programChange(int channel, int program) { return MidiMessages.make(2, 0xC0 | (channel & 0x0F), program, 0); }
+
+	/// A Channel Pressure message.
+	///
+	/// @param channel 0 to 15
+	/// @param pressure 0 to 127
+	@realtime
+	class struct MidiMessage channelPressure(int channel, int pressure) { return MidiMessages.make(2, 0xD0 | (channel & 0x0F), pressure, 0); }
+
+	/// A Pitch Bend.
+	///
+	/// @param channel 0 to 15
+	/// @param value -8192 to 8191, where 0 is no bend; clamped to that range
+	@realtime
+	class struct MidiMessage pitchBend(int channel, int value) {
+		int bend = value + 8192;
+		if (bend < 0) { bend = 0; }
+		if (bend > 16383) { bend = 16383; }
+		return MidiMessages.make(3, 0xE0 | (channel & 0x0F), bend & 0x7F, bend >> 7);
+	}
+
+	/// A MIDI Time Code Quarter Frame.
+	///
+	/// @param value the message type in bits 4 to 6 and its nibble in bits 0 to 3
+	@realtime
+	class struct MidiMessage timeCode(int value) { return MidiMessages.make(2, 0xF1, value, 0); }
+
+	/// A Song Position Pointer.
+	///
+	/// @param beats MIDI beats from the start of the song, 0 to 16383; clamped
+	@realtime
+	class struct MidiMessage songPosition(int beats) {
+		int position = beats < 0 ? 0 : (beats > 16383 ? 16383 : beats);
+		return MidiMessages.make(3, 0xF2, position & 0x7F, position >> 7);
+	}
+
+	/// A Song Select.
+	///
+	/// @param song 0 to 127
+	@realtime
+	class struct MidiMessage songSelect(int song) { return MidiMessages.make(2, 0xF3, song, 0); }
+
+	/// A Tune Request.
+	@realtime
+	class struct MidiMessage tuneRequest() { return MidiMessages.make(1, 0xF6, 0, 0); }
+
+	/// A Timing Clock.
+	@realtime
+	class struct MidiMessage clock() { return MidiMessages.make(1, 0xF8, 0, 0); }
+
+	/// A Start.
+	@realtime
+	class struct MidiMessage start() { return MidiMessages.make(1, 0xFA, 0, 0); }
+
+	/// A Continue.
+	@realtime
+	class struct MidiMessage resume() { return MidiMessages.make(1, 0xFB, 0, 0); }
+
+	/// A Stop.
+	@realtime
+	class struct MidiMessage stop() { return MidiMessages.make(1, 0xFC, 0, 0); }
+
+	/// An Active Sensing.
+	@realtime
+	class struct MidiMessage activeSensing() { return MidiMessages.make(1, 0xFE, 0, 0); }
+
+	/// A System Reset.
+	@realtime
+	class struct MidiMessage reset() { return MidiMessages.make(1, 0xFF, 0, 0); }
+}

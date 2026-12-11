@@ -1,0 +1,140 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_hardware_gamepad"
+exports = ["Gamepad", "GamepadEvdev", "GamepadHub", "GamepadTypes"]
+
+[dependencies]
+Core = { path = "../../Core" }
+System_FileSystem = { path = "../../System/FileSystem" }
+
+[[package.providers]]
+module = "GamepadHub"
+implementation = "Linux.GamepadProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "GamepadHub"
+implementation = "Native.GamepadProvider"
+os = ["macos", "ios", "windows", "android", "web"]
+
+[[native.bindings]]
+module = "Linux.GamepadProvider"
+header = "Linux/Evdev.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "btrcEvdevNodes",
+    "btrcEvdevOpen",
+    "btrcEvdevClose",
+    "btrcEvdevCanWrite",
+    "btrcEvdevIdentity",
+    "btrcEvdevName",
+    "btrcEvdevBits",
+    "btrcEvdevProperties",
+    "btrcEvdevKeys",
+    "btrcEvdevAxis",
+    "btrcEvdevRead",
+    "btrcEvdevGrab",
+    "btrcEvdevRumble",
+    "btrcEvdevRumbleStop",
+    "btrcEvdevWatch",
+    "btrcEvdevWatchChanged",
+]
+read-only-borrows = ["btrcEvdevOpen.path"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Linux/Evdev.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.GamepadProvider"]
+os = ["linux"]
+
+# glibc declares O_CLOEXEC, strdup and inotify_init1 only under a feature macro.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Linux.GamepadProvider"]
+os = ["linux"]
+
+[[native.bindings]]
+module = "Native.GamepadProvider"
+header = "GamepadHost.h"
+language = "c"
+standard = "c11"
+symbols = [
+    "btrcGamepadStart",
+    "btrcGamepadStop",
+    "btrcGamepadRefresh",
+    "btrcGamepadLayout",
+    "btrcGamepadSlots",
+    "btrcGamepadSerial",
+    "btrcGamepadName",
+    "btrcGamepadVendor",
+    "btrcGamepadProduct",
+    "btrcGamepadControls",
+    "btrcGamepadAxes",
+    "btrcGamepadButtons",
+    "btrcGamepadAxis",
+    "btrcGamepadCanRumble",
+    "btrcGamepadRumble",
+    "btrcGamepadBatteryLevel",
+    "btrcGamepadBatteryStatus",
+]
+os = ["macos", "ios", "windows", "android", "web"]
+
+[[native.sources]]
+path = "Native/Slots.c"
+language = "c"
+standard = "c11"
+modules = ["Native.GamepadProvider"]
+os = ["macos", "ios", "windows", "android", "web"]
+
+[[native.sources]]
+path = "Apple/GameController.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.GamepadProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.GamepadProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "GameController"
+modules = ["Native.GamepadProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreHaptics"
+modules = ["Native.GamepadProvider"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Windows/XInput.c"
+language = "c"
+standard = "c11"
+modules = ["Native.GamepadProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "xinput1_4"
+modules = ["Native.GamepadProvider"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Android/Gamepads.c"
+language = "c"
+standard = "c11"
+modules = ["Native.GamepadProvider"]
+os = ["android"]
+
+[[native.sources]]
+path = "Web/WebGamepad.c"
+language = "c"
+standard = "c11"
+modules = ["Native.GamepadProvider"]
+os = ["web"]

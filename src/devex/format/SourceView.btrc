@@ -1,0 +1,622 @@
+//! One source text indexed for layout: its lexemes, its code tokens, its
+//! physical lines, and the delimiters, annotations, labels, type bodies,
+//! signatures and statements found among them.
+
+import ../../compiler/btrc/syntax/Tokens.btrc;
+import ./LosslessScanner.btrc;
+import ./Spelling.btrc;
+
+/// What a parenthesized construct is.
+enum ConstructKind {
+	CONSTRUCT_CONDITION,
+	CONSTRUCT_SIGNATURE
+};
+
+/// What every source view of one run shares: the grammar's vocabulary and
+/// the operator lengths already looked up in it.
+class ScanContext {
+	/// The grammar's keywords, operators and annotations.
+	public TokenVocabulary vocabulary;
+	/// The byte length of each grammar operator by ordinal, filled on demand.
+	public Vector<int> operatorLengths = [];
+
+	/// Makes the context of one run.
+	public ScanContext(TokenVocabulary vocabulary) { self.vocabulary = vocabulary; }
+}
+
+/// Indexed lossless lexemes and balanced structural delimiters of one text.
+///
+/// A token is a lexeme that is neither spacing nor a comment; most indexes
+/// here are token indexes. An index that holds no token is -1.
+class SourceView {
+	/// The text this view describes.
+	public string source;
+	/// The length of `source` in bytes.
+	public int length;
+	/// The `LexemeKind` of each lexeme.
+	public Vector<int> kinds;
+	/// The `Spelling` of each lexeme.
+	public Vector<int> spellings;
+	/// The byte offset each lexeme starts at, then the source length.
+	public Vector<int> starts;
+	/// The 1-based line each lexeme starts on.
+	public Vector<int> lines;
+	/// The 1-based line the scanner was on after each lexeme.
+	public Vector<int> endLines;
+	/// How many lexemes the text has.
+	public int lexemeCount;
+	/// The lexeme index of each token.
+	public Vector<int> tokens = [];
+	/// The `Spelling` of each token.
+	public Vector<int> tokenSpellings = [];
+	/// The `LexemeKind` of each token.
+	public Vector<int> tokenKinds = [];
+	/// The 1-based line each token starts on.
+	public Vector<int> tokenLines = [];
+	/// How many tokens the text has.
+	public int tokenCount = 0;
+	/// The byte offset each physical line starts at.
+	public Vector<int> lineStarts = [];
+	/// The byte offset each physical line's content ends at, before its terminator.
+	public Vector<int> lineContentEnds = [];
+	/// How many physical lines the text has; an empty last line counts.
+	public int lineCount = 0;
+	/// The highest line number a lexeme starts or ends on.
+	public int lastLexemeLine = 1;
+	/// For each token that is a matched delimiter, the token it pairs with.
+	public Vector<int> pairs = [];
+	/// The token each annotation starts at: its `@`.
+	public Vector<int> annotationStarts = [];
+	/// The last token of each annotation: its name, or the `)` of its clause.
+	public Vector<int> annotationEnds = [];
+	/// For each token, the brace token that most closely encloses it.
+	public Vector<int> containingBraces = [];
+	/// Whether each token is the colon of a statement label.
+	public Vector<bool> labelColons = [];
+	/// Whether each token is the colon that ends a `case` or `default` label.
+	public Vector<bool> caseColons = [];
+	/// The label colon tokens, in source order.
+	public Vector<int> labelColonTokens = [];
+	/// Whether each token is the brace that opens a type body.
+	public Vector<bool> classBraceFlags = [];
+	/// The braces that open type bodies, in source order.
+	public Vector<int> classBraces = [];
+	/// The first token on each line, indexed by 1-based line number.
+	public Vector<int> lineFirstTokens = [];
+	/// The last token that starts on each line, indexed by 1-based line number.
+	public Vector<int> lineLastTokens = [];
+	/// The `ConstructKind` of each construct; filled by `indexConstructs`.
+	public Vector<int> constructKinds = [];
+	/// The first token of each construct: a control word, or a declaration's first token.
+	public Vector<int> constructStarts = [];
+	/// The `(` of each construct.
+	public Vector<int> constructOpens = [];
+	/// The `)` of each construct.
+	public Vector<int> constructCloses = [];
+	/// The `{` of each signature that has a body.
+	public Vector<int> constructBodies = [];
+	/// Whether each token is the `;` that ends a bodiless signature.
+	public Vector<bool> signatureSemicolons = [];
+	/// The construct index of each function: a signature with a matched body.
+	public Vector<int> functionConstructs = [];
+	/// The `}` of each function's body.
+	public Vector<int> functionBodyCloses = [];
+	/// The brace that encloses each function.
+	public Vector<int> functionParents = [];
+	/// The first token of each statement; filled by `indexStatements`.
+	public Vector<int> statementStarts = [];
+	/// The `;` of each statement.
+	public Vector<int> statementEnds = [];
+	private TokenVocabulary vocabulary;
+	private Vector<int> annotationAt = [];
+	private Vector<bool> annotationTokens = [];
+	private bool constructsIndexed = false;
+	private bool statementsIndexed = false;
+
+	/// Scans and indexes `source`.
+	///
+	/// @param source well-formed UTF-8
+	/// @param context the run's vocabulary
+	public SourceView(string source, ScanContext context) {
+		self.source = source;
+		self.length = source.length;
+		self.vocabulary = context.vocabulary;
+		Lexemes lexemes = LosslessScanner(source, context.vocabulary, context.operatorLengths).scan();
+		self.kinds = lexemes.kinds;
+		self.spellings = lexemes.spellings;
+		self.starts = lexemes.starts;
+		self.lines = lexemes.lines;
+		self.endLines = lexemes.endLines;
+		self.lexemeCount = self.kinds.length;
+		self.indexTokens();
+		self.indexPhysicalLines();
+		self.indexDelimiterPairs();
+		self.indexAnnotations();
+		self.indexContainingBraces();
+		self.indexStatementColons();
+		self.indexClassBraces();
+	}
+
+	/// The byte offset token `token` starts at.
+	public int tokenStart(int token) { return self.starts.get(self.tokens.get(token)); }
+
+	/// The byte offset just past token `token`.
+	public int tokenEnd(int token) { return self.starts.get(self.tokens.get(token) + 1); }
+
+	/// The text of token `token`.
+	public string tokenText(int token) {
+		int start = self.tokenStart(token);
+		return self.source.substring(start, self.tokenEnd(token) - start);
+	}
+
+	/// The spelling of token `token`, or `SPELL_OTHER` past the last token.
+	public int spellingAt(int token) { return token >= 0 && token < self.tokenCount ? self.tokenSpellings.get(token) : SPELL_OTHER; }
+
+	/// The text of physical line `line`, counted from 0, without its terminator.
+	public string lineText(int line) {
+		int start = self.lineStarts.get(line);
+		return self.source.substring(start, self.lineContentEnds.get(line) - start);
+	}
+
+	/// The source from byte `start` up to byte `end`.
+	public string slice(int start, int end) { return self.source.substring(start, end - start); }
+
+	/// Whether token `token` belongs to an annotation.
+	public bool inAnnotation(int token) { return self.annotationTokens.get(token); }
+
+	/// The index of the annotation that starts at token `token`, or -1.
+	public int annotationStartingAt(int token) { return self.annotationAt.get(token); }
+
+	private void indexTokens() {
+		int lastLine = 1;
+		for (int index = 0; index < self.lexemeCount; index++) {
+			int kind = self.kinds.get(index);
+			if (kind > LEXEME_PREPROCESSOR) { continue; }
+			self.tokens.push(index);
+			self.tokenSpellings.push(self.spellings.get(index));
+			self.tokenKinds.push(kind);
+			self.tokenLines.push(self.lines.get(index));
+		}
+		self.tokenCount = self.tokens.length;
+		if (self.lexemeCount > 0) { lastLine = self.endLines.get(self.lexemeCount - 1); }
+		self.lastLexemeLine = lastLine;
+		for (int line = 0; line <= lastLine + 1; line++) {
+			self.lineFirstTokens.push(-1);
+			self.lineLastTokens.push(-1);
+		}
+		for (int token = 0; token < self.tokenCount; token++) {
+			int line = self.tokenLines.get(token);
+			if (self.lineFirstTokens.get(line) < 0) { self.lineFirstTokens.set(line, token); }
+			self.lineLastTokens.set(line, token);
+		}
+	}
+
+	private void indexPhysicalLines() {
+		string source = self.source;
+		int length = self.length;
+		int position = 0;
+		while (position < length) {
+			int newline = position;
+			while (newline < length && source[newline] != '\n') { newline++; }
+			if (newline >= length) {
+				self.lineStarts.push(position);
+				self.lineContentEnds.push(length);
+				position = length;
+			} else {
+				self.lineStarts.push(position);
+				self.lineContentEnds.push(newline > position && source[newline - 1] == '\r' ? newline - 1 : newline);
+				position = newline + 1;
+			}
+		}
+		if (length == 0 || source[length - 1] == '\n' || source[length - 1] == '\r') {
+			self.lineStarts.push(length);
+			self.lineContentEnds.push(length);
+		}
+		self.lineCount = self.lineStarts.length;
+	}
+
+	private void indexDelimiterPairs() {
+		Vector<int> parens = [];
+		Vector<int> brackets = [];
+		Vector<int> braces = [];
+		for (int token = 0; token < self.tokenCount; token++) { self.pairs.push(-1); }
+		for (int token = 0; token < self.tokenCount; token++) {
+			int spelling = self.tokenSpellings.get(token);
+			if (spelling < SPELL_OPEN_PAREN || spelling > SPELL_CLOSE_BRACE) { continue; }
+			if (spelling == SPELL_OPEN_PAREN) {
+				parens.push(token);
+			} else if (spelling == SPELL_OPEN_BRACKET) {
+				brackets.push(token);
+			} else if (spelling == SPELL_OPEN_BRACE) {
+				braces.push(token);
+			} else {
+				Vector<int> stack = spelling == SPELL_CLOSE_PAREN ? parens : (spelling == SPELL_CLOSE_BRACKET ? brackets : braces);
+				if (stack.length == 0) { continue; }
+				int open = stack.pop();
+				self.pairs.set(open, token);
+				self.pairs.set(token, open);
+			}
+		}
+	}
+
+	/* Annotations whose "(" opens their own clause rather than a tuple type. */
+	private class bool clauseAnnotation(string name) { return name == "gpu" || name == "vertex_input" || name == "vertexInput" || name == "blocking" || name == "alloc" || name == "must_close" || name == "resource" || name == "requires" || name == "ensures" || name == "skip" || name == "effect"; }
+
+	private class bool alwaysStackedAnnotation(string name) { return name == "aspect" || name == "resource" || name == "must_close" || name == "effect" || name == "skip"; }
+
+	private bool builtinAnnotation(string name) { return !self.vocabulary.annotationToken(name).isEmpty(); }
+
+	/* Every built-in or user `@decorator` annotation, as the parser reads its
+	 * extent. After clause annotations and custom decorators a "(" opens the
+	 * annotation's clause. After `@ui` only "(blocking)" or "(allowBlocking)"
+	 * does; any other "(" starts the return type. */
+	private void indexAnnotations() {
+		for (int token = 0; token < self.tokenCount; token++) {
+			self.annotationAt.push(-1);
+			self.annotationTokens.push(false);
+		}
+		int index = 0;
+		while (index < self.tokenCount - 1) {
+			if (self.tokenSpellings.get(index) != SPELL_AT || self.tokenKinds.get(index + 1) != LEXEME_WORD || self.tokenStart(index + 1) != self.tokenEnd(index)) {
+				index++;
+				continue;
+			}
+			string name = self.tokenText(index + 1);
+			int end = index + 1;
+			bool opens = self.spellingAt(index + 2) == SPELL_OPEN_PAREN;
+			if (opens && SourceView.clauseAnnotation(name)) {
+				if (self.pairs.get(index + 2) >= 0) { end = self.pairs.get(index + 2); }
+			} else if (opens && name == "ui" && index + 4 < self.tokenCount && self.tokenKinds.get(index + 3) == LEXEME_WORD && self.blockingWord(index + 3) && self.tokenSpellings.get(index + 4) == SPELL_CLOSE_PAREN) {
+				end = index + 4;
+			} else if (opens && !self.builtinAnnotation(name)) {
+				if (self.pairs.get(index + 2) >= 0) { end = self.pairs.get(index + 2); }
+			}
+			self.annotationAt.set(index, self.annotationStarts.length);
+			self.annotationStarts.push(index);
+			self.annotationEnds.push(end);
+			for (int covered = index; covered <= end; covered++) { self.annotationTokens.set(covered, true); }
+			index = end + 1;
+		}
+	}
+
+	private bool blockingWord(int token) {
+		string word = self.tokenText(token);
+		return word == "blocking" || word == "allowBlocking";
+	}
+
+	/// The leading decorators that take lines of their own above a declaration.
+	///
+	/// @param start the declaration's first token
+	/// @param limit the token the decorators must end before
+	/// @returns the annotation indexes, in order; empty when the declaration
+	/// keeps its annotations inline
+	public Vector<int> stackedLeadingDecorators(int start, int limit) {
+		Vector<int> spans = [];
+		int cursor = start;
+		while (cursor < limit && self.annotationAt.get(cursor) >= 0) {
+			int span = self.annotationAt.get(cursor);
+			if (self.annotationEnds.get(span) >= limit) { break; }
+			spans.push(span);
+			cursor = self.annotationEnds.get(span) + 1;
+		}
+		Vector<int> none = [];
+		if (spans.length == 0 || cursor >= limit) { return none; }
+		bool allFieldAnnotations = true;
+		bool anyStacking = false;
+		for span in spans {
+			string name = self.tokenText(self.annotationStarts.get(span) + 1);
+			if (name != "position" && name != "flat" && name != "state") { allFieldAnnotations = false; }
+			if (SourceView.alwaysStackedAnnotation(name) || !self.builtinAnnotation(name)) { anyStacking = true; }
+		}
+		if (allFieldAnnotations) { return none; }
+		if (Spellings.stackedDeclarationKeyword(self.tokenSpellings.get(cursor))) { return spans; }
+		if (spans.length >= 2 || anyStacking) { return spans; }
+		return none;
+	}
+
+	/// The first declaration token after any stacked leading decorators.
+	///
+	/// @param start the declaration's first token
+	/// @param limit the token the decorators must end before
+	/// @returns `start` when the declaration has no stacked decorators
+	public int stackedDecoratorEnd(int start, int limit) {
+		if (start >= limit || self.annotationAt.get(start) < 0) { return start; }
+		Vector<int> stacked = self.stackedLeadingDecorators(start, limit);
+		return stacked.length == 0 ? start : self.annotationEnds.get(stacked.get(stacked.length - 1)) + 1;
+	}
+
+	private void indexContainingBraces() {
+		Vector<int> stack = [];
+		for (int token = 0; token < self.tokenCount; token++) {
+			self.containingBraces.push(stack.length == 0 ? -1 : stack.get(stack.length - 1));
+			int spelling = self.tokenSpellings.get(token);
+			if (spelling == SPELL_OPEN_BRACE) {
+				stack.push(token);
+			} else if (spelling == SPELL_CLOSE_BRACE && stack.length > 0) {
+				stack.pop();
+			}
+		}
+	}
+
+	private void indexClassBraces() {
+		for (int token = 0; token < self.tokenCount; token++) {
+			bool opensType = false;
+			if (self.tokenSpellings.get(token) == SPELL_OPEN_BRACE) {
+				int cursor = token - 1;
+				while (cursor >= 0) {
+					int spelling = self.tokenSpellings.get(cursor);
+					if (spelling == SPELL_SEMICOLON || spelling == SPELL_OPEN_BRACE || spelling == SPELL_CLOSE_BRACE) { break; }
+					if (Spellings.typeContainer(spelling)) {
+						opensType = true;
+						break;
+					}
+					cursor--;
+				}
+			}
+			self.classBraceFlags.push(opensType);
+			if (opensType) { self.classBraces.push(token); }
+		}
+	}
+
+	/* The token after an import line's own tokens, searching from `cursor`,
+	 * the import keyword, up to `limit`. */
+	private int afterImport(int cursor, int limit) {
+		int importLine = self.tokenLines.get(cursor);
+		int next = cursor + 1;
+		while (next < limit && self.tokenLines.get(next) == importLine) { next++; }
+		return next;
+	}
+
+	/// The first token of the declaration whose name is token `name`.
+	public int declarationStart(int name) {
+		int cursor = name - 1;
+		while (cursor >= 0) {
+			int spelling = self.tokenSpellings.get(cursor);
+			if (spelling == SPELL_SEMICOLON || spelling == SPELL_OPEN_BRACE || spelling == SPELL_CLOSE_BRACE || self.tokenKinds.get(cursor) == LEXEME_PREPROCESSOR) { return cursor + 1; }
+			if (spelling == SPELL_IMPORT) { return self.afterImport(cursor, name); }
+			cursor--;
+		}
+		return 0;
+	}
+
+	/// Whether token `token` ends a header that a body follows.
+	///
+	/// That is `else`, `do`, or the `)` closing an `if`, `while` or `for`
+	/// condition. A statement after it is the header's body, braced or not.
+	public bool endsBodyHeader(int token) {
+		int spelling = self.tokenSpellings.get(token);
+		if (spelling == SPELL_ELSE || spelling == SPELL_DO) { return true; }
+		if (spelling != SPELL_CLOSE_PAREN) { return false; }
+		int open = self.pairs.get(token);
+		if (open <= 0) { return false; }
+		int before = self.tokenSpellings.get(open - 1);
+		return before == SPELL_IF || before == SPELL_FOR || before == SPELL_WHILE;
+	}
+
+	/* Distinguish statement labels from ternaries, named arguments and fields. */
+	private void indexStatementColons() {
+		for (int token = 0; token < self.tokenCount; token++) {
+			self.labelColons.push(false);
+			self.caseColons.push(false);
+		}
+		for (int token = 1; token < self.tokenCount; token++) {
+			if (self.tokenSpellings.get(token) != SPELL_COLON) { continue; }
+			int start = self.statementStart(token);
+			if (start >= token) { continue; }
+			int first = self.tokenSpellings.get(start);
+			if (first == SPELL_CASE || first == SPELL_DEFAULT) {
+				bool openDelimiter = false;
+				int questions = 0;
+				int colons = 0;
+				for (int index = start; index < token; index++) {
+					if (self.pairs.get(index) > token) { openDelimiter = true; }
+					int spelling = self.tokenSpellings.get(index);
+					if (spelling == SPELL_QUESTION) {
+						questions++;
+					} else if (spelling == SPELL_COLON) {
+						colons++;
+					}
+				}
+				if (!openDelimiter && questions == colons) { self.caseColons.set(token, true); }
+			} else if (token - start == 1 && self.tokenKinds.get(start) == LEXEME_WORD && self.vocabulary.keywordToken(self.tokenText(start)).isEmpty()) {
+				int parent = self.containingBraces.get(token);
+				if (parent >= 0 && !self.braceIsExpression(parent)) {
+					self.labelColons.set(token, true);
+					self.labelColonTokens.push(token);
+				}
+			}
+		}
+	}
+
+	/// The first token of the statement that ends at token `end`.
+	public int statementStart(int end) {
+		int parens = 0;
+		int brackets = 0;
+		int cursor = end - 1;
+		while (cursor >= 0) {
+			int spelling = self.tokenSpellings.get(cursor);
+			bool balanced = parens == 0 && brackets == 0;
+			/* An unbraced body starts after its header, never with it. */
+			if (balanced && self.endsBodyHeader(cursor)) { return cursor + 1; }
+			if (spelling == SPELL_CLOSE_BRACE) {
+				int open = self.pairs.get(cursor);
+				if (open < 0 || !self.braceIsExpression(open)) { return cursor + 1; }
+				cursor = open - 1;
+				continue;
+			}
+			if (spelling == SPELL_CLOSE_PAREN) {
+				parens++;
+			} else if (spelling == SPELL_CLOSE_BRACKET) {
+				brackets++;
+			} else if (spelling == SPELL_OPEN_PAREN) {
+				if (parens > 0) { parens--; }
+			} else if (spelling == SPELL_OPEN_BRACKET) {
+				if (brackets > 0) { brackets--; }
+			} else if (balanced) {
+				if (self.labelColons.get(cursor) || self.caseColons.get(cursor)) { return cursor + 1; }
+				if (spelling == SPELL_SEMICOLON || spelling == SPELL_OPEN_BRACE || self.tokenKinds.get(cursor) == LEXEME_PREPROCESSOR) { return cursor + 1; }
+				if (spelling == SPELL_IMPORT) { return self.afterImport(cursor, end); }
+			}
+			cursor--;
+		}
+		return 0;
+	}
+
+	/// Whether the brace at token `open` opens an expression, such as a
+	/// collection literal, and not a block.
+	public bool braceIsExpression(int open) {
+		if (open == 0) { return false; }
+		if (self.labelColons.get(open - 1)) { return false; }
+		return Spellings.opensExpressionBrace(self.tokenSpellings.get(open - 1));
+	}
+
+	/* An annotation is no part of the declarator: the "=" of a workgroup
+	 * clause does not make the declaration an assignment. */
+	private bool looksLikeSignature(int start, int open, int next) {
+		int words = 0;
+		for (int index = start; index < open; index++) {
+			if (self.annotationTokens.get(index)) { continue; }
+			int spelling = self.tokenSpellings.get(index);
+			if (spelling == SPELL_ASSIGN || spelling == SPELL_DOT || spelling == SPELL_QUESTION_DOT || spelling == SPELL_ARROW || spelling == SPELL_RETURN || spelling == SPELL_NEW) { return false; }
+			if (self.tokenKinds.get(index) == LEXEME_WORD) { words++; }
+		}
+		if (self.tokenSpellings.get(next) == SPELL_OPEN_BRACE) { return true; }
+		int parent = self.containingBraces.get(start);
+		if (parent >= 0) { return self.classBraceFlags.get(parent); }
+		return words >= 2;
+	}
+
+	/// Finds every condition and signature, and the functions among the
+	/// signatures. Calling it again does nothing.
+	public void indexConstructs() {
+		if (self.constructsIndexed) { return; }
+		self.constructsIndexed = true;
+		for (int token = 0; token < self.tokenCount; token++) { self.signatureSemicolons.push(false); }
+		for (int open = 0; open < self.tokenCount; open++) {
+			if (self.tokenSpellings.get(open) != SPELL_OPEN_PAREN) { continue; }
+			int close = self.pairs.get(open);
+			if (close < 0 || open == 0) { continue; }
+			if (Spellings.controlWord(self.tokenSpellings.get(open - 1))) {
+				self.addConstruct(CONSTRUCT_CONDITION, open - 1, open, close, -1);
+				continue;
+			}
+			if (self.tokenKinds.get(open - 1) != LEXEME_WORD) { continue; }
+			int next = close + 1;
+			if (next >= self.tokenCount) { continue; }
+			int following = self.tokenSpellings.get(next);
+			if (following != SPELL_OPEN_BRACE && following != SPELL_SEMICOLON) { continue; }
+			int start = self.declarationStart(open - 1);
+			if (!self.looksLikeSignature(start, open, next)) { continue; }
+			if (following == SPELL_SEMICOLON) { self.signatureSemicolons.set(next, true); }
+			self.addConstruct(CONSTRUCT_SIGNATURE, start, open, close, following == SPELL_OPEN_BRACE ? next : -1);
+		}
+		for (int construct = 0; construct < self.constructKinds.length; construct++) {
+			int body = self.constructBodies.get(construct);
+			if (self.constructKinds.get(construct) != CONSTRUCT_SIGNATURE || body < 0 || self.pairs.get(body) < 0) { continue; }
+			self.functionConstructs.push(construct);
+			self.functionBodyCloses.push(self.pairs.get(body));
+			self.functionParents.push(self.containingBraces.get(self.constructStarts.get(construct)));
+		}
+	}
+
+	private void addConstruct(int kind, int start, int open, int close, int body) {
+		self.constructKinds.push(kind);
+		self.constructStarts.push(start);
+		self.constructOpens.push(open);
+		self.constructCloses.push(close);
+		self.constructBodies.push(body);
+	}
+
+	/// Finds every statement that ends in a `;` outside parentheses, except
+	/// imports and bodiless signatures. Calling it again does nothing.
+	public void indexStatements() {
+		if (self.statementsIndexed) { return; }
+		self.statementsIndexed = true;
+		self.indexConstructs();
+		int depth = 0;
+		for (int token = 0; token < self.tokenCount; token++) {
+			int spelling = self.tokenSpellings.get(token);
+			if (spelling == SPELL_OPEN_PAREN) {
+				depth++;
+				continue;
+			}
+			if (spelling == SPELL_CLOSE_PAREN) {
+				if (depth > 0) { depth--; }
+				continue;
+			}
+			if (spelling != SPELL_SEMICOLON || depth > 0 || self.signatureSemicolons.get(token)) { continue; }
+			int start = self.statementStart(token);
+			if (start >= token || self.tokenSpellings.get(start) == SPELL_IMPORT) { continue; }
+			self.statementStarts.push(start);
+			self.statementEnds.push(token);
+		}
+	}
+
+	/// Each type declaration's header, from its first token to its body's `{`.
+	///
+	/// A header holding `=` or parentheses declares a variable or function of
+	/// a `struct` type rather than a type body, so it is not one.
+	///
+	/// @returns two tokens for every header, in order: its first token and its brace
+	public Vector<int> typeHeaders() {
+		Vector<int> result = [];
+		for open in self.classBraces {
+			int start = self.stackedDecoratorEnd(self.declarationStart(open), open);
+			bool declaresValue = false;
+			for (int index = start; index < open; index++) {
+				int spelling = self.tokenSpellings.get(index);
+				if (spelling == SPELL_ASSIGN || spelling == SPELL_OPEN_PAREN || spelling == SPELL_CLOSE_PAREN) {
+					declaresValue = true;
+					break;
+				}
+			}
+			if (!declaresValue) {
+				result.push(start);
+				result.push(open);
+			}
+		}
+		return result;
+	}
+
+	/// The lines a string, block comment or directive continues onto.
+	///
+	/// @returns one flag per 1-based line number; a flagged line is inside a
+	/// lexeme that started on an earlier line
+	public Vector<bool> protectedLineStarts() {
+		Vector<bool> result = [];
+		for (int line = 0; line <= self.lastLexemeLine + 1; line++) { result.push(false); }
+		for (int index = 0; index < self.lexemeCount; index++) {
+			int kind = self.kinds.get(index);
+			if (kind != LEXEME_STRING && kind != LEXEME_BLOCK_COMMENT && kind != LEXEME_PREPROCESSOR) { continue; }
+			int last = self.endLines.get(index);
+			for (int line = self.lines.get(index) + 1; line <= last; line++) { result.set(line, true); }
+		}
+		return result;
+	}
+
+	/// Whether this text and `other` hold the same comments in the same order.
+	public bool sameComments(SourceView other) {
+		int mine = 0;
+		int theirs = 0;
+		while (true) {
+			while (mine < self.lexemeCount && !self.commentAt(mine)) { mine++; }
+			while (theirs < other.lexemeCount && !other.commentAt(theirs)) { theirs++; }
+			if (mine >= self.lexemeCount || theirs >= other.lexemeCount) { return mine >= self.lexemeCount && theirs >= other.lexemeCount; }
+			int start = self.starts.get(mine);
+			int length = self.starts.get(mine + 1) - start;
+			int otherStart = other.starts.get(theirs);
+			if (other.starts.get(theirs + 1) - otherStart != length) { return false; }
+			for (int offset = 0; offset < length; offset++) {
+				if (self.source[start + offset] != other.source[otherStart + offset]) { return false; }
+			}
+			mine++;
+			theirs++;
+		}
+		return true;
+	}
+
+	private bool commentAt(int lexeme) {
+		int kind = self.kinds.get(lexeme);
+		return kind == LEXEME_LINE_COMMENT || kind == LEXEME_BLOCK_COMMENT;
+	}
+}

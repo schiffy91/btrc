@@ -1,0 +1,62 @@
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.Canvas2DView;
+import Library.UI.Native.DomHost.WebCanvas2DView;
+
+/* Runs the Web canvas view against WebDomCanvas2D.c built for the host. No
+ * page draws here: the checks are that the recorded drawing reaches the
+ * native side whole and checked, and that a malformed one is refused. */
+int main() {
+	GUI.initialize(64);
+	var window = GUI.createWindow("Web canvas", 320.0, 240.0);
+	var root = GUI.createContainer();
+	window.attachRoot(root);
+	var canvas = Canvas2DView.create();
+	root.attach(canvas);
+	canvas.arrange(0.0, 0.0, 320.0, 240.0);
+	int element = WebCanvasTest.elementOf(canvas);
+	if (element <= 0 || WebCanvasTest.shownCount(element) != 0) { return 10; }
+
+	var drawing = Canvas2DDrawing();
+	drawing.setFill(RGBA(200, 30, 30));
+	drawing.fillRoundedRect(8.0, 8.0, 100.0, 60.0, 12.0);
+	var path = Canvas2DPath();
+	path.moveTo(10.0, 10.0);
+	path.cubicTo(20.0, 0.0, 30.0, 40.0, 40.0, 10.0);
+	path.close();
+	drawing.setStroke(RGBA(0, 0, 0), 3.0);
+	drawing.strokePath(path);
+	var tile = Image(2, 2);
+	tile.fill(RGBA(30, 160, 60));
+	drawing.drawImage(tile, 120.0, 8.0, 40.0, 40.0);
+	drawing.fillText("Ready", 8.0, 80.0, 18.0, 600);
+	canvas.setDrawing(drawing);
+
+	if (WebCanvasTest.shownCount(element) != 1 || WebCanvasTest.imageCount(element) != 1) { return 11; }
+	if (WebCanvasTest.numberCount(element) != drawing.numberCount()) { return 12; }
+	for (int index = 0; index < drawing.numberCount(); index++) {
+		if (WebCanvasTest.number(element, index) != drawing.number(index)) { return 13; }
+	}
+
+	/* The view copied the drawing: recording more changes nothing until it is set again. */
+	drawing.fillRect(0.0, 0.0, 4.0, 4.0);
+	if (WebCanvasTest.numberCount(element) == drawing.numberCount()) { return 14; }
+	canvas.setDrawing(drawing);
+	if (WebCanvasTest.shownCount(element) != 2 || WebCanvasTest.numberCount(element) != drawing.numberCount()) { return 15; }
+
+	canvas.setDrawing(null);
+	if (WebCanvasTest.shownCount(element) != 3 || WebCanvasTest.numberCount(element) != 0 || WebCanvasTest.imageCount(element) != 0) { return 16; }
+
+	/* A list that ends inside a command is refused and leaves the view empty. */
+	canvas.setDrawing(drawing);
+	if (WebCanvasTest.setTruncated(element) || WebCanvasTest.numberCount(element) != 0) { return 17; }
+
+	root.detach(canvas);
+	canvas.close();
+	if (WebCanvasTest.shownCount(element) != -1) { return 18; }
+	GUI.close();
+	print("WEB_CANVAS_HOST_OK");
+	return 0;
+}

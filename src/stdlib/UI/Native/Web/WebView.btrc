@@ -103,6 +103,8 @@ interface IWebDomView extends IView {
 	void dispatchWebMessage(string json);
 	/// Delivers a polled DOM iframe navigation outcome.
 	void dispatchWebNavigation(string url, int outcome);
+	/// Delivers a polled wake from a shared-frame view's transport.
+	void dispatchFrameAvailable();
 }
 
 /// Owned browser image handle exposing its retained RGBA pixel buffer to `WebImageView`.
@@ -483,6 +485,9 @@ class WebDomView implements IWebDomView {
 
 	/// Delivers a polled DOM iframe navigation outcome.
 	public void dispatchWebNavigation(string url, int outcome) {}
+
+	/// Delivers a polled wake from a shared-frame view's transport.
+	public void dispatchFrameAvailable() {}
 
 	/// Releases this view's own callbacks and browser DOM element.
 	public void closeOwnElement() {

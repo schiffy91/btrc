@@ -55,6 +55,8 @@ struct BtrcShimWindow {
 	HCURSOR customCursor;
 	HMONITOR lastMonitor;
 	bool edrEnabled;
+	/* The swapchain's frames are extended linear (btrcShimWindowSetColorSpace). */
+	bool extendedSpace;
 	BtrcShimWindow* sheetParent;
 	wchar_t surrogate;
 	/* The pointer: whether it is over the window, where, and which of the

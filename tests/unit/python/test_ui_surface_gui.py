@@ -13,9 +13,7 @@ from tests.unit.python.native_import_fixtures import native_project as native_pr
 
 @pytest.mark.parametrize("sanitize", [False, True])
 @pytest.mark.macos_gui
-def test_ui_surface_draws_coalesces_and_places_native_views(
-    native_project, native_compile, sanitize
-):
+def test_ui_surface_draws_coalesces_and_places_native_views(native_project, native_compile, sanitize):
     source, _sdk, _triple = native_project
     root = source.parent.parent
     source.write_text((REPO / "tests/native/gui/UISurfaceLive.btrc").read_text())
@@ -30,9 +28,7 @@ def test_ui_surface_draws_coalesces_and_places_native_views(
         flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
         if flags and sanitize:
             flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
-        return subprocess.run(
-            [command[0], *flags, *command[1:]], env=apple_environment(), **kwargs
-        )
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
 
     NativePlanBuilder(runner=runner).build(
         plan_path=plan,

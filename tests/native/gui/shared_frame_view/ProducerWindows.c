@@ -80,6 +80,19 @@ static int pixels(DWORD viewerPid) {
 	return 1;
 }
 
+/* The consumer's wake-up for the current pipe: the auto-reset event named
+ * after the pipe's GUID. A consumer that only polls never looks at it. */
+static HANDLE ready = NULL;
+
+static void openReady(const char *address) {
+	if (ready) { CloseHandle(ready); ready = NULL; }
+	const char *suffix = strstr(address, "BtrcFrame-");
+	wchar_t name[96];
+	if (suffix && swprintf(name, 96, BTRC_DXGI_READY_PREFIX L"%hs", suffix + strlen("BtrcFrame-")) > 0) {
+		ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+	}
+}
+
 static void sendFrame(HANDLE pipe, unsigned width, int valid) {
 	ID3D11Device *device = NULL;
 	ID3D11DeviceContext *context = NULL;
@@ -130,6 +143,7 @@ static void sendFrame(HANDLE pipe, unsigned width, int valid) {
 	DWORD bytes;
 	if (!WriteFile(pipe, &message, sizeof message, &bytes, NULL) || bytes != sizeof message) { puts("closed"); }
 	else {
+		if (ready) { SetEvent(ready); }
 		puts("sent");
 		unsigned char response = 0;
 		BOOL read = ReadFile(pipe, &response, 1, &bytes, NULL);
@@ -159,9 +173,11 @@ int main(int argc, char **argv) {
 			pipe = CreateFileA(address, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
 			if (pipe == INVALID_HANDLE_VALUE) { puts("closed"); continue; }
 			strcpy(current, address);
+			openReady(address);
 		}
 		sendFrame(pipe, width, valid);
 	}
 	if (pipe != INVALID_HANDLE_VALUE) { CloseHandle(pipe); }
+	if (ready) { CloseHandle(ready); }
 	return 0;
 }

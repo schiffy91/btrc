@@ -1,0 +1,133 @@
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.SharedFrameView;
+import Library.UI.Native.DomHost.WebSharedFrameView;
+
+/* Runs the Web shared-frame view against WebDomFrame.c built for the host.
+ * WebFrameTest.deliver stands in for one message event. Each failed check
+ * returns its own number. */
+class TurnHost implements IApplicationHost {
+	public bool requestTurn() { return true; }
+
+	public void scheduleTurn(unsigned long long monotonicDeadlineNs) {}
+}
+
+class Seen implements ISharedFrameHandler {
+	public ISharedFrameView view;
+	public Vector<int> sequences = [];
+	public Vector<int> widths = [];
+	public bool present = true;
+	public bool failed = false;
+
+	public Seen(ISharedFrameView view) { self.view = view; }
+
+	public @ui void frameAvailable(long long sequence) {
+		self.sequences.push((int)sequence);
+		if (!self.present) { return; }
+		if (!self.view.presentPending()) { self.failed = true; return; }
+		self.widths.push(self.view.frameWidth());
+	}
+}
+
+int main() {
+	GUI.initialize(64);
+	var scope = CallbackScope();
+	var attach = GUI.attachHost(TurnHost(), scope);
+	var window = GUI.createWindow("Web frames", 320.0, 160.0);
+	var root = GUI.createContainer();
+	window.attachRoot(root);
+	var view = SharedFrameView.create();
+	root.attach(view);
+	view.arrange(0.0, 0.0, 320.0, 160.0);
+	window.show();
+
+	/* Polling: nothing is announced, frames wait two deep and come out in order. */
+	if (view.presentPending()) { return 10; }
+	var endpoint = view.listen(0);
+	if (endpoint.transport() != "postmessage" || !endpoint.address().startsWith("btrc-frame-")) { return 11; }
+	if (WebFrameTest.deliver("btrc-frame-other", true, 64, 16, 255, 0, 0)) { return 12; }
+	if (WebFrameTest.deliver(endpoint.address(), false, 64, 16, 255, 0, 0)) { return 13; }
+	if (WebFrameTest.deliver(endpoint.address(), true, 0, 16, 255, 0, 0) || WebFrameTest.deliver(endpoint.address(), true, 16385, 16, 255, 0, 0) || WebFrameTest.deliver(endpoint.address(), true, 8192, 8192, 255, 0, 0)) { return 14; }
+	if (!WebFrameTest.deliver(endpoint.address(), true, 64, 16, 200, 30, 30) || !WebFrameTest.deliver(endpoint.address(), true, 66, 16, 30, 30, 200)) { return 15; }
+	if (WebFrameTest.deliver(endpoint.address(), true, 68, 16, 30, 160, 60)) { return 16; }
+	if (WebFrameTest.openFrames() != 2) { return 17; }
+	attach.serviceTurn();
+	if (!view.presentPending() || view.frameWidth() != 64 || view.frameHeight() != 16) { return 18; }
+	var picture = GUI.capture(root, []);
+	var shown = picture.pixel(picture.width / 2, picture.height / 2);
+	if (shown.red != 200 || shown.green != 30 || shown.blue != 30) { return 19; }
+	if (!view.presentPending() || view.frameWidth() != 66) { return 20; }
+	if (view.presentPending() || WebFrameTest.openFrames() != 0) { return 21; }
+
+	/* Pushed: one call for each accepted frame, in order, with no polling. */
+	var seen = Seen(view);
+	var handlerScope = CallbackScope();
+	view.onFrameAvailable(seen, handlerScope);
+	bool second = false;
+	try { view.onFrameAvailable(seen, handlerScope); } catch (string error) { second = true; }
+	if (!second) { return 30; }
+	int frames = 40;
+	int refused = 0;
+	for (int index = 0; index < frames; index++) {
+		int width = 64 + 2 * index;
+		while (!WebFrameTest.deliver(endpoint.address(), true, width, 16, 30, 30, 200)) {
+			refused++;
+			if (refused > 1000) { return 31; }
+			attach.serviceTurn();
+		}
+		/* The consumer runs only every third frame, so frames queue two deep and the third is refused. */
+		if (index % 3 == 2) { attach.serviceTurn(); }
+	}
+	attach.serviceTurn();
+	if (seen.failed || seen.sequences.length != frames || seen.widths.length != frames) { return 32; }
+	for (int index = 0; index < frames; index++) {
+		if (seen.sequences.get(index) != index + 1 || seen.widths.get(index) != 64 + 2 * index) { return 33; }
+	}
+	if (refused == 0 || WebFrameTest.openFrames() != 0 || view.presentPending()) { return 34; }
+
+	/* A new endpoint starts a new count, drops what waited and refuses the old address. */
+	seen.present = false;
+	if (!WebFrameTest.deliver(endpoint.address(), true, 64, 16, 30, 30, 200)) { return 40; }
+	var next = view.listen(0);
+	if (next.address() == endpoint.address() || WebFrameTest.openFrames() != 0) { return 41; }
+	attach.serviceTurn();
+	if (seen.sequences.length != frames) { return 42; }
+	if (WebFrameTest.deliver(endpoint.address(), true, 64, 16, 30, 30, 200)) { return 43; }
+	if (!WebFrameTest.deliver(next.address(), true, 70, 16, 30, 30, 200)) { return 44; }
+	attach.serviceTurn();
+	if (seen.sequences.length != frames + 1 || seen.sequences.get(frames) != 1) { return 45; }
+
+	/* A cancelled handler hears nothing more; the frame it was told about still presents. */
+	handlerScope.cancel();
+	if (!WebFrameTest.deliver(next.address(), true, 72, 16, 30, 30, 200)) { return 50; }
+	attach.serviceTurn();
+	if (seen.sequences.length != frames + 1) { return 51; }
+	if (!view.presentPending() || view.frameWidth() != 70 || !view.presentPending() || view.frameWidth() != 72) { return 52; }
+
+	/* Disconnect and close leave no frame open. */
+	if (!WebFrameTest.deliver(next.address(), true, 74, 16, 30, 30, 200)) { return 60; }
+	view.disconnect();
+	if (WebFrameTest.openFrames() != 0 || view.frameWidth() != 0 || WebFrameTest.deliver(next.address(), true, 74, 16, 30, 30, 200)) { return 61; }
+	var last = view.listen(0);
+	if (!WebFrameTest.deliver(last.address(), true, 76, 16, 30, 30, 200)) { return 62; }
+	root.detach(view);
+	view.close();
+	if (WebFrameTest.openFrames() != 0) { return 63; }
+	if (WebFrameTest.deliver(last.address(), true, 76, 16, 30, 30, 200)) { return 64; }
+
+	/* A view closed with its window leaves no frame open either. */
+	var nested = SharedFrameView.create();
+	root.attach(nested);
+	var nestedEndpoint = nested.listen(0);
+	if (!WebFrameTest.deliver(nestedEndpoint.address(), true, 78, 16, 30, 30, 200) || WebFrameTest.openFrames() != 1) { return 70; }
+	window.close();
+	attach.serviceTurn();
+	if (WebFrameTest.openFrames() != 0) { return 71; }
+	if (WebFrameTest.deliver(nestedEndpoint.address(), true, 78, 16, 30, 30, 200)) { return 72; }
+	scope.cancel();
+	GUI.close();
+	print("WEB_FRAME_HOST_OK");
+	return 0;
+}

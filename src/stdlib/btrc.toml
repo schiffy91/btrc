@@ -11,8 +11,10 @@ Crypto_Channel = { path = "Crypto/Channel" }
 Crypto_Hash = { path = "Crypto/Hash" }
 Crypto_Keys = { path = "Crypto/Keys" }
 Crypto_Primitives = { path = "Crypto/Primitives" }
+Data_SQLite = { path = "Data/SQLite" }
 GPU = { path = "GPU" }
 Hardware_Bluetooth = { path = "Hardware/Bluetooth" }
+Hardware_Gamepad = { path = "Hardware/Gamepad" }
 Hardware_HID = { path = "Hardware/HID" }
 Hardware_USB = { path = "Hardware/USB" }
 Interop_COM = { path = "Interop/COM" }
@@ -23,6 +25,7 @@ ML = { path = "ML" }
 Media_Audio = { path = "Media/Audio" }
 Media_DSP = { path = "Media/DSP" }
 Media_Image = { path = "Media/Image" }
+Media_MIDI = { path = "Media/MIDI" }
 Media_Realtime = { path = "Media/Realtime" }
 Media_Transport = { path = "Media/Transport" }
 Net_HTTP = { path = "Net/HTTP" }
@@ -36,6 +39,7 @@ System_Daemon = { path = "System/Daemon" }
 System_FUSE = { path = "System/FUSE" }
 System_FileSystem = { path = "System/FileSystem" }
 System_Graph = { path = "System/Graph" }
+System_IPC = { path = "System/IPC" }
 System_Platform = { path = "System/Platform" }
 System_Process = { path = "System/Process" }
 System_Terminal = { path = "System/Terminal" }
@@ -50,3 +54,4 @@ UI_Native_Tray = { path = "UI/Native/Tray" }
 UI_Native_WebView = { path = "UI/Native/WebView" }
 UI_Render = { path = "UI/Render" }
 UI_Scroll = { path = "UI/Scroll" }
+UI_Theme = { path = "UI/Theme" }

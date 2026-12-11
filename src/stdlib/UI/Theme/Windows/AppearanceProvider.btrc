@@ -1,0 +1,57 @@
+//! Windows appearance: apps light or dark and transparency effects from the
+//! personalization settings, the accent colour from DWM, and high contrast
+//! from `SPI_GETHIGHCONTRAST`; the same values
+//! `Windows.UI.ViewManagement.UISettings` reports. A change sets an event
+//! that `RegNotifyChangeKeyValue` armed on the setting's registry key, and
+//! `poll` reads the events without waiting.
+
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads the Windows appearance settings and watches their registry keys.
+class PlatformAppearance {
+	private BtrcWindowsAppearanceWatch? _watch = null;
+	private IAppearanceObserver? _observer = null;
+
+	/// A reader; nothing is watched until `start`.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "Windows personalization settings"; }
+
+	/// The current settings.
+	///
+	/// @returns a new reading
+	public SystemAppearance read() {
+		var reading = SystemAppearance(btrcWindowsAppearanceDark() ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+		uint32_t accent = btrcWindowsAppearanceAccent();
+		if (accent != 0u) { reading.accent = Color.rgb8((int)((accent >> 24u) & 0xFFu), (int)((accent >> 16u) & 0xFFu), (int)((accent >> 8u) & 0xFFu)); }
+		reading.highContrast = btrcWindowsAppearanceHighContrast();
+		reading.reducedTransparency = btrcWindowsAppearanceReducedTransparency();
+		return reading;
+	}
+
+	/// Starts watching the settings' registry keys for `observer`.
+	///
+	/// When no key can be watched nothing is delivered.
+	public void start(IAppearanceObserver observer) {
+		self._observer = observer;
+		if (self._watch == null) { self._watch = btrcWindowsAppearanceWatchOpen(); }
+	}
+
+	/// Passes the observer a fresh reading when a watched key changed since
+	/// the last call. Does not wait.
+	public void poll() {
+		BtrcWindowsAppearanceWatch? watch = self._watch;
+		IAppearanceObserver? observer = self._observer;
+		if (watch != null && observer != null && btrcWindowsAppearanceWatchChanged(watch)) { observer.appearanceChanged(self.read()); }
+	}
+
+	/// Stops watching.
+	public void stop() {
+		self._observer = null;
+		self._watch = null;
+	}
+}

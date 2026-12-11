@@ -161,12 +161,13 @@ stdlib-dependencies:
 	$(NIX) python3 -m tests.harness.native check
 	$(NIX) python3 -m tests.harness.native report --check
 
-# The BTRC half of `make format` and `make format-check`.
-format-btrc:
-	$(NIX) btrc-format write $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
+# The BTRC half of `make format` and `make format-check`: the checkout's own
+# build of the compiled formatter, which needs nothing from the dev shell to run.
+format-btrc: $(BTRC_FORMAT)
+	$(BTRC_FORMAT) write $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
 
-format-btrc-check:
-	$(NIX) btrc-format check $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
+format-btrc-check: $(BTRC_FORMAT)
+	$(BTRC_FORMAT) check $(BTRC_FORMAT_EXCLUDES) $(BTRC_FORMAT_PATHS)
 
 # ─── E40 cells ──────────────────────────────────────────────────────────────
 

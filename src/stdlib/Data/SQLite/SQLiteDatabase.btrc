@@ -1,0 +1,855 @@
+//! SQLite databases: connections, prepared statements and transactions.
+//!
+//! `SQLiteDatabase` opens a file or an in-memory database. `execute` runs
+//! SQL that returns nothing, `query` and `run` take one statement with its
+//! parameters, and `prepare` gives a `SQLiteStatement` to bind and step
+//! many times. `begin` starts a `SQLiteTransaction`, which rolls back when
+//! it goes out of scope without a `commit`.
+//!
+//! A failure throws a string that starts with `SQLite: `, then SQLite's own
+//! message, its result code and the SQL that failed. `lastErrorCode` and
+//! `lastPrimaryErrorCode` keep the code for a caller that branches on it.
+//!
+//! A connection and its statements belong to one thread at a time. Open a
+//! second connection to read on another thread; with the journal in WAL
+//! mode a reader does not wait for a writer.
+//!
+//! macOS, iOS and Windows supply SQLite and the package calls that library.
+//! Linux, Android and the browser do not, so there the package carries
+//! SQLite 3.53.3. `SQLite.libraryVersion` and `SQLite.isBundled` say which
+//! one a program got.
+//!
+//! @platform windows partial Uses `winsqlite3.dll` from the system directory,
+//! whose SQLite version is the one that Windows release ships. Opening a
+//! database throws when the DLL is missing.
+//! @platform web partial The database lives in Emscripten's file system,
+//! which is in memory unless the program mounts a persistent one.
+//!
+//! @example
+//!     import Library.Data.SQLite;
+//!
+//!     SQLiteDatabase database = SQLiteDatabase.inMemory();
+//!     database.execute("CREATE TABLE song(id INTEGER PRIMARY KEY, title TEXT NOT NULL, plays INTEGER NOT NULL DEFAULT 0)");
+//!     SQLiteTransaction transaction = database.begin();
+//!     SQLiteStatement insert = database.prepare("INSERT INTO song(title, plays) VALUES (?1, :plays)");
+//!     insert.bindText(1, "Intro");
+//!     insert.bindInt(insert.parameterIndex(":plays"), 3LL);
+//!     insert.run();
+//!     insert.bindText(1, "Outro");
+//!     insert.run();
+//!     transaction.commit();
+//!     long long plays = 0LL;
+//!     for row in database.query("SELECT title, plays FROM song WHERE plays >= ?", [SQLiteValue.ofInt(1LL)]) {
+//!         plays += row.getInt(1);
+//!     }
+//!     if (plays != 6LL || database.lastInsertRowId() != 2LL) { return 1; }
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Data.SQLite.SQLiteRow;
+
+/// SQLite's primary result codes that a caller most often branches on.
+/// `SQLiteDatabase.lastPrimaryErrorCode` returns one of SQLite's codes, of
+/// which these are a part.
+enum SQLiteCode {
+	/// No failure.
+	SQLITE_CODE_OK = 0,
+	/// A general error, such as SQL that does not compile.
+	SQLITE_CODE_ERROR = 1,
+	/// Another connection holds a lock on the database file.
+	SQLITE_CODE_BUSY = 5,
+	/// A table is locked by a statement of the same connection.
+	SQLITE_CODE_LOCKED = 6,
+	/// A write to a database that is read-only.
+	SQLITE_CODE_READ_ONLY = 8,
+	/// The file is damaged.
+	SQLITE_CODE_CORRUPT = 11,
+	/// The file cannot be opened.
+	SQLITE_CODE_CANNOT_OPEN = 14,
+	/// A constraint failed: unique, not null, check, foreign key or primary key.
+	SQLITE_CODE_CONSTRAINT = 19,
+	/// The interface was used out of order, or on something closed.
+	SQLITE_CODE_MISUSE = 21,
+	/// A parameter number that the statement does not have.
+	SQLITE_CODE_RANGE = 25,
+	/// The file is not a SQLite database.
+	SQLITE_CODE_NOT_A_DATABASE = 26
+};
+
+/// When a transaction takes its locks.
+enum SQLiteLocking {
+	/// At the first read or write. A write can then fail as busy.
+	SQLITE_LOCKING_DEFERRED = 0,
+	/// The write lock at once, so later writes in the transaction cannot be
+	/// refused as busy. Other connections can still read.
+	SQLITE_LOCKING_IMMEDIATE = 1,
+	/// The write lock at once, and no other connection reads either unless
+	/// the journal is in WAL mode.
+	SQLITE_LOCKING_EXCLUSIVE = 2
+};
+
+/// A run-time limit of one connection, for `SQLiteDatabase.setLimit`.
+enum SQLiteBound {
+	/// The bytes in one text or byte-string value, and in one row.
+	SQLITE_BOUND_VALUE_LENGTH = 0,
+	/// The bytes in one SQL statement.
+	SQLITE_BOUND_SQL_LENGTH = 1,
+	/// The columns in a table, index, view or result.
+	SQLITE_BOUND_COLUMNS = 2,
+	/// The depth of an expression's parse tree.
+	SQLITE_BOUND_EXPRESSION_DEPTH = 3,
+	/// The terms in a compound SELECT.
+	SQLITE_BOUND_COMPOUND_SELECT = 4,
+	/// The instructions in the program a statement compiles to.
+	SQLITE_BOUND_PROGRAM_LENGTH = 5,
+	/// The arguments of a function.
+	SQLITE_BOUND_FUNCTION_ARGUMENTS = 6,
+	/// The attached databases.
+	SQLITE_BOUND_ATTACHED = 7,
+	/// The bytes in a LIKE or GLOB pattern.
+	SQLITE_BOUND_PATTERN_LENGTH = 8,
+	/// The highest parameter number in a statement.
+	SQLITE_BOUND_PARAMETER_NUMBER = 9,
+	/// The depth of trigger recursion.
+	SQLITE_BOUND_TRIGGER_DEPTH = 10,
+	/// The helper threads one statement may start.
+	SQLITE_BOUND_WORKER_THREADS = 11
+};
+
+/// The SQLite library the program runs on.
+///
+/// @example
+///     import Library.Data.SQLite;
+///
+///     if (SQLite.libraryVersion().isEmpty()) { return 1; }
+///     if (SQLite.isBundled() && SQLite.libraryVersion() != "3.53.3") { return 1; }
+class SQLite {
+	/// The version of the library, such as "3.53.3".
+	///
+	/// @returns the version; "" on Windows when `winsqlite3.dll` is missing
+	class string libraryVersion() { return btrcSQLiteLibraryVersion() ?? ""; }
+
+	/// Whether the library is the copy the package carries.
+	///
+	/// @returns true on Linux, Android and the web; false where the
+	/// operating system supplies SQLite
+	class bool isBundled() { return btrcSQLiteLibraryBundled() != 0; }
+}
+
+/// One connection to a database.
+///
+/// The connection closes on `close` or when the last reference to it goes
+/// away. A statement keeps working after the database object is released
+/// without `close`; after `close` every statement of the connection is
+/// closed too and throws.
+///
+/// @example Writing a file, then reading it back read-only
+/// ```btrc
+/// import Library.Data.SQLite;
+/// import Library.System.FileSystem;
+///
+/// string directory = FileSystem.tempDir("sqlite-");
+/// if (directory.isEmpty()) { return 1; }
+/// string path = PathTools.join(directory, "songs.sqlite");
+/// SQLiteDatabase writer = SQLiteDatabase.create(path);
+/// writer.execute("CREATE TABLE song(title TEXT); INSERT INTO song VALUES ('Intro'), ('Outro');");
+/// writer.close();
+/// SQLiteDatabase reader = SQLiteDatabase.openReadOnly(path);
+/// bool ok = reader.isReadOnly() && reader.query("SELECT count(*) FROM song").get(0).getInt(0) == 2LL;
+/// bool refused = false;
+/// try { reader.execute("DELETE FROM song"); } catch (string error) { refused = reader.lastPrimaryErrorCode() == SQLITE_CODE_READ_ONLY; }
+/// reader.close();
+/// FileSystem.removeRecursive(directory);
+/// if (!ok || !refused) { return 1; }
+/// ```
+class SQLiteDatabase {
+	private BtrcSQLiteConnection? _connection;
+	private string _path;
+
+	private SQLiteDatabase(BtrcSQLiteConnection? connection, string path) {
+		self._connection = connection;
+		self._path = path;
+	}
+
+	private class SQLiteDatabase connect(string path, int access, bool immutable, int busyTimeoutMs) {
+		if (path == null || path.isEmpty()) { throw "SQLite: a database needs a path"; }
+		var connection = btrcSQLiteOpen(path, access, immutable ? 1 : 0, busyTimeoutMs);
+		if (connection == null) { throw f"SQLite: out of memory opening {path}"; }
+		if (btrcSQLiteIsOpen(connection) == 0) {
+			string message = btrcSQLiteErrorMessage(connection) ?? "";
+			throw f"SQLite: cannot open {path}: {message} (code {btrcSQLiteErrorCode(connection)})";
+		}
+		return SQLiteDatabase(connection, path);
+	}
+
+	/// Opens an existing database for reading only.
+	///
+	/// The connection still takes read locks and follows the journal, so it
+	/// is safe while another program writes the file.
+	///
+	/// @param path the database file
+	/// @param busyTimeoutMs how long a statement waits for another
+	/// connection's lock before it fails as busy; 0 fails at once
+	/// @returns the open database
+	/// @throws when the file is missing, cannot be read or is not a database
+	class SQLiteDatabase openReadOnly(string path, int busyTimeoutMs = 0) { return SQLiteDatabase.connect(path, 0, false, busyTimeoutMs); }
+
+	/// Opens a file that nothing will change while it is open, for reading
+	/// only.
+	///
+	/// SQLite takes no locks and looks for no journal, so this opens a
+	/// database on read-only media or in a folder the program cannot write
+	/// to. Changes another program makes to the file meanwhile give wrong
+	/// results or errors, and the changes in a write-ahead log that has not
+	/// been checkpointed into the file are not seen.
+	///
+	/// @param path the database file
+	/// @returns the open database
+	/// @throws when the file is missing, cannot be read or is not a database
+	class SQLiteDatabase openImmutable(string path) { return SQLiteDatabase.connect(path, 0, true, 0); }
+
+	/// Opens an existing database for reading and writing.
+	///
+	/// @param path the database file
+	/// @param busyTimeoutMs how long a statement waits for another
+	/// connection's lock before it fails as busy; 0 fails at once
+	/// @returns the open database
+	/// @throws when the file is missing, cannot be opened or is not a database
+	class SQLiteDatabase openReadWrite(string path, int busyTimeoutMs = 0) { return SQLiteDatabase.connect(path, 1, false, busyTimeoutMs); }
+
+	/// Opens a database for reading and writing, and creates the file when
+	/// it does not exist.
+	///
+	/// @param path the database file
+	/// @param busyTimeoutMs how long a statement waits for another
+	/// connection's lock before it fails as busy; 0 fails at once
+	/// @returns the open database
+	/// @throws when the file cannot be opened or created, or is not a database
+	class SQLiteDatabase create(string path, int busyTimeoutMs = 0) { return SQLiteDatabase.connect(path, 2, false, busyTimeoutMs); }
+
+	/// Opens a new, empty database held in memory. It is private to this
+	/// connection and is gone when the connection closes.
+	///
+	/// @returns the open database
+	class SQLiteDatabase inMemory() { return SQLiteDatabase.connect(":memory:", 2, false, 0); }
+
+	/// Whether the connection is open.
+	///
+	/// @returns false after `close`
+	public bool isOpen() { return btrcSQLiteIsOpen(self._connection) != 0; }
+
+	/// The path the database was opened with.
+	///
+	/// @returns the path; ":memory:" for an in-memory database
+	public string path() { return self._path; }
+
+	/// Closes the connection and every statement prepared on it. A
+	/// transaction left open is rolled back. Calling it again does nothing.
+	public void close() { btrcSQLiteCloseNow(self._connection); }
+
+	/// Whether the connection can only read.
+	///
+	/// @returns true for a database opened read-only or immutable, and for a
+	/// file the operating system does not let the program write; false when
+	/// closed
+	public bool isReadOnly() { return btrcSQLiteIsReadOnly(self._connection) != 0; }
+
+	/// Whether a transaction is open on the connection.
+	///
+	/// @returns true between BEGIN and the COMMIT or ROLLBACK that ends it
+	public bool inTransaction() { return btrcSQLiteInTransaction(self._connection) != 0; }
+
+	/// The extended result code of the latest failure on this connection,
+	/// such as 2067 for a unique constraint.
+	///
+	/// @returns the code; 0 before any failure. A later success does not
+	/// clear it.
+	public int lastErrorCode() { return btrcSQLiteErrorCode(self._connection); }
+
+	/// The primary result code of the latest failure: the low byte of
+	/// `lastErrorCode`, to compare with a `SQLiteCode`.
+	///
+	/// @returns the code; 0 before any failure
+	public int lastPrimaryErrorCode() { return btrcSQLiteErrorCode(self._connection) & 255; }
+
+	/// SQLite's message for the latest failure.
+	///
+	/// @returns the message; "" before any failure
+	public string lastErrorMessage() { return btrcSQLiteErrorMessage(self._connection) ?? ""; }
+
+	private string failure(string sql) { return f"SQLite: {self.lastErrorMessage()} (code {self.lastErrorCode()}) in: {sql}"; }
+
+	/// Sets how long a statement waits for another connection's lock.
+	///
+	/// @param milliseconds the wait; 0 fails as busy at once
+	/// @throws when the connection is closed
+	public void setBusyTimeout(int milliseconds) {
+		if (btrcSQLiteSetBusyTimeout(self._connection, milliseconds) != 0) { throw f"SQLite: {self.lastErrorMessage()} (code {self.lastErrorCode()})"; }
+	}
+
+	/// Turns defensive mode on or off. In defensive mode SQL cannot write to
+	/// the schema table or to shadow tables, or otherwise damage the file on
+	/// purpose.
+	///
+	/// @param enabled true to turn it on
+	/// @throws when the connection is closed
+	public void setDefensive(bool enabled) {
+		if (btrcSQLiteSetDefensive(self._connection, enabled ? 1 : 0) != 0) { throw f"SQLite: {self.lastErrorMessage()} (code {self.lastErrorCode()})"; }
+	}
+
+	/// Lowers or reads one of the connection's limits.
+	///
+	/// @param bound the limit
+	/// @param value the new value, which SQLite caps at its compiled
+	/// maximum; a negative value changes nothing
+	/// @returns the value the limit had before the call; -1 when the
+	/// connection is closed
+	public int setLimit(SQLiteBound bound, int value) { return btrcSQLiteLimit(self._connection, (int)bound, value); }
+
+	/// Runs SQL that needs no parameters and whose rows nobody reads. The
+	/// text may hold several statements separated by `;`. They run in order
+	/// and stop at the first failure; statements before it stay done unless
+	/// a transaction is rolled back.
+	///
+	/// @param sql the SQL
+	/// @throws with SQLite's message, the code and the SQL when a statement
+	/// fails or the connection is closed
+	public void execute(string sql) {
+		if (btrcSQLiteExecute(self._connection, sql) != 0) { throw self.failure(sql); }
+	}
+
+	/// Compiles one statement.
+	///
+	/// @param sql one SQL statement, with `?`, `?NNN`, `:name`, `@name` or
+	/// `$name` where values are bound later
+	/// @returns the statement
+	/// @throws with SQLite's message, the code and the SQL when it does not
+	/// compile, when the text holds no statement or more than one, or when
+	/// the connection is closed
+	public SQLiteStatement prepare(string sql) {
+		var statement = btrcSQLitePrepare(self._connection, sql);
+		if (statement == null) { throw self.failure(sql); }
+		return SQLiteStatement.adopt(statement, sql);
+	}
+
+	/// Runs one statement and returns every row.
+	///
+	/// @param sql one SQL statement
+	/// @param parameters the values for its parameters, the first for
+	/// parameter 1
+	/// @returns the rows, which are none for a statement that returns nothing
+	/// @throws as `prepare`, `SQLiteStatement.bindAll` and
+	/// `SQLiteStatement.step` do
+	public SQLiteRows query(string sql, Vector<SQLiteValue> parameters = []) {
+		SQLiteStatement statement = self.prepare(sql);
+		statement.bindAll(parameters);
+		SQLiteRows rows = statement.rows();
+		statement.close();
+		return rows;
+	}
+
+	/// Runs one statement for its effect.
+	///
+	/// @param sql one SQL statement
+	/// @param parameters the values for its parameters, the first for
+	/// parameter 1
+	/// @returns the rows the statement inserted, updated or deleted
+	/// @throws as `prepare`, `SQLiteStatement.bindAll` and
+	/// `SQLiteStatement.step` do
+	public long long run(string sql, Vector<SQLiteValue> parameters = []) {
+		SQLiteStatement statement = self.prepare(sql);
+		statement.bindAll(parameters);
+		long long changed = statement.run();
+		statement.close();
+		return changed;
+	}
+
+	/// The rows the latest INSERT, UPDATE or DELETE on this connection
+	/// changed. Rows changed by triggers and foreign-key actions are not
+	/// counted.
+	///
+	/// @returns the count; 0 when closed
+	public long long changes() { return btrcSQLiteChanges(self._connection); }
+
+	/// The rows changed since the connection opened.
+	///
+	/// @returns the count; 0 when closed
+	public long long totalChanges() { return btrcSQLiteTotalChanges(self._connection); }
+
+	/// The row id of the latest successful INSERT on this connection.
+	///
+	/// @returns the row id; 0 when nothing was inserted or when closed
+	public long long lastInsertRowId() { return btrcSQLiteLastInsertRowId(self._connection); }
+
+	/// Starts a transaction. It ends at `commit` or `rollback`, and rolls
+	/// back when the returned object is released first.
+	///
+	/// @param locking when the transaction takes its locks
+	/// @returns the open transaction
+	/// @throws when a transaction is already open on the connection, when the
+	/// lock cannot be taken, or when the connection is closed
+	public SQLiteTransaction begin(SQLiteLocking locking = SQLITE_LOCKING_DEFERRED) { return SQLiteTransaction(self, locking); }
+}
+
+/// One compiled statement.
+///
+/// Parameters are numbered from 1, as in SQLite, and columns from 0. Bind
+/// the parameters, then either `run` the statement, collect `rows`, or call
+/// `step` until it returns false and read the columns of each row. A
+/// statement that has finished is ready to run again with the values still
+/// bound.
+///
+/// The statement closes on `close`, when it is released, or when its
+/// database is closed. A closed statement throws "SQLite: the statement is
+/// closed" or "SQLite: the database is closed" with code 21.
+///
+/// @example Stepping through rows without copying them
+/// ```btrc
+/// import Library.Data.SQLite;
+///
+/// SQLiteDatabase database = SQLiteDatabase.inMemory();
+/// database.execute("CREATE TABLE point(x INTEGER, label TEXT); INSERT INTO point VALUES (1, 'a'), (2, NULL), (3, 'c');");
+/// SQLiteStatement select = database.prepare("SELECT x, label FROM point WHERE x >= :least ORDER BY x");
+/// select.bindNamed(":least", SQLiteValue.ofInt(2LL));
+/// long long sum = 0LL;
+/// int unnamed = 0;
+/// while (select.step()) {
+///     sum += select.columnInt(0);
+///     if (select.columnIsNull(1)) { unnamed += 1; }
+/// }
+/// if (sum != 5LL || unnamed != 1 || select.columnName(1) != "label") { return 1; }
+/// ```
+class SQLiteStatement {
+	private BtrcSQLiteStatement? _statement;
+	private string _sql;
+	private bool _onRow = false;
+
+	private SQLiteStatement(BtrcSQLiteStatement? statement, string sql) {
+		self._statement = statement;
+		self._sql = sql;
+	}
+
+	/// Wraps a statement the database just compiled. `SQLiteDatabase.prepare`
+	/// is the way to get a statement.
+	///
+	/// @param statement the compiled statement
+	/// @param sql its SQL, for error messages
+	/// @returns the statement object
+	class SQLiteStatement adopt(BtrcSQLiteStatement? statement, string sql) { return SQLiteStatement(statement, sql); }
+
+	private string failure() {
+		string message = btrcSQLiteStatementErrorMessage(self._statement) ?? "";
+		return f"SQLite: {message} (code {btrcSQLiteStatementErrorCode(self._statement)}) in: {self._sql}";
+	}
+
+	private void check(int code) {
+		if (code != 0) { throw self.failure(); }
+	}
+
+	/// The SQL the statement was compiled from.
+	///
+	/// @returns the text passed to `prepare`
+	public string sql() { return self._sql; }
+
+	/// Whether the statement can still be used.
+	///
+	/// @returns false after `close` and after the database's `close`
+	public bool isOpen() { return btrcSQLiteStatementIsOpen(self._statement) != 0; }
+
+	/// Closes the statement and frees what SQLite holds for it. Calling it
+	/// again does nothing.
+	public void close() {
+		self._onRow = false;
+		btrcSQLiteStatementCloseNow(self._statement);
+	}
+
+	/// Whether the statement leaves the database file unchanged.
+	///
+	/// @returns true for a SELECT and other statements that only read; false
+	/// when closed
+	public bool isReadOnly() { return btrcSQLiteStatementIsReadOnly(self._statement) != 0; }
+
+	/// The highest parameter number in the statement.
+	///
+	/// @returns the count; 0 for a statement without parameters or a closed one
+	public int parameterCount() { return btrcSQLiteParameterCount(self._statement); }
+
+	/// The number of a named parameter.
+	///
+	/// @param name the name with its prefix, such as ":id", "@id" or "$id"
+	/// @returns the parameter number, or 0 when the statement has no such
+	/// parameter
+	public int parameterIndex(string name) { return btrcSQLiteParameterIndex(self._statement, name); }
+
+	/// Binds NULL.
+	///
+	/// @param index the parameter, from 1
+	/// @throws with code 25 when the statement has no such parameter, and
+	/// with code 21 while the statement is on a row or when it is closed
+	public void bindNull(int index) { self.check(btrcSQLiteBindNull(self._statement, index)); }
+
+	/// Binds an integer.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the integer
+	/// @throws as `bindNull` does
+	public void bindInt(int index, long long value) { self.check(btrcSQLiteBindInt64(self._statement, index, value)); }
+
+	/// Binds a flag as the integer 1 or 0.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the flag
+	/// @throws as `bindNull` does
+	public void bindBool(int index, bool value) { self.check(btrcSQLiteBindInt64(self._statement, index, value ? 1LL : 0LL)); }
+
+	/// Binds a floating-point number.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the number; SQLite stores NaN as NULL
+	/// @throws as `bindNull` does
+	public void bindDouble(int index, double value) { self.check(btrcSQLiteBindDouble(self._statement, index, value)); }
+
+	/// Binds text. SQLite copies it.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the text
+	/// @throws as `bindNull` does
+	public void bindText(int index, string value) { self.check(btrcSQLiteBindText(self._statement, index, value)); }
+
+	/// Binds a byte string. SQLite copies it. An empty `Bytes` binds an
+	/// empty byte string, not NULL.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the bytes
+	/// @throws as `bindNull` does
+	public void bindBytes(int index, Bytes value) { self.check(btrcSQLiteBindBlob(self._statement, index, (const unsigned char*)value.rawPointer(), value.length)); }
+
+	/// Binds a value by its storage class.
+	///
+	/// @param index the parameter, from 1
+	/// @param value the value
+	/// @throws as `bindNull` does
+	public void bind(int index, SQLiteValue value) {
+		SQLiteType type = value.type();
+		if (type == SQLITE_TYPE_INTEGER) { self.bindInt(index, value.asInt()); }
+		else if (type == SQLITE_TYPE_REAL) { self.bindDouble(index, value.asDouble()); }
+		else if (type == SQLITE_TYPE_TEXT) { self.bindText(index, value.asText()); }
+		else if (type == SQLITE_TYPE_BLOB) { self.bindBytes(index, value.asBytes()); }
+		else { self.bindNull(index); }
+	}
+
+	/// Binds a value to a named parameter.
+	///
+	/// @param name the name with its prefix, such as ":id"
+	/// @param value the value
+	/// @throws "SQLite: no parameter named <name> in: <sql>" when the
+	/// statement has no such parameter, and as `bindNull` does
+	public void bindNamed(string name, SQLiteValue value) {
+		int index = self.parameterIndex(name);
+		if (index == 0) { throw f"SQLite: no parameter named {name} in: {self._sql}"; }
+		self.bind(index, value);
+	}
+
+	/// Binds parameters 1, 2, 3 and so on.
+	///
+	/// @param values the values in parameter order
+	/// @throws as `bindNull` does, so also when there are more values than
+	/// parameters
+	public void bindAll(Vector<SQLiteValue> values) {
+		for i in range(values.length) { self.bind(i + 1, values[i]); }
+	}
+
+	/// Sets every parameter back to NULL.
+	///
+	/// @throws when the statement is closed
+	public void clearBindings() { self.check(btrcSQLiteClearBindings(self._statement)); }
+
+	/// Moves to the next row.
+	///
+	/// @returns true when a row is ready to read; false when the statement
+	/// has finished, after which it is reset and can run again
+	/// @throws with SQLite's message, the code and the SQL when the step
+	/// fails, for example on a constraint or a busy database; the statement
+	/// is reset
+	public bool step() {
+		int state = btrcSQLiteStep(self._statement);
+		self._onRow = state == 1;
+		if (state < 0) { throw self.failure(); }
+		return self._onRow;
+	}
+
+	/// Runs the statement to its end and ignores any rows.
+	///
+	/// @returns the rows an INSERT, UPDATE or DELETE changed; for any other
+	/// statement, the count of the latest such statement on the connection
+	/// @throws as `step` does
+	public long long run() {
+		while (self.step()) {}
+		return btrcSQLiteStatementChanges(self._statement);
+	}
+
+	/// Abandons the rows not yet read, so the statement can run again. The
+	/// bound values stay.
+	///
+	/// @throws when the statement is closed
+	public void reset() {
+		self._onRow = false;
+		self.check(btrcSQLiteReset(self._statement));
+	}
+
+	/// The number of columns in a row of the result.
+	///
+	/// @returns the count; 0 for a statement that returns no rows or a
+	/// closed one
+	public int columnCount() { return btrcSQLiteColumnCount(self._statement); }
+
+	/// The name of a result column: its `AS` name, or what SQLite derives
+	/// from the expression.
+	///
+	/// @param column the column, from 0
+	/// @returns the name
+	/// @throws when the statement has no such column or is closed
+	public string columnName(int column) {
+		int count = self.columnCount();
+		if (column < 0 || column >= count) { throw f"SQLite: column {column} is out of range (the statement has {count}) in: {self._sql}"; }
+		return btrcSQLiteColumnName(self._statement, column) ?? "";
+	}
+
+	private void requireCell(int column) {
+		if (!self._onRow || btrcSQLiteStatementIsOpen(self._statement) == 0) { throw f"SQLite: no row to read in: {self._sql}"; }
+		int count = btrcSQLiteColumnCount(self._statement);
+		if (column < 0 || column >= count) { throw f"SQLite: column {column} is out of range (the statement has {count}) in: {self._sql}"; }
+	}
+
+	/// The storage class of a column in the current row.
+	///
+	/// @param column the column, from 0
+	/// @returns the class
+	/// @throws "SQLite: no row to read in: <sql>" unless the latest `step`
+	/// returned true, and when the statement has no such column
+	public SQLiteType columnType(int column) {
+		self.requireCell(column);
+		return (SQLiteType)btrcSQLiteColumnType(self._statement, column);
+	}
+
+	/// Whether a column of the current row holds NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns true for NULL
+	/// @throws as `columnType` does
+	public bool columnIsNull(int column) {
+		self.requireCell(column);
+		return btrcSQLiteColumnType(self._statement, column) == 0;
+	}
+
+	/// A column of the current row as an integer, converted as SQLite
+	/// converts: a number is truncated toward zero, text gives its leading
+	/// integer or 0, NULL gives 0.
+	///
+	/// @param column the column, from 0
+	/// @returns the integer
+	/// @throws as `columnType` does
+	public long long columnInt(int column) {
+		self.requireCell(column);
+		return btrcSQLiteColumnInt64(self._statement, column);
+	}
+
+	/// A column of the current row as an integer, with a fallback for NULL.
+	///
+	/// @param column the column, from 0
+	/// @param fallback the result for NULL
+	/// @returns the integer, or `fallback`
+	/// @throws as `columnType` does
+	public long long columnIntOr(int column, long long fallback) { return self.columnIsNull(column) ? fallback : btrcSQLiteColumnInt64(self._statement, column); }
+
+	/// A column of the current row as a flag.
+	///
+	/// @param column the column, from 0
+	/// @returns true when the column as an integer is not 0
+	/// @throws as `columnType` does
+	public bool columnBool(int column) { return self.columnInt(column) != 0LL; }
+
+	/// A column of the current row as a floating-point number, converted as
+	/// SQLite converts: text gives its leading number or 0.0, NULL gives 0.0.
+	///
+	/// @param column the column, from 0
+	/// @returns the number
+	/// @throws as `columnType` does
+	public double columnDouble(int column) {
+		self.requireCell(column);
+		return btrcSQLiteColumnDouble(self._statement, column);
+	}
+
+	/// A column of the current row as a number, with a fallback for NULL.
+	///
+	/// @param column the column, from 0
+	/// @param fallback the result for NULL
+	/// @returns the number, or `fallback`
+	/// @throws as `columnType` does
+	public double columnDoubleOr(int column, double fallback) { return self.columnIsNull(column) ? fallback : btrcSQLiteColumnDouble(self._statement, column); }
+
+	/// A column of the current row as text.
+	///
+	/// @param column the column, from 0
+	/// @returns the text up to its first NUL byte; a number as SQLite
+	/// renders it; "" for NULL
+	/// @throws as `columnType` does
+	public string columnText(int column) { return self.columnTextOrNull(column) ?? ""; }
+
+	/// A column of the current row as text, or null for NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns the text, or null
+	/// @throws as `columnType` does
+	public string? columnTextOrNull(int column) {
+		self.requireCell(column);
+		return btrcSQLiteColumnText(self._statement, column);
+	}
+
+	/// A column of the current row as bytes.
+	///
+	/// @param column the column, from 0
+	/// @returns a copy of the byte string; every byte of text, including NUL
+	/// bytes; empty for NULL
+	/// @throws as `columnType` does
+	public Bytes columnBytes(int column) { return self.columnBytesOrNull(column) ?? Bytes(); }
+
+	/// A column of the current row as bytes, or null for NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns the bytes, or null
+	/// @throws as `columnType` does
+	public Bytes? columnBytesOrNull(int column) {
+		if (self.columnIsNull(column)) { return null; }
+		return btrcSQLiteColumnBlob(self._statement, column);
+	}
+
+	private Vector<string> columnNames() {
+		Vector<string> names = [];
+		int count = self.columnCount();
+		for column in range(count) { names.push(btrcSQLiteColumnName(self._statement, column) ?? ""); }
+		return names;
+	}
+
+	private Vector<SQLiteValue> currentValues(int count) {
+		Vector<SQLiteValue> values = [];
+		for column in range(count) {
+			int type = btrcSQLiteColumnType(self._statement, column);
+			if (type == 0) {
+				values.push(SQLiteValue.ofNull());
+			} else if (type == 1) {
+				values.push(SQLiteValue.ofInt(btrcSQLiteColumnInt64(self._statement, column)));
+			} else if (type == 4) {
+				values.push(SQLiteValue.ofStored(SQLITE_TYPE_BLOB, btrcSQLiteColumnInt64(self._statement, column), btrcSQLiteColumnDouble(self._statement, column), null, btrcSQLiteColumnBlob(self._statement, column) ?? Bytes()));
+			} else {
+				long long integer = btrcSQLiteColumnInt64(self._statement, column);
+				double real = btrcSQLiteColumnDouble(self._statement, column);
+				string text = btrcSQLiteColumnText(self._statement, column) ?? "";
+				Bytes? exact = null;
+				/* Text with a NUL byte in it is longer than its string. */
+				if (type == 3 && btrcSQLiteColumnBytes(self._statement, column) != text.length) {
+					exact = btrcSQLiteColumnBlob(self._statement, column);
+				}
+				values.push(SQLiteValue.ofStored(type == 3 ? SQLITE_TYPE_TEXT : SQLITE_TYPE_REAL, integer, real, text, exact));
+			}
+		}
+		return values;
+	}
+
+	/// A copy of the current row.
+	///
+	/// @returns the row
+	/// @throws "SQLite: no row to read in: <sql>" unless the latest `step`
+	/// returned true
+	public SQLiteRow row() {
+		if (!self._onRow || btrcSQLiteStatementIsOpen(self._statement) == 0) { throw f"SQLite: no row to read in: {self._sql}"; }
+		return SQLiteRow(self.columnNames(), self.currentValues(self.columnCount()));
+	}
+
+	/// Steps the statement to its end and returns every remaining row.
+	///
+	/// @returns the rows, which are none for a statement that returns nothing
+	/// @throws as `step` does
+	public SQLiteRows rows() {
+		SQLiteRows rows = SQLiteRows(self.columnNames());
+		int count = self.columnCount();
+		while (self.step()) { rows.add(self.currentValues(count)); }
+		return rows;
+	}
+}
+
+/// A transaction that rolls back unless it is committed.
+///
+/// `SQLiteDatabase.begin` starts one. Keep it in a local variable: when the
+/// variable goes out of scope before `commit`, on a return or on a thrown
+/// error, the changes are rolled back. SQLite has one transaction for each
+/// connection, so a second `begin` before the first ends throws.
+///
+/// @example
+///     import Library.Data.SQLite;
+///
+///     SQLiteDatabase database = SQLiteDatabase.inMemory();
+///     database.execute("CREATE TABLE entry(value INTEGER)");
+///     SQLiteTransaction kept = database.begin(SQLITE_LOCKING_IMMEDIATE);
+///     database.execute("INSERT INTO entry VALUES (1)");
+///     kept.commit();
+///     SQLiteTransaction dropped = database.begin();
+///     database.execute("INSERT INTO entry VALUES (2)");
+///     dropped.rollback();
+///     if (database.query("SELECT count(*) FROM entry").get(0).getInt(0) != 1LL || database.inTransaction()) { return 1; }
+class SQLiteTransaction {
+	private SQLiteDatabase _database;
+	private bool _active = false;
+
+	/// Starts a transaction, as `SQLiteDatabase.begin` does.
+	///
+	/// @param database the database
+	/// @param locking when the transaction takes its locks
+	/// @throws when a transaction is already open on the connection, when the
+	/// lock cannot be taken, or when the connection is closed
+	public SQLiteTransaction(SQLiteDatabase database, SQLiteLocking locking = SQLITE_LOCKING_DEFERRED) {
+		self._database = database;
+		string sql = "BEGIN DEFERRED";
+		if (locking == SQLITE_LOCKING_IMMEDIATE) { sql = "BEGIN IMMEDIATE"; }
+		if (locking == SQLITE_LOCKING_EXCLUSIVE) { sql = "BEGIN EXCLUSIVE"; }
+		database.execute(sql);
+		self._active = true;
+	}
+
+	/// Whether the transaction is still open.
+	///
+	/// @returns false after `commit` or `rollback`, after the database
+	/// closed, and after SQLite rolled the transaction back because of an
+	/// error
+	public bool isActive() { return self._active && self._database.inTransaction(); }
+
+	/// Makes the changes permanent.
+	///
+	/// @throws "SQLite: the transaction has ended" when it is not active,
+	/// and with SQLite's message when the commit fails, for example as busy;
+	/// the transaction then stays open and can be committed again
+	public void commit() {
+		if (!self.isActive()) { throw "SQLite: the transaction has ended"; }
+		self._database.execute("COMMIT");
+		self._active = false;
+	}
+
+	/// Undoes the changes. Does nothing when the transaction has ended.
+	///
+	/// @throws with SQLite's message when the rollback fails
+	public void rollback() {
+		if (!self.isActive()) {
+			self._active = false;
+			return;
+		}
+		self._active = false;
+		self._database.execute("ROLLBACK");
+	}
+
+	public void __del__() {
+		if (self._active && self._database.inTransaction()) {
+			self._active = false;
+			try { self._database.execute("ROLLBACK"); } catch (string error) {}
+		}
+	}
+}

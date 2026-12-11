@@ -12,9 +12,17 @@
  * stays held and the next acquire returns the same image. The submission
  * that first touches an acquired image waits for it; the submission that
  * presents signals a second semaphore the present waits on.
+ *
+ * Color spaces. A configuration that names a BtrcGpuColorSpace gets a
+ * swapchain in exactly that space or fails with BTRC_GPU_UNSUPPORTED; the
+ * choice is `bvk_surface_pick` in VulkanSurfaceFormat.h, over the
+ * VkSurfaceFormatKHR list the surface reports now. A configuration with
+ * BTRC_GPU_COLOR_SPACE_DEFAULT keeps the choice of `bvk_surface_format`.
  */
 #ifndef BTRC_GPU_VULKAN_SURFACE_H
 #define BTRC_GPU_VULKAN_SURFACE_H
+
+#include "VulkanSurfaceFormat.h"
 
 /* Destroys the swapchain's image records and semaphore rings. The device
  * is idle first, so no submitted work still uses them. */
@@ -103,9 +111,52 @@ static BtrcGpuSurface* bvk_surface_create(BtrcGpuDevice* device, const BtrcGpuSu
     return surface;
 }
 
-/* Chooses the swapchain format: the configured one when the surface has it,
- * a 16-bit float extended-range format when that was asked for, else an
- * 8-bit unorm format. */
+/* The surface's formats, every one of them: with VK_EXT_swapchain_colorspace
+ * a surface lists each format once per color space. The caller frees the
+ * list. */
+static bool bvk_surface_formats(BtrcGpuSurface* surface, VkSurfaceFormatKHR** formats, uint32_t* count, BtrcGpuError* error) {
+    BtrcGpuDevice* device = surface->device;
+    *formats = NULL;
+    *count = 0;
+    VkResult result = bvk.GetPhysicalDeviceSurfaceFormatsKHR(device->physical, surface->surface, count, NULL);
+    if (result == VK_SUCCESS && *count == 0) { result = VK_ERROR_FORMAT_NOT_SUPPORTED; }
+    if (!bvk_check(device, result, "counting the surface's formats", error)) { return false; }
+    *formats = calloc(*count, sizeof **formats);
+    if (*formats == NULL) {
+        bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory listing a surface's formats");
+        return false;
+    }
+    result = bvk.GetPhysicalDeviceSurfaceFormatsKHR(device->physical, surface->surface, count, *formats);
+    /* The list shrank or grew between the two calls; what was read stands. */
+    if (result == VK_INCOMPLETE) { result = VK_SUCCESS; }
+    if (result == VK_SUCCESS && *count == 0) { result = VK_ERROR_FORMAT_NOT_SUPPORTED; }
+    if (!bvk_check(device, result, "listing the surface's formats", error)) {
+        free(*formats);
+        *formats = NULL;
+        return false;
+    }
+    return true;
+}
+
+/* The color spaces `surface_configure` accepts on the display the surface is
+ * on now. The front adds DEFAULT and SRGB. */
+static bool bvk_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
+    VkSurfaceFormatKHR* formats = NULL;
+    uint32_t count = 0;
+    if (!bvk_surface_formats(surface, &formats, &count, error)) { return false; }
+    capabilities->colorSpaces = bvk_surface_spaces(formats, count, bvk.extendedColorSpace);
+    free(formats);
+    return true;
+}
+
+/* How many formats a surface configured without a color space chooses among:
+ * the size of the list this driver read before color spaces existed. */
+#define BVK_LEGACY_FORMATS 64u
+
+/* Chooses the swapchain format of a configuration that names no color
+ * space: the configured one when the surface has it, a 16-bit float
+ * extended-range format when that was asked for, else an 8-bit unorm
+ * format. */
 static VkSurfaceFormatKHR bvk_surface_format(const VkSurfaceFormatKHR* formats, uint32_t count, const BtrcGpuSurfaceConfiguration* configuration, bool* extended) {
     *extended = false;
     if (configuration->extendedRange && bvk.extendedColorSpace) {
@@ -154,20 +205,40 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
     bvk_surface_release_swapchain(surface);
 
     VkSurfaceCapabilitiesKHR capabilities;
-    VkSurfaceFormatKHR formats[64];
+    VkSurfaceFormatKHR* formats = NULL;
     VkPresentModeKHR modes[16];
-    uint32_t formatCount = 64;
+    uint32_t formatCount = 0;
     uint32_t modeCount = 16;
     VkResult result = bvk.GetPhysicalDeviceSurfaceCapabilitiesKHR(device->physical, surface->surface, &capabilities);
-    if (result == VK_SUCCESS) { result = bvk.GetPhysicalDeviceSurfaceFormatsKHR(device->physical, surface->surface, &formatCount, formats); }
-    if (result == VK_INCOMPLETE) { result = VK_SUCCESS; }
     if (result == VK_SUCCESS) { result = bvk.GetPhysicalDeviceSurfacePresentModesKHR(device->physical, surface->surface, &modeCount, modes); }
     if (result == VK_INCOMPLETE) { result = VK_SUCCESS; }
-    if (result == VK_SUCCESS && formatCount == 0) { result = VK_ERROR_FORMAT_NOT_SUPPORTED; }
     if (!bvk_check(device, result, "querying the surface", error)) { return false; }
+    if (!bvk_surface_formats(surface, &formats, &formatCount, error)) { return false; }
 
     bool extended = false;
-    VkSurfaceFormatKHR format = bvk_surface_format(formats, formatCount, configuration, &extended);
+    VkSurfaceFormatKHR format;
+    uint32_t legacyCount = formatCount < BVK_LEGACY_FORMATS ? formatCount : BVK_LEGACY_FORMATS;
+    if (configuration->colorSpace == BTRC_GPU_COLOR_SPACE_DEFAULT) {
+        format = bvk_surface_format(formats, legacyCount, configuration, &extended);
+    } else if (bvk_surface_pick(formats, formatCount, configuration->colorSpace, bvk_format(configuration->format)->format, bvk.extendedColorSpace, &format)) {
+        extended = format.colorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+    } else if (configuration->colorSpace == BTRC_GPU_COLOR_SPACE_SRGB && configuration->format == BTRC_GPU_FORMAT_UNDEFINED) {
+        /* sRGB is presentable wherever a surface is: one that lists none of
+         * the usual sRGB formats gets what it got before color spaces. */
+        format = bvk_surface_format(formats, legacyCount, configuration, &extended);
+    } else {
+        free(formats);
+        if (configuration->colorSpace == BTRC_GPU_COLOR_SPACE_REC2020) {
+            /* See bvk_color_space: Vulkan names no such swapchain. */
+            bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: no swapchain color space has BT.2020 primaries with the sRGB transfer function");
+        } else if (configuration->format != BTRC_GPU_FORMAT_UNDEFINED) {
+            bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: the surface does not present format %u in color space %u", (unsigned)configuration->format, (unsigned)configuration->colorSpace);
+        } else {
+            bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: the surface does not present color space %u", (unsigned)configuration->colorSpace);
+        }
+        return false;
+    }
+    free(formats);
     if (bvk_format_of(format.format) == BTRC_GPU_FORMAT_UNDEFINED) {
         bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: the surface offers no format this driver names");
         return false;
@@ -256,6 +327,7 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
     surface->format = bvk_format_of(format.format);
     surface->presentMode = create.presentMode;
     surface->extendedRange = extended;
+    surface->colorSpace = bvk_color_space_of(format.colorSpace);
     for (uint32_t index = 0; index < count; index++) {
         BtrcGpuTexture* texture = calloc(1, sizeof *texture);
         if (texture == NULL) {
@@ -383,6 +455,7 @@ static bool bvk_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* fr
     frame->height = surface->height;
     frame->format = surface->format;
     frame->extendedRange = surface->extendedRange;
+    frame->colorSpace = surface->colorSpace;
     return true;
 }
 

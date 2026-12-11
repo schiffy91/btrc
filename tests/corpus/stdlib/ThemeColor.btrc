@@ -1,0 +1,108 @@
+// OKLCH, sRGB and Display P3 against published reference values.
+//
+// OKLCH of the sRGB primaries: CSS Color 4 and colorjs.io give
+// red oklch(0.62796 0.25768 29.234), lime oklch(0.86644 0.29483 142.495),
+// blue oklch(0.45201 0.31321 264.052). sRGB red in Display P3 is
+// color(display-p3 0.9175 0.2003 0.1386); Display P3 green in sRGB is
+// (-0.5116, 1.0183, -0.3107) before gamut mapping.
+import Library.UI.Theme.Color;
+import Library.Testing.Expect;
+
+void near(double actual, double expected, double tolerance, string what) {
+	if (Math.absDouble(actual - expected) > tolerance) { Expect.fail(f"{what}: {actual} is not within {tolerance} of {expected}"); }
+}
+
+void nearOklch(string text, double lightness, double chroma, double hue) {
+	Color? parsed = Color.parse(text);
+	if (parsed == null) {
+		Expect.fail(f"{text} does not parse");
+		return;
+	}
+	Oklch lch = parsed.toOklch();
+	near(lch.lightness, lightness, 0.0005, f"{text} lightness");
+	near(lch.chroma, chroma, 0.0005, f"{text} chroma");
+	near(lch.hue, hue, 0.01, f"{text} hue");
+}
+
+void primaries() {
+	nearOklch("#ff0000", 0.62796, 0.25768, 29.234);
+	nearOklch("#00ff00", 0.86644, 0.29483, 142.495);
+	nearOklch("#0000ff", 0.45201, 0.31321, 264.052);
+	Oklch white = Color.white().toOklch();
+	near(white.lightness, 1.0, 0.0001, "white lightness");
+	near(white.chroma, 0.0, 0.0001, "white chroma");
+	Oklch black = Color.black().toOklch();
+	near(black.lightness, 0.0, 0.0001, "black lightness");
+	print("PASS: OKLCH of the sRGB primaries");
+}
+
+void roundTrips() {
+	Vector<string> samples = ["#336699", "#ffcc00", "#0a84ff", "#1e1e1e", "#fafafa", "#ff453a"];
+	for sample in samples {
+		Color original = Color.parse(sample) ?? Color.black();
+		Color back = original.toOklch().toColor();
+		Expect.strEq(back.toHex(), sample, f"{sample} through OKLCH");
+		Color p3 = original.inSpace(COLOR_SPACE_DISPLAY_P3);
+		Expect.isTrue(p3.isInGamut(), f"{sample} is inside Display P3");
+		Expect.strEq(p3.inSpace(COLOR_SPACE_SRGB).toHex(), sample, f"{sample} through Display P3");
+	}
+	print("PASS: sRGB, OKLCH and Display P3 round trips");
+}
+
+void displayP3() {
+	Color red = Color.parse("#ff0000") ?? Color.black();
+	Color p3Red = red.inSpace(COLOR_SPACE_DISPLAY_P3);
+	near(p3Red.red, 0.9175, 0.0005, "P3 red r");
+	near(p3Red.green, 0.2003, 0.0005, "P3 red g");
+	near(p3Red.blue, 0.1386, 0.0005, "P3 red b");
+	Color p3Green = Color(0.0, 1.0, 0.0, 1.0, COLOR_SPACE_DISPLAY_P3);
+	Color asSRGB = p3Green.inSpace(COLOR_SPACE_SRGB);
+	near(asSRGB.red, -0.5116, 0.0005, "P3 green in sRGB r");
+	near(asSRGB.green, 1.0183, 0.0005, "P3 green in sRGB g");
+	near(asSRGB.blue, -0.3107, 0.0005, "P3 green in sRGB b");
+	Expect.isFalse(asSRGB.isInGamut(), "P3 green is outside sRGB");
+	Color parsed = Color.parse("color(display-p3 0 1 0)") ?? Color.black();
+	Expect.isTrue(parsed.space == COLOR_SPACE_DISPLAY_P3 && parsed.green == 1.0, "color(display-p3) parses");
+	Expect.strEq(parsed.toString(), "color(display-p3 0 1 0)", "Display P3 text");
+	print("PASS: Display P3 conversions");
+}
+
+void gamutMapping() {
+	// A chroma no display shows: mapping keeps lightness and hue and lands in gamut.
+	Oklch vivid = Oklch(0.7, 0.4, 145.0);
+	for space in [COLOR_SPACE_SRGB, COLOR_SPACE_DISPLAY_P3] {
+		Color mapped = vivid.toColor(space);
+		Expect.isTrue(mapped.isInGamut(), "mapped colour is in gamut");
+		Oklch result = mapped.toOklch();
+		near(result.lightness, 0.7, 0.02, "mapping keeps lightness");
+		near(result.hue, 145.0, 3.0, "mapping keeps hue within a just-noticeable difference");
+		Expect.isTrue(result.chroma < 0.4, "mapping lowers chroma");
+	}
+	Expect.isTrue(vivid.toColor(COLOR_SPACE_DISPLAY_P3).inSpace(COLOR_SPACE_SRGB).toOklch().chroma > vivid.toColor().toOklch().chroma, "Display P3 keeps more chroma than sRGB");
+	Expect.strEq(Oklch(1.2, 0.1, 30.0).toColor().toHex(), "#ffffff", "lightness above 1 is white");
+	Expect.strEq(Oklch(-0.1, 0.1, 30.0).toColor().toHex(), "#000000", "lightness below 0 is black");
+	print("PASS: gamut mapping");
+}
+
+void parsing() {
+	Expect.strEq((Color.parse("#abc") ?? Color.black()).toHex(), "#aabbcc", "short hex");
+	Expect.strEq((Color.parse("#11223380") ?? Color.black()).toHex(), "#11223380", "hex with alpha");
+	Expect.strEq((Color.parse("oklch(62.796% 0.25768 29.234)") ?? Color.black()).toHex(), "#ff0000", "oklch percentage");
+	Expect.strEq((Color.parse("oklch(0.62796 0.25768 29.234deg / 0.5)") ?? Color.black()).toHex(), "#ff000080", "oklch with alpha");
+	Expect.isTrue(Color.parse("#12345") == null, "five digits");
+	Expect.isTrue(Color.parse("#zzzzzz") == null, "not hex");
+	Expect.isTrue(Color.parse("oklch(0.5 0.1)") == null, "two arguments");
+	Expect.isTrue(Color.parse("rebeccapurple") == null, "names are not colours");
+	Expect.isTrue(Color.isHexLiteral("#A0B0C0") && !Color.isHexLiteral("#A0B0C") && !Color.isHexLiteral("A0B0C0"), "hex literal test");
+	Expect.strEq(Oklch(0.5, 0.1, 370.0).toString(), "oklch(0.5 0.1 10)", "hue wraps");
+	print("PASS: colour text");
+}
+
+int main() {
+	primaries();
+	roundTrips();
+	displayP3();
+	gamutMapping();
+	parsing();
+	return 0;
+}

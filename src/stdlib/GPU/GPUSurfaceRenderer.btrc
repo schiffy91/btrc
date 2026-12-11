@@ -6,6 +6,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUFence;
 import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
 import Library.GPU.GPUTexture;
 
 /// Whether a renderer acquired a frame, must retry later or failed to acquire one.
@@ -15,6 +16,105 @@ enum GPUFrameAvailability {
 	GPU_SURFACE_FRAME_RETRY,
 	GPU_SURFACE_FRAME_UNAVAILABLE
 };
+
+/// The depth and stencil storage a view attaches to each frame.
+enum GPUDepthFormat {
+	/// No depth attachment: draws are ordered by submission.
+	GPU_DEPTH_NONE,
+	/// A 32-bit float depth attachment (GPU_FORMAT_DEPTH32_FLOAT).
+	GPU_DEPTH_FLOAT32,
+	/// 32-bit float depth with an 8-bit stencil (GPU_FORMAT_DEPTH32_FLOAT_STENCIL8).
+	GPU_DEPTH_FLOAT32_STENCIL8
+};
+
+/// How a view's presented pixels are encoded and which display primaries
+/// they name. A space the current display cannot present falls back in this
+/// order: EXTENDED_LINEAR_FLOAT16 and REC2020 to DISPLAY_P3, DISPLAY_P3 to SRGB.
+enum GPUColorSpace {
+	/// sRGB primaries and transfer curve, 8 bits a channel.
+	GPU_COLOR_SPACE_SRGB,
+	/// Display P3 primaries with the sRGB transfer curve, 8 bits a channel.
+	GPU_COLOR_SPACE_DISPLAY_P3,
+	/// ITU-R BT.2020 primaries with the sRGB transfer curve, 10 bits a channel.
+	GPU_COLOR_SPACE_REC2020,
+	/// Linear sRGB primaries in 16-bit float. 1.0 is SDR white, values above
+	/// it reach into the display's extended range, and negative values name
+	/// colors outside sRGB.
+	GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16
+};
+
+/// What a GPU view attaches to each frame and how it presents it. A new value
+/// asks for no depth, one sample and sRGB: a view that is never configured
+/// draws as it always has. Each setter returns the configuration, so calls
+/// chain.
+///
+/// @example Depth-tested, antialiased frames in Display P3
+/// ```btrc
+/// import Library.GPU.GPUSurfaceRenderer;
+///
+/// var configuration = GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32).samples(4).space(GPU_COLOR_SPACE_DISPLAY_P3);
+/// if (configuration.sampleCount != 4) { return 1; }
+/// ```
+class GPUViewConfiguration {
+	/// The depth and stencil attachment of each frame.
+	public GPUDepthFormat depthFormat = GPU_DEPTH_NONE;
+	/// Samples per pixel: 1, or 4 for multisample antialiasing resolved into the frame.
+	public int sampleCount = 1;
+	/// The color space frames are presented in.
+	public GPUColorSpace colorSpace = GPU_COLOR_SPACE_SRGB;
+
+	/// Starts with no depth, one sample and sRGB.
+	public GPUViewConfiguration() {}
+
+	/// Selects the depth and stencil attachment.
+	public GPUViewConfiguration depth(GPUDepthFormat format) {
+		self.depthFormat = format;
+		return self;
+	}
+
+	/// Selects 1 or 4 samples per pixel.
+	public GPUViewConfiguration samples(int count) {
+		if (count != 1 && count != 4) { throw f"A GPU view takes 1 or 4 samples, not {count}"; }
+		self.sampleCount = count;
+		return self;
+	}
+
+	/// Selects the color space frames are presented in.
+	public GPUViewConfiguration space(GPUColorSpace colorSpace) {
+		self.colorSpace = colorSpace;
+		return self;
+	}
+
+	/// A separate value with the same three settings.
+	public GPUViewConfiguration copy() {
+		var twin = GPUViewConfiguration();
+		twin.depthFormat = self.depthFormat;
+		twin.sampleCount = self.sampleCount;
+		twin.colorSpace = self.colorSpace;
+		return twin;
+	}
+
+	/// The texture format of the depth attachment. Throws for GPU_DEPTH_NONE.
+	public GPUTextureFormat depthTextureFormat() {
+		if (self.depthFormat == GPU_DEPTH_FLOAT32) { return GPU_FORMAT_DEPTH32_FLOAT; }
+		if (self.depthFormat == GPU_DEPTH_FLOAT32_STENCIL8) { return GPU_FORMAT_DEPTH32_FLOAT_STENCIL8; }
+		throw "A GPU view configured with GPU_DEPTH_NONE has no depth format";
+	}
+
+	/// The frame format a surface is asked for in `colorSpace`.
+	class GPUTextureFormat frameFormat(GPUColorSpace colorSpace) {
+		if (colorSpace == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16) { return GPU_FORMAT_RGBA16_FLOAT; }
+		if (colorSpace == GPU_COLOR_SPACE_REC2020) { return GPU_FORMAT_RGB10A2_UNORM; }
+		return GPU_FORMAT_BGRA8_UNORM;
+	}
+
+	/// The space tried when the display cannot present `colorSpace`. sRGB is
+	/// always presentable and falls back to itself.
+	class GPUColorSpace fallback(GPUColorSpace colorSpace) {
+		if (colorSpace == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 || colorSpace == GPU_COLOR_SPACE_REC2020) { return GPU_COLOR_SPACE_DISPLAY_P3; }
+		return GPU_COLOR_SPACE_SRGB;
+	}
+}
 
 /// Frames on a window system surface, or on an offscreen texture that a
 /// compositor samples instead of presenting. One frame at a time: beginFrame
@@ -59,6 +159,17 @@ class GPUSurfaceRenderer {
 	private GPURenderPass? _pass = null;
 	private GPUTexture2D? _frame = null;
 	private bool _frameCapturable = false;
+	/* Set by configure(). Until then the surface is configured exactly as it
+	 * was before view configurations existed. */
+	private bool _explicit = false;
+	private GPUDepthFormat _depthFormat = GPU_DEPTH_NONE;
+	private int _sampleCount = 1;
+	private GPUColorSpace _requestedSpace = GPU_COLOR_SPACE_SRGB;
+	private GPUColorSpace _space = GPU_COLOR_SPACE_SRGB;
+	/* The frame's multisampled color twin and its depth attachment, kept
+	 * between frames and remade when the frame's size or format changes. */
+	private GPUTexture2D? _multisample = null;
+	private GPUTexture2D? _depth = null;
 
 	private GPUSurfaceRenderer(GPUDevice device, bool capture, bool preferHDR) {
 		device.driverRetain();
@@ -111,6 +222,123 @@ class GPUSurfaceRenderer {
 		return self._extendedRange || self._format == GPU_FORMAT_RGBA16_FLOAT || self._format == GPU_FORMAT_RGB10A2_UNORM;
 	}
 
+	/// Sets depth, multisampling and color space for the frames that follow.
+	/// Call it between frames. A color space the surface's display cannot
+	/// present falls back as GPUColorSpace describes, and configuration()
+	/// then reports the space in use. An offscreen renderer has no display:
+	/// it records the color space its compositor presents the target in.
+	/// Pipelines must be created for the new state (see renderState).
+	public void configure(GPUViewConfiguration configuration) {
+		self.requireOpen();
+		if (self.frameOpen()) { throw "GPU frame is already active"; }
+		if (configuration.sampleCount != 1 && configuration.sampleCount != 4) { throw f"A GPU view takes 1 or 4 samples, not {configuration.sampleCount}"; }
+		if (configuration.sampleCount > self._device.driverMaxSampleCount()) { throw f"This GPU device renders at most {self._device.driverMaxSampleCount()} samples per pixel"; }
+		/* Setting what is already set keeps the attachments and the swapchain,
+		 * unless the display presents another space than it did. */
+		if (self._explicit && self._depthFormat == configuration.depthFormat && self._sampleCount == configuration.sampleCount && self._requestedSpace == configuration.colorSpace) {
+			if (self._target != null || self.presentableSpace(configuration.colorSpace) == self._space) { return; }
+		}
+		self.releaseAttachments();
+		self._explicit = true;
+		self._depthFormat = configuration.depthFormat;
+		self._sampleCount = configuration.sampleCount;
+		self._requestedSpace = configuration.colorSpace;
+		if (self._target != null) {
+			self._space = configuration.colorSpace;
+			return;
+		}
+		self._space = self.presentableSpace(configuration.colorSpace);
+		self._format = GPUViewConfiguration.frameFormat(self._space);
+		self._backendChoosesFormat = false;
+		self._needsConfigure = true;
+	}
+
+	/// The configuration in effect: what configure() set, with the color
+	/// space the surface settled on.
+	public GPUViewConfiguration configuration() {
+		self.requireOpen();
+		var active = GPUViewConfiguration();
+		active.depthFormat = self._depthFormat;
+		active.sampleCount = self._sampleCount;
+		active.colorSpace = self._space;
+		return active;
+	}
+
+	/// Whether the surface can present `colorSpace` on the display it is on
+	/// now. sRGB always can. An offscreen renderer answers for sRGB only: its
+	/// compositor decides the rest.
+	public bool supportsColorSpace(GPUColorSpace colorSpace) {
+		self.requireOpen();
+		if (colorSpace == GPU_COLOR_SPACE_SRGB) { return true; }
+		if (self._surface == null) { return false; }
+		return (self.presentableSpaces() & (1u << ((uint32_t)colorSpace + 1u))) != 0u;
+	}
+
+	/// A render state that matches this renderer's frames: one color target of
+	/// format() with `blend`, the configured depth format compared with
+	/// GPU_COMPARE_LESS and written, and the configured sample count. Call it
+	/// after configure(); a surface may still settle on another format at its
+	/// first frame.
+	public GPURenderState renderState(GPUBlend blend = GPU_BLEND_ALPHA) {
+		self.requireOpen();
+		var state = GPURenderState().colorTarget(self._format, blend).samples(self._sampleCount);
+		if (self._depthFormat != GPU_DEPTH_NONE) { state.depth(self.configuration().depthTextureFormat()); }
+		return state;
+	}
+
+	/* The driver's mask of presentable color spaces, bit (1 << BtrcGpuColorSpace). */
+	private uint32_t presentableSpaces() {
+		BtrcGpuSurfaceCapabilities capabilities;
+		memset(&capabilities, 0, sizeof(BtrcGpuSurfaceCapabilities));
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_surface_capabilities(self._surface, &capabilities, &error)) { throw GPUDriver.describe(error); }
+		return capabilities.colorSpaces;
+	}
+
+	/* `wanted`, or the first space of its fallback chain the display presents. */
+	private GPUColorSpace presentableSpace(GPUColorSpace wanted) {
+		uint32_t mask = self.presentableSpaces();
+		var space = wanted;
+		while (space != GPU_COLOR_SPACE_SRGB && (mask & (1u << ((uint32_t)space + 1u))) == 0u) { space = GPUViewConfiguration.fallback(space); }
+		return space;
+	}
+
+	private void releaseAttachments() {
+		var multisample = self._multisample;
+		self._multisample = null;
+		if (multisample != null) { multisample.close(); }
+		var depth = self._depth;
+		self._depth = null;
+		if (depth != null) { depth.close(); }
+	}
+
+	/* A render-target texture the size of `frame`, reusing `current` when it
+	 * still matches. */
+	private GPUTexture2D attachment(GPUTexture2D? current, GPUTexture2D frame, GPUTextureFormat format) {
+		if (current != null && current.isOpen() && current.width() == frame.width() && current.height() == frame.height() && current.format() == format && current.sampleCount() == self._sampleCount) { return current; }
+		if (current != null) { current.close(); }
+		return GPUTexture2D.create(self._device, frame.width(), frame.height(), format, GPU_TEXTURE_USE_RENDER_TARGET, false, 1, self._sampleCount);
+	}
+
+	/* The attachments of the frame's pass: the frame itself, or its
+	 * multisampled twin resolving into it, and the configured depth. */
+	private GPURenderTargets frameTargets(GPUTexture2D frame, double red, double green, double blue, double alpha) {
+		var targets = GPURenderTargets();
+		if (self._sampleCount > 1) {
+			var multisample = self.attachment(self._multisample, frame, frame.format());
+			self._multisample = multisample;
+			targets.color(multisample, GPU_LOAD_CLEAR, red, green, blue, alpha).resolveInto(frame);
+		} else {
+			targets.color(frame, GPU_LOAD_CLEAR, red, green, blue, alpha);
+		}
+		if (self._depthFormat != GPU_DEPTH_NONE) {
+			var depth = self.attachment(self._depth, frame, self.configuration().depthTextureFormat());
+			self._depth = depth;
+			targets.depthStencil(depth, GPU_LOAD_CLEAR, 1.0, 0).discardDepthStencil();
+		}
+		return targets;
+	}
+
 	/// Whether the active frame can be read back; between frames, whether the
 	/// next one can.
 	public bool captureEnabled() {
@@ -138,9 +366,10 @@ class GPUSurfaceRenderer {
 	public int height() { self.requireOpen(); return self._height; }
 
 	/// The frame format: the target's, or the surface's: BGRA8_UNORM, or
-	/// RGBA16_FLOAT with an extended range when HDR was preferred, unless the
-	/// surface refused that, in which case the first frame reports the
-	/// backend's choice.
+	/// RGBA16_FLOAT with an extended range when HDR was preferred, or the
+	/// format of the configured color space (GPUViewConfiguration.frameFormat),
+	/// unless the surface refused that, in which case the first frame reports
+	/// the backend's choice.
 	public GPUTextureFormat format() { self.requireOpen(); return self._format; }
 
 	/// Returns the last frame acquisition or presentation error recorded by the renderer.
@@ -172,32 +401,54 @@ class GPUSurfaceRenderer {
 		self._configured = false;
 	}
 
-	private bool configure() {
+	private bool configureSurface() {
 		BtrcGpuSurfaceConfiguration configuration;
 		memset(&configuration, 0, sizeof(BtrcGpuSurfaceConfiguration));
 		configuration.width = (uint32_t)self._width;
 		configuration.height = (uint32_t)self._height;
-		configuration.format = self._backendChoosesFormat ? (uint32_t)BTRC_GPU_FORMAT_UNDEFINED : GPUTextureFormats.driverFormat(self._format);
-		configuration.extendedRange = self._preferHDR;
-		configuration.readable = self._capture || self._captureRequested;
-		/* Immediate presentation is bounded by rendering cost, not by the
-		 * display's refresh; vsync is the fallback every surface offers. */
-		configuration.presentMode = self._immediate ? (uint32_t)BTRC_GPU_PRESENT_IMMEDIATE : (uint32_t)BTRC_GPU_PRESENT_VSYNC;
-		BtrcGpuError error = GPUDriver.noError();
-		bool configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
-		if (!configured && self._immediate) {
-			self._immediate = false;
-			configuration.presentMode = (uint32_t)BTRC_GPU_PRESENT_VSYNC;
-			error = GPUDriver.noError();
-			configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+		if (self._explicit) {
+			/* The window may have moved to a display that presents less, or more. */
+			var space = self.presentableSpace(self._requestedSpace);
+			if (space != self._space) {
+				self._space = space;
+				self._format = GPUViewConfiguration.frameFormat(space);
+				self._backendChoosesFormat = false;
+			}
+			configuration.colorSpace = (uint32_t)self._space + 1u;
+		} else {
+			configuration.extendedRange = self._preferHDR;
 		}
-		if (!configured && !self._backendChoosesFormat) {
-			/* The surface does not take the usual format; the first frame
-			 * reports the one the backend chose. */
-			self._backendChoosesFormat = true;
-			configuration.format = (uint32_t)BTRC_GPU_FORMAT_UNDEFINED;
+		configuration.readable = self._capture || self._captureRequested;
+		BtrcGpuError error = GPUDriver.noError();
+		bool configured = false;
+		while (true) {
+			configuration.format = self._backendChoosesFormat ? (uint32_t)BTRC_GPU_FORMAT_UNDEFINED : GPUTextureFormats.driverFormat(self._format);
+			/* Immediate presentation is bounded by rendering cost, not by the
+			 * display's refresh; vsync is the fallback every surface offers. */
+			configuration.presentMode = self._immediate ? (uint32_t)BTRC_GPU_PRESENT_IMMEDIATE : (uint32_t)BTRC_GPU_PRESENT_VSYNC;
 			error = GPUDriver.noError();
 			configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+			if (!configured && self._immediate) {
+				self._immediate = false;
+				configuration.presentMode = (uint32_t)BTRC_GPU_PRESENT_VSYNC;
+				error = GPUDriver.noError();
+				configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+			}
+			if (!configured && !self._backendChoosesFormat) {
+				/* The surface does not take the usual format; the first frame
+				 * reports the one the backend chose. */
+				self._backendChoosesFormat = true;
+				configuration.format = (uint32_t)BTRC_GPU_FORMAT_UNDEFINED;
+				error = GPUDriver.noError();
+				configured = btrc_gpu_surface_configure(self._surface, &configuration, &error);
+			}
+			if (configured || !self._explicit || self._space == GPU_COLOR_SPACE_SRGB || error.status != BTRC_GPU_UNSUPPORTED) { break; }
+			/* The surface refused a space its capabilities listed: the next
+			 * one of the fallback chain, down to sRGB. */
+			self._space = GPUViewConfiguration.fallback(self._space);
+			self._format = GPUViewConfiguration.frameFormat(self._space);
+			self._backendChoosesFormat = false;
+			configuration.colorSpace = (uint32_t)self._space + 1u;
 		}
 		if (!configured) {
 			self._error = GPUDriver.describe(error);
@@ -216,7 +467,7 @@ class GPUSurfaceRenderer {
 			self._frame = target;
 			return GPU_SURFACE_FRAME_READY;
 		}
-		if ((!self._configured || self._needsConfigure) && !self.configure()) { return GPU_SURFACE_FRAME_UNAVAILABLE; }
+		if ((!self._configured || self._needsConfigure) && !self.configureSurface()) { return GPU_SURFACE_FRAME_UNAVAILABLE; }
 		BtrcGpuSurfaceFrame acquired;
 		memset(&acquired, 0, sizeof(BtrcGpuSurfaceFrame));
 		BtrcGpuError error = GPUDriver.noError();
@@ -252,7 +503,7 @@ class GPUSurfaceRenderer {
 		try {
 			var batch = GPUCommandBatch.begin(self._device);
 			self._batch = batch;
-			self._pass = batch.beginRenderPass(GPURenderTargets().color(frame, GPU_LOAD_CLEAR, red, green, blue, alpha));
+			self._pass = batch.beginRenderPass(self.frameTargets(frame, red, green, blue, alpha));
 		} catch (string failure) {
 			self.releaseFrame();
 			self._error = failure;
@@ -366,6 +617,7 @@ class GPUSurfaceRenderer {
 	public void close() {
 		if (self._closed) { return; }
 		self.releaseFrame();
+		self.releaseAttachments();
 		self._target = null;
 		if (self._surface != null) {
 			btrc_gpu_surface_destroy(self._surface);

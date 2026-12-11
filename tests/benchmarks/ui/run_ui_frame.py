@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parents[3]
 UI_DIR = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(REPO))
-from tests.benchmarks.pools.run_pools import (  # noqa: E402
+from tests.benchmarks.pools.run_pools import (
     cc_version,
     compile_c,
     detect_host_provenance,
@@ -115,9 +115,7 @@ def main() -> int:
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "results": results,
     }
-    print(
-        f"host: {report['host']}; load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}"
-    )
+    print(f"host: {report['host']}; load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}")
     print("elements  frames   p50 us   p95 us   p99 us   max us  allocs/frame")
     for row in results:
         print(
@@ -130,15 +128,11 @@ def main() -> int:
     failed = False
     for row in results:
         if row["allocations_per_frame"] > 0:
-            print(
-                f"FAIL: {row['elements']} elements allocate {row['allocations_per_frame']} times per frame"
-            )
+            print(f"FAIL: {row['elements']} elements allocate {row['allocations_per_frame']} times per frame")
             failed = True
     small = results[0]
     if small["p95_us"] > P95_TARGET_US:
-        print(
-            f"NOTE: p95 {small['p95_us']:.0f} us at {small['elements']} elements is above {P95_TARGET_US:.0f} us"
-        )
+        print(f"NOTE: p95 {small['p95_us']:.0f} us at {small['elements']} elements is above {P95_TARGET_US:.0f} us")
     return 1 if failed else 0
 
 

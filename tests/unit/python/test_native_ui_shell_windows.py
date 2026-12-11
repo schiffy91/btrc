@@ -283,6 +283,137 @@ def test_windows_webview_com_abi(tmp_path, target):
     )
 
 
+# The canvas's first-party Direct2D and DirectWrite declarations, and what each
+# stands for in the cross-toolchain's d2d1.h and dwrite.h.
+CANVAS_TABLES = {
+    "BtrcD2DFactoryVtbl": "ID2D1FactoryVtbl",
+    "BtrcD2DPathGeometryVtbl": "ID2D1PathGeometryVtbl",
+    "BtrcD2DGeometrySinkVtbl": "ID2D1GeometrySinkVtbl",
+    "BtrcD2DRenderTargetVtbl": "ID2D1RenderTargetVtbl",
+    "BtrcD2DWindowTargetVtbl": "ID2D1HwndRenderTargetVtbl",
+    "BtrcD2DContextTargetVtbl": "ID2D1DCRenderTargetVtbl",
+    "BtrcDWriteFactoryVtbl": "IDWriteFactoryVtbl",
+    "BtrcDWriteTextFormatVtbl": "IDWriteTextFormatVtbl",
+}
+CANVAS_RECORDS = {
+    "BtrcD2DPoint": ("D2D1_POINT_2F", "x y"),
+    "BtrcD2DRect": ("D2D1_RECT_F", "left top right bottom"),
+    "BtrcD2DColor": ("D2D1_COLOR_F", "r g b a"),
+    "BtrcD2DSize": ("D2D1_SIZE_U", "width height"),
+    "BtrcD2DMatrix": ("D2D1_MATRIX_3X2_F", "m11 m12 m21 m22 dx dy"),
+    "BtrcD2DRoundedRect": ("D2D1_ROUNDED_RECT", "rect radiusX radiusY"),
+    "BtrcD2DBezier": ("D2D1_BEZIER_SEGMENT", "point1 point2 point3"),
+    "BtrcD2DQuadratic": ("D2D1_QUADRATIC_BEZIER_SEGMENT", "point1 point2"),
+    "BtrcD2DGradientStop": ("D2D1_GRADIENT_STOP", "position color"),
+    "BtrcD2DPixelFormat": ("D2D1_PIXEL_FORMAT", "format alphaMode"),
+    "BtrcD2DBitmapProperties": ("D2D1_BITMAP_PROPERTIES", "pixelFormat dpiX dpiY"),
+    "BtrcD2DTargetProperties": ("D2D1_RENDER_TARGET_PROPERTIES", "type pixelFormat dpiX dpiY usage minLevel"),
+    "BtrcD2DWindowProperties": ("D2D1_HWND_RENDER_TARGET_PROPERTIES", "hwnd pixelSize presentOptions"),
+    "BtrcD2DLinearProperties": ("D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES", "startPoint endPoint"),
+    "BtrcD2DRadialProperties": ("D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES", "center gradientOriginOffset radiusX radiusY"),
+    "BtrcD2DStrokeProperties": (
+        "D2D1_STROKE_STYLE_PROPERTIES",
+        "startCap endCap dashCap lineJoin miterLimit dashStyle dashOffset",
+    ),
+    "BtrcD2DLayerParameters": (
+        "D2D1_LAYER_PARAMETERS",
+        "contentBounds geometricMask maskAntialiasMode maskTransform opacity opacityBrush layerOptions",
+    ),
+}
+CANVAS_CONSTANTS = {
+    "BTRC_DXGI_FORMAT_B8G8R8A8_UNORM": "DXGI_FORMAT_B8G8R8A8_UNORM",
+    "BTRC_D2D_ALPHA_PREMULTIPLIED": "D2D1_ALPHA_MODE_PREMULTIPLIED",
+    "BTRC_D2D_ALPHA_IGNORE": "D2D1_ALPHA_MODE_IGNORE",
+    "BTRC_D2D_FACTORY_SINGLE_THREADED": "D2D1_FACTORY_TYPE_SINGLE_THREADED",
+    "BTRC_D2D_TARGET_DEFAULT": "D2D1_RENDER_TARGET_TYPE_DEFAULT",
+    "BTRC_D2D_TARGET_USAGE_NONE": "D2D1_RENDER_TARGET_USAGE_NONE",
+    "BTRC_D2D_FEATURE_LEVEL_DEFAULT": "D2D1_FEATURE_LEVEL_DEFAULT",
+    "BTRC_D2D_PRESENT_NONE": "D2D1_PRESENT_OPTIONS_NONE",
+    "BTRC_D2D_ANTIALIAS_PER_PRIMITIVE": "D2D1_ANTIALIAS_MODE_PER_PRIMITIVE",
+    "BTRC_D2D_FILL_WINDING": "D2D1_FILL_MODE_WINDING",
+    "BTRC_D2D_FIGURE_BEGIN_FILLED": "D2D1_FIGURE_BEGIN_FILLED",
+    "BTRC_D2D_FIGURE_END_OPEN": "D2D1_FIGURE_END_OPEN",
+    "BTRC_D2D_FIGURE_END_CLOSED": "D2D1_FIGURE_END_CLOSED",
+    "BTRC_D2D_CAP_ROUND": "D2D1_CAP_STYLE_ROUND",
+    "BTRC_D2D_JOIN_ROUND": "D2D1_LINE_JOIN_ROUND",
+    "BTRC_D2D_DASH_SOLID": "D2D1_DASH_STYLE_SOLID",
+    "BTRC_D2D_GAMMA_2_2": "D2D1_GAMMA_2_2",
+    "BTRC_D2D_EXTEND_CLAMP": "D2D1_EXTEND_MODE_CLAMP",
+    "BTRC_D2D_BITMAP_LINEAR": "D2D1_BITMAP_INTERPOLATION_MODE_LINEAR",
+    "BTRC_D2D_DRAW_TEXT_NONE": "D2D1_DRAW_TEXT_OPTIONS_NONE",
+    "BTRC_D2D_LAYER_NONE": "D2D1_LAYER_OPTIONS_NONE",
+    "BTRC_DWRITE_FACTORY_SHARED": "DWRITE_FACTORY_TYPE_SHARED",
+    "BTRC_DWRITE_STYLE_NORMAL": "DWRITE_FONT_STYLE_NORMAL",
+    "BTRC_DWRITE_STRETCH_NORMAL": "DWRITE_FONT_STRETCH_NORMAL",
+    "BTRC_DWRITE_NO_WRAP": "DWRITE_WORD_WRAPPING_NO_WRAP",
+}
+
+
+def toolchain_slots(headers, table):
+    """A COM table's methods in slot order, with the member path the toolchain's C declaration gives each."""
+    body = re.search(rf"typedef struct {table}\s*\{{(.*?)\}}\s*{table};", headers, re.S)[1]
+    slots = []
+    if base := re.match(r"\s*(\w+Vtbl)\s+Base;", body):
+        slots = [(name, "Base." + path) for name, path in toolchain_slots(headers, base[1])]
+    names = re.findall(r"STDMETHOD_?\((?:[^,()]+,\s*)?(\w+)\)\(|\(\s*STDMETHODCALLTYPE\s*\*(\w+)\s*\)\s*\(", body)
+    return slots + [(first or second, first or second) for first, second in names]
+
+
+@pytest.mark.parametrize("target", sorted(TARGETS))
+def test_windows_canvas_com_abi(tmp_path, target):
+    """Compare the canvas's Direct2D and DirectWrite subset with the toolchain's headers on both Windows architectures."""
+    if sys.platform == "win32":
+        pytest.skip("requires the Windows cross-toolchain")
+    include = zig_libc() / "include/any-windows-any"
+    headers = "".join((include / name).read_text(encoding="utf-8") for name in ("unknwn.h", "d2d1.h", "dwrite.h"))
+    directory = REPO / "src/stdlib/UI/Native/Windows"
+    header = (directory / "Direct2DInterfaces.h").read_text(encoding="utf-8")
+    source = (directory / "Win32Canvas2D.c").read_text(encoding="utf-8")
+    unit = ["#include <stddef.h>", "#include <d2d1.h>", "#include <dwrite.h>"]
+    # The toolchain declares the two factory functions with its own types.
+    unit.extend(f"#define {name} Btrc{name}" for name in ("D2D1CreateFactory", "DWriteCreateFactory"))
+    unit.append('#include "Direct2DInterfaces.h"')
+    target_body = re.search(r"#define BTRC_D2D_RENDER_TARGET\(Type\) \\\n(.*?)\n\n", header, re.S)[1]
+    tables = re.findall(r"typedef struct \{\n(.*?)\} (Btrc\w+Vtbl);", header, re.S)
+    assert sorted(table for _, table in tables) == sorted(CANVAS_TABLES)
+    for body, table in tables:
+        body = body.replace("BTRC_D2D_RENDER_TARGET(", target_body + "\n(")
+        slots = toolchain_slots(headers, CANVAS_TABLES[table])
+        paths = dict(slots)
+        fields = ["QueryInterface", "AddRef", "Release", *re.findall(r"STDMETHODCALLTYPE\* (\w+)\)", body)]
+        for field in dict.fromkeys(fields):
+            unit.append(
+                f'_Static_assert(offsetof({table}, {field}) == offsetof({CANVAS_TABLES[table]}, {paths[field]}), "{table}.{field}");'
+            )
+        for first, count in re.findall(r"BtrcD2DUnusedMethod slot(\d+)\[(\d+)\]", body):
+            for offset in range(int(count)):
+                name, path = slots[int(first) + offset]
+                assert name not in fields, f"{table} leaves {name} unused and declares it"
+                unit.append(
+                    f'_Static_assert(offsetof({table}, slot{first}[{offset}]) == offsetof({CANVAS_TABLES[table]}, {path}), "{table}.{name}");'
+                )
+    for record, (theirs, members) in CANVAS_RECORDS.items():
+        unit.append(f'_Static_assert(sizeof({record}) == sizeof({theirs}), "{record}");')
+        for member in members.split():
+            unit.append(
+                f'_Static_assert(offsetof({record}, {member}) == offsetof({theirs}, {member}), "{record}.{member}");'
+            )
+    assert sorted(re.findall(r"^\t(BTRC_\w+) = ", header, re.M)) == sorted(CANVAS_CONSTANTS)
+    for ours, theirs in CANVAS_CONSTANTS.items():
+        unit.append(f'_Static_assert((int){ours} == (int){theirs}, "{ours}");')
+    # C's extern const IID is not an integer constant expression. Compare the
+    # eleven initializer constants with the toolchain's DEFINE_GUID.
+    for ours, theirs in (("Drawing", "IID_ID2D1Factory"), ("Writing", "IID_IDWriteFactory")):
+        wanted = re.search(rf"DEFINE_GUID\({theirs},([^)]*)\);", headers)[1]
+        actual = re.search(rf"btrcWinCanvas{ours}Id = \{{([^;]*)\}};", source)[1]
+        assert [int(part, 16) for part in re.findall(r"0x[0-9a-fA-F]+", actual)] == [
+            int(part, 16) for part in re.findall(r"0x[0-9a-fA-F]+", wanted)
+        ], theirs
+    fixture = tmp_path / "CanvasAbi.c"
+    fixture.write_text("\n".join(unit) + "\n", encoding="utf-8")
+    compile_probe_units(target, tmp_path, [fixture], [directory])
+
+
 def cross_environment(target, monkeypatch):
     """Select the requested Windows SDK for both the reader and native plan."""
     monkeypatch.setenv("BTRC_NATIVE_TARGET", TARGETS[target][1])

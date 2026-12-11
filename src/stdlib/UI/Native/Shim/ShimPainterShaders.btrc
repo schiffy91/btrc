@@ -17,6 +17,17 @@ const int SHIM_PAINT_BORDER = 4;
 /* The tint times the texture inside a rounded rectangle. */
 const int SHIM_PAINT_ROUNDED_TEXTURE = 5;
 
+/* The color space of a quad's color (ShimPainterVertex.space) and of the
+ * frame it is drawn into (shimPainterPixel's frameSpace). The four values
+ * are numbered as GPUColorSpace is. sRGB primaries and transfer curve. */
+const int SHIM_SPACE_SRGB = 0;
+/* Display P3 primaries, sRGB transfer curve. */
+const int SHIM_SPACE_DISPLAY_P3 = 1;
+/* ITU-R BT.2020 primaries, sRGB transfer curve. */
+const int SHIM_SPACE_REC2020 = 2;
+/* Linear light with sRGB primaries; 1.0 is SDR white. */
+const int SHIM_SPACE_EXTENDED_LINEAR = 3;
+
 /* One vertex of the painter's stream, in backing pixels from the window's
  * top-left: 64 bytes, the vertex buffer's stride. */
 struct ShimPainterVertex {
@@ -29,6 +40,9 @@ struct ShimPainterVertex {
 	float radius;
 	float inset;
 	int mode;
+	/* The color space the shaded color is in: SHIM_SPACE_SRGB for everything
+	 * the window draws itself, the target's space for a GPU view's texture. */
+	int space;
 };
 
 struct ShimPainterVaryings {
@@ -39,6 +53,7 @@ struct ShimPainterVaryings {
 	float radius;
 	float inset;
 	@flat int mode;
+	@flat int space;
 };
 
 @gpu(vertex) ShimPainterVaryings shimPainterVertex(@vertexInput ShimPainterVertex point, Float2 viewport) {
@@ -50,6 +65,7 @@ struct ShimPainterVaryings {
 	varyings.radius = point.radius;
 	varyings.inset = point.inset;
 	varyings.mode = point.mode;
+	varyings.space = point.space;
 	return varyings;
 }
 
@@ -58,7 +74,54 @@ struct ShimPainterVaryings {
  * ramp across the edge. */
 float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) { return shapeCoverage(shapeRoundedBoxDistance(pixel, rect, Float4(radius, radius, radius, radius))); }
 
-@gpu(pixel) Float4 shimPainterPixel(ShimPainterVaryings varyings, ReadTexture2D atlas, Sampler atlasSampler) {
+/* The sRGB transfer curve, encoded value to linear light. Values outside 0
+ * to 1 are colors outside the space's gamut or above SDR white; the curve
+ * is mirrored for negative ones, so a conversion loses neither. */
+float shimPainterDecode(float encoded) {
+	float magnitude = encoded < 0.0f ? -encoded : encoded;
+	float light = magnitude <= 0.04045f ? magnitude / 12.92f : pow((magnitude + 0.055f) / 1.055f, 2.4f);
+	return encoded < 0.0f ? -light : light;
+}
+
+/* The inverse of shimPainterDecode: linear light to its encoded value. */
+float shimPainterEncode(float light) {
+	float magnitude = light < 0.0f ? -light : light;
+	float encoded = magnitude <= 0.0031308f ? magnitude * 12.92f : 1.055f * pow(magnitude, 1.0f / 2.4f) - 0.055f;
+	return light < 0.0f ? -encoded : encoded;
+}
+
+/* `color` of space `space` as linear light with sRGB primaries. The
+ * matrices are the D65 primaries of each space, P3 or BT.2020 to sRGB. */
+Float3 shimPainterLight(Float3 color, int space) {
+	if (space == SHIM_SPACE_EXTENDED_LINEAR) { return color; }
+	Float3 light = Float3(shimPainterDecode(color.x), shimPainterDecode(color.y), shimPainterDecode(color.z));
+	if (space == SHIM_SPACE_DISPLAY_P3) {
+		return Float3(dot(Float3(1.2249401f, -0.2249404f, 0.0f), light), dot(Float3(-0.0420569f, 1.0420571f, 0.0f), light), dot(Float3(-0.0196376f, -0.0786361f, 1.0982735f), light));
+	}
+	if (space == SHIM_SPACE_REC2020) {
+		return Float3(dot(Float3(1.6604910f, -0.5876411f, -0.0728499f), light), dot(Float3(-0.1245505f, 1.1328999f, -0.0083494f), light), dot(Float3(-0.0181508f, -0.1005789f, 1.1187297f), light));
+	}
+	return light;
+}
+
+/* Linear light with sRGB primaries as a color of space `space`: the inverse
+ * of shimPainterLight. A color the space cannot hold leaves 0 to 1 and the
+ * frame's format clamps it, or keeps it when the format is float. */
+Float3 shimPainterColor(Float3 light, int space) {
+	if (space == SHIM_SPACE_EXTENDED_LINEAR) { return light; }
+	Float3 primaries = light;
+	if (space == SHIM_SPACE_DISPLAY_P3) {
+		primaries = Float3(dot(Float3(0.8224621f, 0.1775380f, 0.0f), light), dot(Float3(0.0331941f, 0.9668058f, 0.0f), light), dot(Float3(0.0170827f, 0.0723974f, 0.9105199f), light));
+	} else if (space == SHIM_SPACE_REC2020) {
+		primaries = Float3(dot(Float3(0.6274039f, 0.3292830f, 0.0433131f), light), dot(Float3(0.0690973f, 0.9195404f, 0.0113623f), light), dot(Float3(0.0163914f, 0.0880133f, 0.8955953f), light));
+	}
+	return Float3(shimPainterEncode(primaries.x), shimPainterEncode(primaries.y), shimPainterEncode(primaries.z));
+}
+
+/* `frameSpace` is the color space of the frame being drawn. A quad whose
+ * color is already in it is written as it is; any other is converted, so
+ * sRGB content keeps its appearance in a wide-gamut or linear frame. */
+@gpu(pixel) Float4 shimPainterPixel(ShimPainterVaryings varyings, ReadTexture2D atlas, Sampler atlasSampler, int frameSpace) {
 	Float4 sampled = atlas.sample(atlasSampler, varyings.uv);
 	Float4 color = varyings.color;
 	Float2 pixel = varyings.position.xy;
@@ -78,6 +141,10 @@ float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) { return shap
 	} else if (mode == SHIM_PAINT_ROUNDED_TEXTURE) {
 		color = color * sampled;
 		color.a = color.a * shimPainterCoverage(pixel, varyings.rect, varyings.radius);
+	}
+	if (varyings.space != frameSpace) {
+		Float3 converted = shimPainterColor(shimPainterLight(color.xyz, varyings.space), frameSpace);
+		color = Float4(converted.x, converted.y, converted.z, color.a);
 	}
 	return color;
 }

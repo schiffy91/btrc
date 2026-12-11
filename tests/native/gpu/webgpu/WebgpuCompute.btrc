@@ -1,0 +1,85 @@
+/* Compute on the browser's WebGPU device, through Library.GPU.
+ *
+ * tests/unit/python/test_gpu_webgpu_driver.py builds this for web-wasm32 and
+ * runs it in headless Chrome. It covers a kernel over SHARED buffers with the
+ * result read through the host mirror, a fence that is pending until a wait
+ * suspends the program, DEVICE buffers written and read through transfers, a
+ * buffer copy and a device wide wait. The harness appends the main that
+ * calls webMain. */
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+
+@gpu(compute) void scaleValues(ElementIndex element, float gain, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
+	int i = element.index;
+	output[i] = input[i] * gain;
+}
+
+string fenceName(GPUFenceState state) {
+	if (state == GPU_FENCE_PENDING) { return "pending"; }
+	return state == GPU_FENCE_SIGNALED ? "signaled" : "failed";
+}
+
+int webMain() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	print(f"backend webgpu: {device.backend() == GPU_BACKEND_WEBGPU}");
+	const int count = 1024;
+
+	var input = new GPUBuffer<float>(device, count);
+	var output = new GPUBuffer<float>(device, count);
+	for (int i = 0; i < count; i++) { input.set(i, (float)i); }
+	var batch = GPUCommandBatch.begin(device);
+	batch.dispatch(scaleValues, count, 2.5f, input, output);
+	var fence = batch.submit();
+	/* A browser completes work only while the page is not running, so the
+	 * fence stays pending until a wait suspends the program. */
+	var submitted = fence.state();
+	var polled = fence.wait(0);
+	var waited = fence.wait(30000);
+	print(f"fence: {fenceName(submitted)} {fenceName(polled)} {fenceName(waited)}");
+	fence.close();
+	bool shared = true;
+	for (int i = 0; i < count; i++) {
+		if (output.get(i) != (float)i * 2.5f) { shared = false; }
+	}
+	print(f"shared buffers: {shared}");
+
+	var deviceInput = new GPUBuffer<float>(device, count, GPU_BUFFER_DEVICE);
+	var deviceOutput = new GPUBuffer<float>(device, count, GPU_BUFFER_DEVICE);
+	var values = new Array<float>(count);
+	for (int i = 0; i < count; i++) { values.set(i, (float)(i + 1)); }
+	deviceInput.write(values);
+	var second = GPUCommandBatch.begin(device);
+	second.dispatch(scaleValues, count, -2.0f, deviceInput, deviceOutput);
+	second.copyBufferToBuffer(deviceOutput, 0L, output, 0L, (long)count * 4L);
+	second.submitAndWait();
+	var read = deviceOutput.toArray();
+	bool onDevice = true;
+	for (int i = 0; i < count; i++) {
+		float expected = (float)(i + 1) * -2.0f;
+		if (read.get(i) != expected || output.get(i) != expected) { onDevice = false; }
+	}
+	print(f"device buffers and copy: {onDevice}");
+
+	var third = GPUCommandBatch.begin(device);
+	third.dispatch(scaleValues, count, 4.0f, input, output);
+	var idle = third.submit();
+	device.waitIdle();
+	print(f"wait idle: {fenceName(idle.state())} {output.get(3) == 12.0f}");
+	idle.close();
+
+	bool passed = shared && onDevice && submitted == GPU_FENCE_PENDING && polled == GPU_FENCE_PENDING && waited == GPU_FENCE_SIGNALED;
+	input.close();
+	output.close();
+	deviceInput.close();
+	deviceOutput.close();
+	device.close();
+	print(passed ? "PASS: WebgpuCompute" : "FAIL: WebgpuCompute");
+	return passed ? 0 : 1;
+}

@@ -1,0 +1,240 @@
+//! A resolved theme: every semantic colour and number token of one variant,
+//! light or dark, and the contrast checks those tokens must pass.
+//!
+//! Applications and the engine name tokens only, never colours:
+//!
+//! | Group | Tokens |
+//! | --- | --- |
+//! | Surfaces | `surface.window`, `surface.content`, `surface.elevated`, `surface.sunken`, `surface.glass`, `surface.scrim` |
+//! | Text | `text.primary`, `text.secondary`, `text.disabled`, `text.accent`, `text.success`, `text.warning`, `text.danger` |
+//! | Accents | `accent.primary`, `accent.secondary`, `accent.success`, `accent.warning`, `accent.danger` |
+//! | Text on accents | `text.on_primary`, `text.on_secondary`, `text.on_success`, `text.on_warning`, `text.on_danger` |
+//! | Controls | `control.background`, `control.hover`, `control.pressed`, `control.border`, `control.focus`, `separator`, `selection`, `shadow` |
+//! | Numbers | `radius.small`, `radius.medium`, `radius.large`, `space.xs`, `space.small`, `space.medium`, `space.large`, `space.xl`, `elevation.raised`, `elevation.floating`, `elevation.modal` |
+//!
+//! A theme also carries its application tokens from `[theme.tokens]`.
+//! `ThemeDefinition.resolve` builds one; `ActiveTheme` keeps the one on
+//! screen.
+//!
+//! @example
+//!     import Library.UI.Theme;
+//!
+//!     ThemeTokens dark = (ThemeDefinition.named("studio-dark") ?? ThemeDefinition()).resolve(COLOR_SCHEME_DARK);
+//!     if (!dark.isDark() || dark.number("radius.medium") != 8.0) { return 1; }
+//!     if (Contrast.ratio(dark.color("text.primary"), dark.color("surface.window")) < 4.5) { return 1; }
+//!     if (!dark.failures().isEmpty()) { return 1; }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.Contrast;
+import Library.UI.Theme.SystemAppearance;
+
+/// How an application chooses between a theme's light and dark variants.
+enum ThemeMode {
+	/// Follow the operating system, and switch when it switches.
+	THEME_MODE_SYSTEM,
+	/// Always the light variant.
+	THEME_MODE_LIGHT,
+	/// Always the dark variant.
+	THEME_MODE_DARK
+};
+
+/// One foreground and background token pair and the contrast it reaches.
+class ContrastCheck {
+	/// The foreground token, such as `text.secondary`.
+	public string foreground;
+	/// The background token, such as `surface.elevated`.
+	public string background;
+	/// The ratio the pair reaches, with a translucent background drawn over
+	/// `surface.window` first.
+	public double ratio;
+	/// The smallest ratio the pair must reach.
+	public double target;
+
+	/// Records one checked pair.
+	public ContrastCheck(string foreground, string background, double ratio, double target) {
+		self.foreground = foreground;
+		self.background = background;
+		self.ratio = ratio;
+		self.target = target;
+	}
+
+	/// Whether the pair reaches its target.
+	///
+	/// @returns true when `ratio >= target`
+	public bool passes() { return self.ratio >= self.target; }
+
+	/// The check as one line, such as
+	/// `text.secondary on surface.elevated: 6.12 (needs 4.5)`.
+	///
+	/// @returns a description for reports
+	public string toString() { return f"{self.foreground} on {self.background}: {Color.decimal(self.ratio, 2)} (needs {Color.decimal(self.target, 1)})"; }
+}
+
+/// The tokens of one theme variant.
+class ThemeTokens {
+	/// The theme's name, such as `studio-dark`.
+	public string name;
+	/// Whether this is the light or the dark variant.
+	public ColorScheme scheme;
+	/// Whether the variant holds text to WCAG AAA instead of AA.
+	public bool highContrast;
+	/// Whether surfaces are translucent, for a backdrop material to show
+	/// through.
+	public bool translucent;
+	private Map<string, Color> _colors = {};
+	private Vector<string> _colorNames = [];
+	private Map<string, double> _numbers = {};
+	private Vector<string> _numberNames = [];
+
+	/// An empty variant; `ThemeDefinition.resolve` fills it.
+	public ThemeTokens(string name, ColorScheme scheme, bool highContrast = false, bool translucent = false) {
+		self.name = name;
+		self.scheme = scheme;
+		self.highContrast = highContrast;
+		self.translucent = translucent;
+	}
+
+	/// Whether this is the dark variant.
+	///
+	/// @returns true for `COLOR_SCHEME_DARK`
+	public bool isDark() { return self.scheme == COLOR_SCHEME_DARK; }
+
+	/// Sets a colour token, keeping the order tokens were first set in.
+	public void setColor(string token, Color value) {
+		if (!self._colors.has(token)) { self._colorNames.push(token); }
+		self._colors.put(token, value);
+	}
+
+	/// Sets a number token, keeping the order tokens were first set in.
+	public void setNumber(string token, double value) {
+		if (!self._numbers.has(token)) { self._numberNames.push(token); }
+		self._numbers.put(token, value);
+	}
+
+	/// Whether `token` names a colour of this theme.
+	///
+	/// @returns true for a semantic or application colour token
+	public bool hasColor(string token) { return self._colors.has(token); }
+
+	/// Whether `token` names a number of this theme.
+	///
+	/// @returns true for a scale or application number token
+	public bool hasNumber(string token) { return self._numbers.has(token); }
+
+	/// The colour of `token`.
+	///
+	/// @returns the sRGB colour
+	/// @throws when the theme has no such colour token
+	public Color color(string token) {
+		if (!self._colors.has(token)) { throw f"theme '{self.name}' has no colour token '{token}'"; }
+		return self._colors.get(token);
+	}
+
+	/// The number of `token`, in logical points for radii, spacing and
+	/// elevation.
+	///
+	/// @returns the value
+	/// @throws when the theme has no such number token
+	public double number(string token) {
+		if (!self._numbers.has(token)) { throw f"theme '{self.name}' has no number token '{token}'"; }
+		return self._numbers.get(token);
+	}
+
+	/// The colour token names, semantic tokens first, then application
+	/// tokens in file order.
+	///
+	/// @returns a new vector
+	public Vector<string> colorNames() {
+		Vector<string> names = [];
+		for name in self._colorNames { names.push(name); }
+		return names;
+	}
+
+	/// The number token names, scales first, then application tokens.
+	///
+	/// @returns a new vector
+	public Vector<string> numberNames() {
+		Vector<string> names = [];
+		for name in self._numberNames { names.push(name); }
+		return names;
+	}
+
+	/// The colour of `token` with a translucent value drawn over
+	/// `surface.window`, as it shows on screen.
+	///
+	/// @returns an opaque colour
+	public Color opaque(string token) {
+		Color value = self.color(token);
+		if (value.alpha >= 1.0 || token == "surface.window") { return value; }
+		return value.over(self.color("surface.window"));
+	}
+
+	/// The semantic text tokens checked against every surface.
+	///
+	/// @returns token names
+	class Vector<string> textTokens() { return ["text.primary", "text.secondary", "text.accent", "text.success", "text.warning", "text.danger"]; }
+
+	/// The semantic surfaces text is drawn on.
+	///
+	/// @returns token names
+	class Vector<string> surfaceTokens() { return ["surface.window", "surface.content", "surface.elevated", "surface.sunken", "surface.glass", "control.background", "control.hover", "control.pressed"]; }
+
+	/// The accent names; each has `accent.<name>` and `text.on_<name>`.
+	///
+	/// @returns accent names
+	class Vector<string> accentNames() { return ["primary", "secondary", "success", "warning", "danger"]; }
+
+	/// The ratio body text must reach: 4.5 (AA), or 7 (AAA) in a
+	/// high-contrast variant.
+	///
+	/// @returns the minimum ratio
+	public double textTarget() { return self.highContrast ? 7.0 : 4.5; }
+
+	/// The ratio disabled text, focus rings, accent fills and (in a
+	/// high-contrast variant) control borders must reach: 3 (AA for
+	/// graphics), or 4.5 in a high-contrast variant. WCAG sets no minimum for
+	/// disabled text; this theme holds it to this one anyway.
+	///
+	/// @returns the minimum ratio
+	public double graphicTarget() { return self.highContrast ? 4.5 : 3.0; }
+
+	/// Every foreground and background pair the theme promises, with the
+	/// ratio each reaches: each text token on each surface, disabled text on
+	/// the main surfaces, primary text on the selection, the text on each
+	/// accent on that accent, the focus ring on the main surfaces, each
+	/// accent on the window, and in a high-contrast variant the control
+	/// border on the main surfaces.
+	///
+	/// @returns the checks in a fixed order
+	public Vector<ContrastCheck> checks() {
+		Vector<ContrastCheck> checks = [];
+		Vector<string> main = ["surface.window", "surface.content", "surface.elevated"];
+		for text in ThemeTokens.textTokens() {
+			for surface in ThemeTokens.surfaceTokens() { self.check(checks, text, surface, self.textTarget()); }
+		}
+		for surface in ["surface.window", "surface.content", "surface.elevated", "control.background"] { self.check(checks, "text.disabled", surface, self.graphicTarget()); }
+		self.check(checks, "text.primary", "selection", self.textTarget());
+		for accent in ThemeTokens.accentNames() { self.check(checks, f"text.on_{accent}", f"accent.{accent}", self.textTarget()); }
+		for surface in main { self.check(checks, "control.focus", surface, self.graphicTarget()); }
+		for accent in ThemeTokens.accentNames() { self.check(checks, f"accent.{accent}", "surface.window", self.graphicTarget()); }
+		if (self.highContrast) {
+			for surface in main { self.check(checks, "control.border", surface, self.graphicTarget()); }
+		}
+		return checks;
+	}
+
+	private void check(Vector<ContrastCheck> checks, string foreground, string background, double target) { checks.push(ContrastCheck(foreground, background, Contrast.ratio(self.color(foreground), self.opaque(background)), target)); }
+
+	/// The checks of `checks()` that do not reach their target.
+	///
+	/// @returns an empty vector for a theme that keeps every promise
+	public Vector<ContrastCheck> failures() {
+		Vector<ContrastCheck> failed = [];
+		for check in self.checks() {
+			if (!check.passes()) { failed.push(check); }
+		}
+		return failed;
+	}
+}

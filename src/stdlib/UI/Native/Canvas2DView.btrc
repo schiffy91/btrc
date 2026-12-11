@@ -1,0 +1,20 @@
+//! Creates the platform's 2D canvas view.
+
+import Library.UI.Native.ICanvas2DView;
+
+/// Creates views that show a recorded 2D drawing.
+///
+/// @example Create a canvas
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.UI.Native.Canvas2DView;
+///
+/// GUI.initialize();
+/// var canvas = Canvas2DView.create();
+/// canvas.close();
+/// GUI.close();
+/// ```
+class Canvas2DView {
+	/// Creates an empty canvas view. Needs GUI.initialize() and the UI thread.
+	class ICanvas2DView create() { return Canvas2DViewProvider.create(); }
+}

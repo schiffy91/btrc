@@ -1,0 +1,1 @@
+{"manifest-hash":"efa21c34d073c1677aa2246ef26e176a3c135d51f71dde4b8ee588941970b57c","packages":[{"dependencies":{},"manifest-hash":"cdb56f4b5f2924594feef6d2add4f0a9c8d02cfa15286bc895c10d9cad5cc26f","name":"nativeGpuViewConfiguration","source":{"path":"."}}],"root":"nativeGpuViewConfiguration","schema":3}
