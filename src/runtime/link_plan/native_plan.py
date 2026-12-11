@@ -1206,6 +1206,19 @@ class TargetToolchain:
             return ["-lm"]
         return ["-lm"] if self.row.operating_system == "windows" else ["-lm", "-pthread"]
 
+    @staticmethod
+    def waits_on_browser(path: Path) -> bool:
+        """Whether a C unit defines a function that waits on a browser promise (EM_ASYNC_JS).
+
+        Emscripten builds such a function only with Asyncify.
+        """
+        if path.suffix not in {".c", ".m", ".cc", ".cpp"}:
+            return False
+        try:
+            return b"EM_ASYNC_JS(" in path.read_bytes()
+        except OSError:
+            return False
+
     def link_arguments(self, *, gpu_linked: bool = False, asyncify: bool = False) -> list[str]:
         """Target-specific link flags that belong to the link step only."""
         if self.row.sysroot_kind == "emscripten":
@@ -2902,11 +2915,15 @@ class NativePlanBuilder:
                         gpu_linked = bool(gpu_include_dirs) or any(
                             unit.package == "btrc_stdlib_gpu" for unit in plan.units
                         )
+                        # A unit that waits on the browser (EM_ASYNC_JS) needs
+                        # Asyncify, whichever package it belongs to.
                         asyncify_linked = (
                             plan.operating_system == "web"
                             and output_kind != "shared"
                             and any(
-                                unit.path.name == "WebDom.c" or unit.package == "btrc_stdlib_ui_native"
+                                unit.path.name == "WebDom.c"
+                                or unit.package == "btrc_stdlib_ui_native"
+                                or TargetToolchain.waits_on_browser(unit.path)
                                 for unit in plan.units
                             )
                         )
