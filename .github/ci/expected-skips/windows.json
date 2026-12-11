@@ -462,6 +462,44 @@
         "linux-devcontainer"
       ],
       "note": "docs/design/gpu-native.md §9.7: hosted Windows runners have no GPU or software Vulkan; macOS runs Metal and Linux runs Mesa lavapipe."
+    },
+    {
+      "id": "toolkit-module-linux-only",
+      "files": [
+        "tests/unit/python/test_native_toolkits.py"
+      ],
+      "reason": "^requires Linux: a toolkit module is built for a Linux target$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/native-and-themed-ui.md, 8.1: the plan builder links a [[native.toolkits]] module beside a Linux executable and the test loads it with dlopen. Both compilers' plan records run on every host."
+    },
+    {
+      "id": "toolkit-module-windows-cross-build",
+      "files": [
+        "tests/unit/python/test_native_toolkits.py"
+      ],
+      "reason": "^cross-builds the Windows module with zig$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer",
+        "macos-hosted"
+      ],
+      "note": "The Windows DLL test cross-builds with zig from a Unix host; the Linux and macOS shards run it."
+    },
+    {
+      "id": "shim-dispatcher-unix-test-build",
+      "files": [
+        "tests/unit/python/test_shim_toolkit.py"
+      ],
+      "reason": "^the dispatcher test builds shared libraries with a Unix C compiler$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer",
+        "macos-hosted"
+      ],
+      "note": "docs/design/native-and-themed-ui.md, 8.4: ToolkitDispatch.c and its fake modules build with cc on Linux and macOS; the Windows loader compiles in every Windows build of a shim program."
     }
   ]
 }
