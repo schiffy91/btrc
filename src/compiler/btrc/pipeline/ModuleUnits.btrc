@@ -2928,6 +2928,9 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 			if (definition.name == "main" || definition.name == "btrc_main") { definesEntry = true; }
 		}
 		for global in unit.globalDecls { if (!global.isExtern) { kept = true; } }
+		/* A module of nothing but @gpu kernels defines no C function, yet
+		 * other units link against the shader descriptors it owns. */
+		if (unit.gpuDescriptors.length > 0) { kept = true; }
 		/* Imported C implementations define symbols outside the btrc AST. */
 		for declaration in unit.preprocessorDecls {
 			if (declaration.kind == IR_PREPROCESSOR_INCLUDE && declaration.header.endsWith(".c")) { kept = true; }

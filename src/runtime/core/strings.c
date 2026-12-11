@@ -175,6 +175,15 @@ static inline int __btrc_fast_str_in_slab(const void* ptr) {
     }
 }
 
+/* The header in front of a slab string. Whether a string lives in a slab is
+ * a run-time fact, so once GCC inlines a caller that passes a literal it
+ * still compiles the slab branch, and at -O2 it rejects `literal - 1` there
+ * (-Warray-bounds). Stepping back through an integer address keeps that
+ * unreachable branch free of pointer arithmetic on the literal. */
+static inline __btrc_fast_str_hdr* __btrc_fast_str_header(const void* value) {
+    return (__btrc_fast_str_hdr*)((uintptr_t)value - sizeof(__btrc_fast_str_hdr));
+}
+
 static inline __btrc_fast_large_slot* __btrc_fast_large_find(const char* value) {
     if (__btrc_fast_str.large_count == 0) return NULL;
     uintptr_t addr = (uintptr_t)(const void*)value;
@@ -430,7 +439,7 @@ static inline char* __btrc_string_retain(const char* value) {
 #if defined(BTRC_SINGLE_THREADED) && defined(BTRC_BATCH_FAST_RUNTIME)
     if (!value) return NULL;
     if (__btrc_fast_str_in_slab(value)) {
-        __btrc_fast_str_hdr* hdr = ((__btrc_fast_str_hdr*)(void*)(char*)value) - 1;
+        __btrc_fast_str_hdr* hdr = __btrc_fast_str_header(value);
         hdr->u.meta.rc++;
         return (char*)value;
     }
@@ -467,7 +476,7 @@ static inline void __btrc_string_release(const char* value) {
 #if defined(BTRC_SINGLE_THREADED) && defined(BTRC_BATCH_FAST_RUNTIME)
     if (!value) return;
     if (__btrc_fast_str_in_slab(value)) {
-        __btrc_fast_str_hdr* hdr = ((__btrc_fast_str_hdr*)(void*)(char*)value) - 1;
+        __btrc_fast_str_hdr* hdr = __btrc_fast_str_header(value);
         if (--hdr->u.meta.rc == 0u) {
             unsigned int cls = hdr->cls;
             hdr->u.next = __btrc_fast_str.freelists[cls];
@@ -573,7 +582,7 @@ static inline int __btrc_string_length(const char* s) {
     if (!s) return 0;
 #if defined(BTRC_SINGLE_THREADED) && defined(BTRC_BATCH_FAST_RUNTIME)
     if (__btrc_fast_str_in_slab(s)) {
-        const __btrc_fast_str_hdr* hdr = ((const __btrc_fast_str_hdr*)(const void*)s) - 1;
+        const __btrc_fast_str_hdr* hdr = __btrc_fast_str_header(s);
         if (hdr->u.meta.length != 0xFFFFFFFFu) return (int)hdr->u.meta.length;
         return (int)strlen(s);
     }
@@ -678,7 +687,12 @@ static inline char* __btrc_substring(const char* s, int start, int len) {
     if (len < 0) len = 0;
     if (len > slen - start) len = slen - start;
     char* result = __btrc_string_alloc(len);
-    memcpy(result, s + start, (size_t)len);
+    /* The source is an integer address for the reason given at
+     * __btrc_fast_str_header: for a literal, GCC keeps the slab branch of
+     * __btrc_string_length, where the length is unknown, and then reports
+     * this copy as reading past the literal (-Wstringop-overread). */
+    const char* from = (const char*)((uintptr_t)(const void*)s + (uintptr_t)start);
+    memcpy(result, from, (size_t)len);
     return result;
 }
 /* btrc-runtime-helper:end __btrc_substring */
