@@ -430,6 +430,51 @@ class ThemeDefinition {
 		return system != null ? system.scheme : COLOR_SCHEME_LIGHT;
 	}
 
+	/// Finds colours written into a `.ui.toml` document instead of named
+	/// through the theme.
+	///
+	/// Every string value outside the root `[theme]` table that reads as a
+	/// colour (`#rrggbb`, `oklch(...)`, `color(...)`, any form `Color.parse`
+	/// takes) is a finding. Values of keys that hold display text (`title`,
+	/// `label`, `text`, `placeholder`, `tooltip`, `subtitle`, `hint`,
+	/// `message`, `description`) are left alone.
+	///
+	/// @param document the parsed `.ui.toml` root table
+	/// @returns one message per colour, with its file and line
+	/// @example
+	///     import Library.Core.Data.TOML;
+	///     import Library.UI.Theme.ThemeDefinition;
+	///
+	///     var document = TOMLDocument.parse("schema = 1\n[theme]\nprimary = \"#ff0000\"\n[slots.play]\ntint = \"#00ff00\"\ntitle = \"#bad\"\n", "app.ui.toml");
+	///     var findings = ThemeDefinition.hardCodedColors(document);
+	///     if (findings.length != 1 || !findings.get(0).startsWith("app.ui.toml:5")) { return 1; }
+	class Vector<string> hardCodedColors(TOMLTable document) {
+		Vector<string> findings = [];
+		for key in document.keys() {
+			TOMLValue? value = document.entry(key);
+			if (value != null && key != "theme") { ThemeDefinition.findColors(key, value, findings); }
+		}
+		return findings;
+	}
+
+	private class void findColors(string key, TOMLValue value, Vector<string> findings) {
+		TOMLKind kind = value.kind();
+		if (kind == TOMLKind.TOML_STRING) {
+			string text = value.asString();
+			if (!ThemeDefinition.isTextKey(key) && Color.parse(text) != null) { findings.push(f"{value.location()}: hard-coded colour '{text.trim()}'; name a semantic token such as accent.primary, or add one to [theme.tokens]"); }
+		} else if (kind == TOMLKind.TOML_ARRAY) {
+			for item in value.asArray() { ThemeDefinition.findColors(key, item, findings); }
+		} else if (kind == TOMLKind.TOML_TABLE) {
+			TOMLTable table = value.asTable();
+			for inner in table.keys() {
+				TOMLValue? entry = table.entry(inner);
+				if (entry != null) { ThemeDefinition.findColors(inner, entry, findings); }
+			}
+		}
+	}
+
+	private class bool isTextKey(string key) { return key == "title" || key == "label" || key == "text" || key == "placeholder" || key == "tooltip" || key == "subtitle" || key == "hint" || key == "message" || key == "description"; }
+
 	/// Derives every token of one variant.
 	///
 	/// @param scheme light or dark

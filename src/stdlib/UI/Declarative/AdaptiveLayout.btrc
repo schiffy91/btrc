@@ -9,6 +9,10 @@ import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.Media.Image.Pixels;
 import Library.UI.Native.ViewportMetrics;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+import Library.UI.Theme.ThemeDefinition;
+import Library.UI.Theme.ThemeTokens;
 
 /// How an adaptive slot or control is presented at the resolved viewport geometry.
 enum AdaptivePresentationMode {
@@ -781,63 +785,122 @@ class AdaptiveDimension {
 	}
 }
 
-/// Standard studio design tokens for spacing, radii, surfaces, typography colors, and hit targets.
+/// The design tokens the declarative presets read: spacing, radii, surface,
+/// text and accent colours, and hit targets.
+///
+/// Every value comes from one resolved `Library.UI.Theme` variant, which
+/// `semantic` keeps whole: `color("surface.glass")` or
+/// `color("accent.danger")` reaches the tokens the presets do not copy into
+/// fields.
 class UIThemeTokens {
-	/// Theme identifier (`"studio-dark"` or `"studio-light"`).
+	/// The theme's name, such as `"studio-dark"`.
 	public string name;
-	/// Whether this theme uses dark chrome and dark surfaces.
+	/// Whether this variant has dark surfaces.
 	public bool isDark;
-	/// Extra-small spacing token in logical points (`4 pt`).
-	public double spaceXs = 4.0;
-	/// Small spacing token in logical points (`8 pt`).
-	public double spaceSm = 8.0;
-	/// Medium spacing token in logical points (`12 pt`).
-	public double spaceMd = 12.0;
-	/// Large spacing token in logical points (`20 pt`).
-	public double spaceLg = 20.0;
-	/// Small corner radius token in logical points (`4 pt`).
-	public double radiusSm = 4.0;
-	/// Medium corner radius token in logical points (`8 pt`).
-	public double radiusMd = 8.0;
-	/// Canvas backdrop surface color.
+	/// Every token of the variant.
+	public ThemeTokens semantic;
+	/// `space.xs` in logical points (4 in the built-in themes).
+	public double spaceXs;
+	/// `space.small` in logical points (8).
+	public double spaceSm;
+	/// `space.medium` in logical points (12).
+	public double spaceMd;
+	/// `space.large` in logical points (20).
+	public double spaceLg;
+	/// `radius.small` in logical points (4 with an 8-point radius).
+	public double radiusSm;
+	/// `radius.medium` in logical points (the theme's radius).
+	public double radiusMd;
+	/// `surface.window`: the canvas backdrop.
 	public RGBA surfaceCanvas;
-	/// Docked panel / chrome surface color.
+	/// `surface.content`: docked panels and chrome.
 	public RGBA surfacePanel;
-	/// Elevated card / floating HUD / modal surface color.
+	/// `surface.elevated`: cards, floating HUDs and modals.
 	public RGBA surfaceElevated;
-	/// Subtle separator border color.
+	/// `control.border`: separators and control outlines.
 	public RGBA surfaceBorder;
-	/// Primary foreground text color.
+	/// `text.primary`.
 	public RGBA textPrimary;
-	/// Muted secondary text color.
+	/// `text.secondary`.
 	public RGBA textMuted;
-	/// Primary accent tint color.
+	/// `accent.primary`.
 	public RGBA accent;
 
-	/// Creates a complete set of studio design tokens.
-	public UIThemeTokens(string name, bool isDark, RGBA surfaceCanvas, RGBA surfacePanel, RGBA surfaceElevated, RGBA surfaceBorder, RGBA textPrimary, RGBA textMuted, RGBA accent) {
-		self.name = name;
-		self.isDark = isDark;
-		self.surfaceCanvas = surfaceCanvas;
-		self.surfacePanel = surfacePanel;
-		self.surfaceElevated = surfaceElevated;
-		self.surfaceBorder = surfaceBorder;
-		self.textPrimary = textPrimary;
-		self.textMuted = textMuted;
-		self.accent = accent;
+	/// Reads the declarative tokens out of one resolved theme variant.
+	///
+	/// @param semantic the variant, from `ThemeDefinition.resolve`
+	public UIThemeTokens(ThemeTokens semantic) {
+		self.semantic = semantic;
+		self.name = semantic.name;
+		self.isDark = semantic.isDark();
+		self.spaceXs = semantic.number("space.xs");
+		self.spaceSm = semantic.number("space.small");
+		self.spaceMd = semantic.number("space.medium");
+		self.spaceLg = semantic.number("space.large");
+		self.radiusSm = semantic.number("radius.small");
+		self.radiusMd = semantic.number("radius.medium");
+		self.surfaceCanvas = self.rgba("surface.window");
+		self.surfacePanel = self.rgba("surface.content");
+		self.surfaceElevated = self.rgba("surface.elevated");
+		self.surfaceBorder = self.rgba("control.border");
+		self.textPrimary = self.rgba("text.primary");
+		self.textMuted = self.rgba("text.secondary");
+		self.accent = self.rgba("accent.primary");
 	}
 
-	/// Default dark studio theme (`"studio-dark"`).
-	class UIThemeTokens studioDark() { return UIThemeTokens("studio-dark", true, RGBA(18, 20, 24, 255), RGBA(28, 31, 37, 255), RGBA(40, 44, 52, 242), RGBA(62, 68, 80, 255), RGBA(238, 241, 246, 255), RGBA(154, 162, 176, 255), RGBA(64, 156, 255, 255)); }
+	/// The variant of `definition` for its mode and, in
+	/// `THEME_MODE_SYSTEM`, for `system`.
+	///
+	/// @param definition the theme
+	/// @param system the system reading; null resolves a system-mode theme
+	/// light
+	/// @returns the tokens
+	class UIThemeTokens fromDefinition(ThemeDefinition definition, SystemAppearance? system = null) { return UIThemeTokens(definition.resolve(ThemeDefinition.schemeFor(definition.mode, system), system)); }
 
-	/// Light studio theme (`"studio-light"`).
-	class UIThemeTokens studioLight() { return UIThemeTokens("studio-light", false, RGBA(244, 246, 249, 255), RGBA(255, 255, 255, 255), RGBA(235, 239, 245, 246), RGBA(206, 213, 224, 255), RGBA(24, 28, 36, 255), RGBA(96, 106, 122, 255), RGBA(0, 112, 243, 255)); }
+	/// The built-in `studio-dark` theme.
+	class UIThemeTokens studioDark() { return UIThemeTokens.named("studio-dark"); }
 
-	/// Resolves a theme by canonical name (`"studio-dark"` or `"studio-light"`).
-	class UIThemeTokens named(string themeName) {
+	/// The built-in `studio-light` theme.
+	class UIThemeTokens studioLight() { return UIThemeTokens.named("studio-light"); }
+
+	/// Resolves a built-in theme by name.
+	///
+	/// @param themeName a name `definitionNamed` accepts
+	/// @param system the system reading for the `system` theme
+	/// @returns the tokens
+	class UIThemeTokens named(string themeName, SystemAppearance? system = null) { return UIThemeTokens.fromDefinition(UIThemeTokens.definitionNamed(themeName), system); }
+
+	/// The built-in theme a `.ui.toml` window names.
+	///
+	/// "light" and "dark" stand for `studio-light` and `studio-dark`; a name
+	/// that is not a built-in theme gives `studio-dark`.
+	///
+	/// @param themeName a name from `BuiltInThemes.names()`, in any case
+	/// @returns a definition the caller may change
+	class ThemeDefinition definitionNamed(string themeName) {
 		string clean = themeName.trim().toLower();
-		if (clean == "studio-light" || clean == "light") { return UIThemeTokens.studioLight(); }
-		return UIThemeTokens.studioDark();
+		if (clean == "light") { clean = "studio-light"; }
+		if (clean == "dark") { clean = "studio-dark"; }
+		return ThemeDefinition.named(clean) ?? ThemeDefinition.named("studio-dark") ?? ThemeDefinition();
+	}
+
+	/// A semantic colour token, such as `surface.glass`.
+	///
+	/// @param token a token name from `ThemeDefinition.colorTokenNames()` or
+	/// the application's `[theme.tokens]`
+	/// @returns the colour
+	/// @throws when the theme has no such colour token
+	public Color color(string token) { return self.semantic.color(token); }
+
+	/// A semantic colour token as 8-bit sRGB.
+	///
+	/// @param token a colour token name
+	/// @returns the colour, gamut mapped to sRGB
+	/// @throws when the theme has no such colour token
+	public RGBA rgba(string token) {
+		Color color = self.semantic.color(token);
+		uint32_t packed = (color.space == COLOR_SPACE_SRGB ? color : color.toOklch().toColor(COLOR_SPACE_SRGB)).toRGBA8();
+		return RGBA((int)((packed >> 24u) & 0xFFu), (int)((packed >> 16u) & 0xFFu), (int)((packed >> 8u) & 0xFFu), (int)(packed & 0xFFu));
 	}
 
 	/// Minimum interactive hit-target size in logical points: `>= 44.0` for touch/hybrid, `>= 24.0` for pointer.
