@@ -1549,7 +1549,7 @@ class IROptimizer:
         solution = self._error_solution or (
             analysis.solve_archive(flows) if self._for_archive else analysis.solve(flows)
         )
-        guards = ErrorGuardPruner(module, analysis, solution)
+        guards = ErrorGuardPruner(module, analysis, solution, function_map=self._function_map)
         if self._preserve_error_guards:
             guards.record_effects()
         else:
