@@ -241,6 +241,9 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     assert verify.returncode == 0, verify.stderr
     details = subprocess.run(["codesign", "-dvv", str(app)], capture_output=True, text=True)
     assert "Signature=adhoc" in details.stderr and "runtime" in details.stderr
+    # Ad hoc signatures have no Team ID: without this, library validation refuses Frameworks.
+    entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True, text=True)
+    assert "com.apple.security.cs.disable-library-validation" in entitlements.stdout
     # The vendored libraries move away: only the bundle's copies can satisfy the loads.
     shutil.move(str(workspace / "vendor"), str(tmp_path / "vendor-moved"))
     env = {**os.environ, "BTRC_GUI_BACKGROUND": "1"}

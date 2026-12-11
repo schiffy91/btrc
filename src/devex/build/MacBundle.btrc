@@ -270,38 +270,67 @@ class MacAppBundle {
 		}
 	}
 
-	private Vector<string> signArguments(string entitlements) {
+	private Vector<string> signArguments(string entitlementsPath) {
 		Vector<string> args = ["--force", "--sign", self.identity];
 		if (self.config.macos.hardenedRuntime) {
 			args.push("--options");
 			args.push("runtime");
 		}
-		if (!entitlements.isEmpty()) {
+		if (!entitlementsPath.isEmpty()) {
 			args.push("--entitlements");
-			args.push(self.workspacePath(entitlements));
+			args.push(entitlementsPath);
 		}
 		return args;
+	}
+
+	/* An ad hoc signature has no Team ID, so the hardened runtime's library
+	 * validation refuses every library the bundle carries, its own Frameworks
+	 * included. Executables signed that way get
+	 * com.apple.security.cs.disable-library-validation added to their
+	 * entitlements, in a copy written to `scratch`. A real identity signs the
+	 * libraries with the executable's Team ID and needs no exception. */
+	private string entitlementsFor(string configured, string label, string scratch, bool bundlesLibraries) {
+		string path = configured.isEmpty() ? "" : self.workspacePath(configured);
+		if (!bundlesLibraries || self.identity != "-" || !self.config.macos.hardenedRuntime) { return path; }
+		string key = "com.apple.security.cs.disable-library-validation";
+		string text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n";
+		string merged = PathTools.join(scratch, f"{label}.entitlements");
+		if (!path.isEmpty()) {
+			self.tool.run(self.plutil, ["-convert", "xml1", "-o", merged, path]);
+			text = FileSystem.readText(merged);
+		}
+		if (!text.contains(f"<key>{key}</key>")) {
+			int close = text.lastIndexOf("</dict>");
+			if (close < 0) { throw f"entitlements '{configured}' are not a property list dictionary"; }
+			text = text.substring(0, close) + f"\t<key>{key}</key>\n\t<true/>\n" + text.substring(close, text.length - close);
+		}
+		BundleFiles.write(merged, text, 0o644);
+		self.tool.run(self.plutil, ["-lint", "-s", merged]);
+		return merged;
 	}
 
 	/* Inside out: libraries, then helpers with their own entitlements, then the
 	 * app. Signing the app with --deep would give every helper the app's
 	 * entitlements, so nested code is signed first and the app last without it. */
 	private void sign(string app, string frameworks, string macos, string executable) {
+		string scratch = PathTools.dirname(app);
+		bool bundlesLibraries = false;
 		if (FileSystem.isDir(frameworks)) {
 			Vector<string> libraries = FileSystem.listDir(frameworks);
 			libraries.sort();
 			for library in libraries {
+				bundlesLibraries = true;
 				Vector<string> args = self.signArguments("");
 				args.push(PathTools.join(frameworks, library));
 				self.tool.run(self.codesign, args);
 			}
 		}
 		for helper in self.config.helpers {
-			Vector<string> args = self.signArguments(self.config.macos.entitlementsFor(helper));
+			Vector<string> args = self.signArguments(self.entitlementsFor(self.config.macos.entitlementsFor(helper), f"helper-{helper}", scratch, bundlesLibraries));
 			args.push(PathTools.join(macos, helper));
 			self.tool.run(self.codesign, args);
 		}
-		Vector<string> args = self.signArguments(self.config.macos.entitlements);
+		Vector<string> args = self.signArguments(self.entitlementsFor(self.config.macos.entitlements, "app", scratch, bundlesLibraries));
 		args.push(app);
 		self.tool.run(self.codesign, args);
 	}

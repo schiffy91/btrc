@@ -175,7 +175,12 @@ libraries as `@loader_path/<name>`, and absolute run paths are deleted.
 Non-system frameworks are rejected. Signing goes inside out: libraries, then
 each helper with its own entitlements, then the app with the app entitlements,
 all with `codesign --force --sign ID --options runtime`. Signing inside out
-rather than with `--deep` keeps each helper's entitlements. The bundle must
+rather than with `--deep` keeps each helper's entitlements. An ad hoc
+signature has no Team ID, so under the hardened runtime library validation
+would refuse the bundle's own Frameworks; when it signs ad hoc with the
+hardened runtime and the bundle carries libraries, `btrc-build` adds
+`com.apple.security.cs.disable-library-validation` to a copy of each
+executable's entitlements. A real identity needs no exception. The bundle must
 then pass `codesign --verify --deep --strict` and no Mach-O inside it may have
 a load command naming `/nix/store/`. A plist template whose
 `CFBundleExecutable` differs from the executable, or whose
