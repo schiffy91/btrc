@@ -23,7 +23,7 @@ _SCALAR_TYPES = frozenset({str, int, bool, float, bytes, type(None)})
 # Field annotations whose values hold no dataclass at any depth. A walk
 # yields nothing beneath such a field, so the accessor leaves it out rather
 # than fetch and test its value at every node.
-_SCALAR_ANNOTATIONS = frozenset(
+SCALAR_FIELD_ANNOTATIONS = frozenset(
     {
         "str",
         "bool",
@@ -83,7 +83,7 @@ class IRNode:
                         node_field.name
                         for node_field in dataclasses.fields(value)
                         if node_field.metadata.get("ir_traverse", True)
-                        and not (isinstance(node_field.type, str) and node_field.type in _SCALAR_ANNOTATIONS)
+                        and not (isinstance(node_field.type, str) and node_field.type in SCALAR_FIELD_ANNOTATIONS)
                     )
                     if not names:
                         accessor = (0, None)
