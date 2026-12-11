@@ -1,0 +1,19 @@
+/* Descriptor durability for System.FileSystem on the Web: Emscripten's
+ * in-memory fsync, then the browser's storage for what lies under the
+ * registered application directories (PersistentStore.h). */
+
+class PosixSyncProvider {
+	class bool syncDescriptor(int descriptor) {
+		int result = -1;
+		do {
+			errno = 0;
+			result = fsync(descriptor);
+		} while (result != 0 && errno == EINTR);
+		if (result != 0) { return false; }
+		if (!btrcWebStoreSave(descriptor)) {
+			errno = EIO;
+			return false;
+		}
+		return true;
+	}
+}

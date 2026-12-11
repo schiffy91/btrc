@@ -533,6 +533,9 @@ class PathTools {
 class FileSystem {
 	/// Moves an item to the system trash. Returns its new path where the host supplies one.
 	/// Throws if the operating system cannot trash the item.
+	///
+	/// @platform web unsupported A browser has no trash: the call throws and
+	/// leaves the path where it is.
 	class string? moveToTrash(string path) { return FileTrash.move(path); }
 
 	/// The cache revision of one snapshot.
@@ -1089,7 +1092,10 @@ class FileSystem {
 	/// Drive volumes only; NTFS copies.
 	/// @platform android partial The file systems Android formats (ext4,
 	/// f2fs) have no reflinks, so the result is `FILE_CLONE_COPIED_BYTES`.
-	/// @platform web unsupported The package has no browser provider.
+	/// @platform web partial The page's in-memory file system has no shared
+	/// blocks, so the result is `FILE_CLONE_COPIED_BYTES`, and the copy is
+	/// flushed in memory only: sync its directory to keep it in the
+	/// browser's storage.
 	/// @example
 	///     import Library.System.FileSystem;
 	///
@@ -1129,7 +1135,9 @@ class FileSystem {
 	/// a path is empty, permission is denied, or the system or file system has
 	/// no atomic exclusive rename (FAT and exFAT on macOS, Linux before 3.15).
 	/// It never falls back to checking and then renaming.
-	/// @platform web unsupported The package has no browser provider.
+	/// @platform web full The page's in-memory file system belongs to its one
+	/// thread and no other process, so a check and a rename with nothing run
+	/// between them are atomic there; a build with threads throws.
 	/// @example
 	///     import Library.System.FileSystem;
 	///
@@ -1167,7 +1175,8 @@ class FileSystem {
 	/// reveal a path in.
 	/// @platform android unsupported Always false: an app has no file manager
 	/// to reveal a path in.
-	/// @platform web unsupported The package has no browser provider.
+	/// @platform web unsupported Always false: a page has no file manager to
+	/// reveal a path in.
 	class bool revealInFileManager(string path) {
 		if (path == null || path.isEmpty() || !FileSystem.exists(path)) { return false; }
 		return Platform.revealPath(FileSystem.realPath(path));

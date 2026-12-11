@@ -15700,8 +15700,11 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         name='__btrc_posix_flock',
         c_source=(
             'static int __btrc_posix_flock(int descriptor, int operation) {\n#if defin'
-            'ed(_WIN32)\n    (void)descriptor; (void)operation;\n    errno = ENOSYS;\n  '
-            '  return -1;\n#else\n    return flock(descriptor, operation);\n#endif\n}'
+            "ed(_WIN32) || defined(__EMSCRIPTEN__)\n    /* Emscripten's flock succeeds"
+            ' without locking anything; a page has no\n     * other process to exclude'
+            ', so it says the call is not there. */\n    (void)descriptor; (void)opera'
+            'tion;\n    errno = ENOSYS;\n    return -1;\n#else\n    return flock(descript'
+            'or, operation);\n#endif\n}'
         ),
         depends_on=(),
         required_headers=('errno.h', 'sys/file.h'),

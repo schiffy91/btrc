@@ -76,8 +76,19 @@ static inline BtrcSyncThreadId btrcSyncThreadCurrent(void) { return pthread_self
 
 static inline int btrcSyncThreadEqual(BtrcSyncThreadId left, BtrcSyncThreadId right) { return pthread_equal(left, right); }
 
+/* A Web build without -pthread has one thread, and Emscripten's
+ * pthread_create then fails with EAGAIN as if threads ran out; ENOTSUP says
+ * that no thread can ever start there. Mutexes and conditions still work:
+ * with one thread they never wait. */
 static inline int btrcSyncThreadStart(BtrcSyncThread *out, void *(*entry)(void *), void *raw) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+	(void)out;
+	(void)entry;
+	(void)raw;
+	return ENOTSUP;
+#else
 	return pthread_create(out, NULL, entry, raw);
+#endif
 }
 
 static inline int btrcSyncThreadJoin(BtrcSyncThread thread, void **resultOut) { return pthread_join(thread, resultOut); }
