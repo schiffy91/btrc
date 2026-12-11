@@ -23,8 +23,9 @@ class InstalledFont {
 	public bool italic;
 	public bool supportedBySystemText;
 	/// How system text can draw this face when another font lacks a character:
-	/// INSTALLED_FALLBACK_OUTLINES for TrueType outlines (a variable font at
-	/// its default instance), INSTALLED_FALLBACK_COLOR for color bitmap strikes.
+	/// INSTALLED_FALLBACK_OUTLINES for TrueType, CFF or CFF2 outlines (a
+	/// variable font at its default instance), INSTALLED_FALLBACK_COLOR for
+	/// color bitmap strikes.
 	public InstalledFallback fallback = INSTALLED_FALLBACK_NONE;
 	private OpenTypeCharacterMap map;
 
@@ -44,7 +45,9 @@ class InstalledFont {
 		self.width = os2.u16(6);
 		self.italic = (os2.u16(62) & 513) != 0;
 		self.supportedBySystemText = offset == 0 && (flavor == 0x10000LL || flavor == 0x74727565LL) && os2Span.length >= 78 && dir.find(0x676c7966LL, 0) != null && dir.find(0x6c6f6361LL, 0) != null && dir.find(0x66766172LL, 0) == null && dir.find(0x6d6f7278LL, 0) == null && dir.find(0x6d6f7274LL, 0) == null && dir.find(0x53696c66LL, 0) == null;
-		bool outlines = (flavor == 0x10000LL || flavor == 0x74727565LL) && dir.find(0x676c7966LL, 0) != null && dir.find(0x6c6f6361LL, 0) != null;
+		bool truetype = (flavor == 0x10000LL || flavor == 0x74727565LL) && dir.find(0x676c7966LL, 0) != null && dir.find(0x6c6f6361LL, 0) != null;
+		bool postscript = flavor == 0x4f54544fLL && (dir.find(0x43464620LL, 4) != null || dir.find(0x43464632LL, 5) != null) && dir.find(0x686d7478LL, 4) != null;
+		bool outlines = truetype || postscript;
 		if (outlines) { self.fallback = INSTALLED_FALLBACK_OUTLINES; }
 		else if (dir.find(0x43424c43LL, 0) != null && dir.find(0x43424454LL, 0) != null) { self.fallback = INSTALLED_FALLBACK_COLOR; }
 		int glyphCount = source.bytes(dir.required(0x6d617870LL, 6).offset + 4, 2).u16(0);

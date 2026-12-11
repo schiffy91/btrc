@@ -12,6 +12,7 @@ import Library.System.FileSystem.FileSystemHandles;
 import Library.UI.Fonts.IFontFace;
 
 import ../../OpenType/BitmapStrike.btrc;
+import ../../OpenType/CFFMeasuredFace.btrc;
 import ../../OpenType/ColorGlyphFace.btrc;
 import ../../OpenType/HintedTrueTypeFace.btrc;
 import ../../OpenType/Layout/GlyphRun.btrc;
@@ -92,9 +93,11 @@ class SystemTextFace {
 	/// The face's shaper.
 	public OpenTypeShaper shaper;
 	private HintedTrueTypeFace? outlines = null;
+	private CFFMeasuredFace? postscript = null;
 	private ColorGlyphFace? colors = null;
 
-	/// Opens face `faceIndex` of an SFNT at `ppem` pixels per em.
+	/// Opens face `faceIndex` of an SFNT at `ppem` pixels per em: color
+	/// bitmaps when `color` is set, else TrueType or CFF outlines.
 	public SystemTextFace(Bytes sfnt, int faceIndex, int ppem, bool color) {
 		var data = OpenTypeData(sfnt);
 		int offset = SFNTDirectory.faceOffset(data, faceIndex);
@@ -102,7 +105,8 @@ class SystemTextFace {
 		// The shaper already resolved glyph IDs using the selected Unicode
 		// cmap. A raster request by glyph index performs no second mapping.
 		if (color) { self.colors = ColorGlyphFace(data, offset, ppem); }
-		else { self.outlines = HintedTrueTypeFace(sfnt, ppem, true, offset); }
+		else if (SFNTDirectory(data, offset, true).find(0x676c7966LL, 0) != null) { self.outlines = HintedTrueTypeFace(sfnt, ppem, true, offset); }
+		else { self.postscript = CFFMeasuredFace(sfnt, ppem, offset); }
 	}
 
 	/// Whether this face draws color bitmaps.
@@ -111,15 +115,20 @@ class SystemTextFace {
 	/// Line metrics of an outline face.
 	public FontMetrics? metrics() {
 		var faces = self.outlines;
-		return faces == null ? null : faces.metrics();
+		if (faces != null) { return faces.metrics(); }
+		var cff = self.postscript;
+		return cff == null ? null : cff.metrics();
 	}
 
 	/// A glyph's coverage, or null when it cannot be drawn.
 	public FontGlyph? coverage(int glyph) {
-		var faces = self.outlines;
-		if (faces == null) { return null; }
-		try { return faces.glyphByIndex(glyph, true); }
-		catch (string error) { return null; }
+		try {
+			var faces = self.outlines;
+			if (faces != null) { return faces.glyphByIndex(glyph, true); }
+			var cff = self.postscript;
+			if (cff != null) { return cff.glyphByIndex(glyph, true); }
+		} catch (string error) { return null; }
+		return null;
 	}
 
 	/// A glyph's color image, or null when it has none.

@@ -3,8 +3,9 @@ import Library.Core.Collections.Vector;
 import ./OpenTypeData.btrc;
 
 /* A Compact Font Format INDEX: a count, then count + 1 offsets of one to
- * four bytes, then the objects they delimit. The offsets are checked once
- * here to lie inside the table, and again for order when an object is read. */
+ * four bytes, then the objects they delimit. CFF2 widens the count from 16
+ * to 32 bits. The offsets are checked once here to lie inside the table,
+ * and again for order when an object is read. */
 class CFFIndex {
 	private OpenTypeData data;
 	private int entries = 0;
@@ -14,20 +15,24 @@ class CFFIndex {
 	private int endsAt = 0;
 
 	/* A negative start is an index with no objects, for a font that has no
-	 * subroutines. */
-	public CFFIndex(OpenTypeData data, int start, int limit) {
+	 * subroutines. `wide` reads a CFF2 index. */
+	public CFFIndex(OpenTypeData data, int start, int limit, bool wide = false) {
 		self.data = data;
+		int header = wide ? 4 : 2;
 
 		if (start >= 0) {
-			if (limit - start < 2) { throw "CFF index is truncated"; }
-			self.entries = data.u16(start);
-			self.endsAt = start + 2;
+			if (limit - start < header) { throw "CFF index is truncated"; }
+			long long entries = wide ? data.u32(start) : (long long)data.u16(start);
+			// Every object takes at least one offset byte, so a count beyond the table is corrupt.
+			if (entries > (long long)(limit - start)) { throw "CFF index is truncated"; }
+			self.entries = (int)entries;
+			self.endsAt = start + header;
 		}
 		if (self.entries > 0) {
-			if (limit - start <= 2) { throw "CFF index is truncated"; }
-			self.offsetSize = data.u8(start + 2);
+			if (limit - start <= header) { throw "CFF index is truncated"; }
+			self.offsetSize = data.u8(start + header);
 			if (self.offsetSize < 1 || self.offsetSize > 4) { throw "CFF index has an invalid offset size"; }
-			self.offsetsAt = start + 2 + 1;
+			self.offsetsAt = start + header + 1;
 			long long table = ((long long)self.entries + 1LL) * (long long)self.offsetSize;
 			if (table > (long long)(limit - self.offsetsAt)) { throw "CFF index is truncated"; }
 			self.objectsAt = self.offsetsAt + (int)table - 1;
@@ -54,20 +59,39 @@ class CFFIndex {
 /* A CFF DICT: operators, each after its operands. Only the operators the
  * outlines need are kept, with their operands as doubles (integers up to 32
  * bits and binary-coded decimal reals are both exact enough for an offset
- * or a font matrix). */
+ * or a font matrix).
+ *
+ * A CFF2 DICT (`version` 2) adds vstore (24), vsindex (22) and blend (23).
+ * Blend is resolved at the default instance: it keeps its n default values
+ * and drops the n * k deltas, where k is the region count of the current
+ * item variation data in `regions`. */
 class CFFDict {
 	private Vector<int> keys = [];
 	private Vector<int> starts = [];
 	private Vector<double> operands = [];
 
-	public CFFDict(OpenTypeData data, OpenTypeSpan span) {
+	public CFFDict(OpenTypeData data, OpenTypeSpan span, int version = 1, Vector<int>? regions = null) {
 		int p = span.offset;
 		int end = span.end();
 		Vector<double> pending = [];
+		int variation = 0;
 		while (p < end) {
 			int b = data.u8(p);
 			p++;
-			if (b <= 21) {
+			if (version == 2 && b == 23) {
+				if (regions == null || pending.length < 1) { throw "CFF2 blend has no variation data"; }
+				double n = pending.pop();
+				if (variation >= regions.length) { throw "CFF2 blend names missing variation data"; }
+				int k = regions.get(variation);
+				if (n != n || n < 0.0 || n * (double)(k + 1) > (double)pending.length) { throw "CFF2 blend is missing operands"; }
+				for (int i = 0; i < (int)n * k; i++) { pending.pop(); }
+				continue;
+			}
+			if (version == 2 && b == 22) {
+				if (pending.length != 1 || pending.get(0) != pending.get(0) || pending.get(0) < 0.0 || pending.get(0) > 65535.0) { throw "Invalid CFF2 vsindex"; }
+				variation = (int)pending.get(0);
+			}
+			if (b <= 21 || (version == 2 && b <= 24)) {
 				int key = b;
 				if (b == 12) {
 					if (p >= end) { throw "CFF dictionary is truncated"; }
@@ -80,7 +104,7 @@ class CFFDict {
 				pending = [];
 				continue;
 			}
-			if (pending.length >= 48) { throw "CFF dictionary has too many operands"; }
+			if (pending.length >= (version == 2 ? 513 : 48)) { throw "CFF dictionary has too many operands"; }
 			if (b == 28) {
 				if (end - p < 2) { throw "CFF dictionary is truncated"; }
 				pending.push((double)data.s16(p));

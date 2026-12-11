@@ -11,8 +11,9 @@ import ./SFNTDirectory.btrc;
 import ./WOFF2Font.btrc;
 import ./WOFFFont.btrc;
 
-/* First-party CFF1 OpenType reader and rasterizer supporting standalone OTF,
- * OTC collections, WOFF and WOFF2 containers. */
+/* First-party CFF1 and CFF2 OpenType reader and rasterizer supporting
+ * standalone OTF, OTC collections, WOFF and WOFF2 containers. A variable
+ * CFF2 font is drawn at its default instance. */
 class CFFMeasuredFace implements IFontFace {
 	private long long scale;
 	private int pixels;
@@ -50,7 +51,9 @@ class CFFMeasuredFace implements IFontFace {
 		var mapSpan = OpenTypeSpan(0, 0);
 		if (map != null) { mapSpan = map; }
 		self.characters = OpenTypeCharacterMap(data, mapSpan, count);
-		self.outlines = CFFGlyphs(data, dir.required(0x43464620LL, 4), units);
+		var table = dir.find(0x43464620LL, 4);
+		var outlines = table == null ? dir.required(0x43464632LL, 5) : table;
+		self.outlines = CFFGlyphs(data, outlines, units);
 		if (self.outlines.glyphCount() != count) { throw "CFF charstring count disagrees with maxp"; }
 	}
 
@@ -65,15 +68,19 @@ class CFFMeasuredFace implements IFontFace {
 		if (scalar < 0 || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff)) { throw "Invalid font Unicode scalar"; }
 		if (!self.claimGlyph()) { throw "Font face is already loading a glyph"; }
 		FontGlyph? result = null;
-		try {
-			int glyph = self.characters.glyphIndex(scalar);
-			var path = GlyphOutline();
-			self.outlines.load(glyph, self.scale, path, render, self.pixels);
-			long long advance = OpenTypeFixed.pixelRound(OpenTypeFixed.mul((long long)self.horizontal.advance(glyph), self.scale));
-			if (render && !path.isEmpty()) { result = path.rasterize(advance, true); }
-			else { result = new FontGlyph(advance, 0, 0, 0, 0, 0, render ? FONT_PIXEL_GRAY : FONT_PIXEL_UNSUPPORTED, render ? 256 : 0, new Bytes()); }
-		} catch (string error) { result = null; }
+		try { result = self.glyphByIndex(self.characters.glyphIndex(scalar), render); }
+		catch (string error) { result = null; }
 		finally { self.gate.store(0u, MemoryOrder.RELEASE); }
 		return result;
+	}
+
+	/* A glyph by its index, for a shaper that has already mapped the text.
+	 * Throws when the glyph's charstring cannot be drawn. */
+	public FontGlyph glyphByIndex(int glyph, bool render) {
+		var path = GlyphOutline();
+		self.outlines.load(glyph, self.scale, path, render, self.pixels);
+		long long advance = OpenTypeFixed.pixelRound(OpenTypeFixed.mul((long long)self.horizontal.advance(glyph), self.scale));
+		if (render && !path.isEmpty()) { return path.rasterize(advance, true); }
+		return new FontGlyph(advance, 0, 0, 0, 0, 0, render ? FONT_PIXEL_GRAY : FONT_PIXEL_UNSUPPORTED, render ? 256 : 0, new Bytes());
 	}
 }

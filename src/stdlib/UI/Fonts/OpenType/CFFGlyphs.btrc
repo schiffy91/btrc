@@ -18,7 +18,12 @@ import ./PostScriptPath.btrc;
  * The operand stack holds 48 numbers, transient storage holds 32 slots,
  * subroutines nest ten deep, and a run executes a bounded number of
  * operators. The optional four-operand form of endchar records the two
- * components and displacement for the containing font. */
+ * components and displacement for the containing font.
+ *
+ * A CFF2 charstring has no width, endchar or return: it and each subroutine
+ * end where their data ends. Its operand stack holds 513 numbers, and
+ * vsindex and blend select variation data; blend keeps the default
+ * instance's values and drops the deltas. */
 class CFFCharString {
 	private OpenTypeData data;
 	private CFFIndex globalSubrs;
@@ -34,19 +39,27 @@ class CFFCharString {
 	private Vector<long long> hWidths = [];
 	private CFFBlueZones blues;
 	private int budget = 500000;
+	private bool cff2 = false;
+	private Vector<int> regions = [];
+	private int variation = 0;
 	public long long base = -1LL;
 	public long long accent = -1LL;
 	public long long accentX = 0LL;
 	public long long accentY = 0LL;
 
 	/* `scale` is the 16.16 factor from font units to 26.6 pixels. */
-	public CFFCharString(OpenTypeData data, CFFIndex globalSubrs, CFFIndex localSubrs, GlyphOutline outline, long long scale, bool render, CFFBlueZones blues, int pixels = 0, Vector<double>? matrix = null, int unitsPerEm = 1000) {
+	public CFFCharString(OpenTypeData data, CFFIndex globalSubrs, CFFIndex localSubrs, GlyphOutline outline, long long scale, bool render, CFFBlueZones blues, int pixels = 0, Vector<double>? matrix = null, int unitsPerEm = 1000, Vector<int>? regions = null, int variation = 0) {
 		self.blues = blues;
 		self.data = data;
 		self.globalSubrs = globalSubrs;
 		self.localSubrs = localSubrs;
 		self.path = PostScriptPath(outline, scale, render, pixels, matrix, unitsPerEm);
-		self.stack = new Array<long long>(48);
+		if (regions != null) {
+			self.cff2 = true;
+			self.regions = regions;
+			self.variation = variation;
+		}
+		self.stack = new Array<long long>(self.cff2 ? 513 : 48);
 		self.transient = new Array<long long>(32);
 	}
 
@@ -75,7 +88,7 @@ class CFFCharString {
 
 	/* The index of the first operand after an optional leading width. */
 	private int afterWidth(bool present) {
-		bool leading = present && !self.widthKnown;
+		bool leading = present && !self.widthKnown && !self.cff2;
 		self.widthKnown = true;
 		return leading ? 1 : 0;
 	}
@@ -236,7 +249,8 @@ class CFFCharString {
 		return self.execute(subrs.object((int)index), depth + 1);
 	}
 
-	/* True once endchar has run, which ends every enclosing subroutine too. */
+	/* True once endchar has run, which ends every enclosing subroutine too.
+	 * A CFF2 charstring ends with its data, and a subroutine returns there. */
 	private bool execute(OpenTypeSpan code, int depth) {
 		int p = code.offset;
 		int end = code.end();
@@ -350,6 +364,19 @@ class CFFCharString {
 				self.count = 0;
 			} else if (b == 10 || b == 29) {
 				if (self.call(b == 10 ? self.localSubrs : self.globalSubrs, depth)) { return true; }
+			} else if (self.cff2 && b == 15) {
+				int index = (int)OpenTypeFixed.floorDiv(self.pop(), 65536LL);
+				if (index < 0 || index >= self.regions.length) { throw "CFF2 vsindex names missing variation data"; }
+				self.variation = index;
+				self.count = 0;
+			} else if (self.cff2 && b == 16) {
+				if (self.variation >= self.regions.length) { throw "CFF2 blend has no variation data"; }
+				long long n = OpenTypeFixed.floorDiv(self.pop(), 65536LL);
+				long long k = (long long)self.regions.get(self.variation);
+				if (n < 0LL || n * (k + 1LL) > (long long)self.count) { throw "CFF2 blend is missing operands"; }
+				self.count -= (int)(n * k);
+			} else if (self.cff2 && (b == 11 || b == 14)) {
+				throw "CFF2 charstring uses a CFF1 operator";
 			} else if (b == 11) {
 				if (depth == 0) { throw "Unexpected CFF return"; }
 				return false;
@@ -371,6 +398,7 @@ class CFFCharString {
 				self.escapedOperator(kind);
 			} else { throw "Unknown CFF drawing operator"; }
 		}
+		if (self.cff2) { return depth == 0; }
 		throw "Truncated CFF charstring";
 	}
 }
@@ -379,6 +407,8 @@ class CFFSubfont {
 	public CFFIndex localSubrs;
 	public CFFBlueZones blues;
 	public Vector<double>? matrix;
+	/* The CFF2 private dictionary's vsindex: the variation data a charstring uses until it sets its own. */
+	public int variation = 0;
 
 	public CFFSubfont(CFFIndex localSubrs, CFFBlueZones blues, Vector<double>? matrix) {
 		self.localSubrs = localSubrs;
@@ -387,8 +417,9 @@ class CFFSubfont {
 	}
 }
 
-/* First-party CFF1 reader supporting both name-keyed and CID-keyed fonts
- * (FDArray / FDSelect), custom FontMatrix, blue zones, hintmasks and seac. */
+/* First-party CFF1 and CFF2 reader supporting both name-keyed and
+ * CID-keyed fonts (FDArray / FDSelect), custom FontMatrix, blue zones,
+ * hintmasks and seac. A variable CFF2 font draws its default instance. */
 class CFFGlyphs {
 	private OpenTypeData data;
 	private CFFIndex charStrings;
@@ -399,10 +430,39 @@ class CFFGlyphs {
 	private int fdSelectOffset = 0;
 	private int fdSelectRanges = 0;
 	private int unitsPerEm;
+	private bool cff2 = false;
+	/* Region count of each item variation data in a CFF2 VariationStore. */
+	private Vector<int> regions = [];
 
 	public CFFGlyphs(OpenTypeData data, OpenTypeSpan table, int unitsPerEm = 1000) {
 		self.data = data;
 		self.unitsPerEm = unitsPerEm;
+		if (table.length >= 5 && data.u8(table.offset) == 2 && data.u8(table.offset + 1) == 0) {
+			self.cff2 = true;
+			int size = data.u8(table.offset + 2);
+			int topLength = data.u16(table.offset + 3);
+			if (size < 5 || size > table.length || topLength > table.length - size) { throw "Invalid CFF2 header"; }
+			var dict = CFFDict(data, OpenTypeSpan(table.offset + size, topLength), 2);
+			self.globalSubrs = CFFIndex(data, table.offset + size + topLength, table.end(), true);
+			if (dict.count(17) != 1 || dict.count(292) != 1) { throw "CFF2 font has no charstrings or font dictionaries"; }
+			int offset = dict.whole(17, 0);
+			if (offset >= table.length) { throw "CFF charstrings lie outside the table"; }
+			self.charStrings = CFFIndex(data, table.offset + offset, table.end(), true);
+			if (dict.count(24) == 1) { self.readVariationStore(data, table, dict.whole(24, 0)); }
+			else if (dict.count(24) >= 0) { throw "Invalid CFF2 variation store"; }
+			Vector<double>? matrix = self.readMatrix(dict);
+			int fonts = dict.whole(292, 0);
+			if (fonts >= table.length) { throw "CFF2 font dictionaries lie outside the table"; }
+			var array = CFFIndex(data, table.offset + fonts, table.end(), true);
+			if (array.length < 1 || array.length > 256) { throw "Invalid CFF2 font dictionary count"; }
+			for (int i = 0; i < array.length; i++) {
+				var font = CFFDict(data, array.object(i), 2);
+				self.subfonts.push(self.readSubfont(data, table, font, self.combineMatrix(matrix, self.readMatrix(font))));
+			}
+			if (dict.count(293) == 1) { self.parseFDSelect(data, table, dict.whole(293, 0), self.charStrings.length); }
+			else if (array.length != 1) { throw "CFF2 font with several dictionaries has no FDSelect"; }
+			return;
+		}
 		if (table.length < 4 || data.u8(table.offset) != 1 || data.u8(table.offset + 1) != 0) { throw "Unsupported CFF table version"; }
 		int headerSize = data.u8(table.offset + 2);
 		int offsetSize = data.u8(table.offset + 3);
@@ -476,19 +536,39 @@ class CFFGlyphs {
 	private CFFSubfont readSubfont(OpenTypeData data, OpenTypeSpan table, CFFDict dict, Vector<double>? matrix) {
 		var subrs = CFFIndex(data, -1, 0);
 		var blues = CFFBlueZones();
+		int variation = 0;
 		if (dict.count(18) == 2) {
 			int size = dict.whole(18, 0);
 			int offset = dict.whole(18, 1);
 			if (offset > table.length || size > table.length - offset) { throw "CFF private dictionary lies outside the table"; }
-			var own = CFFDict(data, OpenTypeSpan(table.offset + offset, size));
+			var own = CFFDict(data, OpenTypeSpan(table.offset + offset, size), self.cff2 ? 2 : 1, self.regions);
 			blues.read(own);
 			if (own.count(19) == 1) {
 				int subrsOff = own.whole(19, 0);
 				if (subrsOff >= table.length - offset) { throw "CFF subroutines lie outside the table"; }
-				subrs = CFFIndex(data, table.offset + offset + subrsOff, table.end());
+				subrs = CFFIndex(data, table.offset + offset + subrsOff, table.end(), self.cff2);
 			}
+			if (self.cff2 && own.count(22) == 1) { variation = own.whole(22, 0); }
 		} else if (dict.count(18) >= 0) { throw "Invalid CFF private dictionary"; }
-		return new CFFSubfont(subrs, blues, matrix);
+		var font = new CFFSubfont(subrs, blues, matrix);
+		font.variation = variation;
+		return font;
+	}
+
+	/* The CFF2 VariationStore: a length, then an ItemVariationStore whose
+	 * item variation data each name how many regions their deltas cover. */
+	private void readVariationStore(OpenTypeData data, OpenTypeSpan table, int relOffset) {
+		if (relOffset > table.length - 10) { throw "CFF2 variation store lies outside the table"; }
+		int store = table.offset + relOffset + 2;
+		int end = table.end();
+		if (data.u16(store) != 1) { throw "Unsupported CFF2 variation store format"; }
+		int count = data.u16(store + 6);
+		if (end - (store + 8) < count * 4) { throw "CFF2 variation store is truncated"; }
+		for (int i = 0; i < count; i++) {
+			long long at = data.u32(store + 8 + i * 4);
+			if (at > (long long)(end - store - 6)) { throw "CFF2 variation data lies outside the table"; }
+			self.regions.push(data.u16(store + (int)at + 4));
+		}
 	}
 
 	private void parseFDSelect(OpenTypeData data, OpenTypeSpan table, int relOffset, int glyphs) {
@@ -506,6 +586,13 @@ class CFFGlyphs {
 			if (ranges < 1 || end - (p + 3) < ranges * 3 + 2) { throw "Truncated CFF FDSelect format 3 ranges"; }
 			self.fdSelectOffset = p + 3;
 			self.fdSelectRanges = ranges;
+		} else if (format == 4 && self.cff2) {
+			// CFF2's long form: 32-bit range starts and 16-bit dictionary indices.
+			if (end - p < 9) { throw "Truncated CFF FDSelect format 4"; }
+			long long ranges = data.u32(p + 1);
+			if (ranges < 1LL || ranges > (long long)((end - (p + 5) - 4) / 6)) { throw "Truncated CFF FDSelect format 4 ranges"; }
+			self.fdSelectOffset = p + 5;
+			self.fdSelectRanges = (int)ranges;
 		} else { throw "Unsupported CFF FDSelect format"; }
 	}
 
@@ -515,16 +602,21 @@ class CFFGlyphs {
 		if (self.fdSelectFormat == 0) {
 			fd = self.data.u8(self.fdSelectOffset + glyph);
 		} else {
+			bool wide = self.fdSelectFormat == 4;
+			int stride = wide ? 6 : 3;
 			int lo = 0;
 			int hi = self.fdSelectRanges - 1;
 			while (lo <= hi) {
 				int mid = lo + (hi - lo) / 2;
-				int at = self.fdSelectOffset + mid * 3;
-				int first = self.data.u16(at);
-				int next = self.data.u16(at + 3);
-				if (glyph < first) { hi = mid - 1; }
-				else if (glyph >= next) { lo = mid + 1; }
-				else { fd = self.data.u8(at + 2); break; }
+				int at = self.fdSelectOffset + mid * stride;
+				long long first = wide ? self.data.u32(at) : (long long)self.data.u16(at);
+				long long next = wide ? self.data.u32(at + stride) : (long long)self.data.u16(at + stride);
+				if ((long long)glyph < first) { hi = mid - 1; }
+				else if ((long long)glyph >= next) { lo = mid + 1; }
+				else {
+					fd = wide ? self.data.u16(at + 4) : self.data.u8(at + 2);
+					break;
+				}
 			}
 		}
 		if (fd < 0 || fd >= self.subfonts.length) { throw "CFF FDSelect index out of bounds"; }
@@ -538,7 +630,7 @@ class CFFGlyphs {
 	private bool draw(int glyph, long long scale, GlyphOutline outline, int depth, bool render, int pixels) {
 		if (depth >= 4) { throw "CFF components nest too deeply"; }
 		var sub = self.subfonts.get(self.subfontIndex(glyph));
-		var run = CFFCharString(self.data, self.globalSubrs, sub.localSubrs, outline, scale, render, sub.blues, pixels, sub.matrix, self.unitsPerEm);
+		var run = CFFCharString(self.data, self.globalSubrs, sub.localSubrs, outline, scale, render, sub.blues, pixels, sub.matrix, self.unitsPerEm, self.cff2 ? self.regions : null, sub.variation);
 		run.run(self.charStrings.object(glyph));
 		if (run.base >= 0LL) {
 			var cs = self.charset;

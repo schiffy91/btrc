@@ -88,7 +88,7 @@ class FontLoader {
 			int faceOffset = SFNTDirectory.firstFaceOffset(data);
 			var dir = SFNTDirectory(data, faceOffset, true);
 			bool hasGlyf = dir.find(0x676c7966LL, 0) != null && dir.find(0x6c6f6361LL, 0) != null;
-			bool hasCff = dir.find(0x43464620LL, 4) != null;
+			bool hasCff = dir.find(0x43464620LL, 4) != null || dir.find(0x43464632LL, 5) != null;
 			bool hasBitmap = (dir.find(0x43424c43LL, 8) != null && dir.find(0x43424454LL, 4) != null) || (dir.find(0x45424c43LL, 8) != null && dir.find(0x45424454LL, 4) != null) || (dir.find(0x626c6f63LL, 8) != null && dir.find(0x62646174LL, 4) != null);
 			if (!hasGlyf && !hasCff && hasBitmap) {
 				return new Font(new ColorBitmapFace(bytes, pixelSize, faceOffset));
