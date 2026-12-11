@@ -55,11 +55,14 @@ struct BtrcShimControl {
 
 void btrcAndroidFail(const char* message);
 /* This thread's JNI environment (the thread is attached if it was not), the
- * Shim class, one of its static methods, and a Java string of UTF-8 text. */
+ * Shim class, one of its static methods, and a Java string of UTF-8 text,
+ * converted through UTF-16 (JavaText.h) so any Unicode text crosses intact. */
 JNIEnv* btrcAndroidEnv(void);
 jclass btrcAndroidShimClass(void);
 jmethodID btrcAndroidMethod(JNIEnv* env, jclass class, const char* name, const char* signature);
 jstring btrcAndroidString(JNIEnv* env, const char* text);
+/* A Java string as allocated UTF-8 for the caller to free, or NULL. */
+char* btrcAndroidText(JNIEnv* env, jstring text);
 /* True, with the exception described and cleared, when the last call threw. */
 bool btrcAndroidFailed(JNIEnv* env);
 
