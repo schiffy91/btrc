@@ -1,0 +1,157 @@
+//! Keeps a surface drawing while something on it moves, and gives every
+//! animation one clock.
+//!
+//! A surface draws only when it is invalidated. Springs, scroll momentum and
+//! layout transitions need frames of their own, so each frame the content
+//! calls `beginFrame()` first, and every animation that is still moving
+//! calls `keepRunning()` while it updates. The driver turns the surface's
+//! display frames on for the next frame when anything asked and off when
+//! nothing did. Input handlers call `wake()` after they change what is
+//! shown.
+//!
+//! Time comes from `FrameClock`, which reads the monotonic clock or, in
+//! tests, a time the test sets, so animations can be stepped
+//! deterministically without a display link.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!
+//!     var driver = MotionDriver();
+//!     driver.clock.setTime(1.0);
+//!     driver.beginFrame();
+//!     driver.keepRunning();
+//!     if (!driver.isRunning || driver.now != 1.0) { return 1; }
+//!     driver.clock.advance(0.5);
+//!     driver.beginFrame();
+//!     if (driver.isRunning || driver.now != 1.5) { return 1; }
+
+import Library.Core.Time.Timer;
+import Library.UI.Render.UISurface;
+
+/// Seconds on a monotonic clock, or on a clock a test controls.
+class FrameClock {
+	private bool _manual = false;
+	private double _time = 0.0;
+	private long long _origin;
+
+	/// A clock that reads the monotonic clock, starting near 0.
+	public FrameClock() { self._origin = MonotonicClock.nanoseconds(); }
+
+	/// The time in seconds.
+	///
+	/// @returns seconds since the clock was made, or the time set by
+	/// `setTime` and `advance`
+	@alloc(none)
+	public double now() {
+		if (self._manual) { return self._time; }
+		return (double)(MonotonicClock.nanoseconds() - self._origin) / 1000000000.0;
+	}
+
+	/// Stops following the monotonic clock and reads `seconds` until the
+	/// next `setTime` or `advance`. This is the hook tests use to step
+	/// animations.
+	///
+	/// @param seconds the time to read
+	@alloc(none)
+	public void setTime(double seconds) {
+		self._manual = true;
+		self._time = seconds;
+	}
+
+	/// Moves a set clock forward.
+	///
+	/// @param seconds how far
+	@alloc(none)
+	public void advance(double seconds) {
+		if (!self._manual) {
+			self._time = self.now();
+			self._manual = true;
+		}
+		self._time += seconds;
+	}
+
+	/// Whether the time was set by a test.
+	public bool isManual {
+		get { return self._manual; }
+	}
+
+	/// Follows the monotonic clock again.
+	@alloc(none)
+	public void follow() { self._manual = false; }
+}
+
+/// One surface's animation clock and frame requests.
+class MotionDriver {
+	private UISurface? _surface = null;
+	private bool _running = false;
+	private double _now = 0.0;
+	private int _frames = 0;
+	/// The clock every animation on the surface reads.
+	public FrameClock clock;
+	/// Whether animations should jump to their end instead of moving, as
+	/// the platform's reduced-motion setting asks. `InterfacePreferences`
+	/// sets it; tests set it directly.
+	public bool reducedMotion = false;
+
+	/// A driver with no surface, for headless use and tests.
+	public MotionDriver() { self.clock = FrameClock(); }
+
+	/// A driver that keeps `surface` drawing while animations run.
+	///
+	/// @param surface the surface
+	class MotionDriver forSurface(UISurface surface) {
+		var driver = MotionDriver();
+		driver._surface = surface;
+		return driver;
+	}
+
+	/// The surface the driver wakes, or null.
+	///
+	/// @returns the surface
+	public UISurface? surface() { return self._surface; }
+
+	/// Starts a frame: reads the clock and forgets last frame's requests.
+	/// Call it first in the content's `build`.
+	///
+	/// @returns the frame's time in seconds
+	public double beginFrame() {
+		self._now = self.clock.now();
+		self._frames++;
+		if (self._running) {
+			self._running = false;
+			var surface = self._surface;
+			if (surface != null) { surface.animate(false); }
+		}
+		return self._now;
+	}
+
+	/// The time `beginFrame` read.
+	public double now {
+		get { return self._now; }
+	}
+
+	/// How many frames have begun.
+	public int frames {
+		get { return self._frames; }
+	}
+
+	/// Asks for another frame after this one because something is still
+	/// moving.
+	public void keepRunning() {
+		if (self._running) { return; }
+		self._running = true;
+		var surface = self._surface;
+		if (surface != null) { surface.animate(true); }
+	}
+
+	/// Whether anything asked for another frame since `beginFrame`.
+	public bool isRunning {
+		get { return self._running; }
+	}
+
+	/// Asks for one frame because input changed what is shown.
+	public void wake() {
+		var surface = self._surface;
+		if (surface != null) { surface.invalidate(); }
+	}
+}

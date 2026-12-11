@@ -1,0 +1,268 @@
+//! A grid of any number of equal-width cells that builds only the rows in
+//! view.
+//!
+//! The grid fits as many columns as its width allows with cells at least
+//! `minCellWidth` wide, shares the width evenly between them, and groups
+//! the items into rows. Only rows that intersect the viewport, plus
+//! `overscan` rows on each side, are built. A row is as tall as its tallest
+//! cell, measured once built. When the width changes the number of columns,
+//! the item at the top of the viewport stays at the top.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Render.UIRenderCommandBuffer;
+//!     import Library.UI.Scroll.IScrollItems;
+//!     import Library.UI.Scroll.VirtualGrid;
+//!
+//!     class Tiles implements IScrollItems {
+//!     	public UILayoutStyle tile = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(100.0f));
+//!     	public int itemKey(int index) { return index; }
+//!     	public void buildItem(UILayoutArena layout, int index) { layout.leaf(UIIds.none(), self.tile); }
+//!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
+//!     }
+//!
+//!     var driver = MotionDriver();
+//!     var grid = VirtualGrid(UIIds.of("photos"), Tiles(), driver, 100.0f, 100.0);
+//!     grid.setCount(100000);
+//!     var layout = UILayoutArena();
+//!     for (int frame = 0; frame < 3; frame++) {
+//!     	driver.beginFrame();
+//!     	layout.beginFrame(400.0f, 300.0f);
+//!     	grid.build(layout);
+//!     	layout.endFrame();
+//!     }
+//!     if (grid.columns != 4 || grid.rows.builtCount != 6) { return 1; }
+
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll.IScrollItems;
+import Library.UI.Scroll.ScrollBody;
+import Library.UI.Scroll.ScrollRows;
+
+/// A virtualized grid of equal-width cells.
+class VirtualGrid {
+	private IScrollItems _items;
+	private int _count = 0;
+	private int _columns = 1;
+	private int _current = -1;
+	private float _minCellWidth;
+	private UILayoutStyle _rowStyle;
+	private UILayoutStyle _cellStyle;
+	private UILayoutStyle _fillerStyle;
+	/// The grid container's identity.
+	public UIId id;
+	/// The rows of cells, their heights and the scroll position.
+	public ScrollRows rows;
+	/// The container's layout: by default it fills its parent and clips.
+	public UILayoutStyle style;
+	/// Whether Left and Right are swapped, for right-to-left layouts.
+	public bool mirrored = false;
+
+	/// An empty grid.
+	///
+	/// @param id the container's identity
+	/// @param items builds and draws the cells
+	/// @param driver the clock and frame requests
+	/// @param minCellWidth the narrowest a cell may be, in points
+	/// @param estimate a row's height before it is measured
+	/// @param gap space between cells and between rows
+	public VirtualGrid(UIId id, IScrollItems items, MotionDriver driver, float minCellWidth, double estimate = 100.0, float gap = 0.0f) {
+		self.id = id;
+		self._items = items;
+		self._minCellWidth = minCellWidth > 1.0f ? minCellWidth : 1.0f;
+		self.rows = ScrollRows(driver, estimate + (double)gap);
+		self.rows.gap = gap;
+		self.style = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withClip(true, true);
+		self._rowStyle = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fit()).withGap(gap);
+		self._cellStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+		self._fillerStyle = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(0.0f));
+	}
+
+	/// How many items the grid has.
+	public int length {
+		get { return self._count; }
+	}
+
+	/// How many columns the last build used.
+	public int columns {
+		get { return self._columns; }
+	}
+
+	/// Sets the number of items.
+	///
+	/// @param count the item count
+	public void setCount(int count) {
+		self._count = count > 0 ? count : 0;
+		self.rows.resize(self.rowCount(self._columns));
+		if (self._current >= self._count) { self._current = self._count - 1; }
+	}
+
+	@alloc(none)
+	private int rowCount(int columns) { return (self._count + columns - 1) / columns; }
+
+	/// The identity of item `index`'s cell element.
+	///
+	/// @param index the item
+	/// @returns the identity, derived from the item's key
+	@alloc(none)
+	public UIId itemId(int index) { return UIIds.child(self.id, "item", self._items.itemKey(index)); }
+
+	@alloc(none)
+	private UIId rowId(int row) { return UIIds.child(self.id, "row", row); }
+
+	/* Columns for a width; a change regroups the rows and keeps the item at
+	 * the top of the viewport in the top row. */
+	private void fitColumns(UILayoutArena layout) {
+		int previous = layout.find(self.id);
+		if (previous < 0) { return; }
+		float width = layout.box(previous).width;
+		float gap = self.rows.gap;
+		int columns = (int)((width + gap) / (self._minCellWidth + gap));
+		if (columns < 1) { columns = 1; }
+		if (columns == self._columns) { return; }
+		int anchorRow = self.rows.anchorRow();
+		int anchorItem = anchorRow >= 0 ? anchorRow * self._columns : 0;
+		self._columns = columns;
+		self.rows.resize(self.rowCount(columns));
+		self.rows.extents.clearMeasurements();
+		if (self.rows.extents.length > 0) { self.rows.body.vertical.jumpTo(self.rows.extents.offsetOf(anchorItem / columns)); }
+	}
+
+	/// Builds the container and the rows in view. Call it inside the
+	/// content's `build`, after the driver's `beginFrame`.
+	///
+	/// @param layout the arena
+	/// @returns the container's element index
+	public int build(UILayoutArena layout) {
+		self.fitColumns(layout);
+		self.rows.begin(layout, self.id);
+		int element = self.rows.openBody(layout, self.id, self.style);
+		for (int row = self.rows.first; row < self.rows.end; row++) {
+			UIId rowId = self.rowId(row);
+			layout.open(rowId, self._rowStyle);
+			int start = row * self._columns;
+			for (int column = 0; column < self._columns; column++) {
+				int index = start + column;
+				if (index >= self._count) {
+					layout.leaf(UIIds.none(), self._fillerStyle);
+					continue;
+				}
+				layout.open(self.itemId(index), self._cellStyle);
+				self._items.buildItem(layout, index);
+				layout.close();
+			}
+			layout.close();
+			self.rows.built(row, rowId);
+		}
+		self.rows.closeBody(layout);
+		layout.close();
+		return element;
+	}
+
+	/// Draws the built cells, clipped to the container.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		int container = layout.find(self.id);
+		if (container < 0) { return; }
+		commands.clipBegin(layout.box(container));
+		for (int built = 0; built < self.rows.builtCount; built++) {
+			int start = self.rows.builtRow(built) * self._columns;
+			for (int index = start; index < start + self._columns && index < self._count; index++) {
+				int element = layout.find(self.itemId(index));
+				if (element >= 0) { self._items.recordItem(layout, commands, index, element); }
+			}
+		}
+		commands.clipEnd();
+	}
+
+	/// The item an element belongs to.
+	///
+	/// @param layout the solved arena
+	/// @param element the element's index
+	/// @returns the item, or -1 outside the built cells
+	public int itemOfElement(UILayoutArena layout, int element) {
+		int row = self.rows.rowOfElement(layout, element);
+		if (row < 0) { return -1; }
+		int current = element;
+		while (current >= 0) {
+			int parent = layout.parentOf(current);
+			if (parent >= 0 && UIIds.same(layout.idAt(parent), self.rowId(row))) {
+				int start = row * self._columns;
+				for (int index = start; index < start + self._columns && index < self._count; index++) {
+					if (UIIds.same(layout.idAt(current), self.itemId(index))) { return index; }
+				}
+				return -1;
+			}
+			current = parent;
+		}
+		return -1;
+	}
+
+	/// Scrolls so item `index`'s row sits where `alignment` says.
+	///
+	/// @param index the item
+	/// @param alignment where its row should sit
+	/// @param animated whether to spring there
+	public void scrollToItem(int index, ScrollAlignment alignment = SCROLL_ALIGN_START, bool animated = true) { self.rows.scrollToRow(index / self._columns, alignment, animated); }
+
+	/// The item the keyboard is on, or -1.
+	public int current {
+		get { return self._current; }
+		set {
+			if (value < -1 || value >= self._count) { throw "VirtualGrid: current item outside the grid"; }
+			self._current = value;
+		}
+	}
+
+	/// Handles a wheel or trackpad event over the grid.
+	///
+	/// @param event the event
+	/// @returns true when the grid can scroll
+	public bool scroll(AppScrollEvent event) { return self.rows.body.scroll(event); }
+
+	/// Handles a pointer event: direct touches drag the grid.
+	///
+	/// @param event the event, in surface points
+	/// @returns true once a touch is dragging
+	public bool pointer(AppPointerEvent event) { return self.rows.body.pointer(event); }
+
+	/// Moves the current item: Left and Right by one, Up and Down by a row,
+	/// Home and End to either end; then scrolls it into view. With no
+	/// current item the keys scroll the grid.
+	///
+	/// @param event the key event
+	/// @returns true when the key was used
+	public bool key(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_RELEASED || self._count == 0) { return false; }
+		if (self._current < 0) { return self.rows.body.key(event); }
+		int next = self._current;
+		int step = self.mirrored ? -1 : 1;
+		if (event.key == APP_KEY_RIGHT) {
+			next += step;
+		} else if (event.key == APP_KEY_LEFT) {
+			next -= step;
+		} else if (event.key == APP_KEY_DOWN) {
+			next += self._columns;
+		} else if (event.key == APP_KEY_UP) {
+			next -= self._columns;
+		} else if (event.key == APP_KEY_HOME) {
+			next = 0;
+		} else if (event.key == APP_KEY_END) {
+			next = self._count - 1;
+		} else {
+			return false;
+		}
+		if (next < 0 || next >= self._count) { return true; }
+		self._current = next;
+		self.scrollToItem(next, SCROLL_ALIGN_NEAREST, !self.rows.body.driver().reducedMotion);
+		return true;
+	}
+}

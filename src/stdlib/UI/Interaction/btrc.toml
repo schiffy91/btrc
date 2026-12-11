@@ -1,0 +1,14 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_interaction"
+exports = [
+	"MotionDriver",
+	"Spring",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+ui_layout = { path = "../Layout" }
+ui_native = { path = "../Native" }
+ui_render = { path = "../Render" }

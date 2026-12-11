@@ -1,0 +1,24 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_scroll"
+exports = [
+	"IScrollItems",
+	"LazyScrollPanel",
+	"Scroll",
+	"ScrollBody",
+	"ScrollExtents",
+	"ScrollPhysics",
+	"ScrollRows",
+	"ScrollSections",
+	"VirtualGrid",
+	"VirtualList",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+system_platform = { path = "../../System/Platform" }
+ui_interaction = { path = "../Interaction" }
+ui_layout = { path = "../Layout" }
+ui_native = { path = "../Native" }
+ui_render = { path = "../Render" }

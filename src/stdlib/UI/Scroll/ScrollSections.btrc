@@ -1,0 +1,451 @@
+//! Sections of lists and grids in one scrolling body, each under a header
+//! that stays pinned to the top while its section is in view and that can
+//! collapse its section.
+//!
+//! Every section is a header row followed by its body: one row per item
+//! for a list, or rows of equal-width cells for a grid. All rows of all
+//! sections share one `ScrollRows`, so only rows in view are built,
+//! however many sections and items there are. When a section's header has
+//! scrolled above the top, a copy of it is drawn pinned at the top, and the
+//! next section's header pushes it up as it arrives. Collapsing or
+//! expanding a section keeps the rows in view where they are.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Render.UIRenderCommandBuffer;
+//!     import Library.UI.Scroll.ScrollSections;
+//!
+//!     class Contacts implements IScrollSections {
+//!     	public UILayoutStyle header = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(28.0f));
+//!     	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f));
+//!     	public int itemKey(int section, int index) { return index; }
+//!     	public void buildHeader(UILayoutArena layout, int section, bool collapsed) { layout.leaf(UIIds.none(), self.header); }
+//!     	public void buildItem(UILayoutArena layout, int section, int index) { layout.leaf(UIIds.none(), self.row); }
+//!     	public void recordHeader(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int element, bool pinned) {}
+//!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int index, int element) {}
+//!     }
+//!
+//!     var driver = MotionDriver();
+//!     var sections = ScrollSections(UIIds.of("contacts"), Contacts(), driver, 44.0);
+//!     sections.setSectionCount(26);
+//!     for (int letter = 0; letter < 26; letter++) { sections.setSection(letter, 100); }
+//!     if (sections.rows.extents.length != 26 * 101) { return 1; }
+//!     sections.setCollapsed(0, true);
+//!     if (sections.rows.extents.length != 26 * 101 - 100) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll.ScrollBody;
+import Library.UI.Scroll.ScrollRows;
+
+/// How a section lays out its items.
+enum ScrollSectionLayout {
+	/// One item per row.
+	SCROLL_SECTION_LIST,
+	/// Rows of equal-width cells.
+	SCROLL_SECTION_GRID
+};
+
+/// Builds and draws the headers and items of `ScrollSections`.
+interface IScrollSections {
+	/// A stable key for the item now at `index` in `section`.
+	///
+	/// @param section the section
+	/// @param index the item
+	/// @returns its key
+	int itemKey(int section, int index);
+	/// Declares a section header's content inside the element opened for
+	/// it. It is called again for the pinned copy.
+	///
+	/// @param layout the arena
+	/// @param section the section
+	/// @param collapsed whether the section is collapsed
+	void buildHeader(UILayoutArena layout, int section, bool collapsed);
+	/// Declares an item's content inside the element opened for it.
+	///
+	/// @param layout the arena
+	/// @param section the section
+	/// @param index the item
+	void buildItem(UILayoutArena layout, int section, int index);
+	/// Draws a section header.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param section the section
+	/// @param element the header element's index
+	/// @param pinned whether this is the copy pinned at the top
+	void recordHeader(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int element, bool pinned);
+	/// Draws an item.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param section the section
+	/// @param index the item
+	/// @param element the item element's index
+	void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int index, int element);
+}
+
+/// Sections with pinned, collapsible headers over one scroll body.
+class ScrollSections {
+	private IScrollSections _source;
+	private Vector<int> _counts = [];
+	private Vector<bool> _grids = [];
+	private Vector<float> _cellWidths = [];
+	private Vector<bool> _collapsed = [];
+	private Vector<int> _columns = [];
+	private Vector<int> _firstRows = [];
+	private Vector<int> _rowSections = [];
+	private Vector<int> _rowStarts = [];
+	private UILayoutStyle _headerStyle;
+	private UILayoutStyle _itemStyle;
+	private UILayoutStyle _rowStyle;
+	private UILayoutStyle _cellStyle;
+	private UILayoutStyle _fillerStyle;
+	private UILayoutStyle _pinStyle;
+	private int _pinned = -1;
+	/// The container's identity.
+	public UIId id;
+	/// Every section's rows, their heights and the scroll position.
+	public ScrollRows rows;
+	/// The container's layout: by default it fills its parent and clips.
+	public UILayoutStyle style;
+	/// Whether the header of the section at the top stays pinned.
+	public bool pinHeaders = true;
+
+	/// No sections yet.
+	///
+	/// @param id the container's identity
+	/// @param source builds and draws the headers and items
+	/// @param driver the clock and frame requests
+	/// @param estimate a row's height before it is measured
+	public ScrollSections(UIId id, IScrollSections source, MotionDriver driver, double estimate = 44.0) {
+		self.id = id;
+		self._source = source;
+		self.rows = ScrollRows(driver, estimate);
+		self.style = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withClip(true, true);
+		self._headerStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+		self._itemStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+		self._rowStyle = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fit());
+		self._cellStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+		self._fillerStyle = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(0.0f));
+		self._pinStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fixed(0.0f));
+	}
+
+	/// How many sections there are.
+	public int sectionCount {
+		get { return self._counts.length; }
+	}
+
+	/// The section whose header is pinned this frame, or -1.
+	public int pinnedSection {
+		get { return self._pinned; }
+	}
+
+	/// Sets the number of sections. New sections are empty lists.
+	///
+	/// @param count the section count
+	public void setSectionCount(int count) {
+		while (self._counts.length > count) {
+			self._counts.pop();
+			self._grids.pop();
+			self._cellWidths.pop();
+			self._collapsed.pop();
+			self._columns.pop();
+		}
+		while (self._counts.length < count) {
+			self._counts.push(0);
+			self._grids.push(false);
+			self._cellWidths.push(100.0f);
+			self._collapsed.push(false);
+			self._columns.push(1);
+		}
+		self.rebuildRows();
+	}
+
+	/// Sets a section's item count and layout.
+	///
+	/// @param section the section
+	/// @param count how many items it has
+	/// @param layout a list, or a grid of cells at least `minCellWidth` wide
+	/// @param minCellWidth the narrowest a grid cell may be
+	public void setSection(int section, int count, ScrollSectionLayout layout = SCROLL_SECTION_LIST, float minCellWidth = 100.0f) {
+		self.checkSection(section);
+		int before = self.bodyRows(section);
+		int first = self._firstRows.get(section) + 1;
+		self._counts.set(section, count > 0 ? count : 0);
+		self._grids.set(section, layout == SCROLL_SECTION_GRID);
+		self._cellWidths.set(section, minCellWidth > 1.0f ? minCellWidth : 1.0f);
+		self.replaceBody(section, first, before);
+	}
+
+	private void checkSection(int section) {
+		if (section < 0 || section >= self._counts.length) { throw "ScrollSections: section outside the sections"; }
+	}
+
+	/* Rows a section's body takes now. */
+	private int bodyRows(int section) {
+		if (self._collapsed.get(section)) { return 0; }
+		int count = self._counts.get(section);
+		if (!self._grids.get(section)) { return count; }
+		int columns = self._columns.get(section);
+		return (count + columns - 1) / columns;
+	}
+
+	/* Swaps a section body's old rows for its new ones, through the rows'
+	 * insert and remove so the view keeps its place. */
+	private void replaceBody(int section, int first, int before) {
+		int after = self.bodyRows(section);
+		if (before > 0) { self.rows.remove(first, before); }
+		if (after > 0) { self.rows.insert(first, after); }
+		self.remap();
+	}
+
+	/* Rebuilds every row from scratch. */
+	private void rebuildRows() {
+		int total = 0;
+		for (int section = 0; section < self._counts.length; section++) { total += 1 + self.bodyRows(section); }
+		self.rows.resize(0);
+		self.rows.resize(total);
+		self.remap();
+	}
+
+	/* Recomputes which section and item each row shows. */
+	private void remap() {
+		self._firstRows.clear();
+		self._rowSections.clear();
+		self._rowStarts.clear();
+		for (int section = 0; section < self._counts.length; section++) {
+			self._firstRows.push(self._rowSections.length);
+			self._rowSections.push(section);
+			self._rowStarts.push(-1);
+			int body = self.bodyRows(section);
+			int step = self._grids.get(section) ? self._columns.get(section) : 1;
+			for (int row = 0; row < body; row++) {
+				self._rowSections.push(section);
+				self._rowStarts.push(row * step);
+			}
+		}
+	}
+
+	/// Whether a section is collapsed to its header.
+	///
+	/// @param section the section
+	/// @returns true when collapsed
+	public bool isCollapsed(int section) {
+		self.checkSection(section);
+		return self._collapsed.get(section);
+	}
+
+	/// Collapses or expands a section, keeping the rows in view in place.
+	///
+	/// @param section the section
+	/// @param collapsed whether it should be collapsed
+	public void setCollapsed(int section, bool collapsed) {
+		self.checkSection(section);
+		if (self._collapsed.get(section) == collapsed) { return; }
+		int before = self.bodyRows(section);
+		int first = self._firstRows.get(section) + 1;
+		self._collapsed.set(section, collapsed);
+		self.replaceBody(section, first, before);
+		self.rows.body.driver().wake();
+	}
+
+	/// Collapses an expanded section or expands a collapsed one.
+	///
+	/// @param section the section
+	public void toggle(int section) { self.setCollapsed(section, !self.isCollapsed(section)); }
+
+	/// A section header's identity.
+	///
+	/// @param section the section
+	/// @param pinned the pinned copy's identity instead
+	/// @returns the identity
+	@alloc(none)
+	public UIId headerId(int section, bool pinned = false) { return UIIds.child(self.id, pinned ? "pinned" : "header", section); }
+
+	/// An item's identity.
+	///
+	/// @param section the section
+	/// @param index the item
+	/// @returns the identity, from the item's key
+	@alloc(none)
+	public UIId itemId(int section, int index) { return UIIds.child(UIIds.child(self.id, "section", section), "item", self._source.itemKey(section, index)); }
+
+	@alloc(none)
+	private UIId gridRowId(int section, int start) { return UIIds.child(UIIds.child(self.id, "section", section), "row", start); }
+
+	/* Fits each grid section's columns to the width; a change regroups its
+	 * rows. */
+	private void fitColumns(UILayoutArena layout) {
+		int previous = layout.find(self.id);
+		if (previous < 0) { return; }
+		float width = layout.box(previous).width;
+		for (int section = 0; section < self._counts.length; section++) {
+			if (!self._grids.get(section)) { continue; }
+			int columns = (int)(width / self._cellWidths.get(section));
+			if (columns < 1) { columns = 1; }
+			if (columns == self._columns.get(section)) { continue; }
+			int before = self.bodyRows(section);
+			self._columns.set(section, columns);
+			self.replaceBody(section, self._firstRows.get(section) + 1, before);
+		}
+	}
+
+	/// Builds the container, the rows in view and the pinned header.
+	///
+	/// @param layout the arena
+	/// @returns the container's element index
+	public int build(UILayoutArena layout) {
+		self.fitColumns(layout);
+		self.rows.begin(layout, self.id);
+		int element = self.rows.openBody(layout, self.id, self.style);
+		for (int row = self.rows.first; row < self.rows.end; row++) {
+			int section = self._rowSections.get(row);
+			int start = self._rowStarts.get(row);
+			UIId rowId;
+			if (start < 0) {
+				rowId = self.headerId(section);
+				layout.open(rowId, self._headerStyle);
+				self._source.buildHeader(layout, section, self._collapsed.get(section));
+				layout.close();
+			} else if (!self._grids.get(section)) {
+				rowId = self.itemId(section, start);
+				layout.open(rowId, self._itemStyle);
+				self._source.buildItem(layout, section, start);
+				layout.close();
+			} else {
+				rowId = self.gridRowId(section, start);
+				layout.open(rowId, self._rowStyle);
+				int count = self._counts.get(section);
+				int columns = self._columns.get(section);
+				for (int index = start; index < start + columns; index++) {
+					if (index >= count) {
+						layout.leaf(UIIds.none(), self._fillerStyle);
+						continue;
+					}
+					layout.open(self.itemId(section, index), self._cellStyle);
+					self._source.buildItem(layout, section, index);
+					layout.close();
+				}
+				layout.close();
+			}
+			self.rows.built(row, rowId);
+		}
+		self.rows.closeBody(layout);
+		self.buildPinned(layout);
+		layout.close();
+		return element;
+	}
+
+	/* The pinned copy: inside a zero-height element after the body, so it
+	 * sits over the rows' top and is hit first; the next header pushes it
+	 * up through that element's scroll offset. */
+	private void buildPinned(UILayoutArena layout) {
+		self._pinned = -1;
+		if (!self.pinHeaders || self.rows.extents.length == 0) { return; }
+		double offset = self.rows.body.offsetY;
+		if (offset <= 0.0) { return; }
+		int top = self.rows.extents.indexAt(offset);
+		int section = self._rowSections.get(top);
+		int headerRow = self._firstRows.get(section);
+		if (self.rows.top(headerRow) >= offset) { return; }
+		double headerHeight = self.rows.extents.lengthOf(headerRow) - (double)self.rows.gap;
+		double push = 0.0;
+		if (section + 1 < self._counts.length) {
+			double next = self.rows.top(self._firstRows.get(section + 1)) - offset;
+			if (next < headerHeight) { push = headerHeight - next; }
+		}
+		self._pinned = section;
+		layout.open(UIIds.child(self.id, "pin"), self._pinStyle);
+		layout.scroll(0.0f, (float)push);
+		layout.open(self.headerId(section, true), self._headerStyle);
+		self._source.buildHeader(layout, section, self._collapsed.get(section));
+		layout.close();
+		layout.close();
+	}
+
+	/// Draws the built rows and the pinned header, clipped to the
+	/// container.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		int container = layout.find(self.id);
+		if (container < 0) { return; }
+		commands.clipBegin(layout.box(container));
+		for (int built = 0; built < self.rows.builtCount; built++) {
+			int row = self.rows.builtRow(built);
+			int section = self._rowSections.get(row);
+			int start = self._rowStarts.get(row);
+			if (start < 0) {
+				int header = layout.find(self.headerId(section));
+				if (header >= 0) { self._source.recordHeader(layout, commands, section, header, false); }
+				continue;
+			}
+			int end = self._grids.get(section) ? start + self._columns.get(section) : start + 1;
+			int count = self._counts.get(section);
+			for (int index = start; index < end && index < count; index++) {
+				int item = layout.find(self.itemId(section, index));
+				if (item >= 0) { self._source.recordItem(layout, commands, section, index, item); }
+			}
+		}
+		if (self._pinned >= 0) {
+			int pinned = layout.find(self.headerId(self._pinned, true));
+			if (pinned >= 0) { self._source.recordHeader(layout, commands, self._pinned, pinned, true); }
+		}
+		commands.clipEnd();
+	}
+
+	/// The row that shows a section's header.
+	///
+	/// @param section the section
+	/// @returns the row
+	public int headerRow(int section) {
+		self.checkSection(section);
+		return self._firstRows.get(section);
+	}
+
+	/// Scrolls so a section's header sits at the top.
+	///
+	/// @param section the section
+	/// @param animated whether to spring there
+	public void scrollToSection(int section, bool animated = true) { self.rows.scrollToRow(self.headerRow(section), SCROLL_ALIGN_START, animated); }
+
+	/// Scrolls an item into view, expanding its section if needed.
+	///
+	/// @param section the section
+	/// @param index the item
+	/// @param alignment where its row should sit
+	/// @param animated whether to spring there
+	public void scrollToItem(int section, int index, ScrollAlignment alignment = SCROLL_ALIGN_NEAREST, bool animated = true) {
+		self.setCollapsed(section, false);
+		if (index < 0 || index >= self._counts.get(section)) { throw "ScrollSections: item outside the section"; }
+		int step = self._grids.get(section) ? self._columns.get(section) : 1;
+		self.rows.scrollToRow(self._firstRows.get(section) + 1 + index / step, alignment, animated);
+	}
+
+	/// Handles a wheel or trackpad event.
+	///
+	/// @param event the event
+	/// @returns true when the body can scroll
+	public bool scroll(AppScrollEvent event) { return self.rows.body.scroll(event); }
+
+	/// Handles a pointer event: direct touches drag the body.
+	///
+	/// @param event the event, in surface points
+	/// @returns true once a touch is dragging
+	public bool pointer(AppPointerEvent event) { return self.rows.body.pointer(event); }
+
+	/// Scrolls by arrows, Page Up and Page Down, Home and End.
+	///
+	/// @param event the key event
+	/// @returns true when the key scrolled
+	public bool key(AppKeyboardEvent event) { return self.rows.body.key(event); }
+}
