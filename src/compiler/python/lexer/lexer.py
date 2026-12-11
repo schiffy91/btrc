@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from decimal import Decimal
 from fractions import Fraction
 from types import MappingProxyType
@@ -875,11 +876,24 @@ class Lexer:
 
     # --- Whitespace and comments ---
 
+    _WHITESPACE = re.compile(r"[ \t\n\r\f\v]+")
+    _IDENTIFIER_TAIL = re.compile(r"[A-Za-z0-9_]*")
+
+    def _advance_to(self, end: int) -> None:
+        """Advance over ``source[pos:end]`` as ``_advance`` would, one call for the run."""
+        newlines = self.source.count("\n", self.pos, end)
+        if newlines:
+            self.line += newlines
+            self.col = end - self.source.rfind("\n", self.pos, end)
+        else:
+            self.col += end - self.pos
+        self.pos = end
+
     def _skip_whitespace_and_comments(self):
         while self.pos < len(self.source):
             ch = self._peek()
             if ch in (" ", "\t", "\n", "\r", "\f", "\v"):
-                self._advance()
+                self._advance_to(self._WHITESPACE.match(self.source, self.pos).end())
             elif ch == "/" and self._peek(1) == "/":
                 self._skip_line_comment()
             elif ch == "/" and self._peek(1) == "*":
@@ -900,8 +914,8 @@ class Lexer:
         if kind is not None:
             self._advance()  # the marker's third character
         start = self.pos
-        while self.pos < len(self.source) and self._peek() != "\n":
-            self._advance()
+        end = self.source.find("\n", self.pos)
+        self._advance_to(len(self.source) if end < 0 else end)
         if kind is not None:
             self._record_doc_comment(kind, self.source[start : self.pos], line, col)
 
@@ -926,13 +940,11 @@ class Lexer:
         start_col = self.col
         self._advance()  # /
         self._advance()  # *
-        while self.pos < len(self.source):
-            if self._peek() == "*" and self._peek(1) == "/":
-                self._advance()
-                self._advance()
-                return
-            self._advance()
-        raise LexerError("Unterminated block comment", start_line, start_col)
+        end = self.source.find("*/", self.pos)
+        if end < 0:
+            self._advance_to(len(self.source))
+            raise LexerError("Unterminated block comment", start_line, start_col)
+        self._advance_to(end + 2)
 
     # --- Preprocessor ---
 
@@ -983,10 +995,10 @@ class Lexer:
     def _read_identifier(self):
         line, col = self.line, self.col
         start = self.pos
-        while self.pos < len(self.source) and (
-            self._literal_scanner.is_ascii_alnum(self._peek()) or self._peek() == "_"
-        ):
-            self._advance()
+        # An identifier holds no newline, so only the column moves.
+        end = self._IDENTIFIER_TAIL.match(self.source, start).end()
+        self.col += end - start
+        self.pos = end
         value = self.source[start : self.pos]
 
         # Check for f-string: identifier 'f' followed immediately by '"'
