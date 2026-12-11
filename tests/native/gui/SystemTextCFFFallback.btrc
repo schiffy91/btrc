@@ -1,0 +1,14 @@
+import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
+
+// args: the primary font, which has only "x". Fontconfig's directory also
+// holds a CFF1 face covering "A" and "B" and a variable CFF2 face covering
+// U+4E2D whose glyph is a rectangle that widens with weight.
+int main(Vector<string> args) {
+	if (args.length != 1) { return 99; }
+	var regular = SystemTextFont(args.get(0), 16.0, 1.0, false, false);
+	var bold = SystemTextFont(args.get(0), 16.0, 1.0, false, true);
+	for line in [regular.shape("中", 0.0, 0), bold.shape("中", 0.0, 0), regular.shape("xAB", 0.0, 0), regular.shape("x", 0.0, 0)] {
+		print(f"adv={line.advance} ink={line.left},{line.top} {line.width}x{line.height} fmt={line.format}");
+	}
+	return 0;
+}

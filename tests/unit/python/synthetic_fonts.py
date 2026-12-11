@@ -1,4 +1,4 @@
-"""Small TrueType and color-bitmap fonts written byte by byte, for text-engine tests that must not depend on the fonts a machine has."""
+"""Small TrueType, variable CFF2 and color-bitmap fonts written byte by byte, for text-engine tests that must not depend on the fonts a machine has."""
 
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ def _checksum(data: bytes) -> int:
     return sum(struct.unpack(f">{len(padded) // 4}I", padded)) & 0xFFFFFFFF
 
 
-def _sfnt(tables: dict[bytes, bytes]) -> bytes:
+def _sfnt(tables: dict[bytes, bytes], flavor: int = 0x00010000) -> bytes:
     tags = sorted(tables)
     count = len(tags)
     power = 1
     while power * 2 <= count:
         power *= 2
-    header = struct.pack(">IHHHH", 0x00010000, count, power * 16, power.bit_length() - 1, count * 16 - power * 16)
+    header = struct.pack(">IHHHH", flavor, count, power * 16, power.bit_length() - 1, count * 16 - power * 16)
     offset = 12 + 16 * count
     records = b""
     body = b""
@@ -119,6 +119,85 @@ def outline_font(path: Path, family: str, glyphs: dict[int, tuple[int, int, int,
         b"post": _post(),
     }
     path.write_bytes(_sfnt(tables))
+    return path
+
+
+def _cff_number(value: int) -> bytes:
+    """A Type 2 charstring integer (CFF2 section 4.1), in its shortest form."""
+    if -107 <= value <= 107:
+        return bytes([value + 139])
+    if 108 <= value <= 1131:
+        return bytes([(value - 108) // 256 + 247, (value - 108) % 256])
+    if -1131 <= value <= -108:
+        return bytes([(-value - 108) // 256 + 251, (-value - 108) % 256])
+    return b"\x1c" + struct.pack(">h", value)
+
+
+def _cff2_index(objects: list[bytes]) -> bytes:
+    """A CFF2 INDEX: a 32-bit count, then 4-byte offsets counted from 1."""
+    if not objects:
+        return struct.pack(">I", 0)
+    offsets = [1]
+    for item in objects:
+        offsets.append(offsets[-1] + len(item))
+    return struct.pack(f">IB{len(offsets)}I", len(objects), 4, *offsets) + b"".join(objects)
+
+
+def _dict_offset(value: int) -> bytes:
+    """A DICT integer in its fixed five-byte form, so offsets can be laid out before they are known."""
+    return b"\x1d" + struct.pack(">i", value)
+
+
+def variable_cff2_font(path: Path, family: str, scalar: int, left: int, right: int, delta: int, top: int = 700) -> Path:
+    """A variable CFF2 font whose one glyph, for `scalar`, is a rectangle from `left` to `right` that widens by
+    `delta` font units at the heaviest weight.
+
+    The wght axis runs 100 to 900 with its default at 100, and avar bends it so that the normalized 0.5 maps to
+    0.25. The rectangle's horizontal edges are drawn by a global subroutine that ends without return, after a
+    vsindex and a blend; the Private DICT blends its BlueValues.
+    """
+    width = right - left
+    edges = (
+        b"".join(_cff_number(v) for v in (width, top, -width, delta, 0, -delta)) + _cff_number(3) + b"\x10" + b"\x06"
+    )
+    glyph = _cff_number(0) + b"\x0f" + _cff_number(left) + _cff_number(0) + b"\x15" + _cff_number(-107) + b"\x1d"
+    subrs = _cff2_index([edges])
+    charstrings = _cff2_index([b"", glyph])
+    store = struct.pack(">HIHI", 1, 12, 1, 22) + struct.pack(">HHhhh", 1, 1, 0, 16384, 16384)
+    store += struct.pack(">HHHH", 0, 0, 1, 0)
+    vstore = struct.pack(">H", len(store)) + store
+    private = b"".join(_cff_number(v) for v in (-10, 0, 0, 10)) + _cff_number(2) + b"\x17" + b"\x06"
+    top_length = 3 * 5 + 1 + 2 + 1
+    start = 5 + top_length + len(subrs)
+    vstore_at = start
+    charstrings_at = vstore_at + len(vstore)
+    fonts_at = charstrings_at + len(charstrings)
+    font_dict = _dict_offset(len(private)) + _dict_offset(0) + b"\x12"
+    fonts = _cff2_index([font_dict])
+    private_at = fonts_at + len(fonts)
+    font_dict = _dict_offset(len(private)) + _dict_offset(private_at) + b"\x12"
+    fonts = _cff2_index([font_dict])
+    top_dict = _dict_offset(charstrings_at) + b"\x11" + _dict_offset(fonts_at) + b"\x0c\x24" + _dict_offset(vstore_at) + b"\x18"
+    assert len(top_dict) == top_length
+    cff2 = struct.pack(">BBBH", 2, 0, 5, top_length) + top_dict + subrs + vstore + charstrings + fonts + private
+    fvar = struct.pack(">HHHHHHHH", 1, 0, 16, 2, 1, 20, 0, 8)
+    fvar += struct.pack(">4siiiHH", b"wght", 100 << 16, 100 << 16, 900 << 16, 0, 256)
+    avar = struct.pack(">HHHH", 1, 0, 0, 1) + struct.pack(">H8h", 4, -16384, -16384, 0, 0, 8192, 4096, 16384, 16384)
+    advance = UNITS_PER_EM
+    tables = {
+        b"CFF2": cff2,
+        b"OS/2": _os2(scalar, scalar),
+        b"avar": avar,
+        b"cmap": _cmap({scalar: 1}),
+        b"fvar": fvar,
+        b"head": _head(False),
+        b"hhea": _hhea(advance, 2),
+        b"hmtx": struct.pack(">HhHh", advance, 0, advance, left),
+        b"maxp": struct.pack(">IH", 0x00005000, 2),
+        b"name": _name(family),
+        b"post": _post(),
+    }
+    path.write_bytes(_sfnt(tables, 0x4F54544F))
     return path
 
 
