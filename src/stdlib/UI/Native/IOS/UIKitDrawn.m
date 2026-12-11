@@ -269,13 +269,13 @@ static const char* btrcUIKitDrawnRole(id element) {
 	return "element";
 }
 
-/* A frame VoiceOver sees, back in the content view's points: the inverse of
- * UIAccessibilityConvertFrameToScreenCoordinates, which goes through the
- * view's window and then the window's screen space. */
+/* A frame VoiceOver sees, back in the content view's points. UIKit has no
+ * inverse of UIAccessibilityConvertFrameToScreenCoordinates, and the view
+ * and window conversions disagree with it by the scene's offset, so this
+ * subtracts where that function puts the content view's origin. */
 static CGRect btrcUIKitDrawnLocal(UIView* content, CGRect screen) {
-	UIWindow* host = content.window;
-	if (host == nil) { return screen; }
-	return [content convertRect:[host convertRect:screen fromWindow:nil] fromView:nil];
+	CGPoint origin = UIAccessibilityConvertFrameToScreenCoordinates(CGRectZero, content).origin;
+	return CGRectOffset(screen, -origin.x, -origin.y);
 }
 
 /* Reads the element through the UIAccessibility protocol: traits, label,
