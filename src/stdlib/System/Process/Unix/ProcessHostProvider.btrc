@@ -911,7 +911,7 @@ class ProcessHostProvider {
 		return result;
 	}
 
-	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment, bool killOnDrop = false) {
 		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
 		string resolved = ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment);
 		if (resolved.isEmpty()) {
@@ -954,7 +954,7 @@ class ProcessHostProvider {
 			throw "Cannot allocate child arguments";
 		}
 		bool hasCwd = cwd != null && !cwd.isEmpty();
-		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, outgoing[1], errorDescriptor, incoming[0], 0, 0, 0, errorDescriptor < 0 && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
+		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, outgoing[1], errorDescriptor, incoming[0], killOnDrop ? 2 : 0, 0, 0, errorDescriptor < 0 && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
 		sigset_t previousSignalMask;
 		bool signalGuarded = false;
 		int startupError[2];
@@ -1173,6 +1173,25 @@ class ProcessHostProvider {
 		throw "Child did not exit before deadline";
 	}
 
+	/* Reaps the pipe child if it exits before the deadline; false when it is still running. */
+	class bool reapPipeUntil(NativePipeState state, long long deadline) {
+		bool expired = false;
+		while (state.process > 0 && !expired) {
+			int status = 0;
+			pid_t waited = waitpid((pid_t)state.process, &status, WNOHANG);
+			if (waited == (pid_t)state.process) {
+				state.process = -1;
+			} else if (waited < (pid_t)0 && errno != EINTR) {
+				throw "Cannot wait for child";
+			} else if (MonotonicClock.before(deadline)) {
+				Timer.sleepMillis(5);
+			} else {
+				expired = true;
+			}
+		}
+		return state.process <= 0;
+	}
+
 	class void killPipe(NativePipeState state) {
 		if (state.process > 0) {
 			if (kill((pid_t)(0 - state.process), SIGKILL) != 0) {
@@ -1328,6 +1347,26 @@ class ProcessHostProvider {
 		int sig = kind == 1 ? (int)SIGKILL : (int)SIGTERM;
 		if (kill((pid_t)childPid, sig) != 0 && errno != ESRCH) {
 			throw f"Cannot signal child {childPid}: {Strings.copy(strerror(errno))}";
+		}
+	}
+
+	/* The polite half of a graceful stop: SIGTERM (request 0) or SIGINT
+	 * (request 2) to the child or to its whole process group, then SIGCONT so
+	 * a stopped child wakes up to handle it. False when nothing was there. */
+	class bool requestStop(int childPid, int request, bool wholeGroup) {
+		int sig = request == 2 ? (int)SIGINT : (int)SIGTERM;
+		pid_t target = wholeGroup ? (pid_t)(0 - childPid) : (pid_t)childPid;
+		if (kill(target, sig) != 0) {
+			if (errno == ESRCH) { return false; }
+			throw f"Cannot signal child {childPid}: {Strings.copy(strerror(errno))}";
+		}
+		kill(target, SIGCONT);
+		return true;
+	}
+
+	class void killGroup(int childPid) {
+		if (kill((pid_t)(0 - childPid), SIGKILL) != 0) {
+			kill((pid_t)childPid, SIGKILL);
 		}
 	}
 

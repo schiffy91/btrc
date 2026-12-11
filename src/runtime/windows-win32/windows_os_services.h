@@ -1612,8 +1612,53 @@ int __btrc_win_bg_reap(int child_pid, int blocking, int *raw_status_out) {
     return 1;
 }
 
+/* The polite half of a graceful stop. Windows has no signal to send, so the
+ * child is asked the two ways a Windows program can be asked: WM_CLOSE posted
+ * to each of its top-level windows, and CTRL_BREAK_EVENT to its console
+ * process group (children start with CREATE_NEW_PROCESS_GROUP, which rules
+ * CTRL_C_EVENT out). The result is 1 when either request went out. */
+typedef struct {
+    DWORD pid;
+    int posted;
+    DWORD (WINAPI *thread_process)(HWND, LPDWORD);
+    BOOL (WINAPI *post)(HWND, UINT, WPARAM, LPARAM);
+} btrc_wos_close_request;
+
+static BOOL CALLBACK btrc_wos_close_window(HWND window, LPARAM raw) {
+    btrc_wos_close_request *request = (btrc_wos_close_request *)raw;
+    DWORD owner = 0;
+    (void)request->thread_process(window, &owner);
+    if (owner == request->pid && request->post(window, 0x0010u /* WM_CLOSE */, 0, 0)) request->posted = 1;
+    return TRUE;
+}
+
+static int btrc_wos_request_stop(DWORD pid) {
+    int asked = 0;
+    /* user32 is loaded on demand so a console program does not link it. */
+    HMODULE user = LoadLibraryW(L"user32.dll");
+    if (user != NULL) {
+        typedef BOOL (WINAPI *enum_windows_fn)(WNDENUMPROC, LPARAM);
+        enum_windows_fn enum_windows = (enum_windows_fn)(void (*)(void))GetProcAddress(user, "EnumWindows");
+        btrc_wos_close_request request;
+        memset(&request, 0, sizeof(request));
+        request.pid = pid;
+        request.thread_process = (DWORD (WINAPI *)(HWND, LPDWORD))(void (*)(void))GetProcAddress(user, "GetWindowThreadProcessId");
+        request.post = (BOOL (WINAPI *)(HWND, UINT, WPARAM, LPARAM))(void (*)(void))GetProcAddress(user, "PostMessageW");
+        if (enum_windows != NULL && request.thread_process != NULL && request.post != NULL) {
+            (void)enum_windows(btrc_wos_close_window, (LPARAM)&request);
+            asked = request.posted;
+        }
+        FreeLibrary(user);
+    }
+    if (GetConsoleWindow() != NULL && GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, pid)) asked = 1;
+    return asked;
+}
+
+/* kind 0 ends the child with exit code 143, kind 1 ends its whole job with
+ * 137, and kind 2 asks it to stop (btrc_wos_request_stop). */
 int __btrc_win_bg_signal(int child_pid, int kind) {
     if (child_pid <= 0) return 0;
+    if (kind == 2) return btrc_wos_request_stop((DWORD)child_pid);
     UINT exit_code = kind == 0 ? 143u : 137u;
     HANDLE process = NULL;
     HANDLE job = NULL;

@@ -1,4 +1,4 @@
-btrc-symbols 1 a63336a5-4797108-300
+btrc-symbols 1 14a86162-4803757-300
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -856,6 +856,9 @@ GPU_TOPOLOGY_LINE_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_POINT_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_STRIP	GPU/GPURenderPipeline.btrc
+GRACEFUL_STOP_ALREADY_EXITED	System/Process/ChildProcess.btrc
+GRACEFUL_STOP_EXITED	System/Process/ChildProcess.btrc
+GRACEFUL_STOP_KILLED	System/Process/ChildProcess.btrc
 GUI	UI/Native/Native.btrc
 GUIBackgroundDispatcher	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundSlot	UI/Native/BackgroundDispatch.btrc
@@ -870,6 +873,7 @@ GUIRaster	UI/Fonts/Raster.btrc
 GUIRasterPixels	UI/Fonts/Raster.btrc
 GemmSettings	GPU/Blas.btrc
 Glob	Core/Text/Glob.btrc
+GracefulStop	System/Process/ChildProcess.btrc
 GraphCLI	System/Graph/Graph.btrc
 GraphNode	System/Graph/Graph.btrc
 GraphParser	System/Graph/Graph.btrc
@@ -1691,6 +1695,9 @@ STANDARD_EDIT_COPY	UI/Native/Menu.btrc
 STANDARD_EDIT_CUT	UI/Native/Menu.btrc
 STANDARD_EDIT_PASTE	UI/Native/Menu.btrc
 STANDARD_EDIT_SELECT_ALL	UI/Native/Menu.btrc
+STOP_REQUEST_ALREADY_SENT	System/Process/ChildProcess.btrc
+STOP_REQUEST_INTERRUPT	System/Process/ChildProcess.btrc
+STOP_REQUEST_TERMINATE	System/Process/ChildProcess.btrc
 SWIPE_DOWN	UI/Native/TouchGestures.btrc
 SWIPE_LEFT	UI/Native/TouchGestures.btrc
 SWIPE_RIGHT	UI/Native/TouchGestures.btrc
@@ -1814,6 +1821,7 @@ StaleAttempt	UI/Native/IWindow.btrc
 StaleRevision	UI/Native/IWindow.btrc
 StandardEditAction	UI/Native/Menu.btrc
 StateCell	Core/Reactive/StateCell.btrc
+StopRequest	System/Process/ChildProcess.btrc
 StringBuilder	Core/Text/StringBuilder.btrc
 Strings	Core/Text/Strings.btrc
 Surface	UI/Fonts/Raster.btrc

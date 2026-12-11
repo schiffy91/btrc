@@ -280,7 +280,9 @@ class ProcessHostProvider {
 		return left > 2147483647LL ? 2147483647 : (int)left;
 	}
 
-	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) {
+	class NativePipeState openPipeSession(string executable, Vector<string> arguments, string errorLog, string cwd, Vector<string> environment, Vector<string> unsetEnvironment, bool killOnDrop = false) {
+		/* killOnDrop needs nothing here: every pipe child joins a kill-on-close
+		 * job, so it never outlives this process. */
 		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
 		Vector<string> vector = [executable];
 		for argument in arguments {
@@ -406,6 +408,17 @@ class ProcessHostProvider {
 		return code;
 	}
 
+	/* Reaps the pipe child if it exits before the deadline; false when it is still running. */
+	class bool reapPipeUntil(NativePipeState state, long long deadline) {
+		if (state == null || state.session == null || state.process <= 0) { return true; }
+		int timeoutMs = ProcessHostProvider.remainingTimeoutMs(deadline);
+		int code = __btrc_win_pipe_wait(state.session, timeoutMs > 0 ? timeoutMs : 0);
+		if (code == -2) { return false; }
+		if (code == -1) { throw "Cannot wait for child"; }
+		state.process = -1;
+		return true;
+	}
+
 	class void killPipe(NativePipeState state) {
 		if (state != null && state.session != null) { __btrc_win_pipe_kill(state.session); }
 	}
@@ -455,6 +468,17 @@ class ProcessHostProvider {
 	}
 
 	class void signalBackground(int childPid, int kind) { (void)__btrc_win_bg_signal(childPid, kind); }
+
+	/* The polite half of a graceful stop: WM_CLOSE to the child's windows and
+	 * CTRL_BREAK to its console group. Windows has one request for both
+	 * kinds, and the console group already is the whole group, so `request`
+	 * and `wholeGroup` change nothing. False when the child has neither a
+	 * window nor a shared console. */
+	class bool requestStop(int childPid, int request, bool wholeGroup) {
+		return __btrc_win_bg_signal(childPid, 2) != 0;
+	}
+
+	class void killGroup(int childPid) { (void)__btrc_win_bg_signal(childPid, 1); }
 
 	class void killAndReapBackground(int childPid) { __btrc_win_bg_kill_and_reap(childPid); }
 

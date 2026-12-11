@@ -2663,6 +2663,11 @@ doc = "Asks the child to stop by sending it `SIGTERM`, if it is still running."
 
 [[members]]
 type = "BackgroundProcess"
+name = "terminateGracefully"
+doc = "Asks the child to stop, waits for it up to a grace period, kills it if it is still running, and says which of the two ended it."
+
+[[members]]
+type = "BackgroundProcess"
 name = "tryWait"
 doc = "How the child ended, without blocking."
 
@@ -18685,6 +18690,11 @@ doc = "Reads the next bytes the child wrote to its standard output."
 type = "PipeProcess"
 name = "readLine"
 doc = "Reads the next line the child wrote to its standard output."
+
+[[members]]
+type = "PipeProcess"
+name = "terminateGracefully"
+doc = "Closes the child's input, asks it to stop, waits for it up to a grace period, kills its process group if it is still running, and says which of the two ended it."
 
 [[members]]
 type = "PipeProcess"

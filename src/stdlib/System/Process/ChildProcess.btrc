@@ -523,6 +523,30 @@ class UnixShell {
 	}
 }
 
+/// The request `terminateGracefully` makes before it waits.
+enum StopRequest {
+	/// `SIGTERM`, the usual request to shut down.
+	STOP_REQUEST_TERMINATE,
+	/// `SIGINT`, what Ctrl-C sends. Some programs save their state only on
+	/// this one.
+	STOP_REQUEST_INTERRUPT,
+	/// Nothing is sent: the caller already asked the child through its own
+	/// channel, such as a quit command, and only the wait and the kill are
+	/// wanted.
+	STOP_REQUEST_ALREADY_SENT
+};
+
+/// How a child ended under `terminateGracefully`.
+enum GracefulStop {
+	/// The child had exited before anything was asked of it.
+	GRACEFUL_STOP_ALREADY_EXITED,
+	/// The child exited on its own within the grace period.
+	GRACEFUL_STOP_EXITED,
+	/// The grace period ran out, or the request could not be delivered, and
+	/// the child was killed.
+	GRACEFUL_STOP_KILLED
+};
+
 /// A handle to a child that runs alongside the caller.
 ///
 /// The child starts in its own process group. `terminate`, `kill` and `stop`
@@ -702,6 +726,51 @@ class BackgroundProcess {
 		if (self.waitUntil(MonotonicClock.deadlineAfter((long long)graceMilliseconds))) { return; }
 		ProcessHostProvider.signalBackground(self.childPid, 1);
 		self.reap(true);
+	}
+
+	/// Asks the child to stop, waits for it up to a grace period, kills it
+	/// if it is still running, and says which of the two ended it.
+	///
+	/// The child is reaped in every case, so `code` is its exit code
+	/// afterwards. On macOS, Linux and Android the request is a signal,
+	/// followed by `SIGCONT` so a stopped child wakes up to handle it, and
+	/// the kill is `SIGKILL`.
+	///
+	/// @param graceMilliseconds how long the child gets to exit by itself
+	/// @param request what to send first; `STOP_REQUEST_ALREADY_SENT` sends
+	/// nothing and only waits
+	/// @param wholeGroup whether the request and the kill go to the child's
+	/// whole process group, which reaches the processes it started, instead
+	/// of the child alone
+	/// @returns `GRACEFUL_STOP_ALREADY_EXITED`, `GRACEFUL_STOP_EXITED` or
+	/// `GRACEFUL_STOP_KILLED`
+	/// @throws what `running` and `terminate` throw
+	/// @platform windows partial There are no signals. Both requests post
+	/// `WM_CLOSE` to the child's top-level windows and send `CTRL_BREAK_EVENT`
+	/// to its console group; a child with neither a window nor the caller's
+	/// console cannot be asked, so it is killed without the wait. The kill
+	/// ends the child's whole job whatever `wholeGroup` says.
+	/// @example
+	///     import Library.System.Process.ChildProcess;
+	///     import Library.System.Process.Command;
+	///
+	///     BackgroundProcess polite = BackgroundProcess.start("/bin/sh", ["-c", "exec sleep 30"], stdinMode=CHILD_STDIN_NULL);
+	///     if (polite.terminateGracefully(2000) != GRACEFUL_STOP_EXITED || polite.code() != 143) { return 1; }
+	///     BackgroundProcess deaf = BackgroundProcess.start("/bin/sh", ["-c", "trap '' TERM; while :; do sleep 1; done"], stdinMode=CHILD_STDIN_NULL);
+	///     Timer.sleepMillis(200);
+	///     if (deaf.terminateGracefully(200) != GRACEFUL_STOP_KILLED || deaf.code() != 137) { return 1; }
+	public GracefulStop terminateGracefully(int graceMilliseconds = 2000, StopRequest request = STOP_REQUEST_TERMINATE, bool wholeGroup = false) {
+		if (!self.running()) { return GRACEFUL_STOP_ALREADY_EXITED; }
+		bool asked = request == STOP_REQUEST_ALREADY_SENT || ProcessHostProvider.requestStop(self.childPid, request == STOP_REQUEST_INTERRUPT ? 2 : 0, wholeGroup);
+		if (asked && self.waitUntil(MonotonicClock.deadlineAfter((long long)graceMilliseconds))) { return GRACEFUL_STOP_EXITED; }
+		if (!asked && !self.running()) { return GRACEFUL_STOP_EXITED; }
+		if (wholeGroup) {
+			ProcessHostProvider.killGroup(self.childPid);
+		} else {
+			ProcessHostProvider.signalBackground(self.childPid, 1);
+		}
+		self.reap(true);
+		return GRACEFUL_STOP_KILLED;
 	}
 
 	public void __del__() {
