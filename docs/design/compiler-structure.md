@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 121 production Python compiler files and 125
+normative inventory is exactly 122 production Python compiler files and 125
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 121 production `.py` files:
+The Python compiler contains exactly 122 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -168,6 +168,7 @@ src/compiler/python/
     analyzer.py                   # SemanticAnalyzer composition root
     program.py                    # AnalyzedProgram/scopes/indexes
     declarations.py              # DeclarationRegistry
+    dsp.py                       # DspLowerer/DspAnalyzer: @dsp dual lowering and drift checks
     types.py                     # TypeSystem
     aggregates.py                # AggregateAnalyzer
     expressions.py               # ExpressionAnalyzer

@@ -19,6 +19,7 @@ OWNER_MODULES = {
     "analyzer.py": "SemanticAnalyzer",
     "calls.py": "CallAnalyzer",
     "declarations.py": "DeclarationRegistry",
+    "dsp.py": "DspAnalyzer",
     "expressions.py": "ExpressionAnalyzer",
     "flow.py": "ControlFlowAnalyzer",
     "generated_symbols.py": "GeneratedSymbolRegistry",
