@@ -39,7 +39,6 @@ from src.compiler.python.frontend.sources import (
     SourceDependencyGraph,
 )
 from src.compiler.python.ir.lowering.session import ModuleLoweringFacts
-from src.compiler.python.ir.lowering.types import CodegenError
 from src.compiler.python.ir.nodes import (
     CType,
     IRBlock,
@@ -2296,21 +2295,81 @@ def test_suggested_worker_count_matches_the_self_hosted_pools():
     )
 
 
+# The forked function map runs in a fresh interpreter: a pool never forks
+# beside another thread, and a pytest-xdist worker runs one.
+_FUNCTION_MAP_PROBE = """
+import json, os, sys
+from src.compiler.python.application.modules import ForkedModuleUnitWorkers
+from src.compiler.python.application.pipeline import ForkedFunctionMap
+from src.compiler.python.ir.lowering.types import CodegenError
+
+mode, jobs = sys.argv[1], int(sys.argv[2])
+started = []
+start = ForkedModuleUnitWorkers.start.__func__
+
+def recorded(cls, count, handler):
+    workers = start(cls, count, handler)
+    started.append(count if workers is not None else 0)
+    return workers
+
+ForkedModuleUnitWorkers.start = classmethod(recorded)
+minimum = ForkedFunctionMap.MINIMUM_FUNCTIONS_PER_WORKER
+if mode == "order":
+    functions = list(range(5 * minimum + 7))
+    answers = ForkedFunctionMap(jobs)(functions, lambda function: (function * function, os.getpid()))
+    report = {
+        "squares": [square for square, _pid in answers] == [function * function for function in functions],
+        "owner_answered": os.getpid() in {pid for _square, pid in answers},
+        "processes": len({pid for _square, pid in answers}),
+    }
+elif mode == "raise":
+    def analyze(function):
+        if function in (3, 4, 200):
+            raise CodegenError(f"function {function} failed")
+        return function
+    try:
+        ForkedFunctionMap(jobs)(list(range(4 * minimum)), analyze)
+        report = {"raised": None}
+    except CodegenError as error:
+        report = {"raised": str(error)}
+else:
+    from pathlib import Path
+    from src.compiler.python.application.compiler import Compiler
+    from src.compiler.python.application.results import CompilerOptions
+    from src.compiler.python.artifacts.cache import CompilerCache
+    path = Path(sys.argv[3])
+    result = Compiler(cache=CompilerCache()).compile(
+        path.read_text(), str(path), CompilerOptions(module_jobs=jobs, use_cache=False)
+    )
+    assert result.failure is None, result.failure
+    report = {"c": result.c_source}
+report["started"] = started
+print(json.dumps(report))
+"""
+
+
+def _function_map_probe(mode: str, jobs: int, *arguments: str) -> dict:
+    completed = subprocess.run(
+        [sys.executable, "-c", _FUNCTION_MAP_PROBE, mode, str(jobs), *arguments],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout.splitlines()[-1])
+
+
 @pytest.mark.parametrize("jobs", [1, 2, 3, 5])
 def test_function_map_answers_in_function_order_for_any_worker_count(jobs):
     """Forked workers answer every n-th function; the owner puts each answer
     back at its function's place, so the list never depends on the count."""
-    functions = list(range(5 * ForkedFunctionMap.MINIMUM_FUNCTIONS_PER_WORKER + 7))
-    owner = os.getpid()
-    answers = ForkedFunctionMap(jobs)(
-        functions, lambda function: (function * function, os.getpid())
-    )
-    assert [square for square, _pid in answers] == [
-        function * function for function in functions
-    ]
-    pids = {pid for _square, pid in answers}
-    assert (owner in pids) == (jobs == 1)
-    assert len(pids) == jobs
+    report = _function_map_probe("order", jobs)
+    assert report["squares"]
+    assert report["owner_answered"] == (jobs == 1)
+    assert report["processes"] == jobs
+    assert report["started"] == ([] if jobs == 1 else [jobs])
 
 
 def test_function_map_stays_in_the_owner_for_few_functions():
@@ -2324,42 +2383,22 @@ def test_function_map_stays_in_the_owner_for_few_functions():
 def test_function_map_raises_the_first_failure_in_function_order(jobs):
     """Function 3 goes to the second worker and 4 to the first; whichever
     reports first, the owner raises function 3's error, as one process does."""
-
-    def analyze(function: int) -> int:
-        if function in (3, 4, 200):
-            raise CodegenError(f"function {function} failed")
-        return function
-
-    functions = list(range(4 * ForkedFunctionMap.MINIMUM_FUNCTIONS_PER_WORKER))
-    with pytest.raises(CodegenError, match="^function 3 failed$"):
-        ForkedFunctionMap(jobs)(functions, analyze)
+    report = _function_map_probe("raise", jobs)
+    assert report["raised"] == "function 3 failed"
+    assert report["started"] == ([] if jobs == 1 else [jobs])
 
 
-def test_one_unit_compile_emits_the_same_c_for_any_worker_count(monkeypatch):
+def test_one_unit_compile_emits_the_same_c_for_any_worker_count():
     """--jobs without --module-units runs ARC elision's per-function analysis
-    on forked workers; the C is the same as with one worker."""
-    path = ROOT / "tests/corpus/stdlib/ChildProcess.btrc"
-    started: list[int] = []
-    start = ForkedModuleUnitWorkers.start.__func__
-
-    def recorded(cls, count, handler):
-        workers = start(cls, count, handler)
-        started.append(count if workers is not None else 0)
-        return workers
-
-    monkeypatch.setattr(ForkedModuleUnitWorkers, "start", classmethod(recorded))
-    outputs = {}
-    for jobs in (1, 3):
-        result = Compiler(cache=CompilerCache()).compile(
-            path.read_text(),
-            str(path),
-            CompilerOptions(module_jobs=jobs, use_cache=False),
-        )
-        assert result.failure is None, result.failure
-        outputs[jobs] = result.c_source
+    and the error-return protocol check on forked workers; the C is the same
+    as with one worker."""
+    program = str(ROOT / "tests/corpus/stdlib/ChildProcess.btrc")
+    single = _function_map_probe("compile", 1, program)
+    forked = _function_map_probe("compile", 3, program)
+    assert single["started"] == []
     # ARC elision and error-guard verification each fork one pool.
-    assert started and set(started) == {3}
-    assert outputs[3] == outputs[1]
+    assert forked["started"] and set(forked["started"]) == {3}
+    assert forked["c"] == single["c"]
 
 
 _EFFECTS_PROGRAM = {
