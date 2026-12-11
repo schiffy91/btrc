@@ -1842,6 +1842,171 @@ name = "set"
 doc = "Writes `value` at `index`, throwing if the slice is stale or out of bounds."
 
 [[members]]
+type = "ArgumentSpec"
+name = "atLeast"
+doc = "Bounds a number or integer from below."
+
+[[members]]
+type = "ArgumentSpec"
+name = "atMost"
+doc = "Bounds a number or integer from above."
+
+[[members]]
+type = "ArgumentSpec"
+name = "check"
+doc = "Checks a value against this argument."
+
+[[members]]
+type = "ArgumentSpec"
+name = "choice"
+doc = "An argument that is one of `values`."
+
+[[members]]
+type = "ArgumentSpec"
+name = "choices"
+doc = "The allowed strings of a choice."
+
+[[members]]
+type = "ArgumentSpec"
+name = "defaultValue"
+doc = "The value an omitted optional argument takes, or null for none."
+
+[[members]]
+type = "ArgumentSpec"
+name = "describe"
+doc = "Sets the one-sentence summary."
+
+[[members]]
+type = "ArgumentSpec"
+name = "domain"
+doc = "The domain of an identifier, such as \"clip\"."
+
+[[members]]
+type = "ArgumentSpec"
+name = "flag"
+doc = "A true-or-false argument."
+
+[[members]]
+type = "ArgumentSpec"
+name = "hasMaximum"
+doc = "Whether `maximum` bounds a number or an integer."
+
+[[members]]
+type = "ArgumentSpec"
+name = "hasMinimum"
+doc = "Whether `minimum` bounds a number or an integer."
+
+[[members]]
+type = "ArgumentSpec"
+name = "identifier"
+doc = "The identifier of a live object in `domain`."
+
+[[members]]
+type = "ArgumentSpec"
+name = "integer"
+doc = "A whole-number argument."
+
+[[members]]
+type = "ArgumentSpec"
+name = "item"
+doc = "The type of a list's items."
+
+[[members]]
+type = "ArgumentSpec"
+name = "list"
+doc = "A list of `item` values."
+
+[[members]]
+type = "ArgumentSpec"
+name = "longest"
+doc = "Limits text to `count` characters."
+
+[[members]]
+type = "ArgumentSpec"
+name = "maximum"
+doc = "The largest allowed number, when `hasMaximum`."
+
+[[members]]
+type = "ArgumentSpec"
+name = "maximumItems"
+doc = "The most items of a list, or -1 for no limit."
+
+[[members]]
+type = "ArgumentSpec"
+name = "maximumLength"
+doc = "The most characters of text, or -1 for no limit."
+
+[[members]]
+type = "ArgumentSpec"
+name = "minimum"
+doc = "The smallest allowed number, when `hasMinimum`."
+
+[[members]]
+type = "ArgumentSpec"
+name = "name"
+doc = "The argument's name, as the JSON key."
+
+[[members]]
+type = "ArgumentSpec"
+name = "number"
+doc = "A number argument."
+
+[[members]]
+type = "ArgumentSpec"
+name = "optional"
+doc = "Makes the argument optional, taking `value` when omitted."
+
+[[members]]
+type = "ArgumentSpec"
+name = "path"
+doc = "A path to a file or a directory."
+
+[[members]]
+type = "ArgumentSpec"
+name = "pathKind"
+doc = "For a path, \"file\" or \"directory\"."
+
+[[members]]
+type = "ArgumentSpec"
+name = "required"
+doc = "Whether a call must supply it; optional arguments take `defaultValue` when it is set."
+
+[[members]]
+type = "ArgumentSpec"
+name = "schema"
+doc = "The argument's JSON Schema, as tool schemas embed it."
+
+[[members]]
+type = "ArgumentSpec"
+name = "summary"
+doc = "One sentence for tool schemas, help text and the palette."
+
+[[members]]
+type = "ArgumentSpec"
+name = "text"
+doc = "A text argument."
+
+[[members]]
+type = "ArgumentSpec"
+name = "type"
+doc = "What it holds."
+
+[[members]]
+type = "ArgumentSpec"
+name = "unit"
+doc = "Names a number's unit."
+
+[[members]]
+type = "ArgumentSpec"
+name = "unitName"
+doc = "The unit of a number, such as \"beats\" or \"dB\", or \"\"."
+
+[[members]]
+type = "ArgumentSpec"
+name = "upTo"
+doc = "Limits a list to `count` items."
+
+[[members]]
 type = "Array"
 name = "capacity"
 doc = "Allocated slot capacity of this array's backing storage."
@@ -5872,6 +6037,926 @@ name = "toString"
 doc = "The command as one POSIX shell line; the same as `render`."
 
 [[members]]
+type = "CommandAction"
+name = "invoke"
+doc = "Invokes the command with no arguments, from a button."
+
+[[members]]
+type = "CommandArguments"
+name = "encoded"
+doc = "The arguments as compact JSON, with keys in the order the call gave them."
+
+[[members]]
+type = "CommandArguments"
+name = "flag"
+doc = "A flag argument."
+
+[[members]]
+type = "CommandArguments"
+name = "has"
+doc = "Whether the call has `name`, given or defaulted."
+
+[[members]]
+type = "CommandArguments"
+name = "integer"
+doc = "An integer argument."
+
+[[members]]
+type = "CommandArguments"
+name = "json"
+doc = "The arguments as JSON."
+
+[[members]]
+type = "CommandArguments"
+name = "list"
+doc = "A list argument."
+
+[[members]]
+type = "CommandArguments"
+name = "none"
+doc = "No arguments."
+
+[[members]]
+type = "CommandArguments"
+name = "number"
+doc = "A number argument."
+
+[[members]]
+type = "CommandArguments"
+name = "text"
+doc = "A text, choice, identifier or path argument."
+
+[[members]]
+type = "CommandArguments"
+name = "texts"
+doc = "A list of strings."
+
+[[members]]
+type = "CommandAvailability"
+name = "disabled"
+doc = "The command cannot run now."
+
+[[members]]
+type = "CommandAvailability"
+name = "enabled"
+doc = "The command can run."
+
+[[members]]
+type = "CommandAvailability"
+name = "hidden"
+doc = "The command is not offered here."
+
+[[members]]
+type = "CommandAvailability"
+name = "isEnabled"
+doc = "Whether the command can run."
+
+[[members]]
+type = "CommandAvailability"
+name = "kind"
+doc = "Enabled, disabled or hidden."
+
+[[members]]
+type = "CommandAvailability"
+name = "reason"
+doc = "Why it is disabled, or \"\"."
+
+[[members]]
+type = "CommandBinding"
+name = "args"
+doc = "Its arguments, or null for none."
+
+[[members]]
+type = "CommandBinding"
+name = "name"
+doc = "The command."
+
+[[members]]
+type = "CommandBindingSource"
+name = "action"
+doc = "The action or command a template names; the application's own actions come first."
+
+[[members]]
+type = "CommandBindingSource"
+name = "boolCell"
+doc = "A bool cell; `enabled:<command>` and `checked:<command>` follow the command's state."
+
+[[members]]
+type = "CommandBindingSource"
+name = "commandEvent"
+doc = "Refreshes the flags after a command."
+
+[[members]]
+type = "CommandBindingSource"
+name = "commands"
+doc = "The dispatcher actions invoke."
+
+[[members]]
+type = "CommandBindingSource"
+name = "contextActionHandler"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "doubleCell"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "evaluateTextOnce"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "intCell"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "makeTextProvider"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "refresh"
+doc = "Rereads every command flag a template asked for. The source does it after each command; call it after the document changes another way."
+
+[[members]]
+type = "CommandBindingSource"
+name = "stringCell"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "stringListCell"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "transformHandler"
+doc = "Passed to the wrapped source."
+
+[[members]]
+type = "CommandBindingSource"
+name = "unresolved"
+doc = "The action names a template asked for that neither the application nor the registry knows, for an audit that every control does something."
+
+[[members]]
+type = "CommandChannel"
+name = "answer"
+doc = "The reply fields for one request, to set beside `ok`. A JSON object with an `error` string means the request itself was wrong, and the driver answers `ok: false` with it."
+
+[[members]]
+type = "CommandChannel"
+name = "commands"
+doc = "The dispatcher."
+
+[[members]]
+type = "CommandChannel"
+name = "handles"
+doc = "Whether `method` is one of the channel's."
+
+[[members]]
+type = "CommandChannel"
+name = "journal"
+doc = "The journal `journal` reads; it records from the channel's creation."
+
+[[members]]
+type = "CommandChannel"
+name = "kindName"
+doc = "The kind as the channel spells it."
+
+[[members]]
+type = "CommandChannel"
+name = "outcome"
+doc = "An outcome as the channel's reply fields: `outcome` and the case's own."
+
+[[members]]
+type = "CommandConfirmation"
+name = "args"
+doc = "The arguments, as compact JSON."
+
+[[members]]
+type = "CommandConfirmation"
+name = "name"
+doc = "The command."
+
+[[members]]
+type = "CommandConfirmation"
+name = "revision"
+doc = "The revision the confirmation is for."
+
+[[members]]
+type = "CommandContext"
+name = "grouped"
+doc = "Whether the call is part of a transaction or a session."
+
+[[members]]
+type = "CommandContext"
+name = "source"
+doc = "Where the invocation came from."
+
+[[members]]
+type = "CommandDriverMethods"
+name = "call"
+doc = "Answers an MCP method; declines the rest. The driver's own `ping` answers before this is asked. A notification is acknowledged with `{\"ok\": true}`, since the driver socket replies to every request."
+
+[[members]]
+type = "CommandDriverMethods"
+name = "server"
+doc = "The MCP server the methods go to."
+
+[[members]]
+type = "CommandEntry"
+name = "availability"
+doc = "Whether the command can run, with or without arguments."
+
+[[members]]
+type = "CommandEntry"
+name = "checker"
+doc = "The checked state of a toggle, or null."
+
+[[members]]
+type = "CommandEntry"
+name = "command"
+doc = "The handler of a non-query command, or null."
+
+[[members]]
+type = "CommandEntry"
+name = "preview"
+doc = "The handler's preview side, when it previews."
+
+[[members]]
+type = "CommandEntry"
+name = "query"
+doc = "The reader of a query, or null."
+
+[[members]]
+type = "CommandEntry"
+name = "spec"
+doc = "The declaration."
+
+[[members]]
+type = "CommandEvent"
+name = "args"
+doc = "The call's arguments, or JSON null for undo and redo."
+
+[[members]]
+type = "CommandEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "CommandEvent"
+name = "name"
+doc = "The command, or the undone or redone step's command."
+
+[[members]]
+type = "CommandEvent"
+name = "outcome"
+doc = "The outcome."
+
+[[members]]
+type = "CommandEvent"
+name = "source"
+doc = "Where the call came from."
+
+[[members]]
+type = "CommandJournal"
+name = "commandEvent"
+doc = "Records one event. Commands inside a transaction are held until it ends and dropped when it rolls back."
+
+[[members]]
+type = "CommandJournal"
+name = "includeQueries"
+doc = "Whether queries are recorded too; off by default because they change nothing."
+
+[[members]]
+type = "CommandJournal"
+name = "lines"
+doc = "The entries so far as compact JSON, one per line."
+
+[[members]]
+type = "CommandJournal"
+name = "next"
+doc = "The sequence number the next entry gets; entries count from 0."
+
+[[members]]
+type = "CommandJournal"
+name = "replay"
+doc = "Replays journal lines into `commands`, as a script. Entries that did not run the first time are skipped; a transaction replays as one."
+
+[[members]]
+type = "CommandJournal"
+name = "run"
+doc = "Runs one journaled command, confirming it when it is destructive."
+
+[[members]]
+type = "CommandJournal"
+name = "since"
+doc = "The entries from sequence number `since` on."
+
+[[members]]
+type = "CommandJournal"
+name = "sink"
+doc = "Where lines also go as they are written, or null."
+
+[[members]]
+type = "CommandKeymap"
+name = "bind"
+doc = "Binds a chord to a command, replacing what the chord did before."
+
+[[members]]
+type = "CommandKeymap"
+name = "chord"
+doc = "Invokes a matched chord's command; `KeyChordMap` calls it."
+
+[[members]]
+type = "CommandKeymap"
+name = "chords"
+doc = "The chords; add other bindings through `bind`."
+
+[[members]]
+type = "CommandKeymap"
+name = "commands"
+doc = "The dispatcher shortcuts invoke."
+
+[[members]]
+type = "CommandKeymap"
+name = "key"
+doc = "Handles a key event: invokes the command its chord is bound to."
+
+[[members]]
+type = "CommandKeymap"
+name = "last"
+doc = "The outcome of the last shortcut, or null before one."
+
+[[members]]
+type = "CommandKeymap"
+name = "load"
+doc = "Binds each `\"chord\" = \"command\"` entry of a TOML table, such as an app's `[keys]` table."
+
+[[members]]
+type = "CommandKeymap"
+name = "redoShortcut"
+doc = "The redo shortcut of the platform the program runs on."
+
+[[members]]
+type = "CommandKeymap"
+name = "shortcut"
+doc = "The chord bound to a command, as it was bound, for a menu item or tooltip to show. A chord rebound to another command no longer counts."
+
+[[members]]
+type = "CommandMenus"
+name = "addUndoRedo"
+doc = "Appends Undo and Redo, named after the steps they would undo and redo, with the platform's shortcuts."
+
+[[members]]
+type = "CommandMenus"
+name = "choose"
+doc = "Invokes the command behind a chosen menu item."
+
+[[members]]
+type = "CommandMenus"
+name = "commands"
+doc = "The dispatcher items invoke."
+
+[[members]]
+type = "CommandMenus"
+name = "id"
+doc = "The menu action id of a command with its arguments, the same id each time it is asked for."
+
+[[members]]
+type = "CommandMenus"
+name = "item"
+doc = "Appends an item for a command, titled after it and enabled and checked from its current state. A hidden command adds nothing."
+
+[[members]]
+type = "CommandOutcome"
+name = "failed"
+doc = "A failure."
+
+[[members]]
+type = "CommandOutcome"
+name = "job"
+doc = "The job, when pending."
+
+[[members]]
+type = "CommandOutcome"
+name = "kind"
+doc = "How it ended."
+
+[[members]]
+type = "CommandOutcome"
+name = "ok"
+doc = "Whether the command ran (or, for a job, started)."
+
+[[members]]
+type = "CommandOutcome"
+name = "position"
+doc = "The history position after the call."
+
+[[members]]
+type = "CommandOutcome"
+name = "reason"
+doc = "Why it was rejected or failed, or the confirmation's summary."
+
+[[members]]
+type = "CommandOutcome"
+name = "rejected"
+doc = "A rejection."
+
+[[members]]
+type = "CommandOutcome"
+name = "result"
+doc = "The handler's result or the query's answer, or JSON null."
+
+[[members]]
+type = "CommandOutcome"
+name = "revision"
+doc = "The document revision after the call."
+
+[[members]]
+type = "CommandOutcome"
+name = "selection"
+doc = "The selection to show, or null."
+
+[[members]]
+type = "CommandOutcome"
+name = "status"
+doc = "The outcome's name."
+
+[[members]]
+type = "CommandOutcome"
+name = "toJSON"
+doc = "The outcome as JSON, as tool results carry it."
+
+[[members]]
+type = "CommandOutcome"
+name = "token"
+doc = "The confirmation token, when confirmation is needed."
+
+[[members]]
+type = "CommandRegistry"
+name = "add"
+doc = "Adds a command."
+
+[[members]]
+type = "CommandRegistry"
+name = "addDomain"
+doc = "Adds the live identifiers of a domain."
+
+[[members]]
+type = "CommandRegistry"
+name = "addPreview"
+doc = "Adds a command that previews during sessions."
+
+[[members]]
+type = "CommandRegistry"
+name = "addQuery"
+doc = "Adds a query."
+
+[[members]]
+type = "CommandRegistry"
+name = "all"
+doc = "Every spec, in registration order."
+
+[[members]]
+type = "CommandRegistry"
+name = "entry"
+doc = "The entry named `name`, or null."
+
+[[members]]
+type = "CommandRegistry"
+name = "identifiers"
+doc = "The live identifiers of a domain."
+
+[[members]]
+type = "CommandRegistry"
+name = "spec"
+doc = "The spec named `name`, or null."
+
+[[members]]
+type = "CommandRegistry"
+name = "state"
+doc = "One command's state, in general or for one call."
+
+[[members]]
+type = "CommandRegistry"
+name = "stateOfAll"
+doc = "Every command's state, in registration order, for one menu refresh."
+
+[[members]]
+type = "CommandRegistry"
+name = "validName"
+doc = "Whether `name` is a well-formed command name: lowercase segments of letters, digits and `-`, joined by dots, starting with a letter."
+
+[[members]]
+type = "CommandResult"
+name = "done"
+doc = "The command ran."
+
+[[members]]
+type = "CommandResult"
+name = "edit"
+doc = "The undo record of an edit, or null."
+
+[[members]]
+type = "CommandResult"
+name = "job"
+doc = "The job that finishes the work later, or \"\"."
+
+[[members]]
+type = "CommandResult"
+name = "pending"
+doc = "The work continues as a job, which dispatches an edit command with its result when it finishes."
+
+[[members]]
+type = "CommandResult"
+name = "reason"
+doc = "Why it refused, or \"\"."
+
+[[members]]
+type = "CommandResult"
+name = "refuse"
+doc = "The handler refused the call, changing nothing."
+
+[[members]]
+type = "CommandResult"
+name = "rejected"
+doc = "Whether the handler refused the call."
+
+[[members]]
+type = "CommandResult"
+name = "selecting"
+doc = "Sets the selection to show."
+
+[[members]]
+type = "CommandResult"
+name = "selection"
+doc = "The selection to show after the command, and again when its step is undone or redone, or null."
+
+[[members]]
+type = "CommandResult"
+name = "value"
+doc = "A result for the caller, such as the id of a created object, or null."
+
+[[members]]
+type = "CommandSession"
+name = "cancel"
+doc = "Abandons the interaction: removes the preview, or undoes the updates, newest first."
+
+[[members]]
+type = "CommandSession"
+name = "commit"
+doc = "Ends the interaction at `args` as one history step."
+
+[[members]]
+type = "CommandSession"
+name = "name"
+doc = "The command's name."
+
+[[members]]
+type = "CommandSession"
+name = "open"
+doc = "Whether the session is still open."
+
+[[members]]
+type = "CommandSession"
+name = "update"
+doc = "Shows the interaction at `args`."
+
+[[members]]
+type = "CommandSlider"
+name = "argument"
+doc = "The argument the slider's value goes in."
+
+[[members]]
+type = "CommandSlider"
+name = "attach"
+doc = "Subscribes to a slider's preview, commit and cancel events."
+
+[[members]]
+type = "CommandSlider"
+name = "commands"
+doc = "The dispatcher."
+
+[[members]]
+type = "CommandSlider"
+name = "fixed"
+doc = "The command's other arguments."
+
+[[members]]
+type = "CommandSlider"
+name = "last"
+doc = "The outcome of the last commit, or null before one."
+
+[[members]]
+type = "CommandSlider"
+name = "name"
+doc = "The command."
+
+[[members]]
+type = "CommandSlider"
+name = "sliderEvent"
+doc = "Routes one slider event."
+
+[[members]]
+type = "CommandSources"
+name = "name"
+doc = "The source's name, as the design and `btrc-drive` spell it."
+
+[[members]]
+type = "CommandSources"
+name = "parse"
+doc = "The source a name spells."
+
+[[members]]
+type = "CommandSpec"
+name = "action"
+doc = "A command with effects outside the document."
+
+[[members]]
+type = "CommandSpec"
+name = "argument"
+doc = "Adds an argument."
+
+[[members]]
+type = "CommandSpec"
+name = "argumentNamed"
+doc = "The argument named `name`, or null."
+
+[[members]]
+type = "CommandSpec"
+name = "arguments"
+doc = "The arguments, in declaration order."
+
+[[members]]
+type = "CommandSpec"
+name = "caption"
+doc = "A language-independent key for the history title; defaults to the name."
+
+[[members]]
+type = "CommandSpec"
+name = "captioned"
+doc = "Sets the history title's key."
+
+[[members]]
+type = "CommandSpec"
+name = "coalesce"
+doc = "Coalesces repeats whose `names` arguments are equal into one step, within the history's window, as typing into one field does."
+
+[[members]]
+type = "CommandSpec"
+name = "coalesces"
+doc = "Whether repeats coalesce at all."
+
+[[members]]
+type = "CommandSpec"
+name = "coalescingArguments"
+doc = "The arguments whose values form the coalescing key; empty for none."
+
+[[members]]
+type = "CommandSpec"
+name = "coalescingKey"
+doc = "The coalescing key of a call, or \"\" when the command does not coalesce."
+
+[[members]]
+type = "CommandSpec"
+name = "complete"
+doc = "A call's arguments with the defaults of omitted optional arguments filled in."
+
+[[members]]
+type = "CommandSpec"
+name = "describe"
+doc = "Sets the one-sentence summary."
+
+[[members]]
+type = "CommandSpec"
+name = "destructive"
+doc = "A command that loses data and needs confirmation."
+
+[[members]]
+type = "CommandSpec"
+name = "edit"
+doc = "A command that changes the document."
+
+[[members]]
+type = "CommandSpec"
+name = "idempotent"
+doc = "Whether running it twice with the same arguments has the effect of once."
+
+[[members]]
+type = "CommandSpec"
+name = "inputSchema"
+doc = "The JSON Schema of the arguments, with no other properties allowed."
+
+[[members]]
+type = "CommandSpec"
+name = "kind"
+doc = "What the command does to the document."
+
+[[members]]
+type = "CommandSpec"
+name = "name"
+doc = "The unique name, such as \"clip.split\"."
+
+[[members]]
+type = "CommandSpec"
+name = "query"
+doc = "A command that only reads."
+
+[[members]]
+type = "CommandSpec"
+name = "repeatable"
+doc = "Marks the command idempotent."
+
+[[members]]
+type = "CommandSpec"
+name = "resultSchema"
+doc = "The JSON Schema of the result, or null."
+
+[[members]]
+type = "CommandSpec"
+name = "returns"
+doc = "Declares the result's JSON Schema."
+
+[[members]]
+type = "CommandSpec"
+name = "snapshotSource"
+doc = "The document to capture before and after, for snapshot undo, or null."
+
+[[members]]
+type = "CommandSpec"
+name = "snapshots"
+doc = "Uses snapshot undo: the dispatcher captures `source` before and after the command when the handler returns no edit of its own."
+
+[[members]]
+type = "CommandSpec"
+name = "summary"
+doc = "One sentence for tool descriptions, help and the palette."
+
+[[members]]
+type = "CommandSpec"
+name = "title"
+doc = "The title for menus and history, such as \"Split Clip\"."
+
+[[members]]
+type = "CommandSpec"
+name = "validate"
+doc = "Checks a call's arguments."
+
+[[members]]
+type = "CommandSpec"
+name = "view"
+doc = "A command that changes only what the user sees."
+
+[[members]]
+type = "CommandState"
+name = "checked"
+doc = "Whether its toggle is on."
+
+[[members]]
+type = "CommandState"
+name = "enabled"
+doc = "Whether it can run."
+
+[[members]]
+type = "CommandState"
+name = "name"
+doc = "The command's name."
+
+[[members]]
+type = "CommandState"
+name = "reason"
+doc = "Why it is disabled, or \"\"."
+
+[[members]]
+type = "CommandState"
+name = "title"
+doc = "Its title."
+
+[[members]]
+type = "CommandState"
+name = "toJSON"
+doc = "The state as JSON for `commands.state`."
+
+[[members]]
+type = "CommandState"
+name = "visible"
+doc = "Whether it is offered at all."
+
+[[members]]
+type = "Commands"
+name = "begin"
+doc = "Starts a continuous interaction with `name`. Only one session is open at a time; starting another cancels the first."
+
+[[members]]
+type = "Commands"
+name = "changed"
+doc = "Records that the document changed through this dispatcher. Handlers never call this."
+
+[[members]]
+type = "Commands"
+name = "digest"
+doc = "The document's current digest, or \"\" without a document."
+
+[[members]]
+type = "Commands"
+name = "document"
+doc = "The document, when it can give a digest; null skips the outside-change check."
+
+[[members]]
+type = "Commands"
+name = "history"
+doc = "The document's undo history."
+
+[[members]]
+type = "Commands"
+name = "inTransaction"
+doc = "Whether a transaction is running."
+
+[[members]]
+type = "Commands"
+name = "invoke"
+doc = "Runs a command."
+
+[[members]]
+type = "Commands"
+name = "isDirty"
+doc = "Whether the document differs from its last save."
+
+[[members]]
+type = "Commands"
+name = "markSaved"
+doc = "Records that the document was saved: it is clean until the history moves off this position."
+
+[[members]]
+type = "Commands"
+name = "observe"
+doc = "Adds an observer."
+
+[[members]]
+type = "Commands"
+name = "recordStep"
+doc = "Records a finished step: the step joins the open transaction, or the history."
+
+[[members]]
+type = "Commands"
+name = "redo"
+doc = "Redoes the last undone step."
+
+[[members]]
+type = "Commands"
+name = "registry"
+doc = "The commands offered."
+
+[[members]]
+type = "Commands"
+name = "report"
+doc = "Tells observers about a call and returns its outcome."
+
+[[members]]
+type = "Commands"
+name = "reset"
+doc = "Forgets the history, as when the document closes or another one loads, and rereads the digest."
+
+[[members]]
+type = "Commands"
+name = "resetDigest"
+doc = "Rereads the document's digest, as after loading it."
+
+[[members]]
+type = "Commands"
+name = "revision"
+doc = "The document revision: it grows each time the document changes through this dispatcher."
+
+[[members]]
+type = "Commands"
+name = "sessionEnded"
+doc = "Notes that `session` ended."
+
+[[members]]
+type = "Commands"
+name = "settled"
+doc = "An outcome of `kind` stamped with the current position and revision."
+
+[[members]]
+type = "Commands"
+name = "strict"
+doc = "Whether a change made outside a command throws (for QA) instead of refusing the undo."
+
+[[members]]
+type = "Commands"
+name = "transaction"
+doc = "Runs `body`'s commands as one atomic step titled `title`. Transactions nest; the outermost names the step. When any inner command is rejected or the body throws, every edit already made is undone, newest first, and nothing is recorded."
+
+[[members]]
+type = "Commands"
+name = "undo"
+doc = "Undoes the last step; an open session is cancelled instead."
+
+[[members]]
 type = "CompiledRegex"
 name = "find"
 doc = "The byte offset where the first match in `text` begins."
@@ -7675,6 +8760,11 @@ doc = "Sets close-on-exec and, when asked, nonblocking mode."
 type = "DescriptorFlags"
 name = "nonblocking"
 doc = "Puts a descriptor in nonblocking mode."
+
+[[members]]
+type = "DigestQuery"
+name = "read"
+doc = "The digest, revision, position and dirty state."
 
 [[members]]
 type = "Directory"
@@ -15747,6 +16837,91 @@ name = "encode"
 doc = "Percent-encodes every byte except the unreserved characters."
 
 [[members]]
+type = "HistoryCommand"
+name = "availability"
+doc = "Enabled when there is a step to undo or redo."
+
+[[members]]
+type = "HistoryCommand"
+name = "perform"
+doc = "Not used: the dispatcher runs undo and redo itself."
+
+[[members]]
+type = "HistoryList"
+name = "read"
+doc = "The history as JSON."
+
+[[members]]
+type = "HistoryStep"
+name = "absorb"
+doc = "Adds an edit, folding it into the last one when that edit merges it."
+
+[[members]]
+type = "HistoryStep"
+name = "barrier"
+doc = "Whether this is a barrier that undo stops at."
+
+[[members]]
+type = "HistoryStep"
+name = "caption"
+doc = "A language-independent key for the title, such as \"clip.split\"."
+
+[[members]]
+type = "HistoryStep"
+name = "command"
+doc = "The command that made the step, or \"\" for a transaction."
+
+[[members]]
+type = "HistoryStep"
+name = "edits"
+doc = "The edits, oldest first."
+
+[[members]]
+type = "HistoryStep"
+name = "key"
+doc = "The coalescing key, or \"\" for none."
+
+[[members]]
+type = "HistoryStep"
+name = "position"
+doc = "The step's position; positions only grow."
+
+[[members]]
+type = "HistoryStep"
+name = "revision"
+doc = "The document revision the step produced."
+
+[[members]]
+type = "HistoryStep"
+name = "selection"
+doc = "The selection to show when the step is undone or redone, or null."
+
+[[members]]
+type = "HistoryStep"
+name = "sizeBytes"
+doc = "The bytes the step's edits hold."
+
+[[members]]
+type = "HistoryStep"
+name = "source"
+doc = "Where the command came from, as `CommandSources.name` spells it."
+
+[[members]]
+type = "HistoryStep"
+name = "time"
+doc = "When the last edit joined, in seconds."
+
+[[members]]
+type = "HistoryStep"
+name = "title"
+doc = "The step's name, as in \"Undo Split Clip\"."
+
+[[members]]
+type = "HistoryStep"
+name = "toJSON"
+doc = "The step as JSON for `history.list`."
+
+[[members]]
 type = "HostWorkerPools"
 name = "open"
 doc = "Starts a pool of workers that run a handler."
@@ -18062,6 +19237,36 @@ name = "text"
 doc = "The text being parsed."
 
 [[members]]
+type = "JSONRPC"
+name = "error"
+doc = "An error reply."
+
+[[members]]
+type = "JSONRPC"
+name = "isNotification"
+doc = "Whether `message` is a notification: a method and no id."
+
+[[members]]
+type = "JSONRPC"
+name = "isRequest"
+doc = "Whether `message` is a well-formed request or notification."
+
+[[members]]
+type = "JSONRPC"
+name = "notification"
+doc = "A notification, which gets no reply."
+
+[[members]]
+type = "JSONRPC"
+name = "request"
+doc = "A request that expects a reply."
+
+[[members]]
+type = "JSONRPC"
+name = "result"
+doc = "A successful reply."
+
+[[members]]
 type = "JSONValue"
 name = "appendEncodedString"
 doc = "Appends text to a builder escaped as `encodeString` escapes it, without the surrounding quotes."
@@ -18275,6 +19480,11 @@ doc = "Whether a Java VM is available to the generated bindings."
 type = "JavaVirtualMachine"
 name = "shutdown"
 doc = "Destroys a VM that btrc created."
+
+[[members]]
+type = "JournalTransaction"
+name = "run"
+doc = "Runs each command; a failure rolls the transaction back."
 
 [[members]]
 type = "KeyChord"
@@ -19255,6 +20465,106 @@ doc = "Returns the full account SID from the last message read on a Windows name
 type = "LocalPeerCredentials"
 name = "peerUser"
 doc = "Reads the user id of a connected Unix-domain socket's peer."
+
+[[members]]
+type = "MCPChannelClient"
+name = "call"
+doc = "Sends one message and waits for the reply."
+
+[[members]]
+type = "MCPChannelServer"
+name = "close"
+doc = "Closes the socket and removes it."
+
+[[members]]
+type = "MCPChannelServer"
+name = "open"
+doc = "Opens the socket at `path`. Its parent directory must belong to this user with no access for others."
+
+[[members]]
+type = "MCPChannelServer"
+name = "poll"
+doc = "Moves pending bytes and answers at most one request. Call it from the event loop each frame or tick, and keep calling it after a request so the reply gets written."
+
+[[members]]
+type = "MCPChannelServer"
+name = "server"
+doc = "The MCP server requests go to."
+
+[[members]]
+type = "MCPServer"
+name = "commands"
+doc = "The dispatcher tools call into."
+
+[[members]]
+type = "MCPServer"
+name = "handle"
+doc = "Answers one message."
+
+[[members]]
+type = "MCPServer"
+name = "handleText"
+doc = "Answers one line of JSON text."
+
+[[members]]
+type = "MCPServer"
+name = "instructions"
+doc = "Guidance for agents, as `initialize` reports it, or \"\"."
+
+[[members]]
+type = "MCPServer"
+name = "name"
+doc = "The server's name, as `initialize` reports it."
+
+[[members]]
+type = "MCPServer"
+name = "protocolVersion"
+doc = "The protocol version agreed in `initialize`, or \"\" before it."
+
+[[members]]
+type = "MCPServer"
+name = "protocolVersions"
+doc = "The protocol versions this server speaks, newest first."
+
+[[members]]
+type = "MCPServer"
+name = "version"
+doc = "The server's version."
+
+[[members]]
+type = "MCPStdio"
+name = "relay"
+doc = "Forwards each line of standard input to the MCP channel socket at `path` and writes each reply on its own line, until the input ends. A message that is not JSON is answered here as a parse error."
+
+[[members]]
+type = "MCPStdio"
+name = "serve"
+doc = "Reads messages until the end of input and writes each reply on its own line, flushed. Blank lines are skipped. Nothing else may write to standard output while it serves."
+
+[[members]]
+type = "MCPTools"
+name = "callResult"
+doc = "The `tools/call` result for an outcome."
+
+[[members]]
+type = "MCPTools"
+name = "confirmationArgument"
+doc = "The argument name that carries a destructive command's confirmation token."
+
+[[members]]
+type = "MCPTools"
+name = "expectRevisionArgument"
+doc = "The argument name that carries the revision the caller saw."
+
+[[members]]
+type = "MCPTools"
+name = "list"
+doc = "The `tools/list` result for a registry."
+
+[[members]]
+type = "MCPTools"
+name = "tool"
+doc = "The tool for one command."
 
 [[members]]
 type = "MPSCQueue"
@@ -28982,6 +30292,36 @@ name = "value"
 doc = "Numeric value at the time of the interaction."
 
 [[members]]
+type = "SnapshotEdit"
+name = "after"
+doc = "The state after the command."
+
+[[members]]
+type = "SnapshotEdit"
+name = "before"
+doc = "The state before the command."
+
+[[members]]
+type = "SnapshotEdit"
+name = "merge"
+doc = "Takes the document's current state, which is the later edit's state after, as this edit's state after."
+
+[[members]]
+type = "SnapshotEdit"
+name = "redo"
+doc = "Restores the state after."
+
+[[members]]
+type = "SnapshotEdit"
+name = "sizeBytes"
+doc = "The bytes of both states."
+
+[[members]]
+type = "SnapshotEdit"
+name = "undo"
+doc = "Restores the state before."
+
+[[members]]
 type = "SocketPrimitives"
 name = "acceptConnection"
 doc = "Waits for the next connection on a listener."
@@ -29335,6 +30675,11 @@ doc = "Subscribes `observer` under `observerId`, ignoring duplicate positive IDs
 type = "StateCell"
 name = "unsubscribe"
 doc = "Unsubscribes the observer registered with `subscriptionId`."
+
+[[members]]
+type = "StateList"
+name = "read"
+doc = "Every command's state."
 
 [[members]]
 type = "StringBuilder"
@@ -31368,6 +32713,11 @@ doc = "Reads one line from standard input, without its newline."
 
 [[members]]
 type = "Terminal"
+name = "readLineOrEnd"
+doc = "Reads one line from standard input, telling the end of input apart from an empty line. Line protocols read with it, such as an MCP server on standard input."
+
+[[members]]
+type = "Terminal"
 name = "size"
 doc = "The visible size of the terminal on standard output."
 
@@ -32728,6 +34078,16 @@ doc = "Creates a 5-slot adaptive pro-app shell (`top_bar`, `primary_canvas`, `le
 
 [[members]]
 type = "UIAppDriver"
+name = "attachCommands"
+doc = "Answers `btrc-drive`'s command channel (`commands`, `command`, `query`, `undo`, `redo`, `history`, `digest`, `revision`, `journal`) from `commands`, with source `DRIVER`, replacing any attached before. The journal starts recording here."
+
+[[members]]
+type = "UIAppDriver"
+name = "attachMethods"
+doc = "Adds methods to the driver socket, replacing any added before."
+
+[[members]]
+type = "UIAppDriver"
 name = "completeJson"
 doc = "Completes the active socket request with `jsonResponse`."
 
@@ -32780,6 +34140,11 @@ doc = "Formats a failing JSON-RPC response string with optional `id` and error d
 type = "UIAppDriver"
 name = "makeOkReply"
 doc = "Builds a passing JSON-RPC response object with optional `id`."
+
+[[members]]
+type = "UIAppDriver"
+name = "requireToken"
+doc = "Requires every request to carry `token` as its top-level `token` field. `start` reads it from `BTRC_DRIVER_TOKEN`, which `btrc-drive` sets for each run."
 
 [[members]]
 type = "UIAppDriver"
@@ -40717,132 +42082,137 @@ name = "wordScalar"
 doc = "Whether the byte at `offset` starts a word scalar for keyboard navigation: an ASCII letter, digit or `_`, or any non-ASCII byte."
 
 [[members]]
-type = "UndoGroup"
-name = "edits"
-doc = "The edits, oldest first."
+type = "UndoHistory"
+name = "byteBudget"
+doc = "The most bytes the steps' edits may hold; the oldest steps drop first, but the newest step is always kept."
 
 [[members]]
-type = "UndoGroup"
-name = "key"
-doc = "The coalescing key, or \"\" for none."
-
-[[members]]
-type = "UndoGroup"
-name = "time"
-doc = "When the last edit joined, in seconds."
-
-[[members]]
-type = "UndoGroup"
-name = "title"
-doc = "The step's name, as in \"Undo Typing\"."
-
-[[members]]
-type = "UndoManager"
-name = "addMenuItems"
-doc = "Appends Undo and Redo items to an Edit menu, titled after the steps they would undo and redo and enabled only when there is one."
-
-[[members]]
-type = "UndoManager"
-name = "beginGroup"
-doc = "Starts gathering edits into one step. Groups nest; the outermost names the step."
-
-[[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "canRedo"
 doc = "Whether there is a step to redo."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "canUndo"
-doc = "Whether there is a step to undo."
+doc = "Whether there is a step to undo; a barrier on top stops undo."
 
 [[members]]
-type = "UndoManager"
-name = "chooseMenuItem"
-doc = "Performs a chosen Undo or Redo item."
-
-[[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "clear"
-doc = "Forgets every step."
+doc = "Forgets every step, as when the document closes; the document counts as saved."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "clock"
-doc = "A time in seconds that overrides the monotonic clock, for tests; a negative value follows the clock."
+doc = "A time in seconds that overrides the monotonic clock, for tests; negative follows the clock."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "coalesceSeconds"
-doc = "How long after an edit a following edit with the same key still joins its step."
+doc = "How long after an edit a repeat with the same coalescing key still joins its step, in seconds."
 
 [[members]]
-type = "UndoManager"
-name = "endGroup"
-doc = "Ends the group `beginGroup` started; the outermost end records the step, unless it holds no edits."
+type = "UndoHistory"
+name = "isDirty"
+doc = "Whether the document differs from its last save."
 
 [[members]]
-type = "UndoManager"
-name = "key"
-doc = "Handles the undo and redo shortcuts, for windows without a menu bar."
+type = "UndoHistory"
+name = "joinable"
+doc = "The last step, when an edit of `command` with `key` arriving now may join it: the history is not sealed, the key is not empty and matches, and the step was last added to within `coalesceSeconds`."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
+name = "joined"
+doc = "Notes that `step`, the last step, took another edit. The dispatcher calls this."
+
+[[members]]
+type = "UndoHistory"
 name = "limit"
-doc = "The most steps kept; the oldest are dropped past it."
+doc = "The most steps kept; the oldest drop first."
 
 [[members]]
-type = "UndoManager"
-name = "observe"
-doc = "Adds an observer."
+type = "UndoHistory"
+name = "markSaved"
+doc = "Records that the document was saved in its current state, and seals."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
+name = "moveToRedo"
+doc = "Moves the top undo step to the redo stack. The dispatcher calls this after undoing its edits."
+
+[[members]]
+type = "UndoHistory"
+name = "moveToUndo"
+doc = "Moves the top redo step back to the undo stack. The dispatcher calls this after redoing its edits."
+
+[[members]]
+type = "UndoHistory"
+name = "nextRedo"
+doc = "The step `redo` would redo, or null."
+
+[[members]]
+type = "UndoHistory"
+name = "nextUndo"
+doc = "The step `undo` would undo, or null."
+
+[[members]]
+type = "UndoHistory"
+name = "now"
+doc = "The current time in seconds, from `clock` when it is set."
+
+[[members]]
+type = "UndoHistory"
+name = "open"
+doc = "A new step at the next position. The dispatcher calls this."
+
+[[members]]
+type = "UndoHistory"
+name = "position"
+doc = "The position of the step on top of the undo stack, or 0 when it is empty."
+
+[[members]]
+type = "UndoHistory"
 name = "record"
-doc = "Records a done edit. It joins the last step when that step has the same non-empty `key`, was not sealed, and was last added to less than `coalesceSeconds` ago; inside `beginGroup` it joins the open group."
+doc = "Records a step on top of the undo stack, discards the redo stack and applies the limits. The dispatcher calls this."
 
 [[members]]
-type = "UndoManager"
-name = "redo"
-doc = "Redoes the last undone step, its edits oldest first."
-
-[[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "redoCount"
 doc = "How many steps can be redone."
 
 [[members]]
-type = "UndoManager"
-name = "redoShortcut"
-doc = "The redo shortcut of the platform the program runs on."
-
-[[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "redoTitle"
 doc = "The name of the step `redo` would redo, or \"\"."
 
 [[members]]
-type = "UndoManager"
-name = "revision"
-doc = "Counts changes to the document: up on record and redo, down on undo."
+type = "UndoHistory"
+name = "savedPosition"
+doc = "The position `markSaved` stored."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "seal"
-doc = "Ends coalescing: the next edit starts a new step even with the same key, as after the caret moves."
+doc = "Ends coalescing: the next edit starts a new step even with the same key, as after a focus change or a caret move."
 
 [[members]]
-type = "UndoManager"
-name = "undo"
-doc = "Undoes the last step, its edits newest first."
+type = "UndoHistory"
+name = "sizeBytes"
+doc = "The bytes all steps hold."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
+name = "toJSON"
+doc = "The steps as JSON for `history.list`."
+
+[[members]]
+type = "UndoHistory"
 name = "undoCount"
-doc = "How many steps can be undone."
+doc = "How many steps can be undone, counting a barrier."
 
 [[members]]
-type = "UndoManager"
+type = "UndoHistory"
 name = "undoTitle"
 doc = "The name of the step `undo` would undo, or \"\"."
 

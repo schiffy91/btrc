@@ -664,6 +664,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("unsigned32", "uint", "method", (("uint", "word"),), "Returns the word unchanged, as an unsigned 32-bit integer."),
         BuiltinMemberSpec("binary16", "float", "method", (("uint", "word"),), "Reads the low 16 bits of a word as an IEEE half-precision float."),
     )),
+    ("CommandSources", (
+        BuiltinMemberSpec("name", "string", "method", (("CommandSource", "source"),), "The source's name, as the design and `btrc-drive` spell it."),
+        BuiltinMemberSpec("parse", "CommandSource", "method", (("string", "name"),), "The source a name spells."),
+    )),
     ("Gzip", (
         BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"), ("BufferPool?", "pool"),), "Decompresses a complete gzip file."),
     )),
@@ -1073,6 +1077,28 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("attachedThreads", "int", "method", (), "The number of threads this library attached to the VM that have not exited yet."),
         BuiltinMemberSpec("liveNatives", "int", "method", (), "The number of Java natives registrations whose holder is not freed yet."),
         BuiltinMemberSpec("shutdown", "void", "method", (), "Destroys a VM that btrc created."),
+    )),
+    ("MCPChannelClient", (
+        BuiltinMemberSpec("call", "JSONValue", "method", (("string", "path"), ("JSONValue", "message"), ("int", "timeoutMilliseconds"),), "Sends one message and waits for the reply."),
+    )),
+    ("JSONRPC", (
+        BuiltinMemberSpec("request", "JSONValue", "method", (("JSONValue", "id"), ("string", "method"), ("JSONValue?", "params"),), "A request that expects a reply."),
+        BuiltinMemberSpec("notification", "JSONValue", "method", (("string", "method"), ("JSONValue?", "params"),), "A notification, which gets no reply."),
+        BuiltinMemberSpec("result", "JSONValue", "method", (("JSONValue", "id"), ("JSONValue", "result"),), "A successful reply."),
+        BuiltinMemberSpec("error", "JSONValue", "method", (("JSONValue", "id"), ("JSONRPCErrorCode", "code"), ("string", "message"),), "An error reply."),
+        BuiltinMemberSpec("isNotification", "bool", "method", (("JSONValue", "message"),), "Whether `message` is a notification: a method and no id."),
+        BuiltinMemberSpec("isRequest", "bool", "method", (("JSONValue", "message"),), "Whether `message` is a well-formed request or notification."),
+    )),
+    ("MCPTools", (
+        BuiltinMemberSpec("expectRevisionArgument", "string", "method", (), "The argument name that carries the revision the caller saw."),
+        BuiltinMemberSpec("confirmationArgument", "string", "method", (), "The argument name that carries a destructive command's confirmation token."),
+        BuiltinMemberSpec("tool", "JSONValue", "method", (("CommandSpec", "spec"),), "The tool for one command."),
+        BuiltinMemberSpec("list", "JSONValue", "method", (("CommandRegistry", "registry"),), "The `tools/list` result for a registry."),
+        BuiltinMemberSpec("callResult", "JSONValue", "method", (("CommandOutcome", "outcome"),), "The `tools/call` result for an outcome."),
+    )),
+    ("MCPStdio", (
+        BuiltinMemberSpec("serve", "int", "method", (("MCPServer", "server"), ("int", "maximumBytes"),), "Reads messages until the end of input and writes each reply on its own line, flushed. Blank lines are skipped. Nothing else may write to standard output while it serves."),
+        BuiltinMemberSpec("relay", "int", "method", (("string", "path"), ("int", "timeoutMilliseconds"), ("int", "maximumBytes"),), "Forwards each line of standard input to the MCP channel socket at `path` and writes each reply on its own line, until the input ends. A message that is not JSON is answered here as a parse error."),
     )),
     ("GGUFQuantization", (
         BuiltinMemberSpec("halfToFloat", "float", "method", (("int", "bits"),), "The float an IEEE 754 binary16 bit pattern denotes."),
@@ -1744,6 +1770,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     )),
     ("Terminal", (
         BuiltinMemberSpec("readLine", "string", "method", (("int", "maxBytes"),), "Reads one line from standard input, without its newline."),
+        BuiltinMemberSpec("readLineOrEnd", "string?", "method", (("int", "maxBytes"),), "Reads one line from standard input, telling the end of input apart from an empty line. Line protocols read with it, such as an MCP server on standard input."),
         BuiltinMemberSpec("prompt", "string", "method", (("string", "label"),), "Writes a label to standard error and reads one line from standard input."),
         BuiltinMemberSpec("promptPassword", "string", "method", (("string", "label"),), "Reads a password without echoing it."),
         BuiltinMemberSpec("size", "TerminalSize?", "method", (), "The visible size of the terminal on standard output."),
@@ -2041,6 +2068,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
     )),
     ("UIAppDriver", (
+        BuiltinMemberSpec("attachCommands", "void", "method", (("Commands?", "commands"),), "Answers `btrc-drive`'s command channel (`commands`, `command`, `query`, `undo`, `redo`, `history`, `digest`, `revision`, `journal`) from `commands`, with source `DRIVER`, replacing any attached before. The journal starts recording here."),
+        BuiltinMemberSpec("requireToken", "void", "method", (("string", "token"),), "Requires every request to carry `token` as its top-level `token` field. `start` reads it from `BTRC_DRIVER_TOKEN`, which `btrc-drive` sets for each run."),
+        BuiltinMemberSpec("attachMethods", "void", "method", (("IUIAppDriverMethods?", "methods"),), "Adds methods to the driver socket, replacing any added before."),
         BuiltinMemberSpec("start", "bool", "method", (("string", "socketPath"), ("IUIAppDriverHost", "host"),), "Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`."),
         BuiltinMemberSpec("configureFromEnvironment", "bool", "method", (("IUIAppDriverHost", "host"),), "Reads `BTRC_DRIVER_SOCK` from the process environment and starts the driver when set."),
         BuiltinMemberSpec("stop", "void", "method", (), "Stops the driver listener thread, unlinks the socket path, and detaches the host."),
