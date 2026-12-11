@@ -64,7 +64,14 @@ class ShimPlacement {
  * recorded as one textured quad, in backing pixels, and the stream replays
  * inside the window's render pass through shimPainterVertex and
  * shimPainterPixel. Coordinates arrive in logical points from the window's
- * top-left. Everything else in a window is a native control. */
+ * top-left. Everything else in a window is a native control.
+ *
+ * Color. A quad carries the color space its color is in and render() names
+ * the space of the frame. A quad already in the frame's space is written
+ * unchanged, so a GPU view's target reaches a swapchain of its own space
+ * bit for bit. Any other quad is converted in the pixel stage: sRGB content
+ * keeps its appearance in a Display P3 or linear frame, and a wide-gamut
+ * view shows as well as it can in a narrower one. */
 class ShimPainter {
 	private GPUDevice _device;
 	private GPUTextureFormat _format;
@@ -152,7 +159,7 @@ class ShimPainter {
 		self._stream = grown;
 	}
 
-	private void vertex(int index, double x, double y, double u, double v, Float4 color, Float4 rect, double radius, int mode, double inset) {
+	private void vertex(int index, double x, double y, double u, double v, Float4 color, Float4 rect, double radius, int mode, double inset, int space) {
 		ShimPainterVertex point;
 		point.position = Float2((float)x, (float)y);
 		point.uv = Float2((float)u, (float)v);
@@ -161,11 +168,12 @@ class ShimPainter {
 		point.radius = (float)radius;
 		point.inset = (float)inset;
 		point.mode = mode;
+		point.space = space;
 		self._stream.set(index, point);
 	}
 
 	/* Emit one axis-aligned quad in pixel space with the given uv rectangle. */
-	private void quad(GPUTexture2D texture, double px, double py, double pw, double ph, double u0, double v0, double u1, double v1, RGBA color, double radius, int mode, double inset) {
+	private void quad(GPUTexture2D texture, double px, double py, double pw, double ph, double u0, double v0, double u1, double v1, RGBA color, double radius, int mode, double inset, int space) {
 		if (pw <= 0.0 || ph <= 0.0 || color.alpha == 0) { return; }
 		var clip = self._clips.last();
 		if (clip.width <= 0.0 || clip.height <= 0.0) { return; }
@@ -174,25 +182,38 @@ class ShimPainter {
 		var tint = Float4((float)color.red / 255.0f, (float)color.green / 255.0f, (float)color.blue / 255.0f, (float)color.alpha / 255.0f);
 		var rect = Float4((float)px, (float)py, (float)pw, (float)ph);
 		int base = self._vertexCount;
-		self.vertex(base, px, py, u0, v0, tint, rect, radius, mode, inset);
-		self.vertex(base + 1, px + pw, py, u1, v0, tint, rect, radius, mode, inset);
-		self.vertex(base + 2, px + pw, py + ph, u1, v1, tint, rect, radius, mode, inset);
-		self.vertex(base + 3, px, py, u0, v0, tint, rect, radius, mode, inset);
-		self.vertex(base + 4, px + pw, py + ph, u1, v1, tint, rect, radius, mode, inset);
-		self.vertex(base + 5, px, py + ph, u0, v1, tint, rect, radius, mode, inset);
+		self.vertex(base, px, py, u0, v0, tint, rect, radius, mode, inset, space);
+		self.vertex(base + 1, px + pw, py, u1, v0, tint, rect, radius, mode, inset, space);
+		self.vertex(base + 2, px + pw, py + ph, u1, v1, tint, rect, radius, mode, inset, space);
+		self.vertex(base + 3, px, py, u0, v0, tint, rect, radius, mode, inset, space);
+		self.vertex(base + 4, px + pw, py + ph, u1, v1, tint, rect, radius, mode, inset, space);
+		self.vertex(base + 5, px, py + ph, u0, v1, tint, rect, radius, mode, inset, space);
 		self._vertexCount += 6;
 		run.count += 6;
 	}
 
 	/* Draw a texture stretched to a logical rectangle, optionally rounded. The
-	 * texture is borrowed until the frame is presented. */
-	public void texture(GPUTexture2D texture, double x, double y, double width, double height, RGBA tint, double radius = 0.0) {
+	 * texture is borrowed until the frame is presented. `space` is the color
+	 * space its texels are in. */
+	public void texture(GPUTexture2D texture, double x, double y, double width, double height, RGBA tint, double radius = 0.0, GPUColorSpace space = GPU_COLOR_SPACE_SRGB) {
 		double s = self._scale;
-		self.quad(texture, x * s, y * s, width * s, height * s, 0.0, 0.0, 1.0, 1.0, tint, radius * s, radius > 0.0 ? SHIM_PAINT_ROUNDED_TEXTURE : SHIM_PAINT_TEXTURE, 0.0);
+		self.quad(texture, x * s, y * s, width * s, height * s, 0.0, 0.0, 1.0, 1.0, tint, radius * s, radius > 0.0 ? SHIM_PAINT_ROUNDED_TEXTURE : SHIM_PAINT_TEXTURE, 0.0, (int)space);
 	}
 
-	/* Replay the recorded stream into the renderer's open pass. */
-	public void render(GPUSurfaceRenderer renderer) {
+	/* An sRGB color as the frame color of `space`: what a frame in that space
+	 * is cleared to so the color looks as it does in an sRGB frame. The same
+	 * conversion the pixel stage applies to a quad. */
+	class Float4 frameColor(RGBA color, GPUColorSpace space) {
+		var encoded = Float3((float)color.red / 255.0f, (float)color.green / 255.0f, (float)color.blue / 255.0f);
+		float alpha = (float)color.alpha / 255.0f;
+		if (space == GPU_COLOR_SPACE_SRGB) { return Float4(encoded.x, encoded.y, encoded.z, alpha); }
+		var converted = shimPainterColor(shimPainterLight(encoded, SHIM_SPACE_SRGB), (int)space);
+		return Float4(converted.x, converted.y, converted.z, alpha);
+	}
+
+	/* Replay the recorded stream into the renderer's open pass, whose frame
+	 * is in `frameSpace`. */
+	public void render(GPUSurfaceRenderer renderer, GPUColorSpace frameSpace = GPU_COLOR_SPACE_SRGB) {
 		if (self._closed) { throw "Native painter is closed"; }
 		if (self._vertexCount == 0) { return; }
 		/* A surface may settle on another format than it asked for at its first frame. */
@@ -209,7 +230,7 @@ class ShimPainter {
 			if (run.count == 0 || run.clipWidth <= 0 || run.clipHeight <= 0) { continue; }
 			pass.setScissor(run.clipX, run.clipY, run.clipWidth, run.clipHeight);
 			pass.setVertexBuffer(0, vertices, (long)run.first * (long)sizeof(ShimPainterVertex));
-			pass.draw(self._pipeline, run.count, 1, viewport, run.texture, self._sampler);
+			pass.draw(self._pipeline, run.count, 1, viewport, run.texture, self._sampler, (int)frameSpace);
 		}
 	}
 

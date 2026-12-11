@@ -1,0 +1,42 @@
+# SYN_DROPPED handling on an xpad Xbox 360 pad. After SYN_DROPPED the kernel
+# says to ignore everything up to the next SYN_REPORT and read the device's
+# state again; here the "current state" lines after `resync` stand for what
+# EVIOCGKEY and EVIOCGABS would return.
+# Constructed, not captured.
+device Microsoft X-Box 360 pad
+id 0003 045e 028e 0114
+driver xpad
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 -32768 32767 16 128 0
+abs 0x01 -32768 32767 16 128 0
+abs 0x02 0 255 0 0 0
+abs 0x03 -32768 32767 16 128 0
+abs 0x04 -32768 32767 16 128 0
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+layout xbox
+in-sync
+send 1 0x130 1
+send 0 0 0
+want button south 1
+send 0 3 0            # SYN_DROPPED
+send 1 0x131 1        # part of the broken packet: ignored
+send 3 0x00 32767
+send 0 0 0            # SYN_REPORT ends the broken packet
+want nothing
+state button east 0
+resync
+# The pad's real state now: A released, B held, stick right.
+send 1 0x130 0
+send 1 0x131 1
+send 1 0x133 0
+send 3 0x00 32767
+send 3 0x01 0
+want button south 0
+want button east 1
+want axis left_x 1
+want nothing
+in-sync
+send 1 0x131 0
+want button east 0

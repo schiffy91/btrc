@@ -1,0 +1,188 @@
+//! Whitespace, line-boundary and width rules over UTF-8 text.
+//!
+//! The reference formatter is written over Unicode code points. These rules
+//! give the same answers over UTF-8 bytes: which characters are whitespace,
+//! where a line ends, and how many columns a text takes.
+
+/// The characters Unicode treats as whitespace, as the reference formatter's
+/// string trimming sees them.
+///
+/// They are U+0009 to U+000D, U+001C to U+0020, U+0085, U+00A0, U+1680,
+/// U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F and U+3000. Every member
+/// is static.
+class UnicodeWhitespace {
+	private class int byteAt(string text, int index) { return (int)(unsigned char)text[index]; }
+
+	/// The byte width of the whitespace character that starts at `index`.
+	///
+	/// @param text well-formed UTF-8
+	/// @param index the byte offset to look at
+	/// @param limit the offset the character may not reach past
+	/// @returns 1 to 3, or 0 when no whitespace character starts there
+	class int widthAt(string text, int index, int limit) {
+		if (index >= limit) { return 0; }
+		int first = UnicodeWhitespace.byteAt(text, index);
+		if (first < 0x80) { return (first >= 0x09 && first <= 0x0D) || (first >= 0x1C && first <= 0x20) ? 1 : 0; }
+		if (first == 0xC2) {
+			if (index + 1 >= limit) { return 0; }
+			int second = UnicodeWhitespace.byteAt(text, index + 1);
+			return second == 0x85 || second == 0xA0 ? 2 : 0;
+		}
+		if (index + 2 >= limit) { return 0; }
+		int second = UnicodeWhitespace.byteAt(text, index + 1);
+		int third = UnicodeWhitespace.byteAt(text, index + 2);
+		if (first == 0xE1) { return second == 0x9A && third == 0x80 ? 3 : 0; }
+		if (first == 0xE2) {
+			if (second == 0x80) { return (third >= 0x80 && third <= 0x8A) || third == 0xA8 || third == 0xA9 || third == 0xAF ? 3 : 0; }
+			return second == 0x81 && third == 0x9F ? 3 : 0;
+		}
+		if (first == 0xE3) { return second == 0x80 && third == 0x80 ? 3 : 0; }
+		return 0;
+	}
+
+	/// The byte width of the whitespace character that ends just before `index`.
+	///
+	/// @param text well-formed UTF-8
+	/// @param index the byte offset the character ends at
+	/// @param floor the lowest offset the character may start at
+	/// @returns 1 to 3, or 0 when the character before `index` is not whitespace
+	class int widthBefore(string text, int index, int floor) {
+		if (index <= floor) { return 0; }
+		int last = UnicodeWhitespace.byteAt(text, index - 1);
+		if (last < 0x80) { return UnicodeWhitespace.widthAt(text, index - 1, index); }
+		if (index - 2 >= floor && UnicodeWhitespace.widthAt(text, index - 2, index) == 2) { return 2; }
+		if (index - 3 >= floor && UnicodeWhitespace.widthAt(text, index - 3, index) == 3) { return 3; }
+		return 0;
+	}
+
+	/// The offset of the first character at or after `start` that is not whitespace.
+	///
+	/// @returns the offset, or `end` when the range holds only whitespace
+	class int skipForward(string text, int start, int end) {
+		int index = start;
+		while (index < end) {
+			int width = UnicodeWhitespace.widthAt(text, index, end);
+			if (width == 0) { break; }
+			index += width;
+		}
+		return index;
+	}
+
+	/// The offset just past the last character before `end` that is not whitespace.
+	///
+	/// @returns the offset, or `start` when the range holds only whitespace
+	class int skipBackward(string text, int start, int end) {
+		int index = end;
+		while (index > start) {
+			int width = UnicodeWhitespace.widthBefore(text, index, start);
+			if (width == 0) { break; }
+			index -= width;
+		}
+		return index;
+	}
+
+	/// Whether `text[start, end)` is empty or holds only whitespace.
+	class bool blank(string text, int start, int end) { return UnicodeWhitespace.skipForward(text, start, end) >= end; }
+
+	/// `text` without the whitespace at either end.
+	class string trimmed(string text) {
+		int length = text.length;
+		int start = UnicodeWhitespace.skipForward(text, 0, length);
+		int end = UnicodeWhitespace.skipBackward(text, start, length);
+		if (start == 0 && end == length) { return text; }
+		return text.substring(start, end - start);
+	}
+}
+
+/// Lines as the reference formatter's diagnostics and diffs count them.
+///
+/// A line ends at LF, CR, CR LF, VT, FF, U+001C to U+001E, U+0085, U+2028 or
+/// U+2029. Every member is static.
+class TextLines {
+	/// The byte width of the line terminator that starts at `index`.
+	///
+	/// @param text well-formed UTF-8
+	/// @param index the byte offset to look at
+	/// @param length the length of `text` in bytes
+	/// @returns 1 to 3, or 0 when no terminator starts there
+	class int terminatorWidth(string text, int index, int length) {
+		int first = (int)(unsigned char)text[index];
+		if (first < 0x80) {
+			if (first == 0x0A || first == 0x0B || first == 0x0C || (first >= 0x1C && first <= 0x1E)) { return 1; }
+			if (first == 0x0D) { return index + 1 < length && text[index + 1] == '\n' ? 2 : 1; }
+			return 0;
+		}
+		if (first == 0xC2) { return index + 1 < length && (int)(unsigned char)text[index + 1] == 0x85 ? 2 : 0; }
+		if (first == 0xE2 && index + 2 < length && (int)(unsigned char)text[index + 1] == 0x80) {
+			int third = (int)(unsigned char)text[index + 2];
+			return third == 0xA8 || third == 0xA9 ? 3 : 0;
+		}
+		return 0;
+	}
+
+	/// Where each line of `text` starts and ends.
+	///
+	/// @param text well-formed UTF-8
+	/// @returns three offsets for every line, in order: its start, the end of
+	/// its content, and the end of its terminator. A text that ends with a
+	/// terminator has no empty last line.
+	class Vector<int> spans(string text) {
+		Vector<int> result = [];
+		int length = text.length;
+		int start = 0;
+		int index = 0;
+		while (index < length) {
+			int width = TextLines.terminatorWidth(text, index, length);
+			if (width == 0) {
+				index++;
+				continue;
+			}
+			result.push(start);
+			result.push(index);
+			result.push(index + width);
+			index += width;
+			start = index;
+		}
+		if (start < length) {
+			result.push(start);
+			result.push(length);
+			result.push(length);
+		}
+		return result;
+	}
+
+	/// The 1-based number of the first line on which two texts differ.
+	///
+	/// Lines are compared without their terminators, and a text with fewer
+	/// lines differs at its first missing line.
+	///
+	/// @returns the line number, or 1 when every line is equal
+	class int firstChanged(string before, string after) {
+		Vector<int> left = TextLines.spans(before);
+		Vector<int> right = TextLines.spans(after);
+		int leftCount = left.length / 3;
+		int rightCount = right.length / 3;
+		int count = leftCount > rightCount ? leftCount : rightCount;
+		for (int line = 0; line < count; line++) {
+			if (line >= leftCount || line >= rightCount) { return line + 1; }
+			int leftStart = left.get(line * 3);
+			int leftLength = left.get(line * 3 + 1) - leftStart;
+			int rightStart = right.get(line * 3);
+			if (right.get(line * 3 + 1) - rightStart != leftLength) { return line + 1; }
+			for (int offset = 0; offset < leftLength; offset++) {
+				if (before[leftStart + offset] != after[rightStart + offset]) { return line + 1; }
+			}
+		}
+		return 1;
+	}
+
+	/// The number of code points in `text[start, end)`.
+	class int codePoints(string text, int start, int end) {
+		int count = 0;
+		for (int index = start; index < end; index++) {
+			int value = (int)(unsigned char)text[index];
+			if (value < 0x80 || value >= 0xC0) { count++; }
+		}
+		return count;
+	}
+}

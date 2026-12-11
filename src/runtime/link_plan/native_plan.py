@@ -41,6 +41,11 @@ from src.compiler.python.artifacts.publication import (
 from src.runtime.link_plan.daemon_supervisor import SupervisorImage
 
 MAX_PLAN_BYTES = 8 * 1024 * 1024
+# What Asyncify may save of one suspended call stack on the Web. Emscripten's
+# default of 4096 bytes traps ("unreachable") as soon as a program with a
+# large frame waits on the browser; Library.Media.DSP's parity program needs
+# more than that default at its first GPU wait.
+WEB_ASYNCIFY_STACK_BYTES = 262144
 # Schema 5's root fields (platform-target-contract.md section 4.1). Its
 # optional generated-units, emitted-units and emitted-unit-digests are present
 # exactly when non-empty.
@@ -1210,11 +1215,13 @@ class TargetToolchain:
     def link_arguments(self, *, gpu_linked: bool = False, asyncify: bool = False) -> list[str]:
         """Target-specific link flags that belong to the link step only."""
         if self.row.sysroot_kind == "emscripten":
+            # Library.GPU binds navigator.gpu itself with EM_JS, so a GPU program
+            # needs no WebGPU port (Emscripten 5 dropped -sUSE_WEBGPU). It needs
+            # Asyncify: fence waits, device open and pipeline builds block on the
+            # browser's promises, as the DOM event loop of Library.UI.Native does.
             flags = ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1"]
-            if gpu_linked:
-                flags.append("-sUSE_WEBGPU=1")
-            if asyncify:
-                flags.append("-sASYNCIFY")
+            if asyncify or gpu_linked:
+                flags.extend(["-sASYNCIFY", f"-sASYNCIFY_STACK_SIZE={WEB_ASYNCIFY_STACK_BYTES}"])
             return flags
         return []
 
@@ -2557,6 +2564,10 @@ class NativePlanBuilder:
             all_defines = list(dict.fromkeys((*plan.defines, *archive_defines)))
             defines = [f"-D{name}={value}" if value else f"-D{name}" for name, value in all_defines]
             strict = ["-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
+            if plan.operating_system == "web":
+                # Emscripten's EM_JS expands to whole declarations and its documented
+                # form ends with a semicolon, which is then an empty declaration.
+                strict.append("-Wno-extra-semi")
             if debug_info:
                 strict.append("-g")
             # Objects are keyed by the row's label and, when the plan read
@@ -2911,7 +2922,10 @@ class NativePlanBuilder:
                                 for unit in plan.units
                             )
                         )
-                        target_link_flags = toolchain.link_arguments(gpu_linked=gpu_linked, asyncify=asyncify_linked)
+                        # A side module is instrumented by the main module's link, not its own.
+                        target_link_flags = toolchain.link_arguments(
+                            gpu_linked=gpu_linked and output_kind != "shared", asyncify=asyncify_linked
+                        )
                         shared_flags: list[str] = []
                         if output_kind == "shared":
                             if apple:

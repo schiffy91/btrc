@@ -352,6 +352,7 @@ struct BtrcGpuSurface {
     uint32_t format; /* BtrcGpuFormat */
     VkPresentModeKHR presentMode;
     uint64_t lastPresentNs;
+    uint32_t colorSpace; /* BtrcGpuColorSpace the swapchain presents in */
     bool extendedRange;
     bool holding;     /* an image is acquired and not yet presented */
     bool waitPending; /* no submission has waited on `acquired` yet */
@@ -2250,6 +2251,7 @@ static const BtrcGpuDriver bvk_driver = {
     .surface_destroy = bvk_surface_destroy,
     .blas_gemm = NULL,
     .fused_pipeline_create = bvk_fused_pipeline_create,
+    .surface_capabilities = bvk_surface_capabilities,
 };
 
 

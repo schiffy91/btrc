@@ -1,0 +1,153 @@
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IApplication;
+import Library.Core.Bytes;
+import Library.Media.Image;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUTexture;
+import Library.Interop.Callback;
+
+import ./SceneShaders.btrc;
+
+/* Configures one GPU view for each color space in turn, draws the scene and
+ * compares three accounts of the result: what the view reports, what the
+ * CAMetalLayer itself holds (LayerProbe reads it without the driver), and
+ * the pixels read back from the frame. */
+class ColorSpaceJourney implements IApplicationWork {
+	public IGPUView view;
+	public bool done = false;
+	/* -1 is the view before any configuration. */
+	private int _phase = -1;
+	private GPUColorSpace _active = GPU_COLOR_SPACE_SRGB;
+	private GPUReadback? _readback;
+	private Timer _deadline = Timer();
+
+	public ColorSpaceJourney(IGPUView view) { self.view = view; self._deadline.start(); }
+
+	class GPUColorSpace space(int phase) {
+		if (phase == 1) { return GPU_COLOR_SPACE_DISPLAY_P3; }
+		if (phase == 2) { return GPU_COLOR_SPACE_REC2020; }
+		if (phase == 3) { return GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16; }
+		return GPU_COLOR_SPACE_SRGB;
+	}
+
+	class string name(GPUColorSpace space) {
+		if (space == GPU_COLOR_SPACE_DISPLAY_P3) { return "display-p3"; }
+		if (space == GPU_COLOR_SPACE_REC2020) { return "rec2020"; }
+		if (space == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16) { return "extended-linear-float16"; }
+		return "srgb";
+	}
+
+	/* MTLPixelFormatBGRA8Unorm, RGB10A2Unorm and RGBA16Float. */
+	class int layerFormat(GPUColorSpace space) {
+		if (space == GPU_COLOR_SPACE_REC2020) { return 90; }
+		return space == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 ? 115 : 80;
+	}
+
+	/* LayerProbe's code for the space's Core Graphics name. */
+	class int layerSpace(GPUColorSpace space) {
+		if (space == GPU_COLOR_SPACE_DISPLAY_P3) { return 3; }
+		if (space == GPU_COLOR_SPACE_REC2020) { return 4; }
+		return space == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 ? 5 : 2;
+	}
+
+	public void run() {
+		Expect.isTrue(self._deadline.elapsed() < 20.0f);
+		bool ready = self.view.poll();
+		Expect.isTrue(self.view.error().isEmpty());
+		if (ready) {
+			if (self._readback == null) {
+				if (self._phase >= 0) {
+					var wanted = ColorSpaceJourney.space(self._phase);
+					/* The space the view must settle on: the wanted one, or the
+					 * first of its fallback chain this display presents. */
+					var expected = wanted;
+					while (!self.view.supportsColorSpace(expected)) { expected = GPUViewConfiguration.fallback(expected); }
+					self.view.configure(GPUViewConfiguration().space(wanted));
+					self._active = self.view.configuration().colorSpace;
+					Expect.isTrue(self._active == expected);
+					print(f"wanted={ColorSpaceJourney.name(wanted)} supported={self.view.supportsColorSpace(wanted)} active={ColorSpaceJourney.name(self._active)}");
+				}
+				var renderer = self.view.frameRenderer();
+				Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+				bool extended = self._phase >= 0 && self._active == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
+				print(f"layer pixelFormat={LayerProbe.pixelFormat()} colorSpace={LayerProbe.colorSpace()} wantsExtendedRange={LayerProbe.wantsExtendedRange()} headroom={self.view.currentEdrHeadroom()} potential={self.view.potentialEdrHeadroom()}");
+				if (self._phase < 0) {
+					/* Never configured: the layer is as it always was, with the
+					 * color space Core Animation gives a layer nobody tagged
+					 * (none, or sRGB on current systems). */
+					Expect.isTrue(LayerProbe.pixelFormat() == 80 && LayerProbe.colorSpace() <= 2 && !LayerProbe.wantsExtendedRange());
+					Expect.isTrue(renderer.format() == GPU_FORMAT_BGRA8_UNORM && !self.view.isHDR());
+				} else {
+					Expect.isTrue(renderer.format() == GPUViewConfiguration.frameFormat(self._active));
+					Expect.isTrue(LayerProbe.pixelFormat() == ColorSpaceJourney.layerFormat(self._active));
+					Expect.isTrue(LayerProbe.colorSpace() == ColorSpaceJourney.layerSpace(self._active));
+					Expect.isTrue(LayerProbe.wantsExtendedRange() == extended);
+					/* isHDR() is true for a 10-bit frame as well as a float one. */
+					Expect.isTrue(self.view.isHDR() == (extended || self._active == GPU_COLOR_SPACE_REC2020));
+				}
+				var pipeline = self.view.createPipeline(sceneVertex, scenePixel, renderer.renderState(GPU_BLEND_NONE));
+				/* Twice SDR white in an extended frame, full intensity elsewhere. */
+				renderer.pass().draw(pipeline, 6, 1, sceneShape(true, extended ? 2.0f : 1.0f));
+				var readback = self.view.readback();
+				self._readback = readback;
+				Expect.isTrue(readback.submit());
+			}
+			var readback = self._readback;
+			if (readback == null) { throw "Missing readback"; }
+			readback.poll();
+			if (readback.state() == GPU_READBACK_READY) {
+				var renderer = self.view.frameRenderer();
+				int width = renderer.width();
+				int height = renderer.height();
+				int x = width * 3 / 10;
+				int y = height / 2;
+				if (renderer.format() == GPU_FORMAT_BGRA8_UNORM) {
+					Expect.isTrue(readback.takeImage().pixel(x, y) == RGBA(255, 0, 0));
+					print("readback red=255 of 255");
+				} else if (renderer.format() == GPU_FORMAT_RGB10A2_UNORM) {
+					Bytes texels = readback.takeBytes();
+					Expect.isTrue(texels.length == width * height * 4);
+					uint packed = texels.readU32LE((y * width + x) * 4);
+					Expect.isTrue((packed & 1023u) == 1023u && ((packed >> 10) & 1023u) == 0u && ((packed >> 20) & 1023u) == 0u);
+					print("readback red=1023 of 1023");
+				} else {
+					Bytes texels = readback.takeBytes();
+					Expect.isTrue(texels.length == width * height * 8);
+					int offset = (y * width + x) * 8;
+					float red = GPUTextureFormats.halfToFloat((unsigned short)texels.readU16LE(offset));
+					float green = GPUTextureFormats.halfToFloat((unsigned short)texels.readU16LE(offset + 2));
+					Expect.isTrue(red == 2.0f && green == 0.0f);
+					print(f"readback red={red} in a float16 frame");
+				}
+				self._readback = null;
+				self._phase++;
+				if (self._phase == 4) { GUI.requestQuit(); self.done = true; return; }
+			}
+		}
+		GUI.postAfter(0.001, self);
+	}
+}
+
+int main() {
+	GUI.initialize();
+	var window = GUI.createWindow("GPU view color spaces", 360.0, 240.0);
+	var root = GUI.createContainer();
+	var view = GUI.createGPUView(true);
+	root.attach(view);
+	window.attachRoot(root);
+	view.arrange(20.0, 40.0, 320.0, 160.0);
+	Expect.isTrue(view.supportsColorSpace(GPU_COLOR_SPACE_SRGB) && !view.supportsColorSpace(GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16));
+	window.show();
+	var journey = ColorSpaceJourney(view);
+	GUI.post(journey);
+	GUI.run();
+	Expect.isTrue(journey.done);
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	print("PASS: a GPU view presents in each color space its display supports and falls back in order");
+	return 0;
+}

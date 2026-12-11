@@ -9,6 +9,7 @@
 #include "Label.h"
 #include "TextField.h"
 #include "Select.h"
+#include "Drawn.h"
 #include "../../EmbeddedWebHost/BtrcEmbeddedWebHost.h"
 #include <linux/input-event-codes.h>
 #include <limits.h>
@@ -16,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum ControlType { FILL, PICTURE, LEVEL, SPINNER, SCROLLBAR, BUTTON, SLIDER, LABEL, TEXT_FIELD, SELECT_MENU, EXTERNAL };
+enum ControlType { FILL, PICTURE, LEVEL, SPINNER, SCROLLBAR, BUTTON, SLIDER, LABEL, TEXT_FIELD, SELECT_MENU, EXTERNAL, DRAWN };
 enum { LEVEL_HEIGHT = 11, SPINNER_SIZE = 16, FRAME_MS = 70 };
 static bool darkTheme = true;
 static unsigned long long accessibilityRevision = 1;
@@ -57,6 +58,8 @@ struct BtrcShimControl {
     int externalX, externalY, externalWidth, externalHeight;
     double externalScale;
     bool externalVisible;
+    void *drawnState;
+    const BtrcWaylandDrawnMethods *drawnMethods;
 };
 
 static bool pixelSize(int width, int height, size_t *size) {
@@ -89,6 +92,7 @@ static void release(BtrcShimControl *control) {
         }
         if (control->releaseImage) { control->releaseImage(control->imageOwner); }
         else { free(control->image); }
+        if (control->drawnMethods) { control->drawnMethods->destroy(control->drawnState); }
         free(control);
     }
 }
@@ -253,6 +257,18 @@ void btrcExternalControlPushText(BtrcShimControl *control, unsigned int type, in
     };
     btrcWaylandQueueEvent(w->native->display, event);
     btrcWaylandDisplayWake(w->native->display);
+}
+
+BtrcShimControl *btrcWaylandAdoptDrawn(unsigned id, void *state, const BtrcWaylandDrawnMethods *methods) {
+    BtrcShimControl *control = createControl(DRAWN, id);
+    if (!control) { methods->destroy(state); return NULL; }
+    control->drawnState = state;
+    control->drawnMethods = methods;
+    return control;
+}
+
+void *btrcWaylandDrawnState(BtrcShimControl *control) {
+    return control && control->type == DRAWN && !control->closed ? control->drawnState : NULL;
 }
 
 BtrcShimControl *btrcWaylandAdoptButton(unsigned id, BtrcWaylandButton *state, const BtrcWaylandButtonMethods *methods) {
@@ -1079,6 +1095,30 @@ static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned
                     }
                     free(buf);
                 }
+            }
+        }
+        return;
+    }
+    if (c && c->type == DRAWN) {
+        /* The owner's pixels cover the frame one to one, from its rounded corner. */
+        int bw = (int)floor(frame.width * scale + 0.5);
+        int bh = (int)floor(frame.height * scale + 0.5);
+        size_t bytes;
+        const unsigned char *buf = pixelSize(bw, bh, &bytes) ? c->drawnMethods->pixels(c->drawnState, bw, bh, scale) : NULL;
+        if (!buf) { return; }
+        int left = bound(fmax(frame.x, p->clip.x), scale, width);
+        int top = bound(fmax(frame.y, p->clip.y), scale, height);
+        int right = bound(fmin(frame.x + frame.width, p->clip.x + p->clip.width), scale, width);
+        int bottom = bound(fmin(frame.y + frame.height, p->clip.y + p->clip.height), scale, height);
+        int originX = (int)floor(frame.x * scale + 0.5);
+        int originY = (int)floor(frame.y * scale + 0.5);
+        for (int y = top; y < bottom; y++) {
+            int sy = y - originY;
+            if (sy < 0 || sy >= bh) { continue; }
+            for (int x = left; x < right; x++) {
+                int sx = x - originX;
+                if (sx < 0 || sx >= bw) { continue; }
+                over(pixels + ((size_t)y * width + x) * 4, buf + ((size_t)sy * bw + sx) * 4);
             }
         }
         return;

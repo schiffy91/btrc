@@ -41,7 +41,8 @@ const BtrcGpuDriver* btrc_gpu_fake_driver(void);
 void btrc_gpu_fake_install(void);
 
 /* Clears the log and the call counts, signals every pending fence and
- * restores the default availability, fence mode, features and limits. */
+ * restores the default availability, fence mode, features, color spaces and
+ * limits. */
 void btrc_gpu_fake_reset(void);
 
 void btrc_gpu_fake_set_available(bool available);
@@ -57,6 +58,11 @@ void btrc_gpu_fake_release_fences(void);
 /* A BtrcGpuFeature mask. The default is every feature except BLAS,
  * HOST_NO_COPY and UNIFIED_MEMORY. */
 void btrc_gpu_fake_set_features(uint32_t features);
+
+/* The color spaces every surface presents and reports: bit
+ * (1 << BtrcGpuColorSpace) for each. The default is DEFAULT and SRGB;
+ * `surface_configure` refuses any other space that is not set. */
+void btrc_gpu_fake_set_color_spaces(uint32_t colorSpaces);
 
 void btrc_gpu_fake_set_limits(uint32_t maxTextureDimension2D, uint32_t maxTextureDimension3D, uint32_t maxTextureArrayLayers, uint64_t maxBufferSize, uint64_t maxBufferBindingSize, uint64_t totalMemory);
 

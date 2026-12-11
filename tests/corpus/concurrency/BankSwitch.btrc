@@ -1,0 +1,116 @@
+import Library.Media.Realtime.BankSwitch;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.Testing.Expect;
+
+struct BankContext {
+	struct BankSwitchStorage* banks;
+	int* values;
+};
+
+/* What an audio callback does: read one value from whichever bank is published. */
+@realtime int readPublished(struct BankContext* context) {
+	int bank = BankSwitches.enter(context->banks);
+	if (bank < 0) { return -1; }
+	int value = context->values[bank * 64];
+	BankSwitches.leave(context->banks, bank);
+	return value;
+}
+
+void checkContract() {
+	struct BankSwitchStorage* raw = null;
+	Expect.isTrue(!BankSwitches.tryOpen(null), "null output");
+	Expect.isTrue(BankSwitches.tryOpen(&raw) && raw != null, "open");
+	Expect.intEq((long long)BankSwitches.enter(raw), -1LL, "nothing published");
+	Expect.intEq((long long)BankSwitches.stagingBank(raw), 0LL, "bank 0 is staged first");
+	Expect.isTrue(BankSwitches.isIdle(raw, 0) && BankSwitches.isIdle(raw, 1), "both banks idle before the first publish");
+	Expect.isTrue(!BankSwitches.isIdle(raw, 2) && !BankSwitches.isIdle(raw, -1) && !BankSwitches.isIdle(null, 0), "bad bank numbers");
+
+	BankSwitches.publish(raw, 0);
+	Expect.intEq((long long)BankSwitches.stagingBank(raw), 1LL, "bank 1 is staged next");
+	Expect.isTrue(!BankSwitches.isIdle(raw, 0) && BankSwitches.isIdle(raw, 1), "the published bank is not idle");
+	int first = BankSwitches.enter(raw);
+	int second = BankSwitches.enter(raw);
+	Expect.isTrue(first == 0 && second == 0, "two readers share a bank");
+
+	BankSwitches.publish(raw, 1);
+	Expect.isTrue(!BankSwitches.isIdle(raw, 0), "a replaced bank is busy while a reader is inside");
+	int third = BankSwitches.enter(raw);
+	Expect.intEq((long long)third, 1LL, "new readers get the new bank");
+	BankSwitches.leave(raw, first);
+	Expect.isTrue(!BankSwitches.isIdle(raw, 0), "one reader still inside");
+	BankSwitches.leave(raw, second);
+	Expect.isTrue(BankSwitches.isIdle(raw, 0), "idle once the last reader leaves");
+	Expect.intEq((long long)BankSwitches.stagingBank(raw), 0LL, "the replaced bank is staged again");
+	BankSwitches.leave(raw, third);
+	BankSwitches.leave(raw, -1);
+	BankSwitches.publish(raw, 2);
+	BankSwitches.publish(raw, 1);
+	Expect.intEq((long long)BankSwitches.enter(raw), 1LL, "publishing the published bank changes nothing");
+	BankSwitches.leave(raw, 1);
+	Expect.intEq((long long)BankSwitches.enter(null), -1LL, "null switch");
+	BankSwitches.close(&raw);
+	Expect.isTrue(raw == null, "closed");
+	BankSwitches.close(&raw);
+
+	BankSwitch managed = BankSwitch();
+	Expect.intEq((long long)managed.enter(), -1LL, "managed: nothing published");
+	managed.publish(managed.stagingBank());
+	int bank = managed.enter();
+	managed.publish(managed.stagingBank());
+	Expect.isTrue(!managed.awaitIdle(bank, 0LL) && !managed.awaitIdle(bank, 3LL), "awaitIdle times out while a reader is inside");
+	managed.leave(bank);
+	Expect.isTrue(managed.awaitIdle(bank, 0LL), "awaitIdle succeeds at once when idle");
+	managed.close();
+	Expect.intEq((long long)managed.enter(), -1LL, "closed");
+}
+
+int main() {
+	checkContract();
+
+	/* This thread rewrites the staged bank with the next generation number,
+	 * 64 times over, and publishes it, 20000 times. A reader thread enters
+	 * whichever bank is published and must find all 64 values equal and
+	 * never older than the last generation it saw. Under ThreadSanitizer a
+	 * reader inside a bank that is being rewritten is a reported race. */
+	int generations = 20000;
+	OwnedBuffer<int> storage = OwnedBuffer((size_t)128);
+	int* values = storage.borrow();
+	BankSwitch banks = BankSwitch();
+	struct BankSwitchStorage* raw = banks.storage();
+	struct BankContext context = {raw, values};
+	Expect.intEq((long long)readPublished(&context), -1LL, "nothing published yet");
+	Thread<int> reader = spawn(() => {
+			int last = 0;
+			long long passes = 0LL;
+			while (last < generations) {
+				int bank = BankSwitches.enter(raw);
+				if (bank < 0) { continue; }
+				int value = values[bank * 64];
+				for (int index = 1; index < 64; index++) {
+					if (values[bank * 64 + index] != value) {
+						BankSwitches.leave(raw, bank);
+						return 1;
+					}
+				}
+				BankSwitches.leave(raw, bank);
+				if (value < last) { return 2; }
+				last = value;
+				passes++;
+			}
+			return passes > 0LL ? 0 : 3;
+		});
+	for (int generation = 1; generation <= generations; generation++) {
+		int staging = banks.stagingBank();
+		if (!banks.awaitIdle(staging, 10000LL)) {
+			print("the staged bank never became idle");
+			return 1;
+		}
+		for (int index = 0; index < 64; index++) { values[staging * 64 + index] = generation; }
+		banks.publish(staging);
+	}
+	Expect.intEq((long long)reader.join(), 0LL, "reader");
+	Expect.intEq((long long)readPublished(&context), (long long)generations, "the last generation is published");
+	banks.close();
+	print("PASS: BankSwitch");
+	return 0;
+}

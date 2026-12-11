@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_media_realtime"
-exports = ["MPSC", "OwnedBuffer", "SPSC", "RealtimeClock"]
+exports = ["AudioBlockPool", "AudioRing", "AudioTap", "BankSwitch", "MPSC", "OwnedBuffer", "SPSC", "RealtimeClock"]
 
 [dependencies]
 core = { path = "../../Core" }

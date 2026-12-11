@@ -1,0 +1,14 @@
+//! MIDI ports and messages: listing devices, receiving and sending MIDI 1.0,
+//! and noticing devices arrive and leave.
+//!
+//! `Midi` lists the platform's ports, opens them and watches them: CoreMIDI
+//! on macOS, iOS and iPadOS, the kernel's ALSA sequencer on Linux, WinMM on
+//! Windows, AMidi on Android and the Web MIDI API in a browser. `MidiDevice`
+//! is the portable contract every platform implements, and `MidiMessage` the
+//! 32-byte message value with its allocation-free helpers. Only `Midi`
+//! depends on the platform.
+//!
+//! An input fills a lock-free queue from the platform's MIDI thread. A
+//! realtime audio callback polls it with `Midi.tryReceive`; ordinary code
+//! calls `IMidiInput.dispatch` from its own loop. Messages carry timestamps
+//! on the host clock the audio providers use, so the two can be lined up.

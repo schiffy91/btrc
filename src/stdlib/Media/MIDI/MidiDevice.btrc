@@ -1,0 +1,481 @@
+//! The portable MIDI contract: device descriptions, open inputs and outputs,
+//! the receiver and listener callbacks, and the results that carry them.
+//!
+//! `Midi` returns these types; nothing here depends on the platform.
+//!
+//! An `IMidiInput` owns a queue the platform's MIDI thread fills. One
+//! consumer drains it, in one of two ways. A realtime audio callback polls
+//! the queue's `MidiRealtimeQueue` value through `Midi.tryReceive`, which
+//! does not lock, allocate or block. Ordinary code calls `dispatch` from its
+//! own loop, which hands each message to an `IMidiReceiver` on the calling
+//! thread and joins the chunks of a System Exclusive message into one
+//! `Bytes`. Use one way per input: the queue has a single consumer.
+//!
+//! Device changes arrive the same way. An `IMidiDeviceWatcher` keeps the
+//! platform's notifications running, and each `poll` tells an
+//! `IMidiDeviceListener` which devices came and went since the last one.
+//!
+//! @example Joining System Exclusive chunks
+//!     import Library.Media.MIDI.MidiDevice;
+//!     import Library.Media.MIDI.MidiMessage;
+//!
+//!     struct MidiMessage chunk = MidiMessages.make(0, 0, 0, 0);
+//!     chunk.flags = (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE | (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_START | (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_END;
+//!     chunk.length = 4u;
+//!     chunk.bytes[0] = (unsigned char)0xF0;
+//!     chunk.bytes[1] = (unsigned char)0x7E;
+//!     chunk.bytes[2] = (unsigned char)0x06;
+//!     chunk.bytes[3] = (unsigned char)0xF7;
+//!     var assembler = MidiSystemExclusiveAssembler();
+//!     if (!assembler.accept(chunk) || assembler.message().toHex() != "f07e06f7") { return 1; }
+
+import Library.Core.Bytes;
+import Library.Media.MIDI.MidiMessage;
+
+/// The outcome of a MIDI operation.
+///
+/// @see midiStatusMessage
+enum MidiStatus {
+	/// The operation succeeded.
+	MIDI_OK,
+	/// An argument was null, empty or out of range.
+	MIDI_INVALID_ARGUMENT,
+	/// The named device is not attached, or is not of the wanted direction.
+	MIDI_DEVICE_NOT_FOUND,
+	/// The system or the user refused access to MIDI devices.
+	MIDI_PERMISSION_DENIED,
+	/// The system has no MIDI service the program can reach.
+	MIDI_UNAVAILABLE,
+	/// The platform cannot do this; virtual ports on a platform without them.
+	MIDI_UNSUPPORTED,
+	/// The device is in use and cannot be shared.
+	MIDI_BUSY,
+	/// The input, output or watcher was already closed.
+	MIDI_CLOSED,
+	/// Any other failure, including exhausted memory.
+	MIDI_FAILED
+};
+
+/// A short English description of a status.
+///
+/// @returns the text; "MIDI operation failed" for a value outside the enum
+string midiStatusMessage(MidiStatus status) {
+	if (status == MIDI_OK) { return "ok"; }
+	if (status == MIDI_INVALID_ARGUMENT) { return "invalid MIDI argument"; }
+	if (status == MIDI_DEVICE_NOT_FOUND) { return "MIDI device not found"; }
+	if (status == MIDI_PERMISSION_DENIED) { return "MIDI access denied"; }
+	if (status == MIDI_UNAVAILABLE) { return "MIDI service unavailable"; }
+	if (status == MIDI_UNSUPPORTED) { return "not supported by this platform's MIDI service"; }
+	if (status == MIDI_BUSY) { return "MIDI device busy"; }
+	if (status == MIDI_CLOSED) { return "MIDI port closed"; }
+	return "MIDI operation failed";
+}
+
+/// One MIDI port a program can open: where it is, what it is called and which
+/// way it carries messages.
+///
+/// The id names the port to the platform and is what `Midi.openInput` and
+/// `Midi.openOutput` look up. How long an id lasts depends on the platform;
+/// `Midi` says for each. Two descriptions are equal when their ids and
+/// directions are.
+///
+/// @example
+///     import Library.Media.MIDI.MidiDevice;
+///
+///     var keys = MidiDeviceInfo("coremidi:1234", "Keystation", "M-Audio", true, false, false);
+///     if (keys.id() != "coremidi:1234" || keys.name() != "Keystation" || !keys.isInput() || keys.isOutput()) { return 1; }
+///     if (keys != MidiDeviceInfo("coremidi:1234", "Renamed", "", true, false, false)) { return 1; }
+class MidiDeviceInfo {
+	private string _id;
+	private string _name;
+	private string _manufacturer;
+	private bool _input;
+	private bool _output;
+	private bool _virtual;
+
+	/// Describes a port.
+	///
+	/// @param id the platform's name for the port
+	/// @param name the name to show a person
+	/// @param manufacturer the maker's name, or "" when the platform gives none
+	/// @param input whether the program can receive from the port
+	/// @param output whether the program can send to the port
+	/// @param isVirtual whether a program, not hardware, provides the port
+	public MidiDeviceInfo(string id, string name, string manufacturer, bool input, bool output, bool isVirtual) {
+		self._id = id;
+		self._name = name;
+		self._manufacturer = manufacturer;
+		self._input = input;
+		self._output = output;
+		self._virtual = isVirtual;
+	}
+
+	/// The platform's name for the port.
+	public string id() { return self._id; }
+
+	/// The name to show a person.
+	public string name() { return self._name; }
+
+	/// The maker's name, or "" when the platform gives none.
+	public string manufacturer() { return self._manufacturer; }
+
+	/// Whether the program can receive from the port.
+	public bool isInput() { return self._input; }
+
+	/// Whether the program can send to the port.
+	public bool isOutput() { return self._output; }
+
+	/// Whether a program, not hardware, provides the port.
+	public bool isVirtual() { return self._virtual; }
+
+	public bool __eq__(MidiDeviceInfo? other) {
+		if ((void*)self == (void*)other) { return true; }
+		if ((void*)self == null || other == null) { return false; }
+		return self._id == other._id && self._input == other._input && self._output == other._output;
+	}
+
+	public bool __ne__(MidiDeviceInfo? other) { return !self.__eq__(other); }
+}
+
+/// Joins the chunks of System Exclusive messages into whole messages.
+///
+/// Feed it every System Exclusive chunk of one input in order. It drops a
+/// message that was aborted, that lost chunks to a full queue, whose start it
+/// never saw, or that grew past the limit.
+///
+/// @see IMidiInput.dispatch
+class MidiSystemExclusiveAssembler {
+	private Bytes _data = Bytes();
+	private bool _active = false;
+	private unsigned long long _timestamp = 0ULL;
+	private int _limit;
+
+	/// Makes an assembler.
+	///
+	/// @param maximumBytes the longest message to keep, 0xF0 and 0xF7 included
+	/// @throws "invalid MIDI System Exclusive limit" when `maximumBytes` is under 2
+	public MidiSystemExclusiveAssembler(int maximumBytes = 1048576) {
+		if (maximumBytes < 2) { throw "invalid MIDI System Exclusive limit"; }
+		self._limit = maximumBytes;
+	}
+
+	/// Takes the next chunk.
+	///
+	/// @param chunk a message; one that is not System Exclusive is ignored
+	/// @returns true when `chunk` completed a message, which `message` then
+	/// returns
+	public bool accept(struct MidiMessage chunk) {
+		if ((chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) == 0u) { return false; }
+		if ((chunk.flags & (uint)MIDI_MESSAGE_FLAG_AFTER_OVERFLOW) != 0u) { self._active = false; }
+		if ((chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_START) != 0u) {
+			self._data = Bytes();
+			self._timestamp = chunk.timestampNanoseconds;
+			self._active = true;
+		}
+		if (!self._active) { return false; }
+		if (self._data.length + (int)chunk.length > self._limit) {
+			self._active = false;
+			return false;
+		}
+		for (uint index = 0u; index < chunk.length && index < 16u; index++) { self._data.append((int)chunk.bytes[index]); }
+		if ((chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_END) == 0u) { return false; }
+		self._active = false;
+		return (chunk.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE_ABORTED) == 0u;
+	}
+
+	/// The message the last successful `accept` completed, from 0xF0 to 0xF7.
+	///
+	/// The assembler starts a new buffer for the next message, so the caller
+	/// may keep this one.
+	public Bytes message() { return self._data; }
+
+	/// When the first chunk of that message arrived, on the audio host clock.
+	public unsigned long long timestampNanoseconds() { return self._timestamp; }
+}
+
+/// What `IMidiInput.dispatch` calls for each message.
+interface IMidiReceiver {
+	/// One message that is not System Exclusive: a channel voice, System
+	/// Common or System Realtime message with its status byte in `bytes[0]`.
+	void onMidiMessage(struct MidiMessage message);
+	/// One whole System Exclusive message.
+	///
+	/// @param data the message from 0xF0 to 0xF7; the receiver may keep it
+	/// @param timestampNanoseconds when its first chunk arrived
+	void onMidiSystemExclusive(Bytes data, unsigned long long timestampNanoseconds);
+}
+
+/// What `IMidiDeviceWatcher.poll` calls for each change.
+interface IMidiDeviceListener {
+	/// A port appeared.
+	void onMidiDeviceAdded(MidiDeviceInfo device);
+	/// A port went away. An input or output opened on it receives or sends
+	/// nothing more; close it.
+	void onMidiDeviceRemoved(MidiDeviceInfo device);
+}
+
+/// An open MIDI input: a port the program receives from.
+///
+/// The platform's MIDI thread stamps each message and puts it in the input's
+/// queue. A queue that fills drops the newest messages and counts them. The
+/// queue has one consumer: poll `realtimeQueue` from one realtime thread, or
+/// call `tryReceive` or `dispatch` from one ordinary thread, not both.
+interface IMidiInput {
+	/// The port this input reads.
+	MidiDeviceInfo device();
+	/// Whether the input has not been closed.
+	bool isOpen();
+	/// The queue's consumer end, for `Midi.tryReceive` in a realtime callback.
+	///
+	/// @returns a value that stays valid until `close`; its storage is null
+	/// once the input is closed
+	struct MidiRealtimeQueue realtimeQueue();
+	/// Takes the oldest queued message without waiting.
+	///
+	/// @param message receives the message; left alone when the queue is empty
+	/// @returns false when the queue is empty or the input is closed
+	bool tryReceive(struct MidiMessage* message);
+	/// Hands every queued message to `receiver` on the calling thread, oldest
+	/// first, joining System Exclusive chunks into whole messages.
+	///
+	/// @returns how many receiver calls it made; 0 when nothing was queued or
+	/// the input is closed
+	int dispatch(IMidiReceiver receiver);
+	/// How many messages the queue has dropped because it was full.
+	unsigned long long droppedMessages();
+	/// Stops delivery and frees the queue. No realtime thread may be polling
+	/// the queue when this is called.
+	///
+	/// @returns `MIDI_OK`, also when the input was already closed
+	MidiStatus close();
+}
+
+/// An open MIDI output: a port the program sends to.
+///
+/// Sends take effect at once and are not realtime-safe: they may lock or
+/// wait inside the system's MIDI service. Call them from one thread at a
+/// time.
+interface IMidiOutput {
+	/// The port this output writes.
+	MidiDeviceInfo device();
+	/// Whether the output has not been closed.
+	bool isOpen();
+	/// Sends one message or one System Exclusive chunk.
+	///
+	/// @returns `MIDI_OK`; `MIDI_INVALID_ARGUMENT` for a length above 16;
+	/// `MIDI_CLOSED` after `close`; `MIDI_FAILED` when the system refused the
+	/// bytes
+	MidiStatus send(struct MidiMessage message);
+	/// Sends a MIDI 1.0 byte stream: any number of messages, running status
+	/// allowed. A System Exclusive message may span calls, and System
+	/// Realtime bytes may fall inside it.
+	///
+	/// @returns the same statuses as `send`
+	MidiStatus sendBytes(Bytes bytes);
+	/// Closes the output.
+	///
+	/// @returns `MIDI_OK`, also when the output was already closed
+	MidiStatus close();
+}
+
+/// Reports MIDI ports arriving and leaving.
+///
+/// The watcher keeps the platform's device notifications running from the
+/// moment it opens until `close`, which also makes listing devices cheap
+/// while it is open.
+interface IMidiDeviceWatcher {
+	/// Whether the watcher has not been closed.
+	bool isOpen();
+	/// The ports as of the last `poll`, inputs and outputs together.
+	Vector<MidiDeviceInfo> devices();
+	/// Compares the system's ports with the last ones seen and tells
+	/// `listener` about each difference on the calling thread: removals
+	/// first, then additions. It does not wait; call it from the program's
+	/// own loop.
+	///
+	/// @returns how many listener calls it made, or -1 when the device list
+	/// could not be read or the watcher is closed
+	int poll(IMidiDeviceListener listener);
+	/// Stops watching.
+	///
+	/// @returns `MIDI_OK`, also when the watcher was already closed
+	MidiStatus close();
+}
+
+/// The outcome of listing devices: the list, or a status and message.
+class MidiDeviceListResult {
+	private MidiStatus _status;
+	private string _message;
+	private Vector<MidiDeviceInfo> _devices;
+
+	private MidiDeviceListResult(MidiStatus status, string message, Vector<MidiDeviceInfo> devices) {
+		self._status = status;
+		self._message = message;
+		self._devices = devices;
+	}
+
+	/// A successful result.
+	class MidiDeviceListResult Listed(Vector<MidiDeviceInfo> devices) { return MidiDeviceListResult(MIDI_OK, "", devices); }
+
+	/// A failed result.
+	///
+	/// @param message the text to report; "" uses `midiStatusMessage`
+	/// @throws when a success status is supplied
+	class MidiDeviceListResult Failed(MidiStatus status, string message = "") {
+		if (status == MIDI_OK) { throw "MidiDeviceListResult requires an error status"; }
+		Vector<MidiDeviceInfo> none = [];
+		return MidiDeviceListResult(status, message.isEmpty() ? midiStatusMessage(status) : message, none);
+	}
+
+	/// Whether the devices were listed.
+	public bool succeeded() { return self._status == MIDI_OK; }
+
+	/// The result's status.
+	public MidiStatus status() { return self._status; }
+
+	/// What went wrong, for a person; "" on success.
+	public string message() { return self._message; }
+
+	/// The devices; empty when the result failed.
+	public Vector<MidiDeviceInfo> devices() { return self._devices; }
+
+	/// The listed device with this id.
+	///
+	/// @returns the device, or null when none has the id
+	public MidiDeviceInfo? find(string id) {
+		for (int index = 0; index < self._devices.length; index++) {
+			if (self._devices[index].id() == id) { return self._devices[index]; }
+		}
+		return null;
+	}
+}
+
+/// The outcome of opening an input: the input, or a status and message.
+class MidiInputOpenResult {
+	private MidiStatus _status;
+	private string _message;
+	private IMidiInput? _input;
+
+	private MidiInputOpenResult(MidiStatus status, string message, IMidiInput? input) {
+		self._status = status;
+		self._message = message;
+		self._input = input;
+	}
+
+	/// A successful result.
+	class MidiInputOpenResult Opened(IMidiInput input) { return MidiInputOpenResult(MIDI_OK, "", input); }
+
+	/// A failed result.
+	///
+	/// @param message the text to report; "" uses `midiStatusMessage`
+	/// @throws when a success status is supplied
+	class MidiInputOpenResult Failed(MidiStatus status, string message = "") {
+		if (status == MIDI_OK) { throw "MidiInputOpenResult requires an error status"; }
+		return MidiInputOpenResult(status, message.isEmpty() ? midiStatusMessage(status) : message, null);
+	}
+
+	/// Whether the input was opened.
+	public bool succeeded() { return self._status == MIDI_OK; }
+
+	/// The result's status.
+	public MidiStatus status() { return self._status; }
+
+	/// What went wrong, for a person; "" on success.
+	public string message() { return self._message; }
+
+	/// The opened input.
+	///
+	/// @throws "MIDI input open failed" when the result failed
+	public IMidiInput input() {
+		IMidiInput? opened = self._input;
+		if (opened == null) { throw "MIDI input open failed"; }
+		return opened;
+	}
+}
+
+/// The outcome of opening an output: the output, or a status and message.
+class MidiOutputOpenResult {
+	private MidiStatus _status;
+	private string _message;
+	private IMidiOutput? _output;
+
+	private MidiOutputOpenResult(MidiStatus status, string message, IMidiOutput? output) {
+		self._status = status;
+		self._message = message;
+		self._output = output;
+	}
+
+	/// A successful result.
+	class MidiOutputOpenResult Opened(IMidiOutput output) { return MidiOutputOpenResult(MIDI_OK, "", output); }
+
+	/// A failed result.
+	///
+	/// @param message the text to report; "" uses `midiStatusMessage`
+	/// @throws when a success status is supplied
+	class MidiOutputOpenResult Failed(MidiStatus status, string message = "") {
+		if (status == MIDI_OK) { throw "MidiOutputOpenResult requires an error status"; }
+		return MidiOutputOpenResult(status, message.isEmpty() ? midiStatusMessage(status) : message, null);
+	}
+
+	/// Whether the output was opened.
+	public bool succeeded() { return self._status == MIDI_OK; }
+
+	/// The result's status.
+	public MidiStatus status() { return self._status; }
+
+	/// What went wrong, for a person; "" on success.
+	public string message() { return self._message; }
+
+	/// The opened output.
+	///
+	/// @throws "MIDI output open failed" when the result failed
+	public IMidiOutput output() {
+		IMidiOutput? opened = self._output;
+		if (opened == null) { throw "MIDI output open failed"; }
+		return opened;
+	}
+}
+
+/// The outcome of opening a device watcher: the watcher, or a status and
+/// message.
+class MidiDeviceWatcherOpenResult {
+	private MidiStatus _status;
+	private string _message;
+	private IMidiDeviceWatcher? _watcher;
+
+	private MidiDeviceWatcherOpenResult(MidiStatus status, string message, IMidiDeviceWatcher? watcher) {
+		self._status = status;
+		self._message = message;
+		self._watcher = watcher;
+	}
+
+	/// A successful result.
+	class MidiDeviceWatcherOpenResult Opened(IMidiDeviceWatcher watcher) { return MidiDeviceWatcherOpenResult(MIDI_OK, "", watcher); }
+
+	/// A failed result.
+	///
+	/// @param message the text to report; "" uses `midiStatusMessage`
+	/// @throws when a success status is supplied
+	class MidiDeviceWatcherOpenResult Failed(MidiStatus status, string message = "") {
+		if (status == MIDI_OK) { throw "MidiDeviceWatcherOpenResult requires an error status"; }
+		return MidiDeviceWatcherOpenResult(status, message.isEmpty() ? midiStatusMessage(status) : message, null);
+	}
+
+	/// Whether the watcher was opened.
+	public bool succeeded() { return self._status == MIDI_OK; }
+
+	/// The result's status.
+	public MidiStatus status() { return self._status; }
+
+	/// What went wrong, for a person; "" on success.
+	public string message() { return self._message; }
+
+	/// The opened watcher.
+	///
+	/// @throws "MIDI device watcher open failed" when the result failed
+	public IMidiDeviceWatcher watcher() {
+		IMidiDeviceWatcher? opened = self._watcher;
+		if (opened == null) { throw "MIDI device watcher open failed"; }
+		return opened;
+	}
+}

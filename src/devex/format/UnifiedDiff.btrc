@@ -1,0 +1,296 @@
+//! Unified diffs of two texts, line by line.
+
+import ./StableOrder.btrc;
+import ./TextRules.btrc;
+
+/// The matching runs of two sequences of line numbers.
+///
+/// It finds the longest run the two sequences share, then does the same to
+/// the left and to the right of it. In a second sequence of 200 lines or
+/// more, a line that makes up more than one percent of it does not start a
+/// match, though a match grows across it.
+class LineMatcher implements IOrdering {
+	private Vector<int> first;
+	private Vector<int> second;
+	private Vector<Vector<int>> positions = [];
+	private Vector<int> lengths = [];
+	private Vector<int> nextLengths = [];
+	private Vector<int> blockFirst = [];
+	private Vector<int> blockSecond = [];
+	private Vector<int> blockSize = [];
+
+	/// Prepares to match two sequences.
+	///
+	/// @param first the old lines, each named by a number
+	/// @param second the new lines, named by the same numbers
+	/// @param names how many distinct numbers there are
+	public LineMatcher(Vector<int> first, Vector<int> second, int names) {
+		self.first = first;
+		self.second = second;
+		for (int name = 0; name < names; name++) {
+			Vector<int> none = [];
+			self.positions.push(none);
+		}
+		int count = second.length;
+		for (int index = 0; index < count; index++) { self.positions.get(second.get(index)).push(index); }
+		if (count >= 200) {
+			int popular = count / 100 + 1;
+			for (int name = 0; name < names; name++) {
+				if (self.positions.get(name).length > popular) { self.positions.get(name).clear(); }
+			}
+		}
+		for (int index = 0; index <= count; index++) {
+			self.lengths.push(0);
+			self.nextLengths.push(0);
+		}
+	}
+
+	/// Whether block `left` comes before block `right` in the first sequence.
+	public bool before(int left, int right) { return self.blockFirst.get(left) < self.blockFirst.get(right); }
+
+	/* The longest matching run inside first[firstLow, firstHigh) and
+	 * second[secondLow, secondHigh), recorded as a block when not empty. */
+	private int longest(int firstLow, int firstHigh, int secondLow, int secondHigh) {
+		int bestFirst = firstLow;
+		int bestSecond = secondLow;
+		int bestSize = 0;
+		Vector<int> touched = [];
+		for (int index = firstLow; index < firstHigh; index++) {
+			Vector<int> candidates = self.positions.get(self.first.get(index));
+			Vector<int> nextTouched = [];
+			for position in candidates {
+				if (position < secondLow) { continue; }
+				if (position >= secondHigh) { break; }
+				int size = self.lengths.get(position) + 1;
+				self.nextLengths.set(position + 1, size);
+				nextTouched.push(position + 1);
+				if (size > bestSize) {
+					bestFirst = index - size + 1;
+					bestSecond = position - size + 1;
+					bestSize = size;
+				}
+			}
+			for slot in touched { self.lengths.set(slot, 0); }
+			Vector<int> swap = self.lengths;
+			self.lengths = self.nextLengths;
+			self.nextLengths = swap;
+			touched = nextTouched;
+		}
+		for slot in touched { self.lengths.set(slot, 0); }
+		while (bestFirst > firstLow && bestSecond > secondLow && self.first.get(bestFirst - 1) == self.second.get(bestSecond - 1)) {
+			bestFirst--;
+			bestSecond--;
+			bestSize++;
+		}
+		while (bestFirst + bestSize < firstHigh && bestSecond + bestSize < secondHigh && self.first.get(bestFirst + bestSize) == self.second.get(bestSecond + bestSize)) { bestSize++; }
+		if (bestSize > 0) {
+			self.blockFirst.push(bestFirst);
+			self.blockSecond.push(bestSecond);
+			self.blockSize.push(bestSize);
+		}
+		return bestSize;
+	}
+
+	/// The edits that turn the first sequence into the second.
+	///
+	/// @returns five numbers for every step, in order: 0 for lines that are
+	/// equal and 1 for lines that differ, then the step's range in the first
+	/// sequence and its range in the second, each as a start and an end
+	public Vector<int> steps() {
+		Vector<int> pending = [0, self.first.length, 0, self.second.length];
+		while (pending.length > 0) {
+			int secondHigh = pending.pop();
+			int secondLow = pending.pop();
+			int firstHigh = pending.pop();
+			int firstLow = pending.pop();
+			if (self.longest(firstLow, firstHigh, secondLow, secondHigh) == 0) { continue; }
+			int block = self.blockSize.length - 1;
+			int matchFirst = self.blockFirst.get(block);
+			int matchSecond = self.blockSecond.get(block);
+			int size = self.blockSize.get(block);
+			if (firstLow < matchFirst && secondLow < matchSecond) {
+				pending.push(firstLow);
+				pending.push(matchFirst);
+				pending.push(secondLow);
+				pending.push(matchSecond);
+			}
+			if (matchFirst + size < firstHigh && matchSecond + size < secondHigh) {
+				pending.push(matchFirst + size);
+				pending.push(firstHigh);
+				pending.push(matchSecond + size);
+				pending.push(secondHigh);
+			}
+		}
+		Vector<int> result = [];
+		int firstAt = 0;
+		int secondAt = 0;
+		int runFirst = 0;
+		int runSecond = 0;
+		int runSize = 0;
+		Vector<int> order = StableOrder.of(self.blockSize.length, self);
+		for (int position = 0; position <= order.length; position++) {
+			bool last = position == order.length;
+			int matchFirst = last ? self.first.length : self.blockFirst.get(order.get(position));
+			int matchSecond = last ? self.second.length : self.blockSecond.get(order.get(position));
+			int size = last ? 0 : self.blockSize.get(order.get(position));
+			/* Blocks that touch are one run. */
+			if (!last && runFirst + runSize == matchFirst && runSecond + runSize == matchSecond) {
+				runSize += size;
+				continue;
+			}
+			if (runSize > 0) {
+				LineMatcher.step(result, firstAt, runFirst, secondAt, runSecond, runSize);
+				firstAt = runFirst + runSize;
+				secondAt = runSecond + runSize;
+			}
+			runFirst = matchFirst;
+			runSecond = matchSecond;
+			runSize = size;
+		}
+		LineMatcher.step(result, firstAt, self.first.length, secondAt, self.second.length, 0);
+		return result;
+	}
+
+	/* Adds the differing step before a matching run, then the run. */
+	private class void step(Vector<int> result, int firstAt, int matchFirst, int secondAt, int matchSecond, int size) {
+		if (firstAt < matchFirst || secondAt < matchSecond) {
+			result.push(1);
+			result.push(firstAt);
+			result.push(matchFirst);
+			result.push(secondAt);
+			result.push(matchSecond);
+		}
+		if (size > 0) {
+			result.push(0);
+			result.push(matchFirst);
+			result.push(matchFirst + size);
+			result.push(matchSecond);
+			result.push(matchSecond + size);
+		}
+	}
+}
+
+/// Renders the difference of two texts as a unified diff with three lines of
+/// context.
+class UnifiedDiff {
+	private string before;
+	private string after;
+	private Vector<int> beforeSpans;
+	private Vector<int> afterSpans;
+
+	/// Prepares the diff of two texts.
+	public UnifiedDiff(string before, string after) {
+		self.before = before;
+		self.after = after;
+		self.beforeSpans = TextLines.spans(before);
+		self.afterSpans = TextLines.spans(after);
+	}
+
+	private class string range(int start, int stop) {
+		int length = stop - start;
+		if (length == 1) { return Strings.fromInt(start + 1); }
+		int beginning = length == 0 ? start : start + 1;
+		return f"{beginning},{length}";
+	}
+
+	private class void emit(StringBuilder output, char mark, string text, Vector<int> spans, int start, int stop) {
+		for (int line = start; line < stop; line++) {
+			int from = spans.get(line * 3);
+			output.appendChar(mark);
+			output.append(text.substring(from, spans.get(line * 3 + 2) - from));
+		}
+	}
+
+	private void hunk(StringBuilder output, Vector<int> group) {
+		int last = group.length - 5;
+		output.append(f"@@ -{UnifiedDiff.range(group.get(1), group.get(last + 2))} +{UnifiedDiff.range(group.get(3), group.get(last + 4))} @@\n");
+		for (int index = 0; index < group.length; index += 5) {
+			if (group.get(index) == 0) {
+				UnifiedDiff.emit(output, ' ', self.before, self.beforeSpans, group.get(index + 1), group.get(index + 2));
+				continue;
+			}
+			UnifiedDiff.emit(output, '-', self.before, self.beforeSpans, group.get(index + 1), group.get(index + 2));
+			UnifiedDiff.emit(output, '+', self.after, self.afterSpans, group.get(index + 3), group.get(index + 4));
+		}
+	}
+
+	/// The diff.
+	///
+	/// A line keeps its own line ending, so a last line without one runs
+	/// into the line the diff prints after it.
+	///
+	/// @param label the name both file headers carry
+	/// @returns the diff text; "" when the texts are equal
+	public string render(string label) {
+		Map<string, int> names = {};
+		Vector<int> first = UnifiedDiff.named(self.before, self.beforeSpans, names);
+		Vector<int> second = UnifiedDiff.named(self.after, self.afterSpans, names);
+		Vector<int> steps = LineMatcher(first, second, names.length).steps();
+		if (steps.length == 0) { steps = [0, 0, 1, 0, 1]; }
+		int context = 3;
+		int count = steps.length;
+		if (steps.get(0) == 0) {
+			steps.set(1, UnifiedDiff.larger(steps.get(1), steps.get(2) - context));
+			steps.set(3, UnifiedDiff.larger(steps.get(3), steps.get(4) - context));
+		}
+		if (steps.get(count - 5) == 0) {
+			steps.set(count - 3, UnifiedDiff.smaller(steps.get(count - 3), steps.get(count - 4) + context));
+			steps.set(count - 1, UnifiedDiff.smaller(steps.get(count - 1), steps.get(count - 2) + context));
+		}
+		StringBuilder output = StringBuilder();
+		bool started = false;
+		Vector<int> group = [];
+		for (int index = 0; index <= count; index += 5) {
+			bool flush = index == count;
+			if (!flush) {
+				int tag = steps.get(index);
+				int firstStart = steps.get(index + 1);
+				int firstEnd = steps.get(index + 2);
+				int secondStart = steps.get(index + 3);
+				int secondEnd = steps.get(index + 4);
+				if (tag == 0 && firstEnd - firstStart > context * 2) {
+					UnifiedDiff.push(group, tag, firstStart, UnifiedDiff.smaller(firstEnd, firstStart + context), secondStart, UnifiedDiff.smaller(secondEnd, secondStart + context));
+					flush = true;
+				} else {
+					UnifiedDiff.push(group, tag, firstStart, firstEnd, secondStart, secondEnd);
+					continue;
+				}
+			}
+			bool onlyEqual = group.length == 5 && group.get(0) == 0;
+			if (group.length > 0 && !(index == count && onlyEqual)) {
+				if (!started) {
+					output.append(f"--- {label}\n+++ {label}\n");
+					started = true;
+				}
+				self.hunk(output, group);
+			}
+			group = [];
+			if (index < count) { UnifiedDiff.push(group, 0, UnifiedDiff.larger(steps.get(index + 1), steps.get(index + 2) - context), steps.get(index + 2), UnifiedDiff.larger(steps.get(index + 3), steps.get(index + 4) - context), steps.get(index + 4)); }
+		}
+		return output.toString();
+	}
+
+	private class int larger(int left, int right) { return left > right ? left : right; }
+
+	private class int smaller(int left, int right) { return left < right ? left : right; }
+
+	private class void push(Vector<int> group, int tag, int firstStart, int firstEnd, int secondStart, int secondEnd) {
+		group.push(tag);
+		group.push(firstStart);
+		group.push(firstEnd);
+		group.push(secondStart);
+		group.push(secondEnd);
+	}
+
+	/* A number for each line of `text`, equal lines sharing one. */
+	private class Vector<int> named(string text, Vector<int> spans, Map<string, int> names) {
+		Vector<int> result = [];
+		for (int index = 0; index < spans.length; index += 3) {
+			int start = spans.get(index);
+			string line = text.substring(start, spans.get(index + 2) - start);
+			if (!names.has(line)) { names.put(line, names.length); }
+			result.push(names.get(line));
+		}
+		return result;
+	}
+}

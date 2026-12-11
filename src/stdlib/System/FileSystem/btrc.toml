@@ -8,10 +8,12 @@ exports = ["ApplicationDirectories", "FileSystem", "FileSystemHandles", "FileSys
 Core = { path = "../../Core" }
 Platform = { path = "../Platform" }
 
+# Emscripten's libc gives the Web the POSIX stream and descriptor calls this
+# provider uses, over the page's in-memory file system.
 [[package.providers]]
 module = "IO"
 implementation = "Unix.IOHostProvider"
-os = ["android", "ios", "linux", "macos"]
+os = ["android", "ios", "linux", "macos", "web"]
 
 [[package.providers]]
 module = "IO"
