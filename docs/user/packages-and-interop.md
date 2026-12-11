@@ -197,6 +197,28 @@ Manifests cannot inject compiler flags or shell commands. Pass
 plans for the host. The Nix package installs the builder as
 `btrc-native-plan`.
 
+On Linux and Windows a package can also declare a GUI toolkit module, a
+shared library the program loads at run time to draw its native controls
+with another toolkit (`docs/design/native-and-themed-ui.md`, section 8):
+
+```toml
+[[native.toolkits]]
+name = "gtk"
+os = ["linux"]
+modules = ["Shim.Shim"]
+language = "c"
+standard = "c11"
+sources = ["Toolkits/GTK/Toolkit.c"]
+pkg-config = ["gtk4", "libadwaita-1"]
+```
+
+When the program reaches one of `modules`, the builder links the sources
+into `libbtrc-toolkit-gtk.so` (`btrc-toolkit-gtk.dll` on Windows) beside the
+executable, with the package's include directories and defines and the
+toolkit's own `pkg-config` packages and `libraries`. A module whose
+`pkg-config` packages the build machine lacks is left out and named in the
+build report's warnings; the program then runs on the toolkits it has.
+
 ## Callbacks
 
 A C function pointer is typed `CFunction<Result, Parameters...>`. It carries

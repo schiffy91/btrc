@@ -224,6 +224,24 @@ class NativeAuxiliaryExecutable:
 
 
 @dataclass(frozen=True, slots=True)
+class NativeToolkitModule:
+    """A shim toolkit module the plan builds beside the executable
+    (docs/design/native-and-themed-ui.md, section 8.1)."""
+
+    name: str
+    package: str
+    language: str
+    standard: str
+    sources: tuple[Path, ...]
+    pkg_config: tuple[str, ...]
+    libraries: tuple[str, ...]
+
+    def filename(self, operating_system: str) -> str:
+        """The file the dispatcher looks for: btrc-toolkit-NAME.dll or libbtrc-toolkit-NAME.so."""
+        return f"btrc-toolkit-{self.name}.dll" if operating_system == "windows" else f"libbtrc-toolkit-{self.name}.so"
+
+
+@dataclass(frozen=True, slots=True)
 class NativeBuildPlan:
     """Validated fields needed by the build adapter."""
 
@@ -246,6 +264,7 @@ class NativeBuildPlan:
     auxiliary: NativeAuxiliaryExecutable | None = None
     # Precompiled stdlib archive directory when linked via --stdlib DIR.
     stdlib_archive: Path | None = None
+    toolkits: tuple[NativeToolkitModule, ...] = ()
 
     @property
     def operating_system(self) -> str:
@@ -363,6 +382,7 @@ class NativePlanReader:
                         "libraries",
                         "auxiliary-executables",
                         "stdlib-archive",
+                        "toolkits",
                     }
                     & payload.keys()
                 )
@@ -485,7 +505,55 @@ class NativePlanReader:
             )
             if "stdlib-archive" in root
             else None,
+            self._toolkits(root["toolkits"], package_roots, row) if "toolkits" in root else (),
         )
+
+    def _toolkits(
+        self, value: object, roots: Mapping[str, Path], row: GeneratedTargetRow
+    ) -> tuple[NativeToolkitModule, ...]:
+        """Shim toolkit modules: present exactly when non-empty, sorted by name, Linux and Windows only."""
+        records = PlanJson.array(value, "native link plan toolkits")
+        if not records:
+            raise NativePlanError("native link plan toolkits must not be empty")
+        if row.operating_system not in {"linux", "windows"}:
+            raise NativePlanError(f"native link plan toolkits require a linux or windows target, not {row.label}")
+        result = []
+        for index, raw in enumerate(records):
+            where = f"native link plan toolkits[{index}]"
+            record = PlanJson.exact_mapping(
+                raw,
+                frozenset({"language", "libraries", "name", "package", "pkg-config", "sources", "standard"}),
+                where,
+            )
+            name = PlanJson.text(record["name"], f"{where}.name")
+            package = PlanJson.text(record["package"], f"{where}.package")
+            language = PlanJson.text(record["language"], f"{where}.language")
+            standard = PlanJson.text(record["standard"], f"{where}.standard")
+            if re.fullmatch(r"[a-z0-9]{1,32}", name) is None or package not in roots:
+                raise NativePlanError(f"{where} is invalid")
+            if language not in {"c", "c++"} or standard not in SOURCE_STANDARDS[language]:
+                raise NativePlanError(f"{where} has unsupported language or standard")
+            sources = []
+            for position, path in enumerate(PlanJson.array(record["sources"], f"{where}.sources")):
+                source = PlanPaths.regular_file(PlanJson.text(path, f"{where}.sources[{position}]"), f"{where}.sources")
+                PlanPaths.inside(source, roots[package], f"{where}.sources[{position}]")
+                sources.append(source)
+            named = []
+            for key in ("pkg-config", "libraries"):
+                values = [
+                    PlanJson.text(item, f"{where}.{key}") for item in PlanJson.array(record[key], f"{where}.{key}")
+                ]
+                if values != sorted(set(values)) or not all(NATIVE_NAME.fullmatch(item) for item in values):
+                    raise NativePlanError(f"{where}.{key} must be sorted, unique names")
+                named.append(tuple(values))
+            if not sources or [str(path) for path in sources] != sorted({str(path) for path in sources}):
+                raise NativePlanError(f"{where}.sources must be sorted, unique and not empty")
+            if named[0] and row.sysroot_kind == "windows-sdk":
+                raise NativePlanError(f"{where} pkg-config is unavailable for {row.label}")
+            result.append(NativeToolkitModule(name, package, language, standard, tuple(sources), named[0], named[1]))
+        if [module.name for module in result] != sorted({module.name for module in result}):
+            raise NativePlanError("native link plan toolkits must be sorted by unique name")
+        return tuple(result)
 
     def _auxiliary(
         self, value: object, roots: Mapping[str, Path], row: GeneratedTargetRow
@@ -791,6 +859,8 @@ class NativeBuildReport:
     deployment_target: str = ""
     warnings: list[str] = field(default_factory=list)
     auxiliary: dict[str, object] | None = None
+    # The toolkit modules built beside the executable, by file name.
+    toolkits: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, object]:
         result = asdict(self)
@@ -2994,6 +3064,17 @@ class NativePlanBuilder:
                     self._archive_static(report, staged, output)
                 else:
                     self._link(report, objects, staged, output, cache, prefetch, signer, apple, plan.sysroot_identity)
+                if output_kind == "executable":
+                    self._build_toolkits(
+                        plan,
+                        report,
+                        temporary,
+                        output.parent,
+                        toolchain,
+                        [*strict, *includes, *defines, f"-O{optimization}", *native_compile_flags],
+                        link_flags,
+                        pkg_config,
+                    )
             if cache is not None:
                 cache.prune()
             report.wall_s = time.perf_counter() - started
@@ -3001,6 +3082,81 @@ class NativePlanBuilder:
             if report_path is not None:
                 report.write(report_path)
             return report
+
+    def _build_toolkits(
+        self,
+        plan: NativeBuildPlan,
+        report: NativeBuildReport,
+        temporary: Path,
+        directory: Path,
+        toolchain: TargetToolchain,
+        compile_flags: Sequence[str],
+        link_flags: Sequence[str],
+        pkg_config: str,
+    ) -> None:
+        """Builds each toolkit module the plan names beside the executable, where
+        the shim's dispatcher looks first after BTRC_UI_TOOLKIT_PATH. A module
+        whose pkg-config packages this host lacks is not built, and the report
+        says so: the program then runs on the toolkits it has."""
+        tool = shutil.which(pkg_config) if any(module.pkg_config for module in plan.toolkits) else None
+        for module in plan.toolkits:
+            cflags: list[str] = []
+            libs: list[str] = []
+            if module.pkg_config:
+                found = tool is not None and (
+                    self._runner(
+                        [tool, "--exists", *module.pkg_config], capture_output=True, text=True, check=False, shell=False
+                    ).returncode
+                    == 0
+                )
+                if not found:
+                    report.warnings.append(
+                        f"toolkit {module.name} not built: pkg-config cannot find {', '.join(module.pkg_config)}"
+                    )
+                    continue
+                assert tool is not None
+                cflags = self._pkg_config_arguments(tool, "--cflags", module.pkg_config)
+                libs = self._pkg_config_arguments(tool, "--libs", module.pkg_config)
+            driver = toolchain.driver_for(module.language)
+            pic = ["-fPIC"] if plan.operating_system != "windows" else []
+            objects = []
+            for index, source in enumerate(module.sources):
+                object_path = temporary / f"toolkit-{module.name}-{index}.o"
+                self._run(
+                    [
+                        *driver,
+                        *SOURCE_LANGUAGE_ARGUMENTS[module.language],
+                        f"-std={module.standard}",
+                        *toolchain.arguments,
+                        *pic,
+                        *compile_flags,
+                        *cflags,
+                        "-c",
+                        str(source),
+                        "-o",
+                        str(object_path),
+                    ]
+                )
+                objects.append(str(object_path))
+            filename = module.filename(plan.operating_system)
+            staged = temporary / filename
+            self._run(
+                [
+                    *driver,
+                    *toolchain.arguments,
+                    "-shared",
+                    *objects,
+                    *libs,
+                    *(f"-l{name}" for name in module.libraries),
+                    *link_flags,
+                    "-o",
+                    str(staged),
+                ]
+            )
+            publication = ArtifactPublisher()
+            with publication.lock(directory, "native-toolkit-" + module.name):
+                os.replace(staged, directory / filename)
+            report.toolkits.append(filename)
 
     def _archive_static(self, report: NativeBuildReport, staged: Path, output: Path) -> None:
         publication = ArtifactPublisher()

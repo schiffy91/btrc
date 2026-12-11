@@ -282,6 +282,17 @@ class NativeAuxiliaryExecutable:
 
 
 @dataclass(frozen=True, order=True)
+class NativeToolkit:
+    """A shim toolkit module: a shared library built beside the executable and loaded at run time."""
+
+    language: str
+    standard: str
+    sources: tuple[str, ...]
+    pkg_config: tuple[str, ...]
+    libraries: tuple[str, ...]
+
+
+@dataclass(frozen=True, order=True)
 class NativeDeclaration:
     """One validated native manifest declaration before target filtering."""
 
@@ -296,6 +307,7 @@ class NativeDeclaration:
     modules: tuple[str, ...] = ()
     environments: tuple[str, ...] = ()
     auxiliary: NativeAuxiliaryExecutable | None = None
+    toolkit: NativeToolkit | None = None
 
     @property
     def selector(self) -> TargetSelector:
@@ -318,6 +330,7 @@ class NativeDeclaration:
             self.architectures,
             self.environments,
             self.auxiliary,
+            self.toolkit,
         ) == (
             other.kind,
             other.package,
@@ -329,6 +342,7 @@ class NativeDeclaration:
             other.architectures,
             other.environments,
             other.auxiliary,
+            other.toolkit,
         )
 
 
@@ -734,6 +748,12 @@ class NativeLinkPlan:
             for item in self.declarations
             if item.kind in {"source", "header", "auxiliary-executable"} and item.selected_for(self.target)
         )
+        paths.update(
+            source
+            for item in self.declarations
+            if item.toolkit is not None and item.selected_for(self.target)
+            for source in item.toolkit.sources
+        )
         # A Java binding reads class files through the Java class reader, not a header.
         paths.update(binding.header for binding in self.bindings if binding.language != "java")
         return tuple(sorted(paths))
@@ -862,6 +882,28 @@ class NativeLinkPlan:
             if len(auxiliaries) != 1:
                 raise IncludeResolutionError("a consumer must select exactly one daemon supervisor executable")
             result["auxiliary-executables"] = auxiliaries
+        # Shim toolkit modules (docs/design/native-and-themed-ui.md, 8.1),
+        # present exactly when a selected package declares one.
+        toolkits = sorted(
+            (
+                {
+                    "language": item.toolkit.language,
+                    "libraries": list(item.toolkit.libraries),
+                    "name": item.value,
+                    "package": item.package,
+                    "pkg-config": list(item.toolkit.pkg_config),
+                    "sources": list(item.toolkit.sources),
+                    "standard": item.toolkit.standard,
+                }
+                for item in selected
+                if item.toolkit is not None
+            ),
+            key=lambda record: record["name"],
+        )
+        if len({record["name"] for record in toolkits}) != len(toolkits):
+            raise IncludeResolutionError("a program must select each toolkit module once")
+        if toolkits:
+            result["toolkits"] = toolkits
         if self.generated_units:
             result["generated-units"] = [
                 unit.as_dict() for unit in sorted(self.generated_units, key=lambda unit: unit.name)
@@ -1519,6 +1561,7 @@ class PackageManifestValidator:
             "libraries",
             "bindings",
             "auxiliary-executables",
+            "toolkits",
         }
     )
     # The plan kind of each named native requirement.
@@ -1811,6 +1854,8 @@ class PackageManifestValidator:
                         environments=selector.environments,
                         auxiliary=NativeAuxiliaryExecutable(entry["kind"], protocol, tuple(sorted(requires))),
                     )
+                elif field == "toolkits":
+                    declaration = self._toolkit(root, package, entry, selector, modules, context)
                 elif field == "sources":
                     self._reject_unknown(
                         entry,
@@ -1887,6 +1932,69 @@ class PackageManifestValidator:
                     raise ValueError(f"{context} duplicates an earlier native declaration")
                 declarations.append(declaration)
         return tuple(sorted(declarations))
+
+    _TOOLKIT_NAME = re.compile(r"^[a-z0-9]{1,32}$")
+    _TOOLKIT_SYSTEMS = frozenset({"linux", "windows"})
+
+    def _toolkit(
+        self,
+        root: str,
+        package: str,
+        entry: Mapping,
+        selector: TargetSelector,
+        modules: tuple[str, ...],
+        context: str,
+    ) -> NativeDeclaration:
+        """A `[[native.toolkits]]` entry: a shim toolkit module for Linux or Windows."""
+        self._reject_unknown(
+            entry,
+            frozenset(
+                {"os", "arch", "env", "modules", "name", "language", "standard", "sources", "pkg-config", "libraries"}
+            ),
+            context,
+        )
+        name = entry.get("name")
+        if not isinstance(name, str) or self._TOOLKIT_NAME.fullmatch(name) is None:
+            raise ValueError(f"{context}.name must be 1 to 32 lowercase letters and digits")
+        if not selector.operating_systems or not set(selector.operating_systems) <= self._TOOLKIT_SYSTEMS:
+            raise ValueError(f"{context} must select os from linux and windows")
+        language = entry.get("language")
+        standard = entry.get("standard")
+        if language not in {"c", "c++"}:
+            raise ValueError(f"{context}.language must be c or c++")
+        if standard not in _SOURCE_STANDARDS[language]:
+            raise ValueError(f"{context}.standard is unsupported for {language}")
+        sources = entry.get("sources")
+        if not isinstance(sources, list) or not sources:
+            raise ValueError(f"{context}.sources must name the module's sources")
+        paths = tuple(
+            self._inside_path(root, source, f"{context}.sources[{index}]", directory=False)
+            for index, source in enumerate(sources)
+        )
+        if len(set(paths)) != len(paths):
+            raise ValueError(f"{context}.sources must be distinct")
+        named = []
+        for field in ("pkg-config", "libraries"):
+            values = entry.get(field, [])
+            if (
+                not isinstance(values, list)
+                or not all(isinstance(value, str) and _NATIVE_NAME.fullmatch(value) for value in values)
+                or len(set(values)) != len(values)
+            ):
+                raise ValueError(f"{context}.{field} must be distinct names")
+            named.append(tuple(sorted(values)))
+        return NativeDeclaration(
+            "toolkit",
+            package,
+            name,
+            language=language,
+            standard=standard,
+            operating_systems=selector.operating_systems,
+            architectures=selector.architectures,
+            modules=modules,
+            environments=selector.environments,
+            toolkit=NativeToolkit(language, standard, tuple(sorted(paths)), named[0], named[1]),
+        )
 
     def _unmanaged_handle_bindings(self, value, symbols, resources, context, language):
         """Raw handles whose selected lifetime operation BTRC may call directly.
