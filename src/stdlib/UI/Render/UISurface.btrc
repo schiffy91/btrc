@@ -9,6 +9,9 @@
 //! again when nothing else is pending. However many writes happen between
 //! two display frames, the surface builds once.
 //!
+//! The renderer's GPU objects live on the view's device, so call `close()`
+//! before `GUI.close()` closes that device.
+//!
 //! @example
 //! ```btrc no-run
 //! import Library.UI.Layout;
@@ -24,14 +27,19 @@
 //! 	}
 //! }
 //!
-//! GUI.initialize();
-//! var window = GUI.createWindow("Greeting", 320.0, 200.0);
-//! var view = GUI.createGPUView();
-//! window.attachRoot(view);
-//! var surface = UISurface(Greeting());
-//! surface.attach(window, view);
-//! window.show();
-//! GUI.run();
+//! int main() {
+//! 	GUI.initialize();
+//! 	var window = GUI.createWindow("Greeting", 320.0, 200.0);
+//! 	var view = GUI.createGPUView();
+//! 	window.attachRoot(view);
+//! 	var surface = UISurface(Greeting());
+//! 	surface.attach(window, view);
+//! 	window.show();
+//! 	GUI.run();
+//! 	surface.close();
+//! 	GUI.close();
+//! 	return 0;
+//! }
 //! ```
 
 import Library.Core.Collections.Vector;
@@ -121,14 +129,24 @@ class UIViewChild implements IUISurfaceChild {
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
 }
 
-/* One placed native view and what the surface last told it. */
+/// One placed native view and what the surface last told it, so the
+/// surface calls the view only when its box or visibility changes.
 class UISurfacePlacement {
+	/// The element whose box the view fills.
 	public UIId id;
+	/// The native view.
 	public IUISurfaceChild child;
+	/// The box, in window points, the view was last arranged to.
 	public BoundingBox box;
+	/// Whether the view has been arranged at least once.
 	public bool placed = false;
+	/// Whether the view was last shown.
 	public bool visible = true;
 
+	/// A view not yet arranged.
+	///
+	/// @param id the element whose box the view fills
+	/// @param child the native view
 	public UISurfacePlacement(UIId id, IUISurfaceChild child) {
 		self.id = id;
 		self.child = child;
