@@ -1,0 +1,147 @@
+import Library.Core.Collections.Array;
+import Library.UI.Icons.VectorDrawing;
+import Library.UI.Icons.VectorPath;
+import Library.UI.Icons.VectorRasterizer;
+import Library.Testing.Expect;
+
+float sum(Array<float> values) {
+	float total = 0.0f;
+	for value in values { total += value; }
+	return total;
+}
+
+bool near(double value, double expected, double tolerance) { return value >= expected - tolerance && value <= expected + tolerance; }
+
+void pathData() {
+	var path = VectorPath.parse("M10,20 l5-5 h3 v-2 H1 V0 z m1 1 L2 2");
+	var contours = path.flatten(VectorTransform.identity(), 0.1);
+	Expect.intEq(contours.length, 2);
+	Expect.isTrue(contours.get(0).closed && !contours.get(1).closed, "first subpath closed, second open");
+	Expect.isTrue(contours.get(0).x(1) == 15.0 && contours.get(0).y(1) == 15.0, "relative line");
+	Expect.isTrue(contours.get(0).x(4) == 1.0 && contours.get(0).y(5) == 0.0, "absolute H and V");
+	Expect.isTrue(contours.get(1).x(0) == 11.0 && contours.get(1).y(0) == 21.0, "relative move after Z starts at the subpath start");
+	var compact = VectorPath.parse("M.5.5-1.5e1-2");
+	var points = compact.flatten(VectorTransform.identity(), 0.1).get(0);
+	Expect.isTrue(points.x(0) == 0.5 && points.y(0) == 0.5 && points.x(1) == -15.0 && points.y(1) == -2.0, "numbers without separators");
+	var curves = VectorPath.parse("M0 0C0 10 10 10 10 0S20-10 20 0Q25 10 30 0T40 0A5 5 0 0 1 50 0a5 5 0 1 0 10 0");
+	var flat = curves.flatten(VectorTransform.identity(), 0.01).get(0);
+	Expect.isTrue(near(flat.x(flat.length - 1), 60.0, 1e-9) && near(flat.y(flat.length - 1), 0.0, 1e-9), "curves end where they say");
+	double lowest = 0.0;
+	double highest = 0.0;
+	for (int index = 0; index < flat.length; index++) {
+		if (flat.y(index) > lowest) { lowest = flat.y(index); }
+		if (flat.y(index) < highest) { highest = flat.y(index); }
+	}
+	Expect.isTrue(near(lowest, 7.5, 0.02), f"cubic peak 7.5, got {lowest}");
+	Expect.isTrue(near(highest, -7.5, 0.02), f"reflected cubic trough -7.5, got {highest}");
+	bool threw = false;
+	try {
+		VectorPath.parse("L 1 2");
+	} catch (string error) {
+		threw = error.indexOf("must start with a move") >= 0;
+	}
+	Expect.isTrue(threw, "data must start with a move");
+	print("PASS: path data");
+}
+
+void arcs() {
+	var path = VectorPath();
+	path.ellipse(0.0, 0.0, 10.0, 5.0);
+	var ring = path.flatten(VectorTransform.identity(), 0.001).get(0);
+	for (int index = 0; index < ring.length; index++) {
+		double x = ring.x(index) / 10.0;
+		double y = ring.y(index) / 5.0;
+		Expect.isTrue(near(x * x + y * y, 1.0, 0.001), "points on the ellipse");
+	}
+	var small = VectorPath();
+	small.moveTo(0.0, 0.0);
+	small.arcTo(1.0, 1.0, 0.0, false, true, 10.0, 0.0);
+	var grown = small.flatten(VectorTransform.identity(), 0.001).get(0);
+	double highest = 0.0;
+	for (int index = 0; index < grown.length; index++) {
+		if (grown.y(index) < highest) { highest = grown.y(index); }
+	}
+	Expect.isTrue(near(highest, -5.0, 0.01), f"radius grows to reach the end, sweeping clockwise on screen: {highest}");
+	print("PASS: arcs");
+}
+
+void transforms() {
+	var t = VectorTransform.parse("translate(10 20) rotate(90) scale(2)");
+	Expect.isTrue(near(t.mapX(1.0, 0.0), 10.0, 1e-9) && near(t.mapY(1.0, 0.0), 22.0, 1e-9), "applied right to left");
+	var around = VectorTransform.parse("rotate(180, 5, 5)");
+	Expect.isTrue(near(around.mapX(0.0, 0.0), 10.0, 1e-9) && near(around.mapY(0.0, 0.0), 10.0, 1e-9), "rotate about a centre");
+	var matrix = VectorTransform.parse("matrix(1,0,0,1,3,4),skewX(45)");
+	Expect.isTrue(near(matrix.mapX(0.0, 1.0), 4.0, 1e-9) && near(matrix.mapY(0.0, 1.0), 5.0, 1e-9), "matrix and skew");
+	Expect.isTrue(near(VectorTransform.scaling(3.0, 3.0).lengthScale(), 3.0, 1e-12), "length scale");
+	print("PASS: transforms");
+}
+
+void documents() {
+	string svg = "<?xml version=\"1.0\"?>\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\" [ <!ENTITY a \"b\"> ]>\n<!-- a comment with <tags> -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:inkscape=\"x\" width=\"48px\" height=\"48px\" viewBox=\"0 0 24 24\">\n<title>t &amp; u</title><defs><path id=\"hidden\" d=\"M0 0h24v24z\"/></defs>\n<inkscape:namedview><path d=\"M0 0h1v1z\"/></inkscape:namedview>\n<g fill=\"currentColor\" stroke-width=\"3\" transform=\"translate(1,1)\" opacity=\".5\">\n<rect x=\"1\" y=\"2\" width=\"4\" height=\"6\" rx=\"1\"/>\n<circle cx=\"12\" cy=\"12\" r=\"3\" style=\"fill:none; stroke: #00000080\"/>\n<polyline points=\"1,1 5,5 9,1\" fill=\"none\" stroke=\"black\" stroke-linecap=\"round\" stroke-linejoin=\"bevel\"/>\n<path d=\"M0 0h2\" display=\"none\"/><line x1=\"0\" y1=\"0\" x2=\"4\" y2=\"0\" stroke=\"red\"/>\n</g><ellipse cx=\"5\" cy=\"5\" rx=\"2\" ry=\"1\" fill-rule=\"evenodd\" fill-opacity=\"25%\"/></svg>";
+	var drawing = VectorDrawing.parse(svg);
+	Expect.intEq(drawing.shapes.length, 5);
+	Expect.isTrue(drawing.viewWidth == 24.0 && drawing.viewHeight == 24.0 && drawing.keepAspect, "view box");
+	var rect = drawing.shapes.get(0);
+	Expect.isTrue(rect.fillAlpha == 0.5 && !rect.hasStroke(), "group opacity reaches the rectangle");
+	var circle = drawing.shapes.get(1);
+	Expect.isTrue(!circle.hasFill() && near(circle.strokeAlpha, 0.5 * 128.0 / 255.0, 1e-9) && circle.strokeWidth == 3.0, "style overrides attributes");
+	var polyline = drawing.shapes.get(2);
+	Expect.isTrue(polyline.lineCap == VECTOR_CAP_ROUND && polyline.lineJoin == VECTOR_JOIN_BEVEL && !polyline.hasFill(), "line caps and joins");
+	Expect.isTrue(!drawing.shapes.get(3).hasFill() && drawing.shapes.get(3).hasStroke(), "a line is never filled");
+	var ellipse = drawing.shapes.get(4);
+	Expect.isTrue(ellipse.fillRule == VECTOR_FILL_EVENODD && ellipse.fillAlpha == 0.25, "fill rule and fill opacity");
+	var sized = VectorDrawing.parse("<svg width='32' height='16'><rect width='32' height='16'/></svg>");
+	Expect.isTrue(sized.viewWidth == 32.0 && sized.viewHeight == 16.0, "size without a view box");
+	Vector<string> broken = ["<svg viewBox='0 0 1 1'><path d='M0 0'>", "<g/>", "<svg><rect/></svg>", "<svg viewBox='0 0 1 1'><path d='M0 0 Q'/></svg>", "<svg viewBox='0 0 1 1' fill=red></svg>"];
+	for text in broken {
+		bool threw = false;
+		try {
+			VectorDrawing.parse(text);
+		} catch (string error) {
+			threw = error.startsWith("SVG");
+		}
+		Expect.isTrue(threw, f"rejects {text}");
+	}
+	print("PASS: documents");
+}
+
+void coverage() {
+	var square = VectorDrawing.parse("<svg viewBox='0 0 10 10'><rect x='2.5' y='2.5' width='5' height='5'/></svg>");
+	var values = VectorRasterizer.coverage(square, 10, 10);
+	Expect.isTrue(near((double)sum(values), 25.0, 0.01), "area of a half-pixel aligned square");
+	Expect.isTrue(near((double)values.get(2 * 10 + 2), 0.25, 0.01) && values.get(5 * 10 + 5) == 1.0f, "corner pixel a quarter covered");
+	var disc = VectorDrawing.parse("<svg viewBox='0 0 64 64'><circle cx='32' cy='32' r='20'/></svg>");
+	double area = (double)sum(VectorRasterizer.coverage(disc, 64, 64));
+	Expect.isTrue(near(area, 3.14159265 * 400.0, 2.0), f"disc area {area}");
+	var hole = VectorDrawing.parse("<svg viewBox='0 0 20 20'><path fill-rule='evenodd' d='M0 0h20v20H0zM5 5h10v10H5z'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(hole, 20, 20)), 300.0, 0.01), "even-odd hole");
+	var wound = VectorDrawing.parse("<svg viewBox='0 0 20 20'><path d='M0 0h20v20H0zM5 5h10v10H5z'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(wound, 20, 20)), 400.0, 0.01), "non-zero fills the same-wound inner square");
+	var reversed = VectorDrawing.parse("<svg viewBox='0 0 20 20'><path d='M0 0h20v20H0zM5 5v10h10V5z'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(reversed, 20, 20)), 300.0, 0.01), "non-zero leaves the reverse-wound hole");
+	var stroke = VectorDrawing.parse("<svg viewBox='0 0 20 20'><path d='M5 10H15' stroke='#000' stroke-width='2' fill='none'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(stroke, 20, 20)), 20.0, 0.05), "butt stroke area");
+	var squared = VectorDrawing.parse("<svg viewBox='0 0 20 20'><path d='M5 10H15' stroke='#000' stroke-width='2' stroke-linecap='square'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(squared, 20, 20)), 24.0, 0.05), "square caps add a half width at each end");
+	var round = VectorDrawing.parse("<svg viewBox='0 0 40 40'><path d='M10 20H30' stroke='#000' stroke-width='8' stroke-linecap='round'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(round, 40, 40)), 160.0 + 3.14159265 * 16.0, 0.5), "round caps add a disc");
+	var frame = VectorDrawing.parse("<svg viewBox='0 0 20 20'><rect x='5' y='5' width='10' height='10' fill='none' stroke='#000' stroke-width='2'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(frame, 20, 20)), 144.0 - 64.0, 0.05), "closed stroke with miter corners");
+	var bevel = VectorDrawing.parse("<svg viewBox='0 0 20 20'><rect x='5' y='5' width='10' height='10' fill='none' stroke='#000' stroke-width='2' stroke-linejoin='bevel'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(bevel, 20, 20)), 80.0 - 4.0 * 0.5, 0.05), "bevel cuts each corner by half a square");
+	var mask = VectorRasterizer.render(disc, 64, 64);
+	Expect.isTrue(mask.pixel(32, 32).alpha == 255 && mask.pixel(0, 0).alpha == 0 && mask.pixel(32, 32).red == 255, "white mask with coverage in alpha");
+	var stretched = VectorDrawing.parse("<svg viewBox='0 0 10 10' preserveAspectRatio='none'><rect width='10' height='10'/></svg>");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(stretched, 20, 10)), 200.0, 0.01), "preserveAspectRatio none stretches");
+	Expect.isTrue(near((double)sum(VectorRasterizer.coverage(square, 40, 20)), 100.0, 0.01), "meet keeps the aspect ratio, centred");
+	print("PASS: coverage");
+}
+
+int main() {
+	pathData();
+	arcs();
+	transforms();
+	documents();
+	coverage();
+	return 0;
+}

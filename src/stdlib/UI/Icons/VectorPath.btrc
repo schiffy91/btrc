@@ -1,0 +1,796 @@
+//! Vector paths: lines, quadratic and cubic Béziers and elliptical arcs, in
+//! user units, with the affine transforms SVG applies to them.
+//!
+//! `VectorPath.parse` reads SVG path data with every command (`M L H V C S
+//! Q T A Z`, absolute and relative). `flatten` turns a path into polygons
+//! within a tolerance, which is what the rasterizer fills and strokes.
+//!
+//! @example
+//!     import Library.UI.Icons.VectorPath;
+//!
+//!     var path = VectorPath.parse("M2 2h20v20H2z");
+//!     var contours = path.flatten(VectorTransform.identity(), 0.1);
+//!     if (contours.length != 1 || !contours.get(0).closed) { return 1; }
+//!     if (contours.get(0).length != 4) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+
+/// An affine transform: `x' = a*x + c*y + e`, `y' = b*x + d*y + f`, the
+/// matrix SVG's `transform` attribute writes as `matrix(a b c d e f)`.
+class VectorTransform {
+	/// The x scale and rotation term.
+	public double a;
+	/// The y shear and rotation term applied to x.
+	public double b;
+	/// The x shear and rotation term applied to y.
+	public double c;
+	/// The y scale and rotation term.
+	public double d;
+	/// The x translation.
+	public double e;
+	/// The y translation.
+	public double f;
+
+	/// A transform from its six terms.
+	public VectorTransform(double a, double b, double c, double d, double e, double f) {
+		self.a = a;
+		self.b = b;
+		self.c = c;
+		self.d = d;
+		self.e = e;
+		self.f = f;
+	}
+
+	/// The transform that changes nothing.
+	///
+	/// @returns the identity
+	class VectorTransform identity() { return VectorTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0); }
+
+	/// A translation.
+	///
+	/// @param x the x offset
+	/// @param y the y offset
+	/// @returns the transform
+	class VectorTransform translation(double x, double y) { return VectorTransform(1.0, 0.0, 0.0, 1.0, x, y); }
+
+	/// A scale about the origin.
+	///
+	/// @param x the x factor
+	/// @param y the y factor
+	/// @returns the transform
+	class VectorTransform scaling(double x, double y) { return VectorTransform(x, 0.0, 0.0, y, 0.0, 0.0); }
+
+	/// A rotation about the origin; positive angles turn x towards y.
+	///
+	/// @param degrees the angle
+	/// @returns the transform
+	class VectorTransform rotation(double degrees) {
+		double radians = Math.toRadiansDouble(degrees);
+		double cosine = Math.cosDouble(radians);
+		double sine = Math.sinDouble(radians);
+		return VectorTransform(cosine, sine, -sine, cosine, 0.0, 0.0);
+	}
+
+	/// This transform applied after `inner`: a point goes through `inner`
+	/// first, then through this one.
+	///
+	/// @param inner the transform applied first
+	/// @returns the combined transform
+	public VectorTransform after(VectorTransform inner) {
+		return VectorTransform(self.a * inner.a + self.c * inner.b, self.b * inner.a + self.d * inner.b, self.a * inner.c + self.c * inner.d, self.b * inner.c + self.d * inner.d, self.a * inner.e + self.c * inner.f + self.e, self.b * inner.e + self.d * inner.f + self.f);
+	}
+
+	/// Where the point lands on x.
+	///
+	/// @param x the point's x
+	/// @param y the point's y
+	/// @returns the transformed x
+	public double mapX(double x, double y) { return self.a * x + self.c * y + self.e; }
+
+	/// Where the point lands on y.
+	///
+	/// @param x the point's x
+	/// @param y the point's y
+	/// @returns the transformed y
+	public double mapY(double x, double y) { return self.b * x + self.d * y + self.f; }
+
+	/// How much the transform scales lengths on average: the square root of
+	/// its area factor. Exact for uniform scales and rotations; a stroke
+	/// width under a non-uniform scale uses this mean.
+	///
+	/// @returns the length factor
+	public double lengthScale() { return Math.sqrtDouble(Math.absDouble(self.a * self.d - self.b * self.c)); }
+
+	/// Reads SVG's transform list: `matrix`, `translate`, `scale`, `rotate`
+	/// (with an optional centre), `skewX` and `skewY`, applied right to left
+	/// as SVG does.
+	///
+	/// @param text the attribute's value
+	/// @returns the transform
+	/// @throws when the list is malformed
+	class VectorTransform parse(string text) {
+		var result = VectorTransform.identity();
+		var scanner = VectorNumberScanner(text);
+		while (true) {
+			scanner.skipSeparators();
+			if (scanner.atEnd()) { break; }
+			int start = scanner.position;
+			while (!scanner.atEnd() && scanner.current() != '(' && scanner.current() != ' ' && scanner.current() != '\t' && scanner.current() != '\n' && scanner.current() != '\r') { scanner.position++; }
+			string name = text.substring(start, scanner.position - start);
+			scanner.skipSeparators();
+			if (scanner.atEnd() || scanner.current() != '(') { throw f"SVG transform: expected '(' after '{name}' in '{text}'"; }
+			scanner.position++;
+			Vector<double> values = [];
+			while (true) {
+				scanner.skipSeparators();
+				if (scanner.atEnd()) { throw f"SVG transform: unclosed '{name}(' in '{text}'"; }
+				if (scanner.current() == ')') {
+					scanner.position++;
+					break;
+				}
+				values.push(scanner.number());
+			}
+			result = result.after(VectorTransform.named(name, values, text));
+		}
+		return result;
+	}
+
+	private class VectorTransform named(string name, Vector<double> values, string text) {
+		int count = values.length;
+		if (name == "matrix" && count == 6) { return VectorTransform(values.get(0), values.get(1), values.get(2), values.get(3), values.get(4), values.get(5)); }
+		if (name == "translate" && (count == 1 || count == 2)) { return VectorTransform.translation(values.get(0), count == 2 ? values.get(1) : 0.0); }
+		if (name == "scale" && (count == 1 || count == 2)) { return VectorTransform.scaling(values.get(0), count == 2 ? values.get(1) : values.get(0)); }
+		if (name == "rotate" && (count == 1 || count == 3)) {
+			var turn = VectorTransform.rotation(values.get(0));
+			if (count == 1) { return turn; }
+			double x = values.get(1);
+			double y = values.get(2);
+			return VectorTransform.translation(x, y).after(turn).after(VectorTransform.translation(-x, -y));
+		}
+		if (name == "skewX" && count == 1) { return VectorTransform(1.0, 0.0, Math.tanDouble(Math.toRadiansDouble(values.get(0))), 1.0, 0.0, 0.0); }
+		if (name == "skewY" && count == 1) { return VectorTransform(1.0, Math.tanDouble(Math.toRadiansDouble(values.get(0))), 0.0, 1.0, 0.0, 0.0); }
+		throw f"SVG transform: '{name}' with {count} values in '{text}'";
+	}
+}
+
+/// Reads the numbers of SVG attribute syntax: optional sign, digits, a
+/// fraction and an exponent, separated by white space or commas, or by
+/// nothing where a sign or a second point starts the next number.
+class VectorNumberScanner {
+	private string _text;
+	/// The next character's index.
+	public int position = 0;
+
+	/// A scanner at the start of `text`.
+	public VectorNumberScanner(string text) { self._text = text; }
+
+	/// Whether every character has been read.
+	///
+	/// @returns true at the end
+	public bool atEnd() { return self.position >= self._text.length; }
+
+	/// The next character.
+	///
+	/// @returns the character at `position`
+	public char current() { return self._text[self.position]; }
+
+	/// Skips white space and at most one comma.
+	public void skipSeparators() {
+		bool comma = false;
+		while (!self.atEnd()) {
+			char c = self.current();
+			if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f') {
+				self.position++;
+			} else if (c == ',' && !comma) {
+				comma = true;
+				self.position++;
+			} else {
+				break;
+			}
+		}
+	}
+
+	/// Whether a number starts at the next character.
+	///
+	/// @returns true before a digit, sign or point
+	public bool atNumber() {
+		if (self.atEnd()) { return false; }
+		char c = self.current();
+		return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.';
+	}
+
+	/// Reads one number after any separators.
+	///
+	/// @returns the number
+	/// @throws when no number starts there
+	public double number() {
+		self.skipSeparators();
+		int start = self.position;
+		bool negative = false;
+		if (!self.atEnd() && (self.current() == '-' || self.current() == '+')) {
+			negative = self.current() == '-';
+			self.position++;
+		}
+		double value = 0.0;
+		bool digits = false;
+		while (!self.atEnd() && self.current() >= '0' && self.current() <= '9') {
+			value = value * 10.0 + (double)(self.current() - '0');
+			digits = true;
+			self.position++;
+		}
+		if (!self.atEnd() && self.current() == '.') {
+			self.position++;
+			double place = 0.1;
+			while (!self.atEnd() && self.current() >= '0' && self.current() <= '9') {
+				value += (double)(self.current() - '0') * place;
+				place *= 0.1;
+				digits = true;
+				self.position++;
+			}
+		}
+		if (!digits) { throw f"SVG: expected a number at {start} in '{self._text}'"; }
+		if (!self.atEnd() && (self.current() == 'e' || self.current() == 'E')) {
+			int mark = self.position;
+			self.position++;
+			bool negativeExponent = false;
+			if (!self.atEnd() && (self.current() == '-' || self.current() == '+')) {
+				negativeExponent = self.current() == '-';
+				self.position++;
+			}
+			int exponent = 0;
+			bool exponentDigits = false;
+			while (!self.atEnd() && self.current() >= '0' && self.current() <= '9') {
+				exponent = exponent * 10 + (int)(self.current() - '0');
+				exponentDigits = true;
+				self.position++;
+			}
+			if (exponentDigits) {
+				value *= Math.powDouble(10.0, (double)(negativeExponent ? -exponent : exponent));
+			} else {
+				self.position = mark;
+			}
+		}
+		return negative ? -value : value;
+	}
+
+	/// Reads an arc flag: `0` or `1`, which needs no separator after it.
+	///
+	/// @returns the flag
+	/// @throws when the next character is neither
+	public bool flag() {
+		self.skipSeparators();
+		if (self.atEnd() || (self.current() != '0' && self.current() != '1')) { throw f"SVG: expected an arc flag at {self.position} in '{self._text}'"; }
+		bool set = self.current() == '1';
+		self.position++;
+		return set;
+	}
+}
+
+/// One polygon or polyline of a flattened path, in the units of the
+/// transform it was flattened with.
+class VectorContour {
+	/// The points: x and y alternating.
+	public Vector<double> points = [];
+	/// Whether the path closed it with `Z`.
+	public bool closed = false;
+
+	/// An empty, open contour.
+	public VectorContour() {}
+
+	/// How many points it has.
+	public int length {
+		get { return self.points.length / 2; }
+	}
+
+	/// The x of point `index`.
+	///
+	/// @param index the point, from 0
+	/// @returns its x
+	public double x(int index) { return self.points.get(index * 2); }
+
+	/// The y of point `index`.
+	///
+	/// @param index the point, from 0
+	/// @returns its y
+	public double y(int index) { return self.points.get(index * 2 + 1); }
+
+	/// Appends a point unless it repeats the last one.
+	///
+	/// @param x the x
+	/// @param y the y
+	public void add(double x, double y) {
+		int count = self.length;
+		if (count > 0 && Math.absDouble(self.x(count - 1) - x) < 1e-9 && Math.absDouble(self.y(count - 1) - y) < 1e-9) { return; }
+		self.points.push(x);
+		self.points.push(y);
+	}
+}
+
+/// What one path command does.
+enum VectorVerb {
+	/// Starts a new subpath at one point.
+	VECTOR_MOVE,
+	/// A straight line to one point.
+	VECTOR_LINE,
+	/// A quadratic Bézier: one control point, then the end.
+	VECTOR_QUADRATIC,
+	/// A cubic Bézier: two control points, then the end.
+	VECTOR_CUBIC,
+	/// Closes the subpath with a line back to its start.
+	VECTOR_CLOSE
+};
+
+/// A path in user units. Arcs become cubic Béziers as they are added, so a
+/// path holds only moves, lines, quadratics, cubics and closes.
+class VectorPath {
+	private Vector<int> _verbs = [];
+	private Vector<double> _points = [];
+	private double _startX = 0.0;
+	private double _startY = 0.0;
+	private double _lastX = 0.0;
+	private double _lastY = 0.0;
+
+	/// An empty path.
+	public VectorPath() {}
+
+	/// How many commands the path has.
+	public int length {
+		get { return self._verbs.length; }
+	}
+
+	/// Whether the path has no commands.
+	///
+	/// @returns true when empty
+	public bool isEmpty() { return self._verbs.isEmpty(); }
+
+	/// The current point's x: where the last command ended.
+	///
+	/// @returns the x
+	public double currentX() { return self._lastX; }
+
+	/// The current point's y.
+	///
+	/// @returns the y
+	public double currentY() { return self._lastY; }
+
+	/// Starts a subpath.
+	///
+	/// @param x the start's x
+	/// @param y the start's y
+	public void moveTo(double x, double y) {
+		self._verbs.push((int)VECTOR_MOVE);
+		self.point(x, y);
+		self._startX = x;
+		self._startY = y;
+	}
+
+	/// A line from the current point.
+	///
+	/// @param x the end's x
+	/// @param y the end's y
+	public void lineTo(double x, double y) {
+		self.ensureStarted();
+		self._verbs.push((int)VECTOR_LINE);
+		self.point(x, y);
+	}
+
+	/// A quadratic Bézier from the current point.
+	///
+	/// @param controlX the control point's x
+	/// @param controlY the control point's y
+	/// @param x the end's x
+	/// @param y the end's y
+	public void quadTo(double controlX, double controlY, double x, double y) {
+		self.ensureStarted();
+		self._verbs.push((int)VECTOR_QUADRATIC);
+		self.point(controlX, controlY);
+		self.point(x, y);
+	}
+
+	/// A cubic Bézier from the current point.
+	///
+	/// @param firstX the first control point's x
+	/// @param firstY the first control point's y
+	/// @param secondX the second control point's x
+	/// @param secondY the second control point's y
+	/// @param x the end's x
+	/// @param y the end's y
+	public void cubicTo(double firstX, double firstY, double secondX, double secondY, double x, double y) {
+		self.ensureStarted();
+		self._verbs.push((int)VECTOR_CUBIC);
+		self.point(firstX, firstY);
+		self.point(secondX, secondY);
+		self.point(x, y);
+	}
+
+	/// An elliptical arc from the current point, as SVG's `A` command
+	/// describes it, converted to cubic Béziers of at most a quarter turn
+	/// each. Radii too small to reach the end grow as SVG requires; a zero
+	/// radius draws a line.
+	///
+	/// @param radiusX the ellipse's x radius
+	/// @param radiusY the ellipse's y radius
+	/// @param rotation the ellipse's x axis angle in degrees
+	/// @param largeArc whether to take the arc longer than half a turn
+	/// @param sweep whether to go in the direction of increasing angle
+	/// @param x the end's x
+	/// @param y the end's y
+	public void arcTo(double radiusX, double radiusY, double rotation, bool largeArc, bool sweep, double x, double y) {
+		self.ensureStarted();
+		double startX = self._lastX;
+		double startY = self._lastY;
+		if (Math.absDouble(startX - x) < 1e-12 && Math.absDouble(startY - y) < 1e-12) { return; }
+		double rx = Math.absDouble(radiusX);
+		double ry = Math.absDouble(radiusY);
+		if (rx < 1e-12 || ry < 1e-12) {
+			self.lineTo(x, y);
+			return;
+		}
+		double phi = Math.toRadiansDouble(rotation);
+		double cosPhi = Math.cosDouble(phi);
+		double sinPhi = Math.sinDouble(phi);
+		double halfX = (startX - x) / 2.0;
+		double halfY = (startY - y) / 2.0;
+		double primeX = cosPhi * halfX + sinPhi * halfY;
+		double primeY = -sinPhi * halfX + cosPhi * halfY;
+		double lambda = (primeX * primeX) / (rx * rx) + (primeY * primeY) / (ry * ry);
+		if (lambda > 1.0) {
+			double grow = Math.sqrtDouble(lambda);
+			rx *= grow;
+			ry *= grow;
+		}
+		double numerator = rx * rx * ry * ry - rx * rx * primeY * primeY - ry * ry * primeX * primeX;
+		double denominator = rx * rx * primeY * primeY + ry * ry * primeX * primeX;
+		double factor = denominator > 0.0 ? Math.sqrtDouble(Math.maxDouble(0.0, numerator / denominator)) : 0.0;
+		if (largeArc == sweep) { factor = -factor; }
+		double centerPrimeX = factor * rx * primeY / ry;
+		double centerPrimeY = -factor * ry * primeX / rx;
+		double centerX = cosPhi * centerPrimeX - sinPhi * centerPrimeY + (startX + x) / 2.0;
+		double centerY = sinPhi * centerPrimeX + cosPhi * centerPrimeY + (startY + y) / 2.0;
+		double startAngle = Math.atan2Double((primeY - centerPrimeY) / ry, (primeX - centerPrimeX) / rx);
+		double endAngle = Math.atan2Double((-primeY - centerPrimeY) / ry, (-primeX - centerPrimeX) / rx);
+		double delta = endAngle - startAngle;
+		double tau = Math.TAUDouble();
+		if (sweep && delta < 0.0) { delta += tau; }
+		if (!sweep && delta > 0.0) { delta -= tau; }
+		int pieces = (int)Math.ceilDouble(Math.absDouble(delta) / (tau / 4.0) - 1e-9);
+		if (pieces < 1) { pieces = 1; }
+		double step = delta / (double)pieces;
+		double handle = 4.0 / 3.0 * Math.tanDouble(step / 4.0);
+		double angle = startAngle;
+		for (int piece = 0; piece < pieces; piece++) {
+			double next = angle + step;
+			double cos0 = Math.cosDouble(angle);
+			double sin0 = Math.sinDouble(angle);
+			double cos1 = Math.cosDouble(next);
+			double sin1 = Math.sinDouble(next);
+			double x1 = rx * (cos0 - handle * sin0);
+			double y1 = ry * (sin0 + handle * cos0);
+			double x2 = rx * (cos1 + handle * sin1);
+			double y2 = ry * (sin1 - handle * cos1);
+			double endX = rx * cos1;
+			double endY = ry * sin1;
+			bool last = piece == pieces - 1;
+			self.cubicTo(centerX + cosPhi * x1 - sinPhi * y1, centerY + sinPhi * x1 + cosPhi * y1, centerX + cosPhi * x2 - sinPhi * y2, centerY + sinPhi * x2 + cosPhi * y2, last ? x : centerX + cosPhi * endX - sinPhi * endY, last ? y : centerY + sinPhi * endX + cosPhi * endY);
+			angle = next;
+		}
+	}
+
+	/// Closes the subpath; the current point returns to its start.
+	public void close() {
+		if (self._verbs.isEmpty()) { return; }
+		self._verbs.push((int)VECTOR_CLOSE);
+		self._lastX = self._startX;
+		self._lastY = self._startY;
+	}
+
+	/// An ellipse as four arcs, starting at its rightmost point and going
+	/// in the direction of increasing angle.
+	///
+	/// @param centerX the centre's x
+	/// @param centerY the centre's y
+	/// @param radiusX the x radius
+	/// @param radiusY the y radius
+	public void ellipse(double centerX, double centerY, double radiusX, double radiusY) {
+		self.moveTo(centerX + radiusX, centerY);
+		self.arcTo(radiusX, radiusY, 0.0, false, true, centerX, centerY + radiusY);
+		self.arcTo(radiusX, radiusY, 0.0, false, true, centerX - radiusX, centerY);
+		self.arcTo(radiusX, radiusY, 0.0, false, true, centerX, centerY - radiusY);
+		self.arcTo(radiusX, radiusY, 0.0, false, true, centerX + radiusX, centerY);
+		self.close();
+	}
+
+	/// A rectangle with optional elliptical corners, as SVG's `rect` draws
+	/// it: radii are clamped to half the sides.
+	///
+	/// @param x the left edge
+	/// @param y the top edge
+	/// @param width the width
+	/// @param height the height
+	/// @param radiusX the corners' x radius
+	/// @param radiusY the corners' y radius
+	public void rectangle(double x, double y, double width, double height, double radiusX = 0.0, double radiusY = 0.0) {
+		double rx = Math.minDouble(Math.absDouble(radiusX), width / 2.0);
+		double ry = Math.minDouble(Math.absDouble(radiusY), height / 2.0);
+		if (rx <= 0.0 || ry <= 0.0) {
+			self.moveTo(x, y);
+			self.lineTo(x + width, y);
+			self.lineTo(x + width, y + height);
+			self.lineTo(x, y + height);
+			self.close();
+			return;
+		}
+		self.moveTo(x + rx, y);
+		self.lineTo(x + width - rx, y);
+		self.arcTo(rx, ry, 0.0, false, true, x + width, y + ry);
+		self.lineTo(x + width, y + height - ry);
+		self.arcTo(rx, ry, 0.0, false, true, x + width - rx, y + height);
+		self.lineTo(x + rx, y + height);
+		self.arcTo(rx, ry, 0.0, false, true, x, y + height - ry);
+		self.lineTo(x, y + ry);
+		self.arcTo(rx, ry, 0.0, false, true, x + rx, y);
+		self.close();
+	}
+
+	/// Appends every command of `other`, through `transform` when one is
+	/// given. An affine map keeps Béziers Béziers, so nothing is flattened.
+	///
+	/// @param other the path to append
+	/// @param transform applied to every point of `other`, or null for none
+	public void append(VectorPath other, VectorTransform? transform = null) {
+		var map = transform ?? VectorTransform.identity();
+		Vector<double> mapped = [];
+		for (int index = 0; index + 1 < other._points.length; index += 2) {
+			double x = other._points.get(index);
+			double y = other._points.get(index + 1);
+			mapped.push(map.mapX(x, y));
+			mapped.push(map.mapY(x, y));
+		}
+		int point = 0;
+		for (int index = 0; index < other._verbs.length; index++) {
+			var verb = (VectorVerb)other._verbs.get(index);
+			if (verb == VECTOR_MOVE) {
+				self.moveTo(mapped.get(point), mapped.get(point + 1));
+				point += 2;
+			} else if (verb == VECTOR_LINE) {
+				self.lineTo(mapped.get(point), mapped.get(point + 1));
+				point += 2;
+			} else if (verb == VECTOR_QUADRATIC) {
+				self.quadTo(mapped.get(point), mapped.get(point + 1), mapped.get(point + 2), mapped.get(point + 3));
+				point += 4;
+			} else if (verb == VECTOR_CUBIC) {
+				self.cubicTo(mapped.get(point), mapped.get(point + 1), mapped.get(point + 2), mapped.get(point + 3), mapped.get(point + 4), mapped.get(point + 5));
+				point += 6;
+			} else {
+				self.close();
+			}
+		}
+	}
+
+	private void ensureStarted() {
+		if (self._verbs.isEmpty()) { self.moveTo(self._lastX, self._lastY); }
+	}
+
+	private void point(double x, double y) {
+		self._points.push(x);
+		self._points.push(y);
+		self._lastX = x;
+		self._lastY = y;
+	}
+
+	/// Reads SVG path data: `M L H V C S Q T A Z` in upper case (absolute)
+	/// and lower case (relative), with implicit repeats.
+	///
+	/// @param data the `d` attribute
+	/// @returns the path
+	/// @throws when the data is malformed
+	class VectorPath parse(string data) {
+		var path = VectorPath();
+		var scanner = VectorNumberScanner(data);
+		char command = ' ';
+		double controlX = 0.0;
+		double controlY = 0.0;
+		char previous = ' ';
+		while (true) {
+			scanner.skipSeparators();
+			if (scanner.atEnd()) { break; }
+			char next = scanner.current();
+			if ((next >= 'A' && next <= 'Z') || (next >= 'a' && next <= 'z')) {
+				command = next;
+				scanner.position++;
+			} else if (command == ' ') {
+				throw f"SVG path: data must start with a command: '{data}'";
+			} else if (command == 'M') {
+				command = 'L';
+			} else if (command == 'm') {
+				command = 'l';
+			} else if (command == 'Z' || command == 'z') {
+				throw f"SVG path: numbers after Z at {scanner.position} in '{data}'";
+			}
+			bool relative = command >= 'a' && command <= 'z';
+			double baseX = relative ? path.currentX() : 0.0;
+			double baseY = relative ? path.currentY() : 0.0;
+			char upper = relative ? (char)(command - 32) : command;
+			if (path.isEmpty() && upper != 'M') { throw f"SVG path: data must start with a move: '{data}'"; }
+			if (upper == 'Z') {
+				path.close();
+			} else if (upper == 'M') {
+				double x = scanner.number() + baseX;
+				path.moveTo(x, scanner.number() + baseY);
+			} else if (upper == 'L') {
+				double x = scanner.number() + baseX;
+				path.lineTo(x, scanner.number() + baseY);
+			} else if (upper == 'H') {
+				path.lineTo(scanner.number() + baseX, path.currentY());
+			} else if (upper == 'V') {
+				path.lineTo(path.currentX(), scanner.number() + baseY);
+			} else if (upper == 'C') {
+				double x1 = scanner.number() + baseX;
+				double y1 = scanner.number() + baseY;
+				double x2 = scanner.number() + baseX;
+				double y2 = scanner.number() + baseY;
+				double x = scanner.number() + baseX;
+				double y = scanner.number() + baseY;
+				path.cubicTo(x1, y1, x2, y2, x, y);
+				controlX = x2;
+				controlY = y2;
+			} else if (upper == 'S') {
+				double x1 = path.currentX();
+				double y1 = path.currentY();
+				if (previous == 'C' || previous == 'S') {
+					x1 = 2.0 * path.currentX() - controlX;
+					y1 = 2.0 * path.currentY() - controlY;
+				}
+				double x2 = scanner.number() + baseX;
+				double y2 = scanner.number() + baseY;
+				double x = scanner.number() + baseX;
+				double y = scanner.number() + baseY;
+				path.cubicTo(x1, y1, x2, y2, x, y);
+				controlX = x2;
+				controlY = y2;
+			} else if (upper == 'Q') {
+				double x1 = scanner.number() + baseX;
+				double y1 = scanner.number() + baseY;
+				double x = scanner.number() + baseX;
+				double y = scanner.number() + baseY;
+				path.quadTo(x1, y1, x, y);
+				controlX = x1;
+				controlY = y1;
+			} else if (upper == 'T') {
+				double x1 = path.currentX();
+				double y1 = path.currentY();
+				if (previous == 'Q' || previous == 'T') {
+					x1 = 2.0 * path.currentX() - controlX;
+					y1 = 2.0 * path.currentY() - controlY;
+				}
+				double x = scanner.number() + baseX;
+				double y = scanner.number() + baseY;
+				path.quadTo(x1, y1, x, y);
+				controlX = x1;
+				controlY = y1;
+			} else if (upper == 'A') {
+				double rx = scanner.number();
+				double ry = scanner.number();
+				double rotation = scanner.number();
+				bool largeArc = scanner.flag();
+				bool sweep = scanner.flag();
+				double x = scanner.number() + baseX;
+				double y = scanner.number() + baseY;
+				path.arcTo(rx, ry, rotation, largeArc, sweep, x, y);
+			} else {
+				throw f"SVG path: unknown command '{command}' in '{data}'";
+			}
+			previous = upper;
+		}
+		return path;
+	}
+
+	/// The path through `transform`, as polygons whose chords stray at most
+	/// `tolerance` from the curves, in the transform's output units.
+	/// Each subpath is one contour; a subpath with one point is dropped.
+	///
+	/// @param transform from user units to output units
+	/// @param tolerance the largest distance between a curve and its chords
+	/// @returns the contours
+	public Vector<VectorContour> flatten(VectorTransform transform, double tolerance) {
+		Vector<VectorContour> contours = [];
+		VectorContour? current = null;
+		double tol = tolerance > 1e-6 ? tolerance : 1e-6;
+		double lastX = 0.0;
+		double lastY = 0.0;
+		int point = 0;
+		for (int index = 0; index < self._verbs.length; index++) {
+			var verb = (VectorVerb)self._verbs.get(index);
+			if (verb == VECTOR_MOVE) {
+				VectorPath.collect(contours, current);
+				var started = VectorContour();
+				lastX = transform.mapX(self._points.get(point), self._points.get(point + 1));
+				lastY = transform.mapY(self._points.get(point), self._points.get(point + 1));
+				started.add(lastX, lastY);
+				current = started;
+				point += 2;
+				continue;
+			}
+			if (verb == VECTOR_CLOSE) {
+				if (current != null) {
+					current.closed = true;
+					VectorPath.collect(contours, current);
+					/* A command after Z starts at the subpath's start. */
+					var reopened = VectorContour();
+					reopened.add(current.x(0), current.y(0));
+					lastX = current.x(0);
+					lastY = current.y(0);
+					current = reopened;
+				}
+				continue;
+			}
+			var contour = current;
+			if (contour == null) { continue; }
+			if (verb == VECTOR_LINE) {
+				lastX = transform.mapX(self._points.get(point), self._points.get(point + 1));
+				lastY = transform.mapY(self._points.get(point), self._points.get(point + 1));
+				contour.add(lastX, lastY);
+				point += 2;
+			} else if (verb == VECTOR_QUADRATIC) {
+				double x1 = transform.mapX(self._points.get(point), self._points.get(point + 1));
+				double y1 = transform.mapY(self._points.get(point), self._points.get(point + 1));
+				double x2 = transform.mapX(self._points.get(point + 2), self._points.get(point + 3));
+				double y2 = transform.mapY(self._points.get(point + 2), self._points.get(point + 3));
+				/* Wang's bound for degree two: n = sqrt(|p0 - 2p1 + p2| / (4 tol)). */
+				double ddx = lastX - 2.0 * x1 + x2;
+				double ddy = lastY - 2.0 * y1 + y2;
+				int steps = VectorPath.steps(Math.sqrtDouble(Math.sqrtDouble(ddx * ddx + ddy * ddy) / (4.0 * tol)));
+				for (int step = 1; step <= steps; step++) {
+					double t = (double)step / (double)steps;
+					double u = 1.0 - t;
+					contour.add(u * u * lastX + 2.0 * u * t * x1 + t * t * x2, u * u * lastY + 2.0 * u * t * y1 + t * t * y2);
+				}
+				lastX = x2;
+				lastY = y2;
+				point += 4;
+			} else if (verb == VECTOR_CUBIC) {
+				double x1 = transform.mapX(self._points.get(point), self._points.get(point + 1));
+				double y1 = transform.mapY(self._points.get(point), self._points.get(point + 1));
+				double x2 = transform.mapX(self._points.get(point + 2), self._points.get(point + 3));
+				double y2 = transform.mapY(self._points.get(point + 2), self._points.get(point + 3));
+				double x3 = transform.mapX(self._points.get(point + 4), self._points.get(point + 5));
+				double y3 = transform.mapY(self._points.get(point + 4), self._points.get(point + 5));
+				/* Wang's bound for degree three: n = sqrt(0.75 max|second differences| / tol). */
+				double ax = lastX - 2.0 * x1 + x2;
+				double ay = lastY - 2.0 * y1 + y2;
+				double bx = x1 - 2.0 * x2 + x3;
+				double by = y1 - 2.0 * y2 + y3;
+				double second = Math.maxDouble(Math.sqrtDouble(ax * ax + ay * ay), Math.sqrtDouble(bx * bx + by * by));
+				int steps = VectorPath.steps(Math.sqrtDouble(0.75 * second / tol));
+				for (int step = 1; step <= steps; step++) {
+					double t = (double)step / (double)steps;
+					double u = 1.0 - t;
+					double w0 = u * u * u;
+					double w1 = 3.0 * u * u * t;
+					double w2 = 3.0 * u * t * t;
+					double w3 = t * t * t;
+					contour.add(w0 * lastX + w1 * x1 + w2 * x2 + w3 * x3, w0 * lastY + w1 * y1 + w2 * y2 + w3 * y3);
+				}
+				lastX = x3;
+				lastY = y3;
+				point += 6;
+			}
+		}
+		VectorPath.collect(contours, current);
+		return contours;
+	}
+
+	private class int steps(double estimate) {
+		int count = (int)Math.ceilDouble(estimate);
+		if (count < 1) { return 1; }
+		if (count > 512) { return 512; }
+		return count;
+	}
+
+	private class void collect(Vector<VectorContour> contours, VectorContour? contour) {
+		if (contour == null) { return; }
+		if (contour.length < 2) { return; }
+		contours.push(contour);
+	}
+}

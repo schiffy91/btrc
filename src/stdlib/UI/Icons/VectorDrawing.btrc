@@ -1,0 +1,653 @@
+//! A parsed SVG drawing: shapes with their paint, ready to rasterize at any
+//! size.
+//!
+//! `VectorDrawing.parse` reads the subset of SVG that icon sets use: the
+//! `svg` element's `viewBox`, `width`, `height` and `preserveAspectRatio`;
+//! `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline` and
+//! `polygon`; the `transform`, `fill`, `stroke`, `stroke-width`,
+//! `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `fill-rule`,
+//! `opacity`, `fill-opacity`, `stroke-opacity`, `display` and `visibility`
+//! presentation attributes, and the same properties in a `style` attribute.
+//! Paint is `none`, `currentColor` or a colour; an icon draws in one colour
+//! chosen at draw time, so a colour contributes only its alpha. Gradients
+//! (`url(#...)`) paint as solid. Content inside `defs`, `clipPath`, `mask`,
+//! `symbol`, `pattern`, `marker`, `style`, `title`, `desc` and `metadata`
+//! and inside elements from other namespaces is not drawn. Dashes, text,
+//! images, clipping and filters are outside the subset.
+//!
+//! @example
+//!     import Library.UI.Icons.VectorDrawing;
+//!
+//!     var drawing = VectorDrawing.parse("<svg viewBox='0 0 24 24'><path d='M4 4h16v16H4z' fill='currentColor'/><circle cx='12' cy='12' r='4' fill='none' stroke='#000' stroke-width='2'/></svg>");
+//!     if (drawing.shapes.length != 2 || drawing.viewWidth != 24.0) { return 1; }
+//!     if (drawing.shapes.get(1).strokeWidth != 2.0 || drawing.shapes.get(1).hasFill()) { return 1; }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.UI.Icons.VectorPath;
+
+/// Which points a filled shape covers.
+enum VectorFillRule {
+	/// Points the outline winds around a non-zero number of times.
+	VECTOR_FILL_NONZERO,
+	/// Points the outline crosses an odd number of times to reach.
+	VECTOR_FILL_EVENODD
+};
+
+/// How an open stroke ends.
+enum VectorLineCap {
+	/// Flat, at the end point.
+	VECTOR_CAP_BUTT,
+	/// A half circle past the end point.
+	VECTOR_CAP_ROUND,
+	/// A half square past the end point.
+	VECTOR_CAP_SQUARE
+};
+
+/// How a stroke turns a corner.
+enum VectorLineJoin {
+	/// A sharp point, cut to a bevel past the miter limit.
+	VECTOR_JOIN_MITER,
+	/// A circular arc.
+	VECTOR_JOIN_ROUND,
+	/// A straight cut across the corner.
+	VECTOR_JOIN_BEVEL
+};
+
+/// One shape of a drawing, in the drawing's view box units.
+class VectorShape {
+	/// The outline, already through every enclosing transform.
+	public VectorPath path;
+	/// How opaque the fill is, 0 for no fill.
+	public double fillAlpha = 1.0;
+	/// How opaque the stroke is, 0 for no stroke.
+	public double strokeAlpha = 0.0;
+	/// The stroke's width in view box units.
+	public double strokeWidth = 1.0;
+	/// Which points the fill covers.
+	public VectorFillRule fillRule = VECTOR_FILL_NONZERO;
+	/// How open strokes end.
+	public VectorLineCap lineCap = VECTOR_CAP_BUTT;
+	/// How strokes turn corners.
+	public VectorLineJoin lineJoin = VECTOR_JOIN_MITER;
+	/// The longest miter, as a multiple of the stroke width.
+	public double miterLimit = 4.0;
+
+	/// A shape that fills `path` opaquely and has no stroke.
+	public VectorShape(VectorPath path) { self.path = path; }
+
+	/// Whether the shape is filled.
+	///
+	/// @returns true when the fill is visible
+	public bool hasFill() { return self.fillAlpha > 0.0; }
+
+	/// Whether the shape is stroked.
+	///
+	/// @returns true when the stroke is visible
+	public bool hasStroke() { return self.strokeAlpha > 0.0 && self.strokeWidth > 0.0; }
+}
+
+/// A drawing: its view box and its shapes, back to front.
+class VectorDrawing {
+	/// The view box's left edge.
+	public double viewX = 0.0;
+	/// The view box's top edge.
+	public double viewY = 0.0;
+	/// The view box's width.
+	public double viewWidth = 24.0;
+	/// The view box's height.
+	public double viewHeight = 24.0;
+	/// Whether the view box keeps its aspect ratio, centred, when the
+	/// target's differs (`xMidYMid meet`); false stretches it (`none`).
+	public bool keepAspect = true;
+	/// The shapes, back to front.
+	public Vector<VectorShape> shapes = [];
+
+	/// An empty 24 by 24 drawing.
+	public VectorDrawing() {}
+
+	/// Reads an SVG document.
+	///
+	/// @param text the document
+	/// @returns the drawing
+	/// @throws when the text is not well-formed, has no `svg` root, has
+	/// neither a view box nor a size, or holds malformed attribute values
+	class VectorDrawing parse(string text) { return VectorSvgReader(text).read(); }
+
+	/// The transform from view box units to a `width` by `height` pixel
+	/// target.
+	///
+	/// @param width the target's width
+	/// @param height the target's height
+	/// @returns the transform
+	public VectorTransform fit(double width, double height) {
+		double scaleX = width / self.viewWidth;
+		double scaleY = height / self.viewHeight;
+		if (!self.keepAspect) { return VectorTransform(scaleX, 0.0, 0.0, scaleY, -self.viewX * scaleX, -self.viewY * scaleY); }
+		double scale = Math.minDouble(scaleX, scaleY);
+		double offsetX = (width - self.viewWidth * scale) / 2.0;
+		double offsetY = (height - self.viewHeight * scale) / 2.0;
+		return VectorTransform(scale, 0.0, 0.0, scale, offsetX - self.viewX * scale, offsetY - self.viewY * scale);
+	}
+}
+
+/* The properties a shape inherits from its ancestors. */
+class VectorStyle {
+	public double fillAlpha = 1.0;
+	public double strokeAlpha = 0.0;
+	public double fillOpacity = 1.0;
+	public double strokeOpacity = 1.0;
+	public double opacity = 1.0;
+	public double strokeWidth = 1.0;
+	public VectorFillRule fillRule = VECTOR_FILL_NONZERO;
+	public VectorLineCap lineCap = VECTOR_CAP_BUTT;
+	public VectorLineJoin lineJoin = VECTOR_JOIN_MITER;
+	public double miterLimit = 4.0;
+	public bool visible = true;
+	public bool displayed = true;
+	public VectorTransform transform;
+
+	public VectorStyle() { self.transform = VectorTransform.identity(); }
+
+	public VectorStyle inherit() {
+		var child = VectorStyle();
+		child.fillAlpha = self.fillAlpha;
+		child.strokeAlpha = self.strokeAlpha;
+		child.fillOpacity = self.fillOpacity;
+		child.strokeOpacity = self.strokeOpacity;
+		/* Group opacity multiplies into each child: exact for shapes that
+		 * do not overlap, which is how icon sets use it. */
+		child.opacity = self.opacity;
+		child.strokeWidth = self.strokeWidth;
+		child.fillRule = self.fillRule;
+		child.lineCap = self.lineCap;
+		child.lineJoin = self.lineJoin;
+		child.miterLimit = self.miterLimit;
+		child.visible = self.visible;
+		child.transform = self.transform;
+		return child;
+	}
+}
+
+/* One element's start tag. */
+class VectorSvgElement {
+	public string name;
+	public Map<string, string> attributes = {};
+	public bool selfClosing = false;
+
+	public VectorSvgElement(string name) { self.name = name; }
+
+	public string? get(string key) {
+		if (!self.attributes.has(key)) { return null; }
+		return self.attributes.get(key);
+	}
+}
+
+/* A reader for the XML of SVG files: elements, attributes, comments,
+ * processing instructions, a document type, CDATA and character data, with
+ * the five named entities and numeric references in attribute values. */
+class VectorSvgReader {
+	private string _text;
+	private int _position = 0;
+	private VectorDrawing _drawing;
+	private bool _sawRoot = false;
+
+	public VectorSvgReader(string text) {
+		self._text = text;
+		self._drawing = VectorDrawing();
+	}
+
+	private bool atEnd() { return self._position >= self._text.length; }
+
+	private bool startsWith(string token) {
+		if (self._position + token.length > self._text.length) { return false; }
+		for (int index = 0; index < token.length; index++) {
+			if (self._text[self._position + index] != token[index]) { return false; }
+		}
+		return true;
+	}
+
+	private void skipPast(string token, string what) {
+		while (!self.atEnd()) {
+			if (self.startsWith(token)) {
+				self._position += token.length;
+				return;
+			}
+			self._position++;
+		}
+		throw f"SVG: unterminated {what}";
+	}
+
+	private bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+
+	private void skipSpace() {
+		while (!self.atEnd() && self.isSpace(self._text[self._position])) { self._position++; }
+	}
+
+	private string name() {
+		int start = self._position;
+		while (!self.atEnd()) {
+			char c = self._text[self._position];
+			if (self.isSpace(c) || c == '>' || c == '/' || c == '=') { break; }
+			self._position++;
+		}
+		if (self._position == start) { throw f"SVG: expected a name at {start}"; }
+		return self._text.substring(start, self._position - start);
+	}
+
+	/* Skips markup that is not an element; returns false at a start or end tag. */
+	private bool skipOther() {
+		if (self.startsWith("<!--")) {
+			self.skipPast("-->", "comment");
+			return true;
+		}
+		if (self.startsWith("<![CDATA[")) {
+			self.skipPast("]]>", "CDATA section");
+			return true;
+		}
+		if (self.startsWith("<?")) {
+			self.skipPast("?>", "processing instruction");
+			return true;
+		}
+		if (self.startsWith("<!")) {
+			int depth = 0;
+			while (!self.atEnd()) {
+				char c = self._text[self._position];
+				self._position++;
+				if (c == '[') { depth++; }
+				if (c == ']') { depth--; }
+				if (c == '>' && depth <= 0) { return true; }
+			}
+			throw "SVG: unterminated document type";
+		}
+		return false;
+	}
+
+	private string decode(string raw) {
+		if (raw.indexOf("&") < 0) { return raw; }
+		var builder = StringBuilder();
+		int index = 0;
+		while (index < raw.length) {
+			char c = raw[index];
+			if (c != '&') {
+				builder.appendChar(c);
+				index++;
+				continue;
+			}
+			int end = index + 1;
+			while (end < raw.length && raw[end] != ';') { end++; }
+			if (end >= raw.length) { throw f"SVG: unterminated entity in '{raw}'"; }
+			string entity = raw.substring(index + 1, end - index - 1);
+			if (entity == "amp") {
+				builder.appendChar('&');
+			} else if (entity == "lt") {
+				builder.appendChar('<');
+			} else if (entity == "gt") {
+				builder.appendChar('>');
+			} else if (entity == "quot") {
+				builder.appendChar('"');
+			} else if (entity == "apos") {
+				builder.appendChar('\'');
+			} else if (entity.startsWith("#")) {
+				int code = 0;
+				bool hex = entity.startsWith("#x") || entity.startsWith("#X");
+				for (int digit = hex ? 2 : 1; digit < entity.length; digit++) {
+					char d = entity[digit];
+					int value = -1;
+					if (d >= '0' && d <= '9') { value = (int)(d - '0'); }
+					if (hex && d >= 'a' && d <= 'f') { value = (int)(d - 'a') + 10; }
+					if (hex && d >= 'A' && d <= 'F') { value = (int)(d - 'A') + 10; }
+					if (value < 0) { throw f"SVG: bad character reference '&{entity};'"; }
+					code = code * (hex ? 16 : 10) + value;
+				}
+				/* Attribute values the subset reads are ASCII; other characters become spaces. */
+				builder.appendChar(code > 0 && code < 128 ? (char)code : ' ');
+			} else {
+				throw f"SVG: unknown entity '&{entity};'";
+			}
+			index = end + 1;
+		}
+		return builder.toString();
+	}
+
+	/* Reads the next start or end tag, skipping everything else. Returns
+	 * null at the end of the text; an end tag comes back with a name
+	 * starting with '/'. */
+	private VectorSvgElement? next() {
+		while (!self.atEnd()) {
+			if (self._text[self._position] != '<') {
+				self._position++;
+				continue;
+			}
+			if (self.skipOther()) { continue; }
+			self._position++;
+			if (!self.atEnd() && self._text[self._position] == '/') {
+				self._position++;
+				string closing = self.name();
+				self.skipSpace();
+				if (self.atEnd() || self._text[self._position] != '>') { throw f"SVG: malformed end tag '{closing}'"; }
+				self._position++;
+				return VectorSvgElement(f"/{closing}");
+			}
+			var element = VectorSvgElement(self.name());
+			while (true) {
+				self.skipSpace();
+				if (self.atEnd()) { throw f"SVG: unterminated tag '{element.name}'"; }
+				char c = self._text[self._position];
+				if (c == '>') {
+					self._position++;
+					return element;
+				}
+				if (c == '/') {
+					self._position++;
+					if (self.atEnd() || self._text[self._position] != '>') { throw f"SVG: malformed tag '{element.name}'"; }
+					self._position++;
+					element.selfClosing = true;
+					return element;
+				}
+				string key = self.name();
+				self.skipSpace();
+				if (self.atEnd() || self._text[self._position] != '=') { throw f"SVG: attribute '{key}' of '{element.name}' has no value"; }
+				self._position++;
+				self.skipSpace();
+				if (self.atEnd()) { throw f"SVG: attribute '{key}' of '{element.name}' has no value"; }
+				char quote = self._text[self._position];
+				if (quote != '"' && quote != '\'') { throw f"SVG: attribute '{key}' of '{element.name}' is not quoted"; }
+				self._position++;
+				int start = self._position;
+				while (!self.atEnd() && self._text[self._position] != quote) { self._position++; }
+				if (self.atEnd()) { throw f"SVG: unterminated attribute '{key}' of '{element.name}'"; }
+				element.attributes.put(key, self.decode(self._text.substring(start, self._position - start)));
+				self._position++;
+			}
+		}
+		return null;
+	}
+
+	/* Skips an element's content up to its matching end tag. */
+	private void skipContent(VectorSvgElement element) {
+		if (element.selfClosing) { return; }
+		int depth = 1;
+		while (depth > 0) {
+			var tag = self.next();
+			if (tag == null) { throw f"SVG: '{element.name}' is never closed"; }
+			if (tag.name.startsWith("/")) {
+				depth--;
+			} else if (!tag.selfClosing) {
+				depth++;
+			}
+		}
+	}
+
+	public VectorDrawing read() {
+		while (true) {
+			var element = self.next();
+			if (element == null) { break; }
+			if (element.name.startsWith("/")) { throw f"SVG: unexpected end tag '{element.name.substring(1, element.name.length - 1)}'"; }
+			if (self.local(element.name) != "svg") { throw f"SVG: the root element is '{element.name}', not 'svg'"; }
+			self._sawRoot = true;
+			self.root(element);
+			var style = VectorStyle();
+			self.apply(element, style);
+			if (!element.selfClosing) { self.children(element.name, style); }
+			break;
+		}
+		if (!self._sawRoot) { throw "SVG: no 'svg' element"; }
+		return self._drawing;
+	}
+
+	private string local(string name) {
+		if (name.startsWith("svg:")) { return name.substring(4, name.length - 4); }
+		if (name.indexOf(":") >= 0) { return ""; }
+		return name;
+	}
+
+	private void root(VectorSvgElement element) {
+		string? box = element.get("viewBox");
+		double width = self.length(element.get("width"));
+		double height = self.length(element.get("height"));
+		if (box != null) {
+			var scanner = VectorNumberScanner(box);
+			self._drawing.viewX = scanner.number();
+			self._drawing.viewY = scanner.number();
+			self._drawing.viewWidth = scanner.number();
+			self._drawing.viewHeight = scanner.number();
+		} else if (Math.isFinite(width) && Math.isFinite(height)) {
+			self._drawing.viewWidth = width;
+			self._drawing.viewHeight = height;
+		} else {
+			throw "SVG: the svg element has neither a viewBox nor a width and height";
+		}
+		if (self._drawing.viewWidth <= 0.0 || self._drawing.viewHeight <= 0.0) { throw "SVG: the view box has no area"; }
+		string? aspect = element.get("preserveAspectRatio");
+		if (aspect != null && aspect.trim() == "none") { self._drawing.keepAspect = false; }
+	}
+
+	/* A length in user units, or infinity when there is none: percentages
+	 * and units relative to fonts or the viewport are not lengths here. */
+	private double length(string? text) {
+		if (text == null) { return Math.INFDouble(); }
+		string clean = text.trim();
+		double scale = 1.0;
+		if (clean.endsWith("%") || clean.endsWith("em") || clean.endsWith("ex")) { return Math.INFDouble(); }
+		if (clean.endsWith("px")) {
+			clean = clean.substring(0, clean.length - 2);
+		} else if (clean.endsWith("pt")) {
+			clean = clean.substring(0, clean.length - 2);
+			scale = 4.0 / 3.0;
+		} else if (clean.endsWith("pc")) {
+			clean = clean.substring(0, clean.length - 2);
+			scale = 16.0;
+		} else if (clean.endsWith("mm")) {
+			clean = clean.substring(0, clean.length - 2);
+			scale = 96.0 / 25.4;
+		} else if (clean.endsWith("cm")) {
+			clean = clean.substring(0, clean.length - 2);
+			scale = 96.0 / 2.54;
+		} else if (clean.endsWith("in")) {
+			clean = clean.substring(0, clean.length - 2);
+			scale = 96.0;
+		}
+		if (clean.isEmpty()) { return Math.INFDouble(); }
+		var scanner = VectorNumberScanner(clean);
+		double value = scanner.number();
+		scanner.skipSeparators();
+		if (!scanner.atEnd()) { throw f"SVG: '{text}' is not a length"; }
+		return value * scale;
+	}
+
+	private double number(VectorSvgElement element, string key, double fallback) {
+		double value = self.length(element.get(key));
+		return Math.isFinite(value) ? value : fallback;
+	}
+
+	private void children(string parent, VectorStyle style) {
+		while (true) {
+			var element = self.next();
+			if (element == null) { throw f"SVG: '{parent}' is never closed"; }
+			if (element.name.startsWith("/")) { return; }
+			string name = self.local(element.name);
+			bool container = name == "g" || name == "svg" || name == "a" || name == "switch";
+			bool shape = name == "path" || name == "rect" || name == "circle" || name == "ellipse" || name == "line" || name == "polyline" || name == "polygon";
+			if (!container && !shape) {
+				self.skipContent(element);
+				continue;
+			}
+			var own = style.inherit();
+			self.apply(element, own);
+			if (shape) {
+				if (own.displayed && own.visible) { self.shape(name, element, own); }
+				self.skipContent(element);
+				continue;
+			}
+			if (element.selfClosing) { continue; }
+			if (!own.displayed) {
+				self.skipContent(element);
+				continue;
+			}
+			self.children(element.name, own);
+		}
+	}
+
+	private void apply(VectorSvgElement element, VectorStyle style) {
+		string? transform = element.get("transform");
+		if (transform != null) { style.transform = style.transform.after(VectorTransform.parse(transform)); }
+		for key, value in element.attributes {
+			if (key != "style" && key != "transform") { self.property(style, key, value); }
+		}
+		string? declarations = element.get("style");
+		if (declarations != null) {
+			for declaration in Strings.split(declarations, ";") {
+				int colon = declaration.indexOf(":");
+				if (colon < 0) { continue; }
+				string key = declaration.substring(0, colon).trim();
+				string value = declaration.substring(colon + 1, declaration.length - colon - 1).trim();
+				if (value.endsWith("!important")) { value = value.substring(0, value.length - 10).trim(); }
+				self.property(style, key, value);
+			}
+		}
+	}
+
+	private void property(VectorStyle style, string key, string raw) {
+		string value = raw.trim();
+		if (value == "inherit") { return; }
+		if (key == "fill") {
+			style.fillAlpha = VectorSvgReader.paintAlpha(value);
+		} else if (key == "stroke") {
+			style.strokeAlpha = VectorSvgReader.paintAlpha(value);
+		} else if (key == "fill-opacity") {
+			style.fillOpacity = VectorSvgReader.unit(value);
+		} else if (key == "stroke-opacity") {
+			style.strokeOpacity = VectorSvgReader.unit(value);
+		} else if (key == "opacity") {
+			style.opacity *= VectorSvgReader.unit(value);
+		} else if (key == "stroke-width") {
+			double width = self.length(value);
+			if (Math.isFinite(width)) { style.strokeWidth = width; }
+		} else if (key == "stroke-miterlimit") {
+			style.miterLimit = VectorNumberScanner(value).number();
+		} else if (key == "fill-rule") {
+			style.fillRule = value == "evenodd" ? VECTOR_FILL_EVENODD : VECTOR_FILL_NONZERO;
+		} else if (key == "stroke-linecap") {
+			style.lineCap = value == "round" ? VECTOR_CAP_ROUND : value == "square" ? VECTOR_CAP_SQUARE : VECTOR_CAP_BUTT;
+		} else if (key == "stroke-linejoin") {
+			style.lineJoin = value == "round" ? VECTOR_JOIN_ROUND : value == "bevel" ? VECTOR_JOIN_BEVEL : VECTOR_JOIN_MITER;
+		} else if (key == "display") {
+			style.displayed = value != "none";
+		} else if (key == "visibility") {
+			style.visible = value == "visible";
+		}
+	}
+
+	/* A number from 0 to 1, or a percentage. */
+	private class double unit(string value) {
+		string clean = value.trim();
+		double scale = 1.0;
+		if (clean.endsWith("%")) {
+			clean = clean.substring(0, clean.length - 1);
+			scale = 0.01;
+		}
+		return Math.clampDouble(VectorNumberScanner(clean).number() * scale, 0.0, 1.0);
+	}
+
+	/* How much a paint covers: 0 for none, its alpha for a colour, 1 for
+	 * currentColor, a named colour or a gradient. */
+	class double paintAlpha(string value) {
+		string clean = value.trim().toLower();
+		if (clean == "none" || clean == "transparent") { return 0.0; }
+		if (clean.startsWith("#")) {
+			string digits = clean.substring(1, clean.length - 1);
+			if (digits.length == 4) { return (double)VectorSvgReader.hexDigit(digits[3]) * 17.0 / 255.0; }
+			if (digits.length == 8) { return (double)(VectorSvgReader.hexDigit(digits[6]) * 16 + VectorSvgReader.hexDigit(digits[7])) / 255.0; }
+			if (digits.length == 3 || digits.length == 6) { return 1.0; }
+			throw f"SVG: '{value}' is not a colour";
+		}
+		if ((clean.startsWith("rgba(") || clean.startsWith("rgb(") || clean.startsWith("hsla(") || clean.startsWith("hsl(")) && clean.endsWith(")")) {
+			int open = clean.indexOf("(");
+			string inner = clean.substring(open + 1, clean.length - open - 2);
+			int slash = inner.indexOf("/");
+			if (slash >= 0) { return VectorSvgReader.unit(inner.substring(slash + 1, inner.length - slash - 1)); }
+			Vector<string> parts = Strings.split(inner, ",");
+			if (parts.length == 4) { return VectorSvgReader.unit(parts.get(3)); }
+			return 1.0;
+		}
+		return 1.0;
+	}
+
+	private class int hexDigit(char c) {
+		if (c >= '0' && c <= '9') { return (int)(c - '0'); }
+		if (c >= 'a' && c <= 'f') { return (int)(c - 'a') + 10; }
+		throw f"SVG: '{c}' is not a hexadecimal digit";
+	}
+
+	private Vector<double> pointList(string? text) {
+		Vector<double> values = [];
+		if (text == null) { return values; }
+		var scanner = VectorNumberScanner(text);
+		while (true) {
+			scanner.skipSeparators();
+			if (!scanner.atNumber()) { break; }
+			values.push(scanner.number());
+		}
+		return values;
+	}
+
+	private void shape(string name, VectorSvgElement element, VectorStyle style) {
+		var path = VectorPath();
+		if (name == "path") {
+			string? data = element.get("d");
+			if (data == null) { return; }
+			path = VectorPath.parse(data);
+		} else if (name == "rect") {
+			double width = self.number(element, "width", 0.0);
+			double height = self.number(element, "height", 0.0);
+			if (width <= 0.0 || height <= 0.0) { return; }
+			double rx = self.length(element.get("rx"));
+			double ry = self.length(element.get("ry"));
+			double radiusX = Math.isFinite(rx) ? rx : Math.isFinite(ry) ? ry : 0.0;
+			double radiusY = Math.isFinite(ry) ? ry : Math.isFinite(rx) ? rx : 0.0;
+			path.rectangle(self.number(element, "x", 0.0), self.number(element, "y", 0.0), width, height, radiusX, radiusY);
+		} else if (name == "circle") {
+			double radius = self.number(element, "r", 0.0);
+			if (radius <= 0.0) { return; }
+			path.ellipse(self.number(element, "cx", 0.0), self.number(element, "cy", 0.0), radius, radius);
+		} else if (name == "ellipse") {
+			double rx = self.number(element, "rx", 0.0);
+			double ry = self.number(element, "ry", 0.0);
+			if (rx <= 0.0 || ry <= 0.0) { return; }
+			path.ellipse(self.number(element, "cx", 0.0), self.number(element, "cy", 0.0), rx, ry);
+		} else if (name == "line") {
+			path.moveTo(self.number(element, "x1", 0.0), self.number(element, "y1", 0.0));
+			path.lineTo(self.number(element, "x2", 0.0), self.number(element, "y2", 0.0));
+		} else {
+			var values = self.pointList(element.get("points"));
+			if (values.length < 4) { return; }
+			path.moveTo(values.get(0), values.get(1));
+			for (int index = 2; index + 1 < values.length; index += 2) { path.lineTo(values.get(index), values.get(index + 1)); }
+			if (name == "polygon") { path.close(); }
+		}
+		if (path.isEmpty()) { return; }
+		var shape = VectorShape(VectorSvgReader.transformed(path, style.transform));
+		shape.fillAlpha = name == "line" ? 0.0 : style.fillAlpha * style.fillOpacity * style.opacity;
+		shape.strokeAlpha = style.strokeAlpha * style.strokeOpacity * style.opacity;
+		shape.strokeWidth = style.strokeWidth * style.transform.lengthScale();
+		shape.fillRule = style.fillRule;
+		shape.lineCap = style.lineCap;
+		shape.lineJoin = style.lineJoin;
+		shape.miterLimit = style.miterLimit;
+		if (!shape.hasFill() && !shape.hasStroke()) { return; }
+		self._drawing.shapes.push(shape);
+	}
+
+	/* The path's points through `transform`; Béziers stay Béziers, which an
+	 * affine map preserves. */
+	private class VectorPath transformed(VectorPath path, VectorTransform transform) {
+		if (transform.a == 1.0 && transform.b == 0.0 && transform.c == 0.0 && transform.d == 1.0 && transform.e == 0.0 && transform.f == 0.0) { return path; }
+		var result = VectorPath();
+		result.append(path, transform);
+		return result;
+	}
+}

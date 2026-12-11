@@ -1,0 +1,13 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_icons"
+exports = [
+	"VectorDrawing",
+	"VectorPath",
+	"VectorRasterizer",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+media_image = { path = "../../Media/Image" }

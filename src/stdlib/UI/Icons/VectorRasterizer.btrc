@@ -1,0 +1,386 @@
+//! Turns a vector drawing into a coverage mask at one pixel size.
+//!
+//! Every pixel's coverage is the share of its area the drawing paints:
+//! sixteen sample rows per pixel, each crossing the outline exactly, so a
+//! vertical edge is exact and a horizontal one is within 1/16 of a pixel.
+//! Fills follow their fill rule. Strokes become polygons (one per segment,
+//! join and cap, all wound the same way) and fill with the non-zero rule,
+//! so overlapping pieces never cancel. Shapes stack back to front, each
+//! weighted by its opacity.
+//!
+//! The mask is what `UIGPURenderer.addIcon` takes: white pixels whose alpha
+//! is the coverage, tinted at draw time.
+//!
+//! @example
+//!     import Library.UI.Icons.VectorDrawing;
+//!     import Library.UI.Icons.VectorRasterizer;
+//!
+//!     var drawing = VectorDrawing.parse("<svg viewBox='0 0 4 4'><rect x='1' y='1' width='2' height='2'/></svg>");
+//!     var mask = VectorRasterizer.render(drawing, 4, 4);
+//!     if (mask.pixel(0, 0).alpha != 0 || mask.pixel(1, 1).alpha != 255) { return 1; }
+//!     var half = VectorRasterizer.render(drawing, 2, 2);
+//!     if (half.pixel(0, 0).alpha < 60 || half.pixel(0, 0).alpha > 68) { return 1; }
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Media.Image;
+import Library.UI.Icons.VectorDrawing;
+import Library.UI.Icons.VectorPath;
+
+/// Rasterizes vector drawings into coverage. Every member is static.
+class VectorRasterizer {
+	/// Sample rows per pixel row.
+	class int samplesPerPixel() { return 16; }
+
+	/// How far, in pixels, flattened curves may stray from the true curve.
+	class double tolerance() { return 0.02; }
+
+	/// The drawing's coverage at `width` by `height` pixels, fitted to its
+	/// view box, as a white image whose alpha is the coverage.
+	///
+	/// @param drawing the drawing
+	/// @param width the mask's width in pixels
+	/// @param height the mask's height in pixels
+	/// @returns the mask
+	class Image render(VectorDrawing drawing, int width, int height) {
+		var values = VectorRasterizer.coverage(drawing, width, height);
+		var image = Image(width, height);
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				int alpha = (int)(values.get(y * width + x) * 255.0f + 0.5f);
+				image.setRGBA(x, y, 255, 255, 255, alpha);
+			}
+		}
+		return image;
+	}
+
+	/// The drawing's coverage at `width` by `height` pixels, row after row,
+	/// each value from 0 to 1.
+	///
+	/// @param drawing the drawing
+	/// @param width the width in pixels
+	/// @param height the height in pixels
+	/// @returns the coverage values
+	/// @throws when a size is not positive or larger than 4096
+	class Array<float> coverage(VectorDrawing drawing, int width, int height) {
+		if (width <= 0 || height <= 0 || width > 4096 || height > 4096) { throw f"VectorRasterizer: {width}x{height} is not a mask size"; }
+		Array<float> total = Array(width * height);
+		total.fill(0.0f);
+		var fit = drawing.fit((double)width, (double)height);
+		var scan = VectorScan(width, height);
+		double tol = VectorRasterizer.tolerance();
+		for shape in drawing.shapes {
+			if (shape.hasFill()) {
+				var contours = shape.path.flatten(fit, tol);
+				scan.fill(contours, shape.fillRule);
+				scan.composite(total, shape.fillAlpha);
+			}
+			if (shape.hasStroke()) {
+				var contours = shape.path.flatten(fit, tol);
+				double half = shape.strokeWidth * fit.lengthScale() / 2.0;
+				var outline = VectorStroker(half, shape.lineCap, shape.lineJoin, shape.miterLimit, tol).stroke(contours);
+				scan.fill(outline, VECTOR_FILL_NONZERO);
+				scan.composite(total, shape.strokeAlpha);
+			}
+		}
+		return total;
+	}
+}
+
+/* The scanline coverage of one set of polygons. */
+class VectorScan {
+	private int _width;
+	private int _height;
+	private Array<float> _coverage;
+	private Array<float> _row;
+	private Vector<double> _edgeX0 = [];
+	private Vector<double> _edgeY0 = [];
+	private Vector<double> _edgeX1 = [];
+	private Vector<double> _edgeY1 = [];
+	private Vector<int> _edgeDirection = [];
+	private Vector<double> _crossX = [];
+	private Vector<int> _crossDirection = [];
+	private int _top = 0;
+	private int _bottom = 0;
+
+	public VectorScan(int width, int height) {
+		self._width = width;
+		self._height = height;
+		Array<float> coverage = Array(width * height);
+		self._coverage = coverage;
+		Array<float> row = Array(width);
+		self._row = row;
+	}
+
+	private void edges(Vector<VectorContour> contours) {
+		self._edgeX0.clear();
+		self._edgeY0.clear();
+		self._edgeX1.clear();
+		self._edgeY1.clear();
+		self._edgeDirection.clear();
+		double top = Math.INFDouble();
+		double bottom = -Math.INFDouble();
+		for contour in contours {
+			int count = contour.length;
+			for (int index = 0; index < count; index++) {
+				int next = index + 1 == count ? 0 : index + 1;
+				double x0 = contour.x(index);
+				double y0 = contour.y(index);
+				double x1 = contour.x(next);
+				double y1 = contour.y(next);
+				if (y0 == y1) { continue; }
+				if (y0 < y1) {
+					self._edgeX0.push(x0);
+					self._edgeY0.push(y0);
+					self._edgeX1.push(x1);
+					self._edgeY1.push(y1);
+					self._edgeDirection.push(1);
+				} else {
+					self._edgeX0.push(x1);
+					self._edgeY0.push(y1);
+					self._edgeX1.push(x0);
+					self._edgeY1.push(y0);
+					self._edgeDirection.push(-1);
+				}
+				top = Math.minDouble(top, Math.minDouble(y0, y1));
+				bottom = Math.maxDouble(bottom, Math.maxDouble(y0, y1));
+			}
+		}
+		if (self._edgeY0.isEmpty()) {
+			self._top = 0;
+			self._bottom = 0;
+			return;
+		}
+		self._top = (int)Math.maxDouble(0.0, Math.floorDouble(top));
+		self._bottom = (int)Math.minDouble((double)self._height, Math.ceilDouble(bottom));
+	}
+
+	/* Adds `weight` times the part of each pixel in [from, to) to the row. */
+	private void span(double from, double to, float weight) {
+		double left = Math.maxDouble(from, 0.0);
+		double right = Math.minDouble(to, (double)self._width);
+		if (right <= left) { return; }
+		int first = (int)left;
+		int last = (int)right;
+		if (last >= self._width) { last = self._width - 1; }
+		if (first == last) {
+			self._row.set(first, self._row.get(first) + (float)(right - left) * weight);
+			return;
+		}
+		self._row.set(first, self._row.get(first) + (float)((double)(first + 1) - left) * weight);
+		for (int x = first + 1; x < last; x++) { self._row.set(x, self._row.get(x) + weight); }
+		self._row.set(last, self._row.get(last) + (float)(right - (double)last) * weight);
+	}
+
+	public void fill(Vector<VectorContour> contours, VectorFillRule rule) {
+		self._coverage.fill(0.0f);
+		self.edges(contours);
+		int samples = VectorRasterizer.samplesPerPixel();
+		float weight = 1.0f / (float)samples;
+		int edgeCount = self._edgeY0.length;
+		for (int y = self._top; y < self._bottom; y++) {
+			self._row.fill(0.0f);
+			for (int sample = 0; sample < samples; sample++) {
+				double sampleY = (double)y + ((double)sample + 0.5) / (double)samples;
+				self._crossX.clear();
+				self._crossDirection.clear();
+				for (int edge = 0; edge < edgeCount; edge++) {
+					double y0 = self._edgeY0.get(edge);
+					double y1 = self._edgeY1.get(edge);
+					if (sampleY < y0 || sampleY >= y1) { continue; }
+					double x0 = self._edgeX0.get(edge);
+					double x = x0 + (sampleY - y0) * (self._edgeX1.get(edge) - x0) / (y1 - y0);
+					int direction = self._edgeDirection.get(edge);
+					/* Insertion keeps the crossings sorted by x. */
+					int at = self._crossX.length;
+					self._crossX.push(x);
+					self._crossDirection.push(direction);
+					while (at > 0 && self._crossX.get(at - 1) > x) {
+						self._crossX.set(at, self._crossX.get(at - 1));
+						self._crossDirection.set(at, self._crossDirection.get(at - 1));
+						at--;
+					}
+					self._crossX.set(at, x);
+					self._crossDirection.set(at, direction);
+				}
+				int winding = 0;
+				for (int cross = 0; cross + 1 < self._crossX.length; cross++) {
+					winding += self._crossDirection.get(cross);
+					bool inside = rule == VECTOR_FILL_EVENODD ? (winding % 2) != 0 : winding != 0;
+					if (inside) { self.span(self._crossX.get(cross), self._crossX.get(cross + 1), weight); }
+				}
+			}
+			int base = y * self._width;
+			for (int x = 0; x < self._width; x++) {
+				float value = self._row.get(x);
+				self._coverage.set(base + x, value > 1.0f ? 1.0f : value);
+			}
+		}
+	}
+
+	/* Stacks this coverage, weighted by `alpha`, over `total`. */
+	public void composite(Array<float> total, double alpha) {
+		float weight = (float)Math.clampDouble(alpha, 0.0, 1.0);
+		for (int y = self._top; y < self._bottom; y++) {
+			int base = y * self._width;
+			for (int x = 0; x < self._width; x++) {
+				float value = self._coverage.get(base + x) * weight;
+				if (value <= 0.0f) { continue; }
+				float under = total.get(base + x);
+				total.set(base + x, under + value * (1.0f - under));
+			}
+		}
+	}
+}
+
+/* Turns polylines into the polygons their stroke covers. */
+class VectorStroker {
+	private double _half;
+	private VectorLineCap _cap;
+	private VectorLineJoin _join;
+	private double _miterLimit;
+	private double _tolerance;
+	private Vector<VectorContour> _pieces = [];
+
+	public VectorStroker(double half, VectorLineCap cap, VectorLineJoin join, double miterLimit, double tolerance) {
+		self._half = half;
+		self._cap = cap;
+		self._join = join;
+		self._miterLimit = miterLimit < 1.0 ? 1.0 : miterLimit;
+		self._tolerance = tolerance;
+	}
+
+	/* Adds a polygon wound so its signed area is positive. */
+	private void piece(Vector<double> points) {
+		double area = 0.0;
+		int count = points.length / 2;
+		if (count < 3) { return; }
+		for (int index = 0; index < count; index++) {
+			int next = index + 1 == count ? 0 : index + 1;
+			area += points.get(index * 2) * points.get(next * 2 + 1) - points.get(next * 2) * points.get(index * 2 + 1);
+		}
+		if (Math.absDouble(area) < 1e-12) { return; }
+		var contour = VectorContour();
+		contour.closed = true;
+		if (area > 0.0) {
+			for (int index = 0; index < count; index++) { contour.add(points.get(index * 2), points.get(index * 2 + 1)); }
+		} else {
+			for (int index = count - 1; index >= 0; index--) { contour.add(points.get(index * 2), points.get(index * 2 + 1)); }
+		}
+		self._pieces.push(contour);
+	}
+
+	/* A pie slice of radius `_half` about (x, y), from `start` turning by `sweep` radians. */
+	private void wedge(double x, double y, double start, double sweep) {
+		double h = self._half;
+		double step = h > self._tolerance ? 2.0 * Math.acosDouble(1.0 - self._tolerance / h) : Math.PIDouble() / 2.0;
+		int segments = (int)Math.ceilDouble(Math.absDouble(sweep) / step);
+		if (segments < 1) { segments = 1; }
+		if (segments > 256) { segments = 256; }
+		Vector<double> points = [x, y];
+		for (int index = 0; index <= segments; index++) {
+			double angle = start + sweep * (double)index / (double)segments;
+			points.push(x + Math.cosDouble(angle) * h);
+			points.push(y + Math.sinDouble(angle) * h);
+		}
+		self.piece(points);
+	}
+
+	/* The signed angle from direction a to direction b, in (-pi, pi]. */
+	private double turn(double ax, double ay, double bx, double by) { return Math.atan2Double(ax * by - ay * bx, ax * bx + ay * by); }
+
+	private void join(double x, double y, double d0x, double d0y, double d1x, double d1y) {
+		double cross = d0x * d1y - d0y * d1x;
+		double dot = d0x * d1x + d0y * d1y;
+		if (Math.absDouble(cross) < 1e-9 && dot > 0.0) { return; }
+		double h = self._half;
+		/* The outer side is right of the path when it turns left, and left when it turns right. */
+		double side = cross > 0.0 ? -1.0 : 1.0;
+		double n0x = -d0y * side;
+		double n0y = d0x * side;
+		double n1x = -d1y * side;
+		double n1y = d1x * side;
+		if (self._join == VECTOR_JOIN_ROUND) {
+			self.wedge(x, y, Math.atan2Double(n0y, n0x), self.turn(n0x, n0y, n1x, n1y));
+			return;
+		}
+		double ax = x + n0x * h;
+		double ay = y + n0y * h;
+		double bx = x + n1x * h;
+		double by = y + n1y * h;
+		if (self._join == VECTOR_JOIN_MITER) {
+			double cosine = n0x * n1x + n0y * n1y;
+			if (cosine > -1.0 + 1e-9) {
+				double ratio = Math.sqrtDouble(2.0 / (1.0 + cosine));
+				if (ratio <= self._miterLimit) {
+					double scale = h / (1.0 + cosine);
+					self.piece([x, y, ax, ay, x + (n0x + n1x) * scale, y + (n0y + n1y) * scale, bx, by]);
+					return;
+				}
+			}
+		}
+		self.piece([x, y, ax, ay, bx, by]);
+	}
+
+	private void cap(double x, double y, double dx, double dy) {
+		/* (dx, dy) points away from the line, past its end. */
+		double h = self._half;
+		double nx = -dy;
+		double ny = dx;
+		if (self._cap == VECTOR_CAP_ROUND) {
+			double start = Math.atan2Double(ny, nx);
+			double sweep = self.turn(nx, ny, dx, dy) > 0.0 ? Math.PIDouble() : -Math.PIDouble();
+			self.wedge(x, y, start, sweep);
+		} else if (self._cap == VECTOR_CAP_SQUARE) {
+			self.piece([x + nx * h, y + ny * h, x + (nx + dx) * h, y + (ny + dy) * h, x + (dx - nx) * h, y + (dy - ny) * h, x - nx * h, y - ny * h]);
+		}
+	}
+
+	public Vector<VectorContour> stroke(Vector<VectorContour> contours) {
+		double h = self._half;
+		if (h <= 0.0) { return self._pieces; }
+		for contour in contours {
+			int count = contour.length;
+			bool closed = contour.closed;
+			if (closed && count > 2 && Math.absDouble(contour.x(0) - contour.x(count - 1)) < 1e-9 && Math.absDouble(contour.y(0) - contour.y(count - 1)) < 1e-9) { count--; }
+			int segments = closed ? count : count - 1;
+			if (segments < 1) { continue; }
+			Vector<double> directionX = [];
+			Vector<double> directionY = [];
+			for (int index = 0; index < segments; index++) {
+				int next = index + 1 == count ? 0 : index + 1;
+				double x0 = contour.x(index);
+				double y0 = contour.y(index);
+				double dx = contour.x(next) - x0;
+				double dy = contour.y(next) - y0;
+				double length = Math.sqrtDouble(dx * dx + dy * dy);
+				if (length < 1e-12) {
+					directionX.push(0.0);
+					directionY.push(0.0);
+					continue;
+				}
+				dx /= length;
+				dy /= length;
+				directionX.push(dx);
+				directionY.push(dy);
+				double nx = -dy * h;
+				double ny = dx * h;
+				double x1 = contour.x(next);
+				double y1 = contour.y(next);
+				self.piece([x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]);
+			}
+			for (int index = closed ? 0 : 1; index < count; index++) {
+				int incoming = index == 0 ? segments - 1 : index - 1;
+				int outgoing = index;
+				if (!closed && outgoing >= segments) { break; }
+				self.join(contour.x(index), contour.y(index), directionX.get(incoming), directionY.get(incoming), directionX.get(outgoing), directionY.get(outgoing));
+			}
+			if (!closed) {
+				self.cap(contour.x(0), contour.y(0), -directionX.get(0), -directionY.get(0));
+				self.cap(contour.x(count - 1), contour.y(count - 1), directionX.get(segments - 1), directionY.get(segments - 1));
+			}
+		}
+		return self._pieces;
+	}
+}

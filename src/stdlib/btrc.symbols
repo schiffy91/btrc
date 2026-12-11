@@ -1,4 +1,4 @@
-btrc-symbols 1 351a8e1d-5036691-328
+btrc-symbols 1 9011d92d-5104969-331
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -2495,6 +2495,19 @@ UserspaceSizeReply	System/FUSE/UserspaceRequest.btrc
 UserspaceStatistics	System/FUSE/UserspaceRequest.btrc
 UserspaceStatisticsReply	System/FUSE/UserspaceRequest.btrc
 UserspaceWriteReply	System/FUSE/UserspaceRequest.btrc
+VECTOR_CAP_BUTT	UI/Icons/VectorDrawing.btrc
+VECTOR_CAP_ROUND	UI/Icons/VectorDrawing.btrc
+VECTOR_CAP_SQUARE	UI/Icons/VectorDrawing.btrc
+VECTOR_CLOSE	UI/Icons/VectorPath.btrc
+VECTOR_CUBIC	UI/Icons/VectorPath.btrc
+VECTOR_FILL_EVENODD	UI/Icons/VectorDrawing.btrc
+VECTOR_FILL_NONZERO	UI/Icons/VectorDrawing.btrc
+VECTOR_JOIN_BEVEL	UI/Icons/VectorDrawing.btrc
+VECTOR_JOIN_MITER	UI/Icons/VectorDrawing.btrc
+VECTOR_JOIN_ROUND	UI/Icons/VectorDrawing.btrc
+VECTOR_LINE	UI/Icons/VectorPath.btrc
+VECTOR_MOVE	UI/Icons/VectorPath.btrc
+VECTOR_QUADRATIC	UI/Icons/VectorPath.btrc
 VIEWPORT_COMPACT	UI/Native/ViewportMetrics.btrc
 VIEWPORT_LANDSCAPE	UI/Native/ViewportMetrics.btrc
 VIEWPORT_MEDIUM	UI/Native/ViewportMetrics.btrc
@@ -2517,6 +2530,22 @@ VIEW_CURSOR_RESIZE_NS	UI/Native/IView.btrc
 VIEW_CURSOR_RESIZE_NWSE	UI/Native/IView.btrc
 VIEW_CURSOR_TEXT	UI/Native/IView.btrc
 Vector	Core/Collections/Vector.btrc
+VectorContour	UI/Icons/VectorPath.btrc
+VectorDrawing	UI/Icons/VectorDrawing.btrc
+VectorFillRule	UI/Icons/VectorDrawing.btrc
+VectorLineCap	UI/Icons/VectorDrawing.btrc
+VectorLineJoin	UI/Icons/VectorDrawing.btrc
+VectorNumberScanner	UI/Icons/VectorPath.btrc
+VectorPath	UI/Icons/VectorPath.btrc
+VectorRasterizer	UI/Icons/VectorRasterizer.btrc
+VectorScan	UI/Icons/VectorRasterizer.btrc
+VectorShape	UI/Icons/VectorDrawing.btrc
+VectorStroker	UI/Icons/VectorRasterizer.btrc
+VectorStyle	UI/Icons/VectorDrawing.btrc
+VectorSvgElement	UI/Icons/VectorDrawing.btrc
+VectorSvgReader	UI/Icons/VectorDrawing.btrc
+VectorTransform	UI/Icons/VectorPath.btrc
+VectorVerb	UI/Icons/VectorPath.btrc
 ViewCursorKind	UI/Native/IView.btrc
 ViewInteractionState	UI/Native/IView.btrc
 ViewportMetrics	UI/Native/ViewportMetrics.btrc

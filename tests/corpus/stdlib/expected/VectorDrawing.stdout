@@ -1,0 +1,5 @@
+PASS: path data
+PASS: arcs
+PASS: transforms
+PASS: documents
+PASS: coverage

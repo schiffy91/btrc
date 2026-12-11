@@ -1788,6 +1788,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontWidth", "int", "method", (("Font", "font"), ("string", "text"),), "Measures the widest line using the supplied font's advances."),
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
+    ("VectorRasterizer", (
+        BuiltinMemberSpec("samplesPerPixel", "int", "method", (), "samplesPerPixel"),
+        BuiltinMemberSpec("tolerance", "double", "method", (), "tolerance"),
+        BuiltinMemberSpec("render", "Image", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "render"),
+        BuiltinMemberSpec("coverage", "Array<float>", "method", (("VectorDrawing", "drawing"), ("int", "width"), ("int", "height"),), "coverage"),
+    )),
     ("BoundingBoxes", (
         BuiltinMemberSpec("of", "BoundingBox", "method", (("float", "x"), ("float", "y"), ("float", "width"), ("float", "height"),), "of"),
         BuiltinMemberSpec("empty", "BoundingBox", "method", (), "empty"),
