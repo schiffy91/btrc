@@ -1,0 +1,160 @@
+import Library.Core.Collections.Map;
+import Library.Core.Text.Strings;
+import Library.Media.Image;
+import Library.UI.Native.Tray.TrayItemPeer;
+
+/* Writes the rows of one menu into the pending popup menu of a native item. */
+class WindowsTrayMenuBuilder implements ITrayMenuSink {
+	private BtrcWin32StatusItem* _item;
+
+	public WindowsTrayMenuBuilder(BtrcWin32StatusItem* item) { self._item = item; }
+
+	public void action(int id, string title, bool enabled, bool checked) {
+		if (!btrcWin32StatusItemMenuAction(self._item, id, title, enabled, checked)) { throw "Cannot add a Windows tray menu entry"; }
+	}
+
+	public void separator() {
+		if (!btrcWin32StatusItemMenuSeparator(self._item)) { throw "Cannot add a Windows tray menu separator"; }
+	}
+
+	public void openSubmenu(string title, bool enabled) {
+		if (!btrcWin32StatusItemMenuOpenSubmenu(self._item, title, enabled)) { throw "Cannot add a Windows tray submenu"; }
+	}
+
+	public void closeSubmenu() {
+		if (!btrcWin32StatusItemMenuCloseSubmenu(self._item)) { throw "A tray menu closed a submenu it never opened"; }
+	}
+}
+
+/* The open items by the number their native side reports choices under. */
+class WindowsTrayItems {
+	class Map<int, WindowsTrayItem>? items = null;
+	class int lastToken = 0;
+
+	class Map<int, WindowsTrayItem> all() {
+		var items = WindowsTrayItems.items;
+		if (items == null) {
+			Map<int, WindowsTrayItem> created = {};
+			WindowsTrayItems.items = created;
+			return created;
+		}
+		return items;
+	}
+
+	class int add(WindowsTrayItem item) {
+		WindowsTrayItems.lastToken = WindowsTrayItems.lastToken + 1;
+		WindowsTrayItems.all().put(WindowsTrayItems.lastToken, item);
+		return WindowsTrayItems.lastToken;
+	}
+
+	class void remove(int token) { WindowsTrayItems.all().remove(token); }
+
+	class WindowsTrayItem? find(int token) {
+		var items = WindowsTrayItems.all();
+		return items.has(token) ? items.get(token) : null;
+	}
+}
+
+/* Shell_NotifyIconW and a popup menu, in Win32Tray.c. The item's hidden window belongs to
+ * the UI thread, whose message loop the windowing shim already runs for every window of
+ * the thread, so clicks arrive without service turns. */
+class WindowsTrayItem implements ITrayItemPeer {
+	private ITrayItemPeerEvents? _events;
+	private BtrcWin32StatusItem* _item;
+	private int _token = 0;
+
+	public WindowsTrayItem(ITrayItemPeerEvents events) {
+		self._events = events;
+		self._token = WindowsTrayItems.add(self);
+		self._item = btrcWin32StatusItemCreate(self._token, windowsTrayItemChosen);
+		if (self._item == null) {
+			WindowsTrayItems.remove(self._token);
+			throw "Cannot create the Windows tray item";
+		}
+	}
+
+	private BtrcWin32StatusItem* item() {
+		if (self._item == null) { throw "The tray item is closed"; }
+		return self._item;
+	}
+
+	public void chosen(int id) {
+		var events = self._events;
+		if (events != null && self._item != null) { events.entryChosen(id); }
+	}
+
+	public void setTitle(string title) {
+		if (!btrcWin32StatusItemSetTitle(self.item(), title)) { throw "Cannot set the Windows tray item's title"; }
+	}
+
+	public void setToolTip(string text) {
+		if (!btrcWin32StatusItemSetToolTip(self.item(), text)) { throw "Cannot set the Windows tray item's tooltip"; }
+	}
+
+	/* Windows shows the picture as it is: there is no template rendering to ask for. */
+	public void setIcon(Image? pixels, bool asTemplate) {
+		var item = self.item();
+		if (pixels == null || pixels.isEmpty()) {
+			if (!btrcWin32StatusItemSetIcon(item, null, 0, 0)) { throw "Cannot restore the Windows tray item's icon"; }
+			return;
+		}
+		if (!btrcWin32StatusItemSetIcon(item, pixels.data, pixels.width, pixels.height)) { throw "Cannot set the Windows tray item's icon"; }
+	}
+
+	public void setVisible(bool visible) {
+		if (!btrcWin32StatusItemSetVisible(self.item(), visible)) { throw "Windows has no notification area to show the tray item in"; }
+	}
+
+	public bool isVisible() { return self._item != null && btrcWin32StatusItemIsVisible(self._item); }
+
+	public void setMenu(ITrayMenuSource? source) {
+		var item = self.item();
+		if (source == null) { btrcWin32StatusItemMenuClear(item); return; }
+		btrcWin32StatusItemMenuBegin(item);
+		try {
+			source.writeMenu(WindowsTrayMenuBuilder(item));
+		} catch (string error) {
+			btrcWin32StatusItemMenuDiscard(item);
+			throw error;
+		}
+		if (!btrcWin32StatusItemMenuCommit(item)) { throw "Cannot install the Windows tray menu"; }
+	}
+
+	public void readMenu(ITrayMenuSink sink) {
+		var item = self.item();
+		int count = btrcWin32StatusItemRowCount(item);
+		if (count < 0) { throw "Cannot read the Windows tray menu"; }
+		for (int row = 0; row < count; row++) {
+			int kind = btrcWin32StatusItemRowKind(item, row);
+			if (kind == BTRC_WIN32_STATUS_ROW_SEPARATOR) { sink.separator(); continue; }
+			if (kind == BTRC_WIN32_STATUS_ROW_CLOSE_SUBMENU) { sink.closeSubmenu(); continue; }
+			string title = Strings.copy((char*)btrcWin32StatusItemRowTitle(item, row));
+			bool enabled = btrcWin32StatusItemRowEnabled(item, row);
+			if (kind == BTRC_WIN32_STATUS_ROW_OPEN_SUBMENU) { sink.openSubmenu(title, enabled); }
+			else { sink.action(btrcWin32StatusItemRowId(item, row), title, enabled, btrcWin32StatusItemRowChecked(item, row)); }
+		}
+	}
+
+	public bool performAction(int id) { return btrcWin32StatusItemPerform(self.item(), id); }
+
+	public int serviceIntervalMilliseconds() { return 0; }
+
+	public void service() {}
+
+	public void close() {
+		var item = self._item;
+		if (item == null) { return; }
+		self._item = null;
+		self._events = null;
+		WindowsTrayItems.remove(self._token);
+		btrcWin32StatusItemDestroy(item);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/* Win32Tray.c reports a chosen entry here, on the UI thread. */
+void windowsTrayItemChosen(int token, int id) {
+	var item = WindowsTrayItems.find(token);
+	if (item != null) { item.chosen(id); }
+}

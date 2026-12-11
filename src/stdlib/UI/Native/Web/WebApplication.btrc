@@ -807,6 +807,14 @@ class WebApplication implements IApplication, IScopeRetirer {
 		return null;
 	}
 
+	/* Mode events belong to one window: unlike findWindow, no other window stands in for it. */
+	private WebWindow? windowOfElement(int elementId) {
+		for window in self._windows {
+			if (window.isOpen() && window.elementId() == elementId) { return window; }
+		}
+		return null;
+	}
+
 	private WebMenuSession? findMenuSession(int token) {
 		for (int index = self._menuSessions.length - 1; index >= 0; index--) {
 			var session = self._menuSessions.get(index);
@@ -895,6 +903,16 @@ class WebApplication implements IApplication, IScopeRetirer {
 			if (kind == BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED) {
 				var window = self.findWindow(targetId);
 				if (window != null) { window.handleCloseRequested(); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED) {
+				var window = self.windowOfElement(targetId);
+				if (window != null) { window.handleModeChanged(btrcWebDomEventIntData(), btrcWebDomEventButton() != 0, btrcWebDomEventKey()); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE) {
+				var window = self.windowOfElement(targetId);
+				if (window != null) { window.handlePointerMotion(btrcWebDomEventDeltaX(), btrcWebDomEventDeltaY(), (unsigned long long)btrcWebDomEventTimestampNs()); }
 				continue;
 			}
 			if (kind == BTRC_WEB_DOM_EVENT_DISPLAY_FRAME) {

@@ -306,7 +306,8 @@
     {
       "id": "linux-native-reader-uncovered",
       "files": [
-        "tests/unit/python/test_native_tray_runtime.py"
+        "tests/unit/python/test_native_tray_runtime.py",
+        "tests/unit/python/test_native_ui_tray_item.py"
       ],
       "reason": "^requires Linux and the explicitly built native header reader$",
       "category": "platform",

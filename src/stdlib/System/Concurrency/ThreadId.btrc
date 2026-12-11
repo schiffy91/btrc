@@ -1,0 +1,68 @@
+//! The identity of an operating-system thread, as a value that can be kept,
+//! compared and printed.
+//!
+//! Code that must run on the thread that created something keeps the
+//! `ThreadId` it was created on and compares it with `ThreadId.current()`.
+//!
+//! @platform web partial A page without thread support has one thread, so
+//! every `ThreadId` is equal. The number is not one the browser shows.
+//! @example
+//!     import Library.System.Concurrency.ThreadId;
+//!
+//!     ThreadId owner = ThreadId.current();
+//!     if (owner != ThreadId.current() || !owner.isCurrent()) { return 1; }
+//!     if (owner.number() == 0LL || owner.toString().isEmpty()) { return 1; }
+
+/// One thread of the running process.
+///
+/// Two values are equal exactly when they name the same live thread. The
+/// operating system may give a finished thread's number to a later thread, so
+/// keep a `ThreadId` only for as long as its thread runs.
+class ThreadId {
+	private long long threadNumber;
+
+	private ThreadId(long long threadNumber) { self.threadNumber = threadNumber; }
+
+	/// The thread that is running the caller.
+	///
+	/// @returns its identity
+	class ThreadId current() { return ThreadId(btrcThreadIdCurrent()); }
+
+	/// Whether the caller is running on this thread.
+	///
+	/// @returns true on the thread this value was taken from
+	public bool isCurrent() { return self.threadNumber == btrcThreadIdCurrent(); }
+
+	/// The operating system's number for the thread: the one a debugger and
+	/// the system's thread listings show, for log lines and diagnostics.
+	///
+	/// @returns the number, never 0
+	public long long number() { return self.threadNumber; }
+
+	/// Whether both values name the same thread; the same as `==`.
+	///
+	/// @param other the value to compare with; null is equal to nothing
+	/// @returns true for the same thread
+	public bool equals(ThreadId? other) { return self.__eq__(other); }
+
+	/// Whether both values name the same thread.
+	///
+	/// @param other the value to compare with; null is equal to nothing
+	/// @returns true for the same thread
+	public bool __eq__(ThreadId? other) {
+		if (other == null) { return false; }
+		ThreadId present = other;
+		return self.threadNumber == present.threadNumber;
+	}
+
+	/// Whether the values name different threads.
+	///
+	/// @param other the value to compare with; null differs from everything
+	/// @returns false for the same thread
+	public bool __ne__(ThreadId? other) { return !self.__eq__(other); }
+
+	/// The thread's number as text, for log lines.
+	///
+	/// @returns `thread <number>`
+	public string toString() { return f"thread {self.threadNumber}"; }
+}

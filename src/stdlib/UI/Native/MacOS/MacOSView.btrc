@@ -163,9 +163,9 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 		self._state.requireMutation();
 		var view = self.nativeView();
 		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) {
-			return view.btrcSetPixelCursor(null, 0, 0, 0, 0);
+			return view.btrcSetPixelCursor(null, 0, 0, 0, 0, 1.0);
 		}
-		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
+		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY, image.scale);
 	}
 
 	public void setAccessibilityLabel(string label) {

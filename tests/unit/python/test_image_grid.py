@@ -665,6 +665,15 @@ class ReentrantCloseWindow implements IWindow {
 	public WindowState state() { return self._inner.state(); }
 	public ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner) { return self._inner.onStateChanged(handler, owner); }
 	public ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner) { return self._inner.onScreenChanged(handler, owner); }
+	public bool supportsMode(WindowMode mode) { return self._inner.supportsMode(mode); }
+	public void setFullScreen(bool fullScreen) { self._inner.setFullScreen(fullScreen); }
+	public bool isFullScreen() { return self._inner.isFullScreen(); }
+	public void setPointerLock(bool locked) { self._inner.setPointerLock(locked); }
+	public bool isPointerLocked() { return self._inner.isPointerLocked(); }
+	public void setKeyboardGrab(bool grabbed) { self._inner.setKeyboardGrab(grabbed); }
+	public bool isKeyboardGrabbed() { return self._inner.isKeyboardGrabbed(); }
+	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) { return self._inner.onModeChanged(handler, owner); }
+	public ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner) { return self._inner.onPointerMotion(handler, owner); }
 	public bool isOpen() { return self.simulatedOpen && self._inner.isOpen(); }
 	public string title() { return self._inner.title(); }
 	public void setTitle(string title) { self._inner.setTitle(title); }

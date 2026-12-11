@@ -42,6 +42,7 @@ paths = [
     "stdlib/HttpClientLocal.btrc",
     "stdlib/HttpFramingSafety.btrc",
     "stdlib/Process.btrc",
+    "stdlib/ProcessGracefulStop.btrc",
     "stdlib/ProcessStatusPipe.btrc",
     "stdlib/ShellCwdEnv.btrc",
     "stdlib/Shellwords.btrc",
@@ -85,6 +86,14 @@ targets = ["windows-x86_64", "windows-aarch64"]
 status = "restricted"
 scope = "run"
 reason = "drives POSIX children by pid (sleep, true, and `kill -0` through sh) to show that a dropped handle kills and reaps its child; the handle's kill-on-drop is a POSIX signal and wait, with no Windows form in BackgroundProcess"
+cites = "docs/design/windows-os-services.md#process-and-shell--rows-1-and-1b"
+
+[[programs]]
+paths = ["stdlib/ProcessGracefulStop.btrc"]
+targets = ["windows-x86_64", "windows-aarch64"]
+status = "restricted"
+scope = "run"
+reason = "drives /bin/sh children that trap or ignore SIGTERM and SIGINT, and checks them with `kill -0`, to show which of the request and the kill ended each one; Windows has no signals, and its WM_CLOSE and CTRL_BREAK request in __btrc_win_bg_signal has not been run on a Windows host"
 cites = "docs/design/windows-os-services.md#process-and-shell--rows-1-and-1b"
 
 [[programs]]

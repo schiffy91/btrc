@@ -19,9 +19,28 @@
 - (unsigned long long)btrcDisplayFrameSequence;
 @end
 
+/* Full screen, pointer lock and keyboard grab (AppKitWindowModes.m). Modes
+ * and reasons are the values of BtrcShimWindowMode and
+ * BtrcShimWindowModeReason in Shim/Shim.h. */
+@interface NSWindow (BtrcModes)
+- (BOOL)btrcSupportsMode:(int)mode;
+- (void)btrcWatchModesWithWakeNotification:(NSString *)wake;
+- (void)btrcRequestMode:(int)mode on:(BOOL)on wakeNotification:(NSString *)wake;
+- (BOOL)btrcModeActive:(int)mode;
+- (BOOL)btrcTakeModeChange;
+- (int)btrcModeChangeMode;
+- (BOOL)btrcModeChangeActive;
+- (int)btrcModeChangeReason;
+- (BOOL)btrcTakePointerMotion;
+- (double)btrcPointerMotionDeltaX;
+- (double)btrcPointerMotionDeltaY;
+- (unsigned long long)btrcPointerMotionTimestampNs;
+- (void)btrcEndModes;
+@end
+
 @interface NSView (BtrcCursor)
 - (BOOL)btrcSetCursorKind:(int)kind;
-- (BOOL)btrcSetPixelCursor:(const unsigned char *)rgba width:(int)width height:(int)height hotX:(int)hotX hotY:(int)hotY;
+- (BOOL)btrcSetPixelCursor:(const unsigned char *)rgba width:(int)width height:(int)height hotX:(int)hotX hotY:(int)hotY scale:(double)scale;
 - (void)btrcCacheDisplayInRect:(NSRect)rect toBitmapImageRep:(NSBitmapImageRep *)bitmap;
 @end
 

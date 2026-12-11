@@ -12,6 +12,27 @@ typedef struct BtrcWaylandQueuedEvent BtrcWaylandQueuedEvent;
 
 struct BtrcEditContext;
 
+/* A pixel cursor as the program gave it: straight RGBA rows, the hot spot in
+ * image pixels, and how many image pixels cover one point. */
+typedef struct {
+    unsigned char *rgba;
+    int width, height, hotX, hotY;
+    double scale;
+} BtrcWaylandCursorSource;
+
+/* A pixel cursor as its surface shows it: the buffer, the points it covers,
+ * the hot spot in points, and the buffer scale. `stretched` means a
+ * wp_viewport sizes the buffer and the buffer scale is 1; `resampled` means
+ * the buffer was built for one output scale and is built again when the
+ * window's scale changes. */
+typedef struct {
+    uint32_t buffer;
+    int width, height, hotX, hotY;
+    int scale;
+    bool stretched;
+    bool resampled;
+} BtrcWaylandCursorImage;
+
 struct BtrcWaylandDisplay {
     BtrcWaylandWire *wire;
     bool (*editContext)(BtrcWaylandWindow *, struct BtrcEditContext *);
@@ -37,6 +58,12 @@ struct BtrcWaylandDisplay {
     uint32_t colorManager;
     uint32_t fractionalScaleManager;
     uint32_t viewporter;
+    /* zwp_pointer_constraints_v1 and zwp_relative_pointer_manager_v1 give
+     * the pointer lock; zwp_keyboard_shortcuts_inhibit_manager_v1 gives the
+     * keyboard grab. Each is 0 when the compositor does not advertise it. */
+    uint32_t pointerConstraints;
+    uint32_t relativePointerManager;
+    uint32_t shortcutsInhibitManager;
     uint32_t gestures, gesturesName, gestureVersion;
     uint32_t exporterName[2], exporter[2];
     uint32_t dataManager, dataVersion;
@@ -95,14 +122,25 @@ struct BtrcWaylandWindow {
     bool configuredSuspended;
     bool suspended;
     bool resizing, configuredResizing;
+    /* Whether each BtrcShimWindowMode is on, as its last event said. */
+    bool modes[3];
+    /* Full screen follows xdg_toplevel.configure. A request the compositor
+     * has not answered yet is `fullscreenAsked` for `fullscreenWanted`.
+     * `fullscreenSync` is the wl_display.sync that follows it, and
+     * `fullscreenSettling` says it is the second one (see requestFullscreen). */
+    bool configuredFullscreen;
+    bool fullscreenAsked, fullscreenWanted;
+    bool fullscreenUnavailable;
+    bool fullscreenSettling;
+    uint32_t fullscreenSync;
     int batchDepth;
     bool batchCommitPending;
     bool batchScenePending;
     bool textInput;
     int cursor;
     bool customCursor;
-    uint32_t customCursorBuffer;
-    int customCursorWidth, customCursorHeight, customCursorHotX, customCursorHotY;
+    BtrcWaylandCursorSource customCursorSource;
+    BtrcWaylandCursorImage customCursorImage;
     bool edrEnabled;
     bool extendedSpace; /* the surface's frames are extended linear: see btrcShimWindowSetColorSpace */
     double edrHeadroom;
@@ -132,7 +170,19 @@ bool btrcWaylandBindGestures(BtrcWaylandDisplay *display);
 bool btrcWaylandBindTextInputs(BtrcWaylandDisplay *display);
 void btrcWaylandUpdateTextInputs(BtrcWaylandWindow *window, bool reset);
 void btrcWaylandWindowCursor(BtrcWaylandWindow *window, int kind);
-bool btrcWaylandWindowPixelCursor(BtrcWaylandWindow *window, const unsigned char *rgba, int width, int height, int hotX, int hotY);
+bool btrcWaylandWindowPixelCursor(BtrcWaylandWindow *window, const unsigned char *rgba, int width, int height, int hotX, int hotY, double scale);
+/* The window's integer scale changed: build its pixel cursor for it again. */
+bool btrcWaylandWindowCursorRescale(BtrcWaylandWindow *window);
+/* The three BtrcShimWindowMode calls of Shim.h, for one window. */
+bool btrcWaylandWindowSupportsMode(const BtrcWaylandWindow *window, int mode);
+void btrcWaylandWindowRequestMode(BtrcWaylandWindow *window, int mode, bool on);
+bool btrcWaylandWindowModeActive(const BtrcWaylandWindow *window, int mode);
+/* Record a mode's state and queue its BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED. */
+bool btrcWaylandWindowModeChanged(BtrcWaylandWindow *window, int mode, bool on, int reason);
+/* Ask a seat for the pointer lock or the keyboard grab, or give it back. */
+void btrcWaylandSeatRequestMode(BtrcWaylandWindow *window, int mode, bool on);
+/* The toplevel stopped being the active window: end what its seats hold for it. */
+bool btrcWaylandSeatsDeactivated(BtrcWaylandDisplay *display, BtrcWaylandWindow *window);
 int btrcWaylandWindowRefreshRateMillihertz(const BtrcWaylandWindow *window);
 long long btrcWaylandWindowDisplayId(const BtrcWaylandWindow *window);
 double btrcWaylandWindowPixelDensity(const BtrcWaylandWindow *window);

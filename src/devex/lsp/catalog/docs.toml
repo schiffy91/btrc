@@ -2983,6 +2983,11 @@ doc = "Asks the child to stop by sending it `SIGTERM`, if it is still running."
 
 [[members]]
 type = "BackgroundProcess"
+name = "terminateGracefully"
+doc = "Asks the child to stop, waits for it up to a grace period, kills it if it is still running, and says which of the two ended it."
+
+[[members]]
+type = "BackgroundProcess"
 name = "tryWait"
 doc = "How the child ended, without blocking."
 
@@ -6210,6 +6215,11 @@ doc = "Vertical hotspot offset from the image's top edge in pixels."
 type = "CursorImage"
 name = "image"
 doc = "Straight-alpha RGBA8888 cursor image."
+
+[[members]]
+type = "CursorImage"
+name = "scale"
+doc = "Image pixels per logical point. A 64 by 64 image at scale 2 is drawn 32 by 32 points, sharp on a display with two pixels per point."
 
 [[members]]
 type = "DBusAddress"
@@ -9873,6 +9883,11 @@ doc = "Changes the permission bits of what the path names, links followed."
 
 [[members]]
 type = "FileSystem"
+name = "cloneFile"
+doc = "Makes `destination` a copy of the regular file `source`, links followed, sharing the source's blocks where the file system can."
+
+[[members]]
+type = "FileSystem"
 name = "copyFile"
 doc = "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."
 
@@ -10015,6 +10030,16 @@ doc = "Removes a file, a symbolic link, or a directory and everything in it."
 type = "FileSystem"
 name = "rename"
 doc = "Renames or moves an entry, replacing a file already at `destination`."
+
+[[members]]
+type = "FileSystem"
+name = "renameNoReplace"
+doc = "Renames or moves an entry only when nothing is at `destination`."
+
+[[members]]
+type = "FileSystem"
+name = "revealInFileManager"
+doc = "Shows a file or directory selected in the desktop's file manager: Finder on macOS, File Explorer on Windows, and on Linux the file manager that answers `org.freedesktop.FileManager1` on the session bus."
 
 [[members]]
 type = "FileSystem"
@@ -13238,6 +13263,11 @@ doc = "Creates an editable native text field with an initial value and placehold
 
 [[members]]
 type = "GUI"
+name = "createTrayItem"
+doc = "Creates a hidden, empty item in the desktop's status area (see ITrayItem). `GUI.close()` closes the items that are still open."
+
+[[members]]
+type = "GUI"
 name = "createWindow"
 doc = "Creates an application-owned native window at the requested logical content size."
 
@@ -13325,6 +13355,11 @@ doc = "Pop a native context menu up over `view` at view-local (x, y), never insi
 type = "GUI"
 name = "supportsSystemSymbol"
 doc = "Reports whether the active GUI provider can render the named system symbol on buttons."
+
+[[members]]
+type = "GUI"
+name = "supportsTrayItems"
+doc = "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."
 
 [[members]]
 type = "GUI"
@@ -20613,6 +20648,11 @@ doc = "Reads the next line the child wrote to its standard output."
 
 [[members]]
 type = "PipeProcess"
+name = "terminateGracefully"
+doc = "Closes the child's input, asks it to stop, waits for it up to a grace period, kills its process group if it is still running, and says which of the two ended it."
+
+[[members]]
+type = "PipeProcess"
 name = "wait"
 doc = "Waits for the child to exit and reaps it."
 
@@ -20887,6 +20927,21 @@ name = "ordinalInt"
 doc = "Ordinal plural category for an integer rank."
 
 [[members]]
+type = "PointerMotionEvent"
+name = "deltaX"
+doc = "Distance moved to the right, in logical points."
+
+[[members]]
+type = "PointerMotionEvent"
+name = "deltaY"
+doc = "Distance moved down, in logical points."
+
+[[members]]
+type = "PointerMotionEvent"
+name = "timestampNs"
+doc = "Monotonic time of the latest movement in nanoseconds, or 0 when unavailable."
+
+[[members]]
 type = "PollSet"
 name = "addEvents"
 doc = "Adds a handle with the events to wait for."
@@ -21115,6 +21170,51 @@ doc = "Decodes PNG, JPEG, linear TIFF or DDS within the limits."
 type = "PortableEncodedImageDecoder"
 name = "decodeFormat"
 doc = "Decodes a PNG, JPEG or linear TIFF image that `EncodedImageDispatch` admitted and recognized."
+
+[[members]]
+type = "Power"
+name = "batteryPercent"
+doc = "The battery's charge now."
+
+[[members]]
+type = "Power"
+name = "onPowerEvent"
+doc = "Subscribes a handler to power events."
+
+[[members]]
+type = "Power"
+name = "reportsEvent"
+doc = "Whether this system delivers events of a kind."
+
+[[members]]
+type = "Power"
+name = "source"
+doc = "What powers the machine now."
+
+[[members]]
+type = "PowerEvent"
+name = "batteryPercent"
+doc = "The battery's charge when it happened, 0 to 100; -1 when the machine has no battery or the system does not tell."
+
+[[members]]
+type = "PowerEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "PowerSubscription"
+name = "close"
+doc = "Stops listening and drops events that were not dispatched. Closing twice does nothing."
+
+[[members]]
+type = "PowerSubscription"
+name = "dispatch"
+doc = "Hands every waiting event to the handler, oldest first, on the calling thread. Never blocks."
+
+[[members]]
+type = "PowerSubscription"
+name = "isOpen"
+doc = "Whether the subscription is still listening."
 
 [[members]]
 type = "PpmCursor"
@@ -30072,6 +30172,31 @@ name = "translucent"
 doc = "Whether surfaces are translucent, for a backdrop material to show through."
 
 [[members]]
+type = "ThreadId"
+name = "current"
+doc = "The thread that is running the caller."
+
+[[members]]
+type = "ThreadId"
+name = "equals"
+doc = "Whether both values name the same thread; the same as `==`."
+
+[[members]]
+type = "ThreadId"
+name = "isCurrent"
+doc = "Whether the caller is running on this thread."
+
+[[members]]
+type = "ThreadId"
+name = "number"
+doc = "The operating system's number for the thread: the one a debugger and the system's thread listings show, for log lines and diagnostics."
+
+[[members]]
+type = "ThreadId"
+name = "toString"
+doc = "The thread's number as text, for log lines."
+
+[[members]]
 type = "Timer"
 name = "elapsed"
 doc = "The measured time in seconds."
@@ -30625,6 +30750,16 @@ doc = "Attaches a structured argv state probe command to this item."
 type = "TrayItem"
 name = "withTextArgv"
 doc = "Attaches a structured argv status-text probe command to this item."
+
+[[members]]
+type = "TrayItemPeers"
+name = "create"
+doc = "Creates a hidden item that reports to `events`."
+
+[[members]]
+type = "TrayItemPeers"
+name = "supported"
+doc = "Whether this target has a status area for applications."
 
 [[members]]
 type = "TraySignal"
@@ -40322,6 +40457,31 @@ name = "zoom"
 doc = "Uniform positive zoom factor (`screen = world * zoom + pan`)."
 
 [[members]]
+type = "WakeLock"
+name = "close"
+doc = "Gives the lock back. Closing twice does nothing."
+
+[[members]]
+type = "WakeLock"
+name = "isHeld"
+doc = "Whether the lock is still held."
+
+[[members]]
+type = "WakeLock"
+name = "isSupported"
+doc = "Whether this program can hold a lock of a kind on this system."
+
+[[members]]
+type = "WakeLock"
+name = "kind"
+doc = "What the lock keeps awake."
+
+[[members]]
+type = "WakeLock"
+name = "reason"
+doc = "The reason the lock was taken with."
+
+[[members]]
 type = "Watchdog"
 name = "around"
 doc = "Runs the target callable inside a timed `UIWatchdog` scope without masking thrown exceptions."
@@ -40365,6 +40525,21 @@ doc = "Address associated with the navigation."
 type = "WebView"
 name = "create"
 doc = "Creates an embedded web view using the target's configured provider."
+
+[[members]]
+type = "WindowModeEvent"
+name = "active"
+doc = "Whether the mode is on after the change."
+
+[[members]]
+type = "WindowModeEvent"
+name = "mode"
+doc = "The mode that changed."
+
+[[members]]
+type = "WindowModeEvent"
+name = "reason"
+doc = "The program's request, the person's own action, the window losing the keyboard, or the system declining a request."
 
 [[members]]
 type = "WindowState"

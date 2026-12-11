@@ -1,0 +1,306 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.UI.Native.Tray.TrayItemPeer;
+
+/* An entry's native target. AppKit calls it on the main thread, inside menu
+ * tracking for a real click, so it only reports the id. */
+class MacOSTrayItemAction implements IAppKitMenuItemAction {
+	private MacOSTrayItem _owner;
+	private int _id;
+
+	public MacOSTrayItemAction(MacOSTrayItem owner, int id) { self._owner = owner; self._id = id; }
+
+	public void invoke() { self._owner.chosen(self._id); }
+}
+
+/* Builds one NSMenu tree from the rows a source writes. The targets of its
+ * entries register in `scope`, which lives as long as the tree is installed. */
+class MacOSTrayMenuBuilder implements ITrayMenuSink {
+	private MacOSTrayItem _owner;
+	private CallbackScope _scope;
+	private Vector<NSMenu> _open = [];
+
+	public MacOSTrayMenuBuilder(MacOSTrayItem owner, CallbackScope scope) {
+		self._owner = owner;
+		self._scope = scope;
+		self._open.push(MacOSTrayMenuBuilder.emptyMenu(""));
+	}
+
+	class NSMenu emptyMenu(string title) {
+		var menu = NSMenu.new();
+		if (menu == null) { throw "Cannot create native tray menu"; }
+		/* The entries carry their own enabled state; AppKit must not derive it from the responder chain. */
+		menu.setAutoenablesItems(false);
+		menu.setTitle(MacOSTrayItem.nativeString(title));
+		return menu;
+	}
+
+	private NSMenu innermost() { return self._open.get(self._open.length - 1); }
+
+	private NSMenuItem row(string title, bool enabled) {
+		var item = NSMenuItem.new();
+		if (item == null) { throw "Cannot create native tray menu item"; }
+		item.setTitle(MacOSTrayItem.nativeString(title));
+		item.setEnabled(enabled);
+		return item;
+	}
+
+	public void action(int id, string title, bool enabled, bool checked) {
+		var item = self.row(title, enabled);
+		item.setState(checked ? NSControlStateValueOn : NSControlStateValueOff);
+		item.setTag((long)id);
+		item.setTarget(MacOSTrayItemAction(self._owner, id), self._scope);
+		self.innermost().addItem(item);
+	}
+
+	public void separator() {
+		var item = NSMenuItem.separatorItem();
+		if (item == null) { throw "Cannot create native tray menu separator"; }
+		self.innermost().addItem(item);
+	}
+
+	public void openSubmenu(string title, bool enabled) {
+		var item = self.row(title, enabled);
+		var submenu = MacOSTrayMenuBuilder.emptyMenu(title);
+		item.setSubmenu(submenu);
+		self.innermost().addItem(item);
+		self._open.push(submenu);
+	}
+
+	public void closeSubmenu() {
+		if (self._open.length < 2) { throw "A tray menu closed a submenu it never opened"; }
+		self._open.remove(self._open.length - 1);
+	}
+
+	public NSMenu finish() {
+		if (self._open.length != 1) { throw "A tray menu left a submenu open"; }
+		return self._open.get(0);
+	}
+}
+
+/* NSStatusItem and NSMenu through the AppKit bindings of this package. The
+ * application's own run loop delivers the clicks, so the item needs no service
+ * turns. Native objects and their release belong to the main thread. */
+class MacOSTrayItem implements ITrayItemPeer {
+	private ITrayItemPeerEvents? _events;
+	private NSStatusItem? _status;
+	private CallbackScope? _targets;
+	private Vector<CallbackScope> _retiring = [];
+
+	public MacOSTrayItem(ITrayItemPeerEvents events) {
+		MacOSTrayItem.requireMainThread();
+		self._events = events;
+		var status = NSStatusBar.systemStatusBar().statusItemWithLength(NSVariableStatusItemLength);
+		if (status == null) { throw "Cannot create native status item"; }
+		status.setVisible(false);
+		self._status = status;
+	}
+
+	class void requireMainThread() { if (!NSThread.isMainThread()) { throw "Tray items require the main thread"; } }
+
+	class NSString nativeString(string text) {
+		var bytes = new OwnedBuffer<char>((size_t)text.length + (size_t)1);
+		if (!bytes.opened()) { throw "Cannot allocate native text"; }
+		strcpy(bytes.borrow(), text);
+		var native = NSString.stringWithUTF8String(bytes.borrow());
+		if (native == null) { throw "Native text is not valid UTF-8"; }
+		return native;
+	}
+
+	class string ownedString(NSString? text) {
+		if (text == null) { return ""; }
+		unsigned long length = text.lengthOfBytesUsingEncoding(NSUTF8StringEncoding);
+		if (length == 0UL) { return ""; }
+		var bytes = new OwnedBuffer<char>((size_t)length + (size_t)1);
+		if (!bytes.opened() || !text.getCString(bytes.borrow(), length + 1UL, NSUTF8StringEncoding)) { throw "Cannot read native text"; }
+		return Strings.copy(bytes.borrow());
+	}
+
+	/* The pixels as an uncompressed little-endian TIFF: a header, one directory and one strip
+	 * of RGBA whose alpha is marked unassociated, which is how Image keeps it. Nothing is
+	 * compressed, so the cost is one copy of the pixels. */
+	class Bytes tiff(Image pixels) {
+		int pixelBytes = pixels.width * pixels.height * 4;
+		unsigned int directory = 8u;
+		int entries = 11;
+		unsigned int sampleBits = directory + 2u + (unsigned int)entries * 12u + 4u;
+		unsigned int strip = sampleBits + 8u;
+		Bytes file = Bytes();
+		file.append(0x49); file.append(0x49); file.appendU16LE(42); file.appendU32LE(directory);
+		file.appendU16LE(entries);
+		MacOSTrayItem.tiffEntry(file, 256, 4, 1u, (unsigned int)pixels.width);
+		MacOSTrayItem.tiffEntry(file, 257, 4, 1u, (unsigned int)pixels.height);
+		MacOSTrayItem.tiffEntry(file, 258, 3, 4u, sampleBits);
+		MacOSTrayItem.tiffEntry(file, 259, 3, 1u, 1u);
+		MacOSTrayItem.tiffEntry(file, 262, 3, 1u, 2u);
+		MacOSTrayItem.tiffEntry(file, 273, 4, 1u, strip);
+		MacOSTrayItem.tiffEntry(file, 277, 3, 1u, 4u);
+		MacOSTrayItem.tiffEntry(file, 278, 4, 1u, (unsigned int)pixels.height);
+		MacOSTrayItem.tiffEntry(file, 279, 4, 1u, (unsigned int)pixelBytes);
+		MacOSTrayItem.tiffEntry(file, 284, 3, 1u, 1u);
+		MacOSTrayItem.tiffEntry(file, 338, 3, 1u, 2u);
+		file.appendU32LE(0u);
+		for (int sample = 0; sample < 4; sample++) { file.appendU16LE(8); }
+		file.appendRaw((char*)pixels.data, pixelBytes);
+		return file;
+	}
+
+	/* One directory entry: tag, type (3 is a 16-bit value, 4 a 32-bit one), count, then the value or its offset. */
+	class void tiffEntry(Bytes file, int tag, int type, unsigned int count, unsigned int value) {
+		file.appendU16LE(tag);
+		file.appendU16LE(type);
+		file.appendU32LE(count);
+		file.appendU32LE(value);
+	}
+
+	/* Points of the bar's standard picture height; the width follows the pixels. */
+	class double iconHeight() { return 18.0; }
+
+	private NSStatusItem status() {
+		MacOSTrayItem.requireMainThread();
+		var status = self._status;
+		if (status == null) { throw "The tray item is closed"; }
+		return status;
+	}
+
+	private NSStatusBarButton button() {
+		var button = self.status().button();
+		if (button == null) { throw "Native status item has no button"; }
+		return button;
+	}
+
+	public void chosen(int id) {
+		var events = self._events;
+		if (events != null && self._status != null) { events.entryChosen(id); }
+	}
+
+	public void setTitle(string title) { self.button().setTitle(MacOSTrayItem.nativeString(title)); }
+
+	public void setToolTip(string text) { self.button().setToolTip(text.isEmpty() ? null : MacOSTrayItem.nativeString(text)); }
+
+	public void setIcon(Image? pixels, bool asTemplate) {
+		var button = self.button();
+		if (pixels == null || pixels.isEmpty()) { button.setImage(null); return; }
+		/* AppKit copies the bytes it is handed and decodes them itself, so the caller's image may go. */
+		Bytes encoded = MacOSTrayItem.tiff(pixels);
+		var copied = NSData.dataWithBytes(encoded.rawPointer(), (unsigned long)encoded.length);
+		if (copied == null) { throw "Cannot hand the tray picture to AppKit"; }
+		CGSize size;
+		size.height = MacOSTrayItem.iconHeight();
+		size.width = MacOSTrayItem.iconHeight() * (double)pixels.width / (double)pixels.height;
+		var image = NSImage.initWithData(copied);
+		if (image == null) { throw "Cannot create the tray picture"; }
+		image.setSize(size);
+		image.setTemplate(asTemplate);
+		button.setImage(image);
+	}
+
+	public void setVisible(bool visible) { self.status().setVisible(visible); }
+
+	public bool isVisible() {
+		MacOSTrayItem.requireMainThread();
+		var status = self._status;
+		return status != null && status.isVisible();
+	}
+
+	/* A scope whose targets AppKit is still inside cannot finish yet; it is asked again later. */
+	private void retire(CallbackScope? scope) {
+		if (scope != null && scope.cancel() != CALLBACK_CANCELLATION_COMPLETE) { self._retiring.push(scope); }
+		int index = 0;
+		while (index < self._retiring.length) {
+			if (self._retiring.get(index).pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._retiring.remove(index); }
+			else { index++; }
+		}
+	}
+
+	public void setMenu(ITrayMenuSource? source) {
+		var status = self.status();
+		if (source == null) {
+			status.setMenu(null);
+			self.retire(self._targets);
+			self._targets = null;
+			return;
+		}
+		var scope = CallbackScope();
+		NSMenu? built = null;
+		try {
+			var builder = MacOSTrayMenuBuilder(self, scope);
+			source.writeMenu(builder);
+			built = builder.finish();
+		} catch (string error) {
+			scope.cancel();
+			throw error;
+		}
+		status.setMenu(built);
+		self.retire(self._targets);
+		self._targets = scope;
+	}
+
+	private void read(NSMenu menu, ITrayMenuSink sink) {
+		long count = menu.numberOfItems();
+		for (long index = 0L; index < count; index++) {
+			var item = menu.itemAtIndex(index);
+			if (item == null) { continue; }
+			if (item.isSeparatorItem()) { sink.separator(); continue; }
+			string title = MacOSTrayItem.ownedString(item.title());
+			var submenu = item.submenu();
+			if (submenu != null) {
+				sink.openSubmenu(title, item.isEnabled());
+				self.read(submenu, sink);
+				sink.closeSubmenu();
+			} else {
+				sink.action((int)item.tag(), title, item.isEnabled(), item.state() == NSControlStateValueOn);
+			}
+		}
+	}
+
+	public void readMenu(ITrayMenuSink sink) {
+		var menu = self.status().menu();
+		if (menu != null) { self.read(menu, sink); }
+	}
+
+	/* An entry under a disabled submenu is never reached, as a click could not reach it. */
+	private bool perform(NSMenu menu, int id) {
+		long count = menu.numberOfItems();
+		for (long index = 0L; index < count; index++) {
+			var item = menu.itemAtIndex(index);
+			if (item == null || item.isSeparatorItem()) { continue; }
+			var submenu = item.submenu();
+			if (submenu != null) {
+				if (item.isEnabled() && self.perform(submenu, id)) { return true; }
+			} else if ((int)item.tag() == id) {
+				if (!item.isEnabled()) { return false; }
+				menu.performActionForItemAtIndex(index);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public bool performAction(int id) {
+		var menu = self.status().menu();
+		return menu != null && self.perform(menu, id);
+	}
+
+	public int serviceIntervalMilliseconds() { return 0; }
+
+	public void service() {}
+
+	public void close() {
+		MacOSTrayItem.requireMainThread();
+		var status = self._status;
+		if (status == null) { return; }
+		self._status = null;
+		self._events = null;
+		status.setMenu(null);
+		NSStatusBar.systemStatusBar().removeStatusItem(status);
+		self.retire(self._targets);
+		self._targets = null;
+	}
+
+	public void __del__() { self.close(); }
+}

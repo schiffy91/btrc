@@ -1,0 +1,279 @@
+/* The scenario of the typed tray item tests: one item through GUI.createTrayItem(),
+ * live on the desktop's status area. Every activation goes through the item's own
+ * native dispatch (performAction), never through global input. */
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.ITrayItem;
+import Library.UI.Native.Menu;
+
+enum TrayAction {
+	TRAY_SHOW = 1,
+	TRAY_START = 3,
+	TRAY_STOP = 4,
+	TRAY_BURIED = 5,
+	TRAY_QUIT = 8
+};
+
+/* A menu as one line: "id:title" per action with "!" for disabled and "*" for checked,
+ * "-" per separator and "title[rows]" per submenu. */
+class Shape {
+	class string of(Menu menu) {
+		Vector<string> rows = [];
+		for item in menu.items {
+			string disabled = item.enabled ? "" : "!";
+			if (item.kind == MENU_ITEM_SEPARATOR) { rows.push("-"); continue; }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) { rows.push(item.title + disabled + "[" + Shape.of(submenu) + "]"); continue; }
+			string checked = item.checked ? "*" : "";
+			rows.push(f"{item.id}:{item.title}{disabled}{checked}");
+		}
+		return rows.join(" ");
+	}
+}
+
+/* A second look at the status area that shares no code with the provider. A desktop
+ * without one runs the scenario with no witness. */
+interface ITrayWitness {
+	/* The process holds `count` status items, shown or hidden. */
+	void holds(long count, string what);
+	/* `count` of them are shown. */
+	void shows(long count, string what);
+	/* The first one's title, tooltip and picture are `expected`. */
+	void button(string expected, string what);
+}
+
+class Log implements IMenuHandler {
+	public Vector<int> chosen = [];
+	public Scenario? scenario;
+
+	public void menuItemChosen(int id) {
+		self.chosen.push(id);
+		var scenario = self.scenario;
+		if (scenario != null) { scenario.chose(self.chosen.length); }
+	}
+}
+
+/* A receiver that must never hear anything. */
+class Silent implements IMenuHandler {
+	public int heard = 0;
+	public void menuItemChosen(int id) { self.heard++; }
+}
+
+class Step implements IApplicationWork {
+	private Scenario _scenario;
+	private int _step;
+
+	public Step(Scenario scenario, int step) { self._scenario = scenario; self._step = step; }
+
+	public void run() { self._scenario.step(self._step); }
+}
+
+class Timeout implements IApplicationWork {
+	public void run() { throw "the tray item did not deliver its choices"; }
+}
+
+class Scenario {
+	private ITrayWitness? _witness;
+	public Log log = Log();
+	public Silent silent = Silent();
+	public CallbackScope scope = CallbackScope();
+	public ITrayItem? item;
+	public ITrayItem? left;
+	public ICallbackRegistration? receiver;
+	public bool finished = false;
+
+	public Scenario(ITrayWitness? witness) { self._witness = witness; }
+
+	private void holds(long count, string what) {
+		var witness = self._witness;
+		if (witness != null) { witness.holds(count, what); }
+	}
+
+	private void shows(long count, string what) {
+		var witness = self._witness;
+		if (witness != null) { witness.shows(count, what); }
+	}
+
+	private void button(string expected, string what) {
+		var witness = self._witness;
+		if (witness != null) { witness.button(expected, what); }
+	}
+
+	private ITrayItem tray() {
+		var item = self.item;
+		if (item == null) { throw "the scenario has no tray item yet"; }
+		return item;
+	}
+
+	private Menu menu() {
+		var machine = Menu("Machine").add((int)TRAY_START, "Start", true, true).add((int)TRAY_STOP, "Stop", false);
+		var buried = Menu("Buried").add((int)TRAY_BURIED, "Unreachable");
+		return Menu().add((int)TRAY_SHOW, "Show_Library & More").addSeparator().addSubmenu(machine).addSubmenu(buried, false).addSeparator().add((int)TRAY_QUIT, "Quit");
+	}
+
+	private string refusal(Menu menu) {
+		try { self.tray().setMenu(menu); }
+		catch (string error) { return error; }
+		return "";
+	}
+
+	public void step(int step) {
+		if (step == 1) { self.create(); }
+		else if (step == 2) { self.cancelled(); }
+		else if (step == 3) { self.replaced(); }
+		else { self.closed(); }
+	}
+
+	/* The handler runs on the UI executor; the next step starts from a turn of its own. */
+	public void chose(int count) {
+		if (count == 2) { GUI.post(Step(self, 2)); }
+		if (count == 3) { GUI.post(Step(self, 4)); }
+	}
+
+	private void create() {
+		self.holds(0L, "no status item before the first is created");
+		var item = GUI.createTrayItem();
+		self.item = item;
+		Expect.isTrue(item.isOpen());
+		Expect.isFalse(item.isVisible(), "a new item is hidden");
+		Expect.strEq(Shape.of(item.nativeMenu()), "", "a new item has no menu");
+		Expect.isFalse(item.performAction((int)TRAY_SHOW), "nothing to choose without a menu");
+
+		item.setTitle("btrc");
+		item.setToolTip("tray item test");
+		var picture = Image(36, 18);
+		picture.fill(RGBA(0, 0, 0, 255));
+		item.setIcon(picture, true);
+		self.holds(1L, "the status area holds the item once it has something to draw");
+		self.shows(0L, "the new item is still hidden");
+		self.button("btrc|tray item test|36x18|template", "title, tooltip and a template picture 18 points high");
+		item.setIcon(picture, false);
+		self.button("btrc|tray item test|36x18|plain", "the same picture, not a template");
+		item.setIcon(null, false);
+		item.setToolTip("");
+		self.button("btrc||0x0|none", "no picture and no tooltip");
+		item.setIcon(picture, true);
+
+		item.setMenu(self.menu());
+		/* An entry under a disabled submenu reads as disabled: AppKit reports it so, and every desktop agrees. */
+		string expected = "1:Show_Library & More - Machine[3:Start* 4:Stop!] Buried![5:Unreachable!] - 8:Quit";
+		Expect.strEq(Shape.of(item.nativeMenu()), expected, "the native menu holds the ids, titles, states, separators and submenus");
+		Expect.contains(self.refusal(Menu().addStandardEdit(STANDARD_EDIT_COPY)), "standard edit item", "a tray menu has no text to edit");
+		Expect.contains(self.refusal(Menu().add(1, "One").add(1, "Again")), "used twice", "the menu is validated");
+		Expect.strEq(Shape.of(item.nativeMenu()), expected, "a refused menu leaves the installed one alone");
+
+		item.setVisible(true);
+		Expect.isTrue(item.isVisible());
+		self.shows(1L, "the status item is shown");
+		item.setVisible(false);
+		Expect.isFalse(item.isVisible());
+		self.shows(0L, "the status item is hidden again");
+		item.setVisible(true);
+
+		Expect.isTrue(item.performAction((int)TRAY_SHOW), "an entry nobody listens to is still performed");
+		self.receiver = item.onAction(self.log, self.scope);
+		string second = "";
+		try { item.onAction(self.silent, self.scope); }
+		catch (string error) { second = error; }
+		Expect.contains(second, "Cancel the tray item's handler", "one receiver at a time");
+
+		Expect.isTrue(item.performAction((int)TRAY_SHOW));
+		Expect.isFalse(item.performAction((int)TRAY_STOP), "a disabled entry is not performed");
+		Expect.isFalse(item.performAction((int)TRAY_BURIED), "an entry under a disabled submenu is not performed");
+		Expect.isFalse(item.performAction(99), "an unknown id is not performed");
+		Expect.isTrue(item.performAction((int)TRAY_START), "an entry in a submenu");
+		Expect.intEq(self.log.chosen.length, 0, "a choice is never delivered inside the native dispatch");
+	}
+
+	private void cancelled() {
+		var item = self.tray();
+		Expect.strEq(f"{self.log.chosen.get(0)} {self.log.chosen.get(1)}", "1 3", "one delivery per performed entry, in order, and none for the refused ones");
+		Expect.isTrue(item.performAction((int)TRAY_SHOW), "performed while the receiver still listens");
+		var receiver = self.receiver;
+		if (receiver != null) { receiver.cancel(); }
+		Expect.isTrue(item.performAction((int)TRAY_START), "performed with no receiver");
+		GUI.postAfter(0.2, Step(self, 3));
+	}
+
+	private void replaced() {
+		var item = self.tray();
+		Expect.intEq(self.log.chosen.length, 2, "cancelling the receiver drops the queued choice and the later one");
+		self.receiver = item.onAction(self.log, self.scope);
+
+		item.setMenu(Menu().add((int)TRAY_QUIT, "Quit").add((int)TRAY_SHOW, "Show", false));
+		Expect.strEq(Shape.of(item.nativeMenu()), "8:Quit 1:Show!", "the new menu replaced the old one");
+		Expect.isFalse(item.performAction((int)TRAY_SHOW), "disabled in the new menu");
+		Expect.isFalse(item.performAction((int)TRAY_START), "gone with the old menu");
+		item.setMenu(null);
+		Expect.strEq(Shape.of(item.nativeMenu()), "", "no menu");
+		Expect.isFalse(item.performAction((int)TRAY_QUIT));
+		item.setMenu(Menu().add((int)TRAY_QUIT, "Quit"));
+
+		/* 100 create, update, activate and close cycles: nothing is delivered after a close. */
+		var cycleScope = CallbackScope();
+		for (int cycle = 0; cycle < 100; cycle++) {
+			var extra = GUI.createTrayItem();
+			extra.setTitle(f"cycle {cycle}");
+			extra.setMenu(Menu().add(100 + cycle, "Run").addSubmenu(Menu("More").add(1000 + cycle, "Again")));
+			extra.onAction(self.silent, cycleScope);
+			extra.setVisible(true);
+			Expect.isTrue(extra.performAction(100 + cycle));
+			Expect.isTrue(extra.performAction(1000 + cycle));
+			extra.close();
+			Expect.isFalse(extra.isOpen());
+		}
+		Expect.intEq(cycleScope.cancel(), (int)CALLBACK_CANCELLATION_COMPLETE, "closed items leave nothing pending in their owner's scope");
+		self.holds(1L, "every cycle removed its status item");
+
+		Expect.isTrue(item.performAction((int)TRAY_QUIT));
+	}
+
+	private void closed() {
+		var item = self.tray();
+		Expect.strEq(f"{self.log.chosen.length} {self.log.chosen.get(2)}", "3 8", "the last choice is Quit");
+		Expect.intEq(self.silent.heard, 0, "no choice of a closed item was delivered");
+		item.close();
+		item.close();
+		Expect.isFalse(item.isOpen());
+		Expect.isFalse(item.isVisible());
+		self.holds(0L, "close removed the status item");
+		string after = "";
+		try { item.setTitle("late"); }
+		catch (string error) { after = error; }
+		Expect.contains(after, "closed", "a closed item refuses use");
+		var receiver = self.receiver;
+		Expect.isTrue(receiver != null && !receiver.isOpen(), "close cancelled the receiver");
+
+		/* An item nobody closes goes with the application. */
+		var left = GUI.createTrayItem();
+		left.setTitle("left open");
+		left.setVisible(true);
+		self.left = left;
+		self.finished = true;
+		GUI.requestQuit();
+	}
+}
+
+class TrayItemScenario {
+	/* Runs the whole scenario on a GUI of its own and returns once the application has closed. */
+	class void run(ITrayWitness? witness) {
+		Expect.isTrue(GUI.supportsTrayItems(), "macOS, Windows and Linux have a status area");
+		GUI.initialize();
+		var scenario = Scenario(witness);
+		scenario.log.scenario = scenario;
+		GUI.post(Step(scenario, 1));
+		var timeout = GUI.postAfter(20.0, Timeout());
+		GUI.run();
+		timeout.cancel();
+		scenario.log.scenario = null;
+		scenario.scope.cancel();
+		Expect.isTrue(scenario.finished, "every step ran");
+		var left = scenario.left;
+		Expect.isTrue(left != null && !left.isOpen(), "GUI.run closed the item that was left open");
+		if (witness != null) { witness.holds(0L, "no status item outlives the application"); }
+	}
+}

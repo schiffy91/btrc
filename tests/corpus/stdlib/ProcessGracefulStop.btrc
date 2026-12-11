@@ -1,0 +1,75 @@
+/* terminateGracefully asks first, kills only a child that does not listen, and
+ * says which happened; a PipeProcess started with killOnDrop still works as a
+ * pipe and is reaped when the session is dropped. */
+
+import Library.System.Process;
+import Library.Testing.Expect;
+
+/* Signal 0 reaches a zombie too, so a child that was killed and not reaped still counts as left. */
+bool exists(int pid) { return ChildProcess.run("sh", ["-c", f"kill -0 {pid}"]).code == 0; }
+
+void backgroundChildren() {
+	var polite = BackgroundProcess.start("/bin/sh", ["-c", "exec sleep 30"], stdinMode=CHILD_STDIN_NULL);
+	Expect.isTrue(polite.terminateGracefully(5000) == GRACEFUL_STOP_EXITED, "SIGTERM ends a child that listens");
+	Expect.intEq((long long)polite.code(), 143LL, "the polite child died of SIGTERM");
+	Expect.isTrue(polite.terminateGracefully(5000) == GRACEFUL_STOP_ALREADY_EXITED, "a second stop finds it gone");
+
+	var interrupted = BackgroundProcess.start("/bin/sh", ["-c", "trap 'exit 7' INT; while :; do sleep 0.05; done"], stdinMode=CHILD_STDIN_NULL);
+	Timer.sleepMillis(300);
+	Expect.isTrue(interrupted.terminateGracefully(5000, STOP_REQUEST_INTERRUPT) == GRACEFUL_STOP_EXITED, "SIGINT reaches a child that handles it");
+	Expect.intEq((long long)interrupted.code(), 7LL, "the handler chose the exit code");
+
+	var deaf = BackgroundProcess.start("/bin/sh", ["-c", "trap '' TERM; while :; do sleep 0.05; done"], stdinMode=CHILD_STDIN_NULL);
+	Timer.sleepMillis(300);
+	long long started = MonotonicClock.milliseconds();
+	Expect.isTrue(deaf.terminateGracefully(300) == GRACEFUL_STOP_KILLED, "a child that ignores SIGTERM is killed");
+	long long took = MonotonicClock.milliseconds() - started;
+	Expect.isTrue(took >= 300LL && took < 5000LL, "the kill comes after the grace period, not before");
+	Expect.intEq((long long)deaf.code(), 137LL, "the deaf child died of SIGKILL");
+	Expect.isFalse(exists(deaf.pid()), "the killed child is reaped");
+
+	/* The shell ignores SIGTERM; its child does not. A group stop reaches both. */
+	var family = BackgroundProcess.start("/bin/sh", ["-c", "trap '' TERM; sleep 30 & wait; while :; do sleep 0.05; done"], stdinMode=CHILD_STDIN_NULL);
+	Timer.sleepMillis(300);
+	int group = family.pid();
+	Expect.isTrue(family.terminateGracefully(300, wholeGroup=true) == GRACEFUL_STOP_KILLED, "a group stop kills a shell that ignores SIGTERM");
+	Timer.sleepMillis(200);
+	Expect.isTrue(ChildProcess.run("sh", ["-c", f"kill -0 -- -{group}"]).code != 0, "nothing is left in the child's process group");
+
+	var waiting = BackgroundProcess.start("/bin/sh", ["-c", "sleep 0.3"], stdinMode=CHILD_STDIN_NULL);
+	Expect.isTrue(waiting.terminateGracefully(5000, STOP_REQUEST_ALREADY_SENT) == GRACEFUL_STOP_EXITED, "a child that was asked another way is only waited for");
+	Expect.intEq((long long)waiting.code(), 0LL, "it ended by itself");
+}
+
+int droppedPipe() {
+	var cat = PipeProcess("/bin/sh", ["-c", "exec cat"], killOnDrop=true);
+	long long deadline = MonotonicClock.deadlineAfter(5000LL);
+	cat.writeLine("through", deadline);
+	Expect.isTrue(cat.readLine(deadline) == "through", "a killOnDrop pipe carries bytes both ways");
+	return cat.pid();
+}
+
+void pipeChildren() {
+	Expect.isFalse(exists(droppedPipe()), "a dropped pipe session leaves no child");
+
+	var cat = Process.pipe("/bin/sh", ["-c", "exec cat"], killOnDrop=true);
+	Expect.isTrue(cat.terminateGracefully(5000, STOP_REQUEST_ALREADY_SENT) == GRACEFUL_STOP_EXITED, "cat exits at end of input");
+	Expect.intEq((long long)cat.pid(), -1LL, "the session forgets a reaped child");
+	Expect.isTrue(cat.terminateGracefully(5000) == GRACEFUL_STOP_ALREADY_EXITED, "a second stop finds it gone");
+
+	var deaf = PipeProcess("/bin/sh", ["-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"]);
+	Expect.isTrue(deaf.readLine(MonotonicClock.deadlineAfter(5000LL)) == "ready", "the deaf pipe child started");
+	int pid = deaf.pid();
+	Expect.isTrue(deaf.terminateGracefully(300) == GRACEFUL_STOP_KILLED, "a pipe child that ignores SIGTERM is killed");
+	Expect.isFalse(exists(pid), "the killed pipe child is reaped");
+
+	var polite = PipeProcess("/bin/sh", ["-c", "exec sleep 30"]);
+	Expect.isTrue(polite.terminateGracefully(5000) == GRACEFUL_STOP_EXITED, "SIGTERM ends a pipe child that listens");
+}
+
+int main() {
+	backgroundChildren();
+	pipeChildren();
+	print("PASS");
+	return 0;
+}
