@@ -1,0 +1,85 @@
+/* One frame of a virtual list or grid, headless: build the visible rows
+ * into a UILayoutArena, solve, and record, while the content scrolls a
+ * fixed distance every frame so rows enter and leave all the time.
+ *
+ * Usage: UIVirtual <list|grid> <rows> <frames>. Prints one line,
+ * UI_VIRTUAL|kind|rows|frames|p50_us|p95_us|p99_us|max_us|built|elements|commands.
+ * Rows alternate between two heights, so the list measures as it goes.
+ * The frame loop should not allocate once storage has grown
+ * (tests/benchmarks/ui/run_ui_virtual.py counts the allocations). */
+
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout;
+import Library.UI.Render.UIRenderCommand;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll;
+
+class Rows implements IScrollItems {
+	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f)).withPadding(8.0f).withGap(8.0f);
+	public UILayoutStyle tall = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(72.0f)).withPadding(8.0f).withGap(8.0f);
+	public UILayoutStyle icon = UILayoutStyle.row().withSize(UISizing.fixed(28.0f), UISizing.fixed(28.0f));
+	public UILayoutStyle label = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(16.0f));
+	public Float4 fill = UIColors.hex(0x2C2C2EFF);
+	public Float4 accent = UIColors.hex(0x0A84FFFF);
+
+	public int itemKey(int index) { return index; }
+
+	public void buildItem(UILayoutArena layout, int index) {
+		layout.open(UIIds.none(), index % 5 == 0 ? self.tall : self.row);
+		layout.leaf(UIIds.none(), self.icon);
+		layout.leaf(UIIds.none(), self.label);
+		layout.close();
+	}
+
+	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {
+		commands.rectangle(layout.box(element), self.fill, 6.0f);
+		commands.rectangle(layout.box(element + 1), self.accent, 4.0f, 1);
+		commands.rectangle(layout.box(element + 2), self.fill, 2.0f, 1);
+	}
+}
+
+double percentile(Vector<double> sorted, double fraction) {
+	int rank = (int)Math.ceilDouble(fraction * (double)sorted.length) - 1;
+	if (rank < 0) { rank = 0; }
+	return sorted.get(rank);
+}
+
+int main(Vector<string> args) {
+	if (args.length != 3) { throw "usage: UIVirtual <list|grid> <rows> <frames>"; }
+	bool grid = args.get(0) == "grid";
+	int count = Strings.toInt(args.get(1));
+	int frames = Strings.toInt(args.get(2));
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var rows = Rows();
+	var list = VirtualList(UIIds.of("list"), rows, driver, 50.0);
+	var cells = VirtualGrid(UIIds.of("grid"), rows, driver, 160.0f, 50.0, 8.0f);
+	if (grid) { cells.setCount(count); } else { list.setCount(count); }
+	ScrollBody body = grid ? cells.rows.body : list.rows.body;
+	var layout = UILayoutArena(4096);
+	var commands = UIRenderCommandBuffer(4096);
+	Vector<double> times = [];
+	times.reserve(frames);
+	for (int index = 0; index < frames; index++) { times.push(0.0); }
+	int warmup = 20;
+	double offset = 0.0;
+	for (int frame = -warmup; frame < frames; frame++) {
+		long long start = MonotonicClock.nanoseconds();
+		offset += 37.0;
+		body.scrollTo(0.0, offset, false);
+		driver.clock.advance(1.0 / 120.0);
+		driver.beginFrame();
+		layout.beginFrame(1280.0f, 800.0f);
+		if (grid) { cells.build(layout); } else { list.build(layout); }
+		layout.endFrame();
+		commands.reset();
+		if (grid) { cells.record(layout, commands); } else { list.record(layout, commands); }
+		commands.sortByZ();
+		long long end = MonotonicClock.nanoseconds();
+		if (frame >= 0) { times.set(frame, (double)(end - start) / 1000.0); }
+	}
+	times.sort();
+	int built = grid ? cells.rows.builtCount : list.builtCount;
+	print(f"UI_VIRTUAL|{args.get(0)}|{count}|{frames}|{percentile(times, 0.5)}|{percentile(times, 0.95)}|{percentile(times, 0.99)}|{times.get(times.length - 1)}|{built}|{layout.length}|{commands.length}");
+	return 0;
+}

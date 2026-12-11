@@ -338,14 +338,12 @@ class ScrollRows {
 	///
 	/// @param index from 0 to `builtCount - 1`
 	/// @returns the row
-	@alloc(none)
 	public int builtRow(int index) { return self._builtRows.get(index); }
 
 	/// One built row's element identity.
 	///
 	/// @param index from 0 to `builtCount - 1`
 	/// @returns the identity
-	@alloc(none)
 	public UIId builtId(int index) { return self._builtIds.get(index); }
 
 	/// The built row an element belongs to: the element itself or one of
