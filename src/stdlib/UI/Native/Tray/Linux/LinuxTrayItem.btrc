@@ -16,7 +16,7 @@ import Library.UI.Native.Tray.TrayItemPeer;
  *
  * The bus is a local socket, so the writes here finish at once unless the bus daemon
  * stops reading, and then DBusConnection.defaultTimeout bounds them. They run on the UI
- * thread: `@ui(blocking)` marks the four methods that touch the connection. Only
+ * thread: `@ui(allowBlocking)` marks the four methods that touch the connection. Only
  * showing the item waits for answers (Hello, RequestName, AddMatch and the
  * registration); a re-registration after the watcher changes owner is answered in a
  * later service turn. */
@@ -46,7 +46,8 @@ class LinuxTrayItem implements ITrayItemPeer {
 
 	/* A host reads the item again when told what changed. Off the bus there is nobody
 	 * to tell, and a host that meets the item later reads everything fresh. */
-	private @ui(blocking) void flush() {
+	@ui(allowBlocking)
+	private void flush() {
 		Vector<DBusMessage> signals = self._protocol.takeSignals();
 		var connection = self._connection;
 		if (connection == null) { return; }
@@ -74,7 +75,8 @@ class LinuxTrayItem implements ITrayItemPeer {
 		return request;
 	}
 
-	private @ui(blocking) void connect() {
+	@ui(allowBlocking)
+	private void connect() {
 		DBusConnection? session = DBusConnection.session();
 		if (session == null) { throw "No D-Bus session bus to show the tray item on"; }
 		DBusConnection connection = session;
@@ -95,7 +97,8 @@ class LinuxTrayItem implements ITrayItemPeer {
 		self._connection = connection;
 	}
 
-	private @ui(blocking) void disconnect() {
+	@ui(allowBlocking)
+	private void disconnect() {
 		var connection = self._connection;
 		self._connection = null;
 		self._registering = 0u;
@@ -147,7 +150,8 @@ class LinuxTrayItem implements ITrayItemPeer {
 		return true;
 	}
 
-	public @ui(blocking) void service() {
+	@ui(allowBlocking)
+	public void service() {
 		var connection = self._connection;
 		if (connection == null) { return; }
 		if (!connection.readWrite(0)) { self.disconnect(); return; }
