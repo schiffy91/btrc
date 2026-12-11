@@ -25,6 +25,8 @@
 	int role;
 	unsigned int state;
 	BOOL appFocused;
+	/* The element's frame in the content view's points. */
+	CGRect local;
 }
 @end
 
@@ -34,6 +36,14 @@ static void btrcUIKitDrawnRequest(BtrcUIKitDrawnElement* element, int action) {
 }
 
 @implementation BtrcUIKitDrawnElement
+/* Children of a group have an element, not a view, as their container, so
+ * the frame is converted from the content view here rather than through
+ * accessibilityFrameInContainerSpace. */
+- (CGRect)accessibilityFrame {
+	if (owner == nil || owner->content == nil) { return CGRectZero; }
+	return UIAccessibilityConvertFrameToScreenCoordinates(local, owner->content);
+}
+
 - (void)accessibilityElementDidBecomeFocused { btrcUIKitDrawnRequest(self, BTRC_SHIM_ACCESSIBLE_ACTION_FOCUS); }
 
 - (BOOL)accessibilityActivate {
@@ -140,7 +150,7 @@ static void btrcUIKitDrawnRebuild(BtrcUIKitWindow* window) {
 			element.accessibilityHint = hint.length > 0 ? hint : nil;
 			element.accessibilityTraits = btrcUIKitDrawnTraits(node);
 			element.accessibilityIdentifier = name;
-			element.accessibilityFrameInContainerSpace = CGRectMake(node->x, node->y, node->width, node->height);
+			element->local = CGRectMake(node->x, node->y, node->width, node->height);
 			element.accessibilityViewIsModal = node->role == BTRC_SHIM_ACCESSIBLE_DIALOG;
 			[label release];
 			[value release];
@@ -259,9 +269,18 @@ static const char* btrcUIKitDrawnRole(id element) {
 	return "element";
 }
 
+/* A frame VoiceOver sees, back in the content view's points: the inverse of
+ * UIAccessibilityConvertFrameToScreenCoordinates, which goes through the
+ * view's window and then the window's screen space. */
+static CGRect btrcUIKitDrawnLocal(UIView* content, CGRect screen) {
+	UIWindow* host = content.window;
+	if (host == nil) { return screen; }
+	return [content convertRect:[host convertRect:screen fromWindow:nil] fromView:nil];
+}
+
 /* Reads the element through the UIAccessibility protocol: traits, label,
- * value, its container chain and accessibilityFrame, which UIKit computes
- * on the screen from the frame in the container's space. */
+ * value, its container chain and accessibilityFrame, converted to the
+ * screen from the frame in the content view. */
 bool btrcShimAccessibilityPlatformRead(BtrcShimWindow* handle, BtrcShimAccessibleView* view, int index, BtrcShimExposed* out) {
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	__block bool read = false;
@@ -276,9 +295,7 @@ bool btrcShimAccessibilityPlatformRead(BtrcShimWindow* handle, BtrcShimAccessibl
 		out->depth = depth;
 		out->enabled = (element.accessibilityTraits & UIAccessibilityTraitNotEnabled) == 0;
 		out->focused = element->appFocused;
-		UIView* content = window->content;
-		CGRect screen = element.accessibilityFrame;
-		CGRect local = content.window == nil ? screen : [content convertRect:screen fromCoordinateSpace:content.window.screen.coordinateSpace];
+		CGRect local = btrcUIKitDrawnLocal(window->content, element.accessibilityFrame);
 		out->x = local.origin.x;
 		out->y = local.origin.y;
 		out->width = local.size.width;
@@ -313,12 +330,11 @@ long long btrcShimAccessibilityPlatformKeyAt(BtrcShimWindow* handle, BtrcShimAcc
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	__block long long key = -1;
 	btrcUIKitOnMain(^{
-		UIView* content = window->content;
-		CGPoint point = content.window == nil ? CGPointMake(x, y) : [content convertPoint:CGPointMake(x, y) toCoordinateSpace:content.window.screen.coordinateSpace];
+		CGPoint point = CGPointMake(x, y);
 		int bestDepth = -1;
 		for (int index = 0; index < view->count; index++) {
 			BtrcUIKitDrawnElement* element = btrcUIKitDrawnAt(window, view, index);
-			if (element == nil || !CGRectContainsPoint(element.accessibilityFrame, point)) { continue; }
+			if (element == nil || !CGRectContainsPoint(btrcUIKitDrawnLocal(window->content, element.accessibilityFrame), point)) { continue; }
 			if (view->nodes[index].depth >= bestDepth) {
 				bestDepth = view->nodes[index].depth;
 				key = element->key;

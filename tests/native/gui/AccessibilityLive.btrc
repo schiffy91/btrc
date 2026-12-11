@@ -166,18 +166,18 @@ class Journey implements IApplicationWork {
 		if (self._deadline.elapsed() > 15.0f) { throw f"timeout at step {self._step}"; }
 		if (self._step == 0) {
 			self.refresh();
-			Expect.isTrue(self.bridge.exposedCount() == 5);
+			Expect.isTrue(self.bridge.exposedCount() == 5, f"{self.bridge.exposedCount()} elements exposed");
 			var group = self.bridge.exposed(0);
-			Expect.isTrue(group.role == self.roles.get(0) && group.label == "Player" && group.depth == 0);
+			Expect.isTrue(group.role == self.roles.get(0) && group.label == "Player" && group.depth == 0, f"group {group.role} {group.label} depth {group.depth}");
 			var play = self.bridge.exposed(self.indexOf("Play"));
-			Expect.isTrue(play.role == self.roles.get(1) && play.depth == 1 && play.enabled);
-			Expect.isTrue(play.width == 100.0 && play.height == 32.0);
+			Expect.isTrue(play.role == self.roles.get(1) && play.depth == 1 && play.enabled, f"Play {play.role} depth {play.depth} enabled {play.enabled}");
+			Expect.isTrue(play.width == 100.0 && play.height == 32.0, f"Play frame {play.x} {play.y} {play.width} {play.height}");
 			var volume = self.bridge.exposed(self.indexOf("Volume"));
-			Expect.isTrue(volume.role == self.roles.get(2) && volume.value == "5");
+			Expect.isTrue(volume.role == self.roles.get(2) && volume.value == "5", f"Volume {volume.role} {volume.value}");
 			var mute = self.bridge.exposed(self.indexOf("Mute"));
-			Expect.isTrue(mute.role == self.roles.get(3) && mute.value == "0");
+			Expect.isTrue(mute.role == self.roles.get(3) && mute.value == "0", f"Mute {mute.role} {mute.value}");
 			var status = self.bridge.exposed(self.indexOf("Status"));
-			Expect.isTrue(status.role == self.roles.get(4) && status.value == "Ready");
+			Expect.isTrue(status.role == self.roles.get(4) && status.value == "Ready", f"Status {status.role} {status.value}");
 			print(f"PASS: five drawn elements exposed: {group.role} {play.role} {volume.role} {mute.role} {status.role}");
 			self._step = 1;
 		} else if (self._step == 1) {
@@ -206,9 +206,10 @@ class Journey implements IApplicationWork {
 			self._step = 3;
 		} else if (self._step == 3) {
 			long long hit = self.bridge.keyAt(30.0, 30.0);
-			Expect.isTrue(hit == AccessibleElements.keyOf(UIIds.of("play")));
+			var exposedPlay = self.bridge.exposed(self.indexOf("Play"));
+			Expect.isTrue(hit == AccessibleElements.keyOf(UIIds.of("play")), f"the element at 30,30 is {hit}; Play is exposed at {exposedPlay.x},{exposedPlay.y}");
 			long long slider = self.bridge.keyAt(40.0, 75.0);
-			Expect.isTrue(slider == AccessibleElements.keyOf(UIIds.of("volume")));
+			Expect.isTrue(slider == AccessibleElements.keyOf(UIIds.of("volume")), f"the element at 40,75 is {slider}");
 			self.panel.presses = 5;
 			self.refresh();
 			Expect.isTrue(!self.bridge.exposed(self.indexOf("Mute")).enabled);
@@ -216,7 +217,7 @@ class Journey implements IApplicationWork {
 			print("PASS: hit testing finds drawn elements and a disabled element refuses actions");
 			self.tree.mirrorWidth = 360.0;
 			self.refresh();
-			Expect.isTrue(self.bridge.keyAt(300.0, 30.0) == AccessibleElements.keyOf(UIIds.of("play")));
+			Expect.isTrue(self.bridge.keyAt(300.0, 30.0) == AccessibleElements.keyOf(UIIds.of("play")), "the mirrored Play is at 300,30");
 			print("PASS: a mirrored description puts elements on the right");
 			self.bridge.close();
 			Expect.isTrue(self.bridge.exposedCount() == 0);
