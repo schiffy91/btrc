@@ -5,6 +5,13 @@ polls without blocking, delivers one request at a time and queues one response
 per peer. The synchronous client uses one monotonic deadline for connection,
 request and response.
 
+This package is the control side of local IPC: sockets, request channels and
+the check of who the peer is. `Library.System.IPC` is the data side: its
+`ShmRingBuffer` passes a stream of messages through shared memory, with no
+system call per message and no check of the peer. Two processes that need
+both meet here, agree on a ring's name or pass its descriptor, and stream
+through the ring.
+
 BTRC owns the listener, endpoint identity, client descriptors, partial frames,
 response buffers, byte budgets and idle expiration. A managed identity token
 rejects requests from another or reopened server without retaining the server.

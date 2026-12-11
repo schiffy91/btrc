@@ -1,0 +1,72 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_ipc"
+exports = ["IPC", "ShmRingBuffer"]
+
+[dependencies]
+Core = { path = "../../Core" }
+
+# One module and one ring implementation for every system; only the region,
+# the wait and the process check differ, one source file per family.
+[[native.bindings]]
+module = "ShmRingBuffer"
+header = "ShmRing.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcShmRing", "btrcShmRingCapabilities", "btrcShmRingLastError", "btrcShmRingSystemError", "btrcShmRingCreate", "btrcShmRingOpen", "btrcShmRingCreateAnonymous", "btrcShmRingOpenDescriptor", "btrcShmRingRemove", "btrcShmRingClose", "btrcShmRingDescriptor", "btrcShmRingCapacity", "btrcShmRingMaxMessage", "btrcShmRingIsMultiProducer", "btrcShmRingIsConsumer", "btrcShmRingPendingBytes", "btrcShmRingPeerState", "btrcShmRingTryWrite", "btrcShmRingWrite", "btrcShmRingTryRead", "btrcShmRingRead", "btrcShmRingMessage", "btrcShmRingMessageLength", "btrcShmRingAbandonClaim"]
+owned-results = ["btrcShmRingCreate", "btrcShmRingOpen", "btrcShmRingCreateAnonymous", "btrcShmRingOpenDescriptor"]
+borrowed-parameters = ["btrcShmRingDescriptor.ring", "btrcShmRingCapacity.ring", "btrcShmRingMaxMessage.ring", "btrcShmRingIsMultiProducer.ring", "btrcShmRingIsConsumer.ring", "btrcShmRingPendingBytes.ring", "btrcShmRingPeerState.ring", "btrcShmRingTryWrite.ring", "btrcShmRingWrite.ring", "btrcShmRingTryRead.ring", "btrcShmRingRead.ring", "btrcShmRingMessage.ring", "btrcShmRingMessageLength.ring", "btrcShmRingAbandonClaim.ring"]
+read-only-borrows = ["btrcShmRingCreate.name", "btrcShmRingOpen.name", "btrcShmRingRemove.name", "btrcShmRingTryWrite.data", "btrcShmRingWrite.data"]
+os = ["android", "ios", "linux", "macos", "web", "windows"]
+
+[native.bindings.resources.BtrcShmRing]
+ownership = "unique"
+release = "btrcShmRingClose"
+
+[native.bindings.copied-results.btrcShmRingMessage]
+kind = "bytes"
+owner = "ring"
+length-function = "btrcShmRingMessageLength"
+length-arguments = ["ring"]
+length-preserves-result = true
+
+[[native.sources]]
+path = "ShmRing.c"
+language = "c"
+standard = "c11"
+modules = ["ShmRingBuffer"]
+os = ["android", "ios", "linux", "macos", "web", "windows"]
+
+[[native.sources]]
+path = "Unix/ShmRegion.c"
+language = "c"
+standard = "c11"
+modules = ["ShmRingBuffer"]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.sources]]
+path = "Windows/ShmRegion.c"
+language = "c"
+standard = "c11"
+modules = ["ShmRingBuffer"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Web/ShmRegion.c"
+language = "c"
+standard = "c11"
+modules = ["ShmRingBuffer"]
+os = ["web"]
+
+# shm_open is in librt before glibc 2.34.
+[[native.libraries]]
+name = "rt"
+modules = ["ShmRingBuffer"]
+os = ["linux"]
+
+# ASharedMemory_create.
+[[native.libraries]]
+name = "android"
+modules = ["ShmRingBuffer"]
+os = ["android"]

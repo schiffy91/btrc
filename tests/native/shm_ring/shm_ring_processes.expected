@@ -1,0 +1,9 @@
+PASS: refusals and edges
+PASS: reads and writes time out on time, and a producer without a consumer is never held
+PASS: 50000 messages in order through a 1024-byte ring, 12499 times its size
+PASS: 120000 messages from 6 producer processes, all accounted for and each producer's in order
+PASS: a killed producer is reported gone after its 1000 messages, its successor closed
+PASS: 24 claims left by a killed producer were skipped, none while it lived, no later message lost
+PASS: a full ring reports a killed consumer as gone and a closed one as closed, and keeps the unread messages for the next consumer
+PASS: a waiting reader is woken by a write in another process
+PASS: an unnamed ring is shared through its descriptor

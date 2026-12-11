@@ -1,0 +1,493 @@
+//! A ring of framed messages in memory that several processes map.
+//!
+//! One process creates the ring and the others open it, by name or by
+//! descriptor. Each takes one role: there is exactly one consumer, and one
+//! producer (`SHM_RING_SINGLE_PRODUCER`) or up to 64 of them
+//! (`SHM_RING_MULTI_PRODUCER`). A message is a `Bytes` of any length up to
+//! `maxMessageBytes()`; it arrives whole, once, in the order it was written,
+//! and each producer's messages keep their order.
+//!
+//! `tryWrite` and `tryRead` never wait. With a single producer a write is a
+//! fixed number of steps; with several, a producer repeats one
+//! compare-and-swap only when another producer got there first. `write` and
+//! `read` wait with a timeout and wake when the other side acts, when it
+//! closes, or when its process dies. A producer is never held up by a
+//! consumer that is absent: `tryWrite` returns false once the ring is full.
+//!
+//! A producer that dies in the middle of a write leaves a claim behind. The
+//! consumer sees that the claiming process is gone, skips the claim and
+//! reads on, so the message being written is lost and nothing after it is.
+//! A consumer that dies before it finished taking a message leaves it for
+//! the next consumer.
+//!
+//! Processes are told apart by process id and start time, so the endpoints
+//! of a ring must see the same process ids: a ring does not work across PID
+//! namespaces. An endpoint belongs to one thread at a time and does not
+//! survive `fork`; a child opens its own.
+//!
+//! The capacity is rounded up to a power of two and each message costs its
+//! length plus 8 bytes, rounded up to 8. The region is 4096 bytes larger
+//! than the capacity.
+
+import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+
+/// How many producers a ring takes.
+enum ShmRingMode {
+	/// One producer at a time. A write never retries.
+	SHM_RING_SINGLE_PRODUCER = 0,
+	/// Up to 64 producers, in one process or many.
+	SHM_RING_MULTI_PRODUCER = 1
+};
+
+/// Which end of a ring an endpoint is.
+enum ShmRingRole {
+	/// Writes messages.
+	SHM_RING_PRODUCER = 0,
+	/// Reads messages. A ring has one consumer at a time.
+	SHM_RING_CONSUMER = 1
+};
+
+/// How a `write` or `read` that may wait ended.
+enum ShmRingStatus {
+	/// The message was written, or one was read.
+	SHM_RING_OK = 0,
+	/// The time ran out first.
+	SHM_RING_TIMEOUT = 1,
+	/// The other side closed its endpoint and nothing more will come from it.
+	SHM_RING_PEER_CLOSED = 2,
+	/// The other side's process ended without closing its endpoint.
+	SHM_RING_PEER_GONE = 3
+};
+
+/// The other side of a ring, as one endpoint sees it. For a consumer the
+/// other side is all the producers together.
+enum ShmRingPeerState {
+	/// Nobody has attached to the other side yet.
+	SHM_PEER_NEVER_ATTACHED = 0,
+	/// An endpoint is attached and its process runs.
+	SHM_PEER_ALIVE = 1,
+	/// The other side closed its endpoint. For producers: none runs, and all
+	/// that were attached closed.
+	SHM_PEER_CLOSED = 2,
+	/// The other side's process ended without closing. For producers: none
+	/// runs, and at least one ended without closing.
+	SHM_PEER_GONE = 3
+};
+
+/// What rings can do on the system the program runs on.
+///
+/// @see ShmRingBuffer.capabilities
+class ShmRingCapabilities {
+	/// Whether `create` and `open` work: a ring can be found by name.
+	public bool namedAttach;
+	/// Whether another process can attach. False on the web, where a ring
+	/// joins the workers of one page.
+	public bool crossProcess;
+	/// Whether `createAnonymous` and `openDescriptor` work.
+	public bool descriptorAttach;
+	/// Whether the calling thread may wait in `write` and `read`. False on
+	/// the browser's main thread and on a page without shared memory.
+	public bool blockingWait;
+	/// Whether a process that ended without closing is told apart from one
+	/// that closed, so that `SHM_RING_PEER_GONE` and `SHM_PEER_GONE` occur.
+	public bool crashDetection;
+	/// Whether a named ring stays until `remove`, even with no endpoint
+	/// open. Where it is false the ring ends with its last endpoint.
+	public bool persistent;
+	/// Whether a waiter is woken by the system as soon as the other side
+	/// acts. Where it is false a waiter looks again every millisecond.
+	public bool kernelWait;
+
+	/// A set of capabilities from the native bit mask.
+	///
+	/// @param bits the mask `btrcShmRingCapabilities` returns
+	public ShmRingCapabilities(int bits) {
+		self.namedAttach = (bits & 1) != 0;
+		self.crossProcess = (bits & 2) != 0;
+		self.descriptorAttach = (bits & 4) != 0;
+		self.blockingWait = (bits & 8) != 0;
+		self.crashDetection = (bits & 16) != 0;
+		self.persistent = (bits & 32) != 0;
+		self.kernelWait = (bits & 64) != 0;
+	}
+}
+
+/// What `ShmRingBuffer.read` came back with.
+class ShmRingMessage {
+	/// How the read ended.
+	public ShmRingStatus status;
+	/// The message, set exactly when `status` is `SHM_RING_OK`. A message may
+	/// be empty.
+	public Bytes? message;
+
+	/// A read result.
+	///
+	/// @param status how the read ended
+	/// @param message the message, or null when none was read
+	public ShmRingMessage(ShmRingStatus status, Bytes? message) {
+		self.status = status;
+		self.message = message;
+	}
+
+	/// Whether a message was read.
+	///
+	/// @returns true exactly when `message` is set
+	public bool ok() { return self.status == SHM_RING_OK; }
+}
+
+/// One endpoint of a shared-memory ring: the producer or the consumer side,
+/// in this process.
+///
+/// `close`, or releasing the object, tells the other side that this endpoint
+/// closed. A process that ends without it is reported as gone.
+///
+/// @example
+///     import Library.Core.Bytes;
+///     import Library.System.IPC;
+///
+///     if (!ShmRingBuffer.capabilities().namedAttach) { return 0; }
+///     ShmRingBuffer.remove("btrc-doc-ring");
+///     ShmRingBuffer producer = ShmRingBuffer.create("btrc-doc-ring", 4096, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER);
+///     ShmRingBuffer? opened = ShmRingBuffer.open("btrc-doc-ring", SHM_RING_CONSUMER);
+///     if (opened == null) { return 1; }
+///     ShmRingBuffer consumer = opened;
+///     bool ok = producer.tryWrite(Bytes.fromString("frame 1")) && consumer.peerState() == SHM_PEER_ALIVE;
+///     Bytes? frame = consumer.tryRead();
+///     ok = ok && frame != null && frame.toString() == "frame 1" && consumer.tryRead() == null;
+///     producer.close();
+///     ok = ok && consumer.read(1000).status == SHM_RING_PEER_CLOSED;
+///     consumer.close();
+///     ShmRingBuffer.remove("btrc-doc-ring");
+///     if (!ok) { return 1; }
+class ShmRingBuffer {
+	private BtrcShmRing? _ring;
+	private string _name;
+
+	private ShmRingBuffer(BtrcShmRing ring, string name) {
+		self._ring = ring;
+		self._name = name;
+	}
+
+	/// What rings can do here. `blockingWait` is about the calling thread.
+	///
+	/// @returns the capabilities
+	class ShmRingCapabilities capabilities() { return ShmRingCapabilities(btrcShmRingCapabilities()); }
+
+	private class string failure(string action) {
+		int error = btrcShmRingLastError();
+		if (error == 1) { return f"{action}: the name must be 1 to 30 letters, digits, '.', '_' or '-'"; }
+		if (error == 2) { return f"{action}: the capacity must be from 64 bytes to 1 GiB"; }
+		if (error == 3) { return f"{action}: a ring of that name exists"; }
+		if (error == 4) { return f"{action}: no such ring"; }
+		if (error == 5) { return f"{action}: not available on this system"; }
+		if (error == 6) { return f"{action}: system error {btrcShmRingSystemError()}"; }
+		if (error == 7) { return f"{action}: the region does not hold a ring this version reads"; }
+		if (error == 8) { return f"{action}: another running process holds that role"; }
+		return f"{action}: out of memory";
+	}
+
+	/// Creates a named ring and attaches to it.
+	///
+	/// On macOS, iOS and Linux the ring stays until `remove`, also when its
+	/// creator crashed, so a creator that restarts removes the old one first.
+	///
+	/// @param name 1 to 30 letters, digits, '.', '_' or '-'; on a sandboxed
+	/// iOS app "<group id>/<name>" in at most 31 bytes
+	/// @param capacityBytes the room for messages, from 64 bytes to 1 GiB,
+	/// rounded up to a power of two
+	/// @param mode whether one producer or several write
+	/// @param role the side this process takes
+	/// @returns the endpoint
+	/// @throws "ShmRingBuffer.create <name>: <reason>" when the name or the
+	/// capacity is not valid, a ring of that name exists, the system has no
+	/// named rings, or the system refused
+	class ShmRingBuffer create(string name, int capacityBytes, ShmRingMode mode, ShmRingRole role) {
+		var ring = btrcShmRingCreate(name, capacityBytes, mode == SHM_RING_MULTI_PRODUCER ? 1 : 0, role == SHM_RING_CONSUMER ? 1 : 0);
+		if (ring == null) { throw ShmRingBuffer.failure(f"ShmRingBuffer.create {name}"); }
+		return ShmRingBuffer(ring, name);
+	}
+
+	/// Attaches to a named ring another endpoint created.
+	///
+	/// @param name the name the ring was created under
+	/// @param role the side this process takes
+	/// @returns the endpoint; null when no ring of that name exists yet, or
+	/// its creator has not finished setting it up
+	/// @throws "ShmRingBuffer.open <name>: <reason>" when the name is not
+	/// valid, another running process holds the role (the consumer, the
+	/// producer of a single-producer ring, or all 64 producer places), the
+	/// region is not a ring, the system has no named rings, or the system
+	/// refused
+	class ShmRingBuffer? open(string name, ShmRingRole role) {
+		var ring = btrcShmRingOpen(name, role == SHM_RING_CONSUMER ? 1 : 0);
+		if (ring == null) {
+			if (btrcShmRingLastError() == 4) { return null; }
+			throw ShmRingBuffer.failure(f"ShmRingBuffer.open {name}");
+		}
+		return ShmRingBuffer(ring, name);
+	}
+
+	/// Creates a ring without a name and attaches to it. Another process
+	/// attaches with `openDescriptor` once `descriptor()` has reached it.
+	///
+	/// @param capacityBytes the room for messages, from 64 bytes to 1 GiB,
+	/// rounded up to a power of two
+	/// @param mode whether one producer or several write
+	/// @param role the side this process takes
+	/// @returns the endpoint
+	/// @throws "ShmRingBuffer.createAnonymous: <reason>" when the capacity is
+	/// not valid, the system has no such rings (Windows, web), or the system
+	/// refused
+	class ShmRingBuffer createAnonymous(int capacityBytes, ShmRingMode mode, ShmRingRole role) {
+		var ring = btrcShmRingCreateAnonymous(capacityBytes, mode == SHM_RING_MULTI_PRODUCER ? 1 : 0, role == SHM_RING_CONSUMER ? 1 : 0);
+		if (ring == null) { throw ShmRingBuffer.failure("ShmRingBuffer.createAnonymous"); }
+		return ShmRingBuffer(ring, "");
+	}
+
+	/// Attaches to the ring behind a descriptor, as `descriptor()` of another
+	/// endpoint gave it. The descriptor stays the caller's: the endpoint works
+	/// on a duplicate.
+	///
+	/// @param descriptor a file descriptor of the ring's memory
+	/// @param role the side this process takes
+	/// @returns the endpoint
+	/// @throws "ShmRingBuffer.openDescriptor: <reason>" when the descriptor
+	/// does not lead to a ring, another running process holds the role, the
+	/// system has no such rings, or the system refused
+	class ShmRingBuffer openDescriptor(int descriptor, ShmRingRole role) {
+		var ring = btrcShmRingOpenDescriptor(descriptor, role == SHM_RING_CONSUMER ? 1 : 0);
+		if (ring == null) { throw ShmRingBuffer.failure("ShmRingBuffer.openDescriptor"); }
+		return ShmRingBuffer(ring, "");
+	}
+
+	/// Removes a ring's name. Endpoints that are attached keep working; the
+	/// memory is freed when the last of them closes.
+	///
+	/// @param name the name the ring was created under
+	/// @returns true when the name was removed; false when there was none, and
+	/// on Windows and Android, where a ring ends with its last endpoint
+	class bool remove(string name) { return btrcShmRingRemove(name) != 0; }
+
+	private void requireOpen() {
+		if (self._ring == null) { throw "ShmRingBuffer is closed"; }
+	}
+
+	private void requireRole(ShmRingRole role, string action) {
+		self.requireOpen();
+		if ((btrcShmRingIsConsumer(self._ring) != 0) != (role == SHM_RING_CONSUMER)) {
+			throw role == SHM_RING_CONSUMER ? f"ShmRingBuffer.{action} needs the consumer endpoint" : f"ShmRingBuffer.{action} needs a producer endpoint";
+		}
+	}
+
+	private void requireFits(int length, string action) {
+		int limit = btrcShmRingMaxMessage(self._ring);
+		if (length > limit) { throw f"ShmRingBuffer.{action}: a message of {length} bytes exceeds the ring's limit of {limit}"; }
+	}
+
+	private void fault(int code, string action) {
+		if (code == -1) { throw f"ShmRingBuffer.{action}: the ring is corrupt"; }
+		if (code == -2) { throw f"ShmRingBuffer.{action}: this thread cannot wait"; }
+		if (code == -3) { throw f"ShmRingBuffer.{action}: out of memory"; }
+		if (code == -4) { throw f"ShmRingBuffer.{action}: the endpoint abandoned a claim"; }
+		throw f"ShmRingBuffer.{action} failed ({code})";
+	}
+
+	/// Whether the endpoint is attached.
+	///
+	/// @returns false after `close`
+	public bool isOpen() { return self._ring != null; }
+
+	/// The name the ring was created or opened under.
+	///
+	/// @returns the name; "" for a ring without one
+	public string name() { return self._name; }
+
+	/// The side this endpoint took.
+	///
+	/// @returns the role
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public ShmRingRole role() {
+		self.requireOpen();
+		return btrcShmRingIsConsumer(self._ring) != 0 ? SHM_RING_CONSUMER : SHM_RING_PRODUCER;
+	}
+
+	/// Whether the ring takes one producer or several.
+	///
+	/// @returns the mode its creator chose
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public ShmRingMode mode() {
+		self.requireOpen();
+		return btrcShmRingIsMultiProducer(self._ring) != 0 ? SHM_RING_MULTI_PRODUCER : SHM_RING_SINGLE_PRODUCER;
+	}
+
+	/// The room for messages.
+	///
+	/// @returns the capacity in bytes, a power of two
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public int capacity() {
+		self.requireOpen();
+		return btrcShmRingCapacity(self._ring);
+	}
+
+	/// The longest message the ring takes: half the capacity less 8 bytes, so
+	/// that an empty ring always has room for it.
+	///
+	/// @returns the limit in bytes
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public int maxMessageBytes() {
+		self.requireOpen();
+		return btrcShmRingMaxMessage(self._ring);
+	}
+
+	/// How much of the capacity is in use: messages not yet read, with their
+	/// 8-byte headers and padding.
+	///
+	/// @returns the bytes in use, 0 for an empty ring
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public int pendingBytes() {
+		self.requireOpen();
+		return btrcShmRingPendingBytes(self._ring);
+	}
+
+	/// The file descriptor of the ring's memory, to hand to another process
+	/// over a Unix socket or Binder. It is closed on `exec` and with this
+	/// endpoint.
+	///
+	/// @returns the descriptor; -1 on Windows and the web
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public int descriptor() {
+		self.requireOpen();
+		return btrcShmRingDescriptor(self._ring);
+	}
+
+	/// The other side right now. A consumer sees the producers as one peer.
+	///
+	/// @returns the state
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public ShmRingPeerState peerState() {
+		self.requireOpen();
+		return (ShmRingPeerState)btrcShmRingPeerState(self._ring);
+	}
+
+	/// Writes one message if the ring has room for it, without waiting.
+	///
+	/// @param message the bytes; may be empty
+	/// @returns true when the message was written; false when the ring is
+	/// too full for it
+	/// @throws "ShmRingBuffer.tryWrite needs a producer endpoint" on the
+	/// consumer
+	/// @throws "ShmRingBuffer.tryWrite: a message of <n> bytes exceeds the
+	/// ring's limit of <limit>" for a message longer than `maxMessageBytes()`
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public bool tryWrite(Bytes message) {
+		self.requireRole(SHM_RING_PRODUCER, "tryWrite");
+		self.requireFits(message.length, "tryWrite");
+		int written = btrcShmRingTryWrite(self._ring, message.rawPointer(), message.length);
+		if (written < 0) { self.fault(written, "tryWrite"); }
+		return written == 1;
+	}
+
+	/// Writes one message, waiting for room when the ring is full.
+	///
+	/// With room in the ring this returns `SHM_RING_OK` whatever the consumer
+	/// does. Only a full ring makes it look at the consumer: it returns at
+	/// once when the consumer closed or is gone, and otherwise waits.
+	///
+	/// @param message the bytes; may be empty
+	/// @param timeoutMilliseconds how long to wait for room; 0 does not
+	/// wait, a negative value waits without limit
+	/// @returns `SHM_RING_OK` when the message was written, otherwise why not
+	/// @throws "ShmRingBuffer.write needs a producer endpoint" on the consumer
+	/// @throws "ShmRingBuffer.write: a message of <n> bytes exceeds the ring's
+	/// limit of <limit>" for a message longer than `maxMessageBytes()`
+	/// @throws "ShmRingBuffer.write: this thread cannot wait" where
+	/// `capabilities().blockingWait` is false and the ring is full
+	/// @throws "ShmRingBuffer is closed" after `close`
+	@blocking(threadWait)
+	public ShmRingStatus write(Bytes message, int timeoutMilliseconds = -1) {
+		self.requireRole(SHM_RING_PRODUCER, "write");
+		self.requireFits(message.length, "write");
+		if (timeoutMilliseconds != 0) { BlockingGuard.check("ShmRingBuffer.write"); }
+		int status = btrcShmRingWrite(self._ring, message.rawPointer(), message.length, timeoutMilliseconds);
+		if (status < 0) { self.fault(status, "write"); }
+		return (ShmRingStatus)status;
+	}
+
+	/// Takes the next message if one is ready, without waiting.
+	///
+	/// @returns the message; null when none is ready
+	/// @throws "ShmRingBuffer.tryRead needs the consumer endpoint" on a
+	/// producer
+	/// @throws "ShmRingBuffer.tryRead: the ring is corrupt" when the memory
+	/// does not hold what a ring holds
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public Bytes? tryRead() {
+		self.requireRole(SHM_RING_CONSUMER, "tryRead");
+		int taken = btrcShmRingTryRead(self._ring);
+		if (taken < 0) { self.fault(taken, "tryRead"); }
+		if (taken == 0) { return null; }
+		Bytes? message = btrcShmRingMessage(self._ring);
+		if (message == null) { throw "ShmRingBuffer.tryRead: out of memory"; }
+		return message;
+	}
+
+	/// Takes the next message, waiting for one when the ring is empty.
+	///
+	/// Messages written before the producers closed or died are still
+	/// delivered; `SHM_RING_PEER_CLOSED` and `SHM_RING_PEER_GONE` come once
+	/// the ring is empty and no producer runs. While no producer has ever
+	/// attached, the read waits for the first one.
+	///
+	/// @param timeoutMilliseconds how long to wait for a message; 0 does not
+	/// wait, a negative value waits without limit
+	/// @returns the message with `SHM_RING_OK`, otherwise why there is none
+	/// @throws "ShmRingBuffer.read needs the consumer endpoint" on a producer
+	/// @throws "ShmRingBuffer.read: this thread cannot wait" where
+	/// `capabilities().blockingWait` is false and the ring is empty
+	/// @throws "ShmRingBuffer.read: the ring is corrupt" when the memory does
+	/// not hold what a ring holds
+	/// @throws "ShmRingBuffer is closed" after `close`
+	@blocking(threadWait)
+	public ShmRingMessage read(int timeoutMilliseconds = -1) {
+		self.requireRole(SHM_RING_CONSUMER, "read");
+		if (timeoutMilliseconds != 0) { BlockingGuard.check("ShmRingBuffer.read"); }
+		int status = btrcShmRingRead(self._ring, timeoutMilliseconds);
+		if (status < 0) { self.fault(status, "read"); }
+		if (status != 0) { return ShmRingMessage((ShmRingStatus)status, null); }
+		Bytes? message = btrcShmRingMessage(self._ring);
+		if (message == null) { throw "ShmRingBuffer.read: out of memory"; }
+		return ShmRingMessage(SHM_RING_OK, message);
+	}
+
+	/// Fault injection for tests of a consumer's recovery: claims room for a
+	/// message and stops where a producer that died in the middle of a write
+	/// would have stopped. The consumer waits at the claim while this process
+	/// runs with the endpoint open, and skips it once the process has ended
+	/// or the endpoint is closed. The endpoint writes nothing afterwards.
+	///
+	/// @param payloadBytes the size of the message that is never written
+	/// @param headerWritten false to stop right after the room was claimed,
+	/// true to stop after the record's header was stored
+	/// @returns true when the claim was made; false when the ring is too full
+	/// @throws "ShmRingBuffer.abandonClaim needs a producer endpoint" on the
+	/// consumer
+	/// @throws "ShmRingBuffer.abandonClaim: the endpoint abandoned a claim"
+	/// when called twice, as do `tryWrite` and `write` afterwards
+	/// @throws "ShmRingBuffer is closed" after `close`
+	public bool abandonClaim(int payloadBytes, bool headerWritten) {
+		self.requireRole(SHM_RING_PRODUCER, "abandonClaim");
+		if (payloadBytes < 0) { throw "ShmRingBuffer.abandonClaim: payloadBytes must not be negative"; }
+		self.requireFits(payloadBytes, "abandonClaim");
+		int claimed = btrcShmRingAbandonClaim(self._ring, payloadBytes, headerWritten ? 1 : 0);
+		if (claimed < 0) { self.fault(claimed, "abandonClaim"); }
+		return claimed == 1;
+	}
+
+	/// Detaches from the ring and tells the other side that this endpoint
+	/// closed; calling it again does nothing. The ring and the messages in it
+	/// stay for the other endpoints.
+	public void close() { self._ring = null; }
+
+	public void __del__() { self.close(); }
+}

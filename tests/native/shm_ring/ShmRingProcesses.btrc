@@ -1,0 +1,579 @@
+import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+import Library.System.IPC;
+import Library.Testing.Expect;
+
+#include <signal.h>
+#include <stdio.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+/* Every scenario forks its peers before it creates the ring, so that no
+ * process carries another's endpoint, and a child leaves with _exit so that
+ * nothing it inherited is released twice. */
+class Peers {
+	/* Ring names are per process so that two runs do not meet. */
+	class string name(string tag) { return f"bt{(int)getpid()}-{tag}"; }
+
+	class void putInt(Bytes bytes, int offset, int value) {
+		bytes.set(offset, value & 255);
+		bytes.set(offset + 1, (value >> 8) & 255);
+		bytes.set(offset + 2, (value >> 16) & 255);
+		bytes.set(offset + 3, (value >> 24) & 255);
+	}
+
+	class int getInt(Bytes bytes, int offset) { return bytes.get(offset) | (bytes.get(offset + 1) << 8) | (bytes.get(offset + 2) << 16) | (bytes.get(offset + 3) << 24); }
+
+	/* The one message a producer sends as its `sequence`-th: who, which, how
+	 * long, then a body that depends on all three. */
+	class Bytes message(int producer, int sequence, int span) {
+		int length = 12 + (sequence * 37 + producer * 101) % span;
+		Bytes bytes = Bytes();
+		bytes.resize(length);
+		Peers.putInt(bytes, 0, producer);
+		Peers.putInt(bytes, 4, sequence);
+		Peers.putInt(bytes, 8, length);
+		bytes.fill((sequence * 7 + producer * 3 + length) & 255, 12);
+		return bytes;
+	}
+
+	class ShmRingBuffer openSoon(string name, ShmRingRole role) {
+		var deadline = MonotonicClock.deadlineAfter(10000LL);
+		while (MonotonicClock.before(deadline)) {
+			ShmRingBuffer? ring = ShmRingBuffer.open(name, role);
+			if (ring != null) { return ring; }
+			Timer.sleepMillis(1);
+		}
+		throw f"no ring {name} after 10 seconds";
+	}
+
+	/* Writes `count` messages. Every other one is first offered without
+	 * waiting, so both forms meet a full ring. */
+	class void produce(ShmRingBuffer ring, int producer, int first, int count, int span) {
+		for (int sequence = first; sequence < first + count; sequence++) {
+			Bytes message = Peers.message(producer, sequence, span);
+			if (sequence % 2 == 1 && ring.tryWrite(message)) { continue; }
+			Expect.intEq((long long)ring.write(message, 20000), (long long)SHM_RING_OK, "write");
+		}
+	}
+
+	/* Reads one message that must be there within ten seconds. */
+	class Bytes take(ShmRingBuffer ring) {
+		ShmRingMessage got = ring.read(10000);
+		Expect.intEq((long long)got.status, (long long)SHM_RING_OK, "read status");
+		Bytes? message = got.message;
+		if (message == null) { throw "a read that succeeded carries no message"; }
+		return message;
+	}
+
+	class void expectMessage(ShmRingBuffer ring, int producer, int sequence, int span) {
+		Bytes message = Peers.take(ring);
+		Expect.isTrue(message.equals(Peers.message(producer, sequence, span)), f"message {sequence} of producer {producer} arrived changed or out of order");
+	}
+
+	class void expectExit(int child, int code) {
+		int status = 0;
+		Expect.intEq((long long)waitpid(child, &status, 0), (long long)child, "waitpid");
+		Expect.intEq((long long)status, (long long)(code << 8), "child exit status");
+	}
+
+	class void expectKilled(int child) {
+		int status = 0;
+		Expect.intEq((long long)waitpid(child, &status, 0), (long long)child, "waitpid");
+		Expect.intEq((long long)(status & 127), (long long)SIGKILL, "child was not killed");
+	}
+
+	class void report(string error) { fprintf(stderr, "child %d: %s\n", (int)getpid(), error); }
+
+	class void pauseForever() {
+		while (true) { Timer.sleepMillis(1000); }
+	}
+
+	class void signalReady(int descriptor) {
+		char byte = 'r';
+		if (write(descriptor, &byte, (size_t)1) != (ssize_t)1) { _exit(30); }
+	}
+
+	class void awaitReady(int descriptor) {
+		char byte = 0;
+		Expect.intEq((long long)read(descriptor, &byte, (size_t)1), 1LL, "the child never reported ready");
+	}
+}
+
+class Scenarios {
+	/* One producer process, one consumer, a ring that holds two or three
+	 * messages: every message arrives once, whole and in order. */
+	class void sequenceAcrossWraparound() {
+		string name = Peers.name("sequence");
+		int count = 50000;
+		int span = 489;
+		ShmRingBuffer.remove(name);
+		int child = fork();
+		if (child == 0) {
+			int code = 1;
+			try {
+				ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+				Peers.produce(producer, 1, 0, count, span);
+				producer.close();
+				code = 0;
+			} catch (string error) { Peers.report(error); }
+			_exit(code);
+		}
+		ShmRingBuffer consumer = ShmRingBuffer.create(name, 1024, SHM_RING_SINGLE_PRODUCER, SHM_RING_CONSUMER);
+		Expect.intEq((long long)consumer.capacity(), 1024LL);
+		Expect.intEq((long long)consumer.maxMessageBytes(), 504LL);
+		long long payload = 0LL;
+		for (int sequence = 0; sequence < count; sequence++) {
+			Bytes message = Peers.take(consumer);
+			Expect.isTrue(message.equals(Peers.message(1, sequence, span)), f"message {sequence} arrived changed or out of order");
+			payload += (long long)message.length;
+		}
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_CLOSED, "after the last message");
+		Expect.intEq((long long)consumer.pendingBytes(), 0LL);
+		Peers.expectExit(child, 0);
+		consumer.close();
+		Expect.isTrue(ShmRingBuffer.remove(name));
+		print(f"PASS: {count} messages in order through a 1024-byte ring, {payload / 1024LL} times its size");
+	}
+
+	/* Six producer processes on one ring: nothing lost, nothing twice, each
+	 * producer's messages in the order it wrote them. */
+	class void multiProducerStress() {
+		string name = Peers.name("stress");
+		int producers = 6;
+		int count = 20000;
+		int span = 700;
+		ShmRingBuffer.remove(name);
+		int children[6];
+		for (int producer = 0; producer < producers; producer++) {
+			children[producer] = fork();
+			if (children[producer] == 0) {
+				int code = 1;
+				try {
+					ShmRingBuffer ring = Peers.openSoon(name, SHM_RING_PRODUCER);
+					Peers.produce(ring, producer, 0, count, span);
+					ring.close();
+					code = 0;
+				} catch (string error) { Peers.report(error); }
+				_exit(code);
+			}
+		}
+		ShmRingBuffer consumer = ShmRingBuffer.create(name, 4096, SHM_RING_MULTI_PRODUCER, SHM_RING_CONSUMER);
+		int next[6];
+		for (int producer = 0; producer < producers; producer++) { next[producer] = 0; }
+		for (int received = 0; received < producers * count; received++) {
+			Bytes message = Peers.take(consumer);
+			Expect.isTrue(message.length >= 12, "short message");
+			int producer = Peers.getInt(message, 0);
+			Expect.isTrue(producer >= 0 && producer < producers, "unknown producer");
+			Expect.isTrue(message.equals(Peers.message(producer, next[producer], span)), f"producer {producer}: message {next[producer]} arrived changed or out of order");
+			next[producer]++;
+		}
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_CLOSED, "after the last message");
+		for (int producer = 0; producer < producers; producer++) {
+			Expect.intEq((long long)next[producer], (long long)count, "messages of one producer");
+			Peers.expectExit(children[producer], 0);
+		}
+		consumer.close();
+		Expect.isTrue(ShmRingBuffer.remove(name));
+		print(f"PASS: {producers * count} messages from {producers} producer processes, all accounted for and each producer's in order");
+	}
+
+	/* A producer killed between two messages is reported as gone, not as
+	 * closed, once its messages are read; the next producer takes its place. */
+	class void producerKilledMidStream() {
+		string name = Peers.name("killed");
+		int span = 200;
+		ShmRingBuffer.remove(name);
+		int child = fork();
+		if (child == 0) {
+			try {
+				ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+				Peers.produce(producer, 2, 0, 1000, span);
+				kill(getpid(), SIGKILL);
+			} catch (string error) { Peers.report(error); }
+			_exit(1);
+		}
+		ShmRingBuffer consumer = ShmRingBuffer.create(name, 2048, SHM_RING_SINGLE_PRODUCER, SHM_RING_CONSUMER);
+		for (int sequence = 0; sequence < 1000; sequence++) { Peers.expectMessage(consumer, 2, sequence, span); }
+		/* The child is not reaped yet: a zombie counts as gone. */
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_GONE, "a killed producer");
+		Expect.intEq((long long)consumer.peerState(), (long long)SHM_PEER_GONE);
+		Expect.isTrue(consumer.tryRead() == null);
+		Peers.expectKilled(child);
+		int successor = fork();
+		if (successor == 0) {
+			int code = 1;
+			try {
+				ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+				Peers.produce(producer, 3, 0, 10, span);
+				producer.close();
+				code = 0;
+			} catch (string error) { Peers.report(error); }
+			_exit(code);
+		}
+		/* Until the successor attaches, every read still answers "gone". */
+		var deadline = MonotonicClock.deadlineAfter(10000LL);
+		while (consumer.peerState() != SHM_PEER_ALIVE && consumer.pendingBytes() == 0 && MonotonicClock.before(deadline)) {
+			Expect.intEq((long long)consumer.read(20).status, (long long)SHM_RING_PEER_GONE, "between the two producers");
+			Timer.sleepMillis(1);
+		}
+		for (int sequence = 0; sequence < 10; sequence++) { Peers.expectMessage(consumer, 3, sequence, span); }
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_CLOSED, "a producer that closed");
+		Expect.intEq((long long)consumer.peerState(), (long long)SHM_PEER_CLOSED);
+		Peers.expectExit(successor, 0);
+		consumer.close();
+		ShmRingBuffer.remove(name);
+		print("PASS: a killed producer is reported gone after its 1000 messages, its successor closed");
+	}
+
+	/* A producer dies holding a claim, at each place a claim can stop and at
+	 * every offset up to the wrap. While it lives the consumer waits behind
+	 * the claim; once it is dead the consumer skips it and reads what another
+	 * producer wrote after it. */
+	class int producerKilledMidClaim() {
+		int cases = 0;
+		for (int stage = 0; stage < 2; stage++) {
+			for (int before = 0; before < 12; before++) {
+				string name = Peers.name(f"claim{stage}x{before}");
+				ShmRingBuffer.remove(name);
+				int ready[2];
+				Expect.intEq((long long)pipe(ready), 0LL);
+				int victim = fork();
+				if (victim == 0) {
+					try {
+						ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+						Peers.produce(producer, 4, 0, before, 5);
+						/* Room for the claim appears once the consumer has
+						 * read what was written before it. */
+						var deadline = MonotonicClock.deadlineAfter(10000LL);
+						while (!producer.abandonClaim(100, stage == 1)) {
+							if (!MonotonicClock.before(deadline)) { _exit(31); }
+							Timer.sleepMillis(1);
+						}
+						Peers.signalReady(ready[1]);
+						Peers.pauseForever();
+					} catch (string error) { Peers.report(error); }
+					_exit(1);
+				}
+				close(ready[1]);
+				ShmRingBuffer consumer = ShmRingBuffer.create(name, 256, SHM_RING_MULTI_PRODUCER, SHM_RING_CONSUMER);
+				for (int sequence = 0; sequence < before; sequence++) { Peers.expectMessage(consumer, 4, sequence, 5); }
+				Peers.awaitReady(ready[0]);
+				int witness = fork();
+				if (witness == 0) {
+					int code = 1;
+					try {
+						ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+						for (int sequence = 0; sequence < 5; sequence++) { Expect.intEq((long long)producer.write(Peers.message(5, sequence, 5), 20000), (long long)SHM_RING_OK, "write behind the claim"); }
+						producer.close();
+						code = 0;
+					} catch (string error) { Peers.report(error); }
+					_exit(code);
+				}
+				/* The claimant runs: the claim may still be committed, so
+				 * nothing behind it is delivered. */
+				Expect.intEq((long long)consumer.read(150).status, (long long)SHM_RING_TIMEOUT, "a claim of a running producer");
+				Expect.isTrue(consumer.tryRead() == null);
+				Expect.isTrue(consumer.pendingBytes() > 0);
+				kill(victim, SIGKILL);
+				for (int sequence = 0; sequence < 5; sequence++) { Peers.expectMessage(consumer, 5, sequence, 5); }
+				Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_GONE, "after the claimant died");
+				Expect.intEq((long long)consumer.pendingBytes(), 0LL);
+				Peers.expectKilled(victim);
+				Peers.expectExit(witness, 0);
+				close(ready[0]);
+				consumer.close();
+				ShmRingBuffer.remove(name);
+				cases++;
+			}
+		}
+		print(f"PASS: {cases} claims left by a killed producer were skipped, none while it lived, no later message lost");
+		return cases;
+	}
+
+	/* A producer with a full ring is told that the consumer died, and later
+	 * that its successor closed, instead of waiting out its timeout. */
+	class void consumerKilledAndClosed() {
+		string name = Peers.name("consumer");
+		int span = 60;
+		ShmRingBuffer.remove(name);
+		int child = fork();
+		if (child == 0) {
+			try {
+				ShmRingBuffer consumer = Peers.openSoon(name, SHM_RING_CONSUMER);
+				for (int sequence = 0; sequence < 3; sequence++) { Peers.expectMessage(consumer, 6, sequence, span); }
+				kill(getpid(), SIGKILL);
+			} catch (string error) { Peers.report(error); }
+			_exit(1);
+		}
+		ShmRingBuffer producer = ShmRingBuffer.create(name, 1024, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER);
+		Peers.produce(producer, 6, 0, 3, span);
+		Peers.expectKilled(child);
+		Expect.intEq((long long)producer.peerState(), (long long)SHM_PEER_GONE);
+		int written = 3;
+		while (producer.tryWrite(Peers.message(6, written, span))) { written++; }
+		var started = MonotonicClock.milliseconds();
+		Expect.intEq((long long)producer.write(Peers.message(6, written, span), 5000), (long long)SHM_RING_PEER_GONE, "a full ring whose consumer was killed");
+		Expect.isTrue(MonotonicClock.milliseconds() - started < 2000LL, "the dead consumer was not noticed before the timeout");
+		int counted[2];
+		Expect.intEq((long long)pipe(counted), 0LL);
+		int successor = fork();
+		if (successor == 0) {
+			int code = 1;
+			try {
+				ShmRingBuffer consumer = Peers.openSoon(name, SHM_RING_CONSUMER);
+				int sequence = 3;
+				while (true) {
+					ShmRingMessage got = consumer.read(300);
+					if (got.status != SHM_RING_OK) { break; }
+					Bytes? message = got.message;
+					if (message == null || !message.equals(Peers.message(6, sequence, span))) { throw f"message {sequence} arrived changed or out of order"; }
+					sequence++;
+				}
+				consumer.close();
+				if (write(counted[1], &sequence, sizeof(sequence)) == (ssize_t)sizeof(sequence)) { code = 0; }
+			} catch (string error) { Peers.report(error); }
+			_exit(code);
+		}
+		close(counted[1]);
+		int drained = 0;
+		Expect.intEq((long long)read(counted[0], &drained, sizeof(drained)), (long long)sizeof(drained), "the second consumer's count");
+		Expect.intEq((long long)drained, (long long)written, "messages the second consumer found");
+		Peers.expectExit(successor, 0);
+		Expect.intEq((long long)producer.peerState(), (long long)SHM_PEER_CLOSED);
+		while (producer.tryWrite(Peers.message(6, written, span))) { written++; }
+		Expect.intEq((long long)producer.write(Peers.message(6, written, span), 5000), (long long)SHM_RING_PEER_CLOSED, "a full ring whose consumer closed");
+		close(counted[0]);
+		producer.close();
+		ShmRingBuffer.remove(name);
+		print("PASS: a full ring reports a killed consumer as gone and a closed one as closed, and keeps the unread messages for the next consumer");
+	}
+
+	/* Waiting ends on time when nothing happens, and a write never waits
+	 * unless asked to. */
+	class void timeouts() {
+		string name = Peers.name("timeouts");
+		ShmRingBuffer.remove(name);
+		ShmRingBuffer consumer = ShmRingBuffer.create(name, 256, SHM_RING_SINGLE_PRODUCER, SHM_RING_CONSUMER);
+		/* No producer has ever attached: the read waits for the first one. */
+		Expect.intEq((long long)consumer.peerState(), (long long)SHM_PEER_NEVER_ATTACHED);
+		var started = MonotonicClock.milliseconds();
+		Expect.intEq((long long)consumer.read(120).status, (long long)SHM_RING_TIMEOUT, "an empty ring nobody writes to");
+		var waited = MonotonicClock.milliseconds() - started;
+		Expect.isTrue(waited >= 120LL && waited < 2000LL, f"a 120 ms read took {waited} ms");
+		ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+		Expect.intEq((long long)consumer.peerState(), (long long)SHM_PEER_ALIVE);
+		Expect.intEq((long long)producer.peerState(), (long long)SHM_PEER_ALIVE);
+		started = MonotonicClock.milliseconds();
+		Expect.intEq((long long)consumer.read(150).status, (long long)SHM_RING_TIMEOUT, "an empty ring with a live producer");
+		waited = MonotonicClock.milliseconds() - started;
+		Expect.isTrue(waited >= 150LL && waited < 2000LL, f"a 150 ms read took {waited} ms");
+		started = MonotonicClock.milliseconds();
+		Expect.intEq((long long)consumer.read(0).status, (long long)SHM_RING_TIMEOUT, "a read that does not wait");
+		Expect.isTrue(MonotonicClock.milliseconds() - started < 50LL, "a read with no timeout waited");
+		int written = 0;
+		while (producer.tryWrite(Peers.message(7, written, 5))) { written++; }
+		Expect.isTrue(written >= 8, "a 256-byte ring holds at least eight 24-byte records");
+		started = MonotonicClock.milliseconds();
+		Expect.intEq((long long)producer.write(Peers.message(7, written, 5), 150), (long long)SHM_RING_TIMEOUT, "a full ring nobody reads");
+		waited = MonotonicClock.milliseconds() - started;
+		Expect.isTrue(waited >= 150LL && waited < 2000LL, f"a 150 ms write took {waited} ms");
+		Expect.intEq((long long)producer.write(Peers.message(7, written, 5), 0), (long long)SHM_RING_TIMEOUT, "a write that does not wait");
+		for (int sequence = 0; sequence < written; sequence++) { Peers.expectMessage(consumer, 7, sequence, 5); }
+		Expect.isTrue(consumer.tryRead() == null);
+		producer.close();
+		consumer.close();
+		ShmRingBuffer.remove(name);
+
+		/* A producer alone: it fills the ring and is then refused, never held. */
+		ShmRingBuffer lonely = ShmRingBuffer.create(name, 256, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER);
+		Expect.intEq((long long)lonely.peerState(), (long long)SHM_PEER_NEVER_ATTACHED);
+		int held = 0;
+		started = MonotonicClock.milliseconds();
+		while (lonely.tryWrite(Peers.message(7, held, 5))) { held++; }
+		Expect.intEq((long long)held, (long long)written, "a ring fills the same with and without a consumer");
+		Expect.isTrue(MonotonicClock.milliseconds() - started < 50LL, "tryWrite waited for an absent consumer");
+		lonely.close();
+		ShmRingBuffer.remove(name);
+		print("PASS: reads and writes time out on time, and a producer without a consumer is never held");
+	}
+
+	/* A waiting reader is woken by a write in another process, not by its
+	 * own clock. */
+	class void wakesAcrossProcesses() {
+		string name = Peers.name("wake");
+		int count = 100;
+		ShmRingBuffer.remove(name);
+		int child = fork();
+		if (child == 0) {
+			int code = 1;
+			try {
+				ShmRingBuffer producer = Peers.openSoon(name, SHM_RING_PRODUCER);
+				for (int sequence = 0; sequence < count; sequence++) {
+					Timer.sleepMillis(4);
+					Bytes stamp = Bytes();
+					stamp.resize(8);
+					long long now = MonotonicClock.nanoseconds();
+					for (int i = 0; i < 8; i++) { stamp.set(i, (int)((now >> (8 * i)) & 255LL)); }
+					Expect.isTrue(producer.tryWrite(stamp));
+				}
+				producer.close();
+				code = 0;
+			} catch (string error) { Peers.report(error); }
+			_exit(code);
+		}
+		ShmRingBuffer consumer = ShmRingBuffer.create(name, 4096, SHM_RING_SINGLE_PRODUCER, SHM_RING_CONSUMER);
+		int prompt = 0;
+		long long slowest = 0LL;
+		for (int sequence = 0; sequence < count; sequence++) {
+			Bytes stamp = Peers.take(consumer);
+			long long sent = 0LL;
+			for (int i = 0; i < 8; i++) { sent = sent | ((long long)stamp.get(i) << (8 * i)); }
+			long long delay = MonotonicClock.nanoseconds() - sent;
+			if (delay < 10000000LL) { prompt++; }
+			if (delay > slowest) { slowest = delay; }
+		}
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_CLOSED);
+		Peers.expectExit(child, 0);
+		consumer.close();
+		ShmRingBuffer.remove(name);
+		fprintf(stderr, "wake latency: %d of %d under 10 ms, slowest %lld us\n", prompt, count, slowest / 1000LL);
+		if (ShmRingBuffer.capabilities().kernelWait) { Expect.isTrue(prompt * 2 > count, f"only {prompt} of {count} waits were woken within 10 ms"); }
+		print("PASS: a waiting reader is woken by a write in another process");
+	}
+
+	/* A ring without a name, reached through its descriptor from a second
+	 * endpoint and from a child that inherited the descriptor. */
+	class void descriptorAttach() {
+		ShmRingBuffer consumer = ShmRingBuffer.createAnonymous(1024, SHM_RING_MULTI_PRODUCER, SHM_RING_CONSUMER);
+		Expect.strEq(consumer.name(), "");
+		int descriptor = consumer.descriptor();
+		Expect.isTrue(descriptor >= 0);
+		int child = fork();
+		if (child == 0) {
+			int code = 1;
+			try {
+				ShmRingBuffer producer = ShmRingBuffer.openDescriptor(descriptor, SHM_RING_PRODUCER);
+				Peers.produce(producer, 8, 0, 200, 300);
+				producer.close();
+				code = 0;
+			} catch (string error) { Peers.report(error); }
+			_exit(code);
+		}
+		ShmRingBuffer local = ShmRingBuffer.openDescriptor(descriptor, SHM_RING_PRODUCER);
+		Expect.isTrue(local.descriptor() >= 0 && local.descriptor() != descriptor, "the endpoint works on its own duplicate");
+		Expect.isTrue(local.tryWrite(Bytes.fromString("local")));
+		int fromChild = 0;
+		bool sawLocal = false;
+		while (fromChild < 200 || !sawLocal) {
+			Bytes message = Peers.take(consumer);
+			if (message.toString() == "local") {
+				sawLocal = true;
+			} else {
+				Expect.isTrue(message.equals(Peers.message(8, fromChild, 300)), f"message {fromChild} arrived changed or out of order");
+				fromChild++;
+			}
+		}
+		Peers.expectExit(child, 0);
+		Expect.intEq((long long)consumer.peerState(), (long long)SHM_PEER_ALIVE);
+		local.close();
+		Expect.intEq((long long)consumer.read(10000).status, (long long)SHM_RING_PEER_CLOSED);
+		consumer.close();
+		print("PASS: an unnamed ring is shared through its descriptor");
+	}
+
+	class bool refuses(string tag, string expected, string name, ShmRingBuffer? ring) {
+		try {
+			if (tag == "second consumer") { ShmRingBuffer.open(name, SHM_RING_CONSUMER); }
+			if (tag == "second producer") { ShmRingBuffer.open(name, SHM_RING_PRODUCER); }
+			if (tag == "create twice") { ShmRingBuffer.create(name, 256, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER); }
+			if (tag == "name with a slash") { ShmRingBuffer.create("a/b c", 256, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER); }
+			if (tag == "name of 31 bytes") { ShmRingBuffer.create("x123456789012345678901234567890", 256, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER); }
+			if (tag == "capacity too small") { ShmRingBuffer.create(name, 63, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER); }
+			if (ring != null) {
+				if (tag == "read on a producer") { ring.tryRead(); }
+				if (tag == "write on a consumer") { ring.tryWrite(Bytes.fromString("x")); }
+				if (tag == "message too long") {
+					Bytes oversized = Bytes();
+					oversized.resize(ring.maxMessageBytes() + 1);
+					ring.tryWrite(oversized);
+				}
+				if (tag == "after close") { ring.capacity(); }
+			}
+		} catch (string error) {
+			if (error.contains(expected)) { return true; }
+			fprintf(stderr, "%s: unexpected error: %s\n", tag, error);
+			return false;
+		}
+		fprintf(stderr, "%s: nothing was thrown\n", tag);
+		return false;
+	}
+
+	/* What an endpoint refuses, and the edges of what it takes. */
+	class void refusalsAndEdges() {
+		string name = Peers.name("edges");
+		ShmRingBuffer.remove(name);
+		Expect.isTrue(ShmRingBuffer.open(name, SHM_RING_CONSUMER) == null, "a ring that does not exist opens as null");
+		Expect.isFalse(ShmRingBuffer.remove(name));
+		ShmRingBuffer producer = ShmRingBuffer.create(name, 1000, SHM_RING_SINGLE_PRODUCER, SHM_RING_PRODUCER);
+		Expect.intEq((long long)producer.capacity(), 1024LL, "the capacity is rounded up to a power of two");
+		Expect.isTrue(producer.role() == SHM_RING_PRODUCER && producer.mode() == SHM_RING_SINGLE_PRODUCER);
+		Expect.strEq(producer.name(), name);
+		ShmRingBuffer consumer = Peers.openSoon(name, SHM_RING_CONSUMER);
+		Expect.isTrue(consumer.role() == SHM_RING_CONSUMER && consumer.mode() == SHM_RING_SINGLE_PRODUCER);
+		Expect.isTrue(Scenarios.refuses("second consumer", "another running process holds that role", name, null));
+		Expect.isTrue(Scenarios.refuses("second producer", "another running process holds that role", name, null));
+		Expect.isTrue(Scenarios.refuses("create twice", "a ring of that name exists", name, null));
+		Expect.isTrue(Scenarios.refuses("name with a slash", "the name must be", name, null));
+		Expect.isTrue(Scenarios.refuses("name of 31 bytes", "the name must be", name, null));
+		Expect.isTrue(Scenarios.refuses("capacity too small", "the capacity must be", "bt-small", null));
+		Expect.isTrue(Scenarios.refuses("read on a producer", "needs the consumer endpoint", name, producer));
+		Expect.isTrue(Scenarios.refuses("write on a consumer", "needs a producer endpoint", name, consumer));
+		Expect.isTrue(Scenarios.refuses("message too long", "exceeds the ring's limit of 504", name, producer));
+
+		/* An empty message and the longest one, three times round the ring. */
+		Bytes longest = Bytes();
+		longest.resize(producer.maxMessageBytes());
+		longest.fill(171);
+		for (int round = 0; round < 6; round++) {
+			Expect.isTrue(producer.tryWrite(Bytes()));
+			Expect.isTrue(producer.tryWrite(longest));
+			Bytes empty = Peers.take(consumer);
+			Expect.intEq((long long)empty.length, 0LL, "the empty message");
+			Expect.isTrue(Peers.take(consumer).equals(longest), "the longest message");
+		}
+		Expect.intEq((long long)consumer.pendingBytes(), 0LL);
+
+		/* The longest name every system takes. */
+		string longName = "y12345678901234567890123456789";
+		ShmRingBuffer.remove(longName);
+		ShmRingBuffer named = ShmRingBuffer.create(longName, 64, SHM_RING_MULTI_PRODUCER, SHM_RING_CONSUMER);
+		Expect.intEq((long long)named.maxMessageBytes(), 24LL);
+		Expect.isTrue(named.mode() == SHM_RING_MULTI_PRODUCER);
+		named.close();
+		Expect.isTrue(ShmRingBuffer.remove(longName));
+		producer.close();
+		Expect.isFalse(producer.isOpen());
+		producer.close();
+		Expect.isTrue(Scenarios.refuses("after close", "ShmRingBuffer is closed", name, producer));
+		consumer.close();
+		Expect.isTrue(ShmRingBuffer.remove(name));
+		print("PASS: refusals and edges");
+	}
+}
+
+int main() {
+	ShmRingCapabilities capabilities = ShmRingBuffer.capabilities();
+	Expect.isTrue(capabilities.namedAttach && capabilities.crossProcess && capabilities.descriptorAttach && capabilities.blockingWait && capabilities.crashDetection && capabilities.persistent);
+	Scenarios.refusalsAndEdges();
+	Scenarios.timeouts();
+	Scenarios.sequenceAcrossWraparound();
+	Scenarios.multiProducerStress();
+	Scenarios.producerKilledMidStream();
+	Scenarios.producerKilledMidClaim();
+	Scenarios.consumerKilledAndClosed();
+	Scenarios.wakesAcrossProcesses();
+	Scenarios.descriptorAttach();
+	return 0;
+}

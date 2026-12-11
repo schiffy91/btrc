@@ -1,0 +1,29 @@
+//! Data planes between processes: memory that two or more processes map and
+//! pass messages through without a system call per message.
+//!
+//! `ShmRingBuffer` is a ring of framed messages in a shared region, with one
+//! consumer and one or many producers. Writing and reading are a few atomic
+//! operations and a copy; a process that wants to sleep until the other side
+//! acts asks for it with a timeout, and is told when the other side closed or
+//! died instead of waiting for it forever.
+//!
+//! `Library.Net.IPC` is the other half of local IPC: a request channel over a
+//! Unix socket that checks who the peer is. Use it to find the other process,
+//! check its user and agree on a ring; use this package for the stream of
+//! data that follows. A ring does not authenticate anyone: on the systems
+//! with named regions, any process of the same user that knows the name can
+//! attach.
+//!
+//! @platform android partial Android has no named shared memory. A ring is
+//! made with `ShmRingBuffer.createAnonymous` and the other process attaches
+//! with `openDescriptor`, once the descriptor has reached it over Binder or a
+//! Unix socket. `ShmRingBuffer.create`, `open` and `remove` throw.
+//! @platform windows partial A ring exists while an endpoint holds it open and
+//! reaches the processes of one logon session. `createAnonymous`,
+//! `openDescriptor` and `remove` are not offered.
+//! @platform web partial A page is one process: a ring joins the workers of a
+//! page that was built with threads, and nothing outside it. A worker that
+//! was terminated without closing is not noticed. Waiting needs a
+//! cross-origin isolated page and is refused on the browser's main thread.
+//! @platform ios partial A sandboxed app may name a ring only inside one of
+//! its application groups, as "<group id>/<name>" in at most 31 bytes.
