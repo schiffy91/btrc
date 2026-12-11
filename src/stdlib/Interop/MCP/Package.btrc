@@ -1,0 +1,11 @@
+//! An MCP server generated from an application's command registry.
+//!
+//! Every command and query in a `Commands` registry becomes an MCP tool
+//! whose input schema comes from its `ArgumentSpec`s, so agents call the
+//! same commands, with the same validation, undo history and confirmation
+//! rules, as menus, shortcuts and gestures do. `MCPServer` answers
+//! JSON-RPC messages; the transports carry them: `MCPStdio` over standard
+//! input and output for a headless server, `MCPChannelServer` over the
+//! same-user `LocalApplicationChannel` socket into a running application,
+//! and `MCPServer.handleText` in process. The app driver socket answers the
+//! same messages through `CommandDriverMethods` in `Library.UI.Interaction`.

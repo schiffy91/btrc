@@ -1,0 +1,582 @@
+//! What a command is: its spec (name, title, kind, arguments), the
+//! handler interfaces, availability, and the result a handler returns and
+//! the outcome a caller gets back.
+//!
+//! Names are lowercase and dot-separated, with `-` inside a segment, such
+//! as `clip.split` or `mixer.set-volume`; they are valid MCP tool names.
+//!
+//! @example
+//!     import Library.Core.Commands.Arguments;
+//!     import Library.Core.Commands.Command;
+//!
+//!     int main() {
+//!     	var split = CommandSpec.edit("clip.split", "Split Clip")
+//!     		.describe("Splits a clip at a beat.")
+//!     		.argument(ArgumentSpec.identifier("clip", "clip"))
+//!     		.argument(ArgumentSpec.number("beat").atLeast(0.0));
+//!     	var args = JSONValue.parse("{\"clip\": \"c1\"}");
+//!     	return split.validate(args) == "beat is required" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.UndoHistory;
+import Library.Core.Data.JSON;
+import Library.Core.Text.StringBuilder;
+
+/// What a command does to the document, which decides how history treats it.
+enum CommandKind {
+	/// Changes the document; the dispatcher records it as an undoable step.
+	COMMAND_EDIT = 0,
+	/// Changes what the user sees (zoom, scroll, selection, navigation); not a history step.
+	COMMAND_VIEW = 1,
+	/// Has effects outside the document (play, export, start a VM); never undoable.
+	COMMAND_ACTION = 2,
+	/// An action that loses data; it needs confirmation and leaves a barrier undo stops at.
+	COMMAND_DESTRUCTIVE = 3,
+	/// Reads state; never changes the document revision.
+	COMMAND_QUERY = 4
+};
+
+/// Where an invocation came from.
+enum CommandSource {
+	/// A menu bar item.
+	COMMAND_SOURCE_MENU = 0,
+	/// A keyboard shortcut.
+	COMMAND_SOURCE_SHORTCUT = 1,
+	/// A button, toggle or other control.
+	COMMAND_SOURCE_BUTTON = 2,
+	/// A context menu.
+	COMMAND_SOURCE_CONTEXT_MENU = 3,
+	/// A pointer, touch or trackpad gesture.
+	COMMAND_SOURCE_GESTURE = 4,
+	/// An inspector field or slider.
+	COMMAND_SOURCE_INSPECTOR = 5,
+	/// A dialog's answer.
+	COMMAND_SOURCE_DIALOG = 6,
+	/// The command palette.
+	COMMAND_SOURCE_PALETTE = 7,
+	/// An MCP client.
+	COMMAND_SOURCE_MCP = 8,
+	/// The app driver socket.
+	COMMAND_SOURCE_DRIVER = 9,
+	/// A command line.
+	COMMAND_SOURCE_CLI = 10,
+	/// A script or a replayed journal.
+	COMMAND_SOURCE_SCRIPT = 11,
+	/// The application itself.
+	COMMAND_SOURCE_INTERNAL = 12
+};
+
+/// Names for `CommandSource` values, as journals and tool results spell them.
+class CommandSources {
+	/// The source's name.
+	///
+	/// @param source the source
+	/// @returns "menu", "shortcut", "button", "context-menu", "gesture", "inspector", "dialog", "palette", "mcp", "driver", "cli", "script" or "internal"
+	class string name(CommandSource source) {
+		if (source == COMMAND_SOURCE_MENU) { return "menu"; }
+		if (source == COMMAND_SOURCE_SHORTCUT) { return "shortcut"; }
+		if (source == COMMAND_SOURCE_BUTTON) { return "button"; }
+		if (source == COMMAND_SOURCE_CONTEXT_MENU) { return "context-menu"; }
+		if (source == COMMAND_SOURCE_GESTURE) { return "gesture"; }
+		if (source == COMMAND_SOURCE_INSPECTOR) { return "inspector"; }
+		if (source == COMMAND_SOURCE_DIALOG) { return "dialog"; }
+		if (source == COMMAND_SOURCE_PALETTE) { return "palette"; }
+		if (source == COMMAND_SOURCE_MCP) { return "mcp"; }
+		if (source == COMMAND_SOURCE_DRIVER) { return "driver"; }
+		if (source == COMMAND_SOURCE_CLI) { return "cli"; }
+		if (source == COMMAND_SOURCE_SCRIPT) { return "script"; }
+		return "internal";
+	}
+
+	/// The source a name spells.
+	///
+	/// @param name a name `name` returns
+	/// @returns the source, or `COMMAND_SOURCE_SCRIPT` for an unknown name
+	class CommandSource parse(string name) {
+		for (int value = 0; value <= 12; value++) {
+			if (CommandSources.name((CommandSource)value) == name) { return (CommandSource)value; }
+		}
+		return COMMAND_SOURCE_SCRIPT;
+	}
+}
+
+/// Whether a command can run now.
+enum CommandAvailabilityKind {
+	/// It can run.
+	AVAILABILITY_ENABLED = 0,
+	/// It is shown but cannot run; `reason` says why.
+	AVAILABILITY_DISABLED = 1,
+	/// It is not offered at all here.
+	AVAILABILITY_HIDDEN = 2
+};
+
+/// A command's availability, which every surface (menus, buttons, MCP) reads.
+class CommandAvailability {
+	/// Enabled, disabled or hidden.
+	public CommandAvailabilityKind kind;
+	/// Why it is disabled, or "".
+	public string reason;
+
+	/// An availability; the named factories read better.
+	///
+	/// @param kind enabled, disabled or hidden
+	/// @param reason why it is disabled
+	public CommandAvailability(CommandAvailabilityKind kind, string reason = "") {
+		self.kind = kind;
+		self.reason = reason;
+	}
+
+	/// The command can run.
+	///
+	/// @returns enabled
+	class CommandAvailability enabled() { return CommandAvailability(AVAILABILITY_ENABLED); }
+
+	/// The command cannot run now.
+	///
+	/// @param reason why, in a sentence for the user or an agent
+	/// @returns disabled
+	class CommandAvailability disabled(string reason) { return CommandAvailability(AVAILABILITY_DISABLED, reason); }
+
+	/// The command is not offered here.
+	///
+	/// @returns hidden
+	class CommandAvailability hidden() { return CommandAvailability(AVAILABILITY_HIDDEN, "not available here"); }
+
+	/// Whether the command can run.
+	///
+	/// @returns true when enabled
+	public bool isEnabled() { return self.kind == AVAILABILITY_ENABLED; }
+}
+
+/// The call a handler runs in.
+class CommandContext {
+	/// Where the invocation came from.
+	public CommandSource source;
+	/// Whether the call is part of a transaction or a session.
+	public bool grouped;
+
+	/// A context.
+	///
+	/// @param source where the invocation came from
+	/// @param grouped whether it is part of a transaction or a session
+	public CommandContext(CommandSource source, bool grouped = false) {
+		self.source = source;
+		self.grouped = grouped;
+	}
+}
+
+/// What a handler returns from `perform`.
+class CommandResult {
+	/// The undo record of an edit, or null.
+	public IEdit? edit = null;
+	/// A result for the caller, such as the id of a created object, or null.
+	public JSONValue? value = null;
+	/// The selection to show after the command, and again when its step is undone or redone, or null.
+	public JSONValue? selection = null;
+	/// Whether the handler refused the call.
+	public bool rejected = false;
+	/// Why it refused, or "".
+	public string reason = "";
+	/// The job that finishes the work later, or "".
+	public string job = "";
+
+	/// A result; the named factories read better.
+	public CommandResult() {}
+
+	/// The command ran.
+	///
+	/// @param edit its undo record, or null
+	/// @param value a result for the caller, or null
+	/// @returns the result
+	class CommandResult done(IEdit? edit = null, JSONValue? value = null) {
+		var result = CommandResult();
+		result.edit = edit;
+		result.value = value;
+		return result;
+	}
+
+	/// The handler refused the call, changing nothing.
+	///
+	/// @param reason why
+	/// @returns the result
+	class CommandResult refuse(string reason) {
+		var result = CommandResult();
+		result.rejected = true;
+		result.reason = reason;
+		return result;
+	}
+
+	/// The work continues as a job, which dispatches an edit command with its result when it finishes.
+	///
+	/// @param job the job's id
+	/// @returns the result
+	class CommandResult pending(string job) {
+		var result = CommandResult();
+		result.job = job;
+		return result;
+	}
+
+	/// Sets the selection to show.
+	///
+	/// @param selection the application's description of it
+	/// @returns this result
+	public CommandResult selecting(JSONValue selection) {
+		self.selection = selection;
+		return self;
+	}
+}
+
+/// Runs a command.
+interface ICommand {
+	/// Whether the command can run, for menus (with no arguments) or for one call.
+	CommandAvailability availability(CommandArguments? args);
+	/// Does the work and returns the undo record of an edit. Throw on an
+	/// operational failure; the dispatcher turns it into `Failed`.
+	CommandResult perform(CommandArguments args, CommandContext context);
+}
+
+/// A command whose effect can be shown before it is committed, for drags and scrubs.
+interface IPreviewCommand extends ICommand {
+	/// Shows the effect of `args` without recording anything.
+	void preview(CommandArguments args, CommandContext context);
+	/// Removes the preview, back to the state before the session.
+	void cancelPreview(CommandContext context);
+}
+
+/// Reads state for a query command.
+interface IQuery {
+	/// The answer for `args`; it must not change the document.
+	JSONValue read(CommandArguments args);
+}
+
+/// Says whether a toggle command is on, for checked menu items and toggle buttons.
+interface ICheckedState {
+	/// Whether the toggle is on now.
+	bool checked();
+}
+
+/// A command's declaration: name, title, kind, arguments and policies.
+class CommandSpec {
+	/// The unique name, such as "clip.split".
+	public string name;
+	/// The title for menus and history, such as "Split Clip".
+	public string title;
+	/// One sentence for tool descriptions, help and the palette.
+	public string summary = "";
+	/// What the command does to the document.
+	public CommandKind kind;
+	/// The arguments, in declaration order.
+	public Vector<ArgumentSpec> arguments = [];
+	/// The JSON Schema of the result, or null.
+	public JSONValue? resultSchema = null;
+	/// Whether running it twice with the same arguments has the effect of once.
+	public bool idempotent = false;
+	/// A language-independent key for the history title; defaults to the name.
+	public string caption;
+	/// The arguments whose values form the coalescing key; empty for none.
+	public Vector<string> coalescingArguments = [];
+	/// Whether repeats coalesce at all.
+	public bool coalesces = false;
+	/// The document to capture before and after, for snapshot undo, or null.
+	public ISnapshotSource? snapshotSource = null;
+
+	/// A spec; the factories `edit`, `view`, `action`, `destructive` and `query` read better.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @param kind what it does
+	public CommandSpec(string name, string title, CommandKind kind) {
+		self.name = name;
+		self.title = title;
+		self.kind = kind;
+		self.caption = name;
+	}
+
+	/// A command that changes the document.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @returns the spec
+	class CommandSpec edit(string name, string title) { return CommandSpec(name, title, COMMAND_EDIT); }
+
+	/// A command that changes only what the user sees.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @returns the spec
+	class CommandSpec view(string name, string title) { return CommandSpec(name, title, COMMAND_VIEW); }
+
+	/// A command with effects outside the document.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @returns the spec
+	class CommandSpec action(string name, string title) { return CommandSpec(name, title, COMMAND_ACTION); }
+
+	/// A command that loses data and needs confirmation.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @returns the spec
+	class CommandSpec destructive(string name, string title) { return CommandSpec(name, title, COMMAND_DESTRUCTIVE); }
+
+	/// A command that only reads.
+	///
+	/// @param name the unique name
+	/// @param title the title
+	/// @returns the spec
+	class CommandSpec query(string name, string title) {
+		var spec = CommandSpec(name, title, COMMAND_QUERY);
+		spec.idempotent = true;
+		return spec;
+	}
+
+	/// Sets the one-sentence summary.
+	///
+	/// @param text the summary
+	/// @returns this spec
+	public CommandSpec describe(string text) {
+		self.summary = text;
+		return self;
+	}
+
+	/// Adds an argument.
+	///
+	/// @param spec the argument
+	/// @returns this spec
+	public CommandSpec argument(ArgumentSpec spec) {
+		self.arguments.push(spec);
+		return self;
+	}
+
+	/// Declares the result's JSON Schema.
+	///
+	/// @param schema the schema
+	/// @returns this spec
+	public CommandSpec returns(JSONValue schema) {
+		self.resultSchema = schema;
+		return self;
+	}
+
+	/// Marks the command idempotent.
+	///
+	/// @returns this spec
+	public CommandSpec repeatable() {
+		self.idempotent = true;
+		return self;
+	}
+
+	/// Sets the history title's key.
+	///
+	/// @param key the key
+	/// @returns this spec
+	public CommandSpec captioned(string key) {
+		self.caption = key;
+		return self;
+	}
+
+	/// Coalesces repeats whose `names` arguments are equal into one step,
+	/// within the history's window, as typing into one field does.
+	///
+	/// @param names the arguments that form the key; empty coalesces every repeat
+	/// @returns this spec
+	public CommandSpec coalesce(Vector<string> names) {
+		self.coalesces = true;
+		self.coalescingArguments = names;
+		return self;
+	}
+
+	/// Uses snapshot undo: the dispatcher captures `source` before and
+	/// after the command when the handler returns no edit of its own.
+	///
+	/// @param source the document
+	/// @returns this spec
+	public CommandSpec snapshots(ISnapshotSource source) {
+		self.snapshotSource = source;
+		return self;
+	}
+
+	/// The argument named `name`, or null.
+	///
+	/// @param name the argument
+	/// @returns its spec
+	public ArgumentSpec? argumentNamed(string name) {
+		for spec in self.arguments {
+			if (spec.name == name) { return spec; }
+		}
+		return null;
+	}
+
+	/// The coalescing key of a call, or "" when the command does not coalesce.
+	///
+	/// @param args the validated arguments
+	/// @returns the key
+	public string coalescingKey(CommandArguments args) {
+		if (!self.coalesces) { return ""; }
+		var key = StringBuilder();
+		key.append(self.name);
+		for name in self.coalescingArguments {
+			key.append("|");
+			if (args.has(name)) { key.append(args.json().get(name).stringify()); }
+		}
+		return key.toString();
+	}
+
+	/// The JSON Schema of the arguments, with no other properties allowed.
+	///
+	/// @returns an object schema
+	public JSONValue inputSchema() {
+		var properties = JSONValue.makeObject();
+		var required = JSONValue.makeArray();
+		for spec in self.arguments {
+			properties.set(spec.name, spec.schema());
+			if (spec.required) { required.push(JSONValue.makeString(spec.name)); }
+		}
+		var schema = JSONValue.makeObject();
+		schema.set("type", JSONValue.makeString("object"));
+		schema.set("properties", properties);
+		if (required.elements().length > 0) { schema.set("required", required); }
+		schema.set("additionalProperties", JSONValue.makeBool(false));
+		return schema;
+	}
+
+	/// Checks a call's arguments.
+	///
+	/// @param args the JSON object the caller sent; null counts as no arguments
+	/// @returns null when valid, otherwise why not
+	public string? validate(JSONValue? args) {
+		JSONValue values = args ?? JSONValue.makeObject();
+		if (values.isNull()) { values = JSONValue.makeObject(); }
+		if (!values.isObject()) { return "arguments must be an object"; }
+		for key in values.keys() {
+			if (self.argumentNamed(key) == null) { return f"{self.name} takes no argument {key}"; }
+		}
+		for spec in self.arguments {
+			if (!values.has(spec.name)) {
+				if (spec.required) { return f"{spec.name} is required"; }
+				continue;
+			}
+			string? problem = spec.check(values.get(spec.name));
+			if (problem != null) { return problem; }
+		}
+		return null;
+	}
+
+	/// A call's arguments with the defaults of omitted optional arguments filled in.
+	///
+	/// @param args the validated JSON object, or null
+	/// @returns the complete arguments
+	public CommandArguments complete(JSONValue? args) {
+		var values = JSONValue.makeObject();
+		JSONValue given = args ?? JSONValue.makeObject();
+		for spec in self.arguments {
+			if (given.isObject() && given.has(spec.name)) {
+				values.set(spec.name, given.get(spec.name));
+				continue;
+			}
+			var fallback = spec.defaultValue;
+			if (fallback != null) { values.set(spec.name, fallback); }
+		}
+		return CommandArguments(values);
+	}
+}
+
+/// How an invocation ended.
+enum CommandOutcomeKind {
+	/// It ran; `result` and `position` say what it produced.
+	OUTCOME_DONE = 0,
+	/// It did not run: invalid arguments, unavailable, or refused by the handler.
+	OUTCOME_REJECTED = 1,
+	/// It did not run: the caller expected an older document revision.
+	OUTCOME_STALE = 2,
+	/// It did not run yet: call again with `token` to confirm.
+	OUTCOME_NEEDS_CONFIRMATION = 3,
+	/// It started a job that finishes later.
+	OUTCOME_PENDING = 4,
+	/// It failed while running and changed nothing.
+	OUTCOME_FAILED = 5
+};
+
+/// What a caller gets back from the dispatcher.
+class CommandOutcome {
+	/// How it ended.
+	public CommandOutcomeKind kind;
+	/// The handler's result or the query's answer, or JSON null.
+	public JSONValue result;
+	/// Why it was rejected or failed, or the confirmation's summary.
+	public string reason = "";
+	/// The confirmation token, when confirmation is needed.
+	public string token = "";
+	/// The job, when pending.
+	public string job = "";
+	/// The history position after the call.
+	public long long position = 0LL;
+	/// The document revision after the call.
+	public long long revision = 0LL;
+	/// The selection to show, or null.
+	public JSONValue? selection = null;
+
+	/// An outcome.
+	///
+	/// @param kind how it ended
+	public CommandOutcome(CommandOutcomeKind kind) {
+		self.kind = kind;
+		self.result = JSONValue.makeNull();
+	}
+
+	/// A rejection.
+	///
+	/// @param reason why
+	/// @returns the outcome
+	class CommandOutcome rejected(string reason) {
+		var outcome = CommandOutcome(OUTCOME_REJECTED);
+		outcome.reason = reason;
+		return outcome;
+	}
+
+	/// A failure.
+	///
+	/// @param reason what went wrong
+	/// @returns the outcome
+	class CommandOutcome failed(string reason) {
+		var outcome = CommandOutcome(OUTCOME_FAILED);
+		outcome.reason = reason;
+		return outcome;
+	}
+
+	/// Whether the command ran (or, for a job, started).
+	///
+	/// @returns true when done or pending
+	public bool ok() { return self.kind == OUTCOME_DONE || self.kind == OUTCOME_PENDING; }
+
+	/// The outcome's name.
+	///
+	/// @returns "done", "rejected", "stale", "needs-confirmation", "pending" or "failed"
+	public string status() {
+		if (self.kind == OUTCOME_DONE) { return "done"; }
+		if (self.kind == OUTCOME_REJECTED) { return "rejected"; }
+		if (self.kind == OUTCOME_STALE) { return "stale"; }
+		if (self.kind == OUTCOME_NEEDS_CONFIRMATION) { return "needs-confirmation"; }
+		if (self.kind == OUTCOME_PENDING) { return "pending"; }
+		return "failed";
+	}
+
+	/// The outcome as JSON, as tool results carry it.
+	///
+	/// @returns status, result, reason, token, job, position and revision, leaving out empty fields
+	public JSONValue toJSON() {
+		var json = JSONValue.makeObject();
+		json.set("status", JSONValue.makeString(self.status()));
+		if (!self.result.isNull()) { json.set("result", self.result); }
+		if (!self.reason.isEmpty()) { json.set("reason", JSONValue.makeString(self.reason)); }
+		if (!self.token.isEmpty()) { json.set("token", JSONValue.makeString(self.token)); }
+		if (!self.job.isEmpty()) { json.set("job", JSONValue.makeString(self.job)); }
+		json.set("position", JSONValue.makeIntegral((double)self.position));
+		json.set("revision", JSONValue.makeIntegral((double)self.revision));
+		var selection = self.selection;
+		if (selection != null) { json.set("selection", selection); }
+		return json;
+	}
+}

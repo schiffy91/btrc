@@ -1,0 +1,142 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.Commands;
+import Library.Core.Commands.UndoHistory;
+import Library.Interop.MCP.MCPServer;
+import Library.Testing;
+
+/* MCP generated from a command registry: tool schemas follow the argument
+ * specs, and a call goes through the dispatcher with its validation,
+ * history and confirmation rules. */
+
+class Counter {
+	public long long value = 0LL;
+}
+
+class AddEdit implements IEdit {
+	private Counter _counter;
+	private long long _by;
+
+	public AddEdit(Counter counter, long long by) {
+		self._counter = counter;
+		self._by = by;
+	}
+
+	public void undo() { self._counter.value -= self._by; }
+
+	public void redo() { self._counter.value += self._by; }
+
+	public long long sizeBytes() { return 8LL; }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class Add implements ICommand {
+	private Counter _counter;
+	public Add(Counter counter) { self._counter = counter; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		var edit = AddEdit(self._counter, args.integer("by"));
+		edit.redo();
+		return CommandResult.done(edit, JSONValue.makeIntegral((double)self._counter.value));
+	}
+}
+
+class Zero implements ICommand {
+	private Counter _counter;
+	public Zero(Counter counter) { self._counter = counter; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._counter.value = 0LL;
+		return CommandResult.done();
+	}
+}
+
+class Read implements IQuery {
+	private Counter _counter;
+	public Read(Counter counter) { self._counter = counter; }
+
+	public JSONValue read(CommandArguments args) { return JSONValue.makeIntegral((double)self._counter.value); }
+}
+
+JSONValue send(MCPServer server, string text) {
+	string reply = server.handleText(text);
+	if (reply.isEmpty()) { return JSONValue.makeNull(); }
+	return JSONValue.parse(reply);
+}
+
+JSONValue toolNamed(JSONValue tools, string name) {
+	for tool in tools.elements() {
+		if (tool.get("name").asString() == name) { return tool; }
+	}
+	throw f"no tool {name}";
+}
+
+int main() {
+	var counter = Counter();
+	var commands = Commands();
+	commands.registry.add(CommandSpec.edit("counter.add", "Add").describe("Adds to the counter.").argument(ArgumentSpec.integer("by").atLeast(-100.0).atMost(100.0).describe("How much to add.")).returns(JSONValue.parse("{\"type\": \"integer\"}")), Add(counter));
+	commands.registry.add(CommandSpec.destructive("counter.zero", "Zero").describe("Sets the counter to zero."), Zero(counter));
+	commands.registry.addQuery(CommandSpec.query("counter.read", "Read"), Read(counter));
+	var server = MCPServer(commands, "counter", "1.0");
+
+	var init = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2025-06-18\", \"capabilities\": {}, \"clientInfo\": {\"name\": \"test\", \"version\": \"0\"}}}");
+	Expect.isTrue(init.get("result").get("protocolVersion").asString() == "2025-06-18", "the client's version is kept when supported");
+	Expect.isTrue(init.get("result").get("serverInfo").get("name").asString() == "counter", "server info");
+	var future = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"initialize\", \"params\": {\"protocolVersion\": \"2099-01-01\"}}");
+	Expect.isTrue(future.get("result").get("protocolVersion").asString() == "2025-11-25", "an unknown version gets the newest");
+	Expect.isTrue(send(server, "{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\"}").isNull(), "notifications get no reply");
+
+	var tools = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"tools/list\"}").get("result").get("tools");
+	var add = toolNamed(tools, "counter.add");
+	var schema = add.get("inputSchema");
+	Expect.isTrue(schema.get("type").asString() == "object" && !schema.get("additionalProperties").asBool(), "closed object schema");
+	Expect.isTrue(schema.get("properties").get("by").get("type").asString() == "integer", "integer argument");
+	Expect.isTrue(schema.get("properties").get("by").get("maximum").asFloat() == 100.0, "bounds carried");
+	Expect.isTrue(schema.get("required").elements().length == 1, "by is required");
+	Expect.isTrue(schema.get("properties").has("expectRevision") && !schema.get("properties").has("confirmation"), "edits take expectRevision");
+	Expect.isTrue(add.get("outputSchema").get("properties").get("result").get("type").asString() == "integer", "declared result schema");
+	Expect.isTrue(add.get("description").asString() == "Adds to the counter.", "summary becomes the description");
+	var zero = toolNamed(tools, "counter.zero");
+	Expect.isTrue(zero.get("annotations").get("destructiveHint").asBool() && zero.get("inputSchema").get("properties").has("confirmation"), "destructive tools take a confirmation");
+	var read = toolNamed(tools, "counter.read");
+	Expect.isTrue(read.get("annotations").get("readOnlyHint").asBool() && !read.get("inputSchema").get("properties").has("expectRevision"), "queries are read-only");
+	toolNamed(tools, "history.undo");
+	toolNamed(tools, "history.list");
+	toolNamed(tools, "commands.state");
+
+	var called = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 4, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.add\", \"arguments\": {\"by\": 5}}}").get("result");
+	Expect.isTrue(!called.get("isError").asBool() && counter.value == 5LL, "a call performs the command");
+	var outcome = called.get("structuredContent");
+	Expect.isTrue(outcome.get("status").asString() == "done" && outcome.get("result").asInt() == 5 && outcome.get("revision").asInt() == 1, "structured outcome");
+	var bad = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.add\", \"arguments\": {\"by\": 500}}}").get("result");
+	Expect.isTrue(bad.get("isError").asBool() && counter.value == 5LL, "invalid arguments are a tool error");
+	var stale = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 6, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.add\", \"arguments\": {\"by\": 1, \"expectRevision\": 0}}}").get("result");
+	Expect.isTrue(stale.get("structuredContent").get("status").asString() == "stale" && counter.value == 5LL, "a stale revision is refused");
+
+	var ask = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 7, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.zero\"}}").get("result");
+	Expect.isTrue(!ask.get("isError").asBool() && ask.get("structuredContent").get("status").asString() == "needs-confirmation" && counter.value == 5LL, "a destructive call asks first");
+	string token = ask.get("structuredContent").get("token").asString();
+	var confirm = JSONValue.parse("{\"jsonrpc\": \"2.0\", \"id\": 8, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.zero\", \"arguments\": {}}}");
+	confirm.get("params").get("arguments").set("confirmation", JSONValue.makeString(token));
+	var zeroed = server.handle(confirm);
+	Expect.isTrue(zeroed != null && counter.value == 0LL, "the token confirms it");
+
+	send(server, "{\"jsonrpc\": \"2.0\", \"id\": 9, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.add\", \"arguments\": {\"by\": 2}}}");
+	var undone = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 10, \"method\": \"tools/call\", \"params\": {\"name\": \"history.undo\"}}").get("result");
+	Expect.isTrue(!undone.get("isError").asBool() && counter.value == 0LL, "history.undo undoes through MCP");
+	var value = send(server, "{\"jsonrpc\": \"2.0\", \"id\": 11, \"method\": \"tools/call\", \"params\": {\"name\": \"counter.read\", \"arguments\": {}}}").get("result");
+	Expect.isTrue(value.get("structuredContent").get("result").asInt() == 0, "queries answer");
+
+	Expect.isTrue(send(server, "{\"jsonrpc\": \"2.0\", \"id\": 12, \"method\": \"nope\"}").get("error").get("code").asInt() == -32601, "unknown methods");
+	Expect.isTrue(send(server, "{\"jsonrpc\": \"2.0\", \"id\": 13, \"method\": \"tools/call\", \"params\": {\"name\": \"nope\"}}").get("error").get("code").asInt() == -32602, "unknown tools");
+	Expect.isTrue(send(server, "not json").get("error").get("code").asInt() == -32700, "parse errors");
+	Expect.isTrue(send(server, "{\"jsonrpc\": \"2.0\", \"id\": 14, \"method\": \"ping\"}").get("result").isObject(), "ping");
+	printf("PASS: commands over MCP\n");
+	return 0;
+}

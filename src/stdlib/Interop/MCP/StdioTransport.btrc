@@ -1,0 +1,64 @@
+//! MCP over standard input and output: one JSON-RPC message per line in,
+//! one reply per line out, until the input ends. `serve` is how a headless
+//! tool (`app mcp`) serves an agent that launched it; `relay` connects an
+//! agent that launched a small bridge process to an application that is
+//! already running, through its channel socket.
+
+import Library.Core.Data.JSON;
+import Library.Interop.MCP.ChannelTransport;
+import Library.Interop.MCP.JSONRPC;
+import Library.Interop.MCP.MCPServer;
+import Library.System.Terminal.Console;
+import Library.System.Terminal.Terminal;
+
+/// Serves an `MCPServer` over standard input and output.
+class MCPStdio {
+	/// Reads messages until the end of input and writes each reply on its
+	/// own line, flushed. Blank lines are skipped. Nothing else may write
+	/// to standard output while it serves.
+	///
+	/// @param server the server
+	/// @param maximumBytes the longest message kept; a longer line is cut
+	/// and answered as a parse error
+	/// @returns how many messages it read
+	class int serve(MCPServer server, int maximumBytes = 4194304) {
+		int count = 0;
+		while (true) {
+			string? line = Terminal.readLineOrEnd(maximumBytes);
+			if (line == null) { return count; }
+			if (line.trim().isEmpty()) { continue; }
+			count++;
+			string reply = server.handleText(line);
+			if (reply.isEmpty()) { continue; }
+			Console.write(reply);
+			Console.write("\n");
+			Console.flush();
+		}
+		return count;
+	}
+
+	/// Forwards each line of standard input to the MCP channel socket at
+	/// `path` and writes each reply on its own line, until the input ends.
+	/// A message that is not JSON is answered here as a parse error.
+	///
+	/// @param path the running application's socket
+	/// @param timeoutMilliseconds how long each message may take
+	/// @param maximumBytes the longest message kept
+	/// @returns how many messages it forwarded
+	class int relay(string path, int timeoutMilliseconds = 30000, int maximumBytes = 1048576) {
+		int count = 0;
+		while (true) {
+			string? line = Terminal.readLineOrEnd(maximumBytes);
+			if (line == null) { return count; }
+			if (line.trim().isEmpty()) { continue; }
+			var message = JSONValue.parse(line);
+			var reply = message.isError() ? JSONRPC.error(JSONValue.makeNull(), JSONRPC_PARSE_ERROR, "the message is not JSON") : MCPChannelClient.call(path, message, timeoutMilliseconds);
+			count++;
+			if (reply.isNull()) { continue; }
+			Console.write(reply.stringify());
+			Console.write("\n");
+			Console.flush();
+		}
+		return count;
+	}
+}

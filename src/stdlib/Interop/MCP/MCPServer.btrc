@@ -1,0 +1,139 @@
+//! An MCP server over a command dispatcher: `initialize`, `ping`,
+//! `tools/list` and `tools/call`.
+//!
+//! Tool calls run through `Commands.invoke` with source `MCP`, so they
+//! are validated, recorded in undo history and confirmed like any other
+//! invocation. The server is transport-free: give it one parsed message
+//! or one line of text and send back what it returns. Call it on the
+//! thread that owns the document.
+//!
+//! @example
+//!     import Library.Core.Commands.Commands;
+//!     import Library.Interop.MCP.MCPServer;
+//!
+//!     int main() {
+//!     	var server = MCPServer(Commands(), "example", "1.0");
+//!     	string reply = server.handleText("{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/list\"}");
+//!     	return reply.contains("history.undo") ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.Commands;
+import Library.Core.Data.JSON;
+import Library.Interop.MCP.JSONRPC;
+import Library.Interop.MCP.MCPTools;
+
+/// Answers MCP messages from a command dispatcher.
+class MCPServer {
+	/// The dispatcher tools call into.
+	public Commands commands;
+	/// The server's name, as `initialize` reports it.
+	public string name;
+	/// The server's version.
+	public string version;
+	/// Guidance for agents, as `initialize` reports it, or "".
+	public string instructions = "";
+	/// The protocol version agreed in `initialize`, or "" before it.
+	public string protocolVersion = "";
+
+	/// A server over `commands`.
+	///
+	/// @param commands the dispatcher
+	/// @param name the server's name
+	/// @param version the server's version
+	public MCPServer(Commands commands, string name, string version) {
+		self.commands = commands;
+		self.name = name;
+		self.version = version;
+	}
+
+	/// The protocol versions this server speaks, newest first.
+	///
+	/// @returns the versions
+	class Vector<string> protocolVersions() { return ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]; }
+
+	/// Answers one line of JSON text.
+	///
+	/// @param text one JSON-RPC message
+	/// @returns the reply as compact JSON, or "" for a notification
+	public string handleText(string text) {
+		var message = JSONValue.parse(text);
+		if (message.isError()) { return JSONRPC.error(JSONValue.makeNull(), JSONRPC_PARSE_ERROR, "the message is not JSON").stringify(); }
+		var reply = self.handle(message);
+		return reply == null ? "" : reply.stringify();
+	}
+
+	/// Answers one message.
+	///
+	/// @param message a parsed JSON-RPC message
+	/// @returns the reply, or null for a notification
+	public JSONValue? handle(JSONValue message) {
+		if (!JSONRPC.isRequest(message)) { return JSONRPC.error(JSONValue.makeNull(), JSONRPC_INVALID_REQUEST, "expected one JSON-RPC 2.0 request object"); }
+		string method = message.get("method").asString();
+		var params = message.has("params") ? message.get("params") : JSONValue.makeObject();
+		if (JSONRPC.isNotification(message)) { return null; }
+		var id = message.get("id");
+		if (method == "initialize") { return JSONRPC.result(id, self.initialize(params)); }
+		if (method == "ping") { return JSONRPC.result(id, JSONValue.makeObject()); }
+		if (method == "tools/list") {
+			try {
+				return JSONRPC.result(id, MCPTools.list(self.commands.registry));
+			} catch (string error) {
+				return JSONRPC.error(id, JSONRPC_INTERNAL_ERROR, error);
+			}
+		}
+		if (method == "tools/call") { return self.call(id, params); }
+		return JSONRPC.error(id, JSONRPC_METHOD_NOT_FOUND, f"no method {method}");
+	}
+
+	private JSONValue initialize(JSONValue params) {
+		var versions = MCPServer.protocolVersions();
+		string requested = params.isObject() && params.has("protocolVersion") && params.get("protocolVersion").isString() ? params.get("protocolVersion").asString() : "";
+		self.protocolVersion = versions.contains(requested) ? requested : versions.get(0);
+		var tools = JSONValue.makeObject();
+		tools.set("listChanged", JSONValue.makeBool(false));
+		var capabilities = JSONValue.makeObject();
+		capabilities.set("tools", tools);
+		var info = JSONValue.makeObject();
+		info.set("name", JSONValue.makeString(self.name));
+		info.set("version", JSONValue.makeString(self.version));
+		var result = JSONValue.makeObject();
+		result.set("protocolVersion", JSONValue.makeString(self.protocolVersion));
+		result.set("capabilities", capabilities);
+		result.set("serverInfo", info);
+		if (!self.instructions.isEmpty()) { result.set("instructions", JSONValue.makeString(self.instructions)); }
+		return result;
+	}
+
+	private JSONValue call(JSONValue id, JSONValue params) {
+		if (!params.isObject() || !params.has("name") || !params.get("name").isString()) { return JSONRPC.error(id, JSONRPC_INVALID_PARAMS, "tools/call needs a tool name"); }
+		string name = params.get("name").asString();
+		var spec = self.commands.registry.spec(name);
+		if (spec == null) { return JSONRPC.error(id, JSONRPC_INVALID_PARAMS, f"no tool named {name}"); }
+		var given = params.has("arguments") ? params.get("arguments") : JSONValue.makeObject();
+		if (given.isNull()) { given = JSONValue.makeObject(); }
+		if (!given.isObject()) { return JSONRPC.error(id, JSONRPC_INVALID_PARAMS, "tool arguments must be an object"); }
+		var args = JSONValue.makeObject();
+		long long expectRevision = -1LL;
+		string confirmation = "";
+		for key in given.keys() {
+			var value = given.get(key);
+			if (spec.kind != COMMAND_QUERY && key == MCPTools.expectRevisionArgument()) {
+				if (!value.isNumber()) { return JSONRPC.error(id, JSONRPC_INVALID_PARAMS, "expectRevision must be an integer"); }
+				expectRevision = (long long)value.asFloat();
+			} else if (spec.kind == COMMAND_DESTRUCTIVE && key == MCPTools.confirmationArgument()) {
+				if (!value.isString()) { return JSONRPC.error(id, JSONRPC_INVALID_PARAMS, "confirmation must be a string"); }
+				confirmation = value.asString();
+			} else {
+				args.set(key, value);
+			}
+		}
+		try {
+			var outcome = self.commands.invoke(name, args, COMMAND_SOURCE_MCP, expectRevision, confirmation);
+			return JSONRPC.result(id, MCPTools.callResult(outcome));
+		} catch (string error) {
+			return JSONRPC.result(id, MCPTools.callResult(CommandOutcome.failed(error)));
+		}
+	}
+}

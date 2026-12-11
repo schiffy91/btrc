@@ -142,6 +142,18 @@ class Terminal {
 	/// @returns the line; "" for an empty line and at the end of input
 	class string readLine(int maxBytes = 1048576) { return TerminalProvider.readLine(maxBytes > 0 ? maxBytes : 0); }
 
+	/// Reads one line from standard input, telling the end of input apart
+	/// from an empty line. Line protocols read with it, such as an MCP
+	/// server on standard input.
+	///
+	/// It reads as `readLine` does. A last line without a newline is
+	/// returned; the next call returns null.
+	///
+	/// @param maxBytes the most bytes of the line to keep; 0 or less keeps
+	/// none
+	/// @returns the line, or null when input ended before any byte of it
+	class string? readLineOrEnd(int maxBytes = 1048576) { return TerminalProvider.readLineOrEnd(maxBytes > 0 ? maxBytes : 0); }
+
 	/// Writes a label to standard error and reads one line from standard
 	/// input.
 	///

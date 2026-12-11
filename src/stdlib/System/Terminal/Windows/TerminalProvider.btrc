@@ -46,6 +46,25 @@ class TerminalProvider {
 		return value.toStringLossy();
 	}
 
+	/* Null once input has ended, or a console read was interrupted, with
+	 * nothing read; a last line without a terminator is still returned. */
+	class string? readLineOrEnd(int limit) {
+		HANDLE console = ConsoleInput.standardInput();
+		if (console != null) {
+			ConsoleLine line = ConsoleInput.readLine(console, limit, null);
+			if ((line.ended || line.interrupted) && line.text.isEmpty()) { return null; }
+			return line.text;
+		}
+		Bytes value = Bytes();
+		int byte = fgetc(stdin);
+		if (byte == EOF) { return null; }
+		while (byte != EOF && byte != '\n') {
+			if (value.length < limit) { value.append(byte); }
+			byte = fgetc(stdin);
+		}
+		return value.toStringLossy();
+	}
+
 	class bool size(int* columns, int* rows) {
 		HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
 		if (output == null || output == INVALID_HANDLE_VALUE) { return false; }

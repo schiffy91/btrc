@@ -1,0 +1,150 @@
+//! A replayable record of what a dispatcher did, one JSON object per
+//! line: `{"name", "args", "source", "position"}` for each command that
+//! ran, `{"transaction", "commands"}` for a transaction that kept its
+//! commands, and `{"undo"}` or `{"redo"}` for history moves. Replaying it into
+//! a fresh document reproduces the session, which serves crash recovery
+//! from the last save, macro recording and QA journeys.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.Commands;
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+
+/// Receives journal lines as they are written, to append them to a file or send them elsewhere.
+interface IJournalSink {
+	/// Takes one line, without its newline.
+	void append(string line);
+}
+
+/// Records a dispatcher's commands as JSON lines.
+class CommandJournal implements ICommandObserver {
+	/// The lines so far.
+	public Vector<string> lines = [];
+	/// Where lines also go as they are written, or null.
+	public IJournalSink? sink = null;
+	/// Whether queries are recorded too; off by default because they change nothing.
+	public bool includeQueries = false;
+	private Commands _commands;
+	private Vector<JSONValue> _held = [];
+
+	/// A journal of `commands`, which it starts observing.
+	///
+	/// @param commands the dispatcher
+	public CommandJournal(Commands commands) {
+		self._commands = commands;
+		commands.observe(self);
+	}
+
+	/// Records one event: commands that ran, undos and redos. Commands
+	/// inside a transaction are held until it ends and dropped when it rolls back.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) {
+		bool command = self._commands.registry.spec(event.name) != null;
+		if (!command && event.kind != COMMAND_EVENT_UNDONE && event.kind != COMMAND_EVENT_REDONE && !self._commands.inTransaction) {
+			/* A transaction ended: keep its commands when it was done. */
+			if (event.kind == COMMAND_EVENT_PERFORMED && self._held.length > 0) {
+				var inner = JSONValue.makeArray();
+				for held in self._held { inner.push(held); }
+				var transaction = JSONValue.makeObject();
+				transaction.set("transaction", JSONValue.makeString(event.name));
+				transaction.set("commands", inner);
+				transaction.set("source", JSONValue.makeString(CommandSources.name(event.source)));
+				transaction.set("position", JSONValue.makeIntegral((double)event.outcome.position));
+				self.write(transaction.stringify());
+			}
+			self._held.clear();
+			return;
+		}
+		var line = JSONValue.makeObject();
+		if (event.kind == COMMAND_EVENT_UNDONE || event.kind == COMMAND_EVENT_REDONE) {
+			line.set(event.kind == COMMAND_EVENT_UNDONE ? "undo" : "redo", JSONValue.makeString(event.name));
+		} else if (event.kind == COMMAND_EVENT_PERFORMED) {
+			var spec = self._commands.registry.spec(event.name);
+			if (spec == null) { return; }
+			if (spec.kind == COMMAND_QUERY && !self.includeQueries) { return; }
+			line.set("name", JSONValue.makeString(event.name));
+			line.set("args", event.args);
+		} else {
+			return;
+		}
+		if (self._commands.inTransaction) {
+			self._held.push(line);
+			return;
+		}
+		line.set("source", JSONValue.makeString(CommandSources.name(event.source)));
+		line.set("position", JSONValue.makeIntegral((double)event.outcome.position));
+		self.write(line.stringify());
+	}
+
+	private void write(string text) {
+		self.lines.push(text);
+		var sink = self.sink;
+		if (sink != null) { sink.append(text); }
+	}
+
+	/// Replays journal lines into `commands`, as a script; a transaction
+	/// replays as one transaction.
+	///
+	/// @param commands the dispatcher to replay into
+	/// @param lines the journal's lines
+	/// @returns how many lines replayed
+	/// @throws when a line is not journal JSON or a command does not run as it did
+	class int replay(Commands commands, Vector<string> lines) {
+		int count = 0;
+		for text in lines {
+			if (text.trim().isEmpty()) { continue; }
+			var line = JSONValue.parse(text);
+			if (line.isError() || !line.isObject()) { throw f"CommandJournal: not a journal line: {text}"; }
+			var outcome = CommandOutcome.failed("");
+			if (line.has("undo")) {
+				outcome = commands.undo(COMMAND_SOURCE_SCRIPT);
+			} else if (line.has("redo")) {
+				outcome = commands.redo(COMMAND_SOURCE_SCRIPT);
+			} else if (line.has("transaction") && line.has("commands") && line.get("commands").isArray()) {
+				outcome = commands.transaction(line.get("transaction").asString(), JournalTransaction(line.get("commands")), COMMAND_SOURCE_SCRIPT);
+			} else if (line.has("name") && line.get("name").isString()) {
+				outcome = CommandJournal.run(commands, line);
+			} else {
+				throw f"CommandJournal: not a journal line: {text}";
+			}
+			if (!outcome.ok()) { throw f"CommandJournal: {text} did not replay: {outcome.reason}"; }
+			count++;
+		}
+		return count;
+	}
+
+	/// Runs one journaled command, confirming it when it is destructive.
+	///
+	/// @param commands the dispatcher
+	/// @param line the command's journal object
+	/// @returns the outcome
+	class CommandOutcome run(Commands commands, JSONValue line) {
+		string name = line.get("name").asString();
+		JSONValue? args = line.has("args") ? line.get("args") : null;
+		var outcome = commands.invoke(name, args, COMMAND_SOURCE_SCRIPT);
+		if (outcome.kind != OUTCOME_NEEDS_CONFIRMATION) { return outcome; }
+		return commands.invoke(name, args, COMMAND_SOURCE_SCRIPT, -1LL, outcome.token);
+	}
+}
+
+/// A journaled transaction's commands, replayed as one transaction.
+class JournalTransaction implements ITransactionBody {
+	private JSONValue _commands;
+
+	/// The commands of a journal line.
+	///
+	/// @param commands the line's command objects
+	public JournalTransaction(JSONValue commands) { self._commands = commands; }
+
+	/// Runs each command; a failure rolls the transaction back.
+	///
+	/// @param commands the dispatcher
+	public void run(Commands commands) {
+		for line in self._commands.elements() {
+			var outcome = CommandJournal.run(commands, line);
+			if (!outcome.ok()) { throw f"{line.stringify()} did not replay: {outcome.reason}"; }
+		}
+	}
+}

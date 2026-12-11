@@ -24,6 +24,19 @@ class TerminalProvider {
 		return value.toStringLossy();
 	}
 
+	/* Null once input has ended with nothing read; a last line without a
+	 * newline is still returned. */
+	class string? readLineOrEnd(int limit) {
+		Bytes value = Bytes();
+		int byte = fgetc(stdin);
+		if (byte == EOF) { return null; }
+		while (byte != EOF && byte != '\n') {
+			if (value.length < limit) { value.append(byte); }
+			byte = fgetc(stdin);
+		}
+		return value.toStringLossy();
+	}
+
 	class bool size(int* columns, int* rows) { return btrcPosixTerminalSize(columns, rows) != 0; }
 
 	/* A Unix terminal interprets escape sequences itself; TERM=dumb names

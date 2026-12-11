@@ -1,0 +1,374 @@
+//! One document's undo history: steps of edits, limits by count and by
+//! bytes, coalescing, barriers, and a save point that tells whether the
+//! document is dirty.
+//!
+//! The dispatcher (`Commands`) is the only writer: it records a step for
+//! each edit command, merges coalesced repeats into the last step, and
+//! moves steps between the undo and redo stacks as it undoes and redoes
+//! them. Applications read the history (titles for the Edit menu, the step
+//! list for a history panel, `isDirty` for the title bar) and call `seal`,
+//! `markSaved` and the limits.
+//!
+//! Every step gets a position: an id that only grows. `markSaved` stores
+//! the position of the step on top of the undo stack, and the document is
+//! dirty whenever the top position differs from it. Undoing back to the
+//! save point makes it clean again; discarding a redo branch that held the
+//! save point leaves it dirty until the next save. Saving also seals the
+//! history, so an edit after a save always starts a new step instead of
+//! joining the saved one.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Time.Timer;
+
+/// A change that has been done and can be undone and redone.
+///
+/// An inverse edit captures the state it replaces the first time it
+/// applies, so `undo` restores it exactly.
+interface IEdit {
+	/// Reverts the change.
+	void undo();
+	/// Applies the change again after `undo`.
+	void redo();
+	/// About how many bytes the edit holds, for the history's byte budget.
+	long long sizeBytes();
+	/// Folds a later edit of the same command and coalescing key into this
+	/// one: keeps this edit's state before and takes the later one's state
+	/// after.
+	///
+	/// @param later the edit performed after this one
+	/// @returns true when folded; false keeps both edits in the step
+	bool merge(IEdit later);
+}
+
+/// A captured document state, for snapshot edits. It knows its document,
+/// so it can put the document back itself.
+interface ISnapshot {
+	/// Puts the document back to this state.
+	void restore();
+	/// About how many bytes the snapshot holds beyond what it shares with others.
+	long long sizeBytes();
+}
+
+/// A document whose whole state can be captured. Snapshots should share
+/// immutable buffers (audio, pixels) with the live document.
+interface ISnapshotSource {
+	/// Captures the current state.
+	ISnapshot capture();
+}
+
+/// An edit made of the document's state before and after a command, for
+/// commands whose inverse is hard to write.
+class SnapshotEdit implements IEdit {
+	private ISnapshotSource _source;
+	/// The state before the command.
+	public ISnapshot before;
+	/// The state after the command.
+	public ISnapshot after;
+
+	/// An edit between two captured states.
+	///
+	/// @param source the document
+	/// @param before its state before
+	/// @param after its state after
+	public SnapshotEdit(ISnapshotSource source, ISnapshot before, ISnapshot after) {
+		self._source = source;
+		self.before = before;
+		self.after = after;
+	}
+
+	/// Restores the state before.
+	public void undo() { self.before.restore(); }
+
+	/// Restores the state after.
+	public void redo() { self.after.restore(); }
+
+	/// The bytes of both states.
+	///
+	/// @returns their sum
+	public long long sizeBytes() { return self.before.sizeBytes() + self.after.sizeBytes(); }
+
+	/// Takes the document's current state, which is the later edit's state
+	/// after, as this edit's state after.
+	///
+	/// @param later the later edit
+	/// @returns true
+	public bool merge(IEdit later) {
+		self.after = self._source.capture();
+		return true;
+	}
+}
+
+/// One undoable step: the edits one command, session or transaction made.
+class HistoryStep {
+	/// The step's position; positions only grow.
+	public long long position;
+	/// The step's name, as in "Undo Split Clip".
+	public string title;
+	/// A language-independent key for the title, such as "clip.split".
+	public string caption;
+	/// The command that made the step, or "" for a transaction.
+	public string command;
+	/// The coalescing key, or "" for none.
+	public string key = "";
+	/// Where the command came from, as `CommandSources.name` spells it.
+	public string source = "";
+	/// The edits, oldest first.
+	public Vector<IEdit> edits = [];
+	/// The document revision the step produced.
+	public long long revision = 0LL;
+	/// The selection to show when the step is undone or redone, or null.
+	public JSONValue? selection = null;
+	/// When the last edit joined, in seconds.
+	public double time = 0.0;
+	/// Whether this is a barrier that undo stops at.
+	public bool barrier = false;
+
+	/// An empty step.
+	///
+	/// @param position its position
+	/// @param title its name
+	/// @param caption the title's key
+	/// @param command the command that made it
+	public HistoryStep(long long position, string title, string caption, string command) {
+		self.position = position;
+		self.title = title;
+		self.caption = caption;
+		self.command = command;
+	}
+
+	/// The bytes the step's edits hold.
+	///
+	/// @returns their sum
+	public long long sizeBytes() {
+		long long total = 0LL;
+		for edit in self.edits { total += edit.sizeBytes(); }
+		return total;
+	}
+
+	/// Adds an edit, folding it into the last one when that edit merges it.
+	///
+	/// @param edit the later edit
+	public void absorb(IEdit edit) {
+		if (self.edits.length > 0 && self.edits.get(self.edits.length - 1).merge(edit)) { return; }
+		self.edits.push(edit);
+	}
+
+	/// The step as JSON for `history.list`.
+	///
+	/// @returns title, caption, command, position, size and whether it is a barrier
+	public JSONValue toJSON() {
+		var step = JSONValue.makeObject();
+		step.set("position", JSONValue.makeIntegral((double)self.position));
+		step.set("title", JSONValue.makeString(self.title));
+		step.set("caption", JSONValue.makeString(self.caption));
+		step.set("command", JSONValue.makeString(self.command));
+		step.set("bytes", JSONValue.makeIntegral((double)self.sizeBytes()));
+		step.set("source", JSONValue.makeString(self.source));
+		step.set("barrier", JSONValue.makeBool(self.barrier));
+		return step;
+	}
+}
+
+/// The undo and redo stacks of one document.
+class UndoHistory {
+	private Vector<HistoryStep> _undo = [];
+	private Vector<HistoryStep> _redo = [];
+	private long long _nextPosition = 1LL;
+	private long long _savedPosition = 0LL;
+	private bool _sealed = true;
+	private long long _origin;
+	/// The most steps kept; the oldest drop first.
+	public int limit = 200;
+	/// The most bytes the steps' edits may hold; the oldest steps drop first,
+	/// but the newest step is always kept.
+	public long long byteBudget = 10485760LL;
+	/// How long after an edit a repeat with the same coalescing key still joins its step, in seconds.
+	public double coalesceSeconds = 1.0;
+	/// A time in seconds that overrides the monotonic clock, for tests; negative follows the clock.
+	public double clock = -1.0;
+
+	/// An empty history.
+	public UndoHistory() { self._origin = MonotonicClock.nanoseconds(); }
+
+	/// The current time in seconds, from `clock` when it is set.
+	///
+	/// @returns seconds since the history was made
+	public double now() {
+		if (self.clock >= 0.0) { return self.clock; }
+		return (double)(MonotonicClock.nanoseconds() - self._origin) / 1000000000.0;
+	}
+
+	/// Whether there is a step to undo; a barrier on top stops undo.
+	public bool canUndo {
+		get { return self._undo.length > 0 && !self._undo.get(self._undo.length - 1).barrier; }
+	}
+
+	/// Whether there is a step to redo.
+	public bool canRedo {
+		get { return self._redo.length > 0; }
+	}
+
+	/// The step `undo` would undo, or null.
+	public HistoryStep? nextUndo {
+		get { return self._undo.length > 0 ? self._undo.get(self._undo.length - 1) : null; }
+	}
+
+	/// The step `redo` would redo, or null.
+	public HistoryStep? nextRedo {
+		get { return self._redo.length > 0 ? self._redo.get(self._redo.length - 1) : null; }
+	}
+
+	/// The name of the step `undo` would undo, or "".
+	public string undoTitle {
+		get { return self.canUndo ? self._undo.get(self._undo.length - 1).title : ""; }
+	}
+
+	/// The name of the step `redo` would redo, or "".
+	public string redoTitle {
+		get { return self.canRedo ? self._redo.get(self._redo.length - 1).title : ""; }
+	}
+
+	/// How many steps can be undone, counting a barrier.
+	public int undoCount {
+		get { return self._undo.length; }
+	}
+
+	/// How many steps can be redone.
+	public int redoCount {
+		get { return self._redo.length; }
+	}
+
+	/// The position of the step on top of the undo stack, or 0 when it is empty.
+	public long long position {
+		get { return self._undo.length > 0 ? self._undo.get(self._undo.length - 1).position : 0LL; }
+	}
+
+	/// The position `markSaved` stored.
+	public long long savedPosition {
+		get { return self._savedPosition; }
+	}
+
+	/// Whether the document differs from its last save.
+	public bool isDirty {
+		get { return self.position != self._savedPosition; }
+	}
+
+	/// The bytes all steps hold.
+	public long long sizeBytes {
+		get {
+			long long total = 0LL;
+			for step in self._undo { total += step.sizeBytes(); }
+			for step in self._redo { total += step.sizeBytes(); }
+			return total;
+		}
+	}
+
+	/// Ends coalescing: the next edit starts a new step even with the same
+	/// key, as after a focus change or a caret move.
+	public void seal() { self._sealed = true; }
+
+	/// Records that the document was saved in its current state, and seals.
+	public void markSaved() {
+		self._savedPosition = self.position;
+		self._sealed = true;
+	}
+
+	/// A new step at the next position. The dispatcher calls this.
+	///
+	/// @param title the step's name
+	/// @param caption the title's key
+	/// @param command the command that makes it
+	/// @returns the step, not yet recorded
+	public HistoryStep open(string title, string caption, string command) {
+		var step = HistoryStep(self._nextPosition, title, caption, command);
+		self._nextPosition++;
+		step.time = self.now();
+		return step;
+	}
+
+	/// The last step, when an edit of `command` with `key` arriving now may
+	/// join it: the history is not sealed, the key is not empty and matches,
+	/// and the step was last added to within `coalesceSeconds`.
+	///
+	/// @param command the command's name
+	/// @param key the coalescing key
+	/// @returns the step to join, or null
+	public HistoryStep? joinable(string command, string key) {
+		if (self._sealed || key.isEmpty() || self._undo.length == 0 || self._redo.length > 0) { return null; }
+		var last = self._undo.get(self._undo.length - 1);
+		if (last.barrier || last.command != command || last.key != key) { return null; }
+		return self.now() - last.time <= self.coalesceSeconds ? last : null;
+	}
+
+	/// Records a step on top of the undo stack, discards the redo stack and
+	/// applies the limits. The dispatcher calls this.
+	///
+	/// @param step the step
+	public void record(HistoryStep step) {
+		self._redo.clear();
+		self._undo.push(step);
+		self._sealed = step.key.isEmpty();
+		self.trim();
+	}
+
+	/// Notes that `step`, the last step, took another edit. The dispatcher calls this.
+	///
+	/// @param step the joined step
+	public void joined(HistoryStep step) {
+		step.time = self.now();
+		self.trim();
+	}
+
+	private void trim() {
+		while (self._undo.length > self.limit) { self._undo.remove(0); }
+		while (self._undo.length > 1 && self.sizeBytes > self.byteBudget) { self._undo.remove(0); }
+	}
+
+	/// Moves the top undo step to the redo stack. The dispatcher calls this
+	/// after undoing its edits.
+	///
+	/// @returns the step
+	public HistoryStep moveToRedo() {
+		var step = self._undo.pop();
+		self._redo.push(step);
+		self._sealed = true;
+		return step;
+	}
+
+	/// Moves the top redo step back to the undo stack. The dispatcher calls
+	/// this after redoing its edits.
+	///
+	/// @returns the step
+	public HistoryStep moveToUndo() {
+		var step = self._redo.pop();
+		self._undo.push(step);
+		self._sealed = true;
+		return step;
+	}
+
+	/// Forgets every step, as when the document closes; the document counts as saved.
+	public void clear() {
+		self._undo.clear();
+		self._redo.clear();
+		self._savedPosition = 0LL;
+		self._sealed = true;
+	}
+
+	/// The steps as JSON for `history.list`.
+	///
+	/// @returns the undo steps oldest first, the redo steps next to be redone first, the position and whether the document is dirty
+	public JSONValue toJSON() {
+		var undo = JSONValue.makeArray();
+		for step in self._undo { undo.push(step.toJSON()); }
+		var redo = JSONValue.makeArray();
+		for (int index = self._redo.length - 1; index >= 0; index--) { redo.push(self._redo.get(index).toJSON()); }
+		var history = JSONValue.makeObject();
+		history.set("undo", undo);
+		history.set("redo", redo);
+		history.set("position", JSONValue.makeIntegral((double)self.position));
+		history.set("savedPosition", JSONValue.makeIntegral((double)self._savedPosition));
+		history.set("dirty", JSONValue.makeBool(self.isDirty));
+		return history;
+	}
+}
