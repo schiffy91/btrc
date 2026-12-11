@@ -60,6 +60,11 @@ REFUSED = {
         "int main() { return wrap(5, 4) == 1 ? 0 : 1; }\n",
         "checked '%' operator",
     ),
+    "integer-modulo-assign": (
+        "@realtime int wrap(int index, int size) { index %= size; return index; }\n"
+        "int main() { return wrap(5, 4) == 1 ? 0 : 1; }\n",
+        "checked '%' operator",
+    ),
     "float-modulo": (
         "@realtime float wrap(float phase, float size) { return phase % size; }\n"
         "int main() { return wrap(1.5f, 1.0f) > 0.0f ? 0 : 1; }\n",
