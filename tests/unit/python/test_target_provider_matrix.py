@@ -47,6 +47,10 @@ PORTABLE_STDLIB_RECORDS = {
     ("Interop/Callback", "binding", "Callback.h"): (
         "declares only C11/POSIX pthread_*, sched_yield, and nanosleep-backed btrcCallbackSleepMicros"
     ),
+    ("System/Concurrency", "binding", "ThreadId.h"): (
+        "one static inline function per system: <windows.h> only under _WIN32, pthread_threadid_np under __APPLE__, "
+        "the gettid syscall on Linux and Android, and pthread_self elsewhere"
+    ),
     ("System/FileSystem", "source", "MappedFileNative.c"): (
         "C11; it uses POSIX mmap when _WIN32 is not defined and Win32 CreateFileMappingW/MapViewOfFile on Windows"
     ),
