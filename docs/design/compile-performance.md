@@ -6771,6 +6771,10 @@ Both measured against CPython 3.14.10 on one tree: an archive of
 | Mac, MacOSMain | CPython | 319.1 s | 317 s | 2.45 GB | 6.7, 2.7, 5.3, 59.9, 96.8, 137.6, 3.3 s |
 | Mac, MacOSMain | PyPy 7.3.20 | 200.5 s | 197 s | 3.73 GB | 3.0, 0.9, 3.1, 47.5, 68.6, 69.2, 2.8 s |
 
+The Mac has no mypyc row: the run was built but cancelled while it waited
+for the shared build lock, since the PC numbers already settled against
+adopting mypyc and the lock queue was holding up other work.
+
 Every run emitted the same C as CPython, and so did all 1,147 programs of
 the C output parity manifest under PyPy and under the mypyc build with
 lowering.
