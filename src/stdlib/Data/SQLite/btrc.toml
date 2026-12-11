@@ -1,0 +1,124 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_data_sqlite"
+exports = ["SQLite", "SQLiteDatabase", "SQLiteRow"]
+
+[dependencies]
+Core = { path = "../../Core" }
+
+# One first-party header for every system. It names no SQLite type.
+[[native.bindings]]
+module = "SQLiteDatabase"
+header = "SQLiteNative.h"
+language = "c"
+standard = "c11"
+symbols = [
+  "BtrcSQLiteConnection", "BtrcSQLiteStatement",
+  "btrcSQLiteLibraryVersion", "btrcSQLiteLibraryBundled",
+  "btrcSQLiteOpen", "btrcSQLiteRelease", "btrcSQLiteIsOpen", "btrcSQLiteCloseNow",
+  "btrcSQLiteErrorCode", "btrcSQLiteErrorMessage", "btrcSQLiteExecute", "btrcSQLiteSetBusyTimeout",
+  "btrcSQLiteChanges", "btrcSQLiteTotalChanges", "btrcSQLiteLastInsertRowId",
+  "btrcSQLiteInTransaction", "btrcSQLiteIsReadOnly", "btrcSQLiteSetDefensive", "btrcSQLiteLimit",
+  "btrcSQLitePrepare", "btrcSQLiteFinalize", "btrcSQLiteStatementCloseNow", "btrcSQLiteStatementIsOpen",
+  "btrcSQLiteStatementErrorCode", "btrcSQLiteStatementErrorMessage", "btrcSQLiteStatementIsReadOnly",
+  "btrcSQLiteStatementChanges", "btrcSQLiteStep", "btrcSQLiteReset", "btrcSQLiteClearBindings",
+  "btrcSQLiteParameterCount", "btrcSQLiteParameterIndex",
+  "btrcSQLiteBindNull", "btrcSQLiteBindInt64", "btrcSQLiteBindDouble", "btrcSQLiteBindText", "btrcSQLiteBindBlob",
+  "btrcSQLiteColumnCount", "btrcSQLiteColumnName", "btrcSQLiteColumnType", "btrcSQLiteColumnInt64",
+  "btrcSQLiteColumnDouble", "btrcSQLiteColumnText", "btrcSQLiteColumnBlob", "btrcSQLiteColumnBytes",
+]
+owned-results = ["btrcSQLiteOpen", "btrcSQLitePrepare"]
+borrowed-parameters = [
+  "btrcSQLiteIsOpen.connection", "btrcSQLiteCloseNow.connection", "btrcSQLiteErrorCode.connection",
+  "btrcSQLiteErrorMessage.connection", "btrcSQLiteExecute.connection", "btrcSQLiteSetBusyTimeout.connection",
+  "btrcSQLiteChanges.connection", "btrcSQLiteTotalChanges.connection", "btrcSQLiteLastInsertRowId.connection",
+  "btrcSQLiteInTransaction.connection", "btrcSQLiteIsReadOnly.connection", "btrcSQLiteSetDefensive.connection",
+  "btrcSQLiteLimit.connection", "btrcSQLitePrepare.connection",
+  "btrcSQLiteStatementCloseNow.statement", "btrcSQLiteStatementIsOpen.statement",
+  "btrcSQLiteStatementErrorCode.statement", "btrcSQLiteStatementErrorMessage.statement",
+  "btrcSQLiteStatementIsReadOnly.statement", "btrcSQLiteStatementChanges.statement", "btrcSQLiteStep.statement",
+  "btrcSQLiteReset.statement", "btrcSQLiteClearBindings.statement", "btrcSQLiteParameterCount.statement",
+  "btrcSQLiteParameterIndex.statement", "btrcSQLiteBindNull.statement", "btrcSQLiteBindInt64.statement",
+  "btrcSQLiteBindDouble.statement", "btrcSQLiteBindText.statement", "btrcSQLiteBindBlob.statement",
+  "btrcSQLiteColumnCount.statement", "btrcSQLiteColumnName.statement", "btrcSQLiteColumnType.statement",
+  "btrcSQLiteColumnInt64.statement", "btrcSQLiteColumnDouble.statement", "btrcSQLiteColumnText.statement",
+  "btrcSQLiteColumnBlob.statement", "btrcSQLiteColumnBytes.statement",
+]
+read-only-borrows = [
+  "btrcSQLiteOpen.path", "btrcSQLiteExecute.sql", "btrcSQLitePrepare.sql",
+  "btrcSQLiteParameterIndex.name", "btrcSQLiteBindText.text", "btrcSQLiteBindBlob.data",
+]
+os = ["android", "ios", "linux", "macos", "web", "windows"]
+
+[native.bindings.resources.BtrcSQLiteConnection]
+ownership = "unique"
+release = "btrcSQLiteRelease"
+
+[native.bindings.resources.BtrcSQLiteStatement]
+ownership = "unique"
+release = "btrcSQLiteFinalize"
+
+[native.bindings.copied-results.btrcSQLiteLibraryVersion]
+kind = "string"
+lifetime = "static"
+
+[native.bindings.copied-results.btrcSQLiteErrorMessage]
+kind = "string"
+owner = "connection"
+
+[native.bindings.copied-results.btrcSQLiteStatementErrorMessage]
+kind = "string"
+owner = "statement"
+
+[native.bindings.copied-results.btrcSQLiteColumnName]
+kind = "string"
+owner = "statement"
+
+[native.bindings.copied-results.btrcSQLiteColumnText]
+kind = "string"
+owner = "statement"
+
+[native.bindings.copied-results.btrcSQLiteColumnBlob]
+kind = "bytes"
+owner = "statement"
+length-function = "btrcSQLiteColumnBytes"
+length-arguments = ["statement", "column"]
+length-preserves-result = true
+
+# macOS and iOS supply libsqlite3 as public API.
+[[native.sources]]
+path = "Apple/SystemSQLite.c"
+language = "c"
+standard = "c11"
+modules = ["SQLiteDatabase"]
+os = ["ios", "macos"]
+
+[[native.libraries]]
+name = "sqlite3"
+modules = ["SQLiteDatabase"]
+os = ["ios", "macos"]
+
+# Windows supplies winsqlite3.dll, which this unit loads at run time.
+[[native.sources]]
+path = "Windows/WinSQLite.c"
+language = "c"
+standard = "c11"
+modules = ["SQLiteDatabase"]
+os = ["windows"]
+
+# Linux, Android and the browser supply no SQLite an application may link,
+# so the package carries one. Amalgamation.c compiles Bundled/sqlite3.c.
+[[native.sources]]
+path = "Bundled/BundledSQLite.c"
+language = "c"
+standard = "c11"
+modules = ["SQLiteDatabase"]
+os = ["android", "linux", "web"]
+
+[[native.sources]]
+path = "Bundled/Amalgamation.c"
+language = "c"
+standard = "c11"
+modules = ["SQLiteDatabase"]
+os = ["android", "linux", "web"]

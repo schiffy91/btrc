@@ -1,0 +1,98 @@
+/* A second connection on another thread reads a WAL database while the first
+ * connection commits. Every write transaction adds one positive and one
+ * negative value, so any snapshot a reader sees has an even count and a zero
+ * sum, and a reader inside a transaction sees the same count twice. */
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+static Atomic<int> readerSnapshots;
+static Atomic<int> writerDone;
+
+class ConcurrencyCases {
+	class void run(string directory) {
+		ConcurrencyCases.readerSeesCommittedRowsOnly(directory);
+		ConcurrencyCases.readerThread(directory);
+	}
+
+	private class void readerSeesCommittedRowsOnly(string directory) {
+		string path = PathTools.join(directory, "wal-isolation.sqlite");
+		SQLiteDatabase writer = SQLiteDatabase.create(path);
+		Expect.isTrue(writer.query("PRAGMA journal_mode=WAL").get(0).getText(0) == "wal", "the journal is a write-ahead log");
+		writer.execute("CREATE TABLE entry(value INTEGER); INSERT INTO entry VALUES (1);");
+		SQLiteDatabase reader = SQLiteDatabase.openReadOnly(path);
+		SQLiteTransaction pending = writer.begin(SQLITE_LOCKING_IMMEDIATE);
+		writer.execute("INSERT INTO entry VALUES (2)");
+		Expect.isTrue(reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 1LL, "a reader does not wait for the writer and sees no uncommitted row");
+		SQLiteTransaction snapshot = reader.begin();
+		Expect.isTrue(reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 1LL, "the snapshot starts");
+		pending.commit();
+		Expect.isTrue(reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 1LL, "a read transaction keeps its snapshot across a commit");
+		snapshot.commit();
+		Expect.isTrue(reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 2LL, "the next read sees the commit");
+	}
+
+	private class void readerThread(string directory) {
+		string path = PathTools.join(directory, "wal-threads.sqlite");
+		SQLiteDatabase writer = SQLiteDatabase.create(path, 5000);
+		Expect.isTrue(writer.query("PRAGMA journal_mode=WAL").get(0).getText(0) == "wal", "the journal is a write-ahead log");
+		writer.execute("CREATE TABLE pair(value INTEGER NOT NULL)");
+		readerSnapshots.store(0, MemoryOrder.RELEASE);
+		writerDone.store(0, MemoryOrder.RELEASE);
+
+		Thread<string> reading = spawn(() => {
+				string problem = "";
+				long long least = -1LL;
+				long long most = -1LL;
+				try {
+					SQLiteDatabase reader = SQLiteDatabase.openReadOnly(path, 5000);
+					SQLiteStatement totals = reader.prepare("SELECT count(*), coalesce(sum(value), 0) FROM pair");
+					bool last = false;
+					while (problem.isEmpty() && !last) {
+						last = writerDone.load(MemoryOrder.ACQUIRE) != 0;
+						SQLiteTransaction snapshot = reader.begin();
+						Expect.isTrue(totals.step(), "a totals row");
+						long long count = totals.columnInt(0);
+						long long sum = totals.columnInt(1);
+						totals.reset();
+						Expect.isTrue(totals.step(), "a second totals row");
+						long long again = totals.columnInt(0);
+						totals.reset();
+						snapshot.commit();
+						if (count % 2LL != 0LL || sum != 0LL) { problem = f"a torn snapshot: count {count}, sum {sum}"; }
+						if (again != count) { problem = f"the snapshot moved: {count} then {again}"; }
+						if (most >= 0LL && count < most) { problem = f"the count went back: {most} then {count}"; }
+						if (least < 0LL) { least = count; }
+						most = count;
+						readerSnapshots.fetchAdd(1, MemoryOrder.ACQ_REL);
+					}
+					reader.close();
+				} catch (string error) {
+					problem = error;
+				}
+				return problem.isEmpty() ? f"{least} {most}" : f"FAIL {problem}";
+			});
+		SQLiteStatement insert = writer.prepare("INSERT INTO pair VALUES (?), (?)");
+		long long deadline = MonotonicClock.deadlineAfter(20000LL);
+		int commits = 0;
+		/* Keep committing until the reader has taken snapshots alongside. */
+		while ((commits < 400 || readerSnapshots.load(MemoryOrder.ACQUIRE) < 50) && MonotonicClock.before(deadline)) {
+			SQLiteTransaction transaction = writer.begin(SQLITE_LOCKING_IMMEDIATE);
+			insert.bindInt(1, (long long)(commits + 1));
+			insert.bindInt(2, -(long long)(commits + 1));
+			insert.run();
+			transaction.commit();
+			commits += 1;
+		}
+		writerDone.store(1, MemoryOrder.RELEASE);
+		string outcome = reading.join();
+		Expect.isTrue(!outcome.startsWith("FAIL"), f"the reader thread: {outcome}");
+		int snapshots = readerSnapshots.load(MemoryOrder.ACQUIRE);
+		Expect.isTrue(commits >= 400 && snapshots >= 50, f"writer and reader overlapped: {commits} commits, {snapshots} snapshots");
+		Expect.isTrue(outcome.endsWith(f" {commits * 2}"), f"the reader's last snapshot holds every commit: {outcome} of {commits * 2}");
+		Expect.isTrue(!outcome.startsWith(f"{commits * 2} "), f"the reader started before the writer finished: {outcome}");
+		Expect.isTrue(writer.query("SELECT count(*) FROM pair").get(0).getInt(0) == (long long)(commits * 2), "every pair is stored");
+	}
+}

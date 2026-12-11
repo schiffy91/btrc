@@ -1,0 +1,122 @@
+/* A Lightroom Classic catalog in miniature: the tables, columns and joins
+ * photo-editor's migrator reads from a .lrcat file. The catalog is written
+ * with the wrapper, closed, reopened read-only and queried. Lightroom
+ * declares most columns without a type, which the schema here keeps. */
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+class LightroomCatalog {
+	class void run(string directory) {
+		string path = PathTools.join(directory, "Holiday Catalog.lrcat");
+		string develop = LightroomCatalog.write(path);
+		SQLiteDatabase catalog = SQLiteDatabase.openReadOnly(path, 2000);
+		LightroomCatalog.readImages(catalog, develop);
+		LightroomCatalog.readCollection(catalog);
+		string refused = "";
+		try { catalog.execute("UPDATE Adobe_images SET rating = 5"); } catch (string error) { refused = error; }
+		Expect.isTrue(catalog.lastPrimaryErrorCode() == SQLITE_CODE_READ_ONLY && !refused.isEmpty(), "the catalog is open read-only");
+		catalog.close();
+		SQLiteDatabase frozen = SQLiteDatabase.openImmutable(path);
+		LightroomCatalog.readImages(frozen, develop);
+		frozen.close();
+	}
+
+	private class string schema() { return "CREATE TABLE AgLibraryRootFolder (id_local INTEGER PRIMARY KEY, id_global UNIQUE NOT NULL, absolutePath UNIQUE NOT NULL DEFAULT '', name NOT NULL DEFAULT '', relativePathFromCatalog);" + "CREATE TABLE AgLibraryFolder (id_local INTEGER PRIMARY KEY, id_global UNIQUE NOT NULL, pathFromRoot NOT NULL DEFAULT '', rootFolder INTEGER NOT NULL DEFAULT 0);" + "CREATE TABLE AgLibraryFile (id_local INTEGER PRIMARY KEY, id_global UNIQUE NOT NULL, baseName NOT NULL DEFAULT '', extension NOT NULL DEFAULT '', folder INTEGER NOT NULL DEFAULT 0, idx_filename NOT NULL DEFAULT '', lc_idx_filename NOT NULL DEFAULT '', originalFilename NOT NULL DEFAULT '');" + "CREATE TABLE Adobe_images (id_local INTEGER PRIMARY KEY, id_global UNIQUE NOT NULL, captureTime, colorLabels NOT NULL DEFAULT '', fileFormat NOT NULL DEFAULT 'unset', fileHeight, fileWidth, orientation, pick NOT NULL DEFAULT 0, rating, rootFile INTEGER NOT NULL DEFAULT 0);" + "CREATE TABLE Adobe_imageDevelopSettings (id_local INTEGER PRIMARY KEY, digest, image INTEGER, text);" + "CREATE TABLE AgLibraryCollection (id_local INTEGER PRIMARY KEY, creationId NOT NULL DEFAULT '', name NOT NULL DEFAULT '', parent INTEGER);" + "CREATE TABLE AgLibraryCollectionImage (id_local INTEGER PRIMARY KEY, collection INTEGER NOT NULL DEFAULT 0, image INTEGER NOT NULL DEFAULT 0, pick NOT NULL DEFAULT 0, positionInCollection);" + "CREATE INDEX index_AgLibraryFile_folder ON AgLibraryFile(folder);" + "CREATE INDEX index_Adobe_images_rootFile ON Adobe_images(rootFile);" + "CREATE INDEX index_Adobe_imageDevelopSettings_image ON Adobe_imageDevelopSettings(image);"; }
+
+	private class void addFile(SQLiteStatement file, SQLiteStatement image, long long id, long long folder, string baseName, string extension, SQLiteValue rating, long long pick, string label, long long width, long long height) {
+		file.bindAll([
+			SQLiteValue.ofInt(id), SQLiteValue.ofText(f"FILE-{id}"), SQLiteValue.ofText(baseName), SQLiteValue.ofText(extension),
+			SQLiteValue.ofInt(folder), SQLiteValue.ofText(f"{baseName}.{extension}"), SQLiteValue.ofText(f"{baseName}.{extension}".toLower()), SQLiteValue.ofText(f"{baseName}.{extension}")
+		]);
+		file.run();
+		image.bindNamed(":id", SQLiteValue.ofInt(id + 1000LL));
+		image.bindNamed(":global", SQLiteValue.ofText(f"IMAGE-{id}"));
+		image.bindNamed(":captured", SQLiteValue.ofText(f"2024-07-{10 + id}T09:30:00"));
+		image.bindNamed(":label", SQLiteValue.ofText(label));
+		image.bindNamed(":height", SQLiteValue.ofInt(height));
+		image.bindNamed(":width", SQLiteValue.ofInt(width));
+		image.bindNamed(":pick", SQLiteValue.ofInt(pick));
+		image.bindNamed(":rating", rating);
+		image.bindNamed(":file", SQLiteValue.ofInt(id));
+		image.run();
+	}
+
+	private class string write(string path) {
+		SQLiteDatabase catalog = SQLiteDatabase.create(path);
+		catalog.execute("PRAGMA page_size=4096; PRAGMA foreign_keys=ON;");
+		SQLiteTransaction transaction = catalog.begin(SQLITE_LOCKING_IMMEDIATE);
+		catalog.execute(LightroomCatalog.schema());
+		catalog.run("INSERT INTO AgLibraryRootFolder(id_local, id_global, absolutePath, name, relativePathFromCatalog) VALUES (?, ?, ?, ?, ?)", [
+			SQLiteValue.ofInt(1LL), SQLiteValue.ofText("ROOT-1"), SQLiteValue.ofText("/Volumes/Photos/2024/"), SQLiteValue.ofText("2024"), SQLiteValue.ofNull()
+		]);
+		catalog.run("INSERT INTO AgLibraryRootFolder(id_local, id_global, absolutePath, name, relativePathFromCatalog) VALUES (?, ?, ?, ?, ?)", [
+			SQLiteValue.ofInt(2LL), SQLiteValue.ofText("ROOT-2"), SQLiteValue.ofText("/Users/ada/Pictures/Scans/"), SQLiteValue.ofText("Scans"), SQLiteValue.ofText("../Scans/")
+		]);
+		SQLiteStatement folder = catalog.prepare("INSERT INTO AgLibraryFolder(id_local, id_global, pathFromRoot, rootFolder) VALUES (?, ?, ?, ?)");
+		folder.bindAll([SQLiteValue.ofInt(10LL), SQLiteValue.ofText("FOLDER-10"), SQLiteValue.ofText(""), SQLiteValue.ofInt(1LL)]);
+		folder.run();
+		folder.bindAll([SQLiteValue.ofInt(11LL), SQLiteValue.ofText("FOLDER-11"), SQLiteValue.ofText("07 Juli/Küste/"), SQLiteValue.ofInt(1LL)]);
+		folder.run();
+		folder.bindAll([SQLiteValue.ofInt(20LL), SQLiteValue.ofText("FOLDER-20"), SQLiteValue.ofText("negatives/"), SQLiteValue.ofInt(2LL)]);
+		folder.run();
+		SQLiteStatement file = catalog.prepare("INSERT INTO AgLibraryFile(id_local, id_global, baseName, extension, folder, idx_filename, lc_idx_filename, originalFilename) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+		SQLiteStatement image = catalog.prepare("INSERT INTO Adobe_images(id_local, id_global, captureTime, colorLabels, fileHeight, fileWidth, pick, rating, rootFile) VALUES (:id, :global, :captured, :label, :height, :width, :pick, :rating, :file)");
+		LightroomCatalog.addFile(file, image, 1LL, 10LL, "IMG_0001", "CR3", SQLiteValue.ofInt(5LL), 1LL, "Red", 6000LL, 4000LL);
+		LightroomCatalog.addFile(file, image, 2LL, 11LL, "IMG_0002", "CR3", SQLiteValue.ofNull(), 0LL, "", 6000LL, 4000LL);
+		LightroomCatalog.addFile(file, image, 3LL, 11LL, "Düne am Abend", "dng", SQLiteValue.ofInt(3LL), -1LL, "Green", 4000LL, 6000LL);
+		LightroomCatalog.addFile(file, image, 4LL, 20LL, "scan-0004", "tif", SQLiteValue.ofDouble(4.0), 0LL, "", 9000LL, 6000LL);
+		LightroomCatalog.addFile(file, image, 5LL, 20LL, "scan-0005", "tif", SQLiteValue.ofText("2"), 1LL, "Blue", 9000LL, 6000LL);
+		string develop = "s = { " + Strings.repeat("Exposure2012 = 0.35, Contrast2012 = 12, ToneCurvePV2012 = { 0, 0, 255, 255 }, ", 250) + "ProcessVersion = \"15.4\" }";
+		SQLiteStatement settings = catalog.prepare("INSERT INTO Adobe_imageDevelopSettings(digest, image, text) VALUES (?, ?, ?)");
+		settings.bindAll([SQLiteValue.ofText("a1b2"), SQLiteValue.ofInt(1001LL), SQLiteValue.ofText(develop)]);
+		settings.run();
+		settings.bindAll([SQLiteValue.ofText("c3d4"), SQLiteValue.ofInt(1003LL), SQLiteValue.ofText("s = { ConvertToGrayscale = true }")]);
+		settings.run();
+		settings.bindAll([SQLiteValue.ofNull(), SQLiteValue.ofInt(1004LL), SQLiteValue.ofNull()]);
+		settings.run();
+		catalog.execute("INSERT INTO AgLibraryCollection(id_local, creationId, name, parent) VALUES (50, 'com.adobe.ag.library.collection', 'Best of 2024', NULL), (51, 'com.adobe.ag.library.collection', 'Rejects', NULL);");
+		catalog.execute("INSERT INTO AgLibraryCollectionImage(collection, image, pick, positionInCollection) VALUES (50, 1001, 0, 1.0), (50, 1005, 0, 2.0), (51, 1003, 0, 1.0);");
+		transaction.commit();
+		Expect.isTrue(catalog.query("PRAGMA integrity_check").get(0).getText(0) == "ok", "the written catalog is sound");
+		catalog.close();
+		return develop;
+	}
+
+	private class void readImages(SQLiteDatabase catalog, string develop) {
+		SQLiteStatement images = catalog.prepare("SELECT i.id_local, r.absolutePath, d.pathFromRoot, f.baseName, f.extension, i.rating, i.pick, i.colorLabels, i.fileWidth, i.fileHeight, i.id_global, s.text " + "FROM Adobe_images i " + "JOIN AgLibraryFile f ON f.id_local = i.rootFile " + "JOIN AgLibraryFolder d ON d.id_local = f.folder " + "JOIN AgLibraryRootFolder r ON r.id_local = d.rootFolder " + "LEFT JOIN Adobe_imageDevelopSettings s ON s.image = i.id_local " + "ORDER BY i.id_local");
+		Vector<string> paths = [];
+		Vector<long long> ratings = [];
+		Vector<long long> picks = [];
+		Vector<int> settingLengths = [];
+		while (images.step()) {
+			paths.push(images.columnText(1) + images.columnText(2) + images.columnText(3) + "." + images.columnText(4));
+			ratings.push(images.columnIntOr(5, 0LL));
+			picks.push(images.columnInt(6));
+			string? text = images.columnTextOrNull(11);
+			settingLengths.push(text == null ? -1 : text.length);
+			Expect.isTrue(images.columnInt(0) == 1000LL + (long long)paths.length && images.columnText(10) == f"IMAGE-{paths.length}", "ids in order");
+			if (paths.length == 1) { Expect.isTrue(text == develop && images.columnText(7) == "Red" && images.columnInt(8) == 6000LL && images.columnInt(9) == 4000LL, "the first image's settings, label and size"); }
+		}
+		Expect.isTrue(paths.length == 5, f"five images joined: {paths.length}");
+		Expect.isTrue(paths[0] == "/Volumes/Photos/2024/IMG_0001.CR3" && paths[1] == "/Volumes/Photos/2024/07 Juli/Küste/IMG_0002.CR3", "paths under the first root");
+		Expect.isTrue(paths[2] == "/Volumes/Photos/2024/07 Juli/Küste/Düne am Abend.dng" && paths[4] == "/Users/ada/Pictures/Scans/negatives/scan-0005.tif", "paths with non-ASCII names and a second root");
+		Expect.isTrue(ratings[0] == 5LL && ratings[1] == 0LL && ratings[2] == 3LL && ratings[3] == 4LL && ratings[4] == 2LL, "ratings stored as integer, NULL, real and text all read as integers");
+		Expect.isTrue(picks[0] == 1LL && picks[1] == 0LL && picks[2] == -1LL, "pick flags");
+		Expect.isTrue(settingLengths[0] == develop.length && settingLengths[1] == -1 && settingLengths[2] == 33 && settingLengths[3] == -1 && settingLengths[4] == -1, "develop settings: present, absent, short, NULL text, absent");
+		SQLiteRows copied = images.rows();
+		Expect.isTrue(copied.length == 5 && copied.get(0).named("text").asText() == develop && copied.get(1).named("text").isNull(), "the same join as copied rows");
+		Expect.isTrue(copied.get(3).named("rating").type() == SQLITE_TYPE_REAL && copied.get(4).named("rating").type() == SQLITE_TYPE_TEXT && copied.get(4).named("rating").asInt() == 2LL, "untyped columns keep what was stored");
+		SQLiteRows folders = catalog.query("SELECT r.name, count(f.id_local) FROM AgLibraryRootFolder r JOIN AgLibraryFolder d ON d.rootFolder = r.id_local LEFT JOIN AgLibraryFile f ON f.folder = d.id_local GROUP BY r.id_local ORDER BY r.id_local");
+		Expect.isTrue(folders.length == 2 && folders.get(0).getText(0) == "2024" && folders.get(0).getInt(1) == 3LL && folders.get(1).getInt(1) == 2LL, "files counted under each root");
+	}
+
+	private class void readCollection(SQLiteDatabase catalog) {
+		SQLiteRows members = catalog.query("SELECT f.idx_filename, ci.positionInCollection FROM Adobe_images i " + "JOIN AgLibraryFile f ON f.id_local = i.rootFile " + "JOIN AgLibraryCollectionImage ci ON ci.image = i.id_local " + "JOIN AgLibraryCollection c ON c.id_local = ci.collection " + "WHERE c.name = ? ORDER BY ci.positionInCollection", [SQLiteValue.ofText("Best of 2024")]);
+		Expect.isTrue(members.length == 2 && members.get(0).getText(0) == "IMG_0001.CR3" && members.get(1).getText(0) == "scan-0005.tif", "the images of one collection");
+		Expect.isTrue(members.get(1).getDouble(1) == 2.0, "a position stored as a real");
+		Expect.isTrue(catalog.query("SELECT count(*) FROM AgLibraryCollectionImage ci JOIN AgLibraryCollection c ON c.id_local = ci.collection WHERE c.name = ?", [SQLiteValue.ofText("Nothing")]).get(0).getInt(0) == 0LL, "an unknown collection has no images");
+	}
+}

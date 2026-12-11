@@ -324,6 +324,158 @@ def test_windows_and_macos_import_tables_are_read(
     assert DependencyAudit().binary_problems(built, target) == []
 
 
+VENDORED = "src/stdlib/Data/SQLite/Bundled/"
+VENDORED_MODULE = "Data/SQLite/SQLiteDatabase"
+
+
+def _vendored_policy(tmp_path: Path, edit) -> DependencyPolicy:
+    """The policy with its vendored-sources rows rewritten by `edit`."""
+    text = POLICY.read_text()
+    start, end = text.index("[[vendored-sources]]"), text.index("[[decisions]]")
+    policy = tmp_path / POLICY.name
+    policy.write_text(text[:start] + edit(text[start:end]) + text[end:])
+    return DependencyPolicy(policy)
+
+
+def _outside(problems: list[str]) -> set[tuple[str, str]]:
+    """The (module, target) of each use of vendored source outside its row."""
+    found = set()
+    for problem in problems:
+        if problem.startswith("vendored source outside its row: module "):
+            module, rest = problem.removeprefix("vendored source outside its row: module ").split(" on target ", 1)
+            found.add((module, rest.split(" ", 1)[0]))
+    return found
+
+
+def test_the_vendored_sqlite_is_pinned_and_limited_to_the_targets_without_a_system_sqlite() -> None:
+    audit = DependencyAudit()
+    row = audit.policy.vendored_files[VENDORED + "sqlite3.c"]
+    assert sorted(row["sha256"]) == [VENDORED + "sqlite3.c", VENDORED + "sqlite3.h"]
+    assert 'HANDOFF_PLAN.md Section 5, Track W2-E, "system/bundled sqlite3"' in row["decision"]
+    for name, digest in row["sha256"].items():
+        assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest
+    requirements = audit.requirements()
+    vendored = {
+        (item.name, item.module, item.operating_system, audit._class(item))
+        for item in requirements
+        if item.kind == "vendored"
+    }
+    assert vendored == {
+        (VENDORED + name, VENDORED_MODULE, system, "vendored")
+        for name in ("sqlite3.c", "sqlite3.h")
+        for system in ("android", "linux", "web")
+    }
+    # The pin is the review: nothing the amalgamation includes is a requirement.
+    assert not [item for item in requirements if item.source.startswith("Data/SQLite/Bundled/sqlite3")]
+    system = {(item.operating_system, item.kind, item.name) for item in requirements if item.module == VENDORED_MODULE}
+    assert {("macos", "libraries", "sqlite3"), ("ios", "libraries", "sqlite3")} <= system
+    assert {("macos", "headers", "sqlite3.h"), ("ios", "headers", "sqlite3.h")} <= system
+    assert ("windows", "loads", "winsqlite3.dll") in system
+    assert not [entry for entry in system if entry[1] in ("libraries", "loads") and entry[0] in ("android", "web")]
+
+
+def test_a_changed_byte_and_a_use_outside_the_row_fail_the_check(tmp_path: Path) -> None:
+    stdlib, runtime = _copy(tmp_path)
+    amalgamation = stdlib / "Data/SQLite/Bundled/sqlite3.c"
+    data = bytearray(amalgamation.read_bytes())
+    data[len(data) // 2] ^= 1
+    amalgamation.write_bytes(bytes(data))
+    apple = stdlib / "Data/SQLite/Apple/SystemSQLite.c"
+    apple.write_text(apple.read_text() + '\n#include "../Bundled/sqlite3.h"\n')
+    (stdlib / "Crypto/Hash/Borrowed.c").write_text('#include "../../Data/SQLite/Bundled/sqlite3.h"\nint borrowed;\n')
+    audit = DependencyAudit(stdlib=stdlib, runtime=runtime)
+    problems = audit.check()
+    text = "\n".join(problems)
+    assert (
+        f"module {VENDORED_MODULE} on target linux-x86_64 requires unverified vendored source {VENDORED}sqlite3.c "
+        f"(bundled {VENDORED}sqlite3.c: differs from the reviewed vendored source)"
+    ) in text
+    assert _outside(problems) == {
+        (VENDORED_MODULE, "macos-aarch64"),
+        (VENDORED_MODULE, "macos-x86_64"),
+        (VENDORED_MODULE, "ios-aarch64"),
+        (VENDORED_MODULE, "ios-aarch64-simulator"),
+        *(("Crypto/Hash/Borrowed.c", target[0]) for target in audit.targets),
+    }
+    outside = [problem for problem in problems if problem.startswith("vendored source outside its row")]
+    assert all(f"uses {VENDORED}sqlite3.h" in problem for problem in outside)
+    assert all(f"allows {VENDORED_MODULE} on android, linux, web" in problem for problem in outside)
+    assert "Data/SQLite/Apple/SystemSQLite.c includes it" in text and "Crypto/Hash/Borrowed.c includes it" in text
+
+
+def test_a_system_the_vendored_row_does_not_list_fails_the_check(tmp_path: Path) -> None:
+    policy = _vendored_policy(tmp_path, lambda rows: rows.replace('os = ["android", "linux", "web"]', 'os = ["linux"]'))
+    problems = [problem for problem in DependencyAudit(policy).check() if "vendored" in problem]
+    assert problems and all(problem.startswith("vendored source outside its row") for problem in problems)
+    assert {target for _, target in _outside(problems)} == {"android-aarch64", "android-x86_64", "web-wasm32"}
+    assert all(f"allows {VENDORED_MODULE} on linux" in problem for problem in problems)
+
+
+def test_a_module_the_vendored_row_does_not_list_fails_the_check(tmp_path: Path) -> None:
+    policy = _vendored_policy(
+        tmp_path, lambda rows: rows.replace(f'modules = ["{VENDORED_MODULE}"]', 'modules = ["Data/SQLite/SQLiteRow"]')
+    )
+    problems = [problem for problem in DependencyAudit(policy).check() if "vendored" in problem]
+    assert problems and {module for module, _ in _outside(problems)} == {VENDORED_MODULE}
+    assert all(problem.startswith("vendored source outside its row") for problem in problems)
+
+
+def test_removing_the_vendored_row_removes_it_from_the_report_and_fails_the_check(tmp_path: Path) -> None:
+    listed = DependencyAudit().report()
+    section = listed[listed.index("## Reviewed vendored source") : listed.index("## Owner decisions")]
+    assert "### SQLite 3.53.3 amalgamation" in section
+    assert 'HANDOFF_PLAN.md Section 5, Track W2-E, "system/bundled sqlite3"' in section
+    assert f"- Allowed for: `{VENDORED_MODULE}` on android, linux, web" in section
+    assert f"- Used by: `{VENDORED_MODULE}` on android, linux, web" in section
+    for name, digest in DependencyPolicy().vendored_files[VENDORED + "sqlite3.c"]["sha256"].items():
+        assert f"- `{name}` SHA-256 `{digest}`" in section
+
+    audit = DependencyAudit(_vendored_policy(tmp_path, lambda rows: ""))
+    assert not audit.policy.vendored_sources
+    removed = audit.report()
+    assert "Reviewed vendored source" not in removed and "SQLite 3.53.3" not in removed
+    # Without the row the amalgamation is ordinary source, scanned include by include.
+    problems = "\n".join(audit.check())
+    assert f"third-party requirement: module {VENDORED_MODULE} on target linux-x86_64 requires" in problems
+    assert "Data/SQLite/Bundled/sqlite3.c includes it" in problems
+
+
+def test_a_missing_vendored_file_and_an_unused_pin_are_reported(tmp_path: Path) -> None:
+    stdlib, runtime = _copy(tmp_path)
+    audit = DependencyAudit(stdlib=stdlib, runtime=runtime)
+    assert audit._vendored_pins() == []
+    wrapper = stdlib / "Data/SQLite/Bundled/BundledSQLite.c"
+    wrapper.write_text(wrapper.read_text().replace('#include "sqlite3.h"\n', ""))
+    assert [problem for problem in audit.check() if "vendored" in problem] == [
+        f"stale vendored pin: no native source includes {VENDORED}sqlite3.h; remove it from {POLICY.name}"
+    ]
+    header = stdlib / "Data/SQLite/Bundled/sqlite3.h"
+    header.unlink()
+    assert {(item.module, item.operating_system, item.name, item.evidence) for item in audit._vendored_pins()} == {
+        (VENDORED_MODULE, system, VENDORED + "sqlite3.h", "reviewed vendored source is missing")
+        for system in ("android", "linux", "web")
+    }
+    header.symlink_to(ROOT / VENDORED / "sqlite3.h")
+    assert {item.evidence for item in audit._vendored_pins()} == {"differs from the reviewed vendored source"}
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda rows: rows.replace("decision = ", "note = "), "lacks 'decision'"),
+        (lambda rows: rows.replace('os = ["android", "linux", "web"]', "os = []"), "lacks 'os'"),
+        (lambda rows: rows.replace('"linux", "web"]', '"linux", "plan9"]'), "unknown systems ['plan9']"),
+        (lambda rows: rows.replace('sqlite3.c" = "8', 'sqlite3.c" = "X'), "bad pin"),
+        (lambda rows: rows.replace(f'"{VENDORED}sqlite3.h"', '"tests/sqlite3.h"'), "bad pin"),
+        (lambda rows: rows + rows, "is pinned twice"),
+    ],
+)
+def test_a_malformed_vendored_row_is_refused(tmp_path: Path, edit, message: str) -> None:
+    with pytest.raises(ValueError, match=r"vendored-sources|pinned twice") as refused:
+        _vendored_policy(tmp_path, edit)
+    assert message in str(refused.value)
+
+
 def test_the_command_reports_and_fails(tmp_path: Path) -> None:
     ran = subprocess.run(
         [sys.executable, "-m", "tests.harness.native", "check"],

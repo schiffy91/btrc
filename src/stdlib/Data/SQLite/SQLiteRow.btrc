@@ -1,0 +1,413 @@
+//! Values and rows copied out of a SQLite database.
+//!
+//! A `SQLiteValue` is one cell or one parameter, a `SQLiteRow` is one result
+//! row and `SQLiteRows` is a whole result. All three own their contents, so
+//! they stay valid after the statement that produced them steps on, is
+//! closed, or loses its database.
+//!
+//! The readers convert the way SQLite does. `asInt` of the text `"12abc"` is
+//! 12, `asDouble` of NULL is 0.0, `asText` of the integer 7 is `"7"`. Call
+//! `type` or `isNull` first where the difference matters.
+//!
+//! @example
+//!     import Library.Data.SQLite;
+//!
+//!     SQLiteDatabase database = SQLiteDatabase.inMemory();
+//!     database.execute("CREATE TABLE song(id INTEGER PRIMARY KEY, title TEXT, rating REAL)");
+//!     database.run("INSERT INTO song(title, rating) VALUES (?, ?)", [SQLiteValue.ofText("Intro"), SQLiteValue.ofNull()]);
+//!     SQLiteRows rows = database.query("SELECT id, title, rating FROM song");
+//!     SQLiteRow row = rows.get(0);
+//!     if (rows.length != 1 || row.getInt(0) != 1LL || row.named("title").asText() != "Intro") { return 1; }
+//!     if (!row.isNull(2) || row.doubleOr(2, -1.0) != -1.0 || row.columnIndex("rating") != 2) { return 1; }
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+
+/// The storage class of a value.
+enum SQLiteType {
+	/// NULL.
+	SQLITE_TYPE_NULL = 0,
+	/// A signed 64-bit integer.
+	SQLITE_TYPE_INTEGER = 1,
+	/// A 64-bit floating-point number.
+	SQLITE_TYPE_REAL = 2,
+	/// Text.
+	SQLITE_TYPE_TEXT = 3,
+	/// A byte string.
+	SQLITE_TYPE_BLOB = 4
+};
+
+/// One value: a cell of a result row, or a parameter to bind.
+///
+/// A value does not change after it is made.
+///
+/// @example
+///     import Library.Data.SQLite;
+///
+///     SQLiteValue count = SQLiteValue.ofInt(42LL);
+///     SQLiteValue missing = SQLiteValue.ofNull();
+///     if (count.type() != SQLITE_TYPE_INTEGER || count.asText() != "42" || count.asDouble() != 42.0) { return 1; }
+///     if (!missing.isNull() || missing.textOrNull() != null || missing.asInt() != 0LL) { return 1; }
+class SQLiteValue {
+	private SQLiteType _type;
+	private long long _integer;
+	private double _real;
+	private string? _text;
+	private Bytes? _bytes;
+
+	private SQLiteValue(SQLiteType type, long long integer, double real, string? text, Bytes? bytes) {
+		self._type = type;
+		self._integer = integer;
+		self._real = real;
+		self._text = text;
+		self._bytes = bytes;
+	}
+
+	/// A NULL.
+	///
+	/// @returns the value
+	class SQLiteValue ofNull() { return SQLiteValue(SQLITE_TYPE_NULL, 0LL, 0.0, null, null); }
+
+	/// An integer.
+	///
+	/// @param value the integer
+	/// @returns the value
+	class SQLiteValue ofInt(long long value) { return SQLiteValue(SQLITE_TYPE_INTEGER, value, (double)value, null, null); }
+
+	/// A true or false, stored as the integer 1 or 0.
+	///
+	/// @param value the flag
+	/// @returns the value
+	class SQLiteValue ofBool(bool value) { return SQLiteValue.ofInt(value ? 1LL : 0LL); }
+
+	/// A floating-point number.
+	///
+	/// @param value the number
+	/// @returns the value
+	class SQLiteValue ofDouble(double value) { return SQLiteValue(SQLITE_TYPE_REAL, (long long)SQLiteValue.clampToInteger(value), value, null, null); }
+
+	/// Text.
+	///
+	/// @param value the text
+	/// @returns the value
+	class SQLiteValue ofText(string value) { return SQLiteValue.ofStored(SQLITE_TYPE_TEXT, 0LL, 0.0, value, null); }
+
+	/// A byte string. The bytes are copied.
+	///
+	/// @param value the bytes
+	/// @returns the value
+	class SQLiteValue ofBytes(Bytes value) { return SQLiteValue(SQLITE_TYPE_BLOB, 0LL, 0.0, null, value.slice(0, value.length)); }
+
+	/// A value with its conversions already made, as a statement reads a
+	/// cell.
+	///
+	/// @param type the storage class
+	/// @param integer the value as an integer
+	/// @param real the value as a number
+	/// @param text the value as text, for text and for numbers
+	/// @param bytes the bytes of a byte string, or of text that holds a NUL byte
+	/// @returns the value
+	class SQLiteValue ofStored(SQLiteType type, long long integer, double real, string? text, Bytes? bytes) { return SQLiteValue(type, integer, real, text, bytes); }
+
+	private class double clampToInteger(double value) {
+		if (value != value) { return 0.0; }
+		if (value >= 9223372036854775807.0) { return 9223372036854774784.0; }
+		if (value <= -9223372036854775808.0) { return -9223372036854775808.0; }
+		return value;
+	}
+
+	/// The storage class.
+	///
+	/// @returns the class of the value as stored
+	public SQLiteType type() { return self._type; }
+
+	/// Whether the value is NULL.
+	///
+	/// @returns true for NULL
+	public bool isNull() { return self._type == SQLITE_TYPE_NULL; }
+
+	/// The value as an integer.
+	///
+	/// @returns the integer; a number truncated toward zero; the leading
+	/// integer of text, or 0 when it has none; 0 for NULL and for bytes that
+	/// do not start with an integer
+	public long long asInt() { return self._integer; }
+
+	/// The value as a floating-point number.
+	///
+	/// @returns the number; the leading number of text, or 0.0 when it has
+	/// none; 0.0 for NULL
+	public double asDouble() { return self._real; }
+
+	/// The value as a flag.
+	///
+	/// @returns true when `asInt` is not 0
+	public bool asBool() { return self._integer != 0LL; }
+
+	/// The value as text.
+	///
+	/// @returns the text up to its first NUL byte; a number read from a
+	/// database as SQLite renders it, and one made by `ofDouble` in C's `%f`
+	/// form; a byte string read as text; "" for NULL
+	public string asText() { return self.textOrNull() ?? ""; }
+
+	/// The value as text, or null for NULL.
+	///
+	/// @returns what `asText` returns, except null for NULL
+	public string? textOrNull() {
+		if (self._type == SQLITE_TYPE_NULL) { return null; }
+		if (self._text != null) { return self._text; }
+		if (self._type == SQLITE_TYPE_INTEGER) { return f"{self._integer}"; }
+		if (self._type == SQLITE_TYPE_REAL) { return f"{self._real}"; }
+		Bytes? bytes = self._bytes;
+		return bytes == null ? "" : bytes.toStringLossy();
+	}
+
+	/// The value as bytes.
+	///
+	/// @returns a copy of the byte string; the bytes of text, including any
+	/// NUL bytes; the text of a number; empty for NULL
+	public Bytes asBytes() { return self.bytesOrNull() ?? Bytes(); }
+
+	/// The value as bytes, or null for NULL.
+	///
+	/// @returns what `asBytes` returns, except null for NULL
+	public Bytes? bytesOrNull() {
+		if (self._type == SQLITE_TYPE_NULL) { return null; }
+		Bytes? bytes = self._bytes;
+		if (bytes != null) { return bytes.slice(0, bytes.length); }
+		return Bytes.fromString(self.asText());
+	}
+}
+
+/// One row of a result, copied out of the statement.
+///
+/// Columns are numbered from 0. A reader throws "SQLite: column <i> is out
+/// of range (the row has <n>)" for a column the row does not have.
+///
+/// @example
+///     import Library.Data.SQLite;
+///
+///     SQLiteDatabase database = SQLiteDatabase.inMemory();
+///     SQLiteRow row = database.query("SELECT 7 AS id, 'Ada' AS name, NULL AS note, x'00ff' AS mark").get(0);
+///     if (row.length != 4 || row.columnName(1) != "name" || row.type(3) != SQLITE_TYPE_BLOB) { return 1; }
+///     if (row.getInt(0) != 7LL || row.getText(1) != "Ada" || row.textOrNull(2) != null) { return 1; }
+///     if (row.getBytes(3).toHex() != "00ff" || row.intOr(2, -1LL) != -1LL) { return 1; }
+class SQLiteRow {
+	private Vector<string> _names;
+	private Vector<SQLiteValue> _values;
+
+	/// A row with these columns. A statement builds rows; a test can build
+	/// one too.
+	///
+	/// @param names the column names
+	/// @param values one value for each name
+	/// @throws "SQLite: a row needs one value for each column" when the
+	/// lengths differ
+	public SQLiteRow(Vector<string> names, Vector<SQLiteValue> values) {
+		if (names.length != values.length) { throw "SQLite: a row needs one value for each column"; }
+		self._names = names;
+		self._values = values;
+	}
+
+	/// The number of columns.
+	public int length { get { return self._values.length; } }
+
+	/// The value in a column.
+	///
+	/// @param column the column, from 0
+	/// @returns the value
+	/// @throws when the row has no such column
+	public SQLiteValue value(int column) {
+		if (column < 0 || column >= self._values.length) { throw f"SQLite: column {column} is out of range (the row has {self._values.length})"; }
+		return self._values[column];
+	}
+
+	/// The name of a column: its `AS` name, or what SQLite derives from the
+	/// expression.
+	///
+	/// @param column the column, from 0
+	/// @returns the name
+	/// @throws when the row has no such column
+	public string columnName(int column) {
+		if (column < 0 || column >= self._names.length) { throw f"SQLite: column {column} is out of range (the row has {self._names.length})"; }
+		return self._names[column];
+	}
+
+	/// The first column with this name.
+	///
+	/// @param name the name, compared exactly
+	/// @returns the column, or -1 when no column has the name
+	public int columnIndex(string name) {
+		for i in range(self._names.length) {
+			if (self._names[i] == name) { return i; }
+		}
+		return -1;
+	}
+
+	/// The value in the first column with this name.
+	///
+	/// @param name the column name, compared exactly
+	/// @returns the value
+	/// @throws "SQLite: the row has no column named <name>"
+	public SQLiteValue named(string name) {
+		int column = self.columnIndex(name);
+		if (column < 0) { throw f"SQLite: the row has no column named {name}"; }
+		return self._values[column];
+	}
+
+	/// The storage class of a column's value.
+	///
+	/// @param column the column, from 0
+	/// @returns the class
+	public SQLiteType type(int column) { return self.value(column).type(); }
+
+	/// Whether a column holds NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns true for NULL
+	public bool isNull(int column) { return self.value(column).isNull(); }
+
+	/// A column as an integer, converted as `SQLiteValue.asInt` converts.
+	///
+	/// @param column the column, from 0
+	/// @returns the integer; 0 for NULL
+	public long long getInt(int column) { return self.value(column).asInt(); }
+
+	/// A column as an integer, with a fallback for NULL.
+	///
+	/// @param column the column, from 0
+	/// @param fallback the result for NULL
+	/// @returns the integer, or `fallback`
+	public long long intOr(int column, long long fallback) {
+		SQLiteValue value = self.value(column);
+		return value.isNull() ? fallback : value.asInt();
+	}
+
+	/// A column as a number, converted as `SQLiteValue.asDouble` converts.
+	///
+	/// @param column the column, from 0
+	/// @returns the number; 0.0 for NULL
+	public double getDouble(int column) { return self.value(column).asDouble(); }
+
+	/// A column as a number, with a fallback for NULL.
+	///
+	/// @param column the column, from 0
+	/// @param fallback the result for NULL
+	/// @returns the number, or `fallback`
+	public double doubleOr(int column, double fallback) {
+		SQLiteValue value = self.value(column);
+		return value.isNull() ? fallback : value.asDouble();
+	}
+
+	/// A column as a flag.
+	///
+	/// @param column the column, from 0
+	/// @returns true when the column as an integer is not 0
+	public bool getBool(int column) { return self.value(column).asBool(); }
+
+	/// A column as text.
+	///
+	/// @param column the column, from 0
+	/// @returns the text; "" for NULL
+	public string getText(int column) { return self.value(column).asText(); }
+
+	/// A column as text, or null for NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns the text, or null
+	public string? textOrNull(int column) { return self.value(column).textOrNull(); }
+
+	/// A column as bytes.
+	///
+	/// @param column the column, from 0
+	/// @returns the bytes; empty for NULL
+	public Bytes getBytes(int column) { return self.value(column).asBytes(); }
+
+	/// A column as bytes, or null for NULL.
+	///
+	/// @param column the column, from 0
+	/// @returns the bytes, or null
+	public Bytes? bytesOrNull(int column) { return self.value(column).bytesOrNull(); }
+}
+
+/// Every row of a result, in the order SQLite produced them.
+///
+/// `for row in rows` visits them. The rows are held in memory; step a
+/// `SQLiteStatement` instead for a result too large for that.
+///
+/// @example
+///     import Library.Data.SQLite;
+///
+///     SQLiteDatabase database = SQLiteDatabase.inMemory();
+///     SQLiteRows rows = database.query("SELECT value FROM (SELECT 1 AS value UNION ALL SELECT 2 UNION ALL SELECT 3) ORDER BY value");
+///     long long sum = 0LL;
+///     for row in rows { sum += row.getInt(0); }
+///     if (rows.length != 3 || sum != 6LL || rows.columnCount() != 1 || rows.columnName(0) != "value") { return 1; }
+class SQLiteRows implements Iterable {
+	private Vector<string> _names;
+	private Vector<SQLiteRow> _rows;
+
+	/// An empty result with these columns.
+	///
+	/// @param names the column names
+	public SQLiteRows(Vector<string> names) {
+		self._names = names;
+		self._rows = [];
+	}
+
+	/// The number of rows.
+	public int length { get { return self._rows.length; } }
+
+	/// Whether the result has no rows.
+	///
+	/// @returns true for an empty result
+	public bool isEmpty() { return self._rows.length == 0; }
+
+	/// The number of columns, which an empty result has too.
+	///
+	/// @returns the column count
+	public int columnCount() { return self._names.length; }
+
+	/// The name of a column.
+	///
+	/// @param column the column, from 0
+	/// @returns the name
+	/// @throws when the result has no such column
+	public string columnName(int column) {
+		if (column < 0 || column >= self._names.length) { throw f"SQLite: column {column} is out of range (the result has {self._names.length})"; }
+		return self._names[column];
+	}
+
+	/// A row.
+	///
+	/// @param index the row, from 0
+	/// @returns the row
+	/// @throws "SQLite: row <i> is out of range (the result has <n>)"
+	public SQLiteRow get(int index) {
+		if (index < 0 || index >= self._rows.length) { throw f"SQLite: row {index} is out of range (the result has {self._rows.length})"; }
+		return self._rows[index];
+	}
+
+	/// The first row, or null for an empty result.
+	///
+	/// @returns the row, or null
+	public SQLiteRow? first() { return self._rows.length == 0 ? null : self._rows[0]; }
+
+	/// Adds a row with one value for each column.
+	///
+	/// @param values the values
+	/// @throws "SQLite: a row needs one value for each column"
+	public void add(Vector<SQLiteValue> values) { self._rows.push(SQLiteRow(self._names, values)); }
+
+	/// The for-in protocol: the number of rows.
+	///
+	/// @returns the row count
+	public int iterLen() { return self._rows.length; }
+
+	/// The for-in protocol: a row.
+	///
+	/// @param index the row, from 0
+	/// @returns the row
+	public SQLiteRow iterGet(int index) { return self._rows[index]; }
+}

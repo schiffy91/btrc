@@ -1,0 +1,302 @@
+/* Every failure the wrapper reports: what is thrown and which code is kept. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+class ErrorCases {
+	class void run(string directory) {
+		ErrorCases.badSql();
+		ErrorCases.constraints();
+		ErrorCases.bindIndexes();
+		ErrorCases.statementCounts();
+		ErrorCases.useAfterClose();
+		ErrorCases.statementOutlivesDatabase();
+		ErrorCases.missingFiles(directory);
+		ErrorCases.notADatabase(directory);
+		ErrorCases.readOnlyWrites(directory);
+		ErrorCases.busy(directory);
+		ErrorCases.locked();
+	}
+
+	private class void badSql() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		Expect.isTrue(database.lastErrorCode() == 0 && database.lastErrorMessage() == "", "no failure yet");
+		string prepared = "";
+		try { database.prepare("SELEC 1"); } catch (string error) { prepared = error; }
+		Expect.isTrue(prepared == "SQLite: near \"SELEC\": syntax error (code 1) in: SELEC 1", f"bad SQL in prepare: {prepared}");
+		Expect.isTrue(database.lastErrorCode() == 1 && database.lastPrimaryErrorCode() == SQLITE_CODE_ERROR, "the code is kept");
+		Expect.isTrue(database.lastErrorMessage() == "near \"SELEC\": syntax error", "the message is kept");
+		string queried = "";
+		try { database.query("SELECT * FROM absent WHERE id = ?", [SQLiteValue.ofInt(1LL)]); } catch (string error) { queried = error; }
+		Expect.isTrue(queried == "SQLite: no such table: absent (code 1) in: SELECT * FROM absent WHERE id = ?", f"an unknown table: {queried}");
+		string executed = "";
+		try { database.execute("CREATE TABLE first(a); CREATE TABLE second(; CREATE TABLE third(a);"); } catch (string error) { executed = error; }
+		Expect.isTrue(executed.startsWith("SQLite: near \";\": syntax error (code 1) in: CREATE TABLE first(a);"), f"bad SQL in execute: {executed}");
+		SQLiteRows tables = database.query("SELECT name FROM sqlite_master ORDER BY name");
+		Expect.isTrue(tables.length == 1 && tables.get(0).getText(0) == "first", "the statements before the failure ran");
+	}
+
+	private class void constraints() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE song(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, stars INTEGER CHECK (stars BETWEEN 0 AND 5))");
+		SQLiteStatement insert = database.prepare("INSERT INTO song(path, stars) VALUES (?, ?)");
+		insert.bindText(1, "a.flac");
+		insert.bindInt(2, 3LL);
+		insert.run();
+		string unique = "";
+		try { insert.run(); } catch (string error) { unique = error; }
+		Expect.isTrue(unique == "SQLite: UNIQUE constraint failed: song.path (code 2067) in: INSERT INTO song(path, stars) VALUES (?, ?)", f"a unique constraint: {unique}");
+		Expect.isTrue(database.lastErrorCode() == 2067 && database.lastPrimaryErrorCode() == SQLITE_CODE_CONSTRAINT, "the constraint code");
+		insert.bindNull(1);
+		string notNull = "";
+		try { insert.run(); } catch (string error) { notNull = error; }
+		Expect.isTrue(notNull.startsWith("SQLite: NOT NULL constraint failed: song.path (code 1299)"), f"a not-null constraint: {notNull}");
+		insert.bindText(1, "b.flac");
+		insert.bindInt(2, 9LL);
+		string check = "";
+		try { insert.run(); } catch (string error) { check = error; }
+		Expect.isTrue(check.startsWith("SQLite: CHECK constraint failed") && database.lastErrorCode() == 275, f"a check constraint: {check}");
+		insert.bindInt(2, 5LL);
+		Expect.isTrue(insert.run() == 1LL, "the statement works again after a failure");
+		string viaRun = "";
+		try { database.run("INSERT INTO song(id, path) VALUES (1, 'c.flac')"); } catch (string error) { viaRun = error; }
+		Expect.isTrue(viaRun.startsWith("SQLite: UNIQUE constraint failed: song.id (code 1555)"), f"a primary key: {viaRun}");
+		Expect.isTrue(database.query("SELECT count(*) FROM song").get(0).getInt(0) == 2LL, "only the valid rows are stored");
+		database.execute("PRAGMA foreign_keys=ON; CREATE TABLE play(song INTEGER NOT NULL REFERENCES song(id));");
+		string foreign = "";
+		try { database.execute("INSERT INTO play VALUES (99)"); } catch (string error) { foreign = error; }
+		Expect.isTrue(foreign.startsWith("SQLite: FOREIGN KEY constraint failed (code 787)"), f"a foreign key: {foreign}");
+	}
+
+	private class void bindIndexes() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		SQLiteStatement select = database.prepare("SELECT ?1, ?2");
+		string zero = "";
+		try { select.bindInt(0, 1LL); } catch (string error) { zero = error; }
+		Expect.isTrue(zero.endsWith("(code 25) in: SELECT ?1, ?2") && database.lastPrimaryErrorCode() == SQLITE_CODE_RANGE, f"parameter 0: {zero}");
+		string third = "";
+		try { select.bindText(3, "x"); } catch (string error) { third = error; }
+		Expect.isTrue(third.endsWith("(code 25) in: SELECT ?1, ?2"), f"parameter 3 of 2: {third}");
+		string negative = "";
+		try { select.bindNull(-4); } catch (string error) { negative = error; }
+		Expect.isTrue(negative.endsWith("(code 25) in: SELECT ?1, ?2"), "a negative parameter");
+		string bytes = "";
+		try { select.bindBytes(9, Bytes.fromString("x")); } catch (string error) { bytes = error; }
+		string real = "";
+		try { select.bindDouble(9, 1.0); } catch (string error) { real = error; }
+		string flag = "";
+		try { select.bindBool(9, true); } catch (string error) { flag = error; }
+		Expect.isTrue(bytes.endsWith("(code 25) in: SELECT ?1, ?2") && real == bytes && flag == bytes, "every bind reports the range");
+		string tooMany = "";
+		try { select.bindAll([SQLiteValue.ofInt(1LL), SQLiteValue.ofInt(2LL), SQLiteValue.ofInt(3LL)]); } catch (string error) { tooMany = error; }
+		Expect.isTrue(tooMany.endsWith("(code 25) in: SELECT ?1, ?2"), "more values than parameters");
+		select.bindInt(1, 5LL);
+		Expect.isTrue(select.step(), "a row");
+		string midRow = "";
+		try { select.bindInt(1, 6LL); } catch (string error) { midRow = error; }
+		Expect.isTrue(midRow.endsWith("(code 21) in: SELECT ?1, ?2") && database.lastPrimaryErrorCode() == SQLITE_CODE_MISUSE, f"binding while on a row: {midRow}");
+		Expect.isTrue(select.columnInt(0) == 5LL && !select.step(), "the row is still readable");
+		select.bindInt(1, 6LL);
+		Expect.isTrue(select.step() && select.columnInt(0) == 6LL, "binding works again once the statement has finished");
+	}
+
+	private class void statementCounts() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		string two = "";
+		try { database.prepare("SELECT 1; SELECT 2"); } catch (string error) { two = error; }
+		Expect.isTrue(two == "SQLite: the SQL holds more than one statement (code 21) in: SELECT 1; SELECT 2", f"two statements: {two}");
+		string none = "";
+		try { database.prepare("  -- nothing here\n"); } catch (string error) { none = error; }
+		Expect.isTrue(none.startsWith("SQLite: the SQL holds no statement (code 21)"), f"no statement: {none}");
+		string empty = "";
+		try { database.query(""); } catch (string error) { empty = error; }
+		Expect.isTrue(empty.startsWith("SQLite: the SQL holds no statement (code 21)"), "empty SQL");
+		string brokenTail = "";
+		try { database.prepare("SELECT 1; SELEC 2"); } catch (string error) { brokenTail = error; }
+		Expect.isTrue(brokenTail.startsWith("SQLite: near \"SELEC\": syntax error (code 1)"), f"a second statement that does not compile: {brokenTail}");
+		database.execute("");
+		database.execute("-- only a comment");
+	}
+
+	private class void useAfterClose() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE entry(value INTEGER); INSERT INTO entry VALUES (1), (2);");
+		SQLiteStatement select = database.prepare("SELECT value FROM entry ORDER BY value");
+		SQLiteStatement closedEarly = database.prepare("SELECT 1");
+		Expect.isTrue(select.step() && select.columnInt(0) == 1LL, "a row before the close");
+		closedEarly.close();
+		closedEarly.close();
+		Expect.isTrue(!closedEarly.isOpen() && closedEarly.columnCount() == 0 && closedEarly.parameterCount() == 0, "a closed statement");
+		string stepped = "";
+		try { closedEarly.step(); } catch (string error) { stepped = error; }
+		Expect.isTrue(stepped == "SQLite: the statement is closed (code 21) in: SELECT 1", f"stepping a closed statement: {stepped}");
+		string bound = "";
+		try { closedEarly.bindInt(1, 1LL); } catch (string error) { bound = error; }
+		Expect.isTrue(bound == stepped, "binding a closed statement");
+		string cleared = "";
+		try { closedEarly.clearBindings(); } catch (string error) { cleared = error; }
+		string reset = "";
+		try { closedEarly.reset(); } catch (string error) { reset = error; }
+		Expect.isTrue(cleared == stepped && reset == stepped, "clearing and resetting a closed statement");
+		string named = "";
+		try { closedEarly.columnName(0); } catch (string error) { named = error; }
+		Expect.isTrue(named.startsWith("SQLite: column 0 is out of range (the statement has 0)"), "a closed statement has no columns");
+		database.close();
+		database.close();
+		Expect.isTrue(!database.isOpen() && !database.inTransaction() && !database.isReadOnly(), "a closed database");
+		Expect.isTrue(database.changes() == 0LL && database.totalChanges() == 0LL && database.lastInsertRowId() == 0LL, "counters of a closed database");
+		Expect.isTrue(database.setLimit(SQLITE_BOUND_COLUMNS, -1) == -1, "limits of a closed database");
+		string executed = "";
+		try { database.execute("SELECT 1"); } catch (string error) { executed = error; }
+		Expect.isTrue(executed == "SQLite: the database is closed (code 21) in: SELECT 1", f"execute after close: {executed}");
+		string prepared = "";
+		try { database.prepare("SELECT 1"); } catch (string error) { prepared = error; }
+		string queried = "";
+		try { database.query("SELECT 1"); } catch (string error) { queried = error; }
+		string ran = "";
+		try { database.run("SELECT 1"); } catch (string error) { ran = error; }
+		Expect.isTrue(prepared == executed && queried == executed && ran == executed, "prepare, query and run after close");
+		string began = "";
+		try { database.begin(); } catch (string error) { began = error; }
+		Expect.isTrue(began == "SQLite: the database is closed (code 21) in: BEGIN DEFERRED", f"begin after close: {began}");
+		string timeout = "";
+		try { database.setBusyTimeout(10); } catch (string error) { timeout = error; }
+		string defensive = "";
+		try { database.setDefensive(true); } catch (string error) { defensive = error; }
+		Expect.isTrue(timeout == "SQLite: the database is closed (code 21)" && defensive == timeout, "settings after close");
+		Expect.isTrue(!select.isOpen(), "the database's close closes its statements");
+		string orphanStep = "";
+		try { select.step(); } catch (string error) { orphanStep = error; }
+		Expect.isTrue(orphanStep == "SQLite: the database is closed (code 21) in: SELECT value FROM entry ORDER BY value", f"stepping after the database closed: {orphanStep}");
+		string orphanRead = "";
+		try { select.columnInt(0); } catch (string error) { orphanRead = error; }
+		Expect.isTrue(orphanRead.startsWith("SQLite: no row to read"), f"reading after the database closed: {orphanRead}");
+		string orphanRow = "";
+		try { select.row(); } catch (string error) { orphanRow = error; }
+		string orphanBind = "";
+		try { select.bindNull(1); } catch (string error) { orphanBind = error; }
+		Expect.isTrue(orphanRow.startsWith("SQLite: no row to read") && orphanBind.startsWith("SQLite: the database is closed (code 21)"), "rows and binds after the database closed");
+		select.close();
+	}
+
+	private class SQLiteStatement orphan() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE entry(value INTEGER); INSERT INTO entry VALUES (41), (42);");
+		return database.prepare("SELECT value FROM entry ORDER BY value");
+	}
+
+	private class void statementOutlivesDatabase() {
+		SQLiteStatement select = ErrorCases.orphan();
+		Expect.isTrue(select.isOpen() && select.step() && select.columnInt(0) == 41LL, "a statement keeps its database open");
+		Expect.isTrue(select.step() && select.columnInt(0) == 42LL && !select.step(), "to the last row");
+	}
+
+	private class void missingFiles(string directory) {
+		string path = PathTools.join(directory, "absent.sqlite");
+		string readOnly = "";
+		try { SQLiteDatabase.openReadOnly(path); } catch (string error) { readOnly = error; }
+		Expect.isTrue(readOnly == f"SQLite: cannot open {path}: unable to open database file (code 14)", f"a missing file read-only: {readOnly}");
+		string readWrite = "";
+		try { SQLiteDatabase.openReadWrite(path); } catch (string error) { readWrite = error; }
+		Expect.isTrue(readWrite == readOnly, f"a missing file read-write: {readWrite}");
+		string immutable = "";
+		try { SQLiteDatabase.openImmutable(path); } catch (string error) { immutable = error; }
+		Expect.isTrue(immutable == readOnly, f"a missing file immutable: {immutable}");
+		Expect.isTrue(!FileSystem.exists(path), "a failed open creates nothing");
+		string folder = "";
+		try { SQLiteDatabase.create(directory); } catch (string error) { folder = error; }
+		Expect.isTrue(folder.startsWith(f"SQLite: cannot open {directory}: ") && folder.endsWith("(code 14)"), f"a directory: {folder}");
+		string nowhere = "";
+		try { SQLiteDatabase.create(PathTools.join(PathTools.join(directory, "no-such-folder"), "new.sqlite")); } catch (string error) { nowhere = error; }
+		Expect.isTrue(nowhere.endsWith("(code 14)"), f"a folder that does not exist: {nowhere}");
+		string blank = "";
+		try { SQLiteDatabase.openReadOnly(""); } catch (string error) { blank = error; }
+		Expect.isTrue(blank == "SQLite: a database needs a path", "an empty path");
+	}
+
+	private class void notADatabase(string directory) {
+		string path = PathTools.join(directory, "notes.txt");
+		Expect.isTrue(FileSystem.writeText(path, Strings.repeat("This file is a plain text note, not a database.\n", 64)), "a text file");
+		string readOnly = "";
+		try { SQLiteDatabase.openReadOnly(path); } catch (string error) { readOnly = error; }
+		Expect.isTrue(readOnly == f"SQLite: cannot open {path}: file is not a database (code 26)", f"a text file read-only: {readOnly}");
+		string readWrite = "";
+		try { SQLiteDatabase.openReadWrite(path); } catch (string error) { readWrite = error; }
+		string created = "";
+		try { SQLiteDatabase.create(path); } catch (string error) { created = error; }
+		string immutable = "";
+		try { SQLiteDatabase.openImmutable(path); } catch (string error) { immutable = error; }
+		Expect.isTrue(readWrite == readOnly && created == readOnly && immutable == readOnly, f"a text file in every mode: {readWrite} / {created} / {immutable}");
+		Expect.isTrue(FileSystem.readText(path).startsWith("This file is a plain text note"), "the file is untouched");
+	}
+
+	private class void readOnlyWrites(string directory) {
+		string path = PathTools.join(directory, "readonly.sqlite");
+		SQLiteDatabase writer = SQLiteDatabase.create(path);
+		writer.execute("CREATE TABLE entry(value INTEGER); INSERT INTO entry VALUES (1);");
+		writer.close();
+		SQLiteDatabase reader = SQLiteDatabase.openReadOnly(path);
+		string inserted = "";
+		try { reader.execute("INSERT INTO entry VALUES (2)"); } catch (string error) { inserted = error; }
+		Expect.isTrue(inserted == "SQLite: attempt to write a readonly database (code 8) in: INSERT INTO entry VALUES (2)", f"a write through a read-only connection: {inserted}");
+		Expect.isTrue(reader.lastPrimaryErrorCode() == SQLITE_CODE_READ_ONLY, "the read-only code");
+		string created = "";
+		try { reader.run("CREATE TABLE other(a)"); } catch (string error) { created = error; }
+		Expect.isTrue(created.startsWith("SQLite: attempt to write a readonly database (code 8)"), "a schema change through a read-only connection");
+		Expect.isTrue(reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 1LL, "nothing was written");
+	}
+
+	private class void busy(string directory) {
+		string path = PathTools.join(directory, "busy.sqlite");
+		SQLiteDatabase first = SQLiteDatabase.create(path);
+		first.execute("CREATE TABLE entry(value INTEGER)");
+		SQLiteDatabase second = SQLiteDatabase.openReadWrite(path);
+		SQLiteTransaction holding = first.begin(SQLITE_LOCKING_IMMEDIATE);
+		first.execute("INSERT INTO entry VALUES (1)");
+		string began = "";
+		try { second.begin(SQLITE_LOCKING_IMMEDIATE); } catch (string error) { began = error; }
+		Expect.isTrue(began == "SQLite: database is locked (code 5) in: BEGIN IMMEDIATE", f"a second writer: {began}");
+		Expect.isTrue(second.lastPrimaryErrorCode() == SQLITE_CODE_BUSY && !second.inTransaction(), "the busy code");
+		SQLiteStatement insert = second.prepare("INSERT INTO entry VALUES (?)");
+		insert.bindInt(1, 2LL);
+		string wrote = "";
+		try { insert.run(); } catch (string error) { wrote = error; }
+		Expect.isTrue(wrote == "SQLite: database is locked (code 5) in: INSERT INTO entry VALUES (?)", f"a write while another connection writes: {wrote}");
+		Expect.isTrue(second.query("SELECT count(*) FROM entry").get(0).getInt(0) == 0LL, "a reader still sees the committed rows");
+		second.setBusyTimeout(200);
+		long long start = MonotonicClock.milliseconds();
+		string waited = "";
+		try { insert.run(); } catch (string error) { waited = error; }
+		long long elapsed = MonotonicClock.milliseconds() - start;
+		Expect.isTrue(waited == wrote && elapsed >= 150LL && elapsed < 5000LL, f"the busy timeout waits before it fails: {elapsed} ms");
+		holding.commit();
+		Expect.isTrue(insert.run() == 1LL, "the write goes through once the lock is free");
+		Expect.isTrue(first.query("SELECT count(*) FROM entry").get(0).getInt(0) == 2LL, "both rows are stored");
+		SQLiteDatabase waiting = SQLiteDatabase.openReadWrite(path, 200);
+		SQLiteTransaction again = first.begin(SQLITE_LOCKING_EXCLUSIVE);
+		start = MonotonicClock.milliseconds();
+		string read = "";
+		try { waiting.query("SELECT count(*) FROM entry"); } catch (string error) { read = error; }
+		elapsed = MonotonicClock.milliseconds() - start;
+		Expect.isTrue(read == "SQLite: database is locked (code 5) in: SELECT count(*) FROM entry" && elapsed >= 150LL, f"an exclusive lock keeps readers out, and the timeout given at open applies: {read} after {elapsed} ms");
+		again.rollback();
+		Expect.isTrue(waiting.query("SELECT count(*) FROM entry").get(0).getInt(0) == 2LL, "the reader gets in after the rollback");
+	}
+
+	private class void locked() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE entry(value INTEGER); INSERT INTO entry VALUES (1), (2);");
+		SQLiteStatement select = database.prepare("SELECT value FROM entry");
+		Expect.isTrue(select.step(), "a statement in the middle of the table");
+		string dropped = "";
+		try { database.execute("DROP TABLE entry"); } catch (string error) { dropped = error; }
+		Expect.isTrue(dropped == "SQLite: database table is locked (code 6) in: DROP TABLE entry", f"dropping a table a statement is reading: {dropped}");
+		Expect.isTrue(database.lastPrimaryErrorCode() == SQLITE_CODE_LOCKED, "the locked code");
+		select.reset();
+		database.execute("DROP TABLE entry");
+	}
+}

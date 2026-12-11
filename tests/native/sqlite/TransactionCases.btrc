@@ -1,0 +1,151 @@
+/* Transactions as scopes: commit, explicit rollback, rollback at scope exit. */
+import Library.Core.Collections.Vector;
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+class TransactionCases {
+	class void run(string directory) {
+		TransactionCases.commitAndRollback();
+		TransactionCases.scopeExit();
+		TransactionCases.oneAtATime();
+		TransactionCases.lockingModes(directory);
+		TransactionCases.closeRollsBack(directory);
+	}
+
+	private class long long count(SQLiteDatabase database) { return database.query("SELECT count(*) FROM entry").get(0).getInt(0); }
+
+	private class SQLiteDatabase entries() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE entry(value INTEGER UNIQUE)");
+		return database;
+	}
+
+	private class void commitAndRollback() {
+		SQLiteDatabase database = TransactionCases.entries();
+		Expect.isTrue(!database.inTransaction(), "no transaction yet");
+		SQLiteTransaction kept = database.begin();
+		Expect.isTrue(kept.isActive() && database.inTransaction(), "an open transaction");
+		database.execute("INSERT INTO entry VALUES (1)");
+		database.run("INSERT INTO entry VALUES (?)", [SQLiteValue.ofInt(2LL)]);
+		kept.commit();
+		Expect.isTrue(!kept.isActive() && !database.inTransaction() && TransactionCases.count(database) == 2LL, "commit keeps the rows");
+		string twice = "";
+		try { kept.commit(); } catch (string error) { twice = error; }
+		Expect.isTrue(twice == "SQLite: the transaction has ended", "a second commit");
+		kept.rollback();
+		Expect.isTrue(TransactionCases.count(database) == 2LL, "rollback after commit changes nothing");
+		SQLiteTransaction undone = database.begin(SQLITE_LOCKING_IMMEDIATE);
+		database.execute("INSERT INTO entry VALUES (3); DELETE FROM entry WHERE value = 1;");
+		Expect.isTrue(TransactionCases.count(database) == 2LL && database.query("SELECT min(value) FROM entry").get(0).getInt(0) == 2LL, "the transaction sees its own changes");
+		undone.rollback();
+		Expect.isTrue(!undone.isActive() && !database.inTransaction(), "rolled back");
+		Expect.isTrue(TransactionCases.count(database) == 2LL && database.query("SELECT min(value) FROM entry").get(0).getInt(0) == 1LL, "rollback undoes the insert and the delete");
+		undone.rollback();
+		string late = "";
+		try { undone.commit(); } catch (string error) { late = error; }
+		Expect.isTrue(late == "SQLite: the transaction has ended", "commit after rollback");
+		SQLiteTransaction failing = database.begin();
+		database.execute("INSERT INTO entry VALUES (10)");
+		string duplicate = "";
+		try { database.execute("INSERT INTO entry VALUES (10)"); } catch (string error) { duplicate = error; }
+		Expect.isTrue(duplicate.startsWith("SQLite: UNIQUE constraint failed") && failing.isActive(), "a failed statement leaves the transaction open");
+		failing.rollback();
+		Expect.isTrue(TransactionCases.count(database) == 2LL, "and its earlier rows roll back");
+	}
+
+	private class void insertAndLeave(SQLiteDatabase database) {
+		SQLiteTransaction transaction = database.begin();
+		database.execute("INSERT INTO entry VALUES (100), (101)");
+		Expect.isTrue(TransactionCases.count(database) == 2LL && transaction.isActive(), "rows inside the scope");
+	}
+
+	private class void insertAndThrow(SQLiteDatabase database) {
+		SQLiteTransaction transaction = database.begin(SQLITE_LOCKING_IMMEDIATE);
+		database.execute("INSERT INTO entry VALUES (200)");
+		if (transaction.isActive()) { throw "interrupted"; }
+		transaction.commit();
+	}
+
+	private class void insertAndCommit(SQLiteDatabase database) {
+		SQLiteTransaction transaction = database.begin();
+		database.execute("INSERT INTO entry VALUES (300)");
+		transaction.commit();
+	}
+
+	private class void scopeExit() {
+		SQLiteDatabase database = TransactionCases.entries();
+		TransactionCases.insertAndLeave(database);
+		Expect.isTrue(!database.inTransaction() && TransactionCases.count(database) == 0LL, "leaving the scope without commit rolls back");
+		string thrown = "";
+		try { TransactionCases.insertAndThrow(database); } catch (string error) { thrown = error; }
+		Expect.isTrue(thrown == "interrupted" && !database.inTransaction() && TransactionCases.count(database) == 0LL, "an error leaving the scope rolls back");
+		TransactionCases.insertAndCommit(database);
+		Expect.isTrue(!database.inTransaction() && TransactionCases.count(database) == 1LL, "a committed scope keeps its rows");
+		for i in range(3) {
+			SQLiteTransaction each = database.begin();
+			database.run("INSERT INTO entry VALUES (?)", [SQLiteValue.ofInt((long long)(400 + i))]);
+			if (i == 1) { each.commit(); }
+		}
+		Expect.isTrue(!database.inTransaction() && TransactionCases.count(database) == 2LL, "each loop pass is a scope");
+	}
+
+	private class void oneAtATime() {
+		SQLiteDatabase database = TransactionCases.entries();
+		SQLiteTransaction outer = database.begin();
+		database.execute("INSERT INTO entry VALUES (1)");
+		string nested = "";
+		try { database.begin(); } catch (string error) { nested = error; }
+		Expect.isTrue(nested == "SQLite: cannot start a transaction within a transaction (code 1) in: BEGIN DEFERRED", f"a second begin: {nested}");
+		Expect.isTrue(outer.isActive() && database.inTransaction(), "the failed begin leaves the first transaction open");
+		outer.commit();
+		Expect.isTrue(TransactionCases.count(database) == 1LL, "and it still commits");
+		SQLiteTransaction manual = database.begin();
+		database.execute("INSERT INTO entry VALUES (2); ROLLBACK;");
+		Expect.isTrue(!manual.isActive(), "a ROLLBACK in SQL ends the transaction object too");
+		string ended = "";
+		try { manual.commit(); } catch (string error) { ended = error; }
+		Expect.isTrue(ended == "SQLite: the transaction has ended" && TransactionCases.count(database) == 1LL, "nothing left to commit");
+	}
+
+	private class void lockingModes(string directory) {
+		string path = PathTools.join(directory, "locking.sqlite");
+		SQLiteDatabase first = SQLiteDatabase.create(path);
+		first.execute("CREATE TABLE entry(value INTEGER UNIQUE)");
+		SQLiteDatabase second = SQLiteDatabase.openReadWrite(path);
+		SQLiteTransaction deferredFirst = first.begin(SQLITE_LOCKING_DEFERRED);
+		SQLiteTransaction deferredSecond = second.begin(SQLITE_LOCKING_DEFERRED);
+		Expect.isTrue(TransactionCases.count(first) == 0LL && TransactionCases.count(second) == 0LL, "two deferred transactions read side by side");
+		deferredSecond.rollback();
+		deferredFirst.rollback();
+		SQLiteTransaction immediate = first.begin(SQLITE_LOCKING_IMMEDIATE);
+		string writer = "";
+		try { second.begin(SQLITE_LOCKING_IMMEDIATE); } catch (string error) { writer = error; }
+		Expect.isTrue(second.lastPrimaryErrorCode() == SQLITE_CODE_BUSY && !writer.isEmpty(), "immediate takes the write lock at once");
+		Expect.isTrue(TransactionCases.count(second) == 0LL, "immediate lets others read");
+		immediate.commit();
+		SQLiteTransaction exclusive = first.begin(SQLITE_LOCKING_EXCLUSIVE);
+		string reader = "";
+		try { TransactionCases.count(second); } catch (string error) { reader = error; }
+		Expect.isTrue(second.lastPrimaryErrorCode() == SQLITE_CODE_BUSY && reader.startsWith("SQLite: database is locked"), "exclusive keeps readers out");
+		first.execute("INSERT INTO entry VALUES (7)");
+		exclusive.commit();
+		Expect.isTrue(TransactionCases.count(second) == 1LL, "the committed row is visible to the other connection");
+	}
+
+	private class void closeRollsBack(string directory) {
+		string path = PathTools.join(directory, "close.sqlite");
+		SQLiteDatabase database = SQLiteDatabase.create(path);
+		database.execute("CREATE TABLE entry(value INTEGER UNIQUE); INSERT INTO entry VALUES (1);");
+		SQLiteTransaction open = database.begin();
+		database.execute("INSERT INTO entry VALUES (2)");
+		database.close();
+		Expect.isTrue(!open.isActive(), "a closed database has no transaction");
+		open.rollback();
+		string committed = "";
+		try { open.commit(); } catch (string error) { committed = error; }
+		Expect.isTrue(committed == "SQLite: the transaction has ended", "commit after the database closed");
+		SQLiteDatabase reopened = SQLiteDatabase.openReadOnly(path);
+		Expect.isTrue(TransactionCases.count(reopened) == 1LL, "closing with a transaction open rolls it back");
+	}
+}

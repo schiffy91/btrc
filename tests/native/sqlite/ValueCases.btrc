@@ -1,0 +1,303 @@
+/* Every way to bind a parameter and to read a column, streamed and copied. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+class ValueCases {
+	class void run(string directory) {
+		ValueCases.library();
+		ValueCases.bindByIndex();
+		ValueCases.bindByName();
+		ValueCases.lenientReads();
+		ValueCases.copiedRows();
+		ValueCases.embeddedNul();
+		ValueCases.largeValues();
+		ValueCases.reuse();
+		ValueCases.counters();
+		ValueCases.limitsAndDefensiveMode();
+		ValueCases.openModes(directory);
+	}
+
+	private class Bytes hex(string digits) {
+		Bytes? bytes = Bytes.fromHex(digits);
+		if (bytes == null) { throw f"bad hex {digits}"; }
+		return bytes;
+	}
+
+	private class SQLiteDatabase cells() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		database.execute("CREATE TABLE cell(id INTEGER PRIMARY KEY, i, r, t, b, flag, n)");
+		return database;
+	}
+
+	private class void library() {
+		Expect.isTrue(!SQLite.libraryVersion().isEmpty(), "the library has a version");
+		Expect.isTrue(!SQLite.isBundled() || SQLite.libraryVersion() == "3.53.3", "the bundled library is 3.53.3");
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		Expect.isTrue(database.query("SELECT sqlite_version()").get(0).getText(0) == SQLite.libraryVersion(), "the connection runs the reported library");
+		Expect.isTrue(database.isOpen() && !database.isReadOnly() && database.path() == ":memory:", "an in-memory database is writable");
+	}
+
+	private class void bindByIndex() {
+		SQLiteDatabase database = ValueCases.cells();
+		SQLiteStatement insert = database.prepare("INSERT INTO cell(i, r, t, b, flag, n) VALUES (?1, ?2, ?3, ?4, ?5, ?6)");
+		Expect.isTrue(insert.parameterCount() == 6 && !insert.isReadOnly() && insert.isOpen(), "six parameters");
+		Expect.isTrue(insert.sql() == "INSERT INTO cell(i, r, t, b, flag, n) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", "the statement keeps its SQL");
+		insert.bindInt(1, 9223372036854775807LL);
+		insert.bindDouble(2, -1.25);
+		insert.bindText(3, "héllo ✓");
+		insert.bindBytes(4, ValueCases.hex("00ff7f00"));
+		insert.bindBool(5, true);
+		insert.bindNull(6);
+		Expect.isTrue(insert.run() == 1LL, "one row inserted");
+		Expect.isTrue(database.lastInsertRowId() == 1LL && database.changes() == 1LL, "row id 1");
+		SQLiteStatement select = database.prepare("SELECT i, r, t, b, flag, n FROM cell");
+		Expect.isTrue(select.isReadOnly() && select.columnCount() == 6, "six columns");
+		Expect.isTrue(select.columnName(0) == "i" && select.columnName(5) == "n", "column names");
+		string early = "";
+		try { select.columnInt(0); } catch (string error) { early = error; }
+		Expect.isTrue(early == "SQLite: no row to read in: SELECT i, r, t, b, flag, n FROM cell", f"reading before the first step: {early}");
+		Expect.isTrue(select.step(), "a row");
+		Expect.isTrue(select.columnType(0) == SQLITE_TYPE_INTEGER && select.columnInt(0) == 9223372036854775807LL, "int64 max");
+		Expect.isTrue(select.columnType(1) == SQLITE_TYPE_REAL && select.columnDouble(1) == -1.25, "a real");
+		Expect.isTrue(select.columnType(2) == SQLITE_TYPE_TEXT && select.columnText(2) == "héllo ✓", "UTF-8 text");
+		Expect.isTrue(select.columnBytes(2) == Bytes.fromString("héllo ✓"), "text as bytes");
+		Expect.isTrue(select.columnType(3) == SQLITE_TYPE_BLOB && select.columnBytes(3).toHex() == "00ff7f00", "a byte string");
+		Expect.isTrue(select.columnType(4) == SQLITE_TYPE_INTEGER && select.columnBool(4) && select.columnInt(4) == 1LL, "a flag");
+		Expect.isTrue(select.columnType(5) == SQLITE_TYPE_NULL && select.columnIsNull(5) && !select.columnIsNull(0), "a NULL");
+		Expect.isTrue(select.columnTextOrNull(5) == null && select.columnBytesOrNull(5) == null, "NULL reads as null");
+		Expect.isTrue(select.columnText(5) == "" && select.columnBytes(5).length == 0, "NULL reads as empty");
+		Expect.isTrue(select.columnInt(5) == 0LL && select.columnDouble(5) == 0.0 && !select.columnBool(5), "NULL reads as zero");
+		Expect.isTrue(select.columnIntOr(5, -7LL) == -7LL && select.columnDoubleOr(5, 2.5) == 2.5, "fallbacks for NULL");
+		Expect.isTrue(select.columnIntOr(4, -7LL) == 1LL && select.columnDoubleOr(1, 2.5) == -1.25, "fallbacks unused for values");
+		string beyond = "";
+		try { select.columnInt(6); } catch (string error) { beyond = error; }
+		Expect.isTrue(beyond == "SQLite: column 6 is out of range (the statement has 6) in: SELECT i, r, t, b, flag, n FROM cell", f"a column past the end: {beyond}");
+		string below = "";
+		try { select.columnName(-1); } catch (string error) { below = error; }
+		Expect.isTrue(below.startsWith("SQLite: column -1 is out of range"), "a negative column");
+		SQLiteRow copy = select.row();
+		Expect.isTrue(!select.step(), "one row only");
+		Expect.isTrue(copy.length == 6 && copy.getInt(0) == 9223372036854775807LL && copy.getBytes(3).toHex() == "00ff7f00", "a copied row outlives the step");
+		string late = "";
+		try { select.row(); } catch (string error) { late = error; }
+		Expect.isTrue(late.startsWith("SQLite: no row to read"), "no row after the end");
+	}
+
+	private class void bindByName() {
+		SQLiteDatabase database = ValueCases.cells();
+		SQLiteStatement insert = database.prepare("INSERT INTO cell(i, r, t, b, flag, n) VALUES (:i, @r, $t, :b, :flag, :n)");
+		Expect.isTrue(insert.parameterIndex(":i") == 1 && insert.parameterIndex("@r") == 2 && insert.parameterIndex("$t") == 3, "named parameters have numbers");
+		Expect.isTrue(insert.parameterIndex(":missing") == 0 && insert.parameterIndex("i") == 0, "an unknown name is 0");
+		insert.bindNamed(":i", SQLiteValue.ofInt(-9223372036854775807LL - 1LL));
+		insert.bindNamed("@r", SQLiteValue.ofDouble(2.5));
+		insert.bindNamed("$t", SQLiteValue.ofText(""));
+		insert.bindNamed(":b", SQLiteValue.ofBytes(Bytes()));
+		insert.bindNamed(":flag", SQLiteValue.ofBool(false));
+		insert.bindNamed(":n", SQLiteValue.ofNull());
+		string missing = "";
+		try { insert.bindNamed(":nope", SQLiteValue.ofInt(1LL)); } catch (string error) { missing = error; }
+		Expect.isTrue(missing == "SQLite: no parameter named :nope in: INSERT INTO cell(i, r, t, b, flag, n) VALUES (:i, @r, $t, :b, :flag, :n)", f"a missing name: {missing}");
+		insert.bindInt(insert.parameterIndex(":flag"), 0LL);
+		Expect.isTrue(insert.run() == 1LL, "one row inserted");
+		SQLiteRow row = database.query("SELECT i, r, t, b, flag, n, typeof(t), typeof(b) FROM cell").get(0);
+		Expect.isTrue(row.getInt(0) == -9223372036854775807LL - 1LL && row.type(0) == SQLITE_TYPE_INTEGER, "int64 min");
+		Expect.isTrue(row.getDouble(1) == 2.5, "a real by name");
+		Expect.isTrue(row.type(2) == SQLITE_TYPE_TEXT && row.getText(2) == "" && row.textOrNull(2) != null, "empty text is not NULL");
+		Expect.isTrue(row.type(3) == SQLITE_TYPE_BLOB && row.getBytes(3).length == 0 && row.bytesOrNull(3) != null, "an empty byte string is not NULL");
+		Expect.isTrue(row.getText(6) == "text" && row.getText(7) == "blob", "SQLite agrees about the classes");
+		Expect.isTrue(row.type(4) == SQLITE_TYPE_INTEGER && !row.getBool(4), "false is 0");
+		Expect.isTrue(row.isNull(5), "NULL by name");
+	}
+
+	private class void lenientReads() {
+		SQLiteDatabase database = ValueCases.cells();
+		long long changed = database.run("INSERT INTO cell(i, r, t, b, flag, n) VALUES (?, ?, ?, ?, ?, ?)", [
+			SQLiteValue.ofText("12abc"), SQLiteValue.ofText(" 3.5e2x"), SQLiteValue.ofInt(7LL),
+			SQLiteValue.ofDouble(1.5), SQLiteValue.ofText("yes"), SQLiteValue.ofDouble(-8.9)
+		]);
+		Expect.isTrue(changed == 1LL, "one row inserted");
+		SQLiteStatement select = database.prepare("SELECT i, r, t, b, flag, n FROM cell");
+		Expect.isTrue(select.step(), "a row");
+		Expect.isTrue(select.columnInt(0) == 12LL && select.columnDouble(0) == 12.0, "text with a leading integer");
+		Expect.isTrue(select.columnDouble(1) == 350.0, "text with a leading number");
+		Expect.isTrue(select.columnText(2) == "7" && select.columnDouble(2) == 7.0, "an integer as text and as a real");
+		Expect.isTrue(select.columnText(3) == "1.5" && select.columnInt(3) == 1LL, "a real as text and as an integer");
+		Expect.isTrue(!select.columnBool(4) && select.columnInt(4) == 0LL, "text without a number is 0");
+		Expect.isTrue(select.columnInt(5) == -8LL, "a real truncates toward zero");
+		SQLiteRow row = select.row();
+		select.close();
+		Expect.isTrue(row.getInt(0) == 12LL && row.getDouble(1) == 350.0 && row.getText(2) == "7", "the copy converts the same way");
+		Expect.isTrue(row.getText(3) == "1.5" && row.getInt(3) == 1LL && row.getInt(5) == -8LL && !row.getBool(4), "the copy converts numbers the same way");
+		Expect.isTrue(row.getBytes(2) == Bytes.fromString("7") && row.getBytes(0) == Bytes.fromString("12abc"), "the copy gives a value's text as bytes");
+		Expect.isTrue(row.intOr(0, 5LL) == 12LL && row.doubleOr(1, 5.0) == 350.0, "fallbacks unused for values");
+		SQLiteRow big = database.query("SELECT 1e300, -1e300, 9223372036854775807, 'x'").get(0);
+		Expect.isTrue(big.getInt(0) == 9223372036854775807LL && big.getInt(1) == -9223372036854775807LL - 1LL, "a real past int64 clamps");
+		Expect.isTrue(big.getDouble(2) == 9223372036854775807.0 && big.getDouble(3) == 0.0, "an integer as a real");
+	}
+
+	private class void copiedRows() {
+		SQLiteDatabase database = ValueCases.cells();
+		SQLiteStatement insert = database.prepare("INSERT INTO cell(i, t, b) VALUES (?, ?, ?)");
+		for i in range(5) {
+			insert.bindInt(1, (long long)i);
+			if (i == 3) { insert.bindNull(2); } else { insert.bindText(2, f"row {i}"); }
+			insert.bindBytes(3, ValueCases.hex("0a0b"));
+			insert.run();
+		}
+		SQLiteRows rows = database.query("SELECT id AS key, i, t AS label, b FROM cell WHERE i >= ? ORDER BY i", [SQLiteValue.ofInt(1LL)]);
+		Expect.isTrue(rows.length == 4 && !rows.isEmpty() && rows.columnCount() == 4, "four rows of four columns");
+		Expect.isTrue(rows.columnName(0) == "key" && rows.columnName(2) == "label", "AS names");
+		long long sum = 0LL;
+		int unnamed = 0;
+		int seen = 0;
+		for row in rows {
+			sum += row.getInt(1);
+			if (row.isNull(2)) { unnamed += 1; }
+			Expect.isTrue(row.named("b").asBytes().toHex() == "0a0b" && row.columnIndex("label") == 2, "columns by name");
+			seen += 1;
+		}
+		Expect.isTrue(seen == 4 && sum == 10LL && unnamed == 1, "for-in visits every row");
+		SQLiteRow? first = rows.first();
+		Expect.isTrue(first != null && first.getText(2) == "row 1" && first.named("key").asInt() == 2LL, "the first row");
+		Expect.isTrue(rows.get(2).textOrNull(2) == null && rows.get(2).getText(2) == "", "NULL text in a copy");
+		Expect.isTrue(rows.get(3).value(1).type() == SQLITE_TYPE_INTEGER && rows.get(3).columnName(1) == "i", "a value and its column");
+		Expect.isTrue(rows.get(0).columnIndex("nope") == -1, "an unknown column name");
+		string unknown = "";
+		try { rows.get(0).named("nope"); } catch (string error) { unknown = error; }
+		Expect.isTrue(unknown == "SQLite: the row has no column named nope", "an unknown column throws");
+		string beyond = "";
+		try { rows.get(0).getInt(4); } catch (string error) { beyond = error; }
+		Expect.isTrue(beyond == "SQLite: column 4 is out of range (the row has 4)", "a column past the row");
+		string absent = "";
+		try { rows.get(4); } catch (string error) { absent = error; }
+		Expect.isTrue(absent == "SQLite: row 4 is out of range (the result has 4)", "a row past the result");
+		SQLiteRows none = database.query("SELECT i, t FROM cell WHERE i > 100");
+		Expect.isTrue(none.isEmpty() && none.length == 0 && none.first() == null && none.columnCount() == 2 && none.columnName(1) == "t", "an empty result keeps its columns");
+		SQLiteRows effect = database.query("DELETE FROM cell WHERE i = 4");
+		Expect.isTrue(effect.isEmpty() && effect.columnCount() == 0 && database.changes() == 1LL, "a statement without rows");
+		SQLiteValue built = SQLiteValue.ofBytes(ValueCases.hex("ff00"));
+		Expect.isTrue(built.type() == SQLITE_TYPE_BLOB && built.asBytes().toHex() == "ff00" && !built.isNull(), "a built byte string");
+		Expect.isTrue(SQLiteValue.ofNull().bytesOrNull() == null && SQLiteValue.ofNull().asText() == "" && SQLiteValue.ofNull().asInt() == 0LL, "a built NULL");
+		Expect.isTrue(SQLiteValue.ofInt(42LL).asText() == "42" && SQLiteValue.ofInt(42LL).asDouble() == 42.0 && SQLiteValue.ofBool(true).asBool(), "a built integer");
+		Expect.isTrue(SQLiteValue.ofDouble(2.75).asInt() == 2LL && SQLiteValue.ofDouble(2.75).type() == SQLITE_TYPE_REAL, "a built real");
+		Expect.isTrue(SQLiteValue.ofText("abc").asBytes() == Bytes.fromString("abc") && SQLiteValue.ofText("abc").type() == SQLITE_TYPE_TEXT, "built text");
+	}
+
+	private class void embeddedNul() {
+		SQLiteDatabase database = SQLiteDatabase.inMemory();
+		SQLiteStatement select = database.prepare("SELECT CAST(x'610062' AS TEXT) AS t, x'610062' AS b");
+		Expect.isTrue(select.step(), "a row");
+		Expect.isTrue(select.columnType(0) == SQLITE_TYPE_TEXT && select.columnText(0) == "a", "text stops at its first NUL as a string");
+		Expect.isTrue(select.columnBytes(0).toHex() == "610062" && select.columnBytes(1).toHex() == "610062", "the bytes keep the NUL");
+		SQLiteRow row = select.row();
+		Expect.isTrue(row.getText(0) == "a" && row.getBytes(0).toHex() == "610062" && row.getBytes(1).toHex() == "610062", "the copy keeps the NUL too");
+		Expect.isTrue(row.getText(1) == "a" && row.type(1) == SQLITE_TYPE_BLOB, "a byte string read as text");
+	}
+
+	private class void largeValues() {
+		SQLiteDatabase database = ValueCases.cells();
+		string text = Strings.repeat("lightroom develop settings ", 4000);
+		Bytes blob = Bytes.zeros(1048576);
+		for i in range(blob.length) { blob.set(i, (i * 31 + 7) & 255); }
+		database.run("INSERT INTO cell(t, b) VALUES (?, ?)", [SQLiteValue.ofText(text), SQLiteValue.ofBytes(blob)]);
+		SQLiteStatement select = database.prepare("SELECT t, b, length(t), length(b) FROM cell");
+		Expect.isTrue(select.step(), "a row");
+		Expect.isTrue(select.columnInt(2) == 108000LL && select.columnInt(3) == 1048576LL, "SQLite's lengths");
+		Expect.isTrue(select.columnText(0) == text, "108000 characters of text");
+		Expect.isTrue(select.columnBytes(1) == blob, "a megabyte of bytes");
+		SQLiteRow row = select.row();
+		Expect.isTrue(row.getText(0) == text && row.getBytes(1) == blob, "the copy holds both");
+	}
+
+	private class void reuse() {
+		SQLiteDatabase database = ValueCases.cells();
+		SQLiteStatement insert = database.prepare("INSERT INTO cell(i, t) VALUES (?, ?)");
+		insert.bindInt(1, 1LL);
+		insert.bindText(2, "kept");
+		insert.run();
+		insert.run();
+		insert.clearBindings();
+		insert.run();
+		SQLiteRows rows = database.query("SELECT i, t FROM cell ORDER BY id");
+		Expect.isTrue(rows.length == 3 && rows.get(1).getText(1) == "kept" && rows.get(1).getInt(0) == 1LL, "bound values stay for the next run");
+		Expect.isTrue(rows.get(2).isNull(0) && rows.get(2).isNull(1), "cleared parameters are NULL");
+		SQLiteStatement select = database.prepare("SELECT id FROM cell WHERE id >= ? ORDER BY id");
+		select.bindInt(1, 2LL);
+		Expect.isTrue(select.step() && select.columnInt(0) == 2LL, "the first row");
+		select.reset();
+		Expect.isTrue(select.step() && select.columnInt(0) == 2LL, "reset starts over");
+		Expect.isTrue(select.step() && select.columnInt(0) == 3LL && !select.step(), "the rest");
+		Expect.isTrue(select.step() && select.columnInt(0) == 2LL, "a finished statement runs again");
+		select.reset();
+		select.bindInt(1, 3LL);
+		Expect.isTrue(select.rows().length == 1 && select.rows().length == 1, "rows twice");
+		SQLiteStatement trailing = database.prepare("SELECT count(*) FROM cell; -- every row\n  ");
+		Expect.isTrue(trailing.step() && trailing.columnInt(0) == 3LL, "white space and a comment may follow the statement");
+	}
+
+	private class void counters() {
+		SQLiteDatabase database = ValueCases.cells();
+		database.execute("INSERT INTO cell(i) VALUES (1), (2), (3)");
+		Expect.isTrue(database.changes() == 3LL && database.totalChanges() == 3LL && database.lastInsertRowId() == 3LL, "three inserted");
+		Expect.isTrue(database.run("UPDATE cell SET i = i + 10 WHERE i >= ?", [SQLiteValue.ofInt(2LL)]) == 2LL, "two updated");
+		Expect.isTrue(database.changes() == 2LL && database.totalChanges() == 5LL, "the counters follow");
+		database.run("INSERT INTO cell(id, i) VALUES (?, ?)", [SQLiteValue.ofInt(4000000000LL), SQLiteValue.ofInt(0LL)]);
+		Expect.isTrue(database.lastInsertRowId() == 4000000000LL, "a row id past 32 bits");
+		Expect.isTrue(database.run("DELETE FROM cell") == 4LL && database.totalChanges() == 10LL, "four deleted");
+	}
+
+	private class void limitsAndDefensiveMode() {
+		SQLiteDatabase database = ValueCases.cells();
+		int before = database.setLimit(SQLITE_BOUND_SQL_LENGTH, 200);
+		Expect.isTrue(before > 200 && database.setLimit(SQLITE_BOUND_SQL_LENGTH, -1) == 200, "the SQL length limit lowers");
+		string oversized = "SELECT '" + Strings.repeat("x", 300) + "'";
+		string refused = "";
+		try { database.query(oversized); } catch (string error) { refused = error; }
+		Expect.isTrue(database.lastPrimaryErrorCode() == 18 && refused.startsWith("SQLite: "), f"SQL past the limit is too big: {refused}");
+		Expect.isTrue(database.setLimit(SQLITE_BOUND_PARAMETER_NUMBER, 3) > 3, "the parameter limit lowers");
+		string many = "";
+		try { database.prepare("SELECT ?1, ?2, ?3, ?4"); } catch (string error) { many = error; }
+		Expect.isTrue(!many.isEmpty() && database.lastPrimaryErrorCode() == SQLITE_CODE_ERROR, f"a fourth parameter is refused: {many}");
+		Expect.isTrue(database.setLimit(SQLITE_BOUND_COLUMNS, -1) > 0 && database.setLimit(SQLITE_BOUND_VALUE_LENGTH, -1) > 0, "limits read back");
+
+		/* Apple's library starts a connection in defensive mode, so the
+		 * unguarded connection turns it off before it writes the schema. */
+		SQLiteDatabase open = ValueCases.cells();
+		open.setDefensive(false);
+		open.execute("PRAGMA writable_schema=ON; UPDATE sqlite_master SET sql = sql; PRAGMA writable_schema=OFF;");
+		SQLiteDatabase guarded = ValueCases.cells();
+		guarded.setDefensive(true);
+		string kept = "";
+		try { guarded.execute("PRAGMA writable_schema=ON; UPDATE sqlite_master SET sql = sql;"); } catch (string error) { kept = error; }
+		Expect.isTrue(!kept.isEmpty() && guarded.lastPrimaryErrorCode() == SQLITE_CODE_ERROR, f"defensive mode protects the schema table: {kept}");
+		guarded.setDefensive(false);
+		guarded.execute("PRAGMA writable_schema=ON; UPDATE sqlite_master SET sql = sql; PRAGMA writable_schema=OFF;");
+	}
+
+	private class void openModes(string directory) {
+		string path = PathTools.join(directory, "modes # 100%.sqlite");
+		SQLiteDatabase created = SQLiteDatabase.create(path);
+		Expect.isTrue(created.path() == path && !created.isReadOnly(), "create makes the file");
+		created.execute("CREATE TABLE entry(value TEXT); INSERT INTO entry VALUES ('one');");
+		created.close();
+		Expect.isTrue(!created.isOpen() && FileSystem.isFile(path), "the file is on disk");
+		SQLiteDatabase writer = SQLiteDatabase.openReadWrite(path, 250);
+		writer.execute("INSERT INTO entry VALUES ('two')");
+		Expect.isTrue(!writer.isReadOnly(), "read-write");
+		writer.close();
+		SQLiteDatabase reader = SQLiteDatabase.openReadOnly(path);
+		Expect.isTrue(reader.isReadOnly() && reader.query("SELECT count(*) FROM entry").get(0).getInt(0) == 2LL, "read-only reads");
+		reader.close();
+		SQLiteDatabase snapshot = SQLiteDatabase.openImmutable(path);
+		Expect.isTrue(snapshot.isReadOnly() && snapshot.query("SELECT group_concat(value, ',') FROM entry").get(0).getText(0) == "one,two", "immutable reads a path with # and % in it");
+		string refused = "";
+		try { snapshot.execute("INSERT INTO entry VALUES ('three')"); } catch (string error) { refused = error; }
+		Expect.isTrue(snapshot.lastPrimaryErrorCode() == SQLITE_CODE_READ_ONLY, f"immutable refuses a write: {refused}");
+		snapshot.close();
+		Expect.isTrue(!FileSystem.exists(path + "-journal") && !FileSystem.exists(path + "-wal"), "nothing left beside the file");
+	}
+}

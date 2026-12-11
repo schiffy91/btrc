@@ -1,0 +1,38 @@
+/* Library.Data.SQLite against a real SQLite library.
+ * tests/unit/python/test_native_sqlite.py builds this program with both
+ * compilers, once against the SQLite the host supplies and once against the
+ * bundled library. Each group of cases prints one PASS line; a failed check
+ * throws, which ends the program with status 1. */
+import Library.Data.SQLite;
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+import ./ValueCases.btrc;
+import ./ErrorCases.btrc;
+import ./TransactionCases.btrc;
+import ./ConcurrencyCases.btrc;
+import ./LightroomCatalog.btrc;
+
+int main() {
+	string directory = FileSystem.tempDir("btrc-sqlite-");
+	Expect.isTrue(!directory.isEmpty(), "a temporary directory");
+	int status = 0;
+	try {
+		ValueCases.run(directory);
+		print("PASS: every bind and column type");
+		ErrorCases.run(directory);
+		print("PASS: every error path");
+		TransactionCases.run(directory);
+		print("PASS: transactions commit and roll back");
+		ConcurrencyCases.run(directory);
+		print("PASS: a second connection reads on another thread while a writer commits");
+		LightroomCatalog.run(directory);
+		print("PASS: a Lightroom catalog written, reopened read-only and joined");
+		print(f"library={SQLite.libraryVersion()} bundled={SQLite.isBundled()}");
+	} catch (string error) {
+		print(f"FAIL: {error}");
+		status = 1;
+	}
+	FileSystem.removeRecursive(directory);
+	return status;
+}

@@ -1,0 +1,16 @@
+//! SQLite databases: open, query, bind, iterate and transact.
+//!
+//! `SQLiteDatabase` is a connection to a file or an in-memory database.
+//! `SQLiteStatement` is one prepared statement with typed binding by index
+//! or by name and typed column reads. `SQLiteRows` holds a finished result
+//! for `for row in`, and `SQLiteTransaction` rolls back at scope exit unless
+//! it was committed. A failure throws SQLite's message, its result code and
+//! the SQL that failed.
+//!
+//! macOS and iOS use the system's `libsqlite3`. Windows loads
+//! `winsqlite3.dll` from the system directory at run time. Linux, Android
+//! and the browser have no SQLite a program can count on, so there the
+//! package compiles the SQLite 3.53.3 amalgamation it carries in `Bundled`.
+//! `SQLite.libraryVersion` and `SQLite.isBundled` report which one a program
+//! runs on. The versions differ, so SQL that needs a recent SQLite must check
+//! the version first.
