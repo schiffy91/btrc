@@ -31953,6 +31953,11 @@ doc = "Adds a font file, reading it now."
 
 [[members]]
 type = "UIFontSet"
+name = "addBytes"
+doc = "Adds a font from its bytes."
+
+[[members]]
+type = "UIFontSet"
 name = "advance"
 doc = "The advance of one character in pixels. A character not measured before loads its outline (or, for a colour bitmap font, decodes its image) on the calling thread."
 
@@ -31968,6 +31973,11 @@ doc = "The face of `font` at a whole pixel size, parsed from the font's bytes on
 
 [[members]]
 type = "UIFontSet"
+name = "fromBytes"
+doc = "A set whose font 0 is a font's bytes, for a program that has no file system to read fonts from or carries its fonts with it."
+
+[[members]]
+type = "UIFontSet"
 name = "length"
 doc = "How many fonts the set has."
 
@@ -31979,7 +31989,7 @@ doc = "The font's line height at a size, in points."
 [[members]]
 type = "UIFontSet"
 name = "path"
-doc = "The file a font was read from."
+doc = "The file a font was read from, or the name it was added under."
 
 [[members]]
 type = "UIFontSet"
@@ -31994,7 +32004,7 @@ doc = "Backing pixels per logical point; text measures and rasterizes at this sc
 [[members]]
 type = "UIFontSet"
 name = "systemFontPath"
-doc = "The first existing file among the places macOS, iOS, Linux, Windows and Android keep their interface font."
+doc = "The file the system interface font is read from: the first existing file among the places macOS, iOS, Linux, Windows and Android keep it."
 
 [[members]]
 type = "UIFontSet"
