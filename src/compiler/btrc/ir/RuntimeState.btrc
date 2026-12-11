@@ -9,29 +9,138 @@
 import Library.Core.Text.Strings;
 
 class RuntimeUnitState {
+	/* `source` with every comment blanked to spaces and the contents of every
+	 * string or character literal to `x`; newlines stay, so offsets match.
+	 * `openColumns` receives, per line, the column where a block comment still
+	 * open at the end of that line began (0 when it began on an earlier line),
+	 * or -1. */
+	class string codeMask(string source, Vector<int> openColumns) {
+		StringBuilder out = StringBuilder();
+		/* 0 code, 1 block comment, 2 line comment, 3 string or character literal */
+		int state = 0;
+		char quote = ' ';
+		int lineStart = 0;
+		int commentStart = 0;
+		int index = 0;
+		int length = source.length;
+		while (index < length) {
+			char ch = source[index];
+			char following = index + 1 < length ? source[index + 1] : ' ';
+			if (ch == '\n') {
+				if (state == 1) {
+					openColumns.push(commentStart > lineStart ? commentStart - lineStart : 0);
+				} else {
+					openColumns.push(-1);
+					state = 0;
+				}
+				out.appendChar('\n');
+				index++;
+				lineStart = index;
+				continue;
+			}
+			if (state == 1) {
+				if (ch == '*' && index + 1 < length && following == '/') {
+					out.append("  ");
+					index = index + 2;
+					state = 0;
+					continue;
+				}
+				out.appendChar(' ');
+			} else if (state == 2) {
+				out.appendChar(' ');
+			} else if (state == 3) {
+				if (ch == '\\' && index + 1 < length && following != '\n') {
+					out.append("xx");
+					index = index + 2;
+					continue;
+				}
+				if (ch == quote) {
+					out.appendChar(ch);
+					state = 0;
+				} else {
+					out.appendChar('x');
+				}
+			} else if (ch == '/' && index + 1 < length && (following == '*' || following == '/')) {
+				state = following == '*' ? 1 : 2;
+				commentStart = index;
+				out.append("  ");
+				index = index + 2;
+				continue;
+			} else {
+				if (ch == '"' || ch == '\'') {
+					state = 3;
+					quote = ch;
+				}
+				out.appendChar(ch);
+			}
+			index++;
+		}
+		openColumns.push(state == 1 ? (commentStart > lineStart ? commentStart - lineStart : 0) : -1);
+		return out.toString();
+	}
+
+	/* The first `target` of `text` outside comments and literals, or -1. */
+	class int codeIndex(string text, string target) {
+		Vector<int> openColumns = [];
+		return RuntimeUnitState.codeMask(text, openColumns).find(target, 0);
+	}
+
+	/* `text` with every comment blanked to spaces, newlines kept; one space
+	 * per character, as the reference counts them. */
+	class string withoutComments(string text) {
+		Vector<int> openColumns = [];
+		string mask = RuntimeUnitState.codeMask(text, openColumns);
+		StringBuilder out = StringBuilder();
+		for (int index = 0; index < text.length; index++) {
+			char ch = text[index];
+			if (mask[index] != ' ' || ch == '\n') {
+				out.appendChar(ch);
+			} else if (((int)ch & 0xC0) != 0x80) {
+				out.appendChar(' ');
+			}
+		}
+		return out.toString();
+	}
+
 	/* Top-level C units: one declaration, definition or directive each. Blank
-	 * lines and comments between units are dropped. */
+	 * lines and comments between units are dropped, and so is a comment before
+	 * a unit's first code or after its last on the same line; braces,
+	 * semicolons and `#` inside comments and literals do not count. */
 	class Vector<string> splitToplevelUnits(string source) {
+		Vector<int> openColumns = [];
+		Vector<string> codes = Strings.split(RuntimeUnitState.codeMask(source, openColumns), "\n");
+		Vector<string> lines = Strings.split(source, "\n");
 		Vector<string> units = [];
 		Vector<string> current = [];
 		int depth = 0;
 		bool directive = false;
-		Vector<string> lines = Strings.split(source, "\n");
-		int index = 0;
-		while (index < lines.length) {
+		for (int index = 0; index < lines.length; index++) {
 			string line = lines.get(index);
-			string stripped = line.trim();
-			index = index + 1;
+			string code = codes.get(index);
+			string stripped = code.trim();
+			int start = code.length - code.lstrip().length;
+			if (current.length == 0 && !line.substring(0, start).trim().isEmpty()) {
+				line = line.substring(start, line.length - start);
+				code = code.substring(start, code.length - start);
+			}
 			if (directive || (current.length == 0 && stripped.startsWith("#"))) {
 				current.push(line);
-				directive = stripped.endsWith("\\");
-				if (!directive) { units.push(Strings.join(current, "\n")); current = []; }
+				directive = stripped.endsWith("\\") || openColumns.get(index) >= 0;
+				if (!directive) {
+					units.push(Strings.join(current, "\n"));
+					current = [];
+				}
 				continue;
 			}
-			if (current.length == 0 && (stripped.isEmpty() || stripped.startsWith("/*") || stripped.startsWith("*") || stripped.startsWith("//"))) { continue; }
+			if (current.length == 0 && stripped.isEmpty()) { continue; }
+			depth = depth + code.count("{") - code.count("}");
+			if (depth == 0 && (stripped.endsWith(";") || stripped.endsWith("}"))) {
+				current.push(line.substring(0, code.rstrip().length));
+				units.push(Strings.join(current, "\n"));
+				current = [];
+				continue;
+			}
 			current.push(line);
-			depth = depth + line.count("{") - line.count("}");
-			if (depth == 0 && (stripped.endsWith(";") || stripped.endsWith("}"))) { units.push(Strings.join(current, "\n")); current = []; }
 		}
 		if (current.length > 0) { units.push(Strings.join(current, "\n")); }
 		return units;
@@ -40,16 +149,16 @@ class RuntimeUnitState {
 	/* True when the unit is a function definition rather than a variable. */
 	class bool isFunctionDefinition(string unit) {
 		if (unit.trim().startsWith("#")) { return false; }
-		int brace = unit.find("{", 0);
+		int brace = RuntimeUnitState.codeIndex(unit, "{");
 		if (brace < 0) { return false; }
-		string signature = unit.substring(0, brace).rstrip();
+		string signature = RuntimeUnitState.withoutComments(unit.substring(0, brace)).rstrip();
 		return signature.contains("(") && !signature.endsWith("=");
 	}
 
 	/* The prototype of a function definition unit, or "" for anything else. */
 	class string functionDefinitionPrototype(string unit) {
 		if (!RuntimeUnitState.isFunctionDefinition(unit)) { return ""; }
-		return unit.substring(0, unit.find("{", 0)).rstrip() + ";";
+		return RuntimeUnitState.withoutComments(unit.substring(0, RuntimeUnitState.codeIndex(unit, "{"))).rstrip() + ";";
 	}
 
 	/* A `static` file-scope variable that is neither const nor a function. */
@@ -89,7 +198,7 @@ class RuntimeUnitState {
 			if (define) { output.push(definition); continue; }
 			string declaration = definition.rstrip();
 			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
-			int initializer = declaration.find("=", 0);
+			int initializer = RuntimeUnitState.codeIndex(declaration, "=");
 			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
 			output.push("extern " + declaration + ";");
 		}
@@ -107,7 +216,7 @@ class RuntimeUnitState {
 			if (primary) { output.push(definition); continue; }
 			string declaration = definition.rstrip();
 			if (declaration.endsWith(";")) { declaration = declaration.substring(0, declaration.length - 1); }
-			int initializer = declaration.find("=", 0);
+			int initializer = RuntimeUnitState.codeIndex(declaration, "=");
 			if (initializer >= 0) { declaration = declaration.substring(0, initializer).rstrip(); }
 			output.push("extern " + declaration + ";");
 		}

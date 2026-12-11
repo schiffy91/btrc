@@ -467,7 +467,7 @@ class StdlibArchiveAdapter:
                 output.append(self.externize_toplevel(prototype))
                 continue
             declaration = self.externize_toplevel(unit).rstrip().rstrip(";")
-            initializer = declaration.find("=")
+            initializer = RuntimeUnitState.code_index(declaration, "=")
             if initializer != -1:
                 declaration = declaration[:initializer].rstrip()
             if declaration.lstrip().startswith(("extern ", "extern\t")):

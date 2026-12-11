@@ -21,32 +21,113 @@ class RuntimeUnitState:
     _LINKAGE_WORDS = ("static", "inline")
 
     @classmethod
+    def code_mask(cls, source: str) -> tuple[str, list[int]]:
+        """``source`` with every comment blanked to spaces and the contents of
+        every string or character literal to ``x``; newlines stay, so offsets
+        match. Also, per line, the column where a block comment still open at
+        the end of that line began (0 when it began on an earlier line), or -1."""
+
+        out: list[str] = []
+        open_columns: list[int] = []
+        state = "code"
+        quote = ""
+        line_start = 0
+        comment_start = 0
+        index = 0
+        length = len(source)
+        while index < length:
+            char = source[index]
+            following = source[index + 1] if index + 1 < length else ""
+            if char == "\n":
+                if state == "block":
+                    open_columns.append(max(comment_start - line_start, 0))
+                else:
+                    open_columns.append(-1)
+                    state = "code"
+                out.append("\n")
+                index += 1
+                line_start = index
+                continue
+            if state == "block":
+                if char == "*" and following == "/":
+                    out.append("  ")
+                    index += 2
+                    state = "code"
+                    continue
+                out.append(" ")
+            elif state == "line":
+                out.append(" ")
+            elif state == "literal":
+                if char == "\\" and following and following != "\n":
+                    out.append("xx")
+                    index += 2
+                    continue
+                if char == quote:
+                    out.append(char)
+                    state = "code"
+                else:
+                    out.append("x")
+            elif char == "/" and following in ("*", "/"):
+                state = "block" if following == "*" else "line"
+                comment_start = index
+                out.append("  ")
+                index += 2
+                continue
+            else:
+                if char in ('"', "'"):
+                    state = "literal"
+                    quote = char
+                out.append(char)
+            index += 1
+        open_columns.append(max(comment_start - line_start, 0) if state == "block" else -1)
+        return "".join(out), open_columns
+
+    @classmethod
+    def code_index(cls, text: str, target: str) -> int:
+        """The first ``target`` character of ``text`` outside comments and literals, or -1."""
+
+        return cls.code_mask(text)[0].find(target)
+
+    @classmethod
+    def without_comments(cls, text: str) -> str:
+        """``text`` with every comment blanked to spaces, newlines kept."""
+
+        mask = cls.code_mask(text)[0]
+        return "".join(" " if code == " " and char != "\n" else char for char, code in zip(text, mask, strict=True))
+
+    @classmethod
     def split_toplevel_units(cls, source: str) -> list[str]:
         """Top-level C units: one declaration, definition or directive each.
-        Blank lines and comments between units are dropped."""
+        Blank lines and comments between units are dropped, and so is a comment
+        before a unit's first code or after its last on the same line; braces,
+        semicolons and ``#`` inside comments and literals do not count."""
 
+        mask, open_columns = cls.code_mask(source)
         units: list[str] = []
         current: list[str] = []
         depth = 0
         directive = False
-        for line in source.split("\n"):
-            stripped = line.strip()
+        for line, code, open_column in zip(source.split("\n"), mask.split("\n"), open_columns, strict=True):
+            stripped = code.strip()
+            start = len(code) - len(code.lstrip())
+            if not current and line[:start].strip():
+                line, code = line[start:], code[start:]
             if directive or (not current and stripped.startswith("#")):
                 current.append(line)
-                directive = stripped.endswith("\\")
+                directive = stripped.endswith("\\") or open_column >= 0
                 if not directive:
                     units.append("\n".join(current))
                     current = []
                 continue
-            if not current and (
-                not stripped or stripped.startswith("/*") or stripped.startswith("*") or stripped.startswith("//")
-            ):
+            if not current and not stripped:
                 continue
-            current.append(line)
-            depth += line.count("{") - line.count("}")
+            depth += code.count("{") - code.count("}")
             if depth == 0 and (stripped.endswith(";") or stripped.endswith("}")):
+                current.append(line[: len(code.rstrip())])
                 units.append("\n".join(current))
                 current = []
+                continue
+            current.append(line)
         if current:
             units.append("\n".join(current))
         return units
@@ -57,10 +138,10 @@ class RuntimeUnitState:
 
         if unit.lstrip().startswith("#"):
             return None
-        brace = unit.find("{")
+        brace = cls.code_index(unit, "{")
         if brace < 0:
             return None
-        signature = unit[:brace].rstrip()
+        signature = cls.without_comments(unit[:brace]).rstrip()
         return None if "(" not in signature or signature.endswith("=") else signature + ";"
 
     @classmethod
@@ -87,7 +168,7 @@ class RuntimeUnitState:
                 output.append(definition)
                 continue
             declaration = definition.rstrip().rstrip(";")
-            initializer = declaration.find("=")
+            initializer = cls.code_index(declaration, "=")
             if initializer != -1:
                 declaration = declaration[:initializer].rstrip()
             output.append(f"extern {declaration};")
@@ -127,7 +208,7 @@ class RuntimeUnitState:
                 output.append(definition)
                 continue
             declaration = definition.rstrip().rstrip(";")
-            initializer = declaration.find("=")
+            initializer = cls.code_index(declaration, "=")
             if initializer != -1:
                 declaration = declaration[:initializer].rstrip()
             output.append(f"extern {declaration};")
