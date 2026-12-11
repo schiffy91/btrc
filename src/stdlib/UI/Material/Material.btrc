@@ -1,0 +1,10 @@
+//! Imports translucent materials: `MaterialSurface` and its frosted fill.
+//!
+//! @example
+//!     import Library.UI.Material;
+//!
+//!     var bar = MaterialSurface(MATERIAL_BAR, 12.0f);
+//!     if (bar.rendering() != MATERIAL_RENDERING_FROSTED || bar.isGlass()) { return 1; }
+
+import Library.UI.Material.FrostedNoise;
+import Library.UI.Material.MaterialSurface;

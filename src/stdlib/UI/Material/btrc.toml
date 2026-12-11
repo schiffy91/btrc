@@ -1,0 +1,17 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_material"
+exports = [
+	"FrostedNoise",
+	"Material",
+	"MaterialSurface",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+media_image = { path = "../../Media/Image" }
+ui_layout = { path = "../Layout" }
+ui_native = { path = "../Native" }
+ui_render = { path = "../Render" }
+ui_theme = { path = "../Theme" }

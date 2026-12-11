@@ -1,0 +1,47 @@
+//! The grain of the engine-drawn frosted fill: a fixed tile of white noise,
+//! drawn faintly over the tint so a flat translucent fill reads as frosted
+//! and shows no banding.
+//!
+//! @example
+//!     import Library.UI.Material.FrostedNoise;
+//!
+//!     var tile = FrostedNoise.tile();
+//!     if (tile.width != FrostedNoise.side() || tile.pixel(3, 5).alpha != FrostedNoise.tile().pixel(3, 5).alpha) { return 1; }
+
+import Library.Media.Image;
+
+/// The noise tile. Every member is static.
+class FrostedNoise {
+	private class Image? _tile = null;
+
+	/// The tile's side in pixels.
+	///
+	/// @returns 128
+	class int side() { return 128; }
+
+	/// The tile: white pixels whose alpha is uniform noise, the same on
+	/// every run and every platform. It wraps without seams, since every
+	/// pixel is independent.
+	///
+	/// @returns the tile, shared; do not change its pixels
+	class Image tile() {
+		var existing = FrostedNoise._tile;
+		if (existing != null) { return existing; }
+		int side = FrostedNoise.side();
+		var image = Image(side, side);
+		for (int y = 0; y < side; y++) {
+			for (int x = 0; x < side; x++) {
+				/* A 32-bit integer hash of the position (lowbias32). */
+				uint32_t value = (uint32_t)(y * side + x) * 0x9E3779B9u;
+				value ^= value >> 16u;
+				value *= 0x7FEB352Du;
+				value ^= value >> 15u;
+				value *= 0x846CA68Bu;
+				value ^= value >> 16u;
+				image.setRGBA(x, y, 255, 255, 255, (int)(value & 0xFFu));
+			}
+		}
+		FrostedNoise._tile = image;
+		return image;
+	}
+}

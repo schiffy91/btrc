@@ -1,0 +1,269 @@
+//! A translucent material at an element's solved box, behind the content
+//! the engine draws over it.
+//!
+//! Where the system composites materials behind GPU content (macOS),
+//! `attach` puts the system's own view beneath the GPU view: Liquid Glass
+//! for bars, popovers and sheets on macOS 26 and later, the blurred
+//! NSVisualEffectView materials otherwise. The engine then leaves those
+//! pixels transparent and draws the theme's `surface.glass` tint over the
+//! material unless the material tints itself. Elsewhere `record` draws a
+//! frosted fill instead: the tint, with a faint fixed noise over it.
+//! When the user asked for less transparency, both give way to the opaque
+//! colour of `surface.glass` over the window.
+//!
+//! Attaching a native material makes the whole GPU view composite with
+//! transparency and clears it to transparent, so the content draws its own
+//! window background everywhere a material should not show.
+//!
+//! @example A sidebar that is the system's material where there is one
+//! ```btrc no-run
+//! import Library.UI.Layout;
+//! import Library.UI.Material;
+//! import Library.UI.Native;
+//! import Library.UI.Render;
+//! import Library.UI.Theme;
+//!
+//! GUI.initialize();
+//! var root = GUI.createContainer();
+//! var view = GUI.createGPUView();
+//! root.attach(view);
+//! var sidebar = MaterialSurface(MATERIAL_SIDEBAR);
+//! // surface is the UISurface drawing into view.
+//! sidebar.attach(surface, UIIds.of("sidebar"), root, view);
+//! // In IUISurfaceContent.record:
+//! if (!sidebar.record(commands, surface.renderer(), layout.boxOf(UIIds.of("sidebar")), theme.current(), theme.system().reducedTransparency, scale)) {
+//! 	surface.invalidate();
+//! }
+//! ```
+
+import Library.Core.Math;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Material.FrostedNoise;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.MaterialView;
+import Library.UI.Render.UIGPURenderer;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Render.UISurface;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.ThemeTokens;
+
+/// What a material stands for. It picks the system material and the
+/// opaque colour shown when transparency is reduced.
+enum MaterialKind {
+	/// A whole window's background; the desktop shows through it.
+	MATERIAL_WINDOW,
+	/// A sidebar; the desktop shows through it.
+	MATERIAL_SIDEBAR,
+	/// A bar floating over content, such as a floating glass bar.
+	MATERIAL_BAR,
+	/// A popover or menu.
+	MATERIAL_POPOVER,
+	/// A sheet over a window's content.
+	MATERIAL_SHEET
+};
+
+/// How a material is being shown.
+enum MaterialRendering {
+	/// The system's material view.
+	MATERIAL_RENDERING_NATIVE,
+	/// The engine's frosted fill: tint and noise.
+	MATERIAL_RENDERING_FROSTED,
+	/// An opaque fill, because the user asked for less transparency.
+	MATERIAL_RENDERING_OPAQUE
+};
+
+/// A material placed at one element. UI thread.
+class MaterialSurface implements IUISurfaceChild {
+	/// What the material stands for.
+	public MaterialKind kind;
+	/// The radius of its corners in points.
+	public float cornerRadius;
+	private IMaterialView? _view = null;
+	private IContainer? _container = null;
+	private bool _placedVisible = true;
+	private bool _reduced = false;
+	private bool _tinted = false;
+	private Float4 _tint = Float4(0.0f, 0.0f, 0.0f, 0.0f);
+	private UIGPURenderer? _renderer = null;
+	private int _noise = -1;
+
+	/// A material that shows nothing until it is attached or recorded.
+	///
+	/// @param kind what it stands for
+	/// @param cornerRadius the radius of its corners in points
+	public MaterialSurface(MaterialKind kind, float cornerRadius = 0.0f) {
+		self.kind = kind;
+		self.cornerRadius = cornerRadius;
+	}
+
+	/// The system material that stands for `kind`.
+	///
+	/// @param kind the material's kind
+	/// @returns the native view kind
+	class MaterialViewKind viewKind(MaterialKind kind) {
+		if (kind == MATERIAL_WINDOW) { return MATERIAL_VIEW_WINDOW; }
+		if (kind == MATERIAL_SIDEBAR) { return MATERIAL_VIEW_SIDEBAR; }
+		if (kind == MATERIAL_BAR) { return MATERIAL_VIEW_BAR; }
+		if (kind == MATERIAL_POPOVER) { return MATERIAL_VIEW_POPOVER; }
+		return MATERIAL_VIEW_SHEET;
+	}
+
+	/// Puts the system's material beneath `view` and has `surface` keep it
+	/// at element `id`'s solved box. Where the system has no material that
+	/// can show behind GPU content, this changes nothing and `record`
+	/// draws the frosted fill.
+	///
+	/// @param surface the surface drawing into `view`
+	/// @param id the element the material fills
+	/// @param container the container holding `view`
+	/// @param view the GPU view the content draws into
+	/// @returns true when a system material is now in place
+	public bool attach(UISurface surface, UIId id, IContainer container, IGPUView view) {
+		if (self._view != null) { throw "MaterialSurface is already attached"; }
+		int index = -1;
+		for (int child = 0; child < container.childCount(); child++) {
+			if (container.childAt(child) == view) { index = child; }
+		}
+		if (index < 0) { throw "MaterialSurface: the GPU view is not in the container"; }
+		var material = MaterialView.tryCreate(MaterialSurface.viewKind(self.kind));
+		if (material == null) { return false; }
+		if (!MaterialView.showThrough(view)) {
+			material.close();
+			return false;
+		}
+		material.setCornerRadius((double)self.cornerRadius);
+		container.insert(material, index);
+		self._view = material;
+		self._container = container;
+		surface.setClearColor(Float4(0.0f, 0.0f, 0.0f, 0.0f));
+		surface.place(id, self);
+		return true;
+	}
+
+	/// How the material showed in the last `record`.
+	///
+	/// @returns the rendering
+	public MaterialRendering rendering() {
+		if (self._reduced) { return MATERIAL_RENDERING_OPAQUE; }
+		return self._view != null ? MATERIAL_RENDERING_NATIVE : MATERIAL_RENDERING_FROSTED;
+	}
+
+	/// Whether the system material is Liquid Glass.
+	///
+	/// @returns true for glass; false for other materials and for the
+	/// engine's fills
+	public bool isGlass() {
+		var view = self._view;
+		return view != null && view.isGlass();
+	}
+
+	/// Records what the engine draws for the material in `box`: the tint
+	/// over a system material that does not tint itself, the frosted fill
+	/// where there is no system material, or the opaque colour when
+	/// transparency is reduced. Call it in the content's `record`, below
+	/// whatever is drawn on the material.
+	///
+	/// @param commands the frame's commands
+	/// @param renderer the renderer that will draw them, or null before the
+	/// first frame
+	/// @param box the element's solved box, in points
+	/// @param tokens the theme on screen; its `surface.glass` is the tint
+	/// @param reducedTransparency whether the user asked for less
+	/// transparency
+	/// @param scale backing pixels per point
+	/// @param z the draw order of the material's commands
+	/// @returns false when the frosted fill's grain still needs a renderer;
+	/// record again once the surface has drawn a frame
+	public bool record(UIRenderCommandBuffer commands, UIGPURenderer? renderer, BoundingBox box, ThemeTokens tokens, bool reducedTransparency, float scale, int z = 0) {
+		if (reducedTransparency != self._reduced) {
+			self._reduced = reducedTransparency;
+			self.showView();
+		}
+		if (reducedTransparency) {
+			commands.rectangle(box, tokens.opaque("surface.glass").toFloat4(), self.cornerRadius, z);
+			return true;
+		}
+		Float4 tint = tokens.color("surface.glass").toFloat4();
+		var view = self._view;
+		if (view != null) {
+			if (!self.sameTint(tint)) {
+				self._tinted = view.setTint((double)tint.x, (double)tint.y, (double)tint.z, (double)tint.w);
+				self._tint = tint;
+			}
+			if (!self._tinted) { commands.rectangle(box, tint, self.cornerRadius, z); }
+			return true;
+		}
+		commands.rectangle(box, tint, self.cornerRadius, z);
+		return self.recordGrain(commands, renderer, box, tint, scale, z);
+	}
+
+	private bool sameTint(Float4 tint) { return self._tint.x == tint.x && self._tint.y == tint.y && self._tint.z == tint.z && self._tint.w == tint.w; }
+
+	/* The noise, one tile per backing pixel, clipped to the box: dark grain
+	 * on a light tint, light grain on a dark one. */
+	private bool recordGrain(UIRenderCommandBuffer commands, UIGPURenderer? renderer, BoundingBox box, Float4 tint, float scale, int z) {
+		if (renderer == null) { return false; }
+		if (self._renderer != renderer || self._noise < 0) {
+			self._renderer = renderer;
+			self._noise = renderer.addIcon(FrostedNoise.tile());
+		}
+		float pixel = scale > 0.0f ? scale : 1.0f;
+		float side = (float)FrostedNoise.side() / pixel;
+		bool light = (tint.x + tint.y + tint.z) / 3.0f > 0.5f;
+		Float4 grain = light ? Float4(0.0f, 0.0f, 0.0f, 0.045f) : Float4(1.0f, 1.0f, 1.0f, 0.035f);
+		commands.clipBegin(box, self.cornerRadius, z);
+		/* Tiles start on the backing-pixel grid so the grain stays crisp. */
+		float startX = Math.floor(box.x * pixel) / pixel;
+		float startY = Math.floor(box.y * pixel) / pixel;
+		for (float y = startY; y < box.y + box.height; y += side) {
+			for (float x = startX; x < box.x + box.width; x += side) { commands.icon(BoundingBoxes.of(x, y, side, side), self._noise, grain, z); }
+		}
+		commands.clipEnd(z);
+		return true;
+	}
+
+	private void showView() {
+		var view = self._view;
+		if (view != null) { view.setVisible(self._placedVisible && !self._reduced); }
+	}
+
+	/// Moves the system material to a box in the container's coordinates.
+	/// The surface calls this.
+	///
+	/// @param x the left edge in points
+	/// @param y the top edge in points
+	/// @param width the width in points
+	/// @param height the height in points
+	public void arrange(double x, double y, double width, double height) {
+		var view = self._view;
+		if (view != null) { view.arrange(x, y, width, height); }
+	}
+
+	/// Shows or hides the system material with its element. The surface
+	/// calls this.
+	///
+	/// @param visible whether the element is present
+	public void setVisible(bool visible) {
+		self._placedVisible = visible;
+		self.showView();
+	}
+
+	/// Takes the system material out of its container and closes it, and
+	/// lets go of the renderer the frosted fill's grain was given to. Call
+	/// it before the surface closes.
+	public void close() {
+		self._renderer = null;
+		self._noise = -1;
+		var view = self._view;
+		if (view != null) {
+			var container = self._container;
+			if (container != null && container.isOpen()) { container.detach(view); }
+			view.close();
+			self._view = null;
+			self._container = null;
+		}
+	}
+}
