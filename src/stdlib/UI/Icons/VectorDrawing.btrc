@@ -134,24 +134,43 @@ class VectorDrawing {
 	}
 }
 
-/* The properties a shape inherits from its ancestors. */
+/// The properties a shape inherits from its ancestors while an SVG file is
+/// read.
 class VectorStyle {
+	/// How much the fill paint covers, 0 to 1: 0 for `none`.
 	public double fillAlpha = 1.0;
+	/// How much the stroke paint covers, 0 to 1: 0 for `none`.
 	public double strokeAlpha = 0.0;
+	/// The `fill-opacity` property.
 	public double fillOpacity = 1.0;
+	/// The `stroke-opacity` property.
 	public double strokeOpacity = 1.0;
+	/// The product of the `opacity` of this element and its ancestors.
 	public double opacity = 1.0;
+	/// The stroke width in user units.
 	public double strokeWidth = 1.0;
+	/// The `fill-rule` property.
 	public VectorFillRule fillRule = VECTOR_FILL_NONZERO;
+	/// The `stroke-linecap` property.
 	public VectorLineCap lineCap = VECTOR_CAP_BUTT;
+	/// The `stroke-linejoin` property.
 	public VectorLineJoin lineJoin = VECTOR_JOIN_MITER;
+	/// The `stroke-miterlimit` property.
 	public double miterLimit = 4.0;
+	/// False under `visibility: hidden`, which a child may override.
 	public bool visible = true;
+	/// False under `display: none`, which hides every descendant.
 	public bool displayed = true;
+	/// The transform from this element's user units to the drawing's.
 	public VectorTransform transform;
 
+	/// The initial style of the root element.
 	public VectorStyle() { self.transform = VectorTransform.identity(); }
 
+	/// A child's starting style: every inherited property copied, and
+	/// `displayed` reset, since a child is laid out unless it says otherwise.
+	///
+	/// @returns the child's style
 	public VectorStyle inherit() {
 		var child = VectorStyle();
 		child.fillAlpha = self.fillAlpha;
@@ -172,29 +191,43 @@ class VectorStyle {
 	}
 }
 
-/* One element's start tag. */
+/// One element's start tag in an SVG file.
 class VectorSvgElement {
+	/// The element's name without a namespace prefix.
 	public string name;
+	/// The attributes by name, with entities and character references
+	/// replaced.
 	public Map<string, string> attributes = {};
+	/// Whether the tag ends with `/>`.
 	public bool selfClosing = false;
 
+	/// A start tag with no attributes yet.
+	///
+	/// @param name the element's name
 	public VectorSvgElement(string name) { self.name = name; }
 
+	/// An attribute's value.
+	///
+	/// @param key the attribute's name
+	/// @returns the value, or null when the tag does not have it
 	public string? get(string key) {
 		if (!self.attributes.has(key)) { return null; }
 		return self.attributes.get(key);
 	}
 }
 
-/* A reader for the XML of SVG files: elements, attributes, comments,
- * processing instructions, a document type, CDATA and character data, with
- * the five named entities and numeric references in attribute values. */
+/// A reader for the XML of SVG files: elements, attributes, comments,
+/// processing instructions, a document type, CDATA and character data, with
+/// the five named entities and numeric references in attribute values.
 class VectorSvgReader {
 	private string _text;
 	private int _position = 0;
 	private VectorDrawing _drawing;
 	private bool _sawRoot = false;
 
+	/// A reader over one file's text.
+	///
+	/// @param text the SVG document
 	public VectorSvgReader(string text) {
 		self._text = text;
 		self._drawing = VectorDrawing();
@@ -382,6 +415,10 @@ class VectorSvgReader {
 		}
 	}
 
+	/// Reads the whole document into a drawing.
+	///
+	/// @returns the drawing's shapes in document order
+	/// @throws when the text is not well-formed XML or has no `svg` root
 	public VectorDrawing read() {
 		while (true) {
 			var element = self.next();
@@ -553,8 +590,11 @@ class VectorSvgReader {
 		return Math.clampDouble(VectorNumberScanner(clean).number() * scale, 0.0, 1.0);
 	}
 
-	/* How much a paint covers: 0 for none, its alpha for a colour, 1 for
-	 * currentColor, a named colour or a gradient. */
+	/// How much a paint covers: 0 for `none`, its alpha for a colour, 1 for
+	/// `currentColor`, a named colour or a gradient.
+	///
+	/// @param value the paint as the attribute or style property spells it
+	/// @returns the coverage, 0 to 1
 	class double paintAlpha(string value) {
 		string clean = value.trim().toLower();
 		if (clean == "none" || clean == "transparent") { return 0.0; }

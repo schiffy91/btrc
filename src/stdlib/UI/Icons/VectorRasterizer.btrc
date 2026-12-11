@@ -88,7 +88,7 @@ class VectorRasterizer {
 	}
 }
 
-/* The scanline coverage of one set of polygons. */
+/// The exact area coverage of one set of polygons, a scanline at a time.
 class VectorScan {
 	private int _width;
 	private int _height;
@@ -104,6 +104,10 @@ class VectorScan {
 	private int _top = 0;
 	private int _bottom = 0;
 
+	/// An empty coverage buffer.
+	///
+	/// @param width the width in pixels
+	/// @param height the height in pixels
 	public VectorScan(int width, int height) {
 		self._width = width;
 		self._height = height;
@@ -173,6 +177,10 @@ class VectorScan {
 		self._row.set(last, self._row.get(last) + (float)(right - (double)last) * weight);
 	}
 
+	/// Replaces the coverage with the area `contours` fill under `rule`.
+	///
+	/// @param contours closed polygons in pixel coordinates
+	/// @param rule how overlapping contours count
 	public void fill(Vector<VectorContour> contours, VectorFillRule rule) {
 		self._coverage.fill(0.0f);
 		self.edges(contours);
@@ -219,7 +227,10 @@ class VectorScan {
 		}
 	}
 
-	/* Stacks this coverage, weighted by `alpha`, over `total`. */
+	/// Stacks this coverage, weighted by `alpha`, over `total`.
+	///
+	/// @param total the coverage so far, one value per pixel
+	/// @param alpha the weight, 0 to 1
 	public void composite(Array<float> total, double alpha) {
 		float weight = (float)Math.clampDouble(alpha, 0.0, 1.0);
 		for (int y = self._top; y < self._bottom; y++) {
@@ -234,7 +245,7 @@ class VectorScan {
 	}
 }
 
-/* Turns polylines into the polygons their stroke covers. */
+/// Turns polylines into the polygons their stroke covers.
 class VectorStroker {
 	private double _half;
 	private VectorLineCap _cap;
@@ -243,6 +254,13 @@ class VectorStroker {
 	private double _tolerance;
 	private Vector<VectorContour> _pieces = [];
 
+	/// A stroker for one stroke style.
+	///
+	/// @param half half the stroke width, in pixels
+	/// @param cap how open ends finish
+	/// @param join how corners join
+	/// @param miterLimit the longest miter, in stroke widths, before a bevel
+	/// @param tolerance the largest distance a flattened arc may stray
 	public VectorStroker(double half, VectorLineCap cap, VectorLineJoin join, double miterLimit, double tolerance) {
 		self._half = half;
 		self._cap = cap;
@@ -337,6 +355,11 @@ class VectorStroker {
 		}
 	}
 
+	/// The polygons that cover the stroke of `contours`.
+	///
+	/// @param contours polylines in pixel coordinates; closed ones join at
+	///   their start
+	/// @returns the pieces, filled with the nonzero rule
 	public Vector<VectorContour> stroke(Vector<VectorContour> contours) {
 		double h = self._half;
 		if (h <= 0.0) { return self._pieces; }

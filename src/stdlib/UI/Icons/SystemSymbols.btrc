@@ -10,8 +10,8 @@
 //! @platform ios full SF Symbols through UIKit.
 //! @platform linux full SVG icons of the freedesktop icon theme in use.
 //! @platform windows full Segoe Fluent Icons, else Segoe MDL2 Assets, through GDI.
-//! @platform android none No system symbol set; the bundled drawings are used.
-//! @platform web none No system symbol set; the bundled drawings are used.
+//! @platform android unsupported No system symbol set; the bundled drawings are used.
+//! @platform web unsupported No system symbol set; the bundled drawings are used.
 //!
 //! @example
 //!     import Library.UI.Icons.IconSymbols;

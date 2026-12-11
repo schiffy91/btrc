@@ -10,16 +10,18 @@
 //! more frame (`UISurface.invalidate()`). The atlas holds the renderer it
 //! last drew with; call `clear()` before the surface closes.
 //!
-//! @example
+//! @example Draw a search icon from a surface's record callback
 //! ```btrc no-run
 //! import Library.UI.Icons;
 //! import Library.UI.Layout;
 //! import Library.UI.Render;
+//! import Library.UI.Theme;
 //!
-//! // Inside IUISurfaceContent.record:
-//! var search = VectorIcon.named("search") ?? VectorIcon.svg("<svg viewBox='0 0 1 1'/>");
-//! if (!atlas.draw(commands, surface.renderer(), search, layout.box(layout.find(UIIds.of("search"))), tokens.color("text.secondary").toFloat4(), scale)) {
-//! 	surface.invalidate();
+//! void drawSearch(VectorIconAtlas atlas, UISurface surface, UIRenderCommandBuffer commands, BoundingBox box, ThemeTokens tokens, float scale) {
+//! 	var search = VectorIcon.named("search") ?? VectorIcon.svg("<svg viewBox='0 0 1 1'/>");
+//! 	if (!atlas.drawToken(commands, surface.renderer(), search, box, tokens, "text.secondary", scale)) {
+//! 		surface.invalidate();
+//! 	}
 //! }
 //! ```
 

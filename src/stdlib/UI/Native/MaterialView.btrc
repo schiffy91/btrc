@@ -1,11 +1,11 @@
 //! Creates native translucent materials where the system has them.
 //!
 //! @platform macos full NSGlassEffectView (Liquid Glass) for bars, popovers and sheets on macOS 26 and later; NSVisualEffectView for every other kind and on older systems.
-//! @platform ios none The window's content is one GPU surface beneath every native control, so a material cannot sit behind GPU content; `tryCreate` returns null.
-//! @platform linux none The GPU swapchain is opaque, so a compositor blur behind the window cannot show; `tryCreate` returns null.
-//! @platform windows none The GPU swapchain is opaque, so a DWM system backdrop cannot show through the client area; `tryCreate` returns null.
-//! @platform android none The window's content is one GPU surface beneath every native control; `tryCreate` returns null.
-//! @platform web none The canvas is opaque, so a backdrop filter behind it has nothing to show; `tryCreate` returns null.
+//! @platform ios unsupported The window's content is one GPU surface beneath every native control, so a material cannot sit behind GPU content; `tryCreate` returns null.
+//! @platform linux unsupported The GPU swapchain is opaque, so a compositor blur behind the window cannot show; `tryCreate` returns null.
+//! @platform windows unsupported The GPU swapchain is opaque, so a DWM system backdrop cannot show through the client area; `tryCreate` returns null.
+//! @platform android unsupported The window's content is one GPU surface beneath every native control; `tryCreate` returns null.
+//! @platform web unsupported The canvas is opaque, so a backdrop filter behind it has nothing to show; `tryCreate` returns null.
 
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.IMaterialView;

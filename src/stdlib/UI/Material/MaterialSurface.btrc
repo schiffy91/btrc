@@ -23,16 +23,18 @@
 //! import Library.UI.Render;
 //! import Library.UI.Theme;
 //!
-//! GUI.initialize();
-//! var root = GUI.createContainer();
-//! var view = GUI.createGPUView();
-//! root.attach(view);
-//! var sidebar = MaterialSurface(MATERIAL_SIDEBAR);
-//! // surface is the UISurface drawing into view.
-//! sidebar.attach(surface, UIIds.of("sidebar"), root, view);
-//! // In IUISurfaceContent.record:
-//! if (!sidebar.record(commands, surface.renderer(), layout.boxOf(UIIds.of("sidebar")), theme.current(), theme.system().reducedTransparency, scale)) {
-//! 	surface.invalidate();
+//! // Once, after the surface that draws into `view` exists:
+//! MaterialSurface placeSidebar(UISurface surface, IContainer root, IGPUView view) {
+//! 	var sidebar = MaterialSurface(MATERIAL_SIDEBAR);
+//! 	sidebar.attach(surface, UIIds.of("sidebar"), root, view);
+//! 	return sidebar;
+//! }
+//!
+//! // From the surface's record callback, every frame:
+//! void drawSidebar(MaterialSurface sidebar, UISurface surface, UIRenderCommandBuffer commands, BoundingBox box, ActiveTheme theme, float scale) {
+//! 	if (!sidebar.record(commands, surface.renderer(), box, theme.current(), theme.system().reducedTransparency, scale)) {
+//! 		surface.invalidate();
+//! 	}
 //! }
 //! ```
 
