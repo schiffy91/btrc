@@ -1579,6 +1579,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("set", "bool", "method", (("string", "name"), ("string", "value"), ("bool", "overwrite"),), "Sets a variable."),
         BuiltinMemberSpec("unset", "bool", "method", (("string", "name"),), "Removes a variable."),
     )),
+    ("Power", (
+        BuiltinMemberSpec("onPowerEvent", "PowerSubscription", "method", (("IPowerEventHandler", "handler"),), "Subscribes a handler to power events."),
+        BuiltinMemberSpec("reportsEvent", "bool", "method", (("PowerEventKind", "kind"),), "Whether this system delivers events of a kind."),
+        BuiltinMemberSpec("source", "PowerSource", "method", (), "What powers the machine now."),
+        BuiltinMemberSpec("batteryPercent", "int", "method", (), "The battery's charge now."),
+    )),
     ("ChildProcess", (
         BuiltinMemberSpec("openPipe", "int", "method", (("int*", "descriptors"),), "Opens a pipe whose two descriptors are close-on-exec and above stderr."),
         BuiltinMemberSpec("closePipe", "void", "method", (("int*", "descriptors"),), "Closes both ends of a pipe from `openPipe` and sets them to -1."),

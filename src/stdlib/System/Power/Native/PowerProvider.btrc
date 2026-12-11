@@ -1,0 +1,71 @@
+/* The power provider of every system whose backend is C behind PowerNative.h:
+ * macOS, Windows, iOS and iPadOS, Android and the browser. */
+
+import Library.Core.Text.Strings;
+
+class NativeWakeLockState {
+	public BtrcWakeLock* lock;
+
+	public NativeWakeLockState(BtrcWakeLock* lock) { self.lock = lock; }
+}
+
+class NativePowerMonitorState {
+	public BtrcPowerMonitor* monitor;
+
+	public NativePowerMonitorState(BtrcPowerMonitor* monitor) { self.monitor = monitor; }
+}
+
+class PowerProvider {
+	class bool wakeLockSupported(int kind) { return btrcWakeLockSupported(kind) != 0; }
+
+	class NativeWakeLockState acquireWakeLock(int kind, string reason) {
+		char* messageRaw = NULL;
+		BtrcWakeLock* lock = btrcWakeLockAcquire(kind, reason, &messageRaw);
+		if (lock == NULL) {
+			string message = messageRaw != NULL ? Strings.copy(messageRaw) : "out of memory";
+			if (messageRaw != NULL) { free(messageRaw); }
+			throw message;
+		}
+		return NativeWakeLockState(lock);
+	}
+
+	class void releaseWakeLock(NativeWakeLockState state) {
+		if (state.lock != NULL) {
+			btrcWakeLockRelease(state.lock);
+			state.lock = NULL;
+		}
+	}
+
+	class bool reportsEvent(int kind) { return btrcPowerMonitorReports(kind) != 0; }
+
+	class NativePowerMonitorState startMonitor() {
+		char* messageRaw = NULL;
+		BtrcPowerMonitor* monitor = btrcPowerMonitorStart(&messageRaw);
+		if (monitor == NULL) {
+			string message = messageRaw != NULL ? Strings.copy(messageRaw) : "out of memory";
+			if (messageRaw != NULL) { free(messageRaw); }
+			throw message;
+		}
+		return NativePowerMonitorState(monitor);
+	}
+
+	/* The oldest queued event as kind + 256 * (batteryPercent + 1), or -1 when none is waiting. */
+	class int nextEvent(NativePowerMonitorState state) {
+		if (state.monitor == NULL) { return -1; }
+		int kind = 0;
+		int batteryPercent = -1;
+		if (btrcPowerMonitorNext(state.monitor, &kind, &batteryPercent) == 0) { return -1; }
+		return kind + 256 * (batteryPercent + 1);
+	}
+
+	class void stopMonitor(NativePowerMonitorState state) {
+		if (state.monitor != NULL) {
+			btrcPowerMonitorStop(state.monitor);
+			state.monitor = NULL;
+		}
+	}
+
+	class int source() { return btrcPowerSourceNow(); }
+
+	class int batteryPercent() { return btrcPowerBatteryPercentNow(); }
+}

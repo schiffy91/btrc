@@ -1,0 +1,465 @@
+/* Library.System.Power on Linux: logind and UPower on the system bus, and the
+ * session's org.freedesktop.ScreenSaver, spoken to by the stdlib's own D-Bus
+ * client (Library.Interop.DBus). No D-Bus or systemd library is linked and no
+ * program is run.
+ *
+ * Wake locks. A system lock is a logind inhibitor: Manager.Inhibit("sleep",
+ * who, reason, mode) answers with a file descriptor, and the inhibitor lasts
+ * until that descriptor is closed. The reply message owns the descriptor, so
+ * the lock keeps the reply and drops it to release. The mode is "block-weak",
+ * or "block" for a logind older than systemd 257, which has no "block-weak".
+ * `systemd-inhibit --list` shows the reason. A display lock is the session's
+ * ScreenSaver.Inhibit(who, reason), which lasts while its connection stays
+ * open, so the lock keeps that connection; when logind is there it also
+ * takes an "idle:sleep" inhibitor, and goes without one when logind refuses.
+ *
+ * What is supported is what answers when it is asked: a system lock needs
+ * logind on the system bus, a display lock needs a ScreenSaver service on the
+ * session bus. Each question opens a connection of its own and closes it, so
+ * the answers are safe to ask from any thread.
+ *
+ * Events. A monitor owns one system-bus connection and no thread: nextEvent
+ * reads what the bus has sent, without waiting, on the thread that calls it,
+ * which is the thread that calls PowerSubscription.dispatch. Sleep and wake
+ * are logind's PrepareForSleep signal. The lid is UPower's LidIsClosed and
+ * logind's LidClosed property changes, delivered only when UPower says the
+ * machine has a lid. Battery and external power are UPower's OnBattery, and
+ * the charge is the Percentage of UPower's display device. A signal counts
+ * only when its sender is the connection that owns the service's name, since
+ * any process may send a signal on the system bus. Nothing reports the
+ * display turning off or on: no bus service every desktop runs says so.
+ *
+ * A monitor starts on a system with no system bus, no logind or no UPower; it
+ * then delivers only what the services that are there report, which is what
+ * reportsEvent answers. If the bus closes the connection the monitor delivers
+ * nothing more. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.DBus.DBusConnection;
+import Library.Interop.DBus.DBusMessage;
+import Library.System.Platform;
+
+class NativeWakeLockState {
+	public DBusMessage? inhibitor = null;  /* logind's reply, which owns the inhibitor's descriptor */
+	public DBusConnection? session = null;  /* the connection the ScreenSaver inhibition lives on */
+	public unsigned int cookie = 0u;
+
+	public NativeWakeLockState() {}
+}
+
+class NativePowerMonitorState {
+	public DBusConnection? bus = null;
+	public string logindOwner = "";
+	public string upowerOwner = "";
+	public bool lid = false;  /* UPower said the machine has one */
+	public bool batteryPresent = false;
+	public int source = 0;
+	public int percent = -1;
+	public int lidClosed = -1;  /* -1 unknown */
+	public Vector<int> pending = [];
+
+	public NativePowerMonitorState() {}
+}
+
+/* The names, paths and calls the provider uses. */
+class LinuxPowerBus {
+	class string logind() { return "org.freedesktop.login1"; }
+
+	class string logindPath() { return "/org/freedesktop/login1"; }
+
+	class string logindManager() { return "org.freedesktop.login1.Manager"; }
+
+	class string upower() { return "org.freedesktop.UPower"; }
+
+	class string upowerPath() { return "/org/freedesktop/UPower"; }
+
+	class string displayDevicePath() { return "/org/freedesktop/UPower/devices/DisplayDevice"; }
+
+	class string upowerDevice() { return "org.freedesktop.UPower.Device"; }
+
+	class string screenSaver() { return "org.freedesktop.ScreenSaver"; }
+
+	class string screenSaverPath() { return "/org/freedesktop/ScreenSaver"; }
+
+	class string properties() { return "org.freedesktop.DBus.Properties"; }
+
+	/* How long one call waits. UPower may have to be started to answer. */
+	class int patience() { return 2000; }
+
+	/* Who holds a lock, as the system lists it: the program's name without its directory. */
+	class string who() {
+		string name = Platform.programName();
+		int slash = Strings.rfind(name, "/");
+		if (slash >= 0) { name = name.substring(slash + 1, name.length - slash - 1); }
+		return name.isEmpty() ? "btrc" : name;
+	}
+
+	class bool hasOwner(DBusConnection bus, string name) {
+		DBusMessage request = DBusMessage.methodCall(DBusConnection.busName(), DBusConnection.busPath(), DBusConnection.busName(), "NameHasOwner");
+		request.writer().appendString(name);
+		DBusMessage? reply = bus.call(request, LinuxPowerBus.patience());
+		if (reply == null) { return false; }
+		DBusMessage answer = reply;
+		return answer.reader().readBool();
+	}
+
+	/* The unique name of the connection that owns `name`; empty when none does. */
+	class string owner(DBusConnection bus, string name) {
+		DBusMessage request = DBusMessage.methodCall(DBusConnection.busName(), DBusConnection.busPath(), DBusConnection.busName(), "GetNameOwner");
+		request.writer().appendString(name);
+		DBusMessage? reply = bus.call(request, LinuxPowerBus.patience());
+		if (reply == null) { return ""; }
+		DBusMessage answer = reply;
+		return answer.reader().readString();
+	}
+
+	class DBusMessage? property(DBusConnection bus, string service, string path, string iface, string name) {
+		DBusMessage request = DBusMessage.methodCall(service, path, LinuxPowerBus.properties(), "Get");
+		DBusWriter arguments = request.writer();
+		arguments.appendString(iface);
+		arguments.appendString(name);
+		return bus.call(request, LinuxPowerBus.patience());
+	}
+
+	/* A boolean property: 1 true, 0 false, -1 when it cannot be read. */
+	class int flag(DBusConnection bus, string service, string path, string iface, string name) {
+		DBusMessage? reply = LinuxPowerBus.property(bus, service, path, iface, name);
+		if (reply == null) { return -1; }
+		DBusMessage answer = reply;
+		DBusReader arguments = answer.reader();
+		if (arguments.type() != DBUS_TYPE_VARIANT) { return -1; }
+		DBusReader value = arguments.recurse();
+		if (value.type() != DBUS_TYPE_BOOLEAN) { return -1; }
+		return value.readBool() ? 1 : 0;
+	}
+
+	/* A charge as UPower gives it, 0.0 to 100.0, in whole percent. */
+	class int wholePercent(double charge) {
+		if (!(charge >= 0.0)) { return 0; }
+		if (charge >= 100.0) { return 100; }
+		return (int)(charge + 0.5);
+	}
+
+	/* The display device's charge; -1 when it has no battery or cannot be read. */
+	class int charge(DBusConnection bus) {
+		if (LinuxPowerBus.flag(bus, LinuxPowerBus.upower(), LinuxPowerBus.displayDevicePath(), LinuxPowerBus.upowerDevice(), "IsPresent") != 1) { return -1; }
+		DBusMessage? reply = LinuxPowerBus.property(bus, LinuxPowerBus.upower(), LinuxPowerBus.displayDevicePath(), LinuxPowerBus.upowerDevice(), "Percentage");
+		if (reply == null) { return -1; }
+		DBusMessage answer = reply;
+		DBusReader arguments = answer.reader();
+		if (arguments.type() != DBUS_TYPE_VARIANT) { return -1; }
+		DBusReader value = arguments.recurse();
+		if (value.type() != DBUS_TYPE_DOUBLE) { return -1; }
+		return LinuxPowerBus.wholePercent(value.readDouble());
+	}
+
+	/* UPower's OnBattery: 1 true, 0 false, -1 when UPower does not answer. */
+	class int onBattery(DBusConnection bus) { return LinuxPowerBus.flag(bus, LinuxPowerBus.upower(), LinuxPowerBus.upowerPath(), LinuxPowerBus.upower(), "OnBattery"); }
+
+	/* Asks logind for an inhibitor of one mode. The reply owns the descriptor
+	 * that holds it; null when logind refused, and bus.lastError() then names
+	 * why. */
+	class DBusMessage? inhibitAs(DBusConnection bus, string what, string reason, string mode) {
+		DBusMessage request = DBusMessage.methodCall(LinuxPowerBus.logind(), LinuxPowerBus.logindPath(), LinuxPowerBus.logindManager(), "Inhibit");
+		DBusWriter arguments = request.writer();
+		arguments.appendString(what);
+		arguments.appendString(LinuxPowerBus.who());
+		arguments.appendString(reason);
+		arguments.appendString(mode);
+		DBusMessage? reply = bus.call(request, 5000);
+		if (reply == null) { return null; }
+		DBusMessage answer = reply;
+		DBusReader result = answer.reader();
+		if (result.type() != DBUS_TYPE_UNIX_FD || result.readUnixFD() < 0) { return null; }
+		return answer;
+	}
+
+	/* Takes a logind inhibitor that stops idle sleep and still lets the user
+	 * who holds it put the machine to sleep. Since systemd 257 that is the
+	 * "block-weak" mode, and "block" refuses the holder's own request too. An
+	 * older logind does not know "block-weak" and its "block" is what
+	 * "block-weak" became, so "block" is asked for when "block-weak" is
+	 * refused. Null when both are refused; bus.lastError() then names why. */
+	class DBusMessage? inhibit(DBusConnection bus, string what, string reason) {
+		DBusMessage? weak = LinuxPowerBus.inhibitAs(bus, what, reason, "block-weak");
+		if (weak != null) { return weak; }
+		return LinuxPowerBus.inhibitAs(bus, what, reason, "block");
+	}
+}
+
+class PowerProvider {
+	class bool wakeLockSupported(int kind) {
+		if (kind == 1) {
+			DBusConnection? system = DBusConnection.system();
+			if (system == null) { return false; }
+			DBusConnection bus = system;
+			bool found = LinuxPowerBus.hasOwner(bus, LinuxPowerBus.logind());
+			bus.close();
+			return found;
+		}
+		if (kind == 0) {
+			DBusConnection? session = DBusConnection.session();
+			if (session == null) { return false; }
+			DBusConnection bus = session;
+			bool found = LinuxPowerBus.hasOwner(bus, LinuxPowerBus.screenSaver());
+			bus.close();
+			return found;
+		}
+		return false;
+	}
+
+	/* A logind inhibitor on `what`, or null when the system bus or logind does not grant one. */
+	class DBusMessage? systemInhibitor(string what, string reason) {
+		DBusConnection? system = DBusConnection.system();
+		if (system == null) { return null; }
+		DBusConnection bus = system;
+		DBusMessage? held = LinuxPowerBus.inhibit(bus, what, reason);
+		bus.close();
+		return held;
+	}
+
+	class NativeWakeLockState acquireWakeLock(int kind, string reason) {
+		NativeWakeLockState state = NativeWakeLockState();
+		if (kind == 1) {
+			DBusConnection? system = DBusConnection.system();
+			if (system == null) { throw "cannot reach the system bus"; }
+			DBusConnection bus = system;
+			DBusMessage? held = LinuxPowerBus.inhibit(bus, "sleep", reason);
+			string problem = bus.lastError();
+			/* The inhibitor lives on its descriptor, not on this connection. */
+			bus.close();
+			if (held == null) { throw problem.isEmpty() ? "logind answered without an inhibitor descriptor" : f"logind refused the inhibitor: {problem}"; }
+			state.inhibitor = held;
+			return state;
+		}
+		if (kind != 0) { throw "no such kind of wake lock"; }
+		DBusConnection? session = DBusConnection.session();
+		if (session == null) { throw "cannot reach the session bus"; }
+		DBusConnection bus = session;
+		DBusMessage request = DBusMessage.methodCall(LinuxPowerBus.screenSaver(), LinuxPowerBus.screenSaverPath(), LinuxPowerBus.screenSaver(), "Inhibit");
+		DBusWriter arguments = request.writer();
+		arguments.appendString(LinuxPowerBus.who());
+		arguments.appendString(reason);
+		DBusMessage? reply = bus.call(request, 5000);
+		if (reply == null) {
+			string problem = bus.lastError();
+			bus.close();
+			throw f"the session's screen saver refused the inhibition: {problem}";
+		}
+		DBusMessage answer = reply;
+		DBusReader result = answer.reader();
+		if (result.type() != DBUS_TYPE_UINT32) {
+			bus.close();
+			throw "the session's screen saver answered without a cookie";
+		}
+		state.cookie = result.readUInt32();
+		state.session = bus;
+		/* The system stays up behind the display where logind grants it. */
+		state.inhibitor = PowerProvider.systemInhibitor("idle:sleep", reason);
+		return state;
+	}
+
+	class void releaseWakeLock(NativeWakeLockState state) {
+		/* Dropping the reply closes the descriptor, which ends the inhibitor. */
+		state.inhibitor = null;
+		DBusConnection? session = state.session;
+		if (session == null) { return; }
+		state.session = null;
+		DBusConnection bus = session;
+		DBusMessage request = DBusMessage.methodCall(LinuxPowerBus.screenSaver(), LinuxPowerBus.screenSaverPath(), LinuxPowerBus.screenSaver(), "UnInhibit");
+		request.writer().appendUInt32(state.cookie);
+		bus.call(request, LinuxPowerBus.patience());
+		/* A service that did not answer still drops the inhibition with its connection. */
+		bus.close();
+	}
+
+	class bool reportsEvent(int kind) {
+		if (kind < 0 || kind > 8 || kind == 2 || kind == 3) { return false; }
+		DBusConnection? system = DBusConnection.system();
+		if (system == null) { return false; }
+		DBusConnection bus = system;
+		bool reported = false;
+		if (kind == 0 || kind == 1) {
+			reported = LinuxPowerBus.hasOwner(bus, LinuxPowerBus.logind());
+		} else if (kind == 4 || kind == 5) {
+			reported = LinuxPowerBus.flag(bus, LinuxPowerBus.upower(), LinuxPowerBus.upowerPath(), LinuxPowerBus.upower(), "LidIsPresent") == 1;
+		} else {
+			reported = LinuxPowerBus.onBattery(bus) >= 0;
+		}
+		bus.close();
+		return reported;
+	}
+
+	class string changesOf(string service, string path) { return f"type='signal',sender='{service}',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='{path}'"; }
+
+	class string ownersOf(string service) { return f"type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{service}'"; }
+
+	class NativePowerMonitorState startMonitor() {
+		NativePowerMonitorState state = NativePowerMonitorState();
+		DBusConnection? system = DBusConnection.system();
+		if (system == null) { return state; }
+		DBusConnection bus = system;
+		/* Listen before reading, so a change between the two is heard. */
+		bool listening = bus.addMatch(PowerProvider.ownersOf(LinuxPowerBus.logind()));
+		listening = listening && bus.addMatch(PowerProvider.ownersOf(LinuxPowerBus.upower()));
+		listening = listening && bus.addMatch(f"type='signal',sender='{LinuxPowerBus.logind()}',interface='{LinuxPowerBus.logindManager()}',member='PrepareForSleep',path='{LinuxPowerBus.logindPath()}'");
+		listening = listening && bus.addMatch(PowerProvider.changesOf(LinuxPowerBus.logind(), LinuxPowerBus.logindPath()));
+		listening = listening && bus.addMatch(PowerProvider.changesOf(LinuxPowerBus.upower(), LinuxPowerBus.upowerPath()));
+		listening = listening && bus.addMatch(PowerProvider.changesOf(LinuxPowerBus.upower(), LinuxPowerBus.displayDevicePath()));
+		if (!listening) {
+			string problem = bus.lastError();
+			bus.close();
+			throw f"the system bus refused to deliver power signals: {problem}";
+		}
+		int battery = LinuxPowerBus.onBattery(bus);
+		if (battery >= 0) {
+			state.source = battery == 1 ? 2 : 1;
+			state.percent = LinuxPowerBus.charge(bus);
+			state.batteryPresent = state.percent >= 0;
+			state.lid = LinuxPowerBus.flag(bus, LinuxPowerBus.upower(), LinuxPowerBus.upowerPath(), LinuxPowerBus.upower(), "LidIsPresent") == 1;
+			if (state.lid) { state.lidClosed = LinuxPowerBus.flag(bus, LinuxPowerBus.upower(), LinuxPowerBus.upowerPath(), LinuxPowerBus.upower(), "LidIsClosed"); }
+		}
+		state.logindOwner = LinuxPowerBus.owner(bus, LinuxPowerBus.logind());
+		state.upowerOwner = LinuxPowerBus.owner(bus, LinuxPowerBus.upower());
+		state.bus = bus;
+		return state;
+	}
+
+	class void queue(NativePowerMonitorState state, int kind) {
+		/* The newest 64 wait, as in the other backends. */
+		if (state.pending.length >= 64) { state.pending.remove(0); }
+		state.pending.push(kind + 256 * (state.percent + 1));
+	}
+
+	class void lidMoved(NativePowerMonitorState state, bool closed) {
+		int now = closed ? 1 : 0;
+		if (now == state.lidClosed) { return; }
+		bool known = state.lidClosed >= 0;
+		state.lidClosed = now;
+		if (state.lid && known) { PowerProvider.queue(state, closed ? 4 : 5); }
+	}
+
+	/* One changed property of logind's manager, UPower or UPower's display device. */
+	class void propertyChanged(NativePowerMonitorState state, string iface, string name, DBusReader value) {
+		if (iface == LinuxPowerBus.logindManager()) {
+			if (name == "LidClosed" && value.type() == DBUS_TYPE_BOOLEAN) { PowerProvider.lidMoved(state, value.readBool()); }
+			return;
+		}
+		if (iface == LinuxPowerBus.upower()) {
+			if (name == "LidIsClosed" && value.type() == DBUS_TYPE_BOOLEAN) { PowerProvider.lidMoved(state, value.readBool()); }
+			if (name == "OnBattery" && value.type() == DBUS_TYPE_BOOLEAN) {
+				int source = value.readBool() ? 2 : 1;
+				if (source == state.source) { return; }
+				state.source = source;
+				PowerProvider.queue(state, source == 2 ? 6 : 7);
+			}
+			return;
+		}
+		if (name == "IsPresent" && value.type() == DBUS_TYPE_BOOLEAN) {
+			state.batteryPresent = value.readBool();
+			if (!state.batteryPresent) { state.percent = -1; }
+		}
+		if (name == "Percentage" && value.type() == DBUS_TYPE_DOUBLE && state.batteryPresent) {
+			int percent = LinuxPowerBus.wholePercent(value.readDouble());
+			if (percent == state.percent) { return; }
+			state.percent = percent;
+			PowerProvider.queue(state, 8);
+		}
+	}
+
+	/* PropertiesChanged carries the interface, then the changed properties as a{sv}. */
+	class void propertiesChanged(NativePowerMonitorState state, DBusMessage message, string expected) {
+		DBusReader arguments = message.reader();
+		if (arguments.type() != DBUS_TYPE_STRING) { return; }
+		string iface = arguments.readString();
+		if (iface != expected || !arguments.next() || arguments.type() != DBUS_TYPE_ARRAY || arguments.elementSignature() != "{sv}") { return; }
+		DBusReader entries = arguments.recurse();
+		while (entries.type() == DBUS_TYPE_DICT_ENTRY) {
+			DBusReader entry = entries.recurse();
+			string name = entry.readString();
+			if (entry.next() && entry.type() == DBUS_TYPE_VARIANT) { PowerProvider.propertyChanged(state, iface, name, entry.recurse()); }
+			entries.next();
+		}
+	}
+
+	class void heard(NativePowerMonitorState state, DBusMessage message) {
+		if (message.type() != DBUS_MESSAGE_TYPE_SIGNAL) { return; }
+		string sender = message.sender();
+		if (message.isSignal(DBusConnection.busName(), "NameOwnerChanged")) {
+			/* The bus daemon alone can send as org.freedesktop.DBus. */
+			if (sender != DBusConnection.busName()) { return; }
+			DBusReader arguments = message.reader();
+			string name = arguments.readString();
+			if (!arguments.next() || !arguments.next()) { return; }
+			string owner = arguments.readString();
+			if (name == LinuxPowerBus.logind()) { state.logindOwner = owner; }
+			if (name == LinuxPowerBus.upower()) { state.upowerOwner = owner; }
+			return;
+		}
+		if (sender.isEmpty()) { return; }
+		bool changes = message.isSignal(LinuxPowerBus.properties(), "PropertiesChanged");
+		if (sender == state.logindOwner && message.path() == LinuxPowerBus.logindPath()) {
+			if (message.isSignal(LinuxPowerBus.logindManager(), "PrepareForSleep")) {
+				DBusReader arguments = message.reader();
+				if (arguments.type() == DBUS_TYPE_BOOLEAN) { PowerProvider.queue(state, arguments.readBool() ? 0 : 1); }
+			} else if (changes) {
+				PowerProvider.propertiesChanged(state, message, LinuxPowerBus.logindManager());
+			}
+			return;
+		}
+		if (sender == state.upowerOwner && changes) {
+			if (message.path() == LinuxPowerBus.upowerPath()) { PowerProvider.propertiesChanged(state, message, LinuxPowerBus.upower()); }
+			if (message.path() == LinuxPowerBus.displayDevicePath()) { PowerProvider.propertiesChanged(state, message, LinuxPowerBus.upowerDevice()); }
+		}
+	}
+
+	/* The oldest queued event as kind + 256 * (batteryPercent + 1), or -1 when none is waiting. */
+	class int nextEvent(NativePowerMonitorState state) {
+		DBusConnection? listening = state.bus;
+		if (state.pending.length == 0 && listening != null) {
+			DBusConnection bus = listening;
+			/* A wait of zero reads what has arrived and returns. */
+			bus.readWrite(0);
+			DBusMessage? arrived = bus.popMessage();
+			while (arrived != null) {
+				DBusMessage message = arrived;
+				PowerProvider.heard(state, message);
+				arrived = bus.popMessage();
+			}
+		}
+		if (state.pending.length == 0) { return -1; }
+		int first = state.pending.get(0);
+		state.pending.remove(0);
+		return first;
+	}
+
+	class void stopMonitor(NativePowerMonitorState state) {
+		DBusConnection? listening = state.bus;
+		state.bus = null;
+		state.pending.clear();
+		if (listening != null) {
+			DBusConnection bus = listening;
+			bus.close();
+		}
+	}
+
+	class int source() {
+		DBusConnection? system = DBusConnection.system();
+		if (system == null) { return 0; }
+		DBusConnection bus = system;
+		int battery = LinuxPowerBus.onBattery(bus);
+		bus.close();
+		if (battery < 0) { return 0; }
+		return battery == 1 ? 2 : 1;
+	}
+
+	class int batteryPercent() {
+		DBusConnection? system = DBusConnection.system();
+		if (system == null) { return -1; }
+		DBusConnection bus = system;
+		int percent = LinuxPowerBus.onBattery(bus) >= 0 ? LinuxPowerBus.charge(bus) : -1;
+		bus.close();
+		return percent;
+	}
+}

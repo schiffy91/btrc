@@ -1,0 +1,323 @@
+//! Keeping the machine awake, and hearing when it sleeps, wakes, closes its
+//! lid or changes its power source.
+//!
+//! A `WakeLock` holds the display on, or holds the system out of idle sleep,
+//! for as long as the object lives. `Power.onPowerEvent` subscribes a handler
+//! to power events; the events are queued as the system reports them and the
+//! handler runs when the program calls `dispatch`, on the thread that calls
+//! it. No system has every lock and every event, so `WakeLock.isSupported` and
+//! `Power.reportsEvent` say what this one has.
+//!
+//! @example
+//!     import Library.System.Power;
+//!
+//!     if (WakeLock.isSupported(WAKE_LOCK_SYSTEM)) {
+//!     	WakeLock awake = WakeLock(WAKE_LOCK_SYSTEM, "Exporting a film");
+//!     	if (!awake.isHeld()) { return 1; }
+//!     	awake.close();
+//!     	if (awake.isHeld()) { return 1; }
+//!     }
+
+import Library.Core.Collections.Vector;
+
+/// What a `WakeLock` keeps awake.
+enum WakeLockKind {
+	/// The display stays on and unlocked-by-idle, and so does the system
+	/// behind it: for video playback, a running emulator, a presentation.
+	WAKE_LOCK_DISPLAY,
+	/// The system does not go to sleep from idleness; the display may still
+	/// turn off: for an export, a download, a running virtual machine.
+	WAKE_LOCK_SYSTEM
+};
+
+/// Holds the display on, or the system out of idle sleep, while it lives.
+///
+/// The lock is taken by the constructor and given back by `close` or when
+/// the object is destroyed. It stops idle sleep only: the user can still put
+/// the machine to sleep, close the lid or lock the screen.
+///
+/// @platform linux partial `WAKE_LOCK_SYSTEM` needs logind on the system bus
+/// and `WAKE_LOCK_DISPLAY` needs an `org.freedesktop.ScreenSaver` service on
+/// the session bus; `isSupported` is false where they are missing.
+/// @platform ios partial `WAKE_LOCK_DISPLAY` only: it disables the app's idle
+/// timer. An app cannot keep the device awake with the display off.
+/// @platform android partial Nothing until the app's activity has called
+/// `dev.btrc.power.SystemPower.install`. `WAKE_LOCK_DISPLAY` keeps the screen
+/// on while one of the app's activities shows. `WAKE_LOCK_SYSTEM` is a partial
+/// wake lock: the constructor throws unless the app's manifest requests the
+/// `WAKE_LOCK` permission.
+/// @platform web partial `WAKE_LOCK_DISPLAY` only, through the Screen Wake
+/// Lock API, in browsers that have it and while the page is visible. The
+/// browser answers after the constructor has returned, so a lock it refuses
+/// still reads as held and has no effect.
+/// @example
+///     import Library.System.Power;
+///
+///     if (WakeLock.isSupported(WAKE_LOCK_DISPLAY)) {
+///     	WakeLock screen = WakeLock(WAKE_LOCK_DISPLAY, "Playing a video");
+///     	if (!screen.isHeld() || screen.kind() != WAKE_LOCK_DISPLAY) { return 1; }
+///     }
+class WakeLock {
+	private NativeWakeLockState? state = null;
+	private WakeLockKind lockKind;
+	private string lockReason;
+
+	/// Takes the lock.
+	///
+	/// @param kind what to keep awake
+	/// @param reason why, in words a person can read: the system shows it
+	/// where it lists what is keeping the machine awake (`pmset -g assertions`
+	/// on macOS, `powercfg /requests` on Windows, `systemd-inhibit --list` on
+	/// Linux)
+	/// @throws "WakeLock: this system cannot hold that kind of lock" when
+	/// `isSupported(kind)` is false
+	/// @throws "WakeLock: a reason is required" for a null or empty `reason`
+	/// @throws "WakeLock: <reason>" when the system refuses the lock
+	public WakeLock(WakeLockKind kind, string reason) {
+		self.lockKind = kind;
+		self.lockReason = reason == null ? "" : reason;
+		if (self.lockReason.isEmpty()) { throw "WakeLock: a reason is required"; }
+		if (!PowerProvider.wakeLockSupported((int)kind)) { throw "WakeLock: this system cannot hold that kind of lock"; }
+		try {
+			self.state = PowerProvider.acquireWakeLock((int)kind, self.lockReason);
+		} catch (string message) {
+			throw f"WakeLock: {message}";
+		}
+	}
+
+	/// Whether this system can hold a lock of a kind.
+	///
+	/// @param kind the kind to ask about
+	/// @returns false when the system has no such lock; the constructor
+	/// throws for that kind
+	class bool isSupported(WakeLockKind kind) { return PowerProvider.wakeLockSupported((int)kind); }
+
+	/// What the lock keeps awake.
+	///
+	/// @returns the kind it was taken with
+	public WakeLockKind kind() { return self.lockKind; }
+
+	/// The reason the lock was taken with.
+	///
+	/// @returns the text the system shows for the lock
+	public string reason() { return self.lockReason; }
+
+	/// Whether the lock is still held.
+	///
+	/// @returns false after `close`
+	public bool isHeld() { return self.state != null; }
+
+	/// Gives the lock back. Closing twice does nothing.
+	public void close() {
+		NativeWakeLockState? held = self.state;
+		if (held == null) { return; }
+		self.state = null;
+		PowerProvider.releaseWakeLock(held);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// What happened to the machine's power.
+enum PowerEventKind {
+	/// The system is about to sleep. The handler may not get to run before
+	/// it does: the event is queued, and a program that is not dispatching
+	/// sees it after the wake.
+	POWER_EVENT_SLEEP,
+	/// The system woke from sleep.
+	POWER_EVENT_WAKE,
+	/// The display turned off.
+	POWER_EVENT_DISPLAY_OFF,
+	/// The display turned back on.
+	POWER_EVENT_DISPLAY_ON,
+	/// The lid was closed.
+	POWER_EVENT_LID_CLOSED,
+	/// The lid was opened.
+	POWER_EVENT_LID_OPENED,
+	/// External power was removed; the machine runs on its battery.
+	POWER_EVENT_ON_BATTERY,
+	/// External power was connected.
+	POWER_EVENT_ON_EXTERNAL_POWER,
+	/// The battery's charge changed by a whole percent.
+	POWER_EVENT_BATTERY_LEVEL
+};
+
+/// What powers the machine.
+enum PowerSource {
+	/// The system does not tell.
+	POWER_SOURCE_UNKNOWN,
+	/// Mains power, or anything else that is not the machine's own battery.
+	POWER_SOURCE_EXTERNAL,
+	/// The machine's battery, or an uninterruptible power supply running on
+	/// its battery.
+	POWER_SOURCE_BATTERY
+};
+
+/// One power event, as `IPowerEventHandler.onPowerEvent` receives it.
+class PowerEvent {
+	/// What happened.
+	public PowerEventKind kind;
+	/// The battery's charge when it happened, 0 to 100; -1 when the machine
+	/// has no battery or the system does not tell.
+	public int batteryPercent;
+
+	/// Makes an event.
+	///
+	/// @param kind what happened
+	/// @param batteryPercent the charge, or -1
+	public PowerEvent(PowerEventKind kind, int batteryPercent) {
+		self.kind = kind;
+		self.batteryPercent = batteryPercent;
+	}
+}
+
+/// Receives power events from a `PowerSubscription`.
+interface IPowerEventHandler {
+	/// Called once per event, in the order the system reported them, on the
+	/// thread that calls `PowerSubscription.dispatch`.
+	///
+	/// @param event what happened
+	void onPowerEvent(PowerEvent event);
+}
+
+/// A handler's subscription to power events, made by `Power.onPowerEvent`.
+///
+/// The system reports events on a thread of its own; they wait in a queue of
+/// the newest 64 until `dispatch` hands them to the handler. Call `dispatch`
+/// from the program's own loop, as often as it wants to hear. The
+/// subscription ends with `close` or when it is destroyed.
+class PowerSubscription {
+	private NativePowerMonitorState? state;
+	private IPowerEventHandler handler;
+
+	/// Starts listening for a handler; `Power.onPowerEvent` is the way in.
+	///
+	/// @param handler what receives the events
+	/// @throws "Power.onPowerEvent: <reason>" when the system refuses
+	public PowerSubscription(IPowerEventHandler handler) {
+		self.handler = handler;
+		self.state = null;
+		try {
+			self.state = PowerProvider.startMonitor();
+		} catch (string message) {
+			throw f"Power.onPowerEvent: {message}";
+		}
+	}
+
+	/// Hands every waiting event to the handler, oldest first, on the
+	/// calling thread. Never blocks.
+	///
+	/// @returns how many events the handler received
+	public int dispatch() {
+		NativePowerMonitorState? listening = self.state;
+		if (listening == null) { return 0; }
+		int delivered = 0;
+		int packed = PowerProvider.nextEvent(listening);
+		while (packed >= 0) {
+			self.handler.onPowerEvent(PowerEvent((PowerEventKind)(packed % 256), packed / 256 - 1));
+			delivered++;
+			if (self.state == null) { return delivered; }
+			packed = PowerProvider.nextEvent(listening);
+		}
+		return delivered;
+	}
+
+	/// Whether the subscription is still listening.
+	///
+	/// @returns false after `close`
+	public bool isOpen() { return self.state != null; }
+
+	/// Stops listening and drops events that were not dispatched. Closing
+	/// twice does nothing.
+	public void close() {
+		NativePowerMonitorState? listening = self.state;
+		if (listening == null) { return; }
+		self.state = null;
+		PowerProvider.stopMonitor(listening);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// The machine's power: its events, its source and its battery.
+///
+/// @example
+///     import Library.System.Power;
+///
+///     class Log implements IPowerEventHandler {
+///     	public int seen = 0;
+///
+///     	public Log() {}
+///
+///     	public void onPowerEvent(PowerEvent event) { self.seen++; }
+///     }
+///
+///     int main() {
+///     	Log log = Log();
+///     	PowerSubscription events = Power.onPowerEvent(log);
+///     	events.dispatch();
+///     	events.close();
+///     	int percent = Power.batteryPercent();
+///     	return percent >= -1 && percent <= 100 ? 0 : 1;
+///     }
+class Power {
+	/// Subscribes a handler to power events.
+	///
+	/// Only the kinds `reportsEvent` answers true for are ever delivered.
+	///
+	/// @param handler what receives the events when the returned
+	/// subscription is dispatched
+	/// @returns the subscription; keep it for as long as events are wanted
+	/// @throws "Power.onPowerEvent: <reason>" when the system refuses
+	class PowerSubscription onPowerEvent(IPowerEventHandler handler) { return PowerSubscription(handler); }
+
+	/// Whether this system delivers events of a kind.
+	///
+	/// A desktop without a lid reports no lid events, and a phone app is not
+	/// told when the device sleeps.
+	///
+	/// @param kind the kind to ask about
+	/// @returns false when a subscription will never deliver that kind here
+	/// @platform linux partial Sleep and wake where logind runs; battery and
+	/// external power where UPower runs; the lid where UPower says the machine
+	/// has one. Nothing tells when the display turns off or on.
+	/// @platform ios partial Battery and external power only. iOS does not
+	/// tell an app about sleep, wake, the display or a lid.
+	/// @platform android partial The display, battery and external power, once
+	/// the app's activity has called `dev.btrc.power.SystemPower.install`.
+	/// Android does not tell an app about sleep, wake or a lid.
+	/// @platform web partial Battery and external power, in browsers with the
+	/// Battery Status API; nothing elsewhere.
+	class bool reportsEvent(PowerEventKind kind) { return PowerProvider.reportsEvent((int)kind); }
+
+	/// What powers the machine now.
+	///
+	/// @returns the source; `POWER_SOURCE_UNKNOWN` when the system does not
+	/// tell
+	/// @platform linux partial Unknown where UPower does not run.
+	/// @platform android partial Unknown until the app's activity has called
+	/// `dev.btrc.power.SystemPower.install`.
+	/// @platform web partial Unknown in browsers without the Battery Status
+	/// API, and until the browser has answered, which it does only after the
+	/// program has returned to the event loop. A machine without a battery
+	/// reads as external power.
+	class PowerSource source() {
+		int raw = PowerProvider.source();
+		if (raw == 1) { return POWER_SOURCE_EXTERNAL; }
+		if (raw == 2) { return POWER_SOURCE_BATTERY; }
+		return POWER_SOURCE_UNKNOWN;
+	}
+
+	/// The battery's charge now.
+	///
+	/// @returns 0 to 100; -1 when the machine has no battery or the system
+	/// does not tell
+	/// @platform linux partial -1 where UPower does not run.
+	/// @platform android partial -1 until the app's activity has called
+	/// `dev.btrc.power.SystemPower.install`.
+	/// @platform web partial -1 in browsers without the Battery Status API,
+	/// and until the browser has answered, which it does only after the
+	/// program has returned to the event loop. A machine without a battery
+	/// reads as 100.
+	class int batteryPercent() { return PowerProvider.batteryPercent(); }
+}

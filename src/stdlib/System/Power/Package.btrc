@@ -1,0 +1,19 @@
+//! Power management: holding the machine awake and following its power
+//! events.
+//!
+//! `WakeLock` keeps the display on or the system out of idle sleep while an
+//! object lives. `Power.onPowerEvent` delivers sleep, wake, display, lid,
+//! battery and external-power events to a handler, and `Power.source` and
+//! `Power.batteryPercent` read the present state.
+//!
+//! Each system does this its own way: IOKit power assertions and
+//! notifications on macOS, power requests and power-setting notifications on
+//! Windows, logind and UPower over D-Bus on Linux, the idle timer and battery
+//! notifications on iOS and iPadOS, the window's keep-screen-on flag, a
+//! partial wake lock and broadcast intents on Android, and the Screen Wake
+//! Lock and Battery Status APIs in the browser.
+//!
+//! @platform android partial The app must package
+//! `System/Power/Android/SystemPower.java` and its activity must call
+//! `dev.btrc.power.SystemPower.install(this)`. Until it has, no lock kind and
+//! no event kind is supported, and the source and the charge are unknown.

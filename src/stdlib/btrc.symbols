@@ -1,4 +1,4 @@
-btrc-symbols 1 d85bf654-4806368-301
+btrc-symbols 1 c310330b-4818672-302
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -1033,6 +1033,7 @@ IPinchGestureHandler	UI/Native/TouchGestures.btrc
 IPoolable	Core/Memory/SlabPool.btrc
 IPoolableFactory	Core/Memory/SlabPool.btrc
 IPopoverHandler	UI/Native/Popover.btrc
+IPowerEventHandler	System/Power/Power.btrc
 IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
 IPv4Network	Net/Sockets/IPv4Address.btrc
@@ -1409,6 +1410,18 @@ POPOVER_BOTTOM	UI/Native/Popover.btrc
 POPOVER_LEADING	UI/Native/Popover.btrc
 POPOVER_TOP	UI/Native/Popover.btrc
 POPOVER_TRAILING	UI/Native/Popover.btrc
+POWER_EVENT_BATTERY_LEVEL	System/Power/Power.btrc
+POWER_EVENT_DISPLAY_OFF	System/Power/Power.btrc
+POWER_EVENT_DISPLAY_ON	System/Power/Power.btrc
+POWER_EVENT_LID_CLOSED	System/Power/Power.btrc
+POWER_EVENT_LID_OPENED	System/Power/Power.btrc
+POWER_EVENT_ON_BATTERY	System/Power/Power.btrc
+POWER_EVENT_ON_EXTERNAL_POWER	System/Power/Power.btrc
+POWER_EVENT_SLEEP	System/Power/Power.btrc
+POWER_EVENT_WAKE	System/Power/Power.btrc
+POWER_SOURCE_BATTERY	System/Power/Power.btrc
+POWER_SOURCE_EXTERNAL	System/Power/Power.btrc
+POWER_SOURCE_UNKNOWN	System/Power/Power.btrc
 PRIVATE_FILE_DATA	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_FAILED	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_MISSING	System/FileSystem/FileSystemTypes.btrc
@@ -1459,6 +1472,11 @@ PopoverEscapeKeyAdapter	UI/Native/Popover.btrc
 PopoverOverlayPointerAdapter	UI/Native/Popover.btrc
 PopoverRegistration	UI/Native/Popover.btrc
 PortableEncodedImageDecoder	Media/Image/PortableEncodedImageDecoder.btrc
+Power	System/Power/Power.btrc
+PowerEvent	System/Power/Power.btrc
+PowerEventKind	System/Power/Power.btrc
+PowerSource	System/Power/Power.btrc
+PowerSubscription	System/Power/Power.btrc
 PpmCursor	Media/Image/Pixels.btrc
 PrivateDirectory	System/FileSystem/FileSystemHandles.btrc
 PrivateDirectoryOpen	System/FileSystem/FileSystemHandles.btrc
@@ -2431,6 +2449,8 @@ ViewportMetrics	UI/Native/ViewportMetrics.btrc
 ViewportOrientation	UI/Native/ViewportMetrics.btrc
 ViewportSizeClass	UI/Native/ViewportMetrics.btrc
 ViewportTransform2D	UI/Native/ContinuousGesture.btrc
+WAKE_LOCK_DISPLAY	System/Power/Power.btrc
+WAKE_LOCK_SYSTEM	System/Power/Power.btrc
 WEB_NAVIGATION_ALLOWED	UI/Native/IWebView.btrc
 WEB_NAVIGATION_HANDED_TO_SYSTEM	UI/Native/IWebView.btrc
 WEB_NAVIGATION_REFUSED	UI/Native/IWebView.btrc
@@ -2462,6 +2482,8 @@ WORKER_REPLY_TIMEOUT	System/Concurrency/WorkerPools.btrc
 WORK_SUSPENSION_CANCEL	UI/Native/IApplication.btrc
 WORK_SUSPENSION_DEFER	UI/Native/IApplication.btrc
 WORK_SUSPENSION_REPLACE	UI/Native/IApplication.btrc
+WakeLock	System/Power/Power.btrc
+WakeLockKind	System/Power/Power.btrc
 Watchdog	UI/Native/UIWatchdog.btrc
 WebBundle	UI/Native/IWebView.btrc
 WebNavigationEvent	UI/Native/IWebView.btrc

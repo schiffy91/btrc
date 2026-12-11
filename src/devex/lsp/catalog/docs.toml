@@ -19202,6 +19202,51 @@ name = "decodeFormat"
 doc = "Decodes a PNG, JPEG or linear TIFF image that `EncodedImageDispatch` admitted and recognized."
 
 [[members]]
+type = "Power"
+name = "batteryPercent"
+doc = "The battery's charge now."
+
+[[members]]
+type = "Power"
+name = "onPowerEvent"
+doc = "Subscribes a handler to power events."
+
+[[members]]
+type = "Power"
+name = "reportsEvent"
+doc = "Whether this system delivers events of a kind."
+
+[[members]]
+type = "Power"
+name = "source"
+doc = "What powers the machine now."
+
+[[members]]
+type = "PowerEvent"
+name = "batteryPercent"
+doc = "The battery's charge when it happened, 0 to 100; -1 when the machine has no battery or the system does not tell."
+
+[[members]]
+type = "PowerEvent"
+name = "kind"
+doc = "What happened."
+
+[[members]]
+type = "PowerSubscription"
+name = "close"
+doc = "Stops listening and drops events that were not dispatched. Closing twice does nothing."
+
+[[members]]
+type = "PowerSubscription"
+name = "dispatch"
+doc = "Hands every waiting event to the handler, oldest first, on the calling thread. Never blocks."
+
+[[members]]
+type = "PowerSubscription"
+name = "isOpen"
+doc = "Whether the subscription is still listening."
+
+[[members]]
 type = "PpmCursor"
 name = "bytes"
 doc = "The PPM being read."
@@ -36405,6 +36450,31 @@ doc = "Projects a world-space vertical coordinate into screen space."
 type = "ViewportTransform2D"
 name = "zoom"
 doc = "Uniform positive zoom factor (`screen = world * zoom + pan`)."
+
+[[members]]
+type = "WakeLock"
+name = "close"
+doc = "Gives the lock back. Closing twice does nothing."
+
+[[members]]
+type = "WakeLock"
+name = "isHeld"
+doc = "Whether the lock is still held."
+
+[[members]]
+type = "WakeLock"
+name = "isSupported"
+doc = "Whether this system can hold a lock of a kind."
+
+[[members]]
+type = "WakeLock"
+name = "kind"
+doc = "What the lock keeps awake."
+
+[[members]]
+type = "WakeLock"
+name = "reason"
+doc = "The reason the lock was taken with."
 
 [[members]]
 type = "Watchdog"

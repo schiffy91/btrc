@@ -11,7 +11,7 @@ The library has twelve top-level domains.
 | Domain | Packages | Covers |
 | --- | --- | --- |
 | `Core` | one package | Collections, text, bytes, compression, math, JSON and TOML, time |
-| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `Platform`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems |
+| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `Platform`, `Power`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems, wake locks and power events |
 | `Net` | `HTTP`, `IPC`, `Sockets`, `TLS` | TCP sockets, first-party TLS 1.2 and 1.3, HTTP client and server, local application channels |
 | `Crypto` | `Channel`, `Hash`, `Keys`, `Primitives` | SHA-256 and checksums, Ed25519 signing keys, an encrypted channel, the primitives under them |
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |

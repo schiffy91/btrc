@@ -132,7 +132,7 @@ headers = [
 ]
 loads = [
 	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
-	"ole32.dll", "oleaut32.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
+	"ole32.dll", "oleaut32.dll", "powrprof.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
 	"ws2_32.dll",
 ]
 programs = ["cmd.exe"]

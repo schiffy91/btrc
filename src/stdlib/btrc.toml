@@ -37,6 +37,7 @@ System_FUSE = { path = "System/FUSE" }
 System_FileSystem = { path = "System/FileSystem" }
 System_Graph = { path = "System/Graph" }
 System_Platform = { path = "System/Platform" }
+System_Power = { path = "System/Power" }
 System_Process = { path = "System/Process" }
 System_Terminal = { path = "System/Terminal" }
 Testing = { path = "Testing" }

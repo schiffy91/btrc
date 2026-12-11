@@ -37,6 +37,7 @@ public final class ShimActivity extends Activity {
         dev.btrc.filesystem.MediaTrash.install(this);
         dev.btrc.hardware.USBHost.install(this);
         dev.btrc.hardware.BluetoothRadio.install(this);
+        dev.btrc.power.SystemPower.install(this);
         Shim.attach(this);
         watchBack();
         String[] given = getIntent().getStringArrayExtra("arguments");
