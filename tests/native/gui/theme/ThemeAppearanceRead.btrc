@@ -1,0 +1,25 @@
+// One live reading through Library.UI.Theme's appearance monitor and a few
+// polls, on a platform without a synthetic driver (Windows, iOS). Only
+// reads; it changes no setting.
+
+import Library.UI.Theme;
+import Library.UI.Theme.AppearanceMonitor;
+
+class Recorder implements IAppearanceObserver {
+	public int changes = 0;
+	public void appearanceChanged(SystemAppearance appearance) { self.changes++; }
+}
+
+int main() {
+	var monitor = AppearanceMonitor();
+	var recorder = Recorder();
+	var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), monitor.current());
+	monitor.subscribe(recorder);
+	monitor.subscribe(active);
+	for (int index = 0; index < 5; index++) { monitor.poll(); }
+	if (active.current().isDark() == monitor.current().isLight()) { return 1; }
+	if (!active.current().failures().isEmpty()) { return 2; }
+	monitor.close();
+	print(f"PASS: {AppearanceMonitor.source()}: {monitor.current().toString()}");
+	return 0;
+}

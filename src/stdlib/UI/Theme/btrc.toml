@@ -29,6 +29,16 @@ module = "AppearanceMonitor"
 implementation = "Linux.AppearanceProvider"
 os = ["linux"]
 
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "Windows.AppearanceProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "IOS.AppearanceProvider"
+os = ["ios"]
+
 [[native.bindings]]
 module = "MacOS.AppearanceProvider"
 header = "MacOS/Appearance.h"
@@ -66,3 +76,57 @@ os = ["macos"]
 name = "Foundation"
 modules = ["MacOS.AppearanceProvider"]
 os = ["macos"]
+
+[[native.bindings]]
+module = "Windows.AppearanceProvider"
+header = "Windows/Appearance.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWindowsAppearanceDark", "btrcWindowsAppearanceAccent", "btrcWindowsAppearanceHighContrast", "btrcWindowsAppearanceReducedTransparency",
+	"BtrcWindowsAppearanceWatch", "btrcWindowsAppearanceWatchOpen", "btrcWindowsAppearanceWatchChanged", "btrcWindowsAppearanceWatchClose",
+]
+owned-results = ["btrcWindowsAppearanceWatchOpen"]
+borrowed-parameters = ["btrcWindowsAppearanceWatchChanged.watch"]
+os = ["windows"]
+
+[native.bindings.resources.BtrcWindowsAppearanceWatch]
+ownership = "unique"
+release = "btrcWindowsAppearanceWatchClose"
+
+[[native.sources]]
+path = "Windows/Appearance.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.AppearanceProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "advapi32"
+modules = ["Windows.AppearanceProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "IOS.AppearanceProvider"
+header = "IOS/Appearance.h"
+language = "objective-c"
+standard = "c11"
+symbols = ["+[BtrcIOSAppearance isDark]", "+[BtrcIOSAppearance highContrast]", "+[BtrcIOSAppearance reducedTransparency]"]
+os = ["ios"]
+
+[[native.sources]]
+path = "IOS/Appearance.m"
+language = "objective-c"
+standard = "c11"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "UIKit"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]
