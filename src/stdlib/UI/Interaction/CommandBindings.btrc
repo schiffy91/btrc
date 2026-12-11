@@ -14,7 +14,7 @@
 //!
 //! @example
 //!     import Library.Core.Commands.Command;
-//!     import Library.Core.Commands.Commands;
+//!     import Library.Core.Commands;
 //!     import Library.UI.Interaction.CommandBindings;
 //!     import Library.UI.Native.Menu;
 //!
@@ -29,7 +29,7 @@ import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Commands.Command;
 import Library.Core.Commands.CommandRegistry;
-import Library.Core.Commands.Commands;
+import Library.Core.Commands;
 import Library.Core.Data.JSON;
 import Library.Core.Data.TOML;
 import Library.Core.Reactive.StateCell;

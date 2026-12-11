@@ -25,7 +25,7 @@
 //! @example
 //!     import Library.Core.Commands.Arguments;
 //!     import Library.Core.Commands.Command;
-//!     import Library.Core.Commands.Commands;
+//!     import Library.Core.Commands;
 //!     import Library.Core.Commands.UndoHistory;
 //!
 //!     class Counter { public int value = 0; }

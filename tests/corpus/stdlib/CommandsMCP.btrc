@@ -1,7 +1,7 @@
 import Library.Core.Collections.Vector;
 import Library.Core.Commands.Arguments;
 import Library.Core.Commands.Command;
-import Library.Core.Commands.Commands;
+import Library.Core.Commands;
 import Library.Core.Commands.UndoHistory;
 import Library.Interop.MCP.MCPServer;
 import Library.Testing;

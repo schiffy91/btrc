@@ -4,7 +4,7 @@
 //! input methods. One socket then serves both a QA journey and an agent.
 //!
 //! @example
-//!     import Library.Core.Commands.Commands;
+//!     import Library.Core.Commands;
 //!     import Library.Interop.MCP.MCPServer;
 //!     import Library.UI.Interaction.CommandDriver;
 //!     import Library.UI.Native.UIAppDriver;

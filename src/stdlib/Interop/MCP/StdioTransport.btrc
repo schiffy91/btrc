@@ -9,7 +9,7 @@ import Library.Interop.MCP.ChannelTransport;
 import Library.Interop.MCP.JSONRPC;
 import Library.Interop.MCP.MCPServer;
 import Library.System.Terminal.Console;
-import Library.System.Terminal.Terminal;
+import Library.System.Terminal;
 
 /// Serves an `MCPServer` over standard input and output.
 class MCPStdio {
