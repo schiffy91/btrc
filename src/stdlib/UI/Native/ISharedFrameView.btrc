@@ -45,13 +45,16 @@ class SharedFrameEndpoint {
 /// 	public void frameAvailable(long long sequence) { self.view.presentPending(); }
 /// }
 ///
-/// GUI.initialize();
-/// var view = SharedFrameView.create();
-/// var scope = CallbackScope();
-/// view.onFrameAvailable(Screen(view), scope);
-/// var endpoint = view.listen(4242);
-/// scope.cancel();
-/// GUI.close();
+/// int main() {
+/// 	GUI.initialize();
+/// 	var view = SharedFrameView.create();
+/// 	var scope = CallbackScope();
+/// 	view.onFrameAvailable(Screen(view), scope);
+/// 	var endpoint = view.listen(4242);
+/// 	scope.cancel();
+/// 	GUI.close();
+/// 	return 0;
+/// }
 /// ```
 interface ISharedFrameHandler {
 	/// Runs once for each frame the view accepted from the producer on the current endpoint,
