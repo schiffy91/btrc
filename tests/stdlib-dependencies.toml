@@ -9,7 +9,9 @@
 # `programs`, Java `classes` and the import names found in built `binaries`. Patterns are
 # shell globs. `pending` rows are third-party requirements known today; the
 # check fails on any requirement without a row and on any row without a
-# requirement, so the list only shrinks.
+# requirement, so the list only shrinks. `vendored-sources` rows are reviewed
+# exceptions: third-party source in the tree, pinned by SHA-256 and limited to
+# the modules and systems the row names.
 schema = 1
 
 # ISO C, in every toolchain's own headers.
@@ -50,11 +52,11 @@ binaries = ["libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "lib
 
 # macOS and iOS: libSystem and the SDK's frameworks.
 [supplied.macos]
-libraries = ["c", "m", "pthread", "dl", "objc", "System", "util", "bsm"]
+libraries = ["c", "m", "pthread", "dl", "objc", "System", "util", "bsm", "sqlite3"]
 frameworks = [
 	"AppKit", "AudioToolbox", "AVFoundation", "Carbon", "CFNetwork", "CoreAudio", "CoreBluetooth",
-	"CoreFoundation", "CoreGraphics", "CoreImage", "CoreMedia", "CoreServices", "CoreText", "CoreVideo",
-	"Foundation", "FSKit", "ImageIO", "IOBluetooth", "IOKit", "IOSurface", "IOUSBHost", "Metal", "MetalKit",
+	"CoreFoundation", "CoreGraphics", "CoreHaptics", "CoreImage", "CoreMedia", "CoreServices", "CoreText", "CoreVideo",
+	"Foundation", "FSKit", "GameController", "ImageIO", "IOBluetooth", "IOKit", "IOSurface", "IOUSBHost", "Metal", "MetalKit",
 	"MetalPerformanceShaders", "Network",
 	"QuartzCore", "Security", "SystemConfiguration", "UniformTypeIdentifiers", "Vision", "WebKit",
 ]
@@ -62,13 +64,13 @@ headers = [
 	"IOSurface/IOSurface.h", "FSKit/*", "IOUSBHost/*", "bsm/libbsm.h", "crt_externs.h", "servers/bootstrap.h", "uuid/uuid.h",
 	"TargetConditionals.h", "dispatch/dispatch.h",
 	"AppKit/*", "AudioToolbox/*", "AVFoundation/*", "Carbon/*", "CFNetwork/*", "CommonCrypto/*",
-	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreServices/*",
-	"CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*", "IOBluetooth/*", "IOKit/*", "Metal/*",
+	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreHaptics/*", "CoreServices/*",
+	"CoreText/*", "CoreVideo/*", "Foundation/*", "GameController/*", "ImageIO/*", "IOBluetooth/*", "IOKit/*", "Metal/*",
 	"MetalPerformanceShaders/*", "Network/*",
 	"QuartzCore/*", "Security/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "libproc.h", "mach-o/*",
 	"mach/*", "net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h",
-	"sched.h", "semaphore.h", "spawn.h", "sys/*", "termios.h", "unistd.h", "util.h", "utime.h",
+	"sched.h", "semaphore.h", "spawn.h", "sqlite3.h", "sys/*", "termios.h", "unistd.h", "util.h", "utime.h",
 ]
 loads = [
 	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
@@ -80,10 +82,10 @@ programs = ["/bin/sh"]
 binaries = ["/usr/lib/*", "/System/Library/*"]
 
 [supplied.ios]
-libraries = ["c", "m", "pthread", "dl", "objc", "System"]
+libraries = ["c", "m", "pthread", "dl", "objc", "System", "sqlite3"]
 frameworks = [
 	"AudioToolbox", "AVFAudio", "AVFoundation", "CFNetwork", "CoreAudio", "CoreBluetooth", "CoreFoundation",
-	"CoreGraphics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "ImageIO",
+	"CoreGraphics", "CoreHaptics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "GameController", "ImageIO",
 	"IOSurface", "Metal", "MetalKit", "MetalPerformanceShaders", "Network", "QuartzCore", "Security",
 	"SystemConfiguration",
 	"UIKit", "UniformTypeIdentifiers", "Vision", "WebKit",
@@ -91,12 +93,13 @@ frameworks = [
 headers = [
 	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h",
 	"AudioToolbox/*", "AVFAudio/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
-	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
+	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreHaptics/*", "CoreText/*", "CoreVideo/*", "Foundation/*",
+	"GameController/*", "ImageIO/*",
 	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h",
 	"Metal/*", "MetalPerformanceShaders/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "mach-o/*", "mach/*",
 	"net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",
-	"semaphore.h", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
+	"semaphore.h", "spawn.h", "sqlite3.h", "sys/*", "termios.h", "unistd.h", "utime.h",
 ]
 loads = [
 	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
@@ -116,7 +119,7 @@ libraries = [
 	"advapi32", "avrt", "bcrypt", "bthprops", "comctl32", "comdlg32", "crypt32", "d2d1", "d3d11",
 	"d3d12", "dwmapi", "dwrite", "dxgi", "dxguid", "gdi32", "hid", "imm32", "iphlpapi", "kernel32", "mfplat",
 	"ncrypt", "ntdll", "ole32", "oleaut32", "propsys", "secur32", "setupapi", "shell32", "shlwapi",
-	"user32", "userenv", "uuid", "uxtheme", "version", "windowscodecs", "winhttp", "winmm", "winusb", "ws2_32",
+	"user32", "userenv", "uuid", "uxtheme", "version", "windowscodecs", "winhttp", "winmm", "winusb", "ws2_32", "xinput1_4",
 ]
 headers = [
 	"aclapi.h", "afunix.h", "audioclient.h", "avrt.h", "bluetoothapis.h", "functiondiscoverykeys_devpkey.h",
@@ -125,7 +128,7 @@ headers = [
 	"bcrypt.h", "commctrl.h", "commdlg.h", "d3d11_1.h", "direct.h", "dwmapi.h", "dxgi1_2.h", "io.h", "objbase.h", "objidl.h", "ole2.h",
 	"oleauto.h", "process.h", "shellapi.h", "shlobj.h", "shlwapi.h", "shobjidl.h", "tlhelp32.h",
 	"uxtheme.h", "winbase.h", "wincrypt.h", "windef.h", "windows.h", "windowsx.h", "winhttp.h",
-	"winioctl.h", "winnls.h", "winsock2.h", "winternl.h", "ws2tcpip.h",
+	"winioctl.h", "winnls.h", "winsock2.h", "winternl.h", "ws2tcpip.h", "xinput.h",
 	# The C library's POSIX subset, and the first-party overlays in src/runtime/windows-posix.
 	"arpa/*", "dirent.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "netinet/*", "poll.h", "pthread.h",
 	"pwd.h", "regex.h", "sched.h", "sys/*", "termios.h", "unistd.h",
@@ -133,14 +136,14 @@ headers = [
 loads = [
 	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
 	"ole32.dll", "oleaut32.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
-	"ws2_32.dll",
+	"winsqlite3.dll", "ws2_32.dll",
 ]
 programs = ["cmd.exe"]
 binaries = [
 	"advapi32.dll", "api-ms-win-*.dll", "avrt.dll", "bcrypt.dll", "comctl32.dll", "comdlg32.dll",
 	"crypt32.dll", "d3d11.dll", "dwmapi.dll", "dxgi.dll", "gdi32.dll", "hid.dll", "imm32.dll", "iphlpapi.dll", "kernel32.dll", "msvcrt.dll",
 	"ntdll.dll", "ole32.dll", "oleaut32.dll", "secur32.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll",
-	"user32.dll", "userenv.dll", "uxtheme.dll", "version.dll", "winhttp.dll", "winmm.dll", "winusb.dll", "ws2_32.dll",
+	"user32.dll", "userenv.dll", "uxtheme.dll", "version.dll", "winhttp.dll", "winmm.dll", "winusb.dll", "ws2_32.dll", "xinput1_4.dll",
 ]
 
 # WebAssembly / Emscripten: the browser sandbox and Emscripten's musl POSIX subset.
@@ -353,6 +356,32 @@ source = "https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2
 [standard-data.sha256]
 "src/stdlib/UI/Native/Linux/Wayland/KeysymData.h" = "737cc4f0cb07dcd2a3a54fd2ed20753c2f68d63c779b41810893910dee7034f3"
 "src/stdlib/UI/Native/Linux/Wayland/KEYSYM-LICENSE.txt" = "0607a49e0913e0336613c358f629ce134f35c6cdd2339f87ad9c2b6cba96c269"
+
+# Third-party source the stdlib carries by an owner decision. The SHA-256 of
+# each file is the review: the audit does not scan a pinned file include by
+# include, it fails when one changes, and it fails when a module or system
+# outside the row reaches one. `sha256` lists every vendored file.
+[[vendored-sources]]
+name = "SQLite 3.53.3 amalgamation"
+dependency = "SQLite (bundled)"
+modules = ["Data/SQLite/SQLiteDatabase"]
+os = ["android", "linux", "web"]
+license = "Public domain. The files carry SQLite's blessing in place of a license notice."
+source = "https://sqlite.org/2026/sqlite-src-3530300.zip (sha256-u4C/ijv/wZJBzoq6WkvHTpw5gAE8sLXw8JdqmVFpQq8=), fetched as `sqlite.src` of nixpkgs 38ecf12a383071a988ae94e929e06447d74a34e4"
+generated = "`./configure && make sqlite3.c sqlite3.h` in that source tree, inside a Nix build with the same nixpkgs' stdenv. The two files are unmodified. src/stdlib/Data/SQLite/README.md has the full recipe."
+decision = """
+HANDOFF_PLAN.md Section 5, Track W2-E, "system/bundled sqlite3": Library.Data.SQLite is a
+first-party wrapper over the system SQLite where the operating system supplies one as public
+API, and over a bundled SQLite where it does not. macOS and iOS supply libsqlite3 and
+Windows supplies winsqlite3.dll. Linux does not guarantee one, Android's libsqlite is not
+NDK API, and the browser has none, so those three targets compile the public-domain SQLite
+amalgamation from the tree. It is compiled only through
+src/stdlib/Data/SQLite/Bundled/Amalgamation.c, which fixes its options (thread-safe, no
+extension loading, no deprecated or shared-cache interfaces).
+"""
+[vendored-sources.sha256]
+"src/stdlib/Data/SQLite/Bundled/sqlite3.c" = "87497ab605bedd0dbee27a209c1eeff8c89b229b13f921a7efdbb81a13f779fd"
+"src/stdlib/Data/SQLite/Bundled/sqlite3.h" = "4ff81af4849acabc76fc8349abb926814395072617ca18e08800abf734ab7612"
 
 # Owner decisions on capability, packaging and the supported OS baseline.
 # Keep requirements pending until their approved replacements are qualified.

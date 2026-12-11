@@ -971,6 +971,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("publicKeyBytes", "Bytes", "method", (("Bytes", "scalar"),), "The public key of a secret scalar."),
         BuiltinMemberSpec("multiplyBytes", "Bytes?", "method", (("Bytes", "scalar"), ("Bytes", "point"),), "The shared secret of a secret scalar and a peer's public key."),
     )),
+    ("SQLite", (
+        BuiltinMemberSpec("libraryVersion", "string", "method", (), "libraryVersion"),
+        BuiltinMemberSpec("isBundled", "bool", "method", (), "isBundled"),
+    )),
     ("Blas", (
         BuiltinMemberSpec("usesVendorKernel", "bool", "method", (("GPUDevice", "device"),), "Whether gemm on this device's batches reaches the vendor GEMM for float."),
         BuiltinMemberSpec("gemm", "void", "method", (("GPUCommandBatch", "batch"), ("BlasType", "type"), ("BlasMatrix", "a"), ("BlasMatrix", "b"), ("BlasMatrix", "c"), ("float", "alpha"), ("float", "beta"),), "Records C = alpha × op(A) × op(B) + beta × C for one matrix product. Submit the batch to execute it."),
@@ -1002,6 +1006,17 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has L2CAP channels at all."),
         BuiltinMemberSpec("deadlineAfter", "long long", "method", (("int", "timeoutMilliseconds"),), "The monotonic deadline a timeout ends at."),
         BuiltinMemberSpec("waitFor", "bool", "method", (("int", "descriptor"), ("bool", "writing"), ("long long", "deadline"),), "Waits until a socket is ready for reading or writing, or the deadline passes. An interrupted wait is resumed."),
+    )),
+    ("GamepadEvdevBattery", (
+        BuiltinMemberSpec("parse", "GamepadBattery?", "method", (("string", "capacity"), ("string", "level"), ("string", "status"),), "parse"),
+    )),
+    ("GamepadButtons", (
+        BuiltinMemberSpec("count", "int", "method", (), "count"),
+        BuiltinMemberSpec("axisCount", "int", "method", (), "axisCount"),
+        BuiltinMemberSpec("bit", "unsigned long long", "method", (("int", "button"),), "bit"),
+        BuiltinMemberSpec("name", "string", "method", (("int", "button"),), "name"),
+        BuiltinMemberSpec("named", "int", "method", (("string", "name"),), "named"),
+        BuiltinMemberSpec("axisName", "string", "method", (("int", "axis"),), "axisName"),
     )),
     ("HIDReportDescriptor", (
         BuiltinMemberSpec("numbered", "bool", "method", (("Bytes", "descriptor"),), "Whether a report descriptor numbers its reports."),

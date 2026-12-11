@@ -11,8 +11,10 @@ Crypto_Channel = { path = "Crypto/Channel" }
 Crypto_Hash = { path = "Crypto/Hash" }
 Crypto_Keys = { path = "Crypto/Keys" }
 Crypto_Primitives = { path = "Crypto/Primitives" }
+Data_SQLite = { path = "Data/SQLite" }
 GPU = { path = "GPU" }
 Hardware_Bluetooth = { path = "Hardware/Bluetooth" }
+Hardware_Gamepad = { path = "Hardware/Gamepad" }
 Hardware_HID = { path = "Hardware/HID" }
 Hardware_USB = { path = "Hardware/USB" }
 Interop_COM = { path = "Interop/COM" }
@@ -36,6 +38,7 @@ System_Daemon = { path = "System/Daemon" }
 System_FUSE = { path = "System/FUSE" }
 System_FileSystem = { path = "System/FileSystem" }
 System_Graph = { path = "System/Graph" }
+System_IPC = { path = "System/IPC" }
 System_Platform = { path = "System/Platform" }
 System_Process = { path = "System/Process" }
 System_Terminal = { path = "System/Terminal" }

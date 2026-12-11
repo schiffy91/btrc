@@ -28,6 +28,31 @@ failure names the module, the target and the dependency.
   - `src/stdlib/UI/Native/Linux/Wayland/KEYSYM-LICENSE.txt`
   - `src/stdlib/UI/Native/Linux/Wayland/KeysymData.h`
 
+## Reviewed vendored source
+
+Third-party source the stdlib carries by an owner decision. Each file is pinned by
+SHA-256 and is not scanned include by include: the pin is the review. The check fails
+when a pinned file changes, and when a module or system outside the row reaches one.
+
+### SQLite 3.53.3 amalgamation
+
+HANDOFF_PLAN.md Section 5, Track W2-E, "system/bundled sqlite3": Library.Data.SQLite is a
+first-party wrapper over the system SQLite where the operating system supplies one as public
+API, and over a bundled SQLite where it does not. macOS and iOS supply libsqlite3 and
+Windows supplies winsqlite3.dll. Linux does not guarantee one, Android's libsqlite is not
+NDK API, and the browser has none, so those three targets compile the public-domain SQLite
+amalgamation from the tree. It is compiled only through
+src/stdlib/Data/SQLite/Bundled/Amalgamation.c, which fixes its options (thread-safe, no
+extension loading, no deprecated or shared-cache interfaces).
+
+- Source: https://sqlite.org/2026/sqlite-src-3530300.zip (sha256-u4C/ijv/wZJBzoq6WkvHTpw5gAE8sLXw8JdqmVFpQq8=), fetched as `sqlite.src` of nixpkgs 38ecf12a383071a988ae94e929e06447d74a34e4
+- Generated with: `./configure && make sqlite3.c sqlite3.h` in that source tree, inside a Nix build with the same nixpkgs' stdenv. The two files are unmodified. src/stdlib/Data/SQLite/README.md has the full recipe.
+- License: Public domain. The files carry SQLite's blessing in place of a license notice.
+- Allowed for: `Data/SQLite/SQLiteDatabase` on android, linux, web
+- Used by: `Data/SQLite/SQLiteDatabase` on android, linux, web
+- `src/stdlib/Data/SQLite/Bundled/sqlite3.c` SHA-256 `87497ab605bedd0dbee27a209c1eeff8c89b229b13f921a7efdbb81a13f779fd`
+- `src/stdlib/Data/SQLite/Bundled/sqlite3.h` SHA-256 `4ff81af4849acabc76fc8349abb926814395072617ca18e08800abf734ab7612`
+
 ## Owner decisions
 
 ### A web view on Linux (WebKitGTK)
@@ -70,7 +95,7 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 ## What each operating system supplies, as the stdlib uses it
 
 - **android**: classes: `android.app.*`, `android.bluetooth.*`, `android.content.*`, `android.database.*`, `android.graphics.*`, `android.hardware.*`, `android.net.*`, `android.os.*`, `android.provider.*`, `android.system.*`, `android.text.*`, `android.util.*`, `android.view.*`, `android.webkit.*`, `android.widget.*`, `java.io.*`, `java.nio.*`, `java.util.*`; libraries: `android`, `dl`, `log`, `m`; loads: `libaaudio.so`, `libjnigraphics.so`
-- **ios**: frameworks: `AVFAudio`, `AudioToolbox`, `CFNetwork`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreImage`, `CoreText`, `CoreVideo`, `Foundation`, `IOSurface`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UIKit`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `dl`, `m`, `pthread`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`
-- **linux**: libraries: `dl`, `m`, `pthread`, `util`; programs: `/bin/sh`
-- **macos**: frameworks: `AVFoundation`, `AppKit`, `AudioToolbox`, `CFNetwork`, `CoreAudio`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreMedia`, `CoreServices`, `CoreText`, `CoreVideo`, `Foundation`, `IOBluetooth`, `IOKit`, `IOSurface`, `IOUSBHost`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `bsm`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`; programs: `/bin/sh`
-- **windows**: libraries: `advapi32`, `avrt`, `bcrypt`, `bthprops`, `comctl32`, `d3d11`, `dwmapi`, `dxgi`, `dxguid`, `gdi32`, `hid`, `kernel32`, `ole32`, `oleaut32`, `setupapi`, `shell32`, `shlwapi`, `user32`, `uuid`, `windowscodecs`, `winhttp`, `winusb`, `ws2_32`; loads: `ProjectedFSLib.dll`, `comctl32.dll`, `crypt32.dll`, `dxgi.dll`, `ole32.dll`, `shell32.dll`, `uxtheme.dll`
+- **ios**: frameworks: `AVFAudio`, `AudioToolbox`, `CFNetwork`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreHaptics`, `CoreImage`, `CoreText`, `CoreVideo`, `Foundation`, `GameController`, `IOSurface`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UIKit`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `dl`, `m`, `pthread`, `sqlite3`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`
+- **linux**: libraries: `dl`, `m`, `pthread`, `rt`, `util`; programs: `/bin/sh`
+- **macos**: frameworks: `AVFoundation`, `AppKit`, `AudioToolbox`, `CFNetwork`, `CoreAudio`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreHaptics`, `CoreMedia`, `CoreServices`, `CoreText`, `CoreVideo`, `Foundation`, `GameController`, `IOBluetooth`, `IOKit`, `IOSurface`, `IOUSBHost`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `bsm`, `sqlite3`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`; programs: `/bin/sh`
+- **windows**: libraries: `advapi32`, `avrt`, `bcrypt`, `bthprops`, `comctl32`, `d3d11`, `dwmapi`, `dxgi`, `dxguid`, `gdi32`, `hid`, `kernel32`, `ole32`, `oleaut32`, `setupapi`, `shell32`, `shlwapi`, `user32`, `uuid`, `windowscodecs`, `winhttp`, `winusb`, `ws2_32`, `xinput1_4`; loads: `ProjectedFSLib.dll`, `comctl32.dll`, `crypt32.dll`, `dxgi.dll`, `ole32.dll`, `shell32.dll`, `uxtheme.dll`, `winsqlite3.dll`

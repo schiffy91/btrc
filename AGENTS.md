@@ -89,8 +89,8 @@ inventory of both compilers is normative in
 
 ## Standard library
 
-`src/stdlib` has eleven domains: `Core`, `System`, `Net`, `Crypto`, `GPU`,
-`ML`, `UI`, `Media`, `Hardware`, `Testing` and `Interop`.
+`src/stdlib` has thirteen domains: `Core`, `System`, `Net`, `Crypto`, `Data`,
+`GPU`, `ML`, `Scripting`, `UI`, `Media`, `Hardware`, `Testing` and `Interop`.
 `src/stdlib/README.md` describes the layout. The rules that matter most:
 
 - `Core/btrc.toml` lists the prelude, which strict mode imports into every

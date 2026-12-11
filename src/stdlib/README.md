@@ -6,20 +6,21 @@ names `Net/HTTP/HTTPClient.btrc`.
 
 ## Domains
 
-The library has twelve top-level domains.
+The library has thirteen top-level domains.
 
 | Domain | Packages | Covers |
 | --- | --- | --- |
 | `Core` | one package | Collections, text, bytes, compression, math, JSON and TOML, time |
-| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `Platform`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems |
+| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `IPC`, `Platform`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems, shared-memory rings between processes |
 | `Net` | `HTTP`, `IPC`, `Sockets`, `TLS` | TCP sockets, first-party TLS 1.2 and 1.3, HTTP client and server, local application channels |
 | `Crypto` | `Channel`, `Hash`, `Keys`, `Primitives` | SHA-256 and checksums, Ed25519 signing keys, an encrypted channel, the primitives under them |
+| `Data` | `SQLite` | SQLite databases: prepared statements, typed columns, transactions |
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
 | `UI` | `Canvas`, `Declarative`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
-| `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |
+| `Hardware` | `Bluetooth`, `Gamepad`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP, game controllers |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |
 | `Interop` | `COM`, `Callback`, `DBus`, `Java` | Owned C callbacks, a first-party D-Bus client, the COM apartment and the Java VM that generated bindings call |
 
@@ -72,7 +73,7 @@ Crypto_Primitives = { path = "../../Crypto/Primitives" }
 ```
 
 `Core` has no dependencies. The root `btrc.toml` is the
-`btrc_stdlib_runtime` package: it exports nothing and depends on all 39
+`btrc_stdlib_runtime` package: it exports nothing and depends on all 43
 packages by path, so one root `btrc.lock` covers the graph and no package
 carries its own lock.
 

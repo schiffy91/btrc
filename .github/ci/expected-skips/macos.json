@@ -412,7 +412,9 @@
         "tests/unit/python/test_parallel_pool_contract.py",
         "tests/unit/python/test_windows_filesystem_handles.py",
         "tests/unit/python/test_windows_http.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
@@ -429,7 +431,9 @@
       "id": "target-abi-emscripten-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:web-wasm32 is Emscripten-bound|requires target toolchain/sysroot for web-wasm32): no toolchain for web-wasm32: ",
       "category": "missing-sdk",
