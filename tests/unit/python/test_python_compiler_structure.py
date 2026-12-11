@@ -14,9 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 PYTHON_COMPILER = REPO / "src/compiler/python"
-EXPECTED_FILE_COUNT = 121
+EXPECTED_FILE_COUNT = 122
 INVENTORY_DOCUMENTS = {
-    "docs/design/compiler-structure.md": "The Python compiler contains exactly 121 production `.py` files:",
+    "docs/design/compiler-structure.md": "The Python compiler contains exactly 122 production `.py` files:",
 }
 # Thin process and package entry points are the only module-level functions.
 MODULE_LEVEL_FUNCTIONS = {
@@ -103,6 +103,8 @@ def test_stage_five_runs_the_normative_order() -> None:
         "_prune_externs",  # a module unit's early pass; step 4 prunes again
         "_prune_program_reachability",
         "_prune_gpu_entries",
+        # An archive without DCE still drops what no export reaches.
+        "_prune_program_reachability",
         # Step 3: error effects, then the program entries' cycle drains.
         "_apply_error_effects",
         "_delete_unneeded_program_boundaries",
@@ -114,6 +116,9 @@ def test_stage_five_runs_the_normative_order() -> None:
         "_order_prototypes",
         "_renumber_adapters",
         "_renumber_temporaries",
+        # Fallback ARC descriptors become file-scope constants before helpers
+        # are chosen, as in Optimizer.btrc.
+        "_hoist_arc_descriptors",
         "_materialize_runtime_support",
         "_remove_generated_preprocessor",
         "_refresh_hosted_runtime_headers",

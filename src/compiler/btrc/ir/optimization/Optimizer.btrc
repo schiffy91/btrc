@@ -803,11 +803,6 @@ class IROptimizer {
 		}
 	}
 
-	private void collectGlobalRefs(IRNode? root, Map<string, bool> names, Map<string, bool> out) {
-		Map<string, bool> none = {};
-		self.collectFuncAndGlobalRefs(root, none, names, none, out);
-	}
-
 	private void enqueueGlobalFunctionRefs(Map<string, bool> references, Map<string, bool> live, Vector<string> worklist) {
 		Vector<string> names = references.keys();
 		int index = 0;
@@ -936,39 +931,10 @@ class IROptimizer {
 		return startAt + rel;
 	}
 
-	/* Add every name in `names` that occurs as a whole identifier in `text` to
-     * `out` (mirrors _scan_text_for_names: word-boundary, not substring). */
-	private void scanTextForNames(string text, Vector<string> names, Map<string, bool> out) {
-		int n = names.length;
-		int tlen = text.length;
-		int i = 0;
-		while (i < n) {
-			string name = names.get(i);
-			if (!out.has(name)) {
-				int nlen = name.length;
-				int startAt = 0;
-				bool found = false;
-				while (!found && startAt <= tlen - nlen) {
-					int pos = self.indexOfFrom(text, name, startAt);
-					if (pos < 0) { startAt = tlen + 1; }
-					else {
-						bool okBefore = pos == 0 || !self.isIdentChar(text[pos - 1]);
-						int after = pos + nlen;
-						bool okAfter = after >= tlen || !self.isIdentChar(text[after]);
-						if (okBefore && okAfter) { found = true; }
-						else { startAt = pos + 1; }
-					}
-				}
-				if (found) { out.put(name, true); }
-			}
-			i = i + 1;
-		}
-	}
-
-	/* Add whole C identifiers from `text` that are present in `names`.  Unlike
-     * scanTextForNames this is linear in the text length: type reachability walks
-     * every surviving IR node, so probing the complete declaration-name vector at
-     * every leaf would make the pass O(IR nodes * declarations). */
+	/* Add whole C identifiers from `text` that are present in `names`. It is
+     * linear in the text length: type reachability walks every surviving IR
+     * node, so probing the complete declaration-name vector at every leaf
+     * would make the pass O(IR nodes * declarations). */
 	private void scanTextForKnownNames(string text, Map<string, bool> names, Map<string, bool> out) {
 		int length = text.length;
 		int index = 0;

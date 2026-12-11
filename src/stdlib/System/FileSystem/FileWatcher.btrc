@@ -27,6 +27,8 @@
 //! `supported()` is false, `open` succeeds without watching anything, and `poll`
 //! never returns an event. Compare `FileTreeSnapshot` revisions on a timer
 //! instead.
+//! @platform web unsupported No provider watches in a browser. Compare
+//! `FileTreeSnapshot` revisions on a timer instead.
 //! @platform windows full Uses overlapped `ReadDirectoryChangesW` recursively under the watched directory.
 
 import Library.Core.Collections.Vector;

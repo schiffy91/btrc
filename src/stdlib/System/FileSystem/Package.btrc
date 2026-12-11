@@ -19,6 +19,11 @@
 //! `FileWatcher` has providers for macOS
 //! (FSEvents) and Linux (inotify); elsewhere a placeholder reports nothing.
 //!
-//! @platform web unsupported btrc has no web compilation target, and every
-//! module here is built on POSIX or Win32 file calls that a browser does not
-//! offer.
+//! @platform web partial The Unix providers run over Emscripten's in-memory
+//! file system, which the page starts empty (or with the files it preloads)
+//! and loses when it closes. What lies under the application directories is
+//! kept in the browser's storage and copied back on the next visit (see
+//! `ApplicationDirectories`). Locks and leases fail with `FS_UNSUPPORTED`,
+//! since a page has no other process to exclude; the trash throws;
+//! `FileWatcher` has no browser provider, so a program that imports it does
+//! not compile for the Web.

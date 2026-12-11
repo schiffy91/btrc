@@ -93,9 +93,15 @@ def project(tmp_path):
             ["--" + {"plan_path": "plan", "generated_c": "generated-c"}.get(flag, flag.replace("_", "-")), str(value)]
         )
 
+    # These proofs are about the workers that preprocess to validate a cached
+    # object, so a warm build must not name its objects from direct records.
+    environment = {**os.environ, "BTRC_NATIVE_DIRECT_RECORDS": "0"}
+
     def run():
         log.write_text("")
-        child = subprocess.Popen(command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        child = subprocess.Popen(
+            command, cwd=REPO, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
         stdout, stderr = child.communicate(timeout=90)
         parents = {int(line) for line in log.read_text().splitlines()}
         return child.pid, subprocess.CompletedProcess(command, child.returncode, stdout, stderr), parents
@@ -225,7 +231,10 @@ def test_compile_workers_exit_when_their_cli_parent_is_killed(project):
         )
 
     with (directory / "stdout").open("w") as stdout, (directory / "stderr").open("w") as stderr:
-        child = subprocess.Popen(command, cwd=REPO, stdout=stdout, stderr=stderr)
+        # The proof holds the workers at their preprocessing, which an observed
+        # compile of a cold unit never reaches.
+        environment = {**os.environ, "BTRC_NATIVE_OBSERVED_COMPILES": "0"}
+        child = subprocess.Popen(command, cwd=REPO, env=environment, stdout=stdout, stderr=stderr)
         try:
             deadline = time.monotonic() + 15
             while len(workers) < options["jobs"]:

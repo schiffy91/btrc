@@ -662,8 +662,11 @@ def test_selfhost_realtime_names_do_not_materialize_function_descriptors(tmp_pat
         timeout=C_COMPILE_TIMEOUT,
     )
     run = subprocess.run([str(executable)], capture_output=True, text=True, check=True, timeout=RUN_TIMEOUT)
+    # The hosted rows marked safe, plus the libm functions both compilers treat
+    # as realtime-safe without a row.
     assert run.stdout.splitlines() == sorted(
-        name for name, spec in HOSTED_FUNCTIONS.items() if spec.realtime_effect == "safe"
+        {name for name, spec in HOSTED_FUNCTIONS.items() if spec.realtime_effect == "safe"}
+        | HOSTED_ABI._REALTIME_SAFE_MATH_FUNCTIONS
     )
     # Querying a name set must not retain constructors for complete ABI records.
     assert "GeneratedHostedFunctionRow_init(" not in result.c_source

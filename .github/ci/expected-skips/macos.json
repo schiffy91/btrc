@@ -814,12 +814,16 @@
     {
       "id": "webgpu-browser-bound",
       "files": [
+        "tests/unit/python/test_filesystem_web.py",
         "tests/unit/python/test_gpu_webgpu_driver.py",
-        "tests/unit/python/test_media_dsp_parity.py"
+        "tests/unit/python/test_media_dsp_parity.py",
+        "tests/unit/python/test_ui_surface_web.py"
       ],
       "nodes": [
+        "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
-        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32"
+        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
+        "tests/unit/python/test_ui_surface_web.py::*"
       ],
       "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
       "category": "missing-sdk",
@@ -833,7 +837,7 @@
         ]
       },
       "covered_by": [],
-      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
+      "note": "A Web compile (the WebGPU backend's checks, Library.Media.DSP for web-wasm32, and the Web FileSystem and UISurface programs) needs Emscripten's emcc with a built sysroot, and the live runs also need Chrome. The web dev shell (nix develop .#web) carries emcc and a writable EM_CACHE; the default shell and the CI images carry neither. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

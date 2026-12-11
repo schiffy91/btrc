@@ -678,9 +678,21 @@ static void case_fence(void) {
     enum { COUNT = 65536 };
     BtrcGpuBuffer* output = make_buffer(COUNT * sizeof(float), ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     BtrcGpuPipeline* pipeline = compute_pipeline(&spin__gpu);
-    /* Measure a short run, then size the long one to about half a second. */
+    /* Measure a short run, then size the long one to about half a second.
+     * The first submission also pays one-time costs (pipeline compilation,
+     * queue setup) that can dwarf the kernel on a virtualized GPU, so an
+     * untimed run comes first and the measurement sees only the kernel. */
     uint32_t rounds = 2048;
     uint64_t elapsed = 0;
+    {
+        BtrcGpuBatch* warm = begin();
+        Call call;
+        call_init(&call, &spin__gpu);
+        set_uint(&call, STRUCT_spin_GpuUniforms_rounds, rounds);
+        bind_buffer(&call, 1, output, 0, 0);
+        dispatch(warm, pipeline, &call, COUNT, 1, 1);
+        submit_and_wait(warm);
+    }
     while (true) {
         BtrcGpuBatch* batch = begin();
         Call call;

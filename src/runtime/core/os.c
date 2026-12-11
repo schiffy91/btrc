@@ -692,7 +692,9 @@ static DIR* __btrc_posix_dir_fdopen(int descriptor) {
 /* btrc-runtime-helper:end __btrc_posix_dir_fdopen */
 /* btrc-runtime-helper:begin __btrc_posix_flock */
 static int __btrc_posix_flock(int descriptor, int operation) {
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+    /* Emscripten's flock succeeds without locking anything; a page has no
+     * other process to exclude, so it says the call is not there. */
     (void)descriptor; (void)operation;
     errno = ENOSYS;
     return -1;

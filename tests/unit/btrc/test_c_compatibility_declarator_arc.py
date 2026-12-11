@@ -93,11 +93,18 @@ def _witness(generated: Path) -> set[str]:
         if definition is None:
             continue
         body = text.index(") {\n", definition.end()) + len(") {\n")
-        if after is not None:
+        note = f"    arc_witness_note({kind}, (const void*){operand});\n"
+        if after is None:
+            text = f"{text[:body]}{note}{text[body:]}"
+        else:
             # The line must sit in this helper's own body, before the next one.
+            # A helper with a preprocessor branch per runtime build reads the
+            # slot once in each branch; only the compiled one runs.
             end = text.index("\n}\n", body)
-            body = text.index(after, body, end) + len(after)
-        text = f"{text[:body]}    arc_witness_note({kind}, (const void*){operand});\n{text[body:]}"
+            reads = [match.end() for match in re.finditer(re.escape(after), text[body:end])]
+            assert reads, name
+            for read in reversed(reads):
+                text = f"{text[: body + read]}{note}{text[body + read :]}"
         found.add(name)
     generated.write_text(f"void arc_witness_note(int kind, const void* object);\n{text}")
     return found

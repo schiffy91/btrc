@@ -26492,32 +26492,32 @@ name = "zero"
 doc = "Zeroes all samples in the buffer."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "close"
 doc = "Detaches this slot from the owning table and recycles or closes the backing GPU buffer. Idempotent."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "elementCount"
 doc = "Number of float32 elements allocated in the backing GPU buffer, or 0 if closed."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "isOpen"
 doc = "Reports whether the backing GPU buffer allocation is still open."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "ownerToken"
 doc = "Unique backend instance token identifying the owning `GPUDSP` device."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "readInto"
 doc = "Reads `count` float32 samples from the backing GPU buffer into host `destination`."
 
 [[members]]
-type = "SignalGpuBufferSlot"
+type = "SignalGPUBufferSlot"
 name = "slotId"
 doc = "Slot index inside the owning `GPUDSP` signal table, or `-1` after closing."
 
@@ -31953,6 +31953,11 @@ doc = "Adds a font file, reading it now."
 
 [[members]]
 type = "UIFontSet"
+name = "addBytes"
+doc = "Adds a font from its bytes."
+
+[[members]]
+type = "UIFontSet"
 name = "advance"
 doc = "The advance of one character in pixels. A character not measured before loads its outline (or, for a colour bitmap font, decodes its image) on the calling thread."
 
@@ -31968,6 +31973,11 @@ doc = "The face of `font` at a whole pixel size, parsed from the font's bytes on
 
 [[members]]
 type = "UIFontSet"
+name = "fromBytes"
+doc = "A set whose font 0 is a font's bytes, for a program that has no file system to read fonts from or carries its fonts with it."
+
+[[members]]
+type = "UIFontSet"
 name = "length"
 doc = "How many fonts the set has."
 
@@ -31979,7 +31989,7 @@ doc = "The font's line height at a size, in points."
 [[members]]
 type = "UIFontSet"
 name = "path"
-doc = "The file a font was read from."
+doc = "The file a font was read from, or the name it was added under."
 
 [[members]]
 type = "UIFontSet"
@@ -31994,7 +32004,7 @@ doc = "Backing pixels per logical point; text measures and rasterizes at this sc
 [[members]]
 type = "UIFontSet"
 name = "systemFontPath"
-doc = "The first existing file among the places macOS, iOS, Linux, Windows and Android keep their interface font."
+doc = "The file the system interface font is read from: the first existing file among the places macOS, iOS, Linux, Windows and Android keep it."
 
 [[members]]
 type = "UIFontSet"
@@ -35927,6 +35937,456 @@ name = "visible"
 doc = "Whether the view was last shown."
 
 [[members]]
+type = "UITOMLDocument"
+name = "buildModalNode"
+doc = "Builds a named `[modals.<modalName>]` `IAdaptiveUINode` with optional reactive `bindings`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "buildRootNode"
+doc = "Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optional reactive `bindings`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "buildWindowSpec"
+doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support."
+
+[[members]]
+type = "UITOMLDocument"
+name = "hardCodedColors"
+doc = "Colours written into the document outside `[theme]`, which should name semantic tokens instead."
+
+[[members]]
+type = "UITOMLDocument"
+name = "hasModal"
+doc = "Reports whether modal `name` was declared in `[modals.*]`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "hasSlot"
+doc = "Reports whether slot `name` was declared in `[slots.*]`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "loadFile"
+doc = "Reads and parses a `.ui.toml` file from disk."
+
+[[members]]
+type = "UITOMLDocument"
+name = "modalNames"
+doc = "Declared `[modals.*]` names in document order."
+
+[[members]]
+type = "UITOMLDocument"
+name = "parse"
+doc = "Parses a `.ui.toml` document string into a validated `UITOMLDocument`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "presetName"
+doc = "Primary layout preset name (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`)."
+
+[[members]]
+type = "UITOMLDocument"
+name = "schemaVersion"
+doc = "Schema version declared at the top of the `.ui.toml` file (`1`)."
+
+[[members]]
+type = "UITOMLDocument"
+name = "slotNames"
+doc = "Declared `[slots.*]` names in document order."
+
+[[members]]
+type = "UITOMLDocument"
+name = "solveLayout"
+doc = "Solves the root adaptive layout deterministically for `metrics` without needing an OS window."
+
+[[members]]
+type = "UITOMLDocument"
+name = "solveModal"
+doc = "Solves a named `[modals.<modalName>]` layout deterministically for `metrics`."
+
+[[members]]
+type = "UITOMLDocument"
+name = "sourceName"
+doc = "Source filename or label this document was parsed from."
+
+[[members]]
+type = "UITOMLDocument"
+name = "themeDefinition"
+doc = "The document's theme: the `[theme]` table over the built-in theme `[window] theme` names, or that built-in theme alone."
+
+[[members]]
+type = "UITOMLDocument"
+name = "themeTokens"
+doc = "The tokens of the document's theme."
+
+[[members]]
+type = "UITOMLDocument"
+name = "windowGestures"
+doc = "Window-level gesture policy (for example `\"continuous_n_finger\"`)."
+
+[[members]]
+type = "UITOMLDocument"
+name = "windowHeight"
+doc = "Default logical window height."
+
+[[members]]
+type = "UITOMLDocument"
+name = "windowTitle"
+doc = "Raw window title template (may contain `{key}` interpolations)."
+
+[[members]]
+type = "UITOMLDocument"
+name = "windowWidth"
+doc = "Default logical window width."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "actionName"
+doc = "Optional action name for button fields."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "bind"
+doc = "Reactive state cell binding name."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "id"
+doc = "Field identifier."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "kind"
+doc = "Field control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`)."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "label"
+doc = "Human-readable field label."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "maxValue"
+doc = "Slider maximum value."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "minValue"
+doc = "Slider minimum value."
+
+[[members]]
+type = "UITOMLFieldSpec"
+name = "options"
+doc = "Optional option labels for `select` or `segmented`."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "items"
+doc = "Optional items for non-form modals."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "name"
+doc = "Modal registry name (for example `\"settings\"` or `\"bounce\"`)."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "pad"
+doc = "Form padding."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "preset"
+doc = "Preset used inside the modal (`inspector_form`, `grid`, `gallery`, `flow_bar`, `stage_hud`, `workspace_shell`)."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "sections"
+doc = "Inspector form sections."
+
+[[members]]
+type = "UITOMLModalSpec"
+name = "title"
+doc = "Modal header title."
+
+[[members]]
+type = "UITOMLSectionSpec"
+name = "fields"
+doc = "Ordered fields in this section."
+
+[[members]]
+type = "UITOMLSectionSpec"
+name = "title"
+doc = "Section header title."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "actionName"
+doc = "Optional action callback name."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "bind"
+doc = "Optional reactive binding name."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "child"
+doc = "Optional nested single child widget."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "docked"
+doc = "Whether a `stage_hud` top bar is docked rather than floating translucent HUD."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "gap"
+doc = "Optional gap override."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "gestures"
+doc = "Optional portable gestures declared on this slot."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "heightDim"
+doc = "Responsive mixed dimension specification (`280`, `\"45pct\"`, `\"sheet_60pct\"`)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "heightNumber"
+doc = "Responsive numeric height specification (for toolbars)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "items"
+doc = "Optional inline toolbar / child items."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "label"
+doc = "Optional slot label / text."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "mode"
+doc = "Responsive presentation mode specification (`docked`, `overlay`, `sheet`)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "name"
+doc = "Slot name (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`, `stage`, `top_hud`, `corner_hud`, `overlay_drawer`)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "open"
+doc = "Whether slot is initially open (true by default for workspace slots, false for overlay drawers unless specified)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "pad"
+doc = "Optional padding override."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "preset"
+doc = "Optional slot preset (`flow_bar`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, `inspector_form`, `gallery`, `grid`, etc.)."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "sections"
+doc = "Optional inspector form sections."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "tabs"
+doc = "Optional tab names for `tabbed_dock`."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "title"
+doc = "Optional slot display title."
+
+[[members]]
+type = "UITOMLSlotSpec"
+name = "width"
+doc = "Responsive width specification (for drawers and inspectors)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "actionName"
+doc = "Action callback name (`action` or `on_click`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "bind"
+doc = "Reactive state cell binding name."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "bold"
+doc = "Bold label style flag."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "capture"
+doc = "Capture flag on `gpu_canvas`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "child"
+doc = "Optional single child widget."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "children"
+doc = "Optional nested children widgets."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "fontSize"
+doc = "Font size in points (`0.0` = default)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "gestures"
+doc = "Declared portable gestures (for example `[\"pan_2d\", \"pinch_zoom\", \"context_action\"]`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "hasInitialNumber"
+doc = "Whether static numeric value was provided."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "hdr"
+doc = "HDR swapchain flag on `gpu_canvas`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "height"
+doc = "Explicit height hint (`0.0` = preset default)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "icon"
+doc = "Portable system symbol / icon name."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "id"
+doc = "Stable identifier (explicit or synthesized)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "initialBool"
+doc = "Optional static initial boolean value."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "initialNumber"
+doc = "Optional static initial numeric value."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "itemPreset"
+doc = "Item preset hint for `scrollable` lists (for example `\"list_row\"`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "label"
+doc = "Short label for form fields, sliders, or toggles."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "maxValue"
+doc = "Slider maximum bound."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "minValue"
+doc = "Slider minimum bound."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "minWidth"
+doc = "Explicit minimum logical width (`0.0` = auto intrinsic)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "monoDigits"
+doc = "Monospaced digits flag (`mono_digits = true`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "options"
+doc = "Option titles for `segmented` or `select` or `tabbed_dock`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "placeholder"
+doc = "Placeholder text for `text_field`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "preset"
+doc = "Preset or widget kind (`button`, `label`, `slider`, `select`, `toggle`, `segmented`, `text_field`, `scrollable`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, or one of the 6 adaptive presets)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "primary"
+doc = "Primary button flag."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "priority"
+doc = "Toolbar priority (`1..3`, default `1`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "role"
+doc = "Semantic button role (`primary`, `destructive`, `subtle`)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "search"
+doc = "Search field flag on `scrollable`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "sections"
+doc = "Optional nested inspector sections when inline `preset = \"inspector_form\"`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "selectedIndex"
+doc = "Optional static initial selection index."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "span"
+doc = "Optional 12-column responsive span when nested inside a `grid`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "step"
+doc = "Slider step increment."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "text"
+doc = "Label text (supports `{key}` reactive interpolation)."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "title"
+doc = "Display title for buttons, drawers, or headers."
+
+[[members]]
 type = "UITelemetry"
 name = "configureFromEnvironment"
 doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
@@ -37305,456 +37765,6 @@ doc = "Toggles the boolean state on user button activation."
 type = "UIToggleBinding"
 name = "onStateChanged"
 doc = "Updates the bound native button title when `@state` changes."
-
-[[members]]
-type = "UITomlDocument"
-name = "buildModalNode"
-doc = "Builds a named `[modals.<modalName>]` `IAdaptiveUINode` with optional reactive `bindings`."
-
-[[members]]
-type = "UITomlDocument"
-name = "buildRootNode"
-doc = "Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optional reactive `bindings`."
-
-[[members]]
-type = "UITomlDocument"
-name = "buildWindowSpec"
-doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support."
-
-[[members]]
-type = "UITomlDocument"
-name = "hardCodedColors"
-doc = "Colours written into the document outside `[theme]`, which should name semantic tokens instead."
-
-[[members]]
-type = "UITomlDocument"
-name = "hasModal"
-doc = "Reports whether modal `name` was declared in `[modals.*]`."
-
-[[members]]
-type = "UITomlDocument"
-name = "hasSlot"
-doc = "Reports whether slot `name` was declared in `[slots.*]`."
-
-[[members]]
-type = "UITomlDocument"
-name = "loadFile"
-doc = "Reads and parses a `.ui.toml` file from disk."
-
-[[members]]
-type = "UITomlDocument"
-name = "modalNames"
-doc = "Declared `[modals.*]` names in document order."
-
-[[members]]
-type = "UITomlDocument"
-name = "parse"
-doc = "Parses a `.ui.toml` document string into a validated `UITomlDocument`."
-
-[[members]]
-type = "UITomlDocument"
-name = "presetName"
-doc = "Primary layout preset name (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`)."
-
-[[members]]
-type = "UITomlDocument"
-name = "schemaVersion"
-doc = "Schema version declared at the top of the `.ui.toml` file (`1`)."
-
-[[members]]
-type = "UITomlDocument"
-name = "slotNames"
-doc = "Declared `[slots.*]` names in document order."
-
-[[members]]
-type = "UITomlDocument"
-name = "solveLayout"
-doc = "Solves the root adaptive layout deterministically for `metrics` without needing an OS window."
-
-[[members]]
-type = "UITomlDocument"
-name = "solveModal"
-doc = "Solves a named `[modals.<modalName>]` layout deterministically for `metrics`."
-
-[[members]]
-type = "UITomlDocument"
-name = "sourceName"
-doc = "Source filename or label this document was parsed from."
-
-[[members]]
-type = "UITomlDocument"
-name = "themeDefinition"
-doc = "The document's theme: the `[theme]` table over the built-in theme `[window] theme` names, or that built-in theme alone."
-
-[[members]]
-type = "UITomlDocument"
-name = "themeTokens"
-doc = "The tokens of the document's theme."
-
-[[members]]
-type = "UITomlDocument"
-name = "windowGestures"
-doc = "Window-level gesture policy (for example `\"continuous_n_finger\"`)."
-
-[[members]]
-type = "UITomlDocument"
-name = "windowHeight"
-doc = "Default logical window height."
-
-[[members]]
-type = "UITomlDocument"
-name = "windowTitle"
-doc = "Raw window title template (may contain `{key}` interpolations)."
-
-[[members]]
-type = "UITomlDocument"
-name = "windowWidth"
-doc = "Default logical window width."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "actionName"
-doc = "Optional action name for button fields."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "bind"
-doc = "Reactive state cell binding name."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "id"
-doc = "Field identifier."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "kind"
-doc = "Field control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`)."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "label"
-doc = "Human-readable field label."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "maxValue"
-doc = "Slider maximum value."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "minValue"
-doc = "Slider minimum value."
-
-[[members]]
-type = "UITomlFieldSpec"
-name = "options"
-doc = "Optional option labels for `select` or `segmented`."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "items"
-doc = "Optional items for non-form modals."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "name"
-doc = "Modal registry name (for example `\"settings\"` or `\"bounce\"`)."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "pad"
-doc = "Form padding."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "preset"
-doc = "Preset used inside the modal (`inspector_form`, `grid`, `gallery`, `flow_bar`, `stage_hud`, `workspace_shell`)."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "sections"
-doc = "Inspector form sections."
-
-[[members]]
-type = "UITomlModalSpec"
-name = "title"
-doc = "Modal header title."
-
-[[members]]
-type = "UITomlSectionSpec"
-name = "fields"
-doc = "Ordered fields in this section."
-
-[[members]]
-type = "UITomlSectionSpec"
-name = "title"
-doc = "Section header title."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "actionName"
-doc = "Optional action callback name."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "bind"
-doc = "Optional reactive binding name."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "child"
-doc = "Optional nested single child widget."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "docked"
-doc = "Whether a `stage_hud` top bar is docked rather than floating translucent HUD."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "gap"
-doc = "Optional gap override."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "gestures"
-doc = "Optional portable gestures declared on this slot."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "heightDim"
-doc = "Responsive mixed dimension specification (`280`, `\"45pct\"`, `\"sheet_60pct\"`)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "heightNumber"
-doc = "Responsive numeric height specification (for toolbars)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "items"
-doc = "Optional inline toolbar / child items."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "label"
-doc = "Optional slot label / text."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "mode"
-doc = "Responsive presentation mode specification (`docked`, `overlay`, `sheet`)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "name"
-doc = "Slot name (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`, `stage`, `top_hud`, `corner_hud`, `overlay_drawer`)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "open"
-doc = "Whether slot is initially open (true by default for workspace slots, false for overlay drawers unless specified)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "pad"
-doc = "Optional padding override."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "preset"
-doc = "Optional slot preset (`flow_bar`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, `inspector_form`, `gallery`, `grid`, etc.)."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "sections"
-doc = "Optional inspector form sections."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "tabs"
-doc = "Optional tab names for `tabbed_dock`."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "title"
-doc = "Optional slot display title."
-
-[[members]]
-type = "UITomlSlotSpec"
-name = "width"
-doc = "Responsive width specification (for drawers and inspectors)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "actionName"
-doc = "Action callback name (`action` or `on_click`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "bind"
-doc = "Reactive state cell binding name."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "bold"
-doc = "Bold label style flag."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "capture"
-doc = "Capture flag on `gpu_canvas`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "child"
-doc = "Optional single child widget."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "children"
-doc = "Optional nested children widgets."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "fontSize"
-doc = "Font size in points (`0.0` = default)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "gestures"
-doc = "Declared portable gestures (for example `[\"pan_2d\", \"pinch_zoom\", \"context_action\"]`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "hasInitialNumber"
-doc = "Whether static numeric value was provided."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "hdr"
-doc = "HDR swapchain flag on `gpu_canvas`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "height"
-doc = "Explicit height hint (`0.0` = preset default)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "icon"
-doc = "Portable system symbol / icon name."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "id"
-doc = "Stable identifier (explicit or synthesized)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "initialBool"
-doc = "Optional static initial boolean value."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "initialNumber"
-doc = "Optional static initial numeric value."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "itemPreset"
-doc = "Item preset hint for `scrollable` lists (for example `\"list_row\"`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "label"
-doc = "Short label for form fields, sliders, or toggles."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "maxValue"
-doc = "Slider maximum bound."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "minValue"
-doc = "Slider minimum bound."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "minWidth"
-doc = "Explicit minimum logical width (`0.0` = auto intrinsic)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "monoDigits"
-doc = "Monospaced digits flag (`mono_digits = true`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "options"
-doc = "Option titles for `segmented` or `select` or `tabbed_dock`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "placeholder"
-doc = "Placeholder text for `text_field`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "preset"
-doc = "Preset or widget kind (`button`, `label`, `slider`, `select`, `toggle`, `segmented`, `text_field`, `scrollable`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, or one of the 6 adaptive presets)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "primary"
-doc = "Primary button flag."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "priority"
-doc = "Toolbar priority (`1..3`, default `1`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "role"
-doc = "Semantic button role (`primary`, `destructive`, `subtle`)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "search"
-doc = "Search field flag on `scrollable`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "sections"
-doc = "Optional nested inspector sections when inline `preset = \"inspector_form\"`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "selectedIndex"
-doc = "Optional static initial selection index."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "span"
-doc = "Optional 12-column responsive span when nested inside a `grid`."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "step"
-doc = "Slider step increment."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "text"
-doc = "Label text (supports `{key}` reactive interpolation)."
-
-[[members]]
-type = "UITomlWidgetSpec"
-name = "title"
-doc = "Display title for buttons, drawers, or headers."
 
 [[members]]
 type = "UITypography"

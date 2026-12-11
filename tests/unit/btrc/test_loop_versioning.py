@@ -276,9 +276,7 @@ VERSIONED = {
 
 
 def _run(command: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        command, cwd=REPO, capture_output=True, text=True, timeout=600, **kwargs
-    )
+    return subprocess.run(command, cwd=REPO, capture_output=True, text=True, timeout=600, **kwargs)
 
 
 def _function(c_source: str, name: str) -> str:
@@ -314,9 +312,7 @@ def generated(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     return directory, reference_c.read_text()
 
 
-def test_the_self_hosted_compiler_emits_the_same_c(
-    semantic_btrcc: Path, generated: tuple[Path, str]
-) -> None:
+def test_the_self_hosted_compiler_emits_the_same_c(semantic_btrcc: Path, generated: tuple[Path, str]) -> None:
     directory, text = generated
     selfhost = _run([str(semantic_btrcc), str(directory / "Loops.btrc")])
     assert selfhost.returncode == 0, selfhost.stderr
@@ -379,9 +375,7 @@ def test_versioned_program_is_clean_under_address_and_undefined_sanitizers(
             "LIBRARY_PATH",
             "MACOSX_DEPLOYMENT_TARGET",
         }
-        environment = {
-            key: value for key, value in os.environ.items() if key not in hidden
-        }
+        environment = {key: value for key, value in os.environ.items() if key not in hidden}
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
     flags = [
         "-std=c11",
@@ -390,9 +384,7 @@ def test_versioned_program_is_clean_under_address_and_undefined_sanitizers(
         "-fsanitize=address,undefined",
         "-fno-sanitize-recover=undefined",
     ]
-    built = _run(
-        [clang, *flags, str(source), "-lm", "-o", str(binary)], env=environment
-    )
+    built = _run([clang, *flags, str(source), "-lm", "-o", str(binary)], env=environment)
     assert built.returncode == 0, built.stderr
     ran = _run([str(binary)], env=environment)
     assert ran.returncode == 0, ran.stderr

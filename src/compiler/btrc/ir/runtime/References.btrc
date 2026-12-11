@@ -66,16 +66,6 @@ class RuntimeReferenceCollector {
 		return length;
 	}
 
-	private void scanTextForNames(string source, Vector<string> names, Map<string, bool> references) {
-		Map<string, bool> candidates = {};
-		int nameIndex = 0;
-		while (nameIndex < names.length) {
-			candidates.put(names.get(nameIndex), true);
-			nameIndex = nameIndex + 1;
-		}
-		RuntimeReferenceCollector.collectIdentifiers(source, references, candidates);
-	}
-
 	/* C dependencies exclude comments and quoted data. Module-unit header
 	 * selection uses the same scan without a known helper-name filter. */
 	class void collectIdentifiers(string source, Map<string, bool> references, Map<string, bool>? candidates = null) {

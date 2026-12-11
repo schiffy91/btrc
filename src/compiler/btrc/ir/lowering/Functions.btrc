@@ -475,22 +475,8 @@ class FunctionLowerer {
 		return emitted;
 	}
 
-	/* Emit a class: struct def + method forward decls + constructor +
-     * destructor + methods + inherited-method wrappers (mirrors emit_class_decl
-     * + class_members). */
-	public Map<string, Node> seededVarTypes() {
-		Map<string, Node> vt = {};
-		vt.merge(self.analyzed.globalVarTypes);
-		return vt;
-	}
-
 	/* Types for lowering one body: another group's body lowers to nothing
 	 * here, so it needs no copy of every global's type. */
-	public Map<string, Node> bodyVarTypes() {
-		if (self.context.foreignBody) { return {}; }
-		return self.seededVarTypes();
-	}
-
 	public Map<string, Node> acquireBodyVarTypes() {
 		if (self.context.foreignBody) { return {}; }
 		return self.context.acquireVarTypes(self.analyzed.globalVarTypes);

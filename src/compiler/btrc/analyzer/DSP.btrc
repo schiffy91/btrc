@@ -679,14 +679,14 @@ class DspAnalyzer {
 			}
 		}
 
-		Map<string, bool> rawGpuNames = {};
+		Map<string, bool> gpuShaderNames = {};
 		for decl in program.declarations() {
 			if (decl.kind == NK_FUNCTION_DECL && decl.gpu != null && !self.lowerer.synthesizedGpuNames.has(decl.name)) {
-				rawGpuNames.put(decl.name, true);
+				gpuShaderNames.put(decl.name, true);
 			} else if (decl.kind == NK_CLASS_DECL && !decl.isAspect) {
 				for member in decl.members() {
 					if (member.kind == NK_METHOD_DECL && member.gpu != null) {
-						rawGpuNames.put(decl.name + "." + member.name, true);
+						gpuShaderNames.put(decl.name + "." + member.name, true);
 					}
 				}
 			}
@@ -698,9 +698,9 @@ class DspAnalyzer {
 				visiting.put(decl.name, true);
 				Map<string, Node> vars = self.scopeForCallable(decl, "");
 				if (decl.dspMode == "elementwise" || decl.dspMode == "per_track") {
-					self.checkKernel(decl.name, decl.dspMode, decl, rawGpuNames, visiting, vars);
+					self.checkKernel(decl.name, decl.dspMode, decl, gpuShaderNames, visiting, vars);
 				} else {
-					self.walkGraph(decl.name, decl.dspMode, decl.bodyNode, rawGpuNames, visiting, vars);
+					self.walkGraph(decl.name, decl.dspMode, decl.bodyNode, gpuShaderNames, visiting, vars);
 				}
 			} else if (decl.kind == NK_CLASS_DECL && !decl.isAspect) {
 				for member in decl.members() {
@@ -712,9 +712,9 @@ class DspAnalyzer {
 							visiting.put(label, true);
 							Map<string, Node> vars = self.scopeForCallable(member, decl.name);
 							if (effective == "elementwise" || effective == "per_track") {
-								self.checkKernel(label, effective, member, rawGpuNames, visiting, vars);
+								self.checkKernel(label, effective, member, gpuShaderNames, visiting, vars);
 							} else {
-								self.walkGraph(label, effective, member.bodyNode, rawGpuNames, visiting, vars);
+								self.walkGraph(label, effective, member.bodyNode, gpuShaderNames, visiting, vars);
 							}
 						}
 					}
@@ -730,7 +730,7 @@ class DspAnalyzer {
 		return copy;
 	}
 
-	private void checkKernel(string label, string mode, Node decl, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+	private void checkKernel(string label, string mode, Node decl, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars) {
 		bool hasBufParams = mode == "per_track" && self.lowerer.perTrackBufferParams.has(decl.name);
 		for param in decl.params() {
 			if (hasBufParams && self.lowerer.perTrackBufferParams.get(decl.name).has(param.name)) { continue; }
@@ -739,10 +739,10 @@ class DspAnalyzer {
 				self.fail(f"E_DSP_KERNEL_TYPE: @dsp({mode}) kernel '{label}' cannot use non-portable parameter type '{tname}' on '{param.name}'", param);
 			}
 		}
-		self.walkKernel(label, mode, decl.bodyNode, rawGpuNames, visiting, vars);
+		self.walkKernel(label, mode, decl.bodyNode, gpuShaderNames, visiting, vars);
 	}
 
-	private void walkKernel(string label, string mode, Node? node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+	private void walkKernel(string label, string mode, Node? node, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars) {
 		if (node == null) { return; }
 		int k = node.kind;
 		if (k == NK_NEW_EXPR) { self.fail(f"E_DSP_ALLOC: @dsp({mode}) kernel '{label}' cannot allocate with 'new {node.type.base}'", node); }
@@ -764,18 +764,18 @@ class DspAnalyzer {
 				self.fail(f"E_DSP_KERNEL_TYPE: @dsp({mode}) kernel '{label}' cannot declare non-portable local '{node.name}' of type '{declared.base}'", node);
 			}
 			if (declared != null) { vars.put(node.name, declared); }
-			self.walkKernel(label, mode, node.initializer, rawGpuNames, visiting, vars);
+			self.walkKernel(label, mode, node.initializer, gpuShaderNames, visiting, vars);
 			return;
 		}
 		if (k == NK_CALL_EXPR) {
-			for arg in node.args() { self.walkKernel(label, mode, arg, rawGpuNames, visiting, vars); }
-			self.checkKernelCall(label, mode, node, rawGpuNames, visiting);
+			for arg in node.args() { self.walkKernel(label, mode, arg, gpuShaderNames, visiting, vars); }
+			self.checkKernelCall(label, mode, node, gpuShaderNames, visiting);
 			return;
 		}
-		self.walkChildren(label, mode, node, rawGpuNames, visiting, vars, true);
+		self.walkChildren(label, mode, node, gpuShaderNames, visiting, vars, true);
 	}
 
-	private void checkKernelCall(string label, string mode, Node call, Map<string, bool> rawGpuNames, Map<string, bool> visiting) {
+	private void checkKernelCall(string label, string mode, Node call, Map<string, bool> gpuShaderNames, Map<string, bool> visiting) {
 		Node? callee = call.callee;
 		if (callee != null && callee.kind == NK_IDENTIFIER) {
 			string name = callee.name;
@@ -790,7 +790,7 @@ class DspAnalyzer {
 				if (target.dspMode == "elementwise") {
 					if (visiting.has(name)) { self.fail(f"E_DSP_RECURSION: @dsp({mode}) kernel '{label}' cannot recurse into '{name}'", call); }
 					if (target.bodyNode != null) {
-						self.checkKernel(name, "elementwise", target, rawGpuNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
+						self.checkKernel(name, "elementwise", target, gpuShaderNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
 					}
 					return;
 				}
@@ -806,14 +806,14 @@ class DspAnalyzer {
 		self.fail(f"E_DSP_KERNEL_CALL: @dsp({mode}) kernel '{label}' cannot perform indirect call", call);
 	}
 
-	private void walkGraph(string label, string mode, Node? node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+	private void walkGraph(string label, string mode, Node? node, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars) {
 		if (node == null) { return; }
 		int k = node.kind;
 		if (k == NK_NEW_EXPR) { self.fail(f"E_DSP_ALLOC: @dsp function '{label}' cannot allocate with 'new {node.type.base}'", node); }
 		if (k == NK_THROW_STMT || k == NK_TRY_CATCH_STMT) { self.fail(f"E_DSP_THROW: @dsp function '{label}' cannot throw or catch exceptions", node); }
 		if (k == NK_SPAWN_EXPR || k == NK_PARALLEL_FOR_STMT) { self.fail(f"E_DSP_BLOCKING: @dsp function '{label}' cannot spawn threads", node); }
 		if (k == NK_IDENTIFIER) {
-			if (mode != "override" && rawGpuNames.has(node.name)) {
+			if (mode != "override" && gpuShaderNames.has(node.name)) {
 				self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call or reference raw @gpu shader '{node.name}'; use Library.Media.DSP or @dsp(elementwise)/@dsp(per_track)", node);
 			}
 			return;
@@ -821,29 +821,29 @@ class DspAnalyzer {
 		if (k == NK_VAR_DECL_STMT) {
 			Node? declared = node.type != null ? node.type : self.expressionTypes.infer(node.initializer, vars);
 			if (declared != null) { vars.put(node.name, declared); }
-			self.walkGraph(label, mode, node.initializer, rawGpuNames, visiting, vars);
+			self.walkGraph(label, mode, node.initializer, gpuShaderNames, visiting, vars);
 			return;
 		}
 		if (k == NK_CALL_EXPR) {
-			self.checkGraphCall(label, mode, node, rawGpuNames, visiting, vars);
-			for arg in node.args() { self.walkGraph(label, mode, arg, rawGpuNames, visiting, vars); }
+			self.checkGraphCall(label, mode, node, gpuShaderNames, visiting, vars);
+			for arg in node.args() { self.walkGraph(label, mode, arg, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_BINARY_EXPR) {
-			self.walkGraph(label, mode, node.left, rawGpuNames, visiting, vars);
-			self.walkGraph(label, mode, node.right, rawGpuNames, visiting, vars);
-			self.checkGraphOperator(label, mode, node.left, node.op, false, node, rawGpuNames, visiting, vars, node.right);
+			self.walkGraph(label, mode, node.left, gpuShaderNames, visiting, vars);
+			self.walkGraph(label, mode, node.right, gpuShaderNames, visiting, vars);
+			self.checkGraphOperator(label, mode, node.left, node.op, false, node, gpuShaderNames, visiting, vars, node.right);
 			return;
 		}
 		if (k == NK_UNARY_EXPR) {
-			self.walkGraph(label, mode, node.operand, rawGpuNames, visiting, vars);
-			self.checkGraphOperator(label, mode, node.operand, node.op, true, node, rawGpuNames, visiting, vars, null);
+			self.walkGraph(label, mode, node.operand, gpuShaderNames, visiting, vars);
+			self.checkGraphOperator(label, mode, node.operand, node.op, true, node, gpuShaderNames, visiting, vars, null);
 			return;
 		}
-		self.walkChildren(label, mode, node, rawGpuNames, visiting, vars, false);
+		self.walkChildren(label, mode, node, gpuShaderNames, visiting, vars, false);
 	}
 
-	private void checkGraphCall(string label, string mode, Node call, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+	private void checkGraphCall(string label, string mode, Node call, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars) {
 		Node? callee = call.callee;
 		if (callee != null && callee.kind == NK_IDENTIFIER) {
 			string name = callee.name;
@@ -853,20 +853,20 @@ class DspAnalyzer {
 			if (DspAnalyzer.isForbiddenBlockingOrIoCall(name)) { self.fail(f"E_DSP_IO: @dsp function '{label}' cannot perform blocking/IO call '{name}()'", call); }
 			if (DspAnalyzer.isForbiddenPlatformReceiver(name)) { self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS module '{name}'", call); }
 			if (mode != "override" && self.analysis.isClass(name)) { self.fail(f"E_DSP_ALLOC: @dsp function '{label}' cannot allocate class '{name}'", call); }
-			if (mode != "override" && rawGpuNames.has(name)) { self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call raw @gpu shader '{name}'", call); }
+			if (mode != "override" && gpuShaderNames.has(name)) { self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call raw @gpu shader '{name}'", call); }
 			if (self.analysis.funcTable.has(name)) {
 				Node target = self.analysis.funcTable.get(name);
 				if (target.isUi || !target.uiEffect.isEmpty()) { self.fail(f"E_DSP_UI: @dsp function '{label}' cannot call @ui/@blocking function '{name}'", call); }
 				string src = self.sourceFileOf(target);
 				if (DspAnalyzer.isForbiddenStdlibFile(src)) { self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS function '{name}'", call); }
 				if (target.bodyNode != null && target.dspMode != "override" && !DspAnalyzer.isMediaDspFile(src) && !visiting.has(name)) {
-					self.walkGraph(label, mode, target.bodyNode, rawGpuNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
+					self.walkGraph(label, mode, target.bodyNode, gpuShaderNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
 				}
 			}
 			return;
 		}
 		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) {
-			self.walkGraph(label, mode, callee.obj, rawGpuNames, visiting, vars);
+			self.walkGraph(label, mode, callee.obj, gpuShaderNames, visiting, vars);
 			string recvName = (callee.obj != null && callee.obj.kind == NK_IDENTIFIER) ? callee.obj.name : "";
 			Node? recvType = self.expressionTypes.infer(callee.obj, vars);
 			string recvBase = recvType != null ? recvType.base : recvName;
@@ -887,7 +887,7 @@ class DspAnalyzer {
 					if (mode != "override" && method.gpu != null) { self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call raw @gpu method '{recvBase}.{callee.field}()'", call); }
 					string mkey = recvBase + "." + callee.field;
 					if (method.bodyNode != null && method.dspMode != "override" && !DspAnalyzer.isMediaDspFile(clsSrc) && !visiting.has(mkey)) {
-						self.walkGraph(label, mode, method.bodyNode, rawGpuNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, recvBase));
+						self.walkGraph(label, mode, method.bodyNode, gpuShaderNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, recvBase));
 					}
 				}
 			}
@@ -900,7 +900,7 @@ class DspAnalyzer {
 		}
 	}
 
-	private void checkGraphOperator(string label, string mode, Node? operand, string op, bool unary, Node site, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars, Node? right) {
+	private void checkGraphOperator(string label, string mode, Node? operand, string op, bool unary, Node site, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars, Node? right) {
 		Node? leftType = self.expressionTypes.infer(operand, vars);
 		Node? rightType = right != null ? self.expressionTypes.infer(right, vars) : null;
 		string ownerName = "";
@@ -962,153 +962,153 @@ class DspAnalyzer {
 		}
 		string mkey = ownerName + "." + method.name;
 		if (method.bodyNode != null && method.dspMode != "override" && !DspAnalyzer.isMediaDspFile(clsSrc) && !visiting.has(mkey)) {
-			self.walkGraph(label, mode, method.bodyNode, rawGpuNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, ownerName));
+			self.walkGraph(label, mode, method.bodyNode, gpuShaderNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, ownerName));
 		}
 	}
 
-	private void walkChildren(string label, string mode, Node node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars, bool isKernel) {
+	private void walkChildren(string label, string mode, Node node, Map<string, bool> gpuShaderNames, Map<string, bool> visiting, Map<string, Node> vars, bool isKernel) {
 		int k = node.kind;
 		if (k == NK_BLOCK) {
 			for s in node.statements() {
-				if (isKernel) { self.walkKernel(label, mode, s, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, s, rawGpuNames, visiting, vars); }
+				if (isKernel) { self.walkKernel(label, mode, s, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, s, gpuShaderNames, visiting, vars); }
 			}
 			return;
 		}
 		if (k == NK_RETURN_STMT) {
-			if (isKernel) { self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.valueNode, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_EXPR_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
-			if (isKernel) { self.walkKernel(label, mode, node.expr, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.expr, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_IF_STMT) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.thenBlock, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.thenBlock, gpuShaderNames, visiting, vars);
 				if (node.elseBlock != null) {
-					self.walkKernel(label, mode, node.elseBlock.bodyNode, rawGpuNames, visiting, vars);
-					self.walkKernel(label, mode, node.elseBlock.ifStmt, rawGpuNames, visiting, vars);
+					self.walkKernel(label, mode, node.elseBlock.bodyNode, gpuShaderNames, visiting, vars);
+					self.walkKernel(label, mode, node.elseBlock.ifStmt, gpuShaderNames, visiting, vars);
 				}
 			} else {
-				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.thenBlock, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.thenBlock, gpuShaderNames, visiting, vars);
 				if (node.elseBlock != null) {
-					self.walkGraph(label, mode, node.elseBlock.bodyNode, rawGpuNames, visiting, vars);
-					self.walkGraph(label, mode, node.elseBlock.ifStmt, rawGpuNames, visiting, vars);
+					self.walkGraph(label, mode, node.elseBlock.bodyNode, gpuShaderNames, visiting, vars);
+					self.walkGraph(label, mode, node.elseBlock.ifStmt, gpuShaderNames, visiting, vars);
 				}
 			}
 			return;
 		}
 		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_C_FOR_STMT) {
 			if (node.init != null) {
 				for d in node.init.declarations() {
-					if (isKernel) { self.walkKernel(label, mode, d, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, d, rawGpuNames, visiting, vars); }
+					if (isKernel) { self.walkKernel(label, mode, d, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, d, gpuShaderNames, visiting, vars); }
 				}
-				if (isKernel) { self.walkKernel(label, mode, node.init.expression, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.init.expression, rawGpuNames, visiting, vars); }
+				if (isKernel) { self.walkKernel(label, mode, node.init.expression, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.init.expression, gpuShaderNames, visiting, vars); }
 			}
 			if (isKernel) {
-				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.update, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.update, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.update, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.update, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_FOR_IN_STMT) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.iterable, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.iterable, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.iterable, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.iterable, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_SWITCH_STMT) {
-			if (isKernel) { self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.valueNode, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, gpuShaderNames, visiting, vars); }
 			for clause in node.cases() {
 				for s in clause.bodyNodeList() {
-					if (isKernel) { self.walkKernel(label, mode, s, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, s, rawGpuNames, visiting, vars); }
+					if (isKernel) { self.walkKernel(label, mode, s, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, s, gpuShaderNames, visiting, vars); }
 				}
 			}
 			return;
 		}
 		if (k == NK_BINARY_EXPR) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.left, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.right, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.left, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.right, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.left, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.right, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.left, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.right, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_UNARY_EXPR) {
-			if (isKernel) { self.walkKernel(label, mode, node.operand, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.operand, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.operand, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.operand, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_ASSIGN_EXPR) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.target, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.target, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.valueNode, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.target, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.target, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.valueNode, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_TERNARY_EXPR) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.trueExpr, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.falseExpr, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.trueExpr, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.falseExpr, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.trueExpr, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.falseExpr, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.condition, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.trueExpr, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.falseExpr, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_CAST_EXPR) {
-			if (isKernel) { self.walkKernel(label, mode, node.expr, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.expr, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_FIELD_ACCESS_EXPR) {
-			if (isKernel) { self.walkKernel(label, mode, node.obj, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.obj, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.obj, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.obj, gpuShaderNames, visiting, vars); }
 			return;
 		}
 		if (k == NK_INDEX_EXPR) {
 			if (isKernel) {
-				self.walkKernel(label, mode, node.obj, rawGpuNames, visiting, vars);
-				self.walkKernel(label, mode, node.index, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.obj, gpuShaderNames, visiting, vars);
+				self.walkKernel(label, mode, node.index, gpuShaderNames, visiting, vars);
 			} else {
-				self.walkGraph(label, mode, node.obj, rawGpuNames, visiting, vars);
-				self.walkGraph(label, mode, node.index, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.obj, gpuShaderNames, visiting, vars);
+				self.walkGraph(label, mode, node.index, gpuShaderNames, visiting, vars);
 			}
 			return;
 		}
 		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_BRACE_INITIALIZER || k == NK_COMMA_EXPR) {
 			for el in node.elements() {
-				if (isKernel) { self.walkKernel(label, mode, el, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, el, rawGpuNames, visiting, vars); }
+				if (isKernel) { self.walkKernel(label, mode, el, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, el, gpuShaderNames, visiting, vars); }
 			}
 			return;
 		}
 		if (k == NK_COMPOUND_LITERAL) {
-			if (isKernel) { self.walkKernel(label, mode, node.initializer, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.initializer, rawGpuNames, visiting, vars); }
+			if (isKernel) { self.walkKernel(label, mode, node.initializer, gpuShaderNames, visiting, vars); } else { self.walkGraph(label, mode, node.initializer, gpuShaderNames, visiting, vars); }
 			return;
 		}
 	}

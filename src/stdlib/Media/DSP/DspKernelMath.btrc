@@ -216,7 +216,7 @@ struct DspBiquadCoeffs {
 };
 
 /// GPU-packed PolyBLEP oscillator voice record.
-struct DspOscVoiceGpu {
+struct DspOscVoiceGPU {
 	int trackIndex;
 	int waveform;
 	float frequencyHz;
@@ -230,7 +230,7 @@ struct DspOscVoiceGpu {
 };
 
 /// GPU-packed Hermite sample playback voice record.
-struct DspSampleVoiceGpu {
+struct DspSampleVoiceGPU {
 	int sourceTrack;
 	int targetTrack;
 	float startPosition;

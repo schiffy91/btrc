@@ -464,7 +464,7 @@ class RealtimeAnalyzer {
 		self.declarationKeys.put(AstIdentity.key(declaration), key);
 	}
 
-	private class bool isRealtimeLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT; }
+	private class bool isRealtimeLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT || kind == NK_GOTO_STMT || kind == NK_LABEL_STMT; }
 
 	private void collectLocals(Node? node, RealtimeCallable callable) {
 		if (node == null || node.kind == NK_TYPE_EXPR || RealtimeAnalyzer.isRealtimeLeaf(node.kind)) { return; }
@@ -1494,23 +1494,6 @@ class RealtimeAnalyzer {
 	/* A record names a callable its unchanged declaration no longer has:
 	 * the record key did not capture something it should have. */
 	private void replayMismatch(Node declaration) { throw f"internal compiler error: realtime record does not match its declaration at {declaration.line}:{declaration.col}"; }
-
-	private ValidationJournal? beginJournal(Node declaration) {
-		IValidationRecords? records = self.records;
-		if (records == null || (declaration.kind != NK_FUNCTION_DECL && declaration.kind != NK_CLASS_DECL) || !records.journals(RECORD_PHASE_REALTIME, declaration)) { return null; }
-		ValidationJournal journal = ValidationJournal();
-		self.analyzed.journal = journal;
-		return journal;
-	}
-
-	private void endJournal(Node? declaration, ValidationJournal? journal) {
-		if (declaration == null || journal == null) { return; }
-		self.analyzed.journal = null;
-		IValidationRecords? records = self.records;
-		if (records != null && !records.finish(RECORD_PHASE_REALTIME, declaration, journal)) {
-			throw f"error: realtime record disagrees with live analysis at {declaration.line}:{declaration.col}";
-		}
-	}
 
 	private Map<string, bool> unsafeFixedPoint(Vector<string> keys) {
 		Map<string, bool> unsafe = self.recursiveCallables(keys);
@@ -3737,34 +3720,6 @@ class VerifiabilityAnalyzer {
 	}
 
 	/* ---- @must_close ---- */
-
-	private void checkMustClose(Map<string, Node> sharedGlobals) {
-		self.computeConsumingParams();
-		self.computeBorrowingReturns();
-		int i = 0;
-		while (i < self.order.length) {
-			RealtimeCallable c = self.callables.get(self.order.get(i));
-			Node? body = c.body;
-			if (body != null) {
-				self.currentOwner = self.ownerOf(c);
-				c.enterScope(sharedGlobals);
-				try {
-					Map<string, MustCloseSlot> openVars = {};
-					Vector<Map<string, bool>> finallyStack = [];
-					Map<string, bool> reported = {};
-					Map<string, bool> catchVisible = {};
-					bool terminated = self.mcBlock(c, body, openVars, finallyStack, reported, catchVisible);
-					if (!terminated) {
-						self.mcReportLeaks(openVars, finallyStack, body.line, body.col, reported, {});
-					}
-				} finally {
-					c.leaveScope();
-				}
-			}
-			i = i + 1;
-		}
-		self.currentOwner = "";
-	}
 
 	private void computeConsumingParams() {
 		self.consumingParams = {};

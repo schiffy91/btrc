@@ -1,0 +1,17 @@
+/* The system interface font in a browser, which keeps no font file a page
+ * can open: the page asks the browser for it (Web/SystemFont.c). */
+
+import Library.Core.Bytes;
+
+class SystemFontProvider {
+	/* Null: a browser has no font file path. */
+	class string? path() { return null; }
+
+	/* The interface font through the Local Font Access API when the page may
+	 * use it, else the page's font asset; null when neither gives one. */
+	class Bytes? read() {
+		var font = btrcWebSystemFontLoad();
+		if (font == null) { return null; }
+		return btrcWebFontBytesData(font);
+	}
+}

@@ -396,21 +396,6 @@ class ErrorGuardPlacement {
 		return false;
 	}
 
-	/* The statements of a list that are not in a pad: a pad runs from a
-	 * stage label to the label after the pad region, or to the list's end. */
-	class Vector<IRNode> outsidePads(Vector<IRNode> statements) {
-		Vector<IRNode> kept = [];
-		bool pad = false;
-		for statement in statements {
-			if (statement.kind == IRK_LABEL) {
-				if (statement.name.startsWith("__btrc_unwind_")) { pad = true; }
-				else if (statement.name.startsWith("__btrc_scope_end_")) { pad = false; }
-			}
-			if (!pad) { kept.push(statement); }
-		}
-		return kept;
-	}
-
 	/* The expressions a statement evaluates itself, outside nested bodies. */
 	class Vector<IRNode> shallow(IRNode statement) {
 		Vector<IRNode> result = [];

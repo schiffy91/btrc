@@ -813,7 +813,7 @@ class TypeValidator implements IGpuArgumentRules {
 			TypeValidator.fail("weak reference requires a nullable class or interface type", site);
 			return false;
 		}
-		analyzed.weakTargetBases.put(canonical.base, true);
+		analyzed.recordWeakTarget(canonical.base, site);
 		return true;
 	}
 

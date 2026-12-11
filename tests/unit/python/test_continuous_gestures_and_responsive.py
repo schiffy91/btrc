@@ -951,7 +951,17 @@ int main() {
         env = {**os.environ, "BTRC_NATIVE_TARGET": pt.row.triple, "BTRC_NATIVE_SYSROOT": sysroot}
         out_c = tmp_path / f"probe_{label}.c"
         built = subprocess.run(
-            [str(REPO / "bin/btrcpy"), "--no-cache", "--target", label, str(probe), "-o", str(out_c)],
+            [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                "--no-cache",
+                "--target",
+                label,
+                str(probe),
+                "-o",
+                str(out_c),
+            ],
             cwd=REPO,
             env=env,
             capture_output=True,

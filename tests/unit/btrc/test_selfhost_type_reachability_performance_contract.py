@@ -13,25 +13,33 @@ def test_type_reachability_scans_each_type_field_once() -> None:
     scanner_start = source.index("private void scanTextForKnownNames(")
     scanner_end = source.index("\n    }\n", scanner_start)
     scanner = source[scanner_start:scanner_end]
-    collector_start = source.index("private void collectStructRefsNode(")
-    collector_end = source.index(
-        "\n    }\n\n    /* Typed C declarations survive only when live code reaches them.", collector_start
-    )
+    cached_start = source.index("private void scanTypeCached(")
+    cached_end = source.index("\n    }\n", cached_start)
+    cached = source[cached_start:cached_end]
+    collector_start = source.index("private void collectTypeAndEnumRefsNode(")
+    collector_end = source.index("\n    }\n\n    private void collectStructRefsNode(", collector_start)
     collector = source[collector_start:collector_end]
+    struct_start = collector_end
+    struct_end = source.index("\n    }\n", source.index("private void collectStructRefsNode(", struct_start))
+    struct_collector = source[struct_start:struct_end]
 
     assert "while (index < length)" in scanner
     assert "names.has(identifier)" in scanner
     assert "names.keys()" not in scanner
-    c_type = '(domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)node.payload).cType : "")'
-    target_type = (
-        "(domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)node.payload).targetType"
-        ' : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)node.payload).targetType : "")'
-    )
-    assert collector.count(f"self.scanTextForKnownNames({c_type}, names, out);") == 1
-    assert collector.count(f"self.scanTextForKnownNames({target_type}, names, out);") == 1
-    assert "scanTextForNames" not in collector
-    assert "node.text" not in collector
-    assert "node.callee" not in collector
+    # Each distinct type text is scanned once per pass, however many nodes spell it.
+    assert "if (text.isEmpty() || scanned.has(text)) { return; }" in cached
+    assert "scanned.put(text, true);" in cached
+    assert "self.scanTextForKnownNames(text, names, out);" in cached
+    for field in (
+        "((IRDeclarationPayload)cur.payload).cType",
+        "((IRConversionPayload)cur.payload).targetType",
+        "nat.targetType",
+    ):
+        assert collector.count(f"self.scanTypeCached({field}, typeNames, types, scannedTypes);") == 1
+    assert "scanTextForKnownNames" not in collector
+    assert "cur.text" not in collector
+    assert ".callee" not in collector
+    assert "self.collectTypeAndEnumRefsNode(root, names, empty, out, empty, scanned);" in struct_collector
 
 
 def test_literal_type_name_does_not_root_an_unreferenced_struct(
