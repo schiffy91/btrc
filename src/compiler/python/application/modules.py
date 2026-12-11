@@ -30,13 +30,13 @@ from ..frontend.sources import CompilationGroups, ResolvedSource, SourceDependen
 from ..ir.lowering.classes import ClassLowerer
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
-from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRMacroDef, IRModule, IRNode, IRVar
+from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRMacroDef, IRMacroUndef, IRModule, IRNode, IRVar
 from ..ir.optimization.exceptions.effects import ErrorClause, ErrorEffectAnalysis, ErrorEffectSolution
 from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.codec import AstCanonicalRenderer
-from ..syntax.ast.generated import ClassDecl, FunctionDecl, MethodDecl
+from ..syntax.ast.generated import ClassDecl, FunctionDecl, MethodDecl, VarDeclStmt
 from .results import CompilerOptions
 
 # The unit that defines every runtime helper of a module-unit program; a
@@ -843,7 +843,7 @@ class ProgramInterface:
             "true" if value else "false"
             for value in (options.strict_imports, options.include_stdlib, options.stdlib_strict)
         ]
-        return f"validation-record-v12;target={target};strict={flags[0]};stdlib={flags[1]};stdlib-strict={flags[2]}"
+        return f"validation-record-v14;target={target};strict={flags[0]};stdlib={flags[1]};stdlib-strict={flags[2]}"
 
     @staticmethod
     def cache_key(context: str, group: str, source: str) -> str:
@@ -853,11 +853,30 @@ class ProgramInterface:
         return digest.hexdigest()
 
     @staticmethod
-    def native_key(context: str, identity: str) -> str:
-        digest = hashlib.sha256(b"validation-natives-v2\n")
-        for value in (context, identity):
+    def native_group_key(context: str, owner: str, inputs: str, shape: str) -> str:
+        """The record key of one owner group's native interface digest."""
+        digest = hashlib.sha256(b"validation-native-group-v1\n")
+        for value in (context, owner, inputs, shape):
             ModuleUnitCompiler._append_key_field(digest, value)
         return digest.hexdigest()
+
+    @staticmethod
+    def compose_natives(by_group: Mapping[str, str], unowned: str) -> str:
+        """Combine the native digests of the owner groups in scope with the unowned ones."""
+        digest = hashlib.sha256(b"btrc-scoped-natives-v1\n")
+        for name, value in [*sorted(by_group.items()), ("<unowned>", unowned)]:
+            ModuleUnitCompiler._append_key_field(digest, name)
+            ModuleUnitCompiler._append_key_field(digest, value)
+        return digest.hexdigest()
+
+    @staticmethod
+    def native_owner(declaration: object, groups: CompilationGroups) -> str:
+        """The group of the module whose binding imported a native declaration, or ""."""
+        source_file = getattr(declaration, "source_file", None)
+        # A native stamp is its binding module's path; as a plain string it
+        # resolves to that module's group rather than the program unit.
+        module = str(source_file) if isinstance(source_file, str) else ""
+        return groups.group_of(module) if module else CompilationGroups.PROGRAM
 
     @staticmethod
     def compose(groups: Mapping[str, str], natives: str, others: str) -> str:
@@ -904,21 +923,48 @@ class ProgramInterface:
                 if digest is not None:
                     cached[group] = digest
                     headers[group] = payload[1]
-        native_key = self.native_key(context, source.native_cache_identity) if source.native_cache_identity else None
-        natives_digest = (
-            self._cached_digest(store.load_module_unit(native_key, input_path), "validation-natives-v2")
-            if native_key
-            else None
+        # Natives are digested per owner group, so a group's scope reads only
+        # the natives its imports bind. An owner's digest is a record keyed by
+        # the program's native resolution and the owner's declaration shapes;
+        # natives no group owns are digested on every build.
+        owners = {id(declaration): self.native_owner(declaration, groups) for declaration in source.native_declarations}
+        shapes: dict[str, list[str]] = {}
+        for declaration in declarations:
+            owner = owners.get(id(declaration))
+            if owner:
+                shapes.setdefault(owner, []).append(
+                    f"{type(declaration).__name__}:{getattr(declaration, 'name', '')}\n"
+                )
+        native_keys = (
+            {
+                owner: self.native_group_key(
+                    context,
+                    owner,
+                    source.native_cache_identity,
+                    hashlib.sha256("".join(rows).encode("utf-8", errors="surrogatepass")).hexdigest(),
+                )
+                for owner, rows in shapes.items()
+            }
+            if source.native_cache_identity
+            else {}
         )
-        native_ids = {id(declaration) for declaration in source.native_declarations}
+        group_natives: dict[str, str] = {}
+        for owner, key in native_keys.items():
+            found = self._cached_digest(store.load_module_unit(key, input_path), "validation-native-group-v1")
+            if found is not None:
+                group_natives[owner] = found
         inline_ids = {id(declaration) for declaration in inline_stdlib_declarations}
         buckets: dict[str, list[object]] = {}
-        natives = []
+        owned_natives: dict[str, list[object]] = {}
+        unowned_natives = []
         others = []
         for declaration in declarations:
-            if id(declaration) in native_ids:
-                if natives_digest is None:
-                    natives.append(declaration)
+            owner = owners.get(id(declaration))
+            if owner is not None:
+                if not owner:
+                    unowned_natives.append(declaration)
+                elif owner not in group_natives:
+                    owned_natives.setdefault(owner, []).append(declaration)
                 continue
             group = groups.group_of(getattr(declaration, "source_file", None))
             group = "<stdlib>" if id(declaration) in inline_ids else "group:" + group if group else ""
@@ -933,15 +979,20 @@ class ProgramInterface:
             cached[group] = digest
             headers[group] = header
             store.store_module_unit(keys[group], "validation-interface-v3", header, input_path)
-        if natives_digest is None:
-            natives_digest = self.digest(natives)
-            if native_key is not None:
-                store.store_module_unit(native_key, "validation-natives-v2", natives_digest, input_path)
+        for owner, items in owned_natives.items():
+            group_natives[owner] = self.digest(items)
+            if owner in native_keys:
+                store.store_module_unit(
+                    native_keys[owner], "validation-native-group-v1", group_natives[owner], input_path
+                )
         self.group_digests = cached
         self.group_headers = headers
-        self.natives_digest = natives_digest
+        self.group_natives = group_natives
+        self.unowned_natives_digest = self.digest(unowned_natives)
         self.others_digest = self.digest(others)
-        return self.compose(cached, natives_digest, self.others_digest)
+        return self.compose(
+            cached, self.compose_natives(group_natives, self.unowned_natives_digest), self.others_digest
+        )
 
     def dependencies(self, source: ResolvedSource, groups: CompilationGroups) -> dict[str, frozenset[str]]:
         """Each group's transitive imports; include cycles already form one group."""
@@ -966,7 +1017,8 @@ class ProgramInterface:
             for name, digest in self.group_digests.items()
             if not name.startswith("group:") or name[6:] in dependencies
         }
-        return self.compose(selected, self.natives_digest, self.others_digest)
+        natives = {owner: digest for owner, digest in self.group_natives.items() if owner in dependencies}
+        return self.compose(selected, self.compose_natives(natives, self.unowned_natives_digest), self.others_digest)
 
 
 class SharedDeclarations:
@@ -1008,6 +1060,7 @@ class SharedDeclarations:
                 self._entries.append((field_name, declaration))
         self._providers: dict[str, list[int]] = {}
         self._references: list[frozenset[str]] = []
+        self._entry_digests: dict[int, str] = {}
         for index, (field_name, declaration) in enumerate(self._entries):
             for name in self._provided(field_name, declaration):
                 self._providers.setdefault(name, []).append(index)
@@ -1110,12 +1163,41 @@ class SharedDeclarations:
                 for reference in self._references[index] - seen:
                     seen.add(reference)
                     pending.append(reference)
-        unit = IRModule(preprocessor_decls=list(self._preprocessor))
-        for index in sorted(included):
+        # The directives in order, less the binding includes that declare
+        # nothing the closure names, then each declaration's own C in entry
+        # order: an entry's digest is computed once per compile.
+        parts = ["btrc-dep-digest-v2\n"]
+        for declaration in self._preprocessor:
+            if self._native_include(declaration):
+                names = self._native_header_names[declaration.header]
+                if names and not names & seen:
+                    continue
+            parts.append(self._preprocessor_key(declaration))
+        parts.append("\n")
+        parts.extend(self._entry_digest(index) for index in sorted(included))
+        return hashlib.sha256("".join(parts).encode("utf-8", errors="surrogatepass")).hexdigest()
+
+    @staticmethod
+    def _preprocessor_key(declaration: IRInclude | IRMacroDef | IRMacroUndef) -> str:
+        """A directive's kind, system flag, header, name and replacement as key fields."""
+        if isinstance(declaration, IRInclude):
+            fields = ("1", "1" if declaration.is_system else "0", declaration.header, "", "")
+        elif isinstance(declaration, IRMacroDef):
+            fields = ("2", "1", "", declaration.name, declaration.replacement)
+        else:
+            fields = ("3", "1", "", declaration.name, "")
+        return ModuleUnitCompiler._fact_row(fields)
+
+    def _entry_digest(self, index: int) -> str:
+        digest = self._entry_digests.get(index)
+        if digest is None:
             field_name, declaration = self._entries[index]
+            unit = IRModule()
             getattr(unit, field_name).append(declaration)
-        IROptimizer.refresh_type_declarations(unit, canonical=True)
-        return hashlib.sha256(CEmitter().emit_module_unit(unit).encode("utf-8")).hexdigest()
+            IROptimizer.refresh_type_declarations(unit, canonical=True)
+            digest = hashlib.sha256(CEmitter().emit_module_unit(unit).encode("utf-8")).hexdigest()
+            self._entry_digests[index] = digest
+        return digest
 
     def merge_into(self, unit: IRModule) -> tuple[str, ...]:
         """Add the shared declarations `unit` needs that it does not provide."""
@@ -1331,66 +1413,180 @@ class ModuleUnitCompiler:
             cls._append_key_field(digest, value)
         return digest.hexdigest()
 
+    @staticmethod
+    def _class_declarations(analyzed) -> tuple[dict[str, ClassDecl], dict[int, ClassDecl]]:
+        """The program's classes by name, and each method's declaring class."""
+        classes: dict[str, ClassDecl] = {}
+        method_owners: dict[int, ClassDecl] = {}
+        for declaration in analyzed.program.declarations:
+            if isinstance(declaration, ClassDecl):
+                classes.setdefault(declaration.name, declaration)
+                for member in declaration.members:
+                    if isinstance(member, MethodDecl):
+                        method_owners[id(member)] = declaration
+        return classes, method_owners
+
+    @staticmethod
+    def _merged_methods(name: str, classes: Mapping[str, ClassDecl]) -> list[MethodDecl]:
+        """A class's methods with inherited ones first, each name at its first position."""
+        merged: dict[str, MethodDecl] = {}
+        visited: set[str] = set()
+
+        def collect(current: str) -> None:
+            declaration = classes.get(current)
+            if declaration is None or current in visited:
+                return
+            visited.add(current)
+            if declaration.parent:
+                collect(declaration.parent)
+            for member in declaration.members:
+                if isinstance(member, MethodDecl) and not member.is_constructor and member.name != "__del__":
+                    merged[member.name] = member
+
+        collect(name)
+        return list(merged.values())
+
     @classmethod
-    def _program_facts_digest(cls, analyzed, facts: ProgramLoweringFacts, source: ResolvedSource) -> str:
+    def _group_program_digests(
+        cls,
+        analyzed,
+        facts: ProgramLoweringFacts,
+        source: ResolvedSource,
+        groups: CompilationGroups,
+        dependencies: Mapping[str, frozenset[str]],
+        declarations: IRModule,
+        archive_digest: str,
+    ) -> dict[str, str]:
+        """Each group's digest of the program facts its lowering reads.
+
+        A fact belongs to the group whose source declares it: a generic view
+        or instance to its template's group, a reached stdlib member to its
+        declaration's group, an emitted native to its binding module's group.
+        Cycle facts are read across imports, so a group takes those of every
+        group it reaches.
+        """
         renderer = AstCanonicalRenderer.position_free_renderer()
 
         def arguments(values) -> list[str]:
             return [str(len(values)), *(renderer.render(value) for value in values)]
 
-        files = []
-        for path, _ in source.source_positions:
-            if not files or files[-1] != path:
-                files.append(path)
-        classes = sorted(
-            cls._fact_row([name, *arguments(instance)])
-            for name, instances in analyzed.generic_instances.items()
-            for instance in instances
-        )
-        methods = sorted(
-            cls._fact_row([owner, name, *arguments(class_args), *arguments(method_args)])
-            for (owner, name), instances in analyzed.generic_method_instances.items()
-            for class_args, method_args in instances
-        )
-        callables = sorted(
-            cls._fact_row([key.owner, key.kind, key.name, *arguments(instance)])
-            for key, instances in analyzed.generic_class_callable_instances.items()
-            for instance in instances
-        )
-        plan = facts.stdlib_reachability
-        method_names = {
-            member.name
-            for declaration in analyzed.program.declarations
-            for member in getattr(declaration, "members", ())
-            if isinstance(member, MethodDecl)
-        }
+        classes, method_owners = cls._class_declarations(analyzed)
         sections = {
-            "files": files,
-            "realtime": ["1" if analyzed.realtime_safe_callables else "0"],
-            "class-views": [view.symbol for view in facts.class_views or ()],
-            "method-views": [view.symbol for view in facts.method_views or ()],
-            "classes": classes,
-            "methods": methods,
-            "callable-policy": ["demanded"] if classes else [],
-            "callables": callables,
-            "stdlib": ["1" if plan is not None else "0"],
-            "method-names": sorted(plan.names & method_names) if plan is not None else [],
-            "unreached": sorted(plan.unreached_names) if plan is not None else [],
-            "reached": [
-                cls._fact_row(
-                    [
-                        str(getattr(declaration, "source_file", "")),
-                        getattr(declaration, "name", ""),
-                        type(declaration).__name__,
-                    ]
-                )
-                for declaration in analyzed.program.declarations
-                if plan is not None
-                and StdlibReachability.is_stdlib_declaration(declaration)
-                and plan.reaches(declaration)
-            ],
+            section: {} for section in ("class-views", "method-views", "classes", "methods", "callables", "reach")
         }
-        return cls.program_facts_digest(sections)
+        cycles: dict[str, list[str]] = {}
+        natives: dict[str, list[str]] = {}
+
+        def group_of(declaration: object) -> str:
+            return groups.group_of(getattr(declaration, "source_file", None)) if declaration is not None else ""
+
+        def add(section: str, group: str, value: str) -> None:
+            if group:
+                sections[section].setdefault(group, []).append(value)
+
+        seen_adapters: set[str] = set()
+        seen_constants: set[str] = set()
+        for declaration in source.native_declarations:
+            stamp = getattr(declaration, "source_file", None)
+            if not isinstance(stamp, NativeHeaderSource):
+                continue
+            name = getattr(declaration, "name", "")
+            emits = isinstance(declaration, ClassDecl) and not stamp.coalesced and not stamp.invocation
+            if (
+                isinstance(declaration, VarDeclStmt)
+                and (stamp.language in ("objective-c", "c++") or name in analyzed.native_owned_globals)
+                and name not in seen_constants
+            ):
+                seen_constants.add(name)
+                emits = emits or declaration.initializer is None
+            if isinstance(declaration, FunctionDecl) and stamp.call_contract is not None and name not in seen_adapters:
+                seen_adapters.add(name)
+                emits = True
+            owner = ProgramInterface.native_owner(declaration, groups)
+            if emits and owner:
+                natives.setdefault(owner, []).append(f"{stamp.language}:{stamp.header}:{name}")
+        for view in facts.class_views or ():
+            add("class-views", group_of(view.declaration), view.symbol)
+        for view in facts.method_views or ():
+            add("method-views", group_of(method_owners.get(id(view.declaration))), view.symbol)
+        for name, instances in analyzed.generic_instances.items():
+            template = classes.get(name)
+            if template is None or not template.generic_params:
+                continue
+            for instance in instances:
+                add("classes", group_of(template), cls._fact_row([name, *arguments(instance)]))
+        for (owner, name), instances in analyzed.generic_method_instances.items():
+            info = analyzed.class_table.get(owner)
+            if info is None:
+                continue
+            definition = analyzed.class_table.get(getattr(info, "method_owners", {}).get(name, owner)) or info
+            method = definition.methods.get(name) or info.methods.get(name)
+            if method is None:
+                continue
+            for class_args, method_args in instances:
+                add(
+                    "methods",
+                    group_of(method_owners.get(id(method))),
+                    cls._fact_row([owner, name, *arguments(class_args), *arguments(method_args)]),
+                )
+        for key, instances in analyzed.generic_class_callable_instances.items():
+            template = classes.get(key.owner)
+            if template is None or not template.generic_params:
+                continue
+            for instance in instances:
+                add(
+                    "callables",
+                    group_of(template),
+                    cls._fact_row([key.owner, key.kind, key.name, *arguments(instance)]),
+                )
+        visitors = {
+            function.name
+            for function in [*declarations.function_decls, *declarations.function_defs]
+            if function.name.startswith("__btrc_arc_visit_")
+        }
+        plan = facts.stdlib_reachability
+        for declaration in analyzed.program.declarations:
+            owner = group_of(declaration)
+            if not owner:
+                continue
+            if isinstance(declaration, ClassDecl) and not declaration.generic_params and not declaration.is_aspect:
+                visited = f"__btrc_arc_visit_{declaration.name}" in visitors
+                cycles.setdefault(owner, []).append(f"{declaration.name}:{'1' if visited else '0'}")
+            if plan is None or not StdlibReachability.is_stdlib_declaration(declaration):
+                continue
+            reached = plan.reaches(declaration)
+            # A directive has no name; the self-hosted owner's node spells it "".
+            add("reach", owner, f"d:{getattr(declaration, 'name', '') or ''}:{'1' if reached else '0'}")
+            if reached and isinstance(declaration, ClassDecl):
+                for member in declaration.members:
+                    if isinstance(member, MethodDecl):
+                        flag = "1" if plan.reaches_method(declaration, member) else "0"
+                        add("reach", owner, f"m:{declaration.name}.{member.name}:{flag}")
+                if declaration.parent and declaration.parent in classes:
+                    for member in cls._merged_methods(declaration.parent, classes):
+                        flag = "1" if plan.reaches_method(declaration, member) else "0"
+                        add("reach", owner, f"i:{declaration.name}.{member.name}:{flag}")
+        flags = ("1" if analyzed.realtime_safe_callables else "0", "1" if plan is not None else "0", archive_digest)
+        digests = {}
+        for group in groups.names():
+            digest = hashlib.sha256(b"btrc-module-group-program-v3\n")
+            for value in flags:
+                cls._append_key_field(digest, value)
+            rows = [sections[name].get(group, []) for name in ("class-views", "method-views")]
+            rows += [sorted(sections[name].get(group, [])) for name in ("classes", "methods", "callables")]
+            rows.append(sections["reach"].get(group, []))
+            rows.append(
+                sorted(
+                    value for dependency in dependencies.get(group, (group,)) for value in cycles.get(dependency, ())
+                )
+            )
+            rows.append(natives.get(group, []))
+            for values in rows:
+                cls._append_key_field(digest, str(len(values)))
+                for value in values:
+                    cls._append_key_field(digest, value)
+            digests[group] = digest.hexdigest()
+        return digests
 
     @staticmethod
     def _plan_shards(
@@ -1438,8 +1634,11 @@ class ModuleUnitCompiler:
             group = groups.group_of(getattr(view.declaration, "source_file", None))
             if group:
                 gen_plans[group] = gen_plans.get(group, 0) + 1
+        # A method view counts toward the group of the class declaring the method.
+        _, method_owners = ModuleUnitCompiler._class_declarations(analyzed)
         for view in facts.method_views or ():
-            group = groups.group_of(getattr(view.declaration, "source_file", None))
+            owner = method_owners.get(id(view.declaration))
+            group = groups.group_of(owner.source_file) if owner is not None else ""
             if group:
                 gen_plans[group] = gen_plans.get(group, 0) + 1
         group_shards: dict[str, int] = {}
@@ -1515,21 +1714,19 @@ class ModuleUnitCompiler:
         program_rules, program_raises, program_mentions = self.error_inputs(program_unit, "unit-program")
         program_releases = IROptimizer.releases_cyclable_values(program_unit)
         dependencies = interfaces.dependencies(source, groups)
-        program_digest = self._program_facts_digest(analyzed, facts, source)
-        group_sources, group_lines = self._group_sources(source, groups)
-        context = self._cache_context(
-            options,
-            source.native_plan.target.label,
-            self._native_defines,
-            stdlib_archive.digest if stdlib_archive is not None else "",
+        archive_digest = stdlib_archive.digest if stdlib_archive is not None else ""
+        group_programs = self._group_program_digests(
+            analyzed, facts, source, groups, dependencies, declarations, archive_digest
         )
+        group_sources, group_lines = self._group_sources(source, groups)
+        context = self._cache_context(options, source.native_plan.target.label, self._native_defines, archive_digest)
         group_shards, group_class_plans = self._plan_shards(analyzed, groups, facts)
         # Preserve both existing semantic authorities until their contents,
         # not just their framing, have converged with the self-hosted owner.
         states: list[_GroupState] = []
         for name in groups.names():
             program_identity = self.scoped_program_identity(
-                interfaces.scoped_digest(dependencies[name]), program_digest
+                interfaces.scoped_digest(dependencies[name]), group_programs[name]
             )
             shards = group_shards.get(name, 1)
             base_lines = group_lines.get(name, 0)
