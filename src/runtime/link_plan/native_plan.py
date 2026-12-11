@@ -4554,6 +4554,10 @@ class _DirectRecords:
         self._names: dict[tuple[str, str], tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | None] = {}
         self._kinds: dict[str, str] = {}
         self._sets: dict[str, bool] = {}
+        self._immutable_paths: dict[str, bool] = {}
+        self._facts: dict[
+            tuple[str, str, str], tuple[bool, list[int] | None, frozenset[str], tuple[str, ...]] | None
+        ] = {}
         self._file_places_memo: dict[tuple[str, str, str], frozenset[str]] = {}
         self._set_places: dict[str, list[list[str]]] = {}
         self._fresh_directories: dict[str, bool] = {}
@@ -4561,16 +4565,14 @@ class _DirectRecords:
 
     # -- shared observations ------------------------------------------------
 
+    _STORE_OBJECT = re.compile(r"/nix/store/[0123456789abcdfghijklmnpqrsvwxyz]{32}-[^/]+")
+
     def _store_object(self, path: str) -> str | None:
         """The /nix/store object `path` lies inside, if it names one."""
-        if not path.startswith("/nix/store/"):
+        found = self._STORE_OBJECT.match(path)
+        if found is None or ".." in found[0] or (len(path) > found.end() and path[found.end()] != "/"):
             return None
-        name = path[11:].split("/", 1)[0]
-        if len(name) < 34 or name[32] != "-" or ".." in name:
-            return None
-        if any(character not in "0123456789abcdfghijklmnpqrsvwxyz" for character in name[:32]):
-            return None
-        return "/nix/store/" + name
+        return found[0]
 
     def _immutable_object(self, root: str) -> bool:
         with self._lock:
@@ -4600,10 +4602,12 @@ class _DirectRecords:
         a registered object's directory is root-owned and unwritable, and a
         different content is a different path. A spelling with a `..`
         component may leave the object through a symlink, so it is not."""
-        if ".." in path.split("/"):
-            return False
-        root = self._store_object(path)
-        return root is not None and self._immutable_object(root)
+        known = self._immutable_paths.get(path)
+        if known is None:
+            root = None if ".." in path.split("/") else self._store_object(path)
+            known = root is not None and self._immutable_object(root)
+            self._immutable_paths[path] = known
+        return known
 
     def kind(self, path: str) -> str:
         with self._lock:
@@ -4830,6 +4834,28 @@ class _DirectRecords:
             self._file_places_memo[key] = result
         return result
 
+    def _file_facts(
+        self, path: str, digest: str, search: dict[str, object], shape: str
+    ) -> tuple[bool, list[int] | None, frozenset[str], tuple[str, ...]] | None:
+        """For one file a unit read: whether it is immutable, its identity if
+        so, the mutable places its header names may visit, and the macros its
+        computed includes expand. None when its lookups cannot be named."""
+        key = (path, digest, shape)
+        if key in self._facts:
+            return self._facts[key]
+        found = self._file_names(path, digest)
+        facts = None
+        if found is not None:
+            fixed = self.immutable(path)
+            facts = (
+                fixed,
+                self._identity(path) if fixed else None,
+                self._mutable_places(os.path.dirname(path), found[0], search, shape),
+                found[1],
+            )
+        self._facts[key] = facts
+        return facts
+
     def _fresh(self, directory: str) -> bool:
         """Whether `directory` may have changed since this build began."""
         with self._lock:
@@ -4880,19 +4906,19 @@ class _DirectRecords:
             shared_places: set[str] = set()
             own_places: set[str] = {place for place in search["missing"] if not self.immutable(place)}
             for path, digest in files:
-                found = self._file_names(path, digest)
-                if found is None:
+                facts = self._file_facts(path, digest, search, shape)
+                if facts is None:
                     return False
+                fixed, identity, file_places, file_macros = facts
                 includer = os.path.dirname(path)
-                fixed = self.immutable(path)
                 if fixed:
-                    stored.append([path, self._identity(path)])
+                    stored.append([path, identity])
                 else:
                     mutable.append([path, digest])
-                (shared_places if fixed else own_places).update(self._mutable_places(includer, found[0], search, shape))
+                (shared_places if fixed else own_places).update(file_places)
                 # A computed include's name comes from a definition in any
                 # file the unit read, so its places are the unit's own.
-                for macro in found[1]:
+                for macro in file_macros:
                     if any(
                         argument == "-D" or argument.startswith((f"-D{macro}", f"-U{macro}")) for argument in arguments
                     ):
