@@ -365,12 +365,7 @@ class CycleMetadata:
             return "__btrc_mutex_arc_visit"
         if not self.type_needs_visitor(type_expr, set()):
             return None
-        emitted = (
-            self._type_identity.specialization_symbol(type_expr.base, type_expr.generic_args)
-            if type_expr.generic_args
-            else type_expr.base
-        )
-        return self.visitor_symbol(emitted)
+        return self.visitor_symbol(self._emitted_name(type_expr))
 
     def register_visitor(self, emitted_name: str) -> None:
         self._visitor_types.add(emitted_name)
@@ -448,12 +443,7 @@ class CycleMetadata:
         info = self._analyzed.class_table.get(type_expr.base)
         if info is None and type_expr.base not in self._analyzed.interface_table:
             return None
-        emitted = (
-            self._type_identity.specialization_symbol(type_expr.base, type_expr.generic_args)
-            if type_expr.generic_args
-            else type_expr.base
-        )
-        return DirectVisitAction(emitted)
+        return DirectVisitAction(self._emitted_name(type_expr))
 
     def type_needs_visitor(self, type_expr: TypeExpr, seen: set[tuple] | None = None) -> bool:
         """Whether this concrete representation has managed outgoing edges."""
@@ -467,7 +457,7 @@ class CycleMetadata:
         info = self._analyzed.class_table.get(type_expr.base)
         if info is None:
             return False
-        if type_expr.generic_args:
+        if type_expr.generic_args and info.generic_params:
             return self.generic_instance_needs_visitor(type_expr.base, list(type_expr.generic_args), seen)
         return any(
             (
@@ -675,7 +665,11 @@ class CycleMetadata:
         return self.visit_action(canonical, seen) is not None
 
     def _emitted_name(self, type_expr: TypeExpr) -> str:
-        if type_expr.generic_args:
+        """The emitted representation of a class type. Type arguments on a
+        non-generic class (GPURenderPipeline<V, P>) refine its checking only,
+        so it keeps the class's own representation, as btrcc's does."""
+        info = self._analyzed.class_table.get(type_expr.base)
+        if type_expr.generic_args and (info is None or info.generic_params):
             return self._type_identity.specialization_symbol(type_expr.base, type_expr.generic_args)
         return type_expr.base
 

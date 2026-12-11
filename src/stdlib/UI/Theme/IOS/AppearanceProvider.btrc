@@ -1,0 +1,51 @@
+//! iOS and iPadOS appearance: light or dark from the foreground window
+//! scene's `UITraitCollection`, and high contrast and reduced transparency
+//! from `UIAccessibility`. UIKit has no system accent colour, so the reading
+//! has none. UIKit reports a trait change only to views and view
+//! controllers, so `poll` reads the settings again and reports a change.
+
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads the UIKit appearance settings on the main thread.
+class PlatformAppearance {
+	private IAppearanceObserver? _observer = null;
+	private SystemAppearance _last = SystemAppearance.light();
+
+	/// A reader; nothing is observed until `start`.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "UITraitCollection"; }
+
+	/// The current settings.
+	///
+	/// @returns a new reading
+	public SystemAppearance read() {
+		var reading = SystemAppearance(BtrcIOSAppearance.isDark() ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+		reading.highContrast = BtrcIOSAppearance.highContrast();
+		reading.reducedTransparency = BtrcIOSAppearance.reducedTransparency();
+		self._last = reading;
+		return reading;
+	}
+
+	/// Starts reporting changes that `poll` finds to `observer`.
+	public void start(IAppearanceObserver observer) {
+		self._observer = observer;
+		self.read();
+	}
+
+	/// Reads the settings and passes the observer the reading when it
+	/// differs from the last one.
+	public void poll() {
+		IAppearanceObserver? observer = self._observer;
+		if (observer == null) { return; }
+		SystemAppearance previous = self._last;
+		SystemAppearance reading = self.read();
+		if (reading != previous) { observer.appearanceChanged(reading); }
+	}
+
+	/// Stops reporting.
+	public void stop() { self._observer = null; }
+}

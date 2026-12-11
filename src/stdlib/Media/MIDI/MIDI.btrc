@@ -16,7 +16,10 @@
 //! CoreMIDI virtual sources and destinations. The first use starts one
 //! thread that owns the CoreMIDI client and its run loop, and both last
 //! until the process exits, because CoreMIDI delivers a process's device
-//! notifications only on the run loop of its first client.
+//! notifications only on the run loop of its first client. The system's MIDI
+//! server exits about five seconds after its last client leaves; a process
+//! that first reaches CoreMIDI during that exit is refused for its whole life,
+//! and every call returns `MIDI_UNAVAILABLE`.
 //! @platform ios full CoreMIDI, as on macOS. iPadOS is the same target. iOS
 //! lets an application create virtual ports only when its Info.plist lists
 //! `audio` under `UIBackgroundModes`; without it `createVirtualInput` and

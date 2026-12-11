@@ -1,0 +1,3 @@
+PASS: record and sort commands
+PASS: text lines from a solved element
+PASS: overflow grows the buffer

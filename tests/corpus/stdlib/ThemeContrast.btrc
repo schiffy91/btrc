@@ -1,0 +1,95 @@
+// WCAG 2.x contrast against published values, and every text-on-surface
+// pair of every built-in theme against its target.
+//
+// Published values: white on black is 21:1; #767676 on white is 4.54:1 and
+// #777777 4.48:1 (WebAIM); #595959 on white is 7.00:1; #949494 on white is
+// 3.03:1.
+import Library.UI.Theme;
+import Library.Testing.Expect;
+
+void near(double actual, double expected, string what) {
+	if (Math.absDouble(actual - expected) > 0.005) { Expect.fail(f"{what}: {actual} is not {expected}"); }
+}
+
+void published() {
+	near(Contrast.ratio(Color.white(), Color.black()), 21.0, "white on black");
+	near(Contrast.ratio(Color.black(), Color.white()), 21.0, "black on white");
+	near(Contrast.ratio(Color.rgb8(0x76, 0x76, 0x76), Color.white()), 4.54, "#767676 on white");
+	near(Contrast.ratio(Color.rgb8(0x77, 0x77, 0x77), Color.white()), 4.48, "#777777 on white");
+	near(Contrast.ratio(Color.rgb8(0x59, 0x59, 0x59), Color.white()), 7.0, "#595959 on white");
+	near(Contrast.ratio(Color.rgb8(0x94, 0x94, 0x94), Color.white()), 3.03, "#949494 on white");
+	near(Color.white().luminance(), 1.0, "white luminance");
+	near(Contrast.ratio(Color.white(), Color.white()), 1.0, "no contrast");
+	Expect.isTrue(Contrast.meets(Color.rgb8(0x76, 0x76, 0x76), Color.white(), CONTRAST_AA), "#767676 meets AA");
+	Expect.isFalse(Contrast.meets(Color.rgb8(0x77, 0x77, 0x77), Color.white(), CONTRAST_AA), "#777777 misses AA");
+	Expect.isTrue(Contrast.minimum(CONTRAST_AAA) == 7.0 && Contrast.minimum(CONTRAST_AA, true) == 3.0, "minimums");
+	// Half-transparent black over white composites to sRGB 0.5 grey: 3.98:1 against white.
+	near(Contrast.ratio(Color.black().withAlpha(0.5), Color.white()), 3.977, "translucent foreground");
+	print("PASS: published WCAG contrast values");
+}
+
+void foregrounds() {
+	Vector<string> backgrounds = ["#0a84ff", "#ffd60a", "#30d158", "#ff453a", "#5e5ce6", "#808080", "#000000", "#ffffff", "#b58900"];
+	for background in backgrounds {
+		Color fill = Color.parse(background) ?? Color.black();
+		Color aa = Contrast.foreground(fill, CONTRAST_AA);
+		Color aaa = Contrast.foreground(fill, CONTRAST_AAA);
+		Expect.isTrue(Contrast.ratio(aa, fill) >= 4.5, f"AA foreground on {background}");
+		double best = Math.maxDouble(Contrast.ratio(Color.white(), fill), Contrast.ratio(Color.black(), fill));
+		Expect.isTrue(Contrast.ratio(aaa, fill) >= Math.minDouble(7.0, best), f"AAA foreground, or the best there is, on {background}");
+	}
+	Expect.strEq(Contrast.foreground(Color.rgb8(0xff, 0xd6, 0x0a), CONTRAST_AA).toHex(), "#000000", "dark text on yellow");
+	Expect.strEq(Contrast.foreground(Color.rgb8(0x1e, 0x1e, 0x1e), CONTRAST_AA).toHex(), "#ffffff", "light text on charcoal");
+	Vector<Color> paper = [Color.white(), Color.rgb8(0xf2, 0xf2, 0xf2)];
+	Color adjusted = Contrast.adjust(Color.rgb8(0xff, 0x9f, 0x0a), paper, 4.5);
+	Expect.isTrue(Contrast.lowest(adjusted, paper) >= 4.5, "orange darkened to AA on paper");
+	Expect.isTrue(Math.absDouble(adjusted.toOklch().hue - Color.rgb8(0xff, 0x9f, 0x0a).toOklch().hue) < 8.0, "adjusting keeps the hue");
+	print("PASS: foreground choice");
+}
+
+void checkTheme(string label, ThemeTokens tokens) {
+	var failures = tokens.failures();
+	for failure in failures { print(f"FAIL {label}: {failure.toString()}"); }
+	Expect.intEq(failures.length, 0, f"{label} keeps its contrast promises");
+	print(f"PASS: {label}: {tokens.checks().length} pairs at {Color.decimal(tokens.textTarget(), 1)}:1 text");
+}
+
+void builtIns() {
+	for name in BuiltInThemes.names() {
+		ThemeDefinition? definition = ThemeDefinition.named(name);
+		if (definition == null) {
+			Expect.fail(f"{name} does not parse");
+			return;
+		}
+		string? source = BuiltInThemes.source(name);
+		Expect.isTrue(source != null && Strings.split(source ?? "", "\n").length <= 11, f"{name} fits in ten lines");
+		checkTheme(f"{name} light", definition.resolve(COLOR_SCHEME_LIGHT));
+		checkTheme(f"{name} dark", definition.resolve(COLOR_SCHEME_DARK));
+	}
+	// The system theme under every system setting it reads.
+	ThemeDefinition system = ThemeDefinition.named("system") ?? ThemeDefinition();
+	Vector<string> accents = ["#ffd60a", "#ff453a", "#30d158", "#8e8e93", "#000000", "#ffffff"];
+	int variants = 0;
+	for scheme in [COLOR_SCHEME_LIGHT, COLOR_SCHEME_DARK] {
+		for accent in accents {
+			for high in [false, true] {
+				var reading = SystemAppearance(scheme);
+				reading.accent = Color.parse(accent);
+				reading.highContrast = high;
+				reading.reducedTransparency = high;
+				ThemeTokens tokens = system.resolve(scheme, reading);
+				Expect.isTrue(tokens.highContrast == high, "system contrast follows the reading");
+				Expect.intEq(tokens.failures().length, 0, f"system {accent} high={high}");
+				variants++;
+			}
+		}
+	}
+	print(f"PASS: system theme under {variants} readings");
+}
+
+int main() {
+	published();
+	foregrounds();
+	builtIns();
+	return 0;
+}

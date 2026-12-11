@@ -1,0 +1,63 @@
+//! Signed distances to the shapes drawn controls are made of, for pixel
+//! shaders, and the antialiased coverage of a distance. The window
+//! compositor of the shim platforms and `Library.UI.Render` both shade with
+//! these, so there is one copy.
+//!
+//! Distances are in pixels: negative inside the shape, positive outside.
+//! These are plain functions a `@gpu` stage calls; they also run on the CPU.
+//!
+//! @example
+//!     import Library.UI.Native.ShapeDistance;
+//!
+//!     Float4 rect = Float4(0.0f, 0.0f, 10.0f, 10.0f);
+//!     float inside = shapeRoundedBoxDistance(Float2(5.0f, 5.0f), rect, Float4(2.0f, 2.0f, 2.0f, 2.0f));
+//!     if (inside != -5.0f || shapeCoverage(inside) != 1.0f) { return 1; }
+//!     if (shapeCoverage(shapeRoundedBoxDistance(Float2(20.0f, 5.0f), rect, Float4(0.0f, 0.0f, 0.0f, 0.0f))) != 0.0f) { return 1; }
+
+/// The signed distance from `pixel` to a rectangle with its own radius at
+/// each corner.
+///
+/// @param pixel the point, in pixels
+/// @param rect the rectangle's x, y, width and height
+/// @param radii top-left, top-right, bottom-right and bottom-left radii,
+/// each clamped to half the shorter side
+/// @returns the distance in pixels, negative inside
+float shapeRoundedBoxDistance(Float2 pixel, Float4 rect, Float4 radii) {
+	Float2 halfSize = rect.zw * 0.5f;
+	Float2 offset = pixel - (rect.xy + halfSize);
+	float radius = offset.x < 0.0f ? (offset.y < 0.0f ? radii.x : radii.w) : (offset.y < 0.0f ? radii.y : radii.z);
+	radius = max(min(radius, min(halfSize.x, halfSize.y)), 0.0f);
+	Float2 q = max(offset, -offset) - halfSize + Float2(radius, radius);
+	return length(max(q, Float2(0.0f, 0.0f))) + min(max(q.x, q.y), 0.0f) - radius;
+}
+
+/// The approximate signed distance from `pixel` to a rectangle whose
+/// corners are superellipse (n = 4) quarters of the corner radius: the
+/// continuous-curvature corner Apple platforms draw. The distance is exact
+/// on the straight edges and first-order accurate on the corners.
+///
+/// @param pixel the point, in pixels
+/// @param rect the rectangle's x, y, width and height
+/// @param radii top-left, top-right, bottom-right and bottom-left radii
+/// @returns the distance in pixels, negative inside
+float shapeSquircleDistance(Float2 pixel, Float4 rect, Float4 radii) {
+	Float2 halfSize = rect.zw * 0.5f;
+	Float2 offset = pixel - (rect.xy + halfSize);
+	float radius = offset.x < 0.0f ? (offset.y < 0.0f ? radii.x : radii.w) : (offset.y < 0.0f ? radii.y : radii.z);
+	radius = max(min(radius, min(halfSize.x, halfSize.y)), 0.0f);
+	Float2 q = max(offset, -offset) - halfSize + Float2(radius, radius);
+	if (radius <= 0.0f || q.x <= 0.0f || q.y <= 0.0f) { return min(max(q.x, q.y), 0.0f) + length(max(q, Float2(0.0f, 0.0f))) - radius; }
+	float nx = q.x / radius;
+	float ny = q.y / radius;
+	float f = nx * nx * nx * nx + ny * ny * ny * ny - 1.0f;
+	float gx = 4.0f * nx * nx * nx / radius;
+	float gy = 4.0f * ny * ny * ny / radius;
+	return f / max(length(Float2(gx, gy)), 0.0001f);
+}
+
+/// How much of the pixel centred at a point with this signed distance lies
+/// inside the shape: 1 inside, 0 outside, a one-pixel ramp across the edge.
+///
+/// @param distance the signed distance in pixels
+/// @returns the coverage from 0 to 1
+float shapeCoverage(float distance) { return clamp(0.5f - distance, 0.0f, 1.0f); }

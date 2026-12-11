@@ -3,17 +3,17 @@ import Library.Core.Collections.Vector;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUDevice;
 
-/* How many frames a surface keeps in flight on the GPU: the drawables a
- * Metal layer or a swapchain holds while earlier frames are still being
- * drawn and presented. */
+/// How many frames a surface keeps in flight on the GPU: the drawables a
+/// Metal layer or a swapchain holds while earlier frames are still being
+/// drawn and presented.
 const int GPU_FRAME_STREAM_DEPTH = 3;
 
-/* Elements the host writes once per frame for that frame's draws to read
- * (tile instances, painter vertices). Frames overlap on the GPU, so the
- * frame being recorded must not overwrite bytes an earlier frame still
- * reads: each upload writes the next of GPU_FRAME_STREAM_DEPTH buffers,
- * grown to fit, and returns it for this frame's draws. Draws within one
- * frame that need different elements use different streams. UI thread. */
+/// Elements the host writes once per frame for that frame's draws to read
+/// (tile instances, painter vertices). Frames overlap on the GPU, so the
+/// frame being recorded must not overwrite bytes an earlier frame still
+/// reads: each upload writes the next of GPU_FRAME_STREAM_DEPTH buffers,
+/// grown to fit, and returns it for this frame's draws. Draws within one
+/// frame that need different elements use different streams. UI thread.
 class GPUFrameStream<T> {
 	private GPUDevice _device;
 	private int _usage;
@@ -21,6 +21,12 @@ class GPUFrameStream<T> {
 	private int _next = 0;
 	private bool _closed = false;
 
+	/// A stream of shared buffers on `device`.
+	///
+	/// @param device the device the buffers live on
+	/// @param initialLength elements each buffer holds before it grows
+	/// @param usage how draws bind the buffers
+	/// @throws when `initialLength` is less than 1
 	public GPUFrameStream(GPUDevice device, int initialLength, int usage = GPU_BUFFER_USE_STORAGE) {
 		if (initialLength < 1) { throw "A GPU frame stream needs room for at least one element"; }
 		self._device = device;
@@ -31,8 +37,13 @@ class GPUFrameStream<T> {
 		}
 	}
 
-	/* Elements 0 to count - 1 of `elements`, in a buffer no earlier frame
-	 * still reads. */
+	/// Elements 0 to count - 1 of `elements`, in a buffer no earlier frame
+	/// still reads.
+	///
+	/// @param elements the elements to copy
+	/// @param count how many of them to copy
+	/// @returns the buffer this frame's draws read
+	/// @throws when the stream is closed or `count` is outside `elements`
 	public GPUBuffer<T> upload(Array<T> elements, int count) {
 		if (self._closed) { throw "GPU frame stream is closed"; }
 		if (count < 0 || count > elements.length) { throw "GPU frame stream upload is outside its elements"; }
@@ -49,6 +60,7 @@ class GPUFrameStream<T> {
 		return buffer;
 	}
 
+	/// Closes every buffer. Later uploads throw.
 	public void close() {
 		if (self._closed) { return; }
 		self._closed = true;
@@ -56,5 +68,6 @@ class GPUFrameStream<T> {
 		self._buffers.clear();
 	}
 
-	public void __del__() { self.close(); }
+	/* No destructor: each buffer closes in its own, and a stream collected
+	 * with a cycle may already have released its buffer list. */
 }

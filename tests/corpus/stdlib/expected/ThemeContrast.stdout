@@ -1,0 +1,19 @@
+PASS: published WCAG contrast values
+PASS: foreground choice
+PASS: system light: 66 pairs at 4.5:1 text
+PASS: system dark: 66 pairs at 4.5:1 text
+PASS: studio-dark light: 66 pairs at 4.5:1 text
+PASS: studio-dark dark: 66 pairs at 4.5:1 text
+PASS: studio-light light: 66 pairs at 4.5:1 text
+PASS: studio-light dark: 66 pairs at 4.5:1 text
+PASS: glass-dark light: 66 pairs at 4.5:1 text
+PASS: glass-dark dark: 66 pairs at 4.5:1 text
+PASS: glass-light light: 66 pairs at 4.5:1 text
+PASS: glass-light dark: 66 pairs at 4.5:1 text
+PASS: solar-paper light: 66 pairs at 4.5:1 text
+PASS: solar-paper dark: 66 pairs at 4.5:1 text
+PASS: high-contrast-dark light: 69 pairs at 7:1 text
+PASS: high-contrast-dark dark: 69 pairs at 7:1 text
+PASS: high-contrast-light light: 69 pairs at 7:1 text
+PASS: high-contrast-light dark: 69 pairs at 7:1 text
+PASS: system theme under 24 readings

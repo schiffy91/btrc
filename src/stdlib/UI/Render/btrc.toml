@@ -1,0 +1,24 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_render"
+exports = [
+	"Render",
+	"UIFontSet",
+	"UIGPURenderer",
+	"UIGlyphAtlas",
+	"UIRenderCommand",
+	"UIRenderCommandBuffer",
+	"UIRenderShaders",
+	"UISurface",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+gpu = { path = "../../GPU" }
+interop_callback = { path = "../../Interop/Callback" }
+media_image = { path = "../../Media/Image" }
+system_filesystem = { path = "../../System/FileSystem" }
+ui_fonts = { path = "../Fonts" }
+ui_layout = { path = "../Layout" }
+ui_native = { path = "../Native" }

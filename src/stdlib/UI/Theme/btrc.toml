@@ -1,0 +1,132 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_theme"
+exports = [
+	"ActiveTheme",
+	"AppearanceMonitor",
+	"BuiltInThemes",
+	"Color",
+	"Contrast",
+	"SystemAppearance",
+	"Theme",
+	"ThemeDefinition",
+	"ThemeTokens",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+interop_callback = { path = "../../Interop/Callback" }
+interop_dbus = { path = "../../Interop/DBus" }
+
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "MacOS.AppearanceProvider"
+os = ["macos"]
+
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "Linux.AppearanceProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "Windows.AppearanceProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "AppearanceMonitor"
+implementation = "IOS.AppearanceProvider"
+os = ["ios"]
+
+[[native.bindings]]
+module = "MacOS.AppearanceProvider"
+header = "MacOS/Appearance.h"
+language = "objective-c"
+standard = "c11"
+symbols = [
+	"+[NSThread isMainThread]",
+	"+[BtrcAppearanceCenter shared]", "-[BtrcAppearanceCenter addObserverUsingBlock:]", "-[BtrcAppearanceCenter removeObserver:]",
+	"-[BtrcAppearanceCenter isDark]", "-[BtrcAppearanceCenter accentRGBA]", "-[BtrcAppearanceCenter highContrast]", "-[BtrcAppearanceCenter reducedTransparency]",
+]
+os = ["macos"]
+
+[native.bindings.callbacks."-[BtrcAppearanceCenter addObserverUsingBlock:].block"]
+interface = "IMacOSAppearanceNotification"
+lifetime = "stored"
+failure = "abort"
+executor = "main"
+unregister = "-[BtrcAppearanceCenter removeObserver:]"
+activation-failure = "abort"
+cancellation = "entry-barrier"
+
+[[native.sources]]
+path = "MacOS/Appearance.m"
+language = "objective-c"
+standard = "c11"
+modules = ["MacOS.AppearanceProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "AppKit"
+modules = ["MacOS.AppearanceProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["MacOS.AppearanceProvider"]
+os = ["macos"]
+
+[[native.bindings]]
+module = "Windows.AppearanceProvider"
+header = "Windows/Appearance.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWindowsAppearanceDark", "btrcWindowsAppearanceAccent", "btrcWindowsAppearanceHighContrast", "btrcWindowsAppearanceReducedTransparency",
+	"BtrcWindowsAppearanceWatch", "btrcWindowsAppearanceWatchOpen", "btrcWindowsAppearanceWatchChanged", "btrcWindowsAppearanceWatchClose",
+]
+owned-results = ["btrcWindowsAppearanceWatchOpen"]
+borrowed-parameters = ["btrcWindowsAppearanceWatchChanged.watch"]
+os = ["windows"]
+
+[native.bindings.resources.BtrcWindowsAppearanceWatch]
+ownership = "unique"
+release = "btrcWindowsAppearanceWatchClose"
+
+[[native.sources]]
+path = "Windows/Appearance.c"
+language = "c"
+standard = "c11"
+modules = ["Windows.AppearanceProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "advapi32"
+modules = ["Windows.AppearanceProvider"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "IOS.AppearanceProvider"
+header = "IOS/Appearance.h"
+language = "objective-c"
+standard = "c11"
+symbols = ["+[BtrcIOSAppearance isDark]", "+[BtrcIOSAppearance highContrast]", "+[BtrcIOSAppearance reducedTransparency]"]
+os = ["ios"]
+
+[[native.sources]]
+path = "IOS/Appearance.m"
+language = "objective-c"
+standard = "c11"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "UIKit"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["IOS.AppearanceProvider"]
+os = ["ios"]

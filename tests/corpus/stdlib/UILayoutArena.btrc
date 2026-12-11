@@ -1,0 +1,206 @@
+import Library.UI.Layout;
+import Library.Testing.Expect;
+
+void expectBox(UILayoutArena arena, string name, float x, float y, float width, float height) {
+	BoundingBox box = arena.boxOf(UIIds.of(name));
+	if (box.x != x || box.y != y || box.width != width || box.height != height) {
+		Expect.fail(f"{name}: got {box.x},{box.y} {box.width}x{box.height}, wanted {x},{y} {width}x{height}");
+	}
+}
+
+void sizingModes() {
+	var arena = UILayoutArena(16);
+	var row = UILayoutStyle.row().withSize(UISizing.fixed(300.0f), UISizing.fixed(50.0f)).withPadding(10.0f).withGap(10.0f);
+	arena.beginFrame(400.0f, 300.0f);
+	arena.open(UIIds.of("row"), row);
+	arena.leaf(UIIds.of("fixed"), UILayoutStyle().withSize(UISizing.fixed(40.0f), UISizing.fixed(20.0f)));
+	arena.leaf(UIIds.of("percent"), UILayoutStyle().withSize(UISizing.percent(0.25f), UISizing.percent(0.5f)));
+	arena.leaf(UIIds.of("grow"), UILayoutStyle().withSize(UISizing.grow(), UISizing.grow()));
+	arena.open(UIIds.of("fit"), UILayoutStyle().withPadding(4.0f));
+	arena.leaf(UIIds.of("inner"), UILayoutStyle().withSize(UISizing.fixed(12.0f), UISizing.fixed(8.0f)));
+	arena.close();
+	arena.close();
+	arena.endFrame();
+	/* Inner width 280, gaps 30: percent 25% of 250 = 62.5; fit is 20 wide. */
+	expectBox(arena, "fixed", 10.0f, 10.0f, 40.0f, 20.0f);
+	expectBox(arena, "percent", 60.0f, 10.0f, 62.5f, 15.0f);
+	expectBox(arena, "grow", 132.5f, 10.0f, 127.5f, 30.0f);
+	expectBox(arena, "fit", 270.0f, 10.0f, 20.0f, 16.0f);
+	expectBox(arena, "inner", 274.0f, 14.0f, 12.0f, 8.0f);
+	Expect.intEq(arena.length, 7);
+	Expect.intEq(arena.duplicates, 0);
+	print("PASS: fit, grow, fixed and percent");
+}
+
+void minMaxAndSharing() {
+	var arena = UILayoutArena(16);
+	arena.beginFrame(300.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow()));
+	arena.leaf(UIIds.of("capped"), UILayoutStyle().withSize(UISizing.grow(0.0f, 50.0f), UISizing.fixed(10.0f)));
+	arena.leaf(UIIds.of("a"), UILayoutStyle().withSize(UISizing.grow(), UISizing.fixed(10.0f)));
+	arena.leaf(UIIds.of("b"), UILayoutStyle().withSize(UISizing.grow(100.0f), UISizing.fixed(10.0f)));
+	arena.close();
+	arena.endFrame();
+	/* 300 split: capped stops at 50, b starts at 100, a catches up to 125. */
+	expectBox(arena, "capped", 0.0f, 0.0f, 50.0f, 10.0f);
+	expectBox(arena, "a", 50.0f, 0.0f, 125.0f, 10.0f);
+	expectBox(arena, "b", 175.0f, 0.0f, 125.0f, 10.0f);
+
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fit()));
+	arena.leaf(UIIds.of("wide"), UILayoutStyle().withSize(UISizing.fit(80.0f), UISizing.fixed(10.0f)));
+	arena.leaf(UIIds.of("narrow"), UILayoutStyle().withSize(UISizing.fit(30.0f), UISizing.fixed(10.0f)));
+	arena.leaf(UIIds.of("floor"), UILayoutStyle().withSize(UISizing.fit(0.0f, 5.0f), UISizing.fit(12.0f)));
+	arena.close();
+	arena.endFrame();
+	/* Nothing can shrink below its min, so the row keeps its content's
+	 * minimum and overflows the 100-point viewport. */
+	expectBox(arena, "wide", 0.0f, 0.0f, 80.0f, 10.0f);
+	expectBox(arena, "narrow", 80.0f, 0.0f, 30.0f, 10.0f);
+	expectBox(arena, "floor", 110.0f, 0.0f, 0.0f, 12.0f);
+	expectBox(arena, "row", 0.0f, 0.0f, 110.0f, 12.0f);
+	print("PASS: min, max and grow sharing");
+}
+
+void aspectRatioAndAlignment() {
+	var arena = UILayoutArena(16);
+	arena.beginFrame(200.0f, 200.0f);
+	arena.open(UIIds.of("box"), UILayoutStyle.column().withSize(UISizing.fixed(200.0f), UISizing.fixed(200.0f)).withAlignment(UI_ALIGN_CENTER, UI_ALIGN_END));
+	arena.leaf(UIIds.of("video"), UILayoutStyle().withSize(UISizing.percent(0.5f), UISizing.fit()).withAspectRatio(2.0f));
+	arena.close();
+	arena.endFrame();
+	expectBox(arena, "video", 50.0f, 150.0f, 100.0f, 50.0f);
+	print("PASS: aspect ratio and alignment");
+}
+
+void textWrapping() {
+	var arena = UILayoutArena(16, UIEstimatedTextMeasure(1.0f, 2.0f));
+	var size = UITextStyle(10.0f);
+	arena.beginFrame(400.0f, 400.0f);
+	arena.open(UIIds.of("column"), UILayoutStyle.column().withSize(UISizing.fixed(75.0f), UISizing.fit()));
+	int words = arena.text(UIIds.of("words"), "aaa bbb ccc", size);
+	int lines = arena.text(UIIds.of("lines"), "aaaaaaaaaa\nb", size.withWrap(UI_TEXT_WRAP_NEWLINES));
+	int single = arena.text(UIIds.of("single"), "aa aa", UITextStyle(10.0f).withWrap(UI_TEXT_WRAP_NONE).withAlign(UI_ALIGN_END));
+	arena.close();
+	arena.endFrame();
+	/* Each character is 10 points wide and lines are 20 apart. */
+	expectBox(arena, "words", 0.0f, 0.0f, 75.0f, 40.0f);
+	Expect.intEq(arena.element(words).lineCount, 2);
+	Expect.strEq(arena.textAt(words).substring(arena.line(words, 1).start, arena.line(words, 1).length), "ccc");
+	Expect.isTrue(arena.line(words, 0).width == 70.0f, "first line holds two words");
+	/* Newlines only: the long line cannot wrap, so it keeps its width. */
+	expectBox(arena, "lines", 0.0f, 40.0f, 100.0f, 40.0f);
+	Expect.intEq(arena.element(lines).lineCount, 2);
+	expectBox(arena, "single", 0.0f, 80.0f, 50.0f, 20.0f);
+	Expect.intEq(arena.element(single).lineCount, 1);
+	Expect.isTrue(arena.textCache().misses == 3LL, "three texts measured once");
+	arena.beginFrame(400.0f, 400.0f);
+	arena.open(UIIds.of("column"), UILayoutStyle.column().withSize(UISizing.fixed(200.0f), UISizing.fit()));
+	arena.text(UIIds.of("words"), "aaa bbb ccc", size);
+	arena.close();
+	arena.endFrame();
+	expectBox(arena, "words", 0.0f, 0.0f, 110.0f, 20.0f);
+	Expect.isTrue(arena.textCache().misses == 3LL, "a cached text is not measured again");
+	print("PASS: text measurement and wrapping");
+}
+
+void scrollClipAndHitTesting() {
+	var arena = UILayoutArena(16);
+	var item = UILayoutStyle().withSize(UISizing.grow(), UISizing.fixed(40.0f));
+	arena.beginFrame(200.0f, 200.0f);
+	arena.open(UIIds.of("list"), UILayoutStyle.column().withSize(UISizing.fixed(100.0f), UISizing.fixed(100.0f)).withClip(false, true));
+	arena.scroll(0.0f, 30.0f);
+	for (int index = 0; index < 4; index++) { arena.leaf(UIIds.of("item", index), item); }
+	arena.close();
+	arena.endFrame();
+	BoundingBox first = arena.boxOf(UIIds.of("item", 0));
+	Expect.isTrue(first.y == -30.0f && first.width == 100.0f, "scroll shifts children up");
+	int last = arena.find(UIIds.of("item", 3));
+	BoundingBox clip = arena.clipBox(last);
+	Expect.isTrue(clip.y == 0.0f && clip.height == 100.0f, "children clip to the list");
+	Expect.isTrue(UIIds.same(arena.hitTest(50.0f, 5.0f), UIIds.of("item", 0)), "top item");
+	Expect.isTrue(UIIds.same(arena.hitTest(50.0f, 95.0f), UIIds.of("item", 3)), "partly visible item");
+	Expect.isTrue(UIIds.same(arena.hitTest(50.0f, 150.0f), UILayoutArena.rootId()), "clipped item is not hit");
+	Expect.intEq(arena.hitTestIndex(-1.0f, 5.0f), -1);
+	Expect.isTrue(arena.isWithin(last, arena.find(UIIds.of("list"))), "item is inside the list");
+	print("PASS: scroll offsets, clipping and hit testing");
+}
+
+void transitions() {
+	var arena = UILayoutArena(16);
+	var tile = UILayoutStyle().withSize(UISizing.fixed(10.0f), UISizing.fixed(10.0f));
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row());
+	arena.leaf(UIIds.of("a"), tile);
+	arena.leaf(UIIds.of("b"), tile);
+	arena.close();
+	arena.endFrame();
+	Expect.intEq(arena.changeCount, 4);
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row());
+	arena.leaf(UIIds.of("b"), tile);
+	arena.leaf(UIIds.of("c"), UILayoutStyle().withSize(UISizing.fixed(20.0f), UISizing.fixed(10.0f)));
+	arena.close();
+	arena.endFrame();
+	bool movedB = false;
+	bool appearedC = false;
+	bool goneA = false;
+	bool resizedRow = false;
+	for (int index = 0; index < arena.changeCount; index++) {
+		var change = arena.change(index);
+		if (UIIds.same(change.id, UIIds.of("b"))) { movedB = change.moved && !change.resized && change.from.x == 10.0f && change.to.x == 0.0f; }
+		if (UIIds.same(change.id, UIIds.of("c"))) { appearedC = change.appeared && change.element >= 0; }
+		if (UIIds.same(change.id, UIIds.of("a"))) { goneA = change.disappeared && change.element == -1 && change.from.width == 10.0f; }
+		if (UIIds.same(change.id, UIIds.of("row"))) { resizedRow = change.resized && !change.moved; }
+	}
+	Expect.intEq(arena.changeCount, 4);
+	Expect.isTrue(movedB && appearedC && goneA && resizedRow, "moved, appeared, disappeared and resized");
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("row"), UILayoutStyle.row());
+	arena.leaf(UIIds.of("b"), tile);
+	arena.leaf(UIIds.of("c"), UILayoutStyle().withSize(UISizing.fixed(20.0f), UISizing.fixed(10.0f)));
+	arena.close();
+	arena.endFrame();
+	Expect.intEq(arena.changeCount, 0);
+	print("PASS: layout transitions");
+}
+
+void identitiesAndGrowth() {
+	var arena = UILayoutArena(16);
+	var tile = UILayoutStyle().withSize(UISizing.fixed(1.0f), UISizing.fixed(1.0f));
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("grid"), UILayoutStyle.row());
+	for (int index = 0; index < 40; index++) { arena.leaf(UIIds.none(), tile); }
+	arena.leaf(UIIds.of("dup"), tile);
+	arena.close();
+	arena.endFrame();
+	Expect.isTrue(arena.dropped > 0, "a full arena drops elements");
+	Expect.intEq(arena.length, 16);
+	arena.beginFrame(100.0f, 100.0f);
+	arena.open(UIIds.of("grid"), UILayoutStyle.row());
+	for (int index = 0; index < 40; index++) { arena.leaf(UIIds.none(), tile); }
+	arena.leaf(UIIds.of("dup"), tile);
+	arena.leaf(UIIds.of("dup"), tile);
+	arena.close();
+	arena.endFrame();
+	Expect.intEq(arena.dropped, 0);
+	Expect.intEq(arena.length, 44);
+	Expect.intEq(arena.duplicates, 1);
+	Expect.isTrue(arena.capacity >= 44, "the arena grew");
+	UIId grid = UIIds.of("grid");
+	Expect.isTrue(UIIds.same(arena.idAt(2), UIIds.ordinal(grid, 0)), "unnamed children take their position");
+	Expect.isTrue(arena.boxOf(UIIds.ordinal(grid, 39)).x == 39.0f, "position identity finds the 40th child");
+	Expect.isTrue(!UIIds.same(UIIds.child(grid, "x"), UIIds.of("x")), "child identities differ from top-level ones");
+	print("PASS: identities and growth");
+}
+
+int main() {
+	sizingModes();
+	minMaxAndSharing();
+	aspectRatioAndAlignment();
+	textWrapping();
+	scrollClipAndHitTesting();
+	transitions();
+	identitiesAndGrowth();
+	return 0;
+}

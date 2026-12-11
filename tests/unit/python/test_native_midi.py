@@ -16,6 +16,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -35,6 +37,8 @@ HOT_PLUG_PASS = "PASS: MIDI hot-plug across processes\n"
 SEQUENCER = Path("/dev/snd/seq")
 COMPILE_TIMEOUT = 240
 RUN_TIMEOUT = 60
+# The MIDI server's exit window is about half a second wide, so a second helper almost always gets through.
+SERVER_HOLD_ATTEMPTS = 5
 # Apple's Clang must not see the dev shell's SDK and flags, or an ASan binary deadlocks in dyld.
 SHELL_ONLY = ("DEVELOPER_DIR", "SDKROOT", "NIX_CFLAGS_COMPILE", "NIX_LDFLAGS", "MACOSX_DEPLOYMENT_TARGET")
 STRICT = ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic-errors")
@@ -343,6 +347,59 @@ def _macos_label() -> str:
     return "macos-aarch64" if platform.machine() == "arm64" else "macos-x86_64"
 
 
+@pytest.fixture(scope="session")
+def core_midi_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Keeps a CoreMIDI client open in a helper process while the CoreMIDI cases run.
+
+    MIDIServer exits about five seconds after its last client leaves. A process
+    whose first connection lands while it is exiting gets -304 from
+    MIDIClientCreate and stays refused for its whole life: retrying for 15
+    seconds and MIDIRestart do not bring it back. Cases that start processes a
+    few seconds apart hit that window now and then, most often under load.
+    With one client held open the server never goes idle. The helper can land
+    in the window itself, so a refused helper is replaced by a new process,
+    which reaches the server launchd starts in its place.
+    """
+    holder = tmp_path_factory.mktemp("midi-server") / "hold"
+    built = subprocess.run(
+        [
+            _host_cc(),
+            *STRICT,
+            str(FIXTURE / "MidiServerHold.c"),
+            "-framework",
+            "CoreMIDI",
+            "-framework",
+            "CoreFoundation",
+            "-o",
+            str(holder),
+        ],
+        env=_system_environment(),
+        capture_output=True,
+        text=True,
+        timeout=COMPILE_TIMEOUT,
+    )
+    assert built.returncode == 0, built.stderr
+    refusals = []
+    for _ in range(SERVER_HOLD_ATTEMPTS):
+        helper = subprocess.Popen(
+            [str(holder)], env=_system_environment(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        )
+        assert helper.stdout is not None and helper.stdin is not None
+        line = helper.stdout.readline()
+        if line == "READY\n":
+            break
+        refusals.append(line.strip())
+        helper.wait(timeout=RUN_TIMEOUT)
+        time.sleep(1)
+    else:
+        pytest.fail(f"CoreMIDI refused {SERVER_HOLD_ATTEMPTS} helper processes: {refusals}")
+    try:
+        yield
+    finally:
+        helper.stdin.close()
+        helper.wait(timeout=RUN_TIMEOUT)
+
+
 def _core_midi_program(tmp_path: Path, frontend: str, request: pytest.FixtureRequest, sanitizer: str) -> Path:
     generated, plan = _transpiled(tmp_path, frontend, request, _macos_label())
     executable = tmp_path / "midi"
@@ -377,6 +434,7 @@ def _core_midi_program(tmp_path: Path, frontend: str, request: pytest.FixtureReq
 @core_midi
 @pytest.mark.parametrize("sanitizer", ["", "address", "thread"])
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
+@pytest.mark.usefixtures("core_midi_server")
 def test_core_midi_conformance(tmp_path: Path, request: pytest.FixtureRequest, frontend: str, sanitizer: str) -> None:
     """Virtual ports, every message class, ordering, host-clock timestamps, the realtime poll and hot-plug.
 
@@ -393,6 +451,7 @@ def test_core_midi_conformance(tmp_path: Path, request: pytest.FixtureRequest, f
 
 
 @core_midi
+@pytest.mark.usefixtures("core_midi_server")
 def test_core_midi_hot_plug_between_processes(tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """A watcher in one process reports a port another process creates and then removes."""
     _hot_plug_between_processes(_core_midi_program(tmp_path, "python", request, ""), _system_environment())
@@ -422,6 +481,7 @@ def _hot_plug_between_processes(executable: Path, environment: dict[str, str]) -
 
 
 @core_midi
+@pytest.mark.usefixtures("core_midi_server")
 def test_core_midi_conformance_leaks_nothing(tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """`leaks` finds no unreachable allocation when the conformance program exits."""
     executable = _core_midi_program(tmp_path, "python", request, "")

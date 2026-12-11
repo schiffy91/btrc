@@ -1,0 +1,3 @@
+PASS: state writes coalesce into one build
+PASS: native children move only when their box changes
+PASS: a press captures its element until release
