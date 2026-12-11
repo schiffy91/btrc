@@ -12,6 +12,9 @@ import pytest
 
 from src.devex.formatter import BtrcFormatter, FormatError, StyleConfig
 
+# Every test here runs against the Python reference and the compiled formatter (conftest.py).
+pytestmark = pytest.mark.usefixtures("formatter_implementation")
+
 
 def formatted(source: str) -> str:
     formatter = BtrcFormatter(StyleConfig())

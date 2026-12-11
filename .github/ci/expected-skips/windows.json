@@ -281,6 +281,7 @@
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
         "tests/unit/python/test_bluetooth_runtime.py",
+        "tests/unit/python/test_native_ui_theme_appearance_android.py",
         "tests/unit/python/test_usb_runtime.py"
       ],
       "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
@@ -448,6 +449,7 @@
         "tests/unit/python/test_gpu_device_limits.py",
         "tests/unit/python/test_gpu_staging_pool.py",
         "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_shim_painter_color_spaces.py",
         "tests/unit/python/test_ml_numerical_parity.py",
         "tests/unit/python/test_ml_gradients.py",
         "tests/unit/python/test_ml_training.py",

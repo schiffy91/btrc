@@ -72,6 +72,9 @@ class PreviewDocumentReport {
 	public Vector<ProfileAuditReport> profiles;
 	/// Modal audit reports across all selected screen profiles.
 	public Vector<ModalAuditReport> modals;
+	/// Colours written into the document instead of named through the
+	/// theme; any of them fails the report.
+	public Vector<string> colorFindings = [];
 
 	/// Creates an aggregated multi-screen preview audit report.
 	public PreviewDocumentReport(string filePath, int schemaVersion, string preset, string windowTitle, string themeName, bool passed, int totalChecks, int passedChecks, Vector<ProfileAuditReport> profiles, Vector<ModalAuditReport> modals) {
@@ -126,6 +129,7 @@ class PreviewDocumentReport {
 		sb.append(f"btrc-ui-preview [{status}] {self.filePath}\n");
 		sb.append(f"  schema={self.schemaVersion} preset={self.preset} theme={self.themeName} title=\"{self.windowTitle}\" checks={self.passedChecks}/{self.totalChecks}\n");
 		sb.append("  ----------------------------------------------------------------------------\n");
+		for finding in self.colorFindings { sb.append(f"  [FAIL] {finding}\n"); }
 		for (int i = 0; i < self.profiles.length; i++) {
 			ProfileAuditReport rep = self.profiles.get(i);
 			string tag = rep.audit.passed ? "PASS" : "FAIL";
@@ -252,6 +256,11 @@ class PreviewDocumentReport {
 			}
 			sb.append("]}");
 		}
+		sb.append("],\"colorFindings\":[");
+		for (int i = 0; i < self.colorFindings.length; i++) {
+			if (i > 0) { sb.append(","); }
+			sb.append(f"\"{PreviewDocumentReport.escapeJson(self.colorFindings.get(i))}\"");
+		}
 		sb.append("]}");
 		return sb.toString();
 	}
@@ -340,6 +349,9 @@ class PreviewAuditor {
 		string preset = tpl.presetName();
 		string title = doc != null ? doc.windowTitle() : tpl.root().title;
 		string theme = doc != null ? doc.themeTokens().name : (tpl.root().dark ? "studio-dark" : "studio-light");
-		return PreviewDocumentReport(filePath, schemaVer, preset, title, theme, allPassed, totalChecks, passedChecks, rootReports, modalReports);
+		Vector<string> colors = doc != null ? doc.hardCodedColors() : [];
+		var report = PreviewDocumentReport(filePath, schemaVer, preset, title, theme, allPassed && colors.isEmpty(), totalChecks, passedChecks, rootReports, modalReports);
+		report.colorFindings = colors;
+		return report;
 	}
 }

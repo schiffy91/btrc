@@ -1,0 +1,126 @@
+//! The formatter: one style applied to one source, with the result checked
+//! against the compiler's reading of the original.
+
+import ../../compiler/btrc/syntax/Grammar.btrc;
+import ./AnnotationLayout.btrc;
+import ./BlankLineLayout.btrc;
+import ./ConstructLayout.btrc;
+import ./ImportGrouping.btrc;
+import ./IndentationLayout.btrc;
+import ./LayoutPass.btrc;
+import ./SourceView.btrc;
+import ./StatementLayout.btrc;
+import ./StyleConfig.btrc;
+import ./SyntaxValidator.btrc;
+import ./TextRules.btrc;
+
+/// One formatted source, or why it could not be formatted.
+class FormatOutcome {
+	/// The formatted text; the source itself when it was already formatted
+	/// and when formatting failed.
+	public string text;
+	/// Why formatting failed; null when it did not.
+	public FormatFailure? failure;
+	/// Whether `text` differs from the source.
+	public bool changed;
+
+	/// Makes an outcome.
+	public FormatOutcome(string text, bool changed, FormatFailure? failure) {
+		self.text = text;
+		self.changed = changed;
+		self.failure = failure;
+	}
+}
+
+/// Applies one complete style policy while preserving what a source means.
+///
+/// A source is formatted only when it lexes and parses. The result is kept
+/// only when the compiler reads the same tokens in it, every documentation
+/// block still precedes the same token, and its comments are unchanged.
+class BtrcFormatter {
+	private StyleConfig style;
+	private SyntaxValidator validator;
+	private ScanContext context;
+	private Vector<ILayoutPass> passes = [];
+	private ImportGrouping importGrouping;
+
+	/// Makes a formatter.
+	///
+	/// @param style the layout policy
+	/// @param grammar the language's grammar, which names its keywords,
+	/// operators and annotations
+	public BtrcFormatter(StyleConfig style, GrammarInfo grammar) {
+		self.style = style;
+		self.validator = SyntaxValidator(grammar);
+		self.context = ScanContext(grammar.vocabulary);
+		self.importGrouping = ImportGrouping(style);
+		self.passes.push(self.importGrouping);
+		self.passes.push(AnnotationLayout());
+		self.passes.push(ConstructLayout(style));
+		self.passes.push(LabelLayout());
+		self.passes.push(StatementLayout(style));
+		self.passes.push(TrivialFunctionLayout(style));
+		self.passes.push(BlankLineLayout(style));
+		self.passes.push(IndentationLayout(style));
+	}
+
+	private class FormatOutcome failed(string source, string message, int line) { return FormatOutcome(source, false, FormatFailure(message, line, 1)); }
+
+	/// Why `source` does not lex; null when it does.
+	public FormatFailure? lexFailure(string source) { return self.validator.lexFailure(source); }
+
+	/// Formats `source`.
+	///
+	/// @param source well-formed UTF-8 without NUL bytes
+	/// @param path the name conditional-directive rules know the source by
+	/// @returns the formatted text, or the failure that refused it
+	public FormatOutcome format(string source, string path) {
+		SyntaxCheck original = self.validator.check(source, path);
+		if (original.failure != null) { return FormatOutcome(source, false, original.failure); }
+		SourceView sourceView = SourceView(source, self.context);
+		/* Regrouped imports are a second token order a valid result may have. */
+		TokenSignature? regrouped = null;
+		string? grouped = self.importGrouping.apply(sourceView);
+		if (grouped != null) {
+			SyntaxCheck check = self.validator.check(grouped, path);
+			if (check.failure != null) { return FormatOutcome(source, false, check.failure); }
+			regrouped = check.signature;
+		}
+
+		string formatted = source;
+		SourceView view = sourceView;
+		bool converged = false;
+		for (int round = 0; round < 6 && !converged; round++) {
+			string previous = formatted;
+			bool edited = false;
+			for pass in self.passes {
+				string? next = pass.apply(view);
+				if (next == null) { continue; }
+				formatted = next;
+				view = SourceView(formatted, self.context);
+				edited = true;
+			}
+			converged = !edited || formatted == previous;
+		}
+		if (!converged) { return BtrcFormatter.failed(source, "formatter did not converge", 1); }
+		if (formatted == source) { return FormatOutcome(source, false, null); }
+
+		SyntaxCheck result = self.validator.check(formatted, path);
+		if (result.failure != null) { return FormatOutcome(source, false, result.failure); }
+		TokenSignature signature = result.signature;
+		TokenSignature originalSignature = original.signature;
+		bool tokensKept = signature.sameTokens(originalSignature);
+		bool accepted = tokensKept && signature.sameDocs(originalSignature);
+		if (!accepted && regrouped != null) {
+			bool regroupedKept = signature.sameTokens(regrouped);
+			tokensKept = tokensKept || regroupedKept;
+			accepted = regroupedKept && signature.sameDocs(regrouped);
+		}
+		if (!accepted) {
+			int line = TextLines.firstChanged(source, formatted);
+			return BtrcFormatter.failed(source, tokensKept ? "formatting would move a documentation comment off its declaration" : "formatting would change the compiler token stream", line);
+		}
+		if (!view.sameComments(sourceView)) { return BtrcFormatter.failed(source, "formatting would change comment contents or order", TextLines.firstChanged(source, formatted)); }
+		return FormatOutcome(formatted, true, null);
+	}
+}

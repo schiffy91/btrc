@@ -68,8 +68,8 @@ class DspCpuPool {
 	/// Runs `worker.run(0 .. count - 1)` inline for small/low-latency slices or across CPU cores for multi-track batches.
 	class void run(int count, int workerThreads, int totalSamples, IParallelWork worker) {
 		if (count <= 0) { return; }
-		bool useInline = workerThreads == 1 || count <= 2 || totalSamples < 4096;
 #if !defined(BTRC_PLATFORM_WEB)
+		bool useInline = workerThreads == 1 || count <= 2 || totalSamples < 4096;
 		if (!useInline) {
 			ParallelBudget budget = workerThreads <= 0 ? ParallelBudget.all() : ParallelBudget.cores(workerThreads);
 			Parallel.forRange(count, budget, worker);
@@ -83,8 +83,8 @@ class DspCpuPool {
 	/// Eliminates per-track ARC contention, per-track heap allocations, and big.LITTLE E-core tail straggling.
 	class void runStealing(int itemCount, int workerThreads, int totalSamples, IParallelWork worker) {
 		if (itemCount <= 0) { return; }
-		bool useInline = workerThreads == 1 || itemCount <= 2 || totalSamples < 4096;
 #if !defined(BTRC_PLATFORM_WEB)
+		bool useInline = workerThreads == 1 || itemCount <= 2 || totalSamples < 4096;
 		if (!useInline) {
 			int cores = Parallel.machineCores();
 			int threads = workerThreads <= 0 ? cores : (workerThreads < cores ? workerThreads : cores);

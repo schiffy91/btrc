@@ -22,6 +22,10 @@
  * first available backend in the order below. Changing a platform's default
  * is an edit of gpu.toml, never of this file.
  *
+ * The Web has no row in gpu.toml's default-backend table (the compilers
+ * embed WGSL for it by name), so AUTO there follows the order below, which
+ * holds WebGPU alone.
+ *
  * CUDA is listed last and is never an AUTO choice unless the caller asks for
  * compute (`preferCompute`), names it, or sets BTRC_GPU_BACKEND=cuda.
  *
@@ -46,6 +50,9 @@
 /* Slice 3E (src/stdlib/GPU/Cuda/CudaDriver.c, btrc_gpu_cuda_driver). */
 #define BTRC_GPU_HAVE_CUDA 1
 
+/* Milestone 2 (src/stdlib/GPU/Web/WebGPUDriver.c, btrc_gpu_webgpu_driver). */
+#define BTRC_GPU_HAVE_WEBGPU 1
+
 /* ---- Rows: a backend that is absent contributes nothing -------------- */
 
 #if BTRC_GPU_HAVE_METAL
@@ -64,6 +71,12 @@
 #define BTRC_GPU_ROW_CUDA btrc_gpu_cuda_driver,
 #else
 #define BTRC_GPU_ROW_CUDA
+#endif
+
+#if BTRC_GPU_HAVE_WEBGPU
+#define BTRC_GPU_ROW_WEBGPU btrc_gpu_webgpu_driver,
+#else
+#define BTRC_GPU_ROW_WEBGPU
 #endif
 
 /* Vulkan on an Apple host exists only as a test tool (MoltenVK in the Darwin
@@ -85,6 +98,9 @@
 #elif defined(__ANDROID__)
 /* Android: Vulkan. */
 #define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_VULKAN
+#elif defined(__EMSCRIPTEN__)
+/* A browser: WebGPU. */
+#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_WEBGPU
 #else
 /* Linux and Windows: Vulkan, CUDA. */
 #define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_VULKAN BTRC_GPU_ROW_CUDA

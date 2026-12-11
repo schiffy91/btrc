@@ -1,0 +1,18 @@
+//! SQLite in one import.
+//!
+//! `import Library.Data.SQLite;` brings in `SQLiteDatabase`,
+//! `SQLiteStatement`, `SQLiteTransaction`, the row types `SQLiteRows`,
+//! `SQLiteRow` and `SQLiteValue`, and `SQLite`, which names the library in
+//! use.
+//!
+//! @example
+//!     import Library.Data.SQLite;
+//!
+//!     SQLiteDatabase database = SQLiteDatabase.inMemory();
+//!     database.execute("CREATE TABLE note(body TEXT)");
+//!     long long added = database.run("INSERT INTO note VALUES (?)", [SQLiteValue.ofText("remember")]);
+//!     SQLiteRow? first = database.query("SELECT body FROM note").first();
+//!     if (added != 1LL || first == null || first.getText(0) != "remember") { return 1; }
+
+import Library.Data.SQLite.SQLiteDatabase;
+import Library.Data.SQLite.SQLiteRow;

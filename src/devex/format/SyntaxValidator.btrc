@@ -1,0 +1,282 @@
+//! Syntax validation through the compiler's own lexer, parser and
+//! conditional-directive rules.
+
+import ../../compiler/btrc/frontend/Resolver.btrc;
+import ../../compiler/btrc/parser/Stage.btrc;
+import ../../compiler/btrc/syntax/Grammar.btrc;
+import ./TextRules.btrc;
+
+/// Why a source cannot be formatted, and where.
+class FormatFailure {
+	/// What is wrong, as `btrc-format` prints it after `BTRC-FMT002: `.
+	public string message;
+	/// The 1-based line the failure is reported at.
+	public int line;
+	/// The 1-based column, counted in code points.
+	public int column;
+
+	/// Makes a failure.
+	public FormatFailure(string message, int line, int column) {
+		self.message = message;
+		self.line = line;
+		self.column = column;
+	}
+
+	/// The 1-based code-point column of the byte column `column` on line
+	/// `line` of `text`. The compiler counts columns in bytes.
+	class int codePointColumn(string text, int line, int column) {
+		int length = text.length;
+		int start = 0;
+		for (int current = 1; current < line && start < length; current++) {
+			int newline = text.find("\n", start);
+			if (newline < 0) { return column; }
+			start = newline + 1;
+		}
+		int end = start + column - 1;
+		if (end > length) { end = length; }
+		return TextLines.codePoints(text, start, end) + 1;
+	}
+
+	/// Reads a compiler diagnostic of the form `<message> at <line>:<col>`.
+	///
+	/// @param diagnostic what the lexer or parser reported
+	/// @param text the text that was lexed, which the position refers to
+	/// @returns the failure, with the column counted in code points in both
+	/// the position and the message
+	class FormatFailure fromDiagnostic(string diagnostic, string text) {
+		int at = Strings.rfind(diagnostic, " at ");
+		if (at < 0) { return FormatFailure(diagnostic, 1, 1); }
+		string position = diagnostic.substring(at + 4, diagnostic.length - at - 4);
+		int colon = position.indexOf(":");
+		if (colon < 1) { return FormatFailure(diagnostic, 1, 1); }
+		int line = Strings.toInt(position.substring(0, colon));
+		int column = FormatFailure.codePointColumn(text, line, Strings.toInt(position.substring(colon + 1, position.length - colon - 1)));
+		return FormatFailure(f"{diagnostic.substring(0, at)} at {line}:{column}", line, column);
+	}
+
+	/// Reads a conditional-directive failure of `text`.
+	class FormatFailure fromConditional(FeConditionalFailure failure, string text) { return FormatFailure(failure.message, failure.line, FormatFailure.codePointColumn(text, failure.line, failure.col)); }
+}
+
+/// What the compiler reads in a source: its tokens, and each documentation
+/// block with the number of tokens before it.
+///
+/// The count names the declaration a block documents, so equal signatures
+/// mean every `///` block still precedes the same token.
+class TokenSignature {
+	private Vector<Token> tokens;
+	private Vector<Token> docs;
+
+	/// Records the tokens and documentation blocks of one lexed source.
+	public TokenSignature(Vector<Token> tokens, Vector<Token> docs) {
+		self.tokens = tokens;
+		self.docs = docs;
+	}
+
+	/// Whether `other` has the same token kinds and spellings in the same order.
+	public bool sameTokens(TokenSignature other) {
+		int count = self.tokens.length;
+		if (other.tokens.length != count) { return false; }
+		for (int index = 0; index < count; index++) {
+			Token mine = self.tokens.get(index);
+			Token theirs = other.tokens.get(index);
+			if (mine.type != theirs.type || mine.value != theirs.value) { return false; }
+		}
+		return true;
+	}
+
+	/* How many tokens start before each documentation block. */
+	private Vector<int> docPositions() {
+		Vector<int> result = [];
+		int token = 0;
+		int count = self.tokens.length;
+		for block in self.docs {
+			while (token < count) {
+				Token candidate = self.tokens.get(token);
+				if (candidate.line > block.line || (candidate.line == block.line && candidate.col >= block.col)) { break; }
+				token++;
+			}
+			result.push(token);
+		}
+		return result;
+	}
+
+	/// Whether `other` has the same documentation blocks before the same tokens.
+	public bool sameDocs(TokenSignature other) {
+		int count = self.docs.length;
+		if (other.docs.length != count) { return false; }
+		Vector<int> mine = self.docPositions();
+		Vector<int> theirs = other.docPositions();
+		for (int index = 0; index < count; index++) {
+			Token block = self.docs.get(index);
+			Token otherBlock = other.docs.get(index);
+			if (block.type != otherBlock.type || block.value != otherBlock.value || mine.get(index) != theirs.get(index)) { return false; }
+		}
+		return true;
+	}
+}
+
+/// The result of validating one source: its signature, or why it is invalid.
+class SyntaxCheck {
+	/// The source's tokens and documentation blocks; empty when it is invalid.
+	public TokenSignature signature;
+	/// Why the source is invalid; null when it is valid.
+	public FormatFailure? failure;
+
+	/// Makes a result.
+	public SyntaxCheck(TokenSignature signature, FormatFailure? failure) {
+		self.signature = signature;
+		self.failure = failure;
+	}
+
+	/// The result for an invalid source.
+	class SyntaxCheck invalid(FormatFailure failure) { return SyntaxCheck(TokenSignature([], []), failure); }
+}
+
+/// Checks that a source lexes and parses.
+///
+/// A source with conditional directives parses as each target sees it, so
+/// the formatter accepts it the same way on every host. A target whose
+/// conditioning stops at a live `#error` is one the source refuses on
+/// purpose, so it is skipped; the source fails only when no target
+/// conditions, or on any other conditioning error.
+class SyntaxValidator {
+	private GrammarInfo grammar;
+	private Vector<FeConditionalEnvironment> targets = [];
+	private bool targetsLoaded = false;
+
+	/// Makes a validator for the language `grammar` describes.
+	public SyntaxValidator(GrammarInfo grammar) { self.grammar = grammar; }
+
+	/// The grammar this validator reads sources by.
+	public GrammarInfo language() { return self.grammar; }
+
+	private Vector<FeConditionalEnvironment> everyTarget() {
+		if (!self.targetsLoaded) {
+			self.targets = FeConditionalEnvironment.standard(self.grammar, null).everyTarget();
+			self.targetsLoaded = true;
+		}
+		return self.targets;
+	}
+
+	private class FormatFailure sharedImportLine(string rule, Token token, string text) {
+		int column = FormatFailure.codePointColumn(text, token.line, token.col);
+		return FormatFailure(f"import must be {rule} on its line (an import sharing a line with other code is never resolved) at {token.line}:{column}", token.line, column);
+	}
+
+	/* The end of the dotted name that starts at `index`: the index after
+	 * its last segment, or -1 when no name starts there. */
+	private class int dottedNameEnd(Vector<Token> tokens, int index) {
+		if (tokens.get(index).type != "IDENT") { return -1; }
+		index++;
+		while (tokens.get(index).type == "DOT") {
+			if (tokens.get(index + 1).type != "IDENT") { return -1; }
+			index += 2;
+		}
+		return index;
+	}
+
+	/* The index after the import specifier that starts at `index`, or -1
+	 * when the tokens there are not one. */
+	private class int importSpecEnd(Vector<Token> tokens, int index) {
+		string first = tokens.get(index).type;
+		if (first == "PATH_SPEC" || first == "STRING_LIT") { return index + 1; }
+		if (first != "IDENT") { return -1; }
+		if (tokens.get(index).value != "Library" || tokens.get(index + 1).type != "DOT") { return SyntaxValidator.dottedNameEnd(tokens, index); }
+		index += 2;
+		if (tokens.get(index).type == "STAR") { return tokens.get(index + 1).type == "STAR" ? index + 2 : index + 1; }
+		if (tokens.get(index).type != "LBRACE") { return SyntaxValidator.dottedNameEnd(tokens, index); }
+		index = SyntaxValidator.dottedNameEnd(tokens, index + 1);
+		while (index >= 0 && tokens.get(index).type == "COMMA") {
+			if (tokens.get(index + 1).type == "RBRACE") {
+				index++;
+				break;
+			}
+			index = SyntaxValidator.dottedNameEnd(tokens, index + 1);
+		}
+		return index >= 0 && tokens.get(index).type == "RBRACE" ? index + 1 : -1;
+	}
+
+	/* The first import that shares its line with other code; null when
+	 * every import owns its line. The compiler finds imports line by
+	 * line, and the layout passes move them as lines. */
+	private class FormatFailure? importLineFailure(Vector<Token> tokens, string text) {
+		int count = tokens.length;
+		int depth = 0;
+		int index = 0;
+		while (index < count) {
+			Token token = tokens.get(index);
+			if (token.type == "LBRACE") { depth++; }
+			if (token.type == "RBRACE") { depth--; }
+			if (token.type != "IMPORT" || depth != 0) {
+				index++;
+				continue;
+			}
+			if (index > 0 && tokens.get(index - 1).line == token.line) { return SyntaxValidator.sharedImportLine("the first token", token, text); }
+			int end = SyntaxValidator.importSpecEnd(tokens, index + 1);
+			if (end < 0) { return null; }
+			if (tokens.get(end).type == "SEMICOLON") { end++; }
+			Token next = tokens.get(end);
+			if (next.type != "EOF" && next.line == tokens.get(end - 1).line) { return SyntaxValidator.sharedImportLine("the only statement", next, text); }
+			index = end;
+		}
+		return null;
+	}
+
+	private FormatFailure? parseFailure(Vector<Token> tokens, string text) {
+		FormatFailure? shared = SyntaxValidator.importLineFailure(tokens, text);
+		Parser parser = Parser(tokens, self.grammar);
+		parser.parseProgram();
+		if (!parser.failed) { return shared; }
+		FormatFailure failure = FormatFailure.fromDiagnostic(parser.diagnostic, text);
+		/* Whichever the parser reaches first is the failure. */
+		if (shared != null && (shared.line < failure.line || (shared.line == failure.line && shared.column < failure.column))) { return shared; }
+		return failure;
+	}
+
+	private FormatFailure? conditionedFailure(string source, string path) {
+		Vector<string> texts = [];
+		FeConditionalFailure? refused = null;
+		for environment in self.everyTarget() {
+			FeConditionedSource conditioned = FeSourceConditionals(environment, self.grammar).condition(source, path);
+			FeConditionalFailure? failure = conditioned.failure;
+			if (failure != null) {
+				if (failure.message != "#error" && !failure.message.startsWith("#error ")) { return FormatFailure.fromConditional(failure, source); }
+				if (refused == null) { refused = failure; }
+			} else if (!texts.contains(conditioned.text)) {
+				texts.push(conditioned.text);
+			}
+		}
+		if (texts.length == 0 && refused != null) { return FormatFailure.fromConditional(refused, source); }
+		texts.sortBy((string left, string right) => Strings.lessThan(left, right));
+		for text in texts {
+			Lexer lexer = Lexer(text, self.grammar);
+			Vector<Token> tokens = lexer.tokenize();
+			if (lexer.failed) { return FormatFailure.fromDiagnostic(lexer.diagnostic, text); }
+			FormatFailure? failure = self.parseFailure(tokens, text);
+			if (failure != null) { return failure; }
+		}
+		return null;
+	}
+
+	/// Why `source` does not lex; null when it does.
+	public FormatFailure? lexFailure(string source) {
+		Lexer lexer = Lexer(source, self.grammar);
+		lexer.tokenize();
+		return lexer.failed ? FormatFailure.fromDiagnostic(lexer.diagnostic, source) : null;
+	}
+
+	/// Lexes and parses `source`.
+	///
+	/// @param source the text to validate
+	/// @param path the name conditional-directive rules know the source by
+	/// @returns the signature of a valid source, or the first failure
+	public SyntaxCheck check(string source, string path) {
+		Lexer lexer = Lexer(source, self.grammar);
+		Vector<Token> tokens = lexer.tokenize();
+		if (lexer.failed) { return SyntaxCheck.invalid(FormatFailure.fromDiagnostic(lexer.diagnostic, source)); }
+		TokenSignature signature = TokenSignature(tokens, lexer.docComments());
+		FormatFailure? failure = FeSourceConditionals.candidate(source) ? self.conditionedFailure(source, path) : self.parseFailure(tokens, source);
+		return failure != null ? SyntaxCheck.invalid(failure) : SyntaxCheck(signature, null);
+	}
+}

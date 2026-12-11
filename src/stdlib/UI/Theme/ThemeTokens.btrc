@@ -19,7 +19,7 @@
 //! @example
 //!     import Library.UI.Theme;
 //!
-//!     ThemeTokens dark = (BuiltInThemes.named("studio-dark") ?? ThemeDefinition()).resolve(COLOR_SCHEME_DARK);
+//!     ThemeTokens dark = (ThemeDefinition.named("studio-dark") ?? ThemeDefinition()).resolve(COLOR_SCHEME_DARK);
 //!     if (!dark.isDark() || dark.number("radius.medium") != 8.0) { return 1; }
 //!     if (Contrast.ratio(dark.color("text.primary"), dark.color("surface.window")) < 4.5) { return 1; }
 //!     if (!dark.failures().isEmpty()) { return 1; }

@@ -5,13 +5,15 @@ on its own default notification center, so the reading changes and the
 notification arrives exactly as a system switch would deliver them.
 """
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.unit.python.native_import_fixtures import apple_environment
+from tests.unit.python.native_import_fixtures import TOOL_TIMEOUT, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
 
@@ -81,3 +83,38 @@ def test_macos_appearance_monitor_follows_notifications(native_project, native_c
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "PASS: NSAppearance change notification" in ran.stdout
+
+
+def test_ios_appearance_monitor_builds(compiler, tmp_path, request):
+    """The iOS provider links against the iPhoneOS SDK; running it needs an app bundle on a device or simulator."""
+    if sys.platform != "darwin" or not os.environ.get("BTRC_NATIVE_HEADER_READER"):
+        pytest.skip("requires macOS and the explicitly built native header reader")
+    sdk = subprocess.run(
+        ["/usr/bin/xcrun", "--sdk", "iphoneos", "--show-sdk-path"],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=TOOL_TIMEOUT,
+    ).stdout.strip()
+    environment = {
+        **os.environ,
+        "BTRC_HOME": str(ROOT / "src"),
+        "BTRC_NATIVE_TARGET": "arm64-apple-ios17.0",
+        "BTRC_NATIVE_SYSROOT": sdk,
+    }
+    generated = tmp_path / "Appearance.c"
+    plan = tmp_path / "Appearance.link.json"
+    probe = ROOT / "tests/native/gui/theme/ThemeAppearanceRead.btrc"
+    if compiler == "python":
+        command = [sys.executable, "-m", "src.compiler.python.main", "--no-cache", "-o", str(generated)]
+    else:
+        command = [str(request.getfixturevalue("immutable_btrcc")), "--no-cache", "-o", str(generated)]
+    command += ["--strict-imports", "--target", "ios-arm64", "--emit-link-plan", str(plan), str(probe)]
+    compiled = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=600)
+    assert compiled.returncode == 0, compiled.stderr
+    executable = tmp_path / "Appearance"
+    NativePlanBuilder(
+        runner=lambda command, **kwargs: subprocess.run(command, env=apple_environment(), **kwargs)
+    ).build(plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++")
+    assert executable.read_bytes()[:4] == bytes.fromhex("cffaedfe")

@@ -1,0 +1,42 @@
+// Library.UI.Theme's Web appearance monitor in a browser page. The test's
+// DevTools driver changes the page's emulated media features when the
+// program asks, so each reading below arrives through a media query
+// `change` event and `poll`. Defines webMain for tests/harness/webgpu_browser.py.
+
+import Library.UI.Theme;
+import Library.UI.Theme.AppearanceMonitor;
+
+import ./Probe.btrc;
+
+class Recorder implements IAppearanceObserver {
+	public int changes = 0;
+	public void appearanceChanged(SystemAppearance appearance) { self.changes++; }
+}
+
+void waitFor(AppearanceMonitor monitor, Recorder recorder, int expected) {
+	for (int index = 0; index < 400 && recorder.changes < expected; index++) {
+		themeProbeWait(25);
+		monitor.poll();
+	}
+}
+
+int webMain() {
+	var monitor = AppearanceMonitor();
+	print(f"source {AppearanceMonitor.source()}");
+	print(f"first {monitor.current().toString()}");
+	var recorder = Recorder();
+	var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), monitor.current());
+	monitor.subscribe(recorder);
+	monitor.subscribe(active);
+	themeProbeWait(100);
+	monitor.poll();
+	print(f"quiet {recorder.changes}");
+	print("BTRC_WEB_PROBE dark");
+	waitFor(monitor, recorder, 1);
+	print(f"dark {recorder.changes} {monitor.current().toString()} theme-dark {active.current().isDark()}");
+	print("BTRC_WEB_PROBE light");
+	waitFor(monitor, recorder, 2);
+	print(f"light {recorder.changes} {monitor.current().toString()} theme-dark {active.current().isDark()}");
+	monitor.close();
+	return 0;
+}

@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_gpu"
-exports = ["Blas", "Collective", "GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUStageChain", "GPUStagingPool", "GPUSurfaceRenderer", "GPUTexture"]
+exports = ["Blas", "Collective", "GPUBuffer", "GPUCommandBatch", "GPUDevice", "GPUFence", "GPUReadback", "GPURenderPass", "GPURenderPipeline", "GPUSampler", "GPUStageChain", "GPUStagingPool", "GPUSurfaceRenderer", "GPUTexture", "Web.WebCanvasSurface"]
 
 [dependencies]
 core = { path = "../Core" }
@@ -18,7 +18,7 @@ path = "DriverFront.c"
 language = "c"
 standard = "c11"
 modules = ["Driver"]
-os = ["macos", "linux", "windows", "android", "ios"]
+os = ["macos", "linux", "windows", "android", "ios", "web"]
 
 [[native.sources]]
 path = "Metal/MetalDriver.m"
@@ -63,6 +63,32 @@ os = ["linux", "android", "windows"]
 name = "dl"
 modules = ["Driver"]
 os = ["linux", "android"]
+
+# A browser's navigator.gpu, bound with EM_JS. The link plan adds Asyncify so
+# fence waits can block on the page's promises.
+[[native.sources]]
+path = "Web/WebGPUDriver.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["web"]
+
+# A page's <canvas> named for the WebGPU backend (BtrcGpuSurfaceSource).
+[[native.sources]]
+path = "Web/WebCanvasSurface.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebCanvasSurface"]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebCanvasSurface"
+header = "Web/WebCanvasSurface.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcGpuSurfaceSource", "btrcGpuWebCanvasSurfaceSource"]
+read-only-borrows = ["btrcGpuWebCanvasSurfaceSource.selector"]
+os = ["web"]
 
 [[native.sources]]
 path = "Cuda/CudaDriver.c"
@@ -110,7 +136,7 @@ symbols = [
 	"BtrcGpuError", "BtrcGpuStatus", "BtrcGpuFenceState", "BtrcGpuShaderDescriptor", "BtrcGpuArguments", "BtrcGpuSurfaceSource",
 	"BtrcGpuDeviceDescriptor", "BtrcGpuDeviceInfo", "BtrcGpuBufferDescriptor", "BtrcGpuTextureDescriptor", "BtrcGpuSamplerDescriptor",
 	"BtrcGpuStencilFace", "BtrcGpuRenderPipelineDescriptor", "BtrcGpuColorAttachment", "BtrcGpuDepthStencilAttachment", "BtrcGpuRenderPassDescriptor",
-	"BtrcGpuTextureRegion", "BtrcGpuTexelLayout", "BtrcGpuSurfaceConfiguration", "BtrcGpuSurfaceFrame", "BtrcGpuBlasOperand", "BtrcGpuBlasGemm",
+	"BtrcGpuTextureRegion", "BtrcGpuTexelLayout", "BtrcGpuSurfaceConfiguration", "BtrcGpuSurfaceFrame", "BtrcGpuSurfaceCapabilities", "BtrcGpuBlasOperand", "BtrcGpuBlasGemm",
 	"BTRC_GPU_TIMEOUT", "BTRC_GPU_UNSUPPORTED", "BTRC_GPU_SURFACE_OUTDATED", "BTRC_GPU_SURFACE_LOST", "BTRC_GPU_FENCE_PENDING", "BTRC_GPU_FENCE_SIGNALED", "BTRC_GPU_FENCE_FAILED",
 	"BTRC_GPU_BUFFER_STORAGE", "BTRC_GPU_BUFFER_COPY_SOURCE", "BTRC_GPU_BUFFER_COPY_DESTINATION",
 	"BTRC_GPU_STORAGE_DEVICE", "BTRC_GPU_STORAGE_SHARED", "BTRC_GPU_STORAGE_UPLOAD", "BTRC_GPU_STORAGE_READBACK",
@@ -134,9 +160,9 @@ symbols = [
 	"btrc_gpu_batch_render_begin", "btrc_gpu_batch_render_end", "btrc_gpu_batch_set_viewport", "btrc_gpu_batch_set_scissor", "btrc_gpu_batch_set_stencil_reference",
 	"btrc_gpu_batch_set_vertex_buffer", "btrc_gpu_batch_set_index_buffer", "btrc_gpu_batch_draw", "btrc_gpu_batch_draw_indexed", "btrc_gpu_batch_draw_indirect", "btrc_gpu_batch_present",
 	"btrc_gpu_fence_state", "btrc_gpu_fence_wait", "btrc_gpu_fence_destroy",
-	"btrc_gpu_surface_create", "btrc_gpu_surface_configure", "btrc_gpu_surface_acquire", "btrc_gpu_surface_discard", "btrc_gpu_surface_destroy",
+	"btrc_gpu_surface_create", "btrc_gpu_surface_configure", "btrc_gpu_surface_acquire", "btrc_gpu_surface_discard", "btrc_gpu_surface_destroy", "btrc_gpu_surface_capabilities",
 	"btrc_gpu_blas_gemm",
 	"BTRC_GPU_STAGE_POINTWISE", "BTRC_GPU_STAGE_ELEMENT", "BTRC_GPU_MAX_FUSED_STAGES", "BTRC_GPU_BINDING_UNIFORM_BLOCK", "BTRC_GPU_BINDING_SAMPLED_TEXTURE", "BtrcGpuBindingDescriptor", "BtrcGpuBoundResource", "btrc_gpu_batch_dispatch_fused", "btrc_gpu_stage_chain_execute_cpu_float4", "btrc_gpu_stage_chain_execute_cpu_elements"
 ]
 read-only-borrows = ["btrc_gpu_buffer_map_file.path"]
-os = ["macos", "linux", "windows", "android", "ios"]
+os = ["macos", "linux", "windows", "android", "ios", "web"]

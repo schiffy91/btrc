@@ -1,0 +1,61 @@
+//! Android appearance: light or dark from `Configuration.uiMode`'s night
+//! bits, the accent colour from Material You's `system_accent1_500` on
+//! Android 12 and later, and high contrast from the high-contrast text
+//! setting. Android has no reduced-transparency setting, so the reading
+//! never sets it.
+//!
+//! The Java half, `dev.btrc.theme.Appearance` (`Appearance.java`), is
+//! compiled into the app. The host activity installs it in `onCreate` and
+//! passes it each `onConfigurationChanged`; it counts those changes, and on
+//! Android 16 and later Android's high-contrast text notices, and `poll`
+//! reads the count without waiting. Before Android 16 a high-contrast text
+//! change is seen with the next reading.
+
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads the Android appearance settings through the activity's Java half.
+class PlatformAppearance {
+	private IAppearanceObserver? _observer = null;
+	private uint32_t _seen = 0u;
+
+	/// A reader; nothing is watched until `start`.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "Android Configuration"; }
+
+	/// The current settings.
+	///
+	/// @returns a new reading; the default light reading until the host
+	/// activity has installed the Java half
+	public SystemAppearance read() {
+		var reading = SystemAppearance(btrcAndroidAppearanceDark() ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+		uint32_t accent = btrcAndroidAppearanceAccent();
+		if (accent != 0u) { reading.accent = Color.rgb8((int)((accent >> 24u) & 0xFFu), (int)((accent >> 16u) & 0xFFu), (int)((accent >> 8u) & 0xFFu)); }
+		reading.highContrast = btrcAndroidAppearanceHighContrast();
+		return reading;
+	}
+
+	/// Starts reporting the changes the activity passes on to `observer`.
+	public void start(IAppearanceObserver observer) {
+		self._observer = observer;
+		self._seen = btrcAndroidAppearanceChanges();
+	}
+
+	/// Passes the observer a fresh reading when the activity passed on a
+	/// change since the last call. Does not wait.
+	public void poll() {
+		IAppearanceObserver? observer = self._observer;
+		if (observer == null) { return; }
+		uint32_t changes = btrcAndroidAppearanceChanges();
+		if (changes == self._seen) { return; }
+		self._seen = changes;
+		observer.appearanceChanged(self.read());
+	}
+
+	/// Stops reporting.
+	public void stop() { self._observer = null; }
+}

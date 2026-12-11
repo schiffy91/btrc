@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parents[3]
 SHIM_JAVA = ROOT / "src/stdlib/UI/Native/Android/Java"
 BLUETOOTH_JAVA = ROOT / "src/stdlib/Hardware/Bluetooth/Android"
 USB_HOST_JAVA = ROOT / "src/stdlib/Hardware/USB/Android"
+GAMEPAD_JAVA = ROOT / "src/stdlib/Hardware/Gamepad/Android"
 MEDIA_TRASH_JAVA = ROOT / "src/stdlib/System/FileSystem/Android"
+MIDI_JAVA = ROOT / "src/stdlib/Media/MIDI/Android"
+THEME_JAVA = ROOT / "src/stdlib/UI/Theme/Android"
 ACTIVITY = "dev.btrc.shim.ShimActivity"
 ABIS = {"x86_64": "x86_64-linux-android29", "arm64-v8a": "aarch64-linux-android29"}
 MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
@@ -152,7 +155,10 @@ class GUIAppBuilder:
             MANIFEST.format(package=package, label=label, activity=ACTIVITY, target=self.api, instrumentation=declared),
             encoding="utf-8",
         )
-        dex = self.dex([SHIM_JAVA, MEDIA_TRASH_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, *java], work)
+        dex = self.dex(
+            [SHIM_JAVA, MEDIA_TRASH_JAVA, MIDI_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, GAMEPAD_JAVA, THEME_JAVA, *java],
+            work,
+        )
         linked = work / "linked.apk"
         self.run(
             [

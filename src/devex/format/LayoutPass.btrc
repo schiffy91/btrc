@@ -1,0 +1,12 @@
+//! The shape every layout rule has: it reads one indexed source and either
+//! leaves it alone or returns the text with its rule applied.
+
+import ./SourceView.btrc;
+
+/// One layout rule of the formatter.
+interface ILayoutPass {
+	/// Applies the rule to the source `view` describes.
+	///
+	/// @returns the changed text, or null when the rule changes nothing
+	string? apply(SourceView view);
+}

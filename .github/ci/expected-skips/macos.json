@@ -182,6 +182,21 @@
       "note": "The macOS compiler wrapper ships no UBSan runtime."
     },
     {
+      "id": "alsa-sequencer-runtime",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_alsa_sequencer_*"
+      ],
+      "reason": "^the ALSA sequencer is available only on Linux$",
+      "category": "platform",
+      "covered_by": [
+        "linux"
+      ],
+      "note": "The kernel ALSA sequencer exists only on Linux. The Linux desktop runs these cases against /dev/snd/seq."
+    },
+    {
       "id": "linux-native-reader-covered",
       "files": [
         "tests/unit/python/test_native_linux_providers.py",
@@ -412,7 +427,10 @@
         "tests/unit/python/test_parallel_pool_contract.py",
         "tests/unit/python/test_windows_filesystem_handles.py",
         "tests/unit/python/test_windows_http.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py",
+        "tests/unit/python/test_native_ui_theme_appearance_android.py"
       ],
       "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
@@ -429,7 +447,9 @@
       "id": "target-abi-emscripten-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
-        "tests/unit/python/test_windows_process.py"
+        "tests/unit/python/test_windows_process.py",
+        "tests/unit/python/test_native_gamepad.py",
+        "tests/unit/python/test_native_sqlite.py"
       ],
       "reason": "^(?:web-wasm32 is Emscripten-bound|requires target toolchain/sysroot for web-wasm32): no toolchain for web-wasm32: ",
       "category": "missing-sdk",
@@ -802,6 +822,31 @@
         "linux-devcontainer"
       ],
       "note": "Compiles and inspects a host Linux ELF binary with BinaryImports; linux-devcontainer runs it natively."
+    },
+    {
+      "id": "webgpu-browser-bound",
+      "files": [
+        "tests/unit/python/test_gpu_webgpu_driver.py",
+        "tests/unit/python/test_media_dsp_parity.py",
+        "tests/unit/python/test_native_ui_theme_appearance_web.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_webgpu_driver.py::*",
+        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32"
+      ],
+      "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
+      "category": "missing-sdk",
+      "gating": {
+        "env": [
+          "EM_CACHE",
+          "BTRC_CHROME"
+        ],
+        "tools": [
+          "emcc"
+        ]
+      },
+      "covered_by": [],
+      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

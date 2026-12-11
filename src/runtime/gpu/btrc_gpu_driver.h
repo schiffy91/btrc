@@ -10,7 +10,7 @@
  *      nothing else. Its public classes expose only opaque handles from
  *      here, through methods named `driver*` that exist for the compiler and
  *      for platform surface providers.
- *   3. Backends. Metal, Vulkan and CUDA each export one
+ *   3. Backends. Metal, Vulkan, CUDA and WebGPU each export one
  *      `BtrcGpuDriver` table. The front (`btrc_gpu.c`) validates, selects a
  *      backend and forwards; a backend never sees an invalid argument.
  *
@@ -57,7 +57,7 @@ extern "C" {
 /* Bumped on any incompatible change to a record or a table in this file.
  * Every descriptor the compiler emits carries it, and the front refuses a
  * descriptor or a driver table with another value. */
-#define BTRC_GPU_DRIVER_ABI 3u
+#define BTRC_GPU_DRIVER_ABI 4u
 #define BTRC_GPU_MAX_FUSED_STAGES 16u
 
 /* Limits the compiler enforces and backends may rely on. */
@@ -93,7 +93,8 @@ typedef enum BtrcGpuBackend {
     BTRC_GPU_BACKEND_AUTO = 0,
     BTRC_GPU_BACKEND_METAL = 1,
     BTRC_GPU_BACKEND_VULKAN = 2,
-    BTRC_GPU_BACKEND_CUDA = 3
+    BTRC_GPU_BACKEND_CUDA = 3,
+    BTRC_GPU_BACKEND_WEBGPU = 4 /* a browser's navigator.gpu */
 } BtrcGpuBackend;
 
 typedef enum BtrcGpuStatus {
@@ -363,8 +364,36 @@ typedef enum BtrcGpuSurfaceKind {
     BTRC_GPU_SURFACE_METAL_LAYER = 1,    /* first: CAMetalLayer* */
     BTRC_GPU_SURFACE_WAYLAND = 2,        /* first: wl_display*, second: wl_surface* */
     BTRC_GPU_SURFACE_ANDROID_WINDOW = 3, /* first: ANativeWindow* */
-    BTRC_GPU_SURFACE_WIN32 = 4           /* first: HINSTANCE, second: HWND */
+    BTRC_GPU_SURFACE_WIN32 = 4,          /* first: HINSTANCE, second: HWND */
+    BTRC_GPU_SURFACE_WEB_CANVAS = 5      /* first: const char*, the CSS selector of a <canvas> */
 } BtrcGpuSurfaceKind;
+
+/* How a surface's pixels are encoded and which display primaries they name.
+ * A backend refuses a space it cannot present in `surface_configure` with
+ * BTRC_GPU_UNSUPPORTED, and `surface_capabilities` lists the spaces the
+ * surface's current display shows; the caller picks the fallback. Vulkan and
+ * WebGPU accept exactly what they list. Metal accepts every space its layer
+ * formats carry, because Core Animation matches a layer to any display, and
+ * lists the ones the display shows without clamping them to sRGB or SDR.
+ *
+ *   DEFAULT                 What a surface was before color spaces existed:
+ *                           8-bit, sRGB-encoded, and on Metal a layer whose
+ *                           color space nobody set. Zero, so a record that
+ *                           was cleared keeps that behavior.
+ *   SRGB                    sRGB primaries and transfer, 8 bits a channel.
+ *   DISPLAY_P3              Display P3 primaries, sRGB transfer, 8 bits.
+ *   REC2020                 ITU-R BT.2020 primaries, sRGB transfer, 10 bits.
+ *   EXTENDED_LINEAR_FLOAT16 sRGB primaries, linear, 16-bit float. 1.0 is SDR
+ *                           white; values above it use the display's
+ *                           extended range and negative values name colors
+ *                           outside sRGB. */
+typedef enum BtrcGpuColorSpace {
+    BTRC_GPU_COLOR_SPACE_DEFAULT = 0,
+    BTRC_GPU_COLOR_SPACE_SRGB = 1,
+    BTRC_GPU_COLOR_SPACE_DISPLAY_P3 = 2,
+    BTRC_GPU_COLOR_SPACE_REC2020 = 3,
+    BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 = 4
+} BtrcGpuColorSpace;
 
 typedef enum BtrcGpuFenceState {
     BTRC_GPU_FENCE_PENDING = 0,
@@ -676,8 +705,9 @@ typedef struct BtrcGpuSurfaceConfiguration {
     uint32_t height;
     uint32_t format;      /* BtrcGpuFormat; UNDEFINED lets the backend choose */
     uint32_t presentMode; /* BtrcGpuPresentMode */
-    bool extendedRange;   /* ask for an HDR swapchain format */
+    bool extendedRange;   /* ask for an HDR swapchain format; only with colorSpace DEFAULT */
     bool readable;        /* acquired textures may be copy sources */
+    uint32_t colorSpace;  /* BtrcGpuColorSpace */
 } BtrcGpuSurfaceConfiguration;
 
 typedef struct BtrcGpuSurfaceFrame {
@@ -686,7 +716,16 @@ typedef struct BtrcGpuSurfaceFrame {
     uint32_t height;
     uint32_t format;         /* BtrcGpuFormat actually in use */
     bool extendedRange;
+    uint32_t colorSpace;     /* BtrcGpuColorSpace actually in use */
 } BtrcGpuSurfaceFrame;
+
+/* What a surface can be configured with on the display it is on now. */
+typedef struct BtrcGpuSurfaceCapabilities {
+    /* Bit (1u << space) is set for each BtrcGpuColorSpace `surface_configure`
+     * accepts. DEFAULT and SRGB are always set. */
+    uint32_t colorSpaces;
+    uint32_t reserved; /* zero */
+} BtrcGpuSurfaceCapabilities;
 
 /* Vendor GEMM: C = alpha * op(A) * op(B) + beta * C, row-major, repeated
  * `batchCount` times with each operand advanced by its batch stride. */
@@ -730,7 +769,7 @@ typedef void (*BtrcGpuHostRelease)(void* bytes, uint64_t size, void* context);
 typedef struct BtrcGpuDriver {
     uint32_t abi;     /* BTRC_GPU_DRIVER_ABI */
     uint32_t backend; /* BtrcGpuBackend */
-    const char* name; /* "metal", "vulkan", "cuda" */
+    const char* name; /* "metal", "vulkan", "cuda", "webgpu" */
 
     /* Whether the backend can open a device on this machine at all. Cheap
      * after the first call; loads the vendor library on first use. */
@@ -829,7 +868,6 @@ typedef struct BtrcGpuDriver {
     /* Releases an acquired frame that will not be presented. */
     void (*surface_discard)(BtrcGpuSurface* surface);
     void (*surface_destroy)(BtrcGpuSurface* surface);
-
     /* Optional: NULL when the backend has no vendor GEMM. Records the
      * multiplication into the batch like any other command. */
     bool (*blas_gemm)(BtrcGpuBatch* batch, const BtrcGpuBlasGemm* gemm, BtrcGpuError* error);
@@ -837,6 +875,12 @@ typedef struct BtrcGpuDriver {
     /* Optional (ABI v3): NULL causes the front to fall back cleanly to
      * individual dispatches or CPU evaluation. */
     BtrcGpuPipeline* (*fused_pipeline_create)(BtrcGpuDevice* device, const BtrcGpuFusedDescriptor* descriptor, BtrcGpuError* error);
+
+    /* Optional (ABI v4): NULL means the backend's surfaces present
+     * BTRC_GPU_COLOR_SPACE_DEFAULT and BTRC_GPU_COLOR_SPACE_SRGB only. Fills
+     * `capabilities` for the display the surface is on now. Cheap; the answer
+     * can change when the window moves to another display. */
+    bool (*surface_capabilities)(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error);
 } BtrcGpuDriver;
 
 /* Each backend's one exported symbol. A build links exactly the tables its
@@ -845,6 +889,7 @@ typedef struct BtrcGpuDriver {
 const BtrcGpuDriver* btrc_gpu_metal_driver(void);
 const BtrcGpuDriver* btrc_gpu_vulkan_driver(void);
 const BtrcGpuDriver* btrc_gpu_cuda_driver(void);
+const BtrcGpuDriver* btrc_gpu_webgpu_driver(void);
 /* ------------------------------------------------------------------ */
 /* The front: what Library.GPU binds                                   */
 /* ------------------------------------------------------------------ */
@@ -925,6 +970,8 @@ bool btrc_gpu_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceCon
 bool btrc_gpu_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error);
 void btrc_gpu_surface_discard(BtrcGpuSurface* surface);
 void btrc_gpu_surface_destroy(BtrcGpuSurface* surface);
+/* The color spaces the surface accepts on its current display. UI thread. */
+bool btrc_gpu_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error);
 
 /* Fails with BTRC_GPU_UNSUPPORTED when the device's backend has no vendor
  * GEMM; Library.GPU.Blas then runs its portable kernel. */

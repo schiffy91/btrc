@@ -1,0 +1,347 @@
+//! A fixed-capacity pool of multi-channel audio blocks that threads pass to
+//! each other without copying samples, allocating or locking.
+//!
+//! Every block holds `channelCount` channels of `blockFrames` samples, stored
+//! channel after channel. The pool is allocated once; its sample storage
+//! never moves, so a realtime thread may keep a channel pointer for as long
+//! as it holds the block. One thread takes blocks out of the pool and any
+//! thread puts them back: a disk reader acquires blocks, fills them and
+//! queues them for the audio callback, which releases each one when it has
+//! played it; or the audio callback acquires blocks, records into them and
+//! queues them for a writer, which releases them.
+//!
+//! The free list is an `MPSCQueue` of block numbers and the samples are one
+//! `OwnedBuffer`. A block travels between threads as an `AudioBlock` value
+//! through an `SPSCQueue<AudioBlock>` or `MPSCQueue<AudioBlock>`.
+//!
+//! `AudioBlockPools` is the raw boundary for realtime callbacks that keep
+//! only plain data, and `AudioBlockPool` the managed owner for ordinary
+//! code. Close a pool only after every thread has stopped using it.
+//!
+//! @example A loader handing a filled block to a player
+//!     import Library.Media.Realtime.AudioBlockPool;
+//!     import Library.Media.Realtime.SPSC;
+//!
+//!     AudioBlockPool pool = AudioBlockPool(4u, 2u, 64u);
+//!     SPSCQueue<AudioBlock> ready = SPSCQueue(4u);
+//!     struct AudioBlock block;
+//!     if (!pool.tryAcquire(&block)) { return 1; }
+//!     float* left = pool.channel(block, 0u);
+//!     left[0] = 0.25f;
+//!     block.frameCount = 1u;
+//!     block.position = 48000ULL;
+//!     if (!ready.tryPush(block)) { return 1; }
+//!     struct AudioBlock played;
+//!     if (!ready.tryPop(&played) || pool.channel(played, 0u)[0] != 0.25f || played.position != 48000ULL) { return 1; }
+//!     if (!pool.tryRelease(played) || pool.tryRelease(played)) { return 1; }
+
+import Library.Media.Realtime.MPSC;
+import Library.Media.Realtime.OwnedBuffer;
+
+/// The outcome of opening a pool.
+///
+/// @see AudioBlockPools.tryOpen
+enum AudioBlockPoolOpenKind {
+	/// The pool is allocated and every block is free.
+	AUDIO_BLOCK_POOL_OPENED = 0,
+	/// The output pointer was null, or a count was 0.
+	AUDIO_BLOCK_POOL_INVALID_ARGUMENT = 1,
+	/// The block count exceeded `1u << 20`, or the channel count 4096.
+	AUDIO_BLOCK_POOL_COUNT_OUT_OF_RANGE = 2,
+	/// The samples' total size does not fit in a `size_t`.
+	AUDIO_BLOCK_POOL_SIZE_OVERFLOW = 3,
+	/// An allocation failed.
+	AUDIO_BLOCK_POOL_OUT_OF_MEMORY = 4
+};
+
+/// One block on loan from a pool, as plain data that fits in a queue.
+///
+/// `tryAcquire` fills in `index` and clears the rest. The holder sets
+/// `frameCount` and `position` to describe what it wrote, and the receiving
+/// thread reads them; the pool never looks at either.
+struct AudioBlock {
+	/// The block's number in its pool.
+	uint index;
+	/// How many of the block's frames carry audio.
+	uint frameCount;
+	/// Where the block belongs, in the holder's own units: a stream frame,
+	/// a file offset or a sequence number.
+	unsigned long long position;
+};
+
+/// The owner token of one raw pool: its samples, free list and shape.
+///
+/// Treat it as opaque and pass it to `AudioBlockPools`.
+///
+/// @see AudioBlockPools
+struct AudioBlockPoolStorage {
+	struct OwnedBufferStorage* samples;
+	struct OwnedBufferStorage* states;
+	struct MPSCQueueStorage* freeList;
+	float* base;
+	Atomic<uint>* held;
+	uint blockCount;
+	uint channelCount;
+	uint blockFrames;
+};
+
+/// The raw pool boundary: open, acquire, release and close an
+/// `AudioBlockPoolStorage` through a pointer.
+///
+/// One thread at a time may acquire. Any thread may release, and any thread
+/// that holds a block may use its channels.
+///
+/// @example A pool a realtime callback returns blocks to
+///     import Library.Media.Realtime.AudioBlockPool;
+///
+///     struct AudioBlockPoolStorage* pool = null;
+///     if (AudioBlockPools.tryOpen(2u, 1u, 8u, &pool) != AUDIO_BLOCK_POOL_OPENED) { return 1; }
+///     struct AudioBlock first;
+///     struct AudioBlock second;
+///     struct AudioBlock third;
+///     bool ok = AudioBlockPools.tryAcquire(pool, &first) && AudioBlockPools.tryAcquire(pool, &second);
+///     ok = ok && !AudioBlockPools.tryAcquire(pool, &third) && first.index != second.index;
+///     ok = ok && AudioBlockPools.channel(pool, first, 0u) != null && AudioBlockPools.channel(pool, first, 1u) == null;
+///     ok = ok && AudioBlockPools.tryRelease(pool, first) && AudioBlockPools.tryAcquire(pool, &third) && third.index == first.index;
+///     AudioBlockPools.close(&pool);
+///     if (!ok || pool != null) { return 1; }
+class AudioBlockPools {
+	/// Allocates a pool of zeroed blocks, all free.
+	///
+	/// Nothing is allocated unless every allocation succeeds.
+	///
+	/// @param blockCount how many blocks the pool holds, from 1 to `1u << 20`
+	/// @param channelCount channels per block, from 1 to 4096
+	/// @param blockFrames samples per channel in each block, at least 1
+	/// @param output receives the owner token, or null on any failure
+	/// @returns `AUDIO_BLOCK_POOL_OPENED`, or the reason the pool was not
+	/// opened
+	class AudioBlockPoolOpenKind tryOpen(uint blockCount, uint channelCount, uint blockFrames, struct AudioBlockPoolStorage** output) {
+		if (output == null) { return AUDIO_BLOCK_POOL_INVALID_ARGUMENT; }
+		*output = null;
+		if (blockCount == 0u || channelCount == 0u || blockFrames == 0u) { return AUDIO_BLOCK_POOL_INVALID_ARGUMENT; }
+		if (blockCount > (1u << 20u) || channelCount > 4096u) { return AUDIO_BLOCK_POOL_COUNT_OUT_OF_RANGE; }
+		size_t blockSamples = (size_t)channelCount * (size_t)blockFrames;
+		if (blockSamples / (size_t)channelCount != (size_t)blockFrames || blockSamples > (size_t)(-1) / sizeof(float) / (size_t)blockCount) {
+			return AUDIO_BLOCK_POOL_SIZE_OVERFLOW;
+		}
+		struct AudioBlockPoolStorage* pool = (struct AudioBlockPoolStorage*)calloc((size_t)1, sizeof(struct AudioBlockPoolStorage));
+		if (pool == null) { return AUDIO_BLOCK_POOL_OUT_OF_MEMORY; }
+		struct OwnedBufferStorage* samples = null;
+		struct OwnedBufferStorage* states = null;
+		struct MPSCQueueStorage* freeList = null;
+		bool opened = OwnedBuffers.tryOpen(blockSamples * (size_t)blockCount, sizeof(float), &samples) == OWNED_BUFFER_OPENED;
+		opened = opened && OwnedBuffers.tryOpen((size_t)blockCount, sizeof(Atomic<uint>), &states) == OWNED_BUFFER_OPENED;
+		opened = opened && MPSCQueues.tryOpen(blockCount, sizeof(uint), &freeList) == MPSC_QUEUE_OPENED;
+		if (!opened) {
+			OwnedBuffers.close(&samples);
+			OwnedBuffers.close(&states);
+			MPSCQueues.close(&freeList);
+			free(pool);
+			return AUDIO_BLOCK_POOL_OUT_OF_MEMORY;
+		}
+		pool->samples = samples;
+		pool->states = states;
+		pool->freeList = freeList;
+		pool->base = (float*)OwnedBuffers.borrow(samples, sizeof(float));
+		pool->held = (Atomic<uint>*)OwnedBuffers.borrow(states, sizeof(Atomic<uint>));
+		pool->blockCount = blockCount;
+		pool->channelCount = channelCount;
+		pool->blockFrames = blockFrames;
+		for (uint index = 0u; index < blockCount; index++) {
+			pool->held[index].init(0u);
+			MPSCQueues.tryPushBorrowed(freeList, &index);
+		}
+		*output = pool;
+		return AUDIO_BLOCK_POOL_OPENED;
+	}
+
+	/// Takes a free block out of the pool, from the one acquiring thread.
+	///
+	/// Never blocks, locks or allocates. The block's samples are whatever
+	/// its last holder left in them.
+	///
+	/// @param pool the owner token
+	/// @param output receives the block, with `frameCount` and `position` 0;
+	/// left unchanged when nothing is acquired
+	/// @returns false when every block is on loan or an argument is null
+	@realtime
+	class bool tryAcquire(struct AudioBlockPoolStorage* pool, struct AudioBlock* output) {
+		if (pool == null || output == null) { return false; }
+		uint index = 0u;
+		if (!MPSCQueues.tryPopBorrowed(pool->freeList, &index)) { return false; }
+		pool->held[index].store(1u, MemoryOrder.RELEASE);
+		output->index = index;
+		output->frameCount = 0u;
+		output->position = 0ULL;
+		return true;
+	}
+
+	/// Puts a block back, from any thread.
+	///
+	/// Never blocks, locks or allocates. The caller must not touch the
+	/// block's channels afterwards.
+	///
+	/// @param pool the owner token
+	/// @param block a block `tryAcquire` handed out
+	/// @returns false when the block is not on loan (a second release, or a
+	/// number the pool never issued) or the pool is null. It is also false,
+	/// with the block still on loan, when other releasing threads won the
+	/// free list on every one of a bounded number of attempts; release it
+	/// again.
+	@realtime
+	class bool tryRelease(struct AudioBlockPoolStorage* pool, struct AudioBlock block) {
+		if (pool == null || block.index >= pool->blockCount) { return false; }
+		uint held = 1u;
+		if (!pool->held[block.index].compareExchangeStrong(&held, 0u, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) { return false; }
+		uint index = block.index;
+		/* The free list has a slot for every block, so a push fails only
+		 * while other releasing threads keep winning the cursor. */
+		for (int attempt = 0; attempt < 16; attempt++) {
+			MPSCQueuePushKind pushed = MPSCQueues.tryPushBorrowedStatus(pool->freeList, &index);
+			if (pushed == MPSC_PUSH_OK) { return true; }
+			if (pushed != MPSC_PUSH_CONTENDED) { break; }
+		}
+		pool->held[block.index].store(1u, MemoryOrder.RELEASE);
+		return false;
+	}
+
+	/// One channel of a block: `blockFrames` samples.
+	///
+	/// The pointer stays valid until the pool is closed, but only the
+	/// block's holder may read or write through it.
+	///
+	/// @param pool the owner token
+	/// @param block a block on loan
+	/// @param channel the channel, from 0
+	/// @returns the samples, or null for a null pool, a block number the
+	/// pool does not have, or a channel past the last
+	@realtime
+	class float* channel(struct AudioBlockPoolStorage* pool, struct AudioBlock block, uint channel) {
+		if (pool == null || block.index >= pool->blockCount || channel >= pool->channelCount) { return null; }
+		size_t offset = ((size_t)block.index * (size_t)pool->channelCount + (size_t)channel) * (size_t)pool->blockFrames;
+		return pool->base + offset;
+	}
+
+	/// How many blocks are free.
+	///
+	/// Other threads may change the count before the caller uses it.
+	///
+	/// @param pool the owner token
+	/// @returns the count, or 0 for a null token
+	class uint freeBlocks(struct AudioBlockPoolStorage* pool) {
+		if (pool == null) { return 0u; }
+		return MPSCQueues.approximateLength(pool->freeList);
+	}
+
+	/// Frees a pool and sets the caller's token to null.
+	///
+	/// Every channel pointer dangles afterwards, so call it only after every
+	/// thread has stopped using the pool. A null token, or a pointer to one,
+	/// is ignored.
+	///
+	/// @param owner the variable that holds the token
+	class void close(struct AudioBlockPoolStorage** owner) {
+		if (owner == null || *owner == null) { return; }
+		struct AudioBlockPoolStorage* pool = *owner;
+		*owner = null;
+		struct OwnedBufferStorage* samples = pool->samples;
+		struct OwnedBufferStorage* states = pool->states;
+		struct MPSCQueueStorage* freeList = pool->freeList;
+		pool->base = null;
+		pool->held = null;
+		pool->blockCount = 0u;
+		OwnedBuffers.close(&samples);
+		OwnedBuffers.close(&states);
+		MPSCQueues.close(&freeList);
+		free(pool);
+	}
+}
+
+/// A managed fixed-capacity pool of multi-channel audio blocks.
+///
+/// The pool frees its storage on `close` or when it is released; after that
+/// nothing can be acquired and `channel` returns null.
+///
+/// @example
+///     import Library.Media.Realtime.AudioBlockPool;
+///
+///     AudioBlockPool pool = AudioBlockPool(2u, 2u, 16u);
+///     if (pool.blockCount() != 2u || pool.channelCount() != 2u || pool.blockFrames() != 16u || pool.freeBlocks() != 2u) { return 1; }
+///     struct AudioBlock block;
+///     if (!pool.tryAcquire(&block) || pool.freeBlocks() != 1u) { return 1; }
+///     pool.channel(block, 1u)[15] = 1.0f;
+///     if (!pool.tryRelease(block) || pool.freeBlocks() != 2u) { return 1; }
+///     bool threw = false;
+///     try { AudioBlockPool none = AudioBlockPool(0u, 2u, 16u); } catch (string message) { threw = message.startsWith("AudioBlockPool construction failed"); }
+///     if (!threw) { return 1; }
+class AudioBlockPool {
+	private struct AudioBlockPoolStorage* _pool;
+
+	/// Opens a pool of zeroed blocks, all free.
+	///
+	/// @param blockCount how many blocks the pool holds, from 1 to `1u << 20`
+	/// @param channelCount channels per block, from 1 to 4096
+	/// @param blockFrames samples per channel in each block, at least 1
+	/// @throws "AudioBlockPool construction failed (<kind>)", with the
+	/// `AudioBlockPoolOpenKind`, when an argument is out of range or memory
+	/// runs out
+	public AudioBlockPool(uint blockCount, uint channelCount, uint blockFrames) {
+		struct AudioBlockPoolStorage* opened = null;
+		AudioBlockPoolOpenKind kind = AudioBlockPools.tryOpen(blockCount, channelCount, blockFrames, &opened);
+		if (kind != AUDIO_BLOCK_POOL_OPENED) { throw f"AudioBlockPool construction failed ({kind})"; }
+		self._pool = opened;
+	}
+
+	/// The raw pool, for a realtime callback that keeps only plain data.
+	///
+	/// The pointer is borrowed: it stays valid until `close`, and the
+	/// callback passes it to `AudioBlockPools`.
+	///
+	/// @returns the owner token, or null after `close`
+	public struct AudioBlockPoolStorage* storage() { return self._pool; }
+
+	/// How many blocks the pool holds, or 0 after `close`.
+	public uint blockCount() { return self._pool == null ? 0u : self._pool->blockCount; }
+
+	/// Channels per block, or 0 after `close`.
+	public uint channelCount() { return self._pool == null ? 0u : self._pool->channelCount; }
+
+	/// Samples per channel in each block, or 0 after `close`.
+	public uint blockFrames() { return self._pool == null ? 0u : self._pool->blockFrames; }
+
+	/// How many blocks are free right now.
+	public uint freeBlocks() { return AudioBlockPools.freeBlocks(self._pool); }
+
+	/// Takes a free block out of the pool, from the one acquiring thread.
+	///
+	/// @param output receives the block; left unchanged when nothing is
+	/// acquired
+	/// @returns false when every block is on loan
+	public bool tryAcquire(struct AudioBlock* output) { return AudioBlockPools.tryAcquire(self._pool, output); }
+
+	/// Puts a block back, from any thread.
+	///
+	/// @param block a block `tryAcquire` handed out
+	/// @returns false when the block is not on loan
+	public bool tryRelease(struct AudioBlock block) { return AudioBlockPools.tryRelease(self._pool, block); }
+
+	/// One channel of a block: `blockFrames` samples.
+	///
+	/// @param block a block on loan
+	/// @param channel the channel, from 0
+	/// @returns the samples, or null for a block or channel the pool does
+	/// not have
+	public float* channel(struct AudioBlock block, uint channel) { return AudioBlockPools.channel(self._pool, block, channel); }
+
+	/// Frees the pool; later calls do nothing.
+	///
+	/// Call it only after every thread has stopped using the pool.
+	public void close() {
+		struct AudioBlockPoolStorage* pool = self._pool;
+		self._pool = null;
+		AudioBlockPools.close(&pool);
+	}
+
+	public void __del__() { self.close(); }
+}

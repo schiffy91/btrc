@@ -182,6 +182,7 @@
     {
       "id": "target-abi-ndk-bound",
       "files": [
+        "tests/unit/python/test_native_ui_theme_appearance_android.py",
         "tests/unit/python/test_windows_filesystem_handles.py",
         "tests/unit/python/test_windows_http.py",
         "tests/unit/python/test_windows_process.py"

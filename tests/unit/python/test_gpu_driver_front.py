@@ -35,6 +35,7 @@ BACKEND_SOURCES = {
     "METAL": "Metal/MetalDriver.m",
     "VULKAN": "Vulkan/VulkanDriver.c",
     "CUDA": "Cuda/CudaDriver.c",
+    "WEBGPU": "Web/WebGPUDriver.c",
 }
 
 
@@ -119,6 +120,7 @@ def test_front_defines_every_declared_function() -> None:
         "btrc_gpu_metal_driver",
         "btrc_gpu_vulkan_driver",
         "btrc_gpu_cuda_driver",
+        "btrc_gpu_webgpu_driver",
     }
     declared: set[str] = set()
     for header in ("btrc_gpu_driver.h", "btrc_gpu_backend_access.h"):

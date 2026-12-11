@@ -1,0 +1,284 @@
+//! The one-line spelling of a run of lexemes: where a single space goes
+//! between two neighbours, and where none does.
+
+import ./SourceView.btrc;
+import ./Spelling.btrc;
+import ./TextRules.btrc;
+
+/// Joins lexemes of one source view on a single line.
+///
+/// A run is a range of lexeme indexes, both ends included. Whitespace and
+/// line breaks in it are dropped; every other lexeme, comments included, is
+/// kept and separated from its neighbour by one space or by nothing.
+class TokenSpacing {
+	private SourceView view;
+	private bool annotationClause;
+
+	/// Makes the rules for runs of `view`.
+	///
+	/// @param view the indexed source
+	/// @param annotationClause true for runs that are annotations, where the
+	/// `=` of a clause such as `workgroup = [8, 8, 1]` takes a space on each side
+	public TokenSpacing(SourceView view, bool annotationClause) {
+		self.view = view;
+		self.annotationClause = annotationClause;
+	}
+
+	private class bool spacing(int kind) { return kind == LEXEME_WHITESPACE || kind == LEXEME_NEWLINE; }
+
+	private class bool comment(int kind) { return kind == LEXEME_LINE_COMMENT || kind == LEXEME_BLOCK_COMMENT; }
+
+	private class bool operand(int kind) { return kind == LEXEME_WORD || kind == LEXEME_NUMBER || kind == LEXEME_STRING || kind == LEXEME_CHARACTER; }
+
+	/// Whether an operator written after lexeme `before` is a prefix operator.
+	///
+	/// @param before the lexeme before the operator, or -1 when there is none
+	public bool prefixOperatorAfter(int before) {
+		if (before < 0) { return true; }
+		int spelling = self.view.spellings.get(before);
+		return Spellings.prefixContext(spelling) || spelling == SPELL_RETURN || spelling == SPELL_THROW || spelling == SPELL_CASE;
+	}
+
+	/* The first kept lexeme after `index` and no later than `last`, or -1. */
+	private int nextKept(int index, int last) {
+		for (int cursor = index + 1; cursor <= last; cursor++) {
+			if (!TokenSpacing.spacing(self.view.kinds.get(cursor))) { return cursor; }
+		}
+		return -1;
+	}
+
+	/// Whether one space separates two neighbouring kept lexemes.
+	///
+	/// @param beforePrevious the kept lexeme before `previous`, or -1
+	/// @param previous the left lexeme
+	/// @param current the right lexeme
+	/// @param last the last lexeme of the run
+	public bool separated(int beforePrevious, int previous, int current, int last) {
+		SourceView view = self.view;
+		int previousKind = view.kinds.get(previous);
+		int currentKind = view.kinds.get(current);
+		int previousSpelling = view.spellings.get(previous);
+		int currentSpelling = view.spellings.get(current);
+		bool gap = view.starts.get(previous + 1) < view.starts.get(current);
+		/* A written space stays in `int (*cb)(int)`: a C function-pointer
+		 * declarator, which a call such as `f(*p)` writes without one. */
+		if (gap && previousKind == LEXEME_WORD && currentSpelling == SPELL_OPEN_PAREN) {
+			int following = self.nextKept(current, last);
+			if (following >= 0 && view.spellings.get(following) == SPELL_STAR) { return true; }
+		}
+		if (TokenSpacing.comment(previousKind) || TokenSpacing.comment(currentKind)) { return true; }
+		if (previousSpelling == SPELL_F && currentKind == LEXEME_STRING && !gap) { return false; }
+		if (currentSpelling == SPELL_CLOSE_PAREN || currentSpelling == SPELL_CLOSE_BRACKET || currentSpelling == SPELL_COMMA || currentSpelling == SPELL_SEMICOLON || currentSpelling == SPELL_DOT || currentSpelling == SPELL_QUESTION_DOT || currentSpelling == SPELL_ARROW) { return false; }
+		if (previousSpelling == SPELL_OPEN_PAREN || previousSpelling == SPELL_OPEN_BRACKET || previousSpelling == SPELL_DOT || previousSpelling == SPELL_QUESTION_DOT || previousSpelling == SPELL_ARROW || previousSpelling == SPELL_AT) { return false; }
+		if (currentSpelling == SPELL_OPEN_PAREN) {
+			if (Spellings.controlWord(previousSpelling) || previousSpelling == SPELL_RETURN || previousSpelling == SPELL_THROW) { return true; }
+			/* A `for` header clause that opens with a parenthesis keeps its space. */
+			if (previousSpelling == SPELL_SEMICOLON) { return true; }
+			if (Spellings.alwaysBinary(previousSpelling)) { return true; }
+			if (Spellings.ambiguousPrefix(previousSpelling)) { return !self.prefixOperatorAfter(beforePrevious); }
+			return false;
+		}
+		if (previousSpelling == SPELL_COMMA) { return true; }
+		if (TokenSpacing.operand(previousKind) && TokenSpacing.operand(currentKind)) { return true; }
+		if (self.annotationClause && (previousSpelling == SPELL_ASSIGN || currentSpelling == SPELL_ASSIGN)) { return true; }
+		return gap;
+	}
+
+	/// The run written on one line.
+	///
+	/// @param first the first lexeme of the run
+	/// @param last the last lexeme of the run; less than `first` for an empty run
+	/// @returns the kept lexemes joined, without whitespace at either end
+	public string collapse(int first, int last) {
+		SourceView view = self.view;
+		StringBuilder builder = StringBuilder();
+		int beforePrevious = -1;
+		int previous = -1;
+		for (int current = first; current <= last; current++) {
+			if (TokenSpacing.spacing(view.kinds.get(current))) { continue; }
+			if (previous >= 0 && self.separated(beforePrevious, previous, current, last)) { builder.appendChar(' '); }
+			int start = view.starts.get(current);
+			builder.append(view.source.substring(start, view.starts.get(current + 1) - start));
+			beforePrevious = previous;
+			previous = current;
+		}
+		return UnicodeWhitespace.trimmed(builder.toString());
+	}
+
+	/* Whether the byte is printable ASCII other than a space, so trimming
+	 * can never remove it. */
+	private class bool solid(char value) { return value > ' ' && value <= '~'; }
+
+	/// Whether the source already spells the run as `collapse` would.
+	///
+	/// @param first the first lexeme of the run, which must be kept
+	/// @param last the last lexeme of the run, which must be kept
+	public bool collapsed(int first, int last) {
+		SourceView view = self.view;
+		int start = view.starts.get(first);
+		int end = view.starts.get(last + 1);
+		if (end <= start || !TokenSpacing.solid(view.source[start]) || !TokenSpacing.solid(view.source[end - 1])) { return self.collapse(first, last) == view.slice(start, end); }
+		int beforePrevious = -1;
+		int previous = -1;
+		for (int current = first; current <= last; current++) {
+			if (TokenSpacing.spacing(view.kinds.get(current))) { continue; }
+			if (previous >= 0) {
+				int gapStart = view.starts.get(previous + 1);
+				int gapLength = view.starts.get(current) - gapStart;
+				if (self.separated(beforePrevious, previous, current, last)) {
+					if (gapLength != 1 || view.source[gapStart] != ' ') { return false; }
+				} else if (gapLength != 0) {
+					return false;
+				}
+			}
+			beforePrevious = previous;
+			previous = current;
+		}
+		return true;
+	}
+
+	/// Whether the run holds adjacent string-literal pieces on separate lines.
+	///
+	/// Breaking a long literal into pieces on their own lines is the author's
+	/// layout; collapsing it would undo the reason to concatenate.
+	public bool splitsAdjacentStrings(int first, int last) {
+		SourceView view = self.view;
+		int previous = -1;
+		for (int current = first; current <= last; current++) {
+			int kind = view.kinds.get(current);
+			if (TokenSpacing.spacing(kind)) { continue; }
+			if (previous >= 0 && view.kinds.get(previous) == LEXEME_STRING && (kind == LEXEME_STRING || kind == LEXEME_WORD) && view.lines.get(current) > view.endLines.get(previous)) { return true; }
+			previous = current;
+		}
+		return false;
+	}
+
+	/// Whether the run holds a line comment.
+	public bool hasLineComment(int first, int last) {
+		for (int current = first; current <= last; current++) {
+			if (self.view.kinds.get(current) == LEXEME_LINE_COMMENT) { return true; }
+		}
+		return false;
+	}
+
+	/// Whether the run's layout is the author's to keep: it holds a comment,
+	/// a directive, a string that spans lines, or adjacent string pieces on
+	/// separate lines.
+	public bool protectedLayout(int first, int last) {
+		SourceView view = self.view;
+		for (int current = first; current <= last; current++) {
+			int kind = view.kinds.get(current);
+			if (kind == LEXEME_LINE_COMMENT || kind == LEXEME_BLOCK_COMMENT || kind == LEXEME_PREPROCESSOR) { return true; }
+			if (kind == LEXEME_STRING && view.lines.get(current) != view.endLines.get(current)) { return true; }
+		}
+		return self.splitsAdjacentStrings(first, last);
+	}
+
+	/// Splits a run into the pieces a multiline layout puts on separate lines.
+	///
+	/// @param first the first lexeme of the run
+	/// @param last the last lexeme of the run
+	/// @param beforeBoolean start a new piece before each `&&` and `||`
+	/// outside nested parentheses and brackets
+	/// @param afterComma end a piece after each `,` outside them
+	/// @param clampDepth treat a closing delimiter that has no opener in the
+	/// run as closing nothing
+	/// @returns two lexeme indexes for every piece: its first and its last
+	public Vector<int> segments(int first, int last, bool beforeBoolean, bool afterComma, bool clampDepth) {
+		SourceView view = self.view;
+		Vector<int> result = [];
+		int segmentFirst = -1;
+		int segmentLast = -1;
+		int parens = 0;
+		int brackets = 0;
+		for (int current = first; current <= last; current++) {
+			if (TokenSpacing.spacing(view.kinds.get(current))) { continue; }
+			int spelling = view.spellings.get(current);
+			if (spelling == SPELL_OPEN_PAREN) {
+				parens++;
+			} else if (spelling == SPELL_CLOSE_PAREN) {
+				parens--;
+				if (clampDepth && parens < 0) { parens = 0; }
+			} else if (spelling == SPELL_OPEN_BRACKET) {
+				brackets++;
+			} else if (spelling == SPELL_CLOSE_BRACKET) {
+				brackets--;
+				if (clampDepth && brackets < 0) { brackets = 0; }
+			}
+			bool outside = parens == 0 && brackets == 0;
+			if (beforeBoolean && outside && (spelling == SPELL_AND_AND || spelling == SPELL_OR_OR) && segmentFirst >= 0) {
+				result.push(segmentFirst);
+				result.push(segmentLast);
+				segmentFirst = -1;
+			}
+			if (segmentFirst < 0) { segmentFirst = current; }
+			segmentLast = current;
+			if (afterComma && outside && spelling == SPELL_COMMA) {
+				result.push(segmentFirst);
+				result.push(segmentLast);
+				segmentFirst = -1;
+			}
+		}
+		if (segmentFirst >= 0) {
+			result.push(segmentFirst);
+			result.push(segmentLast);
+		}
+		return result;
+	}
+}
+
+/// Measures text as the layout rules do: one column for each code point,
+/// with a tab reaching the next multiple of the tab width.
+///
+/// Every member is static.
+class LineWidth {
+	/// The byte offset at which the line holding byte `offset` starts.
+	class int lineStart(string source, int offset) {
+		int cursor = offset;
+		while (cursor > 0 && source[cursor - 1] != '\n') { cursor--; }
+		return cursor;
+	}
+
+	/// The length of `first[firstStart, firstEnd)` followed by `second`,
+	/// once every tab is expanded.
+	///
+	/// A line break inside the text counts as one character and starts the
+	/// columns again.
+	///
+	/// @param expandSecond false to count each tab of `second` as one character
+	/// @returns the number of characters after expansion
+	class int expanded(string first, int firstStart, int firstEnd, string second, bool expandSecond, int tabWidth) {
+		int column = 0;
+		int total = 0;
+		for (int index = firstStart; index < firstEnd; index++) {
+			int value = (int)(unsigned char)first[index];
+			if (value == 0x09) {
+				int step = tabWidth - column % tabWidth;
+				column += step;
+				total += step;
+			} else if (value == 0x0A || value == 0x0D) {
+				column = 0;
+				total++;
+			} else if (value < 0x80 || value >= 0xC0) {
+				column++;
+				total++;
+			}
+		}
+		int secondLength = second.length;
+		for (int index = 0; index < secondLength; index++) {
+			int value = (int)(unsigned char)second[index];
+			if (value == 0x09 && expandSecond) {
+				int step = tabWidth - column % tabWidth;
+				column += step;
+				total += step;
+			} else if (value == 0x0A || value == 0x0D) {
+				column = 0;
+				total++;
+			} else if (value < 0x80 || value >= 0xC0) {
+				column++;
+				total++;
+			}
+		}
+		return total;
+	}
+}

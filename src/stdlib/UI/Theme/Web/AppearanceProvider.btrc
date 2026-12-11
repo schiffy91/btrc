@@ -1,0 +1,61 @@
+//! Browser appearance: light or dark from `prefers-color-scheme`, high
+//! contrast from `prefers-contrast: more` or `forced-colors: active`, reduced
+//! transparency from `prefers-reduced-transparency`, and the accent colour
+//! from the CSS `AccentColor` system colour where the browser supports the
+//! keyword. The media queries' `change` events are counted as they arrive
+//! and `poll` reads the count without waiting. Browsers send no event when
+//! the accent changes, so a new accent is seen with the next reading.
+
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads the page's media features and watches their `change` events.
+class PlatformAppearance {
+	private IAppearanceObserver? _observer = null;
+	private uint32_t _seen = 0u;
+
+	/// A reader; nothing is watched until `start`.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "CSS media features"; }
+
+	/// The current settings.
+	///
+	/// @returns a new reading
+	public SystemAppearance read() {
+		var reading = SystemAppearance(btrcWebAppearanceDark() ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+		uint32_t accent = btrcWebAppearanceAccent();
+		if (accent != 0u) { reading.accent = Color.rgb8((int)((accent >> 24u) & 0xFFu), (int)((accent >> 16u) & 0xFFu), (int)((accent >> 8u) & 0xFFu)); }
+		reading.highContrast = btrcWebAppearanceHighContrast();
+		reading.reducedTransparency = btrcWebAppearanceReducedTransparency();
+		return reading;
+	}
+
+	/// Starts counting the media queries' `change` events for `observer`.
+	public void start(IAppearanceObserver observer) {
+		if (self._observer == null) { btrcWebAppearanceWatch(); }
+		self._observer = observer;
+		self._seen = btrcWebAppearanceChanges();
+	}
+
+	/// Passes the observer a fresh reading when a `change` event arrived
+	/// since the last call. Does not wait.
+	public void poll() {
+		IAppearanceObserver? observer = self._observer;
+		if (observer == null) { return; }
+		uint32_t changes = btrcWebAppearanceChanges();
+		if (changes == self._seen) { return; }
+		self._seen = changes;
+		observer.appearanceChanged(self.read());
+	}
+
+	/// Stops counting.
+	public void stop() {
+		if (self._observer == null) { return; }
+		self._observer = null;
+		btrcWebAppearanceUnwatch();
+	}
+}

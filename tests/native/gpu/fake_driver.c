@@ -35,7 +35,7 @@
     X(batch_set_stencil_reference) X(batch_set_vertex_buffer) X(batch_set_index_buffer) \
     X(batch_draw) X(batch_draw_indexed) X(batch_draw_indirect) X(batch_present) \
     X(fence_state) X(fence_wait) X(fence_destroy) \
-    X(surface_create) X(surface_configure) X(surface_acquire) X(surface_discard) X(surface_destroy) X(blas_gemm)
+    X(surface_create) X(surface_configure) X(surface_acquire) X(surface_discard) X(surface_destroy) X(surface_capabilities) X(blas_gemm)
 
 typedef enum FakeMember {
 #define X(name) FAKE_##name,
@@ -69,6 +69,9 @@ static bool fake_is_available = true;
 static bool fake_reject_zero_specialization = false;
 static uint32_t fake_fence_mode = 0u;
 static uint32_t fake_features = FAKE_DEFAULT_FEATURES;
+/* Bit (1 << BtrcGpuColorSpace) for each space a surface presents. */
+#define FAKE_DEFAULT_COLOR_SPACES ((1u << BTRC_GPU_COLOR_SPACE_DEFAULT) | (1u << BTRC_GPU_COLOR_SPACE_SRGB))
+static uint32_t fake_color_spaces = FAKE_DEFAULT_COLOR_SPACES;
 static FakeLimits fake_limits = {16384u, 2048u, 2048u, (uint64_t)1 << 36, (uint64_t)1 << 32, (uint64_t)1 << 36};
 /* Pending fences are numbered from 1; one is signaled once the released
  * mark has reached its number. */
@@ -876,21 +879,45 @@ static BtrcGpuSurface* fake_surface_create(BtrcGpuDevice* device, const BtrcGpuS
 
 static bool fake_surface_configure(BtrcGpuSurface* handle, const BtrcGpuSurfaceConfiguration* configuration, BtrcGpuError* error) {
     FakeSurface* surface = (FakeSurface*)(void*)handle;
-    (void)error;
-    fake_note(FAKE_surface_configure, "size=%ux%u format=%u presentMode=%u extendedRange=%d readable=%d", (unsigned)configuration->width, (unsigned)configuration->height, (unsigned)configuration->format, (unsigned)configuration->presentMode, (int)configuration->extendedRange, (int)configuration->readable);
+    uint32_t spaces;
+    fake_note(FAKE_surface_configure, "size=%ux%u format=%u presentMode=%u extendedRange=%d readable=%d colorSpace=%u", (unsigned)configuration->width, (unsigned)configuration->height, (unsigned)configuration->format, (unsigned)configuration->presentMode, (int)configuration->extendedRange, (int)configuration->readable, (unsigned)configuration->colorSpace);
+    pthread_mutex_lock(&fake_lock);
+    spaces = fake_color_spaces;
+    pthread_mutex_unlock(&fake_lock);
+    if (configuration->colorSpace > BTRC_GPU_COLOR_SPACE_SRGB && (spaces & (1u << configuration->colorSpace)) == 0u) {
+        return fake_fail(error, BTRC_GPU_UNSUPPORTED, "the fake display does not present the color space");
+    }
     surface->configuration = *configuration;
     return true;
 }
 
+static bool fake_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
+    (void)surface;
+    (void)error;
+    fake_note(FAKE_surface_capabilities, "%s", "");
+    pthread_mutex_lock(&fake_lock);
+    capabilities->colorSpaces = fake_color_spaces;
+    pthread_mutex_unlock(&fake_lock);
+    return true;
+}
+
+/* The format of a frame whose configuration names none. */
+static uint32_t fake_surface_format(const BtrcGpuSurfaceConfiguration* configuration) {
+    if (configuration->format != BTRC_GPU_FORMAT_UNDEFINED) { return configuration->format; }
+    if (configuration->extendedRange || configuration->colorSpace == BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16) { return BTRC_GPU_FORMAT_RGBA16_FLOAT; }
+    return configuration->colorSpace == BTRC_GPU_COLOR_SPACE_REC2020 ? (uint32_t)BTRC_GPU_FORMAT_RGB10A2_UNORM : (uint32_t)BTRC_GPU_FORMAT_BGRA8_UNORM;
+}
+
 /* The frame is a fresh texture of the configured size; an undefined format
- * becomes BGRA8_UNORM, or RGBA16_FLOAT when extended range was asked for. */
+ * becomes BGRA8_UNORM, RGB10A2_UNORM for BT.2020, or RGBA16_FLOAT when
+ * extended range or the extended linear space was asked for. */
 static bool fake_surface_acquire(BtrcGpuSurface* handle, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
     FakeSurface* surface = (FakeSurface*)(void*)handle;
     BtrcGpuTextureDescriptor descriptor;
     fake_note(FAKE_surface_acquire, "%s", "");
     memset(&descriptor, 0, sizeof descriptor);
     descriptor.dimension = BTRC_GPU_TEXTURE_2D;
-    descriptor.format = surface->configuration.format != BTRC_GPU_FORMAT_UNDEFINED ? surface->configuration.format : (surface->configuration.extendedRange ? (uint32_t)BTRC_GPU_FORMAT_RGBA16_FLOAT : (uint32_t)BTRC_GPU_FORMAT_BGRA8_UNORM);
+    descriptor.format = fake_surface_format(&surface->configuration);
     descriptor.width = surface->configuration.width;
     descriptor.height = surface->configuration.height;
     descriptor.depthOrLayers = 1u;
@@ -904,7 +931,8 @@ static bool fake_surface_acquire(BtrcGpuSurface* handle, BtrcGpuSurfaceFrame* fr
     frame->width = descriptor.width;
     frame->height = descriptor.height;
     frame->format = descriptor.format;
-    frame->extendedRange = surface->configuration.extendedRange && descriptor.format == BTRC_GPU_FORMAT_RGBA16_FLOAT;
+    frame->colorSpace = surface->configuration.colorSpace;
+    frame->extendedRange = descriptor.format == BTRC_GPU_FORMAT_RGBA16_FLOAT && (surface->configuration.extendedRange || frame->colorSpace == BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16);
     return true;
 }
 
@@ -976,6 +1004,7 @@ static const BtrcGpuDriver fake_driver = {
     fake_surface_destroy,
     fake_blas_gemm,
     NULL,
+    fake_surface_capabilities,
 };
 
 static const BtrcGpuDriver* const fake_backends[] = {&fake_driver};
@@ -988,6 +1017,7 @@ void btrc_gpu_fake_reset(void) {
     fake_reject_zero_specialization = false;
     fake_fence_mode = 0u;
     fake_features = FAKE_DEFAULT_FEATURES;
+    fake_color_spaces = FAKE_DEFAULT_COLOR_SPACES;
     fake_limits = fake_default_limits;
     fake_pending_released = fake_pending_issued;
     memset(fake_counts, 0, sizeof fake_counts);
@@ -1031,6 +1061,12 @@ void btrc_gpu_fake_release_fences(void) {
 void btrc_gpu_fake_set_features(uint32_t features) {
     pthread_mutex_lock(&fake_lock);
     fake_features = features;
+    pthread_mutex_unlock(&fake_lock);
+}
+
+void btrc_gpu_fake_set_color_spaces(uint32_t colorSpaces) {
+    pthread_mutex_lock(&fake_lock);
+    fake_color_spaces = colorSpaces;
     pthread_mutex_unlock(&fake_lock);
 }
 

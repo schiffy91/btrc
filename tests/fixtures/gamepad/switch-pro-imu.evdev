@@ -1,0 +1,13 @@
+# The Pro Controller's separate "(IMU)" input device (hid-nintendo v6.12:
+# INPUT_PROP_ACCELEROMETER). Constructed from the driver source.
+device Nintendo Switch Pro Controller (IMU)
+id 0005 057e 2009 8001
+driver nintendo
+property 6
+abs 0x00 -32767 32767 10 0 0
+abs 0x01 -32767 32767 10 0 0
+abs 0x02 -32767 32767 10 0 0
+abs 0x03 -32767000 32767000 10 0 0
+abs 0x04 -32767000 32767000 10 0 0
+abs 0x05 -32767000 32767000 10 0 0
+not-gamepad

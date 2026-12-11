@@ -303,6 +303,16 @@ void btrcShimWindowEndBatchUpdates(BtrcShimWindow* window);
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled);
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window);
 double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* window);
+/* The color space the frames on the window's surface are in from now on:
+ * 0 sRGB, 1 Display P3, 2 ITU-R BT.2020, 3 extended linear, the numbers of
+ * Library.GPU's GPUColorSpace. The GPU driver configures the swapchain
+ * itself. This is for what a swapchain cannot say: Android shows a wide
+ * gamut or an extended range only in a window whose color mode asks for it.
+ * While the space is extended linear, btrcShimWindowCurrentEdrHeadroom
+ * reports the display's headroom as it does after
+ * btrcShimWindowSetExtendedDynamicRange(window, true). A window is in sRGB
+ * until this is called. */
+void btrcShimWindowSetColorSpace(BtrcShimWindow* window, int colorSpace);
 
 /* Whether native controls and RGBA frames can be presented before a GPU view requests a device. */
 bool btrcShimWindowSupportsSoftware(BtrcShimWindow* window);

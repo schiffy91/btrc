@@ -234,6 +234,23 @@ capturable. Shutdown closes renderer aliases immediately, drains asynchronous
 work, then releases the GPU resources; the application shutdown loop keeps
 polling pending views, and product code must not spin on the UI thread.
 
+`view.configure(GPUViewConfiguration().depth(...).samples(4).space(...))`
+selects a depth attachment (`GPU_DEPTH_NONE`, `GPU_DEPTH_FLOAT32`,
+`GPU_DEPTH_FLOAT32_STENCIL8`), 1 or 4 samples resolved into the frame, and
+the color space frames present in (`GPU_COLOR_SPACE_SRGB`,
+`GPU_COLOR_SPACE_DISPLAY_P3`, `GPU_COLOR_SPACE_REC2020`,
+`GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16`). It may be called before `poll()`.
+`supportsColorSpace(space)` says whether the view's display presents a
+space; a space it does not present falls back to Display P3 and then sRGB,
+and `configuration().colorSpace` reports the one in use. Make pipelines from
+`frameRenderer().renderState()` after configuring, and again when the
+configuration or its color space changes. A view that is never configured
+draws as before: no depth, one sample, sRGB. On macOS a configured view owns
+the layer's color space and extended range, so `setExtendedDynamicRange`
+only records its preference there. The Shim views render offscreen in the
+space they settled on, and the window presents in the widest space its
+views use; the painter converts the rest.
+
 `GUI.capture(root, layers)` returns an image of a view subtree with each
 `GUICaptureLayer`'s completed GPU readback composed in. It does not depend on
 capturing an unlocked desktop. The Linux window already composites its GPU
@@ -395,10 +412,19 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   advertises it. If no directory portal is available, it returns a
   backend-unavailable outcome.
 - `SharedFrameView` (`Linux/Wayland/SharedFrame.c` and `Linux/DmaBufReceiver.c`)
-  presents completed single-plane linear DRM `XRGB8888` and `ARGB8888` DMA-BUFs
-  backed by `udmabuf` or the kernel `system` DMA heap (verified via
-  `/proc/self/fdinfo`), preserving z-order composition and `GUI.capture`.
-  Driver-backed GPU DMA-BUF exporters and non-linear modifiers are rejected.
+  presents completed DMA-BUFs two ways. A single-plane linear DRM `XRGB8888`
+  or `ARGB8888` buffer backed by `udmabuf` or the kernel `system` DMA heap
+  (verified via `/proc/self/fdinfo`) is read into the scene, preserving
+  z-order composition and `GUI.capture`. Any other buffer, a GPU driver's
+  included, is handed to the compositor without a copy through
+  `zwp_linux_dmabuf_v1` (version 3 `modifier` events or the version 4 default
+  feedback) when the compositor advertises its format and modifier and offers
+  `wp_viewporter` and `wl_subcompositor`. It shows on a child surface above
+  the window's own content and is not part of `GUI.capture`. A buffer the
+  compositor does not advertise or refuses is rejected.
+- `Canvas2DView` (`Linux/Wayland/Canvas2D.c`, `Canvas2DRaster.c`) rasterizes a
+  recorded drawing in memory when the drawing, the view's size or the scale
+  changes, and the software scene composes the kept pixels.
 - The optional [embedded-web package](../../../packages/embedded-web/README.md)
   supplies the WebKitGTK control outside `src/stdlib` through the toolkit-neutral
   external-control ABI in `EmbeddedWebHost/BtrcEmbeddedWebHost.h`. Call
@@ -479,7 +505,10 @@ the system's own views through JNI (`Android/Java`, package `dev.btrc.shim`):
 - An app has no pkg-config search path, so its build gives the compiler and
   the linker the GPU driver's libraries (Library.GPU's manifest names them)
   and packs them and the shim's Java into the app (`tests/targets/android/gui.py` does this
-  for tests, with the SDK's own tools).
+  for tests, with the SDK's own tools). `ShimActivity` also installs the
+  Java halves of other packages and calls them, so those go into the app
+  too: Library.UI.Theme's `Android/Appearance.java` among them, which
+  `onConfigurationChanged` tells of each change.
 
 On iOS and iPadOS the same provider runs over `IOS/UIKit*.m`:
 
@@ -567,6 +596,8 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 | `IButton.btrc`, `ITextField.btrc`, `ILabel.btrc`, `ISelect.btrc`, `ISlider.btrc` | Control contracts, with the portable `ButtonTypography` and `SelectTypography` limits. |
 | `IImageView.btrc`, `IImageHandle.btrc` | Image presentation and worker-safe native image handles. |
 | `IProgressIndicator.btrc`, `ILevelIndicator.btrc` | Indicator contracts. |
+| `ICanvas2DView.btrc`, `Canvas2DView.btrc`, `Canvas2D.btrc` | A view that keeps a recorded 2D drawing and redraws it itself, and the recorder: `Canvas2DDrawing`, `Canvas2DPath`, `Canvas2DGradient`. `Canvas2DList.c` checks and walks a drawing for each platform's painter. |
+| `ISharedFrameView.btrc`, `SharedFrameView.btrc` | A view that shows frames another process publishes without a copy, polled with `presentPending()` or pushed through `onFrameAvailable`. |
 | `IGPUView.btrc` | GPU child view contract: frames, `@gpu` pipelines, readbacks. |
 | `GPUFrameStream.btrc` | `GPUFrameStream<T>`: host-written per-frame GPU buffers, three deep so a frame never overwrites what an earlier frame still reads. |
 | `IDirectoryPicker.btrc` | Directory-picker request/outcome values and contract. |
