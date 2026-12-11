@@ -284,6 +284,7 @@ SURFACE: dict[str, list[tuple[str, str, str, tuple[str, ...]]]] = {
         ("public", "bool", "submit", ()),
         ("public", "GPUReadbackState", "state", ()),
         ("public", "GPUReadbackState", "poll", ()),
+        ("public", "GPUReadbackState", "wait", ("long",)),
         ("public", "bool", "isOpen", ()),
         ("public", "string", "error", ()),
         ("public", "Image", "takeImage", ()),

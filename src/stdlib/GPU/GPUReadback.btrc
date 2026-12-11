@@ -25,7 +25,7 @@ enum GPUReadbackState {
 /// A non-blocking capture of a frame, a texture or a buffer range. The copy
 /// is recorded when the readback is created; submit() hands its batch to the
 /// GPU (for a frame: presents it), poll() reports progress without ever
-/// blocking, and takeImage or takeBytes returns the bytes once READY and
+/// blocking, wait() blocks on the copy's fence, and takeImage or takeBytes returns the bytes once READY and
 /// closes the readback. A readback of a surface frame stays on the UI
 /// thread. Nothing calls back into it, so close() completes at once.
 ///
@@ -209,6 +209,19 @@ class GPUReadback implements ICallbackRegistration {
 			self.fail(GPUDriver.failureMessage(fence.error()));
 		}
 		return self._state;
+	}
+
+	/// Blocks for at most the limit while the copy is MAPPING, on the fence
+	/// that signals its end (for a frame: the present fence), then returns
+	/// poll(). MAPPING means the time ran out; the copy keeps running and can
+	/// be waited on again. Any other state returns at once.
+	@blocking(gpuWait)
+	public GPUReadbackState wait(long timeoutMilliseconds = 30000) {
+		if (self.poll() != GPU_READBACK_MAPPING) { return self._state; }
+		var fence = self._fence;
+		if (fence == null) { self.fail("GPU readback lost its fence"); return self._state; }
+		fence.wait(timeoutMilliseconds);
+		return self.poll();
 	}
 
 	private GPUStagingBuffer readyBytes() {

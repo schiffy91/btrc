@@ -904,6 +904,7 @@ stdlib/GPUBufferRanges.btrc
 stdlib/GPUCrossThreadUse.btrc
 stdlib/GPUMappedFile.btrc
 stdlib/GPUReadbackPolling.btrc
+stdlib/GPUReadbackWait.btrc
 stdlib/GPUTextureUploads.btrc
 stdlib/GameInput.btrc
 stdlib/Glob.btrc
