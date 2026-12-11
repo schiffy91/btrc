@@ -52,6 +52,7 @@ class LinuxAppDir {
 	/// @throws when a tool is missing, a step fails, or verification fails
 	public string create(string outDir, string appImageTool) {
 		if (self.patchelf.isEmpty() || self.ldd.isEmpty()) { throw "Linux bundling needs patchelf and ldd on PATH"; }
+		if (!appImageTool.isEmpty() && self.config.icon.isEmpty()) { throw "an AppImage needs [bundle].icon (a PNG); add one, or pass --no-appimage for the AppDir alone"; }
 		string appDir = PathTools.join(outDir, f"{self.config.name}.AppDir");
 		string work = BundleFiles.stage(appDir);
 		string usr = PathTools.join(work, "usr");
@@ -123,7 +124,7 @@ class LinuxAppDir {
 		];
 		if (!self.config.summary.isEmpty()) { lines.push(f"Comment={self.config.summary}"); }
 		lines.push(f"Exec={executable}");
-		lines.push(f"Icon={self.config.id}");
+		if (!self.config.icon.isEmpty()) { lines.push(f"Icon={self.config.id}"); }
 		lines.push("Terminal=false");
 		lines.push(f"Categories={self.config.linux.categories.join(";")};");
 		return f"{lines.join("\n")}\n";
