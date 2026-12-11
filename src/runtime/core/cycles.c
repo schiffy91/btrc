@@ -2728,18 +2728,18 @@ static inline int __btrc_arc_release_acyclic(
     return 0;
 #else
     if (!runtime_type->visit) {
+        /* Once the decrement lands another thread may free the object, so the
+         * fast path touches nothing after it. It runs only when the release
+         * cannot leave a witness root to clear: no heap edges and no witness
+         * bit. Anything else takes the locked path below. */
         int cur = atomic_load_explicit(&header->rc, memory_order_relaxed);
         if (cur > 1
                 && atomic_load_explicit(&header->edge_rc, memory_order_relaxed) == 0
+                && !(atomic_load_explicit(&header->witness_root, memory_order_seq_cst) & 1u)
                 && atomic_load_explicit(&header->state, memory_order_acquire) == __BTRC_ARC_LIVE
                 && atomic_compare_exchange_strong_explicit(
                     &header->rc, &cur, cur - 1,
                     memory_order_seq_cst, memory_order_relaxed)) {
-            if ((atomic_load_explicit(&header->witness_root, memory_order_seq_cst) & 1u)
-                    && cur - 1 <= atomic_load_explicit(&header->edge_rc, memory_order_acquire)) {
-                atomic_fetch_and_explicit(&header->witness_root, (unsigned char)~1u, memory_order_relaxed);
-                __btrc_arc_bump_epoch();
-            }
             return 0;
         }
     }
