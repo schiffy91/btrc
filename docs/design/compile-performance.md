@@ -6521,3 +6521,102 @@ beats (32.0 s of audio, median of 7; peak and RMS identical at every level):
 level and leaves 1.3x realtime for offline rendering. The cold plan's own cost
 is per-unit dependency scans (39.0 s summed) and cache validation (13.6 s
 summed), which Linux pays because it has no preprocessing receipt provider.
+
+## Cold builds without dependency scans, and edits (December 11, continued)
+
+Same PC and project family as the section above; every row names its load.
+The btrcc is gcc 15.3 `-O2`, built from this branch after merging main. Cold
+means a fresh btrcc cache, generation state, object cache and output: a
+release (`-O2`) build of btrdaw-ui, btrcc first and then the native plan.
+
+### Observed compiles
+
+A Linux host has no preprocessing receipt provider, so every cold unit ran
+`clang -E` twice: once before compiling it, to name its object, and once
+after, to check that nothing changed while it compiled. A unit that no direct
+record names now compiles once with `-MD -MF` and
+`-Xclang -header-include-file`, and the files clang reports reading become
+its object's key: compiler identity, arguments, environment and the digest of
+every input. The key is a manifest marked `"observed": "compile"`, so no
+probe can produce it; only a direct record names it, and the next build finds
+the object through that record. It is stored only when the source hashes the
+same after the compile as before and every other input's `mtime` and `ctime`
+are more than two seconds older than the compile's start. Otherwise the unit
+is compiled again on the preprocessing path. On 60 random btrdaw units the
+reported inputs matched the scan's dependency set exactly, apart from the
+prelude header, which the key leaves out as the probe key does, and the
+objects were byte-identical with and without the extra flags. A compiler that
+is not clang, a response file, modules or an explicit PCH keep the old path;
+`BTRC_NATIVE_OBSERVED_COMPILES=0` turns it off.
+
+Cold btrdaw-ui, two runs each, btrcc and plan at the same `--jobs`:
+
+| Jobs | Observed | Total | btrcc | Plan | Scans (summed) | Validation (summed) | btrcc peak PSS | Load |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 4 | off | 57.9 / 59.3 s | 20.9 / 22.5 s | 37.0 / 36.8 s | 42.0 / 41.6 s | 14.9 / 14.6 s | 5.4 GB | 10.9 / 12.9 |
+| 4 | on | 48.5 / 48.9 s | 21.9 / 22.6 s | 26.6 / 26.3 s | 0 | 4.0 / 3.9 s | 5.4 GB | 9.2 / 8.9 |
+| 32 | off | 32.2 / 31.8 s | 21.6 / 21.1 s | 10.6 / 10.7 s | 78.2 / 79.6 s | 32.5 / 33.9 s | 31.2 / 20.5 GB | 9.1 / 7.3 |
+| 32 | on | 29.1 / 30.6 s | 20.7 / 21.3 s | 8.3 / 9.3 s | 0 | 11.5 / 13.6 s | 25.7 / 23.0 GB | 11.6 / 11.4 |
+
+PSS is the btrcc process tree's peak proportional set size (summed RSS
+counts each forked worker's shared pages again: 9.0 GB at 4 jobs, 52 GB at
+32).
+
+### Jobs
+
+`btrc-build` already uses `Platform.cpuCount()` when neither `--jobs` nor
+`[defaults].jobs` is set. It passed the same number to btrcc's module-unit
+workers and to the plan. btrcc's workers are forks that each keep a
+copy-on-write image of the program, and more of them do not shorten its wall
+time (20.7 to 22.6 s at 4 or 32), while the plan's compiles scale. That is the
+likely reason btrdaw pinned `jobs = 4`: 32 workers peak at 20 to 31 GB, which
+does not fit beside other work on a 64 GB machine. `btrc-build` now caps
+btrcc at 4 workers and gives the plan every job. btrdaw's `jobs = 4` should be
+removed; the cap protects memory now, and leaving the line in keeps the plan
+at 4.
+
+With btrcc at 4 workers and the plan at 32 (observed compiles on), cold
+btrdaw-ui took 32.3 s at load 14.5: btrcc 23.4 s and the plan 8.9 s.
+
+What is left of cold is btrcc's own 20 to 22 s, of which 11 to 12 s is serial
+frontend work (lex, parse, visibility, analysis); threads cannot help it while
+the runtime holds one ARC lock. Under 10 s cold needs the frontend changes
+below.
+
+### Edits
+
+The two reuse designs were re-read for this step. Neither alone reaches the
+2 s edit target, and the first is too wide for one change:
+
+- `stage-b-reuse-keys.md` needs its groundwork G1 to G13 in both compilers
+  first: consulted-fact logs in 14 query namespaces, skip-unchanged
+  journals, analysis tables made private, and canonical orders (G12). G12
+  changes emitted C, so every frozen boundary record would be captured
+  again.
+- Even with analysis skipped entirely, a one-process leaf edit still pays
+  about 5 to 6 s in btrcc on the PC: resolve and native bindings 1.1 s, lex
+  and parse 1.0 s, visibility 0.9 s, the declarations lowering session
+  0.9 s, and loading and checking 437 stored records 1.35 s.
+  `separate-compilation.md` reaches the same conclusion: the edit budget
+  needs its resident compiler (step 4), and a resident compiler needs Stage
+  B's in-memory invalidation too.
+
+This change adds the tests both routes must pass:
+`test_module_unit_staleness.py` builds clean and incremental side by side
+after a leaf body edit, a default-argument interface change, a new
+`Vector<Entry>` instantiation, a deleted module, a renamed type and a
+comment-only change, with both compilers, in debug and release, and requires
+byte-identical units. A second test requires btrcpy and btrcc to emit the
+same units for each edited program and runs it. Today a leaf body edit
+relowers one group in both compilers; the interface, instance-set and rename
+edits relower more than their dependents because the keys still cover
+whole-program facts.
+
+The next measured lever for a Linux leaf edit is smaller. Checking each
+stored record recomputes its shared-declaration digest, which hashes the
+concatenated 64-character digests of every declaration in the group's
+closure. In a gprof run of a leaf edit, about 650 MB of portable SHA-256
+went through string digests, and these 500 checks are the only large ones;
+that is most of the 0.8 s `u-record-parse` (the Mac's CommonCrypto provider
+makes it cheaper). The digest exists only in btrcc, so a cheaper form changes no
+emitted C.
