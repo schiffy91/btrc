@@ -374,7 +374,7 @@ WINDOWS_SKIPS = {
 }
 
 # Hosted macos-15 skips from macOS runs 37110991739 (5b57618) and 37099829848
-# (379ab93), and the three hardware-tier skips its manifest admits.
+# (379ab93), and the four hardware-tier skips its manifest admits.
 E40_NO_PRESENTATION = (
     "this hosted runner's GPU presents no frames (direct Metal control: 20 acquired, 20 completed, 0 presented)"
 )
@@ -406,6 +406,12 @@ HOSTED_SKIPS = {
     "e40-presented-frames": (
         "tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-host-sheet]",
         E40_NO_PRESENTATION,
+    ),
+    # From macOS run 48734725166 (e2281c085).
+    "vulkan-render-gpu-hang": (
+        "tests/unit/python/test_gpu_vulkan_driver.py::test_render_case[indexed]",
+        "this hosted runner's GPU hung the render command buffer "
+        "(Metal: Caused GPU Hang Error (00000003:kIOGPUCommandBufferCallbackErrorHang))",
     ),
     "windows-daemon-native": (
         "tests/unit/python/test_windows_daemon_image.py::test_native_image_verification_holds_and_releases_files[windows-aarch64]",
@@ -500,6 +506,7 @@ def test_the_hosted_macos_manifest_expects_only_platform_and_hardware_skips():
         "coreaudio-output-device",
         "gpu-device",
         "e40-presented-frames",
+        "vulkan-render-gpu-hang",
     }
     for rule in hardware.values():
         assert rule.covered_by == ("macos",), rule.id
