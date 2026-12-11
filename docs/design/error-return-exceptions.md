@@ -457,7 +457,12 @@ counters already diverge because btrcc lowers every generic-instance member
   A name is numbered at its first occurrence in the existing traversal,
   where a goto, a label and an `unwind` each count as an occurrence at their
   statement. Source labels written by the user are not renumbered.
-- **Stage 5 allocates no name.** It creates no temporary (D1).
+- **Stage 5 allocates no name.** The error-effect owners create no
+  temporary (D1). The one exception is loop versioning
+  (`ir/optimization/loops.py`, `Loops.btrc`), which names the labels of a
+  copied loop and its hoisted data pointers from the module's temporary
+  names before renumbering, so renumbering treats them like any other
+  generated name.
 - **Prefixes**, one per purpose:
 
 | Prefix | What | Allocated when |

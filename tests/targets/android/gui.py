@@ -27,6 +27,7 @@ USB_HOST_JAVA = ROOT / "src/stdlib/Hardware/USB/Android"
 GAMEPAD_JAVA = ROOT / "src/stdlib/Hardware/Gamepad/Android"
 MEDIA_TRASH_JAVA = ROOT / "src/stdlib/System/FileSystem/Android"
 MIDI_JAVA = ROOT / "src/stdlib/Media/MIDI/Android"
+SYSTEM_POWER_JAVA = ROOT / "src/stdlib/System/Power/Android"
 THEME_JAVA = ROOT / "src/stdlib/UI/Theme/Android"
 ACTIVITY = "dev.btrc.shim.ShimActivity"
 ABIS = {"x86_64": "x86_64-linux-android29", "arm64-v8a": "aarch64-linux-android29"}
@@ -34,6 +35,7 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}" android:versionCode="1" android:versionName="1">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="{target}"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application android:label="{label}" android:hasCode="true" android:extractNativeLibs="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name="{activity}" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustNothing|stateAlwaysHidden" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale">
             <intent-filter>
@@ -156,7 +158,17 @@ class GUIAppBuilder:
             encoding="utf-8",
         )
         dex = self.dex(
-            [SHIM_JAVA, MEDIA_TRASH_JAVA, MIDI_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, GAMEPAD_JAVA, THEME_JAVA, *java],
+            [
+                SHIM_JAVA,
+                MEDIA_TRASH_JAVA,
+                MIDI_JAVA,
+                SYSTEM_POWER_JAVA,
+                USB_HOST_JAVA,
+                BLUETOOTH_JAVA,
+                GAMEPAD_JAVA,
+                THEME_JAVA,
+                *java,
+            ],
             work,
         )
         linked = work / "linked.apk"

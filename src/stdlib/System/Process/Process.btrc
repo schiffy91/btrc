@@ -161,6 +161,13 @@ class Process {
 	/// @param errorLog a file that receives the child's stderr, created or
 	/// emptied with mode `0o600`; "" lets the child write to the caller's
 	/// stderr
+	/// @param cwd the child's working directory; "" for the current one
+	/// @param environment `NAME=value` entries that replace or add to the
+	/// inherited environment
+	/// @param unsetEnvironment names the child does not inherit
+	/// @param killOnDrop whether the operating system also ends the child
+	/// when this process dies without closing the session; see the
+	/// `PipeProcess` constructor
 	/// @returns the open session
 	/// @throws the messages the `PipeProcess` constructor throws
 	/// @platform ios unsupported Does not build: the Unix provider starts
@@ -168,9 +175,9 @@ class Process {
 	/// marks unavailable, and an iOS app cannot start a child process.
 	/// @see PipeProcess
 	@blocking(spawn)
-	class PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+	class PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], bool killOnDrop = false) {
 		BlockingGuard.check("Process.pipe");
-		return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment);
+		return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment, killOnDrop=killOnDrop);
 	}
 
 	/// Replaces the running program with another one in the same process.

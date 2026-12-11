@@ -19,7 +19,8 @@ enum ViewCursorKind {
 	VIEW_CURSOR_RESIZE_NESW,
 	VIEW_CURSOR_COPY,
 	VIEW_CURSOR_MOVE,
-	VIEW_CURSOR_NOT_ALLOWED
+	VIEW_CURSOR_NOT_ALLOWED,
+	VIEW_CURSOR_NONE
 };
 
 /// Custom RGBA pixel cursor with hotspot coordinates in image pixels.
@@ -30,12 +31,16 @@ class CursorImage {
 	public int hotX;
 	/// Vertical hotspot offset from the image's top edge in pixels.
 	public int hotY;
+	/// Image pixels per logical point. A 64 by 64 image at scale 2 is drawn 32 by 32 points, sharp on a display with two pixels per point.
+	public double scale;
 
-	/// Builds a pixel cursor descriptor with the given hotspot.
-	public CursorImage(Image image, int hotX = 0, int hotY = 0) {
+	/// Builds a pixel cursor descriptor with the given hotspot and scale.
+	public CursorImage(Image image, int hotX = 0, int hotY = 0, double scale = 1.0) {
+		if (!(scale > 0.0)) { throw "CursorImage: the scale must be positive"; }
 		self.image = image;
 		self.hotX = hotX;
 		self.hotY = hotY;
+		self.scale = scale;
 	}
 }
 

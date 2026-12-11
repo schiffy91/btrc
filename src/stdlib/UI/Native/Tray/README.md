@@ -4,8 +4,12 @@
 (`Tray`, `TrayItem`, `TraySignal` in `TrayModel.btrc`). `SystemTray` holds an
 `ITray` (`ITray.btrc`) that the package's `TrayProvider` factory creates for the
 compilation target: `MacOS/MacOSTray` (AppKit) on macOS, `Linux/LinuxTray`
-(StatusNotifierItem over D-Bus) on Linux. Windows has no provider and fails
-explicitly during provider selection.
+(StatusNotifierItem over D-Bus) on Linux and `Windows/WindowsTray`
+(`Shell_NotifyIconW`) on Windows. iOS, Android and the browser get
+`Unsupported/TrayProvider`, so `SystemTray.isAvailable()` is false there.
+
+A program whose menu calls back into itself uses the typed tray item below
+instead of shell commands.
 
 ```btrc
 SystemTray("App").item("Open", "open https://example.com")
@@ -19,6 +23,75 @@ a `TraySignal.quit()` item is activated or `quit()` is called;
 native failure is thrown from `pump()` and `run()` on both platforms rather
 than ending the loop normally. `close()` removes the item and is idempotent. Shell commands and check-item probes execute synchronously, so
 callers must keep them bounded.
+
+## Typed tray items
+
+`GUI.createTrayItem()` (in `Library.UI.Native`) returns an `ITrayItem`
+(`../ITrayItem.btrc`) owned by the initialized GUI application. Its menu is an
+ordinary `Menu` (`../Menu.btrc`) of actions, separators and submenus with
+enabled and checked states, and its choices reach an `IMenuHandler` on the UI
+executor, after the system has closed the menu.
+
+```btrc
+GUI.initialize();
+if (GUI.supportsTrayItems()) {
+	var item = GUI.createTrayItem();
+	item.setTitle("Sync");
+	item.setIcon(picture, true);
+	item.setMenu(Menu().add(1, "Paused", true, true).addSeparator()
+		.addSubmenu(Menu("Folders").add(2, "Documents").add(3, "Photos", false))
+		.add(9, "Quit"));
+	item.onAction(handler, scope);
+	item.setVisible(true);
+}
+GUI.run();
+```
+
+A new item is hidden and empty. `setMenu` validates the menu and copies it;
+a standard edit item is refused. `onAction` takes one receiver at a time under
+a `CallbackScope`; cancelling it drops choices that are still queued.
+`nativeMenu()` reads the menu back from the native objects and
+`performAction(id)` chooses an entry through the item's own native dispatch,
+so tests never need global input. `close()` removes the item; `GUI.close()`,
+and so the end of `GUI.run()`, closes every item still open.
+`GUI.supportsTrayItems()` is false on iOS, Android and the browser, where
+`createTrayItem()` throws.
+
+`UI/Native` depends on this package, not the other way round, so the item is
+split in two. `GUITrayItem.btrc` in `UI/Native` validates the `Menu`, keeps the
+receiver and posts each choice to the application's executor.
+`TrayItemPeer.btrc` here is the native side: `TrayItemPeers.create` picks the
+`TrayItemPeerProvider` of the target, and a menu crosses as a stream of rows
+(`ITrayMenuSink`: action, separator, open and close submenu) in both
+directions.
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Native object | `NSStatusItem` with an `NSMenu` | `Shell_NotifyIconW` icon, `TrackPopupMenuEx` popup | StatusNotifierItem with a `com.canonical.dbusmenu` menu |
+| Title | shown in the bar with the icon | the tooltip while there is none | the host's name for the item and its tooltip title |
+| Template icon | `NSImage.template` | drawn as given | drawn as given |
+| Choices arrive | through the application's run loop | through the UI thread's message loop | by `service()` every 50 ms while shown |
+| `performAction` | `performActionForItemAtIndex:` | the item's window procedure | the `Event` call a host sends, answered by the same code |
+
+On macOS the provider is `MacOS/MacOSTrayItem.btrc`, built on the AppKit
+bindings of this package, and an icon reaches AppKit as an uncompressed TIFF
+of the RGBA pixels, 18 points high. On Windows it is
+`Windows/WindowsTrayItem.btrc` over the `btrcWin32StatusItem*` functions of
+`Windows/Win32Tray.c`. A menu command there is the entry's place in the menu
+plus one, mapped back to the application's id when chosen, so ids need not fit
+in 16 bits. The item's hidden top-level window hears `TaskbarCreated` and
+adds the icon again after the shell restarts. On Linux it is
+`Linux/LinuxTrayItem.btrc` (the session-bus connection) and
+`Linux/LinuxTrayItemProtocol.btrc` (the two objects as messages in and
+messages out). The item is on the bus only while it is visible: showing it
+owns `org.kde.StatusNotifierItem-<pid>-<connection serial>` and registers with
+the watcher, and showing it throws when there is no session bus or no watcher.
+Showing it waits on the UI thread for those answers, at most 2 seconds for the
+registration. A replaced watcher is registered with again, and that answer is
+read in a later service turn. Losing the bus hides the item;
+`isVisible()` then returns false and `setVisible(true)` connects again. The
+GUI event loop has no hook for another descriptor, so the connection is read
+by pull on the UI thread.
 
 ## Status lines and attention
 

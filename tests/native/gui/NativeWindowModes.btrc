@@ -1,0 +1,102 @@
+import Library.Testing.Expect;
+import Library.Media.Image;
+import Library.UI.Native;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.MacOS.MacOSWindow;
+import Library.Interop.Callback;
+
+/* Window modes on AppKit, in a program BTRC_GUI_BACKGROUND keeps from ever
+ * becoming the active application: it never holds the pointer or the
+ * keyboard, and never takes the screen. What it checks is state and the
+ * reasons reported, not captured input. */
+
+class ModeLog implements IWindowModeHandler {
+	public Vector<WindowModeEvent> events = [];
+
+	public void modeChanged(WindowModeEvent event) { self.events.push(event); }
+}
+
+class MotionLog implements IWindowPointerMotionHandler {
+	public int calls = 0;
+
+	public void pointerMoved(PointerMotionEvent event) { self.calls++; }
+}
+
+void expectChange(ModeLog log, int index, WindowMode mode, bool active, WindowModeChangeReason reason) {
+	Expect.isTrue(log.events.length > index, "a mode change was reported");
+	var event = log.events.get(index);
+	Expect.isTrue(event.mode == mode && event.active == active && event.reason == reason, "the reported change has its mode, state and reason");
+}
+
+int main() {
+	GUI.initialize();
+	var native = MacOSWindow("Window modes", 320.0, 200.0);
+	IWindow window = native;
+	var log = ModeLog();
+	var motion = MotionLog();
+	var scope = CallbackScope();
+	window.onModeChanged(log, scope);
+	window.onPointerMotion(motion, scope);
+	var panel = GUI.createPanel(RGBA(40, 90, 160, 255));
+	window.attachRoot(panel);
+	window.show();
+	native.dispatchPendingEvents();
+
+	Expect.isTrue(window.supportsMode(WINDOW_MODE_FULL_SCREEN));
+	Expect.isTrue(window.supportsMode(WINDOW_MODE_POINTER_LOCK));
+	Expect.isFalse(window.isFullScreen() || window.isPointerLocked() || window.isKeyboardGrabbed(), "a new window has no mode");
+
+	// Only the key window of the active application can hold the pointer.
+	window.setPointerLock(true);
+	native.dispatchPendingEvents();
+	expectChange(log, 0, WINDOW_MODE_POINTER_LOCK, false, WINDOW_MODE_CHANGE_REFUSED);
+	Expect.isFalse(window.isPointerLocked());
+	Expect.isTrue(motion.calls == 0);
+	window.setPointerLock(false);
+	native.dispatchPendingEvents();
+	Expect.isTrue(log.events.length == 1, "letting go of a pointer the window does not hold changes nothing");
+
+	// Full screen waits for the application to become active, so the screen is left alone.
+	window.setFullScreen(true);
+	native.dispatchPendingEvents();
+	Expect.isFalse(window.isFullScreen());
+	Expect.isTrue(log.events.length == 1, "a full-screen request that waits reports nothing yet");
+	window.setFullScreen(false);
+	native.dispatchPendingEvents();
+	Expect.isFalse(window.isFullScreen());
+	Expect.isTrue(log.events.length == 1, "a request taken back before it applied reports nothing");
+
+	// The keyboard grab needs the Accessibility permission, and the active window.
+	if (window.supportsMode(WINDOW_MODE_KEYBOARD_GRAB)) {
+		window.setKeyboardGrab(true);
+		native.dispatchPendingEvents();
+		expectChange(log, 1, WINDOW_MODE_KEYBOARD_GRAB, false, WINDOW_MODE_CHANGE_REFUSED);
+		print("keyboard grab: supported, refused in the background");
+	} else {
+		bool threw = false;
+		try { window.setKeyboardGrab(true); } catch (string error) { threw = error.contains("keyboard grab"); }
+		Expect.isTrue(threw, "asking for a mode the system lacks throws");
+		print("keyboard grab: unsupported without the Accessibility permission");
+	}
+	Expect.isFalse(window.isKeyboardGrabbed());
+	window.setKeyboardGrab(false);
+
+	// The hidden cursor and a pixel cursor drawn at two pixels per point.
+	panel.setCursor(VIEW_CURSOR_NONE);
+	var arrow = Image(64, 64);
+	Expect.isTrue(panel.setPixelCursor(CursorImage(arrow, 8, 8, 2.0)), "a 64 pixel cursor at scale 2 is accepted");
+	Expect.isTrue(panel.setPixelCursor(null), "the pixel cursor is cleared");
+	panel.setCursor(VIEW_CURSOR_DEFAULT);
+	bool refused = false;
+	try { CursorImage(arrow, 0, 0, 0.0); } catch (string error) { refused = true; }
+	Expect.isTrue(refused, "a cursor scale must be positive");
+
+	int reported = log.events.length;
+	Expect.isTrue(window.close() == CALLBACK_CANCELLATION_COMPLETE || window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(log.events.length == reported, "closing ends the modes without reporting");
+	Expect.isFalse(window.isFullScreen() || window.isPointerLocked() || window.isKeyboardGrabbed(), "a closed window has no mode");
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	print("PASS: AppKit window modes report refusals in the background and end on close");
+	return 0;
+}

@@ -239,8 +239,14 @@ def test_reference_pipeline_publishes_and_reuses_complete_bundles(tmp_path, monk
     )
 
 
-@pytest.mark.parametrize("damage", ["interface.header", "link-plan.json"])
-def test_native_generation_validates_all_module_artifacts(store, tmp_path, module_record_driver, damage):
+@pytest.mark.parametrize("damage", ["unit.c", "unit-digest", "interface.header", "link-plan.json"])
+def test_native_generation_checks_the_unit_text_it_restores(store, tmp_path, module_record_driver, damage):
+    """A stored generation restores only each referenced unit's C text.
+
+    That text must match the digest both the generation and the entry's receipt
+    list. The entry's other files are checked when a compile reuses the entry,
+    so damaging them leaves the generation a hit but the module entry a miss.
+    """
     cache, data, entry = _bundle(store)
     _put(cache, data)
     prefix = str(tmp_path / "program")
@@ -248,7 +254,23 @@ def test_native_generation_validates_all_module_artifacts(store, tmp_path, modul
     data.update(prefix=prefix, plan=json.dumps({"schema": 5, "emitted-units": [prefix + "." + name + ".c"]}))
     built = _native(module_record_driver, tmp_path, {**data, "mode": "generation-put"})
     assert built["generation_hit"] and built["unit"] == data["text"]
-    (entry / damage).unlink()
-    assert not _native(module_record_driver, tmp_path, {**data, "mode": "generation-get"})["generation_hit"]
+    if damage == "unit.c":
+        unit = entry / "unit.c"
+        unit.write_bytes(b"!" + unit.read_bytes()[1:])
+    elif damage == "unit-digest":
+        receipt = entry / "record.txt"
+        version, key, hashes, record = receipt.read_text().split("\n", 3)
+        digests = hashes.split()
+        digests[1] = "0" * 64
+        receipt.write_text("\n".join([version, key, " ".join(digests), record]))
+    else:
+        (entry / damage).unlink()
+    loaded = _native(module_record_driver, tmp_path, {**data, "mode": "generation-get"})
+    assert not loaded["hit"]
+    if damage in {"unit.c", "unit-digest"}:
+        assert not loaded["generation_hit"]
+    else:
+        assert loaded["generation_hit"] and loaded["unit"] == data["text"]
     _put(cache, data)
-    assert _native(module_record_driver, tmp_path, {**data, "mode": "generation-get"})["generation_hit"]
+    restored = _native(module_record_driver, tmp_path, {**data, "mode": "generation-get"})
+    assert restored["generation_hit"] and restored["hit"] and restored["unit"] == data["text"]

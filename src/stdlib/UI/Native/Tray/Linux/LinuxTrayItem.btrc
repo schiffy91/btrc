@@ -1,0 +1,176 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.DBus.DBusConnection;
+import Library.Interop.DBus.DBusMessage;
+import Library.Media.Image;
+import Library.System.Platform;
+import Library.UI.Native.Tray.Linux.LinuxTrayItemProtocol;
+import Library.UI.Native.Tray.TrayItemPeer;
+
+/* A StatusNotifierItem with a com.canonical.dbusmenu menu, served from this process
+ * over the stdlib's own D-Bus client: no D-Bus library is linked. The item is on the
+ * session bus only while it is visible. The windowing shim's event loop offers no hook
+ * for another descriptor, so the connection is read by pull: `service` runs on the UI
+ * thread every serviceIntervalMilliseconds, answers what a host asked and reports the
+ * entries it clicked. Losing the bus hides the item; showing it again reconnects.
+ *
+ * The bus is a local socket, so the writes here finish at once unless the bus daemon
+ * stops reading, and then DBusConnection.defaultTimeout bounds them. They run on the UI
+ * thread: `@ui(blocking)` marks the four methods that touch the connection. Only
+ * showing the item waits for answers (Hello, RequestName, AddMatch and the
+ * registration); a re-registration after the watcher changes owner is answered in a
+ * later service turn. */
+class LinuxTrayItem implements ITrayItemPeer {
+	private LinuxTrayItemProtocol _protocol;
+	private DBusConnection? _connection;
+	private string _busName = "";
+	private bool _closed = false;
+	/* The serial of a re-registration whose answer has not arrived; 0 when none is pending. */
+	private unsigned int _registering = 0u;
+
+	class string watcherName() { return "org.kde.StatusNotifierWatcher"; }
+
+	public LinuxTrayItem(ITrayItemPeerEvents events) { self._protocol = LinuxTrayItemProtocol(events, LinuxTrayItem.programId()); }
+
+	/* SNI's Id names the application and stays the same between runs: the program's file name. */
+	class string programId() {
+		string program = Platform.programName();
+		int slash = Strings.rfind(program, "/");
+		return slash < 0 ? program : program.substring(slash + 1, program.length - slash - 1);
+	}
+
+	private LinuxTrayItemProtocol protocol() {
+		if (self._closed) { throw "The tray item is closed"; }
+		return self._protocol;
+	}
+
+	/* A host reads the item again when told what changed. Off the bus there is nobody
+	 * to tell, and a host that meets the item later reads everything fresh. */
+	private @ui(blocking) void flush() {
+		Vector<DBusMessage> signals = self._protocol.takeSignals();
+		var connection = self._connection;
+		if (connection == null) { return; }
+		for signal in signals { connection.send(signal); }
+	}
+
+	public void setTitle(string title) { self.protocol().setTitle(title); self.flush(); }
+
+	public void setToolTip(string text) { self.protocol().setToolTip(text); self.flush(); }
+
+	/* A StatusNotifierItem has no template pictures: the host draws the pixels as they are. */
+	public void setIcon(Image? pixels, bool asTemplate) { self.protocol().setIcon(pixels); self.flush(); }
+
+	/* ":1.54" -> "54": unique per connection, so an item shown again never races the
+	 * bus daemon for the name its old connection still holds. */
+	class string connectionSerial(DBusConnection connection) {
+		string unique = connection.uniqueName();
+		int dot = Strings.rfind(unique, ".");
+		return dot < 0 ? "1" : unique.substring(dot + 1, unique.length - dot - 1);
+	}
+
+	private DBusMessage registration() {
+		DBusMessage request = DBusMessage.methodCall(LinuxTrayItem.watcherName(), "/StatusNotifierWatcher", LinuxTrayItem.watcherName(), "RegisterStatusNotifierItem");
+		request.writer().appendString(self._busName);
+		return request;
+	}
+
+	private @ui(blocking) void connect() {
+		DBusConnection? session = DBusConnection.session();
+		if (session == null) { throw "No D-Bus session bus to show the tray item on"; }
+		DBusConnection connection = session;
+		self._busName = "org.kde.StatusNotifierItem-" + Strings.fromInt(Platform.pid()) + "-" + LinuxTrayItem.connectionSerial(connection);
+		string failure = "";
+		/* Listen first: a watcher that is replaced between the registration and this would
+		 * never be heard of, and the item would stay off the tray. */
+		string rule = "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='" + LinuxTrayItem.watcherName() + "'";
+		if (!connection.ownName(self._busName)) { failure = "Cannot own " + self._busName + " on the session bus"; }
+		else if (!connection.addMatch(rule)) { failure = "Cannot watch the StatusNotifierWatcher"; }
+		else if (connection.call(self.registration(), 2000) == null) { failure = "No StatusNotifierWatcher on the session bus"; }
+		if (!failure.isEmpty()) {
+			connection.close();
+			throw failure;
+		}
+		self._protocol.takeSignals();
+		self._registering = 0u;
+		self._connection = connection;
+	}
+
+	private @ui(blocking) void disconnect() {
+		var connection = self._connection;
+		self._connection = null;
+		self._registering = 0u;
+		if (connection != null) { connection.close(); }
+	}
+
+	public void setVisible(bool visible) {
+		self.protocol();
+		if (visible == (self._connection != null)) { return; }
+		if (visible) { self.connect(); }
+		else { self.disconnect(); }
+	}
+
+	/* True while the item is registered on the session bus. Whether a panel draws it is the host's business. */
+	public bool isVisible() { return self._connection != null; }
+
+	public void setMenu(ITrayMenuSource? source) {
+		var protocol = self.protocol();
+		var rows = LinuxTrayRows();
+		if (source != null) { source.writeMenu(rows); }
+		protocol.setRows(rows.finish());
+		self.flush();
+	}
+
+	public void readMenu(ITrayMenuSink sink) { self.protocol().readMenu(sink); }
+
+	public bool performAction(int id) { return self.protocol().perform(id); }
+
+	public int serviceIntervalMilliseconds() { return 50; }
+
+	/* A restarted watcher forgets every item; the specification has items register
+	 * again when the watcher's name changes owner. The answer arrives in a later turn. */
+	private void watcherChanged(DBusConnection connection, DBusMessage message) {
+		DBusReader arguments = message.reader();
+		if (arguments.type() == DBUS_TYPE_INVALID || !arguments.next() || !arguments.next()) { return; }
+		string newOwner = arguments.readString();
+		if (newOwner.isEmpty()) { return; }
+		DBusMessage request = self.registration();
+		if (!connection.send(request)) { self.disconnect(); return; }
+		self._registering = request.serial();
+	}
+
+	/* The answer to a re-registration: an error, or none before the bus closes, hides the item. */
+	private bool registrationAnswered(DBusMessage message) {
+		bool answer = message.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN || message.type() == DBUS_MESSAGE_TYPE_ERROR;
+		if (self._registering == 0u || !answer || message.replySerial() != self._registering) { return false; }
+		self._registering = 0u;
+		if (message.type() == DBUS_MESSAGE_TYPE_ERROR) { self.disconnect(); }
+		return true;
+	}
+
+	public @ui(blocking) void service() {
+		var connection = self._connection;
+		if (connection == null) { return; }
+		if (!connection.readWrite(0)) { self.disconnect(); return; }
+		DBusMessage? message = connection.popMessage();
+		while (message != null && self._connection != null) {
+			DBusMessage arrived = message;
+			if (arrived.isSignal("org.freedesktop.DBus", "NameOwnerChanged")) {
+				self.watcherChanged(connection, arrived);
+			} else if (!self.registrationAnswered(arrived)) {
+				DBusMessage? reply = self._protocol.answer(arrived);
+				if (reply != null && !arrived.noReply()) { connection.send(reply); }
+			}
+			message = connection.popMessage();
+		}
+		self.flush();
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self._protocol.detach();
+		self.disconnect();
+	}
+
+	public void __del__() { self.close(); }
+}

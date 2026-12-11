@@ -571,7 +571,8 @@ class TypeIdentity:
         for attribute, spelling in self._forbidden_generic_flags:
             if not qualified_component and getattr(type_expr, attribute, False):
                 return (f"generic arguments cannot be {spelling}-qualified", type_expr)
-        child_is_structural_component = type_expr.base == "Tuple" or type_expr.base in _FUNCTION_POINTER_BASES
+        # A Tuple, callback or Span spells its components' qualifiers itself.
+        child_is_structural_component = type_expr.base in {"Tuple", "Span"} or type_expr.base in _FUNCTION_POINTER_BASES
         for argument in type_expr.generic_args or []:
             problem = self._generic_argument_problem(
                 argument,
@@ -3828,6 +3829,8 @@ class TypeSystem:
             # C array-to-pointer decay, for an array of function pointers as
             # for any other: the array becomes a pointer to its first element.
             return const_allowed and self.generic_args_equal(target, source)
+        if self.read_only_span_view(target, source):
+            return True
         if target.base == source.base:
             if self.semantic_pointer_depth(target) != self.semantic_pointer_depth(source):
                 return False
@@ -3996,6 +3999,35 @@ class TypeSystem:
         if type_expr is None or type_expr.generic_args:
             return False
         return type_expr.base in self._jump_type_parameters()
+
+    def array_object_element(self, type_expr):
+        """The element type of an Array<T> object reference, or None."""
+        if (
+            type_expr is None
+            or type_expr.base != "Array"
+            or type_expr.pointer_depth > 1
+            or type_expr.is_array
+            or len(type_expr.generic_args or []) != 1
+        ):
+            return None
+        return type_expr.generic_args[0]
+
+    def read_only_span_view(self, target, source) -> bool:
+        """Whether ``source`` is a ``Span<T>`` that converts to the read-only ``Span<const T>`` ``target``."""
+
+        target = self.canonical_type(target)
+        source = self.canonical_type(source)
+        if target is None or source is None:
+            return False
+        for span in (target, source):
+            if span.base != "Span" or span.pointer_depth or span.is_array or span.is_nullable:
+                return False
+            if len(span.generic_args or []) != 1:
+                return False
+        element = target.generic_args[0]
+        if not element.is_const or source.generic_args[0].is_const:
+            return False
+        return self.types_equal(replace(element, is_const=False), source.generic_args[0])
 
     def generic_args_equal(self, left, right) -> bool:
         left_args = left.generic_args or []

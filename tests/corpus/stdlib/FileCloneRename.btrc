@@ -1,0 +1,57 @@
+/* FileSystem.cloneFile makes a whole copy and says how it was made;
+ * FileSystem.renameNoReplace moves an entry only onto a free name. */
+
+import Library.System.FileSystem;
+import Library.Testing.Expect;
+
+int main() {
+	string directory = FileSystem.tempDir("clone-rename-");
+	string source = PathTools.join(directory, "source.bin");
+	string clone = PathTools.join(directory, "clone.bin");
+	var text = StringBuilder();
+	for (int i = 0; i < 20000; i++) { text.append("0123456789abcdef"); }
+	string payload = text.toString();
+	Expect.isTrue(FileSystem.writeText(source, payload), "the source is written");
+
+	FileCloneMethod how = FileSystem.cloneFile(source, clone, 0o600);
+	Expect.isTrue(how == FILE_CLONE_SHARED_BLOCKS || how == FILE_CLONE_COPIED_BYTES, "the clone reports how it was made");
+	Expect.isTrue(FileSystem.readText(clone) == payload, "the clone holds the source's bytes");
+
+	Expect.isTrue(FileSystem.writeText(clone, "old"), "the clone is overwritten");
+	FileSystem.cloneFile(source, clone);
+	Expect.isTrue(FileSystem.readText(clone) == payload, "cloning over a file replaces it whole");
+
+	bool refused = false;
+	try {
+		FileSystem.cloneFile(directory, clone);
+	} catch (string message) {
+		refused = message.startsWith("FileSystem.cloneFile: ");
+	}
+	Expect.isTrue(refused, "a directory is not cloned");
+	Expect.isTrue(FileSystem.readText(clone) == payload, "a failed clone leaves the destination as it was");
+	Expect.intEq((long long)FileSystem.listDir(directory).length, 2LL, "no temporary file is left behind");
+
+	string taken = PathTools.join(directory, "taken");
+	string free = PathTools.join(directory, "free");
+	Expect.isTrue(FileSystem.writeText(taken, "taken"), "the taken name is written");
+	Expect.isTrue(FileSystem.renameNoReplace(clone, taken) == RENAME_NO_REPLACE_DESTINATION_EXISTS, "a taken name is reported");
+	Expect.isTrue(FileSystem.readText(taken) == "taken", "the file at the taken name is untouched");
+	Expect.isTrue(FileSystem.exists(clone), "the source stays when the name is taken");
+	Expect.isTrue(FileSystem.renameNoReplace(clone, free) == RENAME_NO_REPLACE_RENAMED, "a free name is claimed");
+	Expect.isTrue(FileSystem.readText(free) == payload, "the renamed file keeps its bytes");
+	Expect.isFalse(FileSystem.exists(clone), "the source is gone after the rename");
+
+	bool threw = false;
+	try {
+		FileSystem.renameNoReplace(PathTools.join(directory, "missing"), PathTools.join(directory, "other"));
+	} catch (string message) {
+		threw = message.startsWith("FileSystem.renameNoReplace: ");
+	}
+	Expect.isTrue(threw, "a missing source throws");
+
+	Expect.isFalse(FileSystem.revealInFileManager(PathTools.join(directory, "missing")), "a missing path is not revealed");
+
+	FileSystem.removeRecursive(directory);
+	print("PASS");
+	return 0;
+}

@@ -10,7 +10,7 @@ import Library.Core.Text.Strings;
 import Library.Testing.ResponsiveMatrix;
 import Library.UI.Declarative.AdaptiveLayout;
 import Library.UI.Declarative.UITemplate;
-import Library.UI.Declarative.UITomlTemplate;
+import Library.UI.Declarative.UITOMLTemplate;
 import Library.UI.Native.ViewportMetrics;
 
 /// Solved layout and invariant audit report for one canonical viewport profile.
@@ -344,7 +344,7 @@ class PreviewAuditor {
 			}
 		}
 
-		UITomlDocument? doc = tpl.tomlDocument();
+		UITOMLDocument? doc = tpl.tomlDocument();
 		int schemaVer = doc != null ? doc.schemaVersion() : 0;
 		string preset = tpl.presetName();
 		string title = doc != null ? doc.windowTitle() : tpl.root().title;

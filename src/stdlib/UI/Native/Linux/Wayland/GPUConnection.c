@@ -197,6 +197,23 @@ static const struct wl_message dmabufFeedbackEvents[] = {
     {"tranche_done", "", NULL}, {"tranche_target_device", "a", arguments},
     {"tranche_formats", "a", arguments}, {"tranche_flags", "u", arguments}
 };
+static const struct wl_message pointerConstraintsRequests[] = {
+    {"destroy", "", NULL}, {"lock_pointer", "noo?ou", arguments}, {"confine_pointer", "noo?ou", arguments}
+};
+static const struct wl_message lockedPointerRequests[] = {
+    {"destroy", "", NULL}, {"set_cursor_position_hint", "ff", arguments}, {"set_region", "?o", arguments}
+};
+static const struct wl_message lockedPointerEvents[] = {{"locked", "", NULL}, {"unlocked", "", NULL}};
+static const struct wl_message relativePointerManagerRequests[] = {
+    {"destroy", "", NULL}, {"get_relative_pointer", "no", arguments}
+};
+static const struct wl_message relativePointerRequests[] = {{"destroy", "", NULL}};
+static const struct wl_message relativePointerEvents[] = {{"relative_motion", "uuffff", arguments}};
+static const struct wl_message shortcutsInhibitManagerRequests[] = {
+    {"destroy", "", NULL}, {"inhibit_shortcuts", "noo", arguments}
+};
+static const struct wl_message shortcutsInhibitorRequests[] = {{"destroy", "", NULL}};
+static const struct wl_message shortcutsInhibitorEvents[] = {{"active", "", NULL}, {"inactive", "", NULL}};
 static const struct wl_interface shellInterfaces[] = {
     {"zwp_linux_dmabuf_v1", 4, 4, dmabufRequests, 2, dmabufEvents},
     {"zwp_linux_buffer_params_v1", 4, 4, dmabufParamsRequests, 2, dmabufParamsEvents},
@@ -209,6 +226,12 @@ static const struct wl_interface shellInterfaces[] = {
     {"wp_color_management_output_v1", 2, 2, colorOutputRequests, 1, colorOutputEvents},
     {"wp_image_description_v1", 2, 2, imageDescRequests, 3, imageDescEvents},
     {"wp_image_description_info_v1", 2, 0, NULL, 11, imageDescInfoEvents},
+    {"zwp_pointer_constraints_v1", 1, 3, pointerConstraintsRequests, 0, NULL},
+    {"zwp_locked_pointer_v1", 1, 3, lockedPointerRequests, 2, lockedPointerEvents},
+    {"zwp_relative_pointer_manager_v1", 1, 2, relativePointerManagerRequests, 0, NULL},
+    {"zwp_relative_pointer_v1", 1, 1, relativePointerRequests, 1, relativePointerEvents},
+    {"zwp_keyboard_shortcuts_inhibit_manager_v1", 1, 2, shortcutsInhibitManagerRequests, 0, NULL},
+    {"zwp_keyboard_shortcuts_inhibitor_v1", 1, 1, shortcutsInhibitorRequests, 2, shortcutsInhibitorEvents},
     {"zwp_pointer_gestures_v1", 3, 4, pointerGesturesRequests, 0, NULL},
     {"zwp_pointer_gesture_swipe_v1", 3, 1, pointerGestureDestroyRequests, 3, swipeGestureEvents},
     {"zwp_pointer_gesture_pinch_v1", 3, 1, pointerGestureDestroyRequests, 3, pinchGestureEvents},

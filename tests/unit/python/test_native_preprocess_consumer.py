@@ -58,8 +58,11 @@ def execute(options):
     return subprocess.check_output([str(options["output"])], text=True, timeout=RUN_TIMEOUT)
 
 
-def test_real_build_reuses_receipts_objects_executable_and_debug_inputs(project):
+@pytest.mark.parametrize("direct", [False, True])
+def test_real_build_reuses_receipts_objects_executable_and_debug_inputs(project, monkeypatch, direct):
     root, _, options = project
+    if not direct:
+        monkeypatch.setenv("BTRC_NATIVE_DIRECT_RECORDS", "0")
     builder = NativePlanBuilder()
     first = builder.build(**options)
     assert first.preprocessing_units == 2 and first.preprocessing_hits == 0
@@ -70,7 +73,11 @@ def test_real_build_reuses_receipts_objects_executable_and_debug_inputs(project)
     debug = {path: path.stat().st_mtime_ns for path in root.glob(".btrc-debug-v1-*/*")}
     assert debug
     warm = builder.build(**options)
-    assert warm.preprocessing_units == warm.preprocessing_hits == 2
+    if direct:
+        # Direct records name both objects without preprocessing.
+        assert warm.direct_hits == 2 and warm.preprocessing_units == 0
+    else:
+        assert warm.preprocessing_units == warm.preprocessing_hits == 2
     assert warm.preprocessing_s > 0
     assert warm.as_dict()["compiled_units"] == 0 and warm.links == 0
     assert warm.link_cache_status == "hit"
@@ -110,7 +117,8 @@ def test_preserved_mtime_edit_changes_object_identity(project, edit):
     header.write_text("#define VALUE 3 /* AAA */\n" if edit == "value" else "#define VALUE 2 /* BBB */\n")
     os.utime(header, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     changed = builder.build(**options)
-    assert changed.preprocessing_units == 2 and changed.preprocessing_hits == 1
+    # The edited unit is preprocessed again; the other is a direct hit.
+    assert changed.preprocessing_units == 1 and changed.direct_hits == 1
     assert changed.units[0].cache_key != first.units[0].cache_key
     assert changed.units[0].cache_status != "hit"
     assert changed.units[1].cache_status == "hit"
@@ -177,6 +185,7 @@ def test_optional_receipt_failure_keeps_ordinary_builds_working(project, monkeyp
 
 
 def test_native_cli_consumes_batched_receipts_for_all_units(project):
+    """With direct records off, a warm build consumes a receipt for every unit."""
     root, _, options = project
     # More units than workers exercises bounded CLI scheduling.
     payload = json.loads(options["plan_path"].read_text())
@@ -217,7 +226,12 @@ def test_native_cli_consumes_batched_receipts_for_all_units(project):
     ]
     for index in range(2):
         result = subprocess.run(
-            command, cwd=root, env={**os.environ, "PYTHONPATH": str(repo)}, capture_output=True, text=True, timeout=90
+            command,
+            cwd=root,
+            env={**os.environ, "PYTHONPATH": str(repo), "BTRC_NATIVE_DIRECT_RECORDS": "0"},
+            capture_output=True,
+            text=True,
+            timeout=90,
         )
         assert result.returncode == 0, result.stderr
         evidence = json.loads(report.read_text())

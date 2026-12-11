@@ -450,17 +450,6 @@ class AstCanonicalRenderer {
 
 	public string render(Node node) { return self.renderAtDepth(node, 0); }
 
-	/* Constructor spelling belongs to the canonical renderer. Rendering an
-	 * empty node of that kind avoids traversing the declaration's body. */
-	public string constructorName(Node node) {
-		var empty = Node();
-		empty.kind = node.kind;
-		string text = self.renderAtDepth(empty, 0);
-		int end = text.indexOf("\n");
-		if (end < 0) { end = text.length - 1; }
-		return text.substring(1, end - 1);
-	}
-
 	private void enterMembers(bool template) { if (template) { self.templateDepth = self.templateDepth + 1; } }
 
 	private void leaveMembers(bool template) { if (template) { self.templateDepth = self.templateDepth - 1; } }
@@ -1833,7 +1822,7 @@ class TypeIdentity {
 		if (!qualifiedComponent && typeExpr.isAuto) {
 			return "generic arguments cannot be auto-qualified";
 		}
-		bool childIsStructuralComponent = typeExpr.base == "Tuple" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr";
+		bool childIsStructuralComponent = TypeIdentity.qualifiesComponents(typeExpr.base);
 		int index = 0;
 		while (index < typeExpr.genericArgs().length) {
 			string problem = TypeIdentity.genericArgumentProblemInner(typeExpr.genericArgs().get(index), childIsStructuralComponent);
@@ -1844,6 +1833,20 @@ class TypeIdentity {
 	}
 
 	class string genericArgumentProblem(Node typeExpr) { return TypeIdentity.genericArgumentProblemInner(typeExpr, false); }
+
+	/* The type node genericArgumentProblem reports, for the diagnostic's position. */
+	class Node? genericArgumentProblemType(Node typeExpr, bool qualifiedComponent) {
+		if (!qualifiedComponent && (typeExpr.isConst || typeExpr.isStatic || typeExpr.isExtern || typeExpr.isVolatile || typeExpr.isRegister || typeExpr.isAuto)) { return typeExpr; }
+		bool childIsStructuralComponent = TypeIdentity.qualifiesComponents(typeExpr.base);
+		for argument in typeExpr.genericArgs() {
+			Node? found = TypeIdentity.genericArgumentProblemType(argument, childIsStructuralComponent);
+			if (found != null) { return found; }
+		}
+		return null;
+	}
+
+	/* A Tuple, callback or Span spells its components' qualifiers itself. */
+	class bool qualifiesComponents(string base) { return base == "Tuple" || base == "__fn_ptr" || base == "__realtime_fn_ptr" || base == "Span"; }
 
 	class void fail(string message) {
 		fprintf(stderr, "error: %s\n", message);

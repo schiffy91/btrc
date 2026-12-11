@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -183,7 +184,13 @@ def test_generic_properties_compile_strictly_and_run(semantic_btrcc: Path, tmp_p
     )[1].split("\n}", 1)[0]
     assert "__btrc_arc_replace_edge" in item_mixed_setter
     assert "_prop_mixed" in item_mixed_setter
-    assert "Item_destroy" in item_mixed_setter
+    # Publishing and releasing the edge name Item's hoisted fallback descriptor.
+    descriptors = set(re.findall(r"\(&(__btrc_fb_\d+)\)", item_mixed_setter))
+    assert len(descriptors) == 1
+    assert (
+        f"static const __btrc_arc_type {descriptors.pop()} = {{NULL, Item_destroy, NULL, NULL, NULL, NULL, 0}};"
+        in result.stdout
+    )
 
     strict_build_and_run(generated, tmp_path / "generic-property-layout")
     reference, reference_generated = compile_reference_source(tmp_path, source)

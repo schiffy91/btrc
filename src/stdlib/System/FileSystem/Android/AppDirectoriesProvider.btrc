@@ -1,3 +1,4 @@
+import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileSystemHandles;
@@ -22,4 +23,7 @@ class PlatformAppDirectoriesProvider {
 		}
 		return NativeAppDirResolve.Ok(state, config, cache);
 	}
+
+	/* Only the Web keeps roots in browser storage. */
+	class FileSystemError? keepWeb(Vector<string> roots) { return FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Browser storage is unavailable on this platform."); }
 }

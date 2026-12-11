@@ -2,12 +2,13 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native_tray"
-exports = ["ITray", "Tray", "TrayModel"]
+exports = ["ITray", "Tray", "TrayItemPeer", "TrayModel"]
 
 [dependencies]
 core = { path = "../../../Core" }
 interop_callback = { path = "../../../Interop/Callback" }
 interop_dbus = { path = "../../../Interop/DBus" }
+media_image = { path = "../../../Media/Image" }
 media_realtime = { path = "../../../Media/Realtime" }
 system_filesystem = { path = "../../../System/FileSystem" }
 system_platform = { path = "../../../System/Platform" }
@@ -150,7 +151,7 @@ release = "CFRelease"
 
 [[native.frameworks]]
 name = "AppKit"
-modules = ["MacOS.MacOSTray"]
+modules = ["MacOS.MacOSTray", "MacOS.MacOSTrayItem"]
 os = ["macos"]
 
 [[native.frameworks]]
@@ -186,23 +187,139 @@ read-only-borrows = [
 os = ["windows"]
 
 [[native.sources]]
-modules = ["Windows.WindowsTray"]
+modules = ["Windows.WindowsTray", "Windows.WindowsTrayItem"]
 path = "Windows/Win32Tray.c"
 language = "c"
 standard = "c11"
 os = ["windows"]
 
 [[native.libraries]]
-modules = ["Windows.WindowsTray"]
+modules = ["Windows.WindowsTray", "Windows.WindowsTrayItem"]
 name = "shell32"
 os = ["windows"]
 
 [[native.libraries]]
-modules = ["Windows.WindowsTray"]
+modules = ["Windows.WindowsTray", "Windows.WindowsTrayItem"]
 name = "user32"
 os = ["windows"]
 
 [[native.libraries]]
-modules = ["Windows.WindowsTray"]
+modules = ["Windows.WindowsTray", "Windows.WindowsTrayItem"]
 name = "gdi32"
 os = ["windows"]
+
+# Typed tray items (TrayItemPeer): the native side of GUI.createTrayItem().
+[[package.providers]]
+module = "TrayItemPeer"
+implementation = "MacOS.TrayItemPeerProvider"
+os = ["macos"]
+
+[[package.providers]]
+module = "TrayItemPeer"
+implementation = "Linux.TrayItemPeerProvider"
+os = ["linux"]
+
+[[package.providers]]
+module = "TrayItemPeer"
+implementation = "Windows.TrayItemPeerProvider"
+os = ["windows"]
+
+[[package.providers]]
+module = "TrayItemPeer"
+implementation = "Unsupported.TrayItemPeerProvider"
+os = ["ios", "android", "web"]
+
+[[native.bindings]]
+module = "Windows.WindowsTrayItem"
+header = "Windows/Win32Tray.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcWin32StatusItem", "btrcWin32StatusItemCreate", "btrcWin32StatusItemDestroy",
+	"btrcWin32StatusItemSetTitle", "btrcWin32StatusItemSetToolTip", "btrcWin32StatusItemSetIcon",
+	"btrcWin32StatusItemSetVisible", "btrcWin32StatusItemIsVisible",
+	"btrcWin32StatusItemMenuBegin", "btrcWin32StatusItemMenuAction", "btrcWin32StatusItemMenuSeparator",
+	"btrcWin32StatusItemMenuOpenSubmenu", "btrcWin32StatusItemMenuCloseSubmenu",
+	"btrcWin32StatusItemMenuCommit", "btrcWin32StatusItemMenuDiscard", "btrcWin32StatusItemMenuClear",
+	"btrcWin32StatusItemRowCount", "btrcWin32StatusItemRowKind", "btrcWin32StatusItemRowId",
+	"btrcWin32StatusItemRowEnabled", "btrcWin32StatusItemRowChecked", "btrcWin32StatusItemRowTitle",
+	"btrcWin32StatusItemPerform",
+	"BTRC_WIN32_STATUS_ROW_ACTION", "BTRC_WIN32_STATUS_ROW_SEPARATOR",
+	"BTRC_WIN32_STATUS_ROW_OPEN_SUBMENU", "BTRC_WIN32_STATUS_ROW_CLOSE_SUBMENU"
+]
+read-only-borrows = [
+	"btrcWin32StatusItemSetTitle.title", "btrcWin32StatusItemSetToolTip.toolTip", "btrcWin32StatusItemSetIcon.rgba",
+	"btrcWin32StatusItemMenuAction.title", "btrcWin32StatusItemMenuOpenSubmenu.title"
+]
+os = ["windows"]
+
+[[native.bindings]]
+module = "MacOS.MacOSTrayItem"
+header = "MacOS/AppKit.h"
+language = "objective-c"
+standard = "c11"
+symbols = [
+	"+[NSThread isMainThread]",
+	"+[NSString stringWithUTF8String:]",
+	"-[NSString lengthOfBytesUsingEncoding:]",
+	"-[NSString getCString:maxLength:encoding:]",
+	"NSUTF8StringEncoding",
+	"+[NSStatusBar systemStatusBar]",
+	"-[NSStatusBar statusItemWithLength:]",
+	"-[NSStatusBar removeStatusItem:]",
+	"NSVariableStatusItemLength",
+	"-[NSStatusItem button]",
+	"-[NSStatusItem setMenu:]",
+	"-[NSStatusItem menu]",
+	"-[NSStatusItem setVisible:]",
+	"-[NSStatusItem isVisible]",
+	"-[NSStatusBarButton setTitle:]",
+	"-[NSStatusBarButton title]",
+	"-[NSStatusBarButton setImage:]",
+	"-[NSStatusBarButton image]",
+	"-[NSStatusBarButton setToolTip:]",
+	"-[NSStatusBarButton toolTip]",
+	"+[NSMenu new]",
+	"-[NSMenu setTitle:]",
+	"-[NSMenu setAutoenablesItems:]",
+	"-[NSMenu addItem:]",
+	"-[NSMenu numberOfItems]",
+	"-[NSMenu itemAtIndex:]",
+	"-[NSMenu performActionForItemAtIndex:]",
+	"+[NSMenuItem new]",
+	"+[NSMenuItem separatorItem]",
+	"-[NSMenuItem isSeparatorItem]",
+	"-[NSMenuItem setTitle:]",
+	"-[NSMenuItem title]",
+	"-[NSMenuItem setEnabled:]",
+	"-[NSMenuItem isEnabled]",
+	"-[NSMenuItem setState:]",
+	"-[NSMenuItem state]",
+	"-[NSMenuItem setTag:]",
+	"-[NSMenuItem tag]",
+	"-[NSMenuItem setSubmenu:]",
+	"-[NSMenuItem submenu]",
+	"-[NSMenuItem setTarget:]",
+	"-[NSMenuItem target]",
+	"-[NSMenuItem setAction:]",
+	"-[NSMenuItem action]",
+	"NSControlStateValueOn",
+	"NSControlStateValueOff",
+	"+[NSData dataWithBytes:length:]",
+	"-[NSImage initWithData:]",
+	"-[NSImage setSize:]",
+	"-[NSImage setTemplate:]"
+]
+os = ["macos"]
+
+[native.bindings.callbacks."-[NSMenuItem setTarget:].target"]
+interface = "IAppKitMenuItemAction"
+lifetime = "stored"
+failure = "abort"
+executor = "caller"
+unregister = "-[NSMenuItem setTarget:]"
+slot-getter = "-[NSMenuItem target]"
+action-setter = "-[NSMenuItem setAction:]"
+action-getter = "-[NSMenuItem action]"
+activation-failure = "abort"
+cancellation = "entry-barrier"

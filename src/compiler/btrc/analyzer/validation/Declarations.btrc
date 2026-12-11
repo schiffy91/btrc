@@ -735,7 +735,7 @@ class DeclarationValidator {
 	private void validateVoidParamNode(Node? node, Map<string, bool> activeTypeParams, Vector<Node> work) {
 		if (node == null) { return; }
 		int k = node.kind;
-		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT) { return; }
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
 		if (k == NK_TYPE_EXPR) {
 			Vector<Node>? gargs = node.genericArgsStorage;
 			if (gargs != null) {
@@ -827,6 +827,13 @@ class DeclarationValidator {
 			self.validateVoidParamNode(node.condition, activeTypeParams, work);
 			self.validateVoidParamNode(node.trueExpr, activeTypeParams, work);
 			self.validateVoidParamNode(node.falseExpr, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_COMMA_EXPR) {
+			Vector<Node>? operands = node.elementsStorage;
+			if (operands != null) {
+				for operand in operands { self.validateVoidParamNode(operand, activeTypeParams, work); }
+			}
 			return;
 		}
 		if (k == NK_NEW_EXPR) {

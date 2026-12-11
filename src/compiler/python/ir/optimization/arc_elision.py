@@ -59,6 +59,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
+from .loops import ElementAccessor, ElementAccessors, is_pure_scalar_call
 
 _ARC_RETAIN_HELPERS = frozenset({"__btrc_arc_retain", "__btrc_arc_retain_nonnull", "__btrc_arc_retain_local"})
 _STRING_RETAIN_HELPERS = frozenset({"__btrc_string_retain"})
@@ -227,12 +228,12 @@ class FieldModSummary:
             return True
         if callee in _ARC_RELEASE_HELPERS:
             return cls._arc_release_is_hook_free(call, ui_destroy_fns)
-        if callee in _PURE_BTRC_HELPERS:
+        if callee in _PURE_BTRC_HELPERS or is_pure_scalar_call(callee):
             return True
         return callee.startswith(("__btrc_div", "__btrc_mod"))
 
     @classmethod
-    def build(cls, module: IRModule) -> FieldModSummary:
+    def build(cls, module: IRModule, accessors: dict[str, ElementAccessor]) -> FieldModSummary:
         summary = cls()
         defined = {fn.name for fn in module.function_defs if fn.body is not None}
         for fn in module.function_defs:
@@ -246,6 +247,12 @@ class FieldModSummary:
             fields: set[str] = set()
             calls: set[str] = set()
             opaque = False
+            if fn.name in accessors:
+                # A checked element accessor stores at most one element of its
+                # collection's data and changes no field.
+                summary.direct_fields[fn.name] = fields
+                summary.callees[fn.name] = calls
+                continue
             for node in IRNode.walk_value(fn.body):
                 if isinstance(node, IRAssign):
                     tgt = ArcElisionPass.unwrap_cast(node.target)
@@ -350,8 +357,10 @@ class FieldModSummary:
 class ArcElisionPass:
     """Stage 5 ARC optimization pass (pin/borrow/alias elision, stack promotion, thread-local ARC)."""
 
-    def __init__(self, module: IRModule) -> None:
+    def __init__(self, module: IRModule, accessors: dict[str, ElementAccessor] | None = None) -> None:
         self._module = module
+        self._accessors = ElementAccessors.collect(module) if accessors is None else accessors
+        self._summary: FieldModSummary | None = None
         self._elided_pins = 0
         self._elided_field_borrows = 0
         self._elided_getters = 0
@@ -606,7 +615,8 @@ class ArcElisionPass:
     # -- main pass --------------------------------------------------------------
 
     def run(self) -> IRModule:
-        summary = FieldModSummary.build(self._module)
+        summary = FieldModSummary.build(self._module, self._accessors)
+        self._summary = summary
         for fn in self._module.function_defs:
             if fn.body is None:
                 continue
@@ -771,6 +781,25 @@ class ArcElisionPass:
         if elided_kept_slots or elided_released_vars:
             self._strip_elided_slot_cleanups(fn.body, elided_kept_slots, elided_released_vars)
 
+    def nodes_modify_field(self, nodes: list[IRNode], field_name: str) -> bool:
+        """Whether ``nodes`` may change ``field_name`` of any object, by the summary ``run`` built."""
+
+        if self._summary is None:
+            raise ValueError("internal compiler error: ARC field summary read before the pass ran")
+        return self._nodes_modify_field(nodes, field_name, self._summary)
+
+    def _stable_field_chain(self, src: IRFieldAccess, facts: FunctionFacts) -> list[str] | None:
+        """The fields of ``base->f1->...->fn`` from a stable base variable, or None."""
+
+        fields: list[str] = []
+        node: IRNode | None = src
+        while isinstance(node, IRFieldAccess) and node.arrow:
+            fields.append(node.field)
+            node = self.unwrap_cast(node.obj)
+        if isinstance(node, IRVar) and facts.is_stable_var(node.name):
+            return fields
+        return None
+
     def _nodes_modify_field(self, nodes: list[IRNode], field_name: str, summary: FieldModSummary) -> bool:
         for root in nodes:
             for node in IRNode.walk_value(root):
@@ -913,10 +942,10 @@ class ArcElisionPass:
                 if facts.is_stable_var(src.name):
                     is_item_a = True
             elif isinstance(src, IRFieldAccess) and src.arrow:
-                base = self.unwrap_cast(src.obj)
-                if isinstance(base, IRVar) and facts.is_stable_var(base.name):
+                chain = self._stable_field_chain(src, facts)
+                if chain is not None:
                     between = stmts[src_idx + 1 : idx] + stmts[idx + 2 : release_indices[0]]
-                    if not self._nodes_modify_field(between, src.field, summary):
+                    if not any(self._nodes_modify_field(between, name, summary) for name in chain):
                         is_item_b = True
 
             if not (is_item_a or is_item_b):
@@ -1028,10 +1057,10 @@ class ArcElisionPass:
                 if facts.is_stable_var(src.name):
                     is_item_a = True
             elif isinstance(src, IRFieldAccess) and src.arrow:
-                base = self.unwrap_cast(src.obj)
-                if isinstance(base, IRVar) and facts.is_stable_var(base.name):
+                chain = self._stable_field_chain(src, facts)
+                if chain is not None:
                     between = exprs[src_idx + 1 : idx] + exprs[idx + 2 : release_indices[0]]
-                    if not self._nodes_modify_field(between, src.field, summary):
+                    if not any(self._nodes_modify_field(between, name, summary) for name in chain):
                         is_item_b = True
 
             if not (is_item_a or is_item_b):

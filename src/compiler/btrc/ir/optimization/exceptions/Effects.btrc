@@ -520,11 +520,6 @@ class ErrorEffectAnalysis {
 	/* A statement whose bodies no jump may leave. */
 	class bool barrier(IRNode statement) { return statement.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || statement.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || statement.kind == IRK_CXX_EXCEPTION_BOUNDARY; }
 
-	class bool hasNestedHolders(IRNode statement) {
-		int kind = statement.kind;
-		return kind == IRK_BLOCK || kind == IRK_IF || kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_FOR || kind == IRK_SWITCH || ErrorEffectAnalysis.barrier(statement);
-	}
-
 	/* Index every label, and list in body order the ones an error lands on:
 	 * a handler entry, or the pad end that closes a barrier body. */
 	private void collectLabels(IRFunction owner, IRNode holder, bool barrierBody, Vector<string> landings) {

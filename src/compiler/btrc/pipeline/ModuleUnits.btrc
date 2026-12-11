@@ -1365,22 +1365,6 @@ class ModuleUnitCompiler {
 		out.append(text);
 	}
 
-	/// Appends a source file path, line number, and text to cache-key buffer `out`.
-	class void appendSourceLine(StringBuilder out, string path, int line, string text) {
-		ModuleUnitCompiler.appendKeyField(out, path);
-		if (line >= 0) {
-			int digits = line < 10 ? 1 : (line < 100 ? 2 : (line < 1000 ? 3 : (line < 10000 ? 4 : (line < 100000 ? 5 : (line < 1000000 ? 6 : (line < 10000000 ? 7 : (line < 100000000 ? 8 : (line < 1000000000 ? 9 : 10))))))));
-			ModuleUnitCompiler.appendNonNegativeInt(out, digits);
-			out.appendChar(':');
-			ModuleUnitCompiler.appendNonNegativeInt(out, line);
-		} else {
-			ModuleUnitCompiler.appendKeyField(out, Strings.fromInt(line));
-		}
-		ModuleUnitCompiler.appendNonNegativeInt(out, text.length);
-		out.appendChar(':');
-		out.append(text);
-	}
-
 	/// Hashes compiler options, target, and native defines into a module-unit context digest.
 	class string cacheContext(BtrccOptions options, string target, Map<string, string> nativeDefines, string stdlibArchiveDigest = "") {
 		StringBuilder digest = StringBuilder();
@@ -3303,6 +3287,9 @@ class ValidationRecordCodec {
 				} else if (fact.kind == VALIDATION_WARNING) {
 					if (!ValidationRecordCodec.plain(fact.detail)) { return null; }
 					line = line + "\t" + fact.detail;
+				} else if (fact.kind == VALIDATION_WEAK_TARGET) {
+					if (fact.name.isEmpty() || !ValidationRecordCodec.plain(fact.name)) { return null; }
+					line = line + "\t" + fact.name;
 				} else if (fact.kind == VALIDATION_DIVERGENCE) {
 					if (!ValidationRecordCodec.plain(fact.detail) || !ValidationRecordCodec.plain(fact.name) || !ValidationRecordCodec.plain(fact.member)) { return null; }
 					line = line + "\t" + fact.detail + "\t" + fact.name + "\t" + fact.member + "\t" + Strings.fromInt(fact.parameter);
@@ -3469,6 +3456,9 @@ class ValidationRecordCodec {
 			} else if (kind == VALIDATION_WARNING) {
 				if (fields.length != 6) { return null; }
 				fact.detail = fields.get(5);
+			} else if (kind == VALIDATION_WEAK_TARGET) {
+				if (fields.length != 6 || fields.get(5).isEmpty()) { return null; }
+				fact.name = fields.get(5);
 			} else if (kind == VALIDATION_DIVERGENCE) {
 				if (fields.length != 9 || (fields.get(8) != "0" && fields.get(8) != "1")) { return null; }
 				fact.detail = fields.get(5);
@@ -3640,7 +3630,7 @@ class ModuleUnitInterfaces {
 	}
 
 	/// Builds the versioned validation cache context key for `options` and `target`.
-	class string context(BtrccOptions options, string target) { return f"validation-record-v13;target={target};strict={options.strictImports};stdlib={options.includeStdlib};stdlib-strict={options.stdlibStrict}"; }
+	class string context(BtrccOptions options, string target) { return f"validation-record-v14;target={target};strict={options.strictImports};stdlib={options.includeStdlib};stdlib-strict={options.stdlibStrict}"; }
 
 	/// Returns the version header prefix for cached module-interface text.
 	class string headerPrefix() { return "btrc-module-interface-v1\n"; }
@@ -3675,15 +3665,6 @@ class ModuleUnitInterfaces {
 		ModuleUnitCompiler.appendKeyField(digest, context);
 		ModuleUnitCompiler.appendKeyField(digest, group);
 		ModuleUnitCompiler.appendKeyField(digest, source);
-		return BtrccFastDigest.digest(digest.toString());
-	}
-
-	/// Computes the cache key for the program's native-header interface summary.
-	class string nativeKey(string context, string identity) {
-		StringBuilder digest = StringBuilder();
-		digest.append("validation-natives-v2\n");
-		ModuleUnitCompiler.appendKeyField(digest, context);
-		ModuleUnitCompiler.appendKeyField(digest, identity);
 		return BtrccFastDigest.digest(digest.toString());
 	}
 

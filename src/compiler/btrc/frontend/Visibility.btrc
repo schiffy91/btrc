@@ -208,11 +208,6 @@ class FeImportReferenceCollector {
 
 	private void enterScope() { self.scopeMarks.push(self.scopeKeys.length); }
 
-	public void pushScope(Vector<string> names) {
-		self.scopeMarks.push(self.scopeKeys.length);
-		for (int index = 0; index < names.length; index++) { self.bind(names.get(index)); }
-	}
-
 	public void popScope() {
 		int mark = self.scopeMarks.pop();
 		while (self.scopeKeys.length > mark) {
@@ -268,7 +263,7 @@ class FeImportReferenceCollector {
 			self.add(node.name, node.line, node.col, false, false, node);
 			return;
 		}
-		if (k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_ANNOTATION_DECL || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
+		if (k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_ANNOTATION_DECL || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
 			return;
 		}
 		if (k == NK_TYPE_EXPR) {

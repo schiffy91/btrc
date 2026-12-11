@@ -98,11 +98,13 @@ public final class Shim {
     static final int SELECT_OPENED = 31, SELECT_CANDIDATE = 32, SELECT_CHOSEN = 33, SELECT_DISMISSED = 34;
     static final int TEXT_CHANGED = 35, TEXT_ACTIVATED = 36, TEXT_ESCAPED = 37, SCROLLBAR_CHANGED = 38, WEB_MESSAGE = 39, WEB_NAVIGATION = 40;
     static final int DISPLAY_FRAME = 46;
+    static final int WINDOW_MODE_CHANGED = 49, POINTER_MOTION_RELATIVE = 50;
     static final int KEY_ESCAPE = 1, KEY_RETURN = 2, KEY_SPACE = 4, KEY_LEFT = 5, KEY_RIGHT = 6, KEY_UP_ARROW = 7, KEY_DOWN_ARROW = 8, KEY_TAB = 9;
     static final int KEY_BACKSPACE = 10, KEY_DELETE = 11, KEY_HOME = 12, KEY_END = 13, KEY_A = 18, KEY_C = 19, KEY_V = 20;
     static final int KEY_LSHIFT = 14, KEY_RSHIFT = 15, KEY_LALT = 16, KEY_RALT = 17, KEY_PAGE_UP = 21, KEY_PAGE_DOWN = 22;
     static final int KEY_F10 = 23, KEY_MENU = 24;
     static final int MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4, MOD_META = 8;
+    static final int CURSOR_NONE = 13;
     private static volatile int heldModifiers;
     static int modState() { return heldModifiers; }
 
@@ -139,6 +141,10 @@ public final class Shim {
     static void dismissMenu(int token) { onUi(() -> ShimMenus.dismiss(activity, token)); }
 
     static Context context() {
+        return activity;
+    }
+
+    static ShimActivity activity() {
         return activity;
     }
 
@@ -209,6 +215,9 @@ public final class Shim {
 
     static void pushWindow(Window window, int type) {
         push(type, window.id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, null);
+        if (type == WINDOW_FOCUS_LOST) {
+            ShimModes.focusLost(window);
+        }
     }
 
     static void pushControl(Control control, int type, int data, double value, String text) {
@@ -239,6 +248,19 @@ public final class Shim {
         boolean liveResizing;
         Runnable liveResizeEndTask;
         boolean materialsShown;
+        /* The modes (ShimModes): what the program asked for, and what the last event said. */
+        boolean fullScreenWanted;
+        boolean fullScreen;
+        boolean lockWanted;
+        boolean pointerLocked;
+        int lockEndReason;
+        /* The held pointer's buttons, and the finger followed on a touchpad with where it was. */
+        int heldButtons;
+        int padFinger = -1;
+        float padX;
+        float padY;
+        /* No pointer is drawn over the window, a control's own included. */
+        boolean pointerHidden;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -342,6 +364,29 @@ public final class Shim {
         }
 
         @Override
+        public void onPointerCaptureChange(boolean hasCapture) {
+            super.onPointerCaptureChange(hasCapture);
+            ShimModes.captureChanged(this, hasCapture);
+        }
+
+        /* Captured events go down to the focused view: they are the window's whichever of its views that is. */
+        @Override
+        public boolean dispatchCapturedPointerEvent(MotionEvent event) {
+            return ShimModes.captured(this, event) || super.dispatchCapturedPointerEvent(event);
+        }
+
+        @Override
+        public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) {
+            return pointerHidden ? getPointerIcon() : super.onResolvePointerIcon(event, pointerIndex);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            ShimModes.detached(this);
+            super.onDetachedFromWindow();
+        }
+
+        @Override
         protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
             super.onSizeChanged(width, height, oldWidth, oldHeight);
             if (width > 0 && height > 0) {
@@ -391,8 +436,18 @@ public final class Shim {
     private static Control dragging;
     private static Control cancelled;
 
-    private static Window topWindow() {
+    static Window topWindow() {
         return shown.isEmpty() ? null : shown.get(shown.size() - 1);
+    }
+
+    /** The window that has the screen: the last one shown that is not a sheet over another. */
+    static Window screenWindow() {
+        for (int index = shown.size() - 1; index >= 0; index--) {
+            if (shown.get(index).sheetDialog == null) {
+                return shown.get(index);
+            }
+        }
+        return null;
     }
 
     private static final float OFF_SCREEN = 1.0e5f;
@@ -467,6 +522,7 @@ public final class Shim {
             }
             applyAppearance(top);
         }
+        ShimModes.arranged();
     }
 
     /** What the activity's Back does: ask the window on show to close. */
@@ -479,7 +535,7 @@ public final class Shim {
         return true;
     }
 
-    private static int modifiers(int meta) {
+    static int modifiers(int meta) {
         return ((meta & KeyEvent.META_SHIFT_ON) != 0 ? MOD_SHIFT : 0) | ((meta & KeyEvent.META_CTRL_ON) != 0 ? MOD_CTRL : 0) | ((meta & KeyEvent.META_ALT_ON) != 0 ? MOD_ALT : 0) | ((meta & KeyEvent.META_META_ON) != 0 ? MOD_META : 0);
     }
 
@@ -565,7 +621,8 @@ public final class Shim {
         @Override
         public void run() {
             Window window = topWindow();
-            if (window != null && window.inside) {
+            /* A held pointer has not left. */
+            if (window != null && window.inside && !ShimModes.holds(window)) {
                 window.inside = false;
                 pushWindow(window, WINDOW_MOUSE_LEAVE);
             }
@@ -682,6 +739,9 @@ public final class Shim {
         if (window != null) {
             pushWindow(window, focused ? WINDOW_FOCUS_GAINED : WINDOW_FOCUS_LOST);
         }
+        if (focused) {
+            ShimModes.focused();
+        }
     }
 
     /* Windows. */
@@ -729,6 +789,7 @@ public final class Shim {
                     return;
                 }
                 stopDisplayFrameOnUi(window);
+                ShimModes.destroyed(window);
                 detachSheet(window, false);
                 shown.remove(window);
                 windows.remove(id);
@@ -776,6 +837,7 @@ public final class Shim {
                 if (before != null) {
                     pushWindow(before, WINDOW_FOCUS_LOST);
                 }
+                ShimModes.sheeted(window);
                 ViewGroup currentParent = (ViewGroup) window.getParent();
                 if (currentParent != null) { currentParent.removeView(window); }
                 window.setTranslationX(0.0f);
@@ -1115,49 +1177,81 @@ public final class Shim {
                 case 10: iconType = PointerIcon.TYPE_COPY; break;
                 case 11: iconType = PointerIcon.TYPE_ALL_SCROLL; break;
                 case 12: iconType = PointerIcon.TYPE_NO_DROP; break;
+                case CURSOR_NONE: iconType = PointerIcon.TYPE_NULL; break;
                 default: iconType = PointerIcon.TYPE_ARROW; break;
                 }
+                w.pointerHidden = kind == CURSOR_NONE;
                 w.setPointerIcon(PointerIcon.getSystemIcon(act, iconType));
             }
         });
     }
 
-    static boolean windowSetPixelCursor(final int id, final byte[] rgba, final int width, final int height, final int hotX, final int hotY) {
+    /* The longest side, in display pixels, of a cursor made from the program's picture. */
+    private static final int PIXEL_CURSOR_LIMIT = 1024;
+
+    /** The window's cursor from RGBA pixels, `scale` of them to a point each way; the arrow when there are none.
+     * The picture is resampled to the display's density, so it is drawn width / scale by height / scale points. */
+    static boolean windowSetPixelCursor(final int id, final byte[] rgba, final int width, final int height, final int hotX, final int hotY, final double scale) {
         if (Build.VERSION.SDK_INT < 24) { return false; }
-        final boolean[] ok = new boolean[] { false };
-        final CountDownLatch done = new CountDownLatch(1);
+        return onUi(new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                Window w = windows.get(id);
+                Activity act = activity;
+                if (w == null || act == null) { return false; }
+                if (rgba == null) {
+                    w.pointerHidden = false;
+                    w.setPointerIcon(PointerIcon.getSystemIcon(act, PointerIcon.TYPE_ARROW));
+                    return true;
+                }
+                if (width <= 0 || height <= 0 || rgba.length / 4 / width < height || !(scale > 0.0)) { return false; }
+                long drawnWidth = Math.max(1L, Math.round(width / scale * density));
+                long drawnHeight = Math.max(1L, Math.round(height / scale * density));
+                if (drawnWidth > PIXEL_CURSOR_LIMIT || drawnHeight > PIXEL_CURSOR_LIMIT) { return false; }
+                int[] argb = new int[width * height];
+                for (int i = 0; i < argb.length; i++) {
+                    int r = rgba[i * 4] & 0xFF;
+                    int g = rgba[i * 4 + 1] & 0xFF;
+                    int b = rgba[i * 4 + 2] & 0xFF;
+                    int a = rgba[i * 4 + 3] & 0xFF;
+                    argb[i] = (a << 24) | (r << 16) | (g << 8) | b;
+                }
+                Bitmap bmp = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
+                if (drawnWidth != width || drawnHeight != height) {
+                    bmp = Bitmap.createScaledBitmap(bmp, (int) drawnWidth, (int) drawnHeight, true);
+                }
+                /* The hot spot is in the picture's pixels: it moves with them, and stays inside the bitmap. */
+                float hx = (float) Math.max(0.0, Math.min(drawnWidth - 1, hotX * (double) drawnWidth / width));
+                float hy = (float) Math.max(0.0, Math.min(drawnHeight - 1, hotY * (double) drawnHeight / height));
+                w.pointerHidden = false;
+                w.setPointerIcon(PointerIcon.create(bmp, hx, hy));
+                return true;
+            }
+        });
+    }
+
+    /* Modes (ShimModes). */
+
+    static void windowRequestMode(final int id, final int mode, final boolean on) {
         onUi(new Runnable() {
             @Override
             public void run() {
-                try {
-                    Window w = windows.get(id);
-                    Activity act = activity;
-                    if (w == null || act == null) { return; }
-                    if (rgba == null || width <= 0 || height <= 0) {
-                        w.setPointerIcon(PointerIcon.getSystemIcon(act, PointerIcon.TYPE_ARROW));
-                        ok[0] = true;
-                        return;
-                    }
-                    int[] argb = new int[width * height];
-                    for (int i = 0; i < argb.length; i++) {
-                        int r = rgba[i * 4] & 0xFF;
-                        int g = rgba[i * 4 + 1] & 0xFF;
-                        int b = rgba[i * 4 + 2] & 0xFF;
-                        int a = rgba[i * 4 + 3] & 0xFF;
-                        argb[i] = (a << 24) | (r << 16) | (g << 8) | b;
-                    }
-                    Bitmap bmp = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
-                    float hx = Math.max(0, Math.min(width - 1, hotX));
-                    float hy = Math.max(0, Math.min(height - 1, hotY));
-                    w.setPointerIcon(PointerIcon.create(bmp, hx, hy));
-                    ok[0] = true;
-                } finally {
-                    done.countDown();
+                Window window = windows.get(id);
+                if (window != null) {
+                    ShimModes.request(window, mode, on);
                 }
             }
         });
-        try { done.await(); } catch (InterruptedException ignored) {}
-        return ok[0];
+    }
+
+    static boolean windowModeActive(final int id, final int mode) {
+        return onUi(new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                Window window = windows.get(id);
+                return window != null && ShimModes.active(window, mode);
+            }
+        });
     }
 
     static int windowConfirm(final String title, final String message, final String packedButtons, final int count) {
