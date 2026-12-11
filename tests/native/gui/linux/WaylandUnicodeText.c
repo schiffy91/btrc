@@ -126,7 +126,7 @@ static void checkField(BtrcSystemTextFont *font) {
 }
 
 int waylandUnicodePixels(void) {
-    BtrcShimWindow *window = btrcShimWindowCreate("btrc unicode text", WIDTH, HEIGHT);
+    BtrcShimWindow *window = btrcShimWindowCreate("btrc input and pixels", WIDTH, HEIGHT);
     BtrcSystemTextFont *font = btrcSystemTextOpenDefaultFont(13, 1, false);
     assert(window && font);
     BtrcShimControl *labels[COUNT];
