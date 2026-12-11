@@ -46,8 +46,8 @@ interface IMaterialView extends IView {
 	/// @returns the kind
 	MaterialViewKind kind();
 
-	/// Whether the material is Liquid Glass (macOS 26 and later) rather
-	/// than the older blurred material.
+	/// Whether the material is Liquid Glass (macOS and iOS 26 and later)
+	/// rather than a blurred material.
 	///
 	/// @returns true for glass
 	bool isGlass();

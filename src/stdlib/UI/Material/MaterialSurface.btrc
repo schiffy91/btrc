@@ -1,13 +1,17 @@
 //! A translucent material at an element's solved box, behind the content
 //! the engine draws over it.
 //!
-//! Where the system composites materials behind GPU content (macOS),
-//! `attach` puts the system's own view beneath the GPU view: Liquid Glass
-//! for bars, popovers and sheets on macOS 26 and later, the blurred
-//! NSVisualEffectView materials otherwise. The engine then leaves those
-//! pixels transparent and draws the theme's `surface.glass` tint over the
-//! material unless the material tints itself. Elsewhere `record` draws a
-//! frosted fill instead: the tint, with a faint fixed noise over it.
+//! Where the system composites materials behind GPU content, `attach`
+//! puts the system's own material beneath the GPU view (see
+//! `Library.UI.Native.MaterialView` for each platform): Liquid Glass for
+//! bars, popovers and sheets on macOS and iOS 26 and later, their blurred
+//! materials otherwise, the compositor's blur behind the window on Wayland
+//! and Android, and a CSS backdrop filter on the Web. The engine then
+//! leaves those pixels transparent and draws the theme's `surface.glass`
+//! tint over the material unless the material tints itself. Elsewhere
+//! (Windows, and wherever the system offers no material now) `record`
+//! draws a frosted fill instead: the tint, with a faint fixed noise over
+//! it.
 //! When the user asked for less transparency, both give way to the opaque
 //! colour of `surface.glass` over the window.
 //!
@@ -194,8 +198,9 @@ class MaterialSurface implements IUISurfaceChild {
 	/// whatever is drawn on the material.
 	///
 	/// @param commands the frame's commands
-	/// @param renderer the renderer that will draw them, or null before the
-	/// first frame
+	/// @param renderer the renderer that will draw them; null only in a
+	/// frame driven by hand whose `UISurface.update` was not given the
+	/// frame's renderer
 	/// @param box the element's solved box, in points
 	/// @param tokens the theme on screen; its `surface.glass` is the tint
 	/// @param reducedTransparency whether the user asked for less
@@ -203,7 +208,7 @@ class MaterialSurface implements IUISurfaceChild {
 	/// @param scale backing pixels per point
 	/// @param z the draw order of the material's commands
 	/// @returns false when the frosted fill's grain still needs a renderer;
-	/// record again once the surface has drawn a frame
+	/// record again once the surface has one
 	public bool record(UIRenderCommandBuffer commands, UIGPURenderer? renderer, BoundingBox box, ThemeTokens tokens, bool reducedTransparency, float scale, int z = 0) {
 		if (reducedTransparency != self._reduced) {
 			self._reduced = reducedTransparency;

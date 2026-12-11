@@ -219,9 +219,13 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	/// @returns the font set
 	public UIFontSet fonts() { return self._fonts; }
 
-	/// The renderer, once the first frame has drawn.
+	/// The renderer. A display frame makes it before the content records,
+	/// so `record` always sees it there; a frame driven by hand makes it at
+	/// the `update` that is given the frame's renderer, or else at `draw`.
+	/// `close()` closes it, and a closed renderer refuses further use.
 	///
-	/// @returns the renderer, or null before the first draw
+	/// @returns the renderer, or null before the first frame and after
+	/// `close()`
 	public UIGPURenderer? renderer() { return self._renderer; }
 
 	/// Whether the next display frame builds and draws.
@@ -350,7 +354,12 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	/// @param width the surface's width in points
 	/// @param height the surface's height in points
 	/// @param scale backing pixels per point
-	public void update(float width, float height, float scale = 1.0f) {
+	/// @param target the renderer of the frame this update is for, whose
+	/// frame has begun; given, the surface's renderer exists before the
+	/// content records
+	public void update(float width, float height, float scale = 1.0f, GPUSurfaceRenderer? target = null) {
+		if (self._closed) { throw "UISurface is closed"; }
+		if (target != null) { self.ensureRenderer(target); }
 		if (scale != self._scale) {
 			self._scale = scale;
 			self._fonts.scale = scale;
@@ -398,13 +407,29 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 	///
 	/// @param target the frame's renderer
 	public void draw(GPUSurfaceRenderer target) {
-		var renderer = self._renderer;
-		if (renderer == null) {
-			renderer = UIGPURenderer(target.device(), target.format(), self._fonts, self._view);
-			self._renderer = renderer;
-		}
-		renderer.render(self._commands, target, self._scale);
+		if (self._closed) { throw "UISurface is closed"; }
+		self.ensureRenderer(target).render(self._commands, target, self._scale);
 		self.draws++;
+	}
+
+	/// Presents the frame `target` has open, unless something already
+	/// ended it: a `GPUReadback` of the frame presents it when submitted.
+	///
+	/// @param target the frame's renderer
+	/// @returns true when this call presented the frame; false when no
+	/// frame was open
+	public bool present(GPUSurfaceRenderer target) {
+		if (!target.frameActive(target.frameNumber())) { return false; }
+		if (!target.present()) { throw f"UISurface: present failed: {target.error()}"; }
+		return true;
+	}
+
+	private UIGPURenderer ensureRenderer(GPUSurfaceRenderer target) {
+		var renderer = self._renderer;
+		if (renderer != null) { return renderer; }
+		var made = UIGPURenderer(target.device(), target.format(), self._fonts, self._view);
+		self._renderer = made;
+		return made;
 	}
 
 	/// Runs one display frame: builds and draws when dirty or animating,
@@ -435,11 +460,11 @@ class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewP
 		var target = view.frameRenderer();
 		float scale = (float)view.backingScale();
 		if (scale <= 0.0f) { scale = 1.0f; }
-		self.update((float)target.width() / scale, (float)target.height() / scale, scale);
+		self.update((float)target.width() / scale, (float)target.height() / scale, scale, target);
 		self.draw(target);
 		self.lastFrameMillis = (double)self._clock.elapsed() * 1000.0;
 		UITelemetry.recordFrameWork(self.lastFrameMillis);
-		if (!target.present()) { throw f"UISurface: present failed: {target.error()}"; }
+		self.present(target);
 		if (!self._animating && !self._dirty) { self.sleep(); }
 	}
 

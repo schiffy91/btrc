@@ -119,6 +119,14 @@ class UIGPURenderer {
 		return view.createPipeline(uiDrawVertex, uiDrawPixel, state);
 	}
 
+	/// Whether the renderer still has its GPU objects. A renderer kept past
+	/// its surface's `close()` is closed.
+	///
+	/// @returns false once closed
+	public bool isOpen() { return !self._closed; }
+
+	private void requireOpen() { if (self._closed) { throw "UIGPURenderer is closed"; } }
+
 	/// The glyph atlas, which also holds icons and small images.
 	///
 	/// @returns the atlas
@@ -141,6 +149,7 @@ class UIGPURenderer {
 	/// @param image the pixels, straight alpha
 	/// @returns the image's number
 	public int addImage(Image image) {
+		self.requireOpen();
 		if (image.width * 4 <= self._atlas.size && image.height * 4 <= self._atlas.size) {
 			int region = self._atlas.addImage(image);
 			self._imageTexture.push(-1);
@@ -159,6 +168,7 @@ class UIGPURenderer {
 	/// @param mask the icon's pixels; only alpha is read
 	/// @returns the icon's number
 	public int addIcon(Image mask) {
+		self.requireOpen();
 		int region = self._atlas.addImage(mask);
 		self._imageTexture.push(-1);
 		self._imageRegion.push(self._atlas.region(region));
@@ -292,7 +302,7 @@ class UIGPURenderer {
 	/// @param target a surface renderer whose frame has begun
 	/// @param scale backing pixels per logical point
 	public void render(UIRenderCommandBuffer commands, GPUSurfaceRenderer target, float scale) {
-		if (self._closed) { throw "UIGPURenderer is closed"; }
+		self.requireOpen();
 		var format = target.format();
 		if (format != self._format) {
 			self._pipeline.close();
