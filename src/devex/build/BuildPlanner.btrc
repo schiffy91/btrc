@@ -440,10 +440,11 @@ class BuildPlanner {
 	}
 
 	/* Each forked module-unit worker holds a copy-on-write image of the whole
-	 * program. On btrdaw-ui (Linux, December 11), btrcc's peak proportional
-	 * set size was 5.4 GB at --jobs 4 and 26 to 31 GB at --jobs 32, and its
-	 * wall time did not change; the native plan's compiles do scale with jobs. */
-	class int maxCompilerJobs = 4;
+	 * program. On a cold btrdaw-ui (December 11), btrcc's peak proportional
+	 * set size on Linux was 5.4 GB with 4 workers, 9.5 GB with 8 and 20 to
+	 * 31 GB with 32, which ran no faster than 8; on a 10-core Mac, 10 workers
+	 * took 17.7 s against 22 s for 4. The native plan's compiles scale on. */
+	class int maxCompilerJobs = 8;
 
 	/// Caps the compiler's module-unit workers below the plan's `innerJobs`.
 	class int compilerJobs(int innerJobs) {

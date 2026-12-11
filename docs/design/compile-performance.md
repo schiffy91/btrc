@@ -6567,19 +6567,31 @@ counts each forked worker's shared pages again: 9.0 GB at 4 jobs, 52 GB at
 `btrc-build` already uses `Platform.cpuCount()` when neither `--jobs` nor
 `[defaults].jobs` is set. It passed the same number to btrcc's module-unit
 workers and to the plan. btrcc's workers are forks that each keep a
-copy-on-write image of the program, and more of them do not shorten its wall
-time (20.7 to 22.6 s at 4 or 32), while the plan's compiles scale. That is the
-likely reason btrdaw pinned `jobs = 4`: 32 workers peak at 20 to 31 GB, which
-does not fit beside other work on a 64 GB machine. `btrc-build` now caps
-btrcc at 4 workers and gives the plan every job. btrdaw's `jobs = 4` should be
-removed; the cap protects memory now, and leaving the line in keeps the plan
-at 4.
+copy-on-write image of the program, so memory grows with them while wall
+time stops improving early: 20.7 to 22.6 s at 4 or 32 workers, 19.9 s in one
+run at 8 (load 13.1, 9.5 GB peak PSS). The plan's compiles keep scaling. That
+is the likely reason btrdaw pinned `jobs = 4`: 32 workers peak at 20 to 31 GB,
+which does not fit beside other work on a 64 GB machine, and the pin held the
+plan at 4 too. `btrc-build` now caps btrcc at 8 workers and gives the plan
+every job. btrdaw's `jobs = 4` should be removed; the cap protects memory now,
+and leaving the line in keeps the plan at 4.
 
 With btrcc at 4 workers and the plan at 32 (observed compiles on), three
 cold btrdaw-ui builds took 32.3, 32.3 and 34.4 s at loads 14.5, 12.9 and
-13.6: btrcc 23.0 to 23.5 s and the plan 8.9 to 10.9 s. One run with btrcc at
-8 workers (load 13.1) took 19.9 s in btrcc at 9.5 GB peak PSS; that one sample
-is not enough to raise the cap.
+13.6: btrcc 23.0 to 23.5 s and the plan 8.9 to 10.9 s.
+
+On the Mac (10 cores, 64 GB, Apple clang `-O2` btrcc from this branch's
+compiler source, reader receipts, so observed compiles do not apply), two cold
+runs each at load 3.3 to 5.8:
+
+| Jobs (btrcc and plan) | btrcc | Plan | Preprocessing (summed) |
+| ---: | ---: | ---: | ---: |
+| 4 | 22.2 / 21.7 s | 46.5 / 46.4 s | 17.4 / 17.4 s |
+| 10 | 17.7 / 17.7 s | 29.2 / 28.7 s | 11.6 / 11.5 s |
+
+The Mac's btrcc gains from 10 workers where the PC's barely moved past 8,
+which is why the cap is 8 and not 4. The Mac's cold btrcc spends 3.5 to 3.9 s
+in `n-bindings`, the native header reader before its receipts exist.
 
 What is left of cold is btrcc's own 20 to 22 s, of which 11 to 12 s is serial
 frontend work (lex, parse, visibility, analysis); threads cannot help it while
