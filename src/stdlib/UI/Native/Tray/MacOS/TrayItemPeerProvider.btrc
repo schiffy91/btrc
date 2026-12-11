@@ -1,0 +1,8 @@
+import Library.UI.Native.Tray.MacOS.MacOSTrayItem;
+import Library.UI.Native.Tray.TrayItemPeer;
+
+class TrayItemPeerProvider {
+	class bool isSupported() { return true; }
+
+	class ITrayItemPeer create(ITrayItemPeerEvents events) { return MacOSTrayItem(events); }
+}

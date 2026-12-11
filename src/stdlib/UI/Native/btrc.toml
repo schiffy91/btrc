@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ContinuousGesture", "ContextInteraction", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ContinuousGesture", "ContextInteraction", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "ITrayItem", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -15,6 +15,7 @@ system_filesystem = { path = "../../System/FileSystem" }
 system_platform = { path = "../../System/Platform" }
 ui_canvas = { path = "../Canvas" }
 ui_fonts = { path = "../Fonts" }
+ui_native_tray = { path = "Tray" }
 
 [[package.providers]]
 module = "Native"
