@@ -23,7 +23,7 @@ os = ["windows"]
 [[package.providers]]
 module = "FileSystemHandles"
 implementation = "Unix.PosixFileSystemProvider"
-os = ["android", "ios", "linux", "macos"]
+os = ["android", "ios", "linux", "macos", "web"]
 
 [[package.providers]]
 module = "Unix.PosixFileSystemProvider"
@@ -34,6 +34,11 @@ os = ["ios", "macos"]
 module = "Unix.PosixFileSystemProvider"
 implementation = "Unix.PosixSyncProvider"
 os = ["android", "linux"]
+
+[[package.providers]]
+module = "Unix.PosixFileSystemProvider"
+implementation = "Web.PosixSyncProvider"
+os = ["web"]
 
 [[package.providers]]
 module = "FileSystemHandles"
@@ -150,14 +155,14 @@ language = "c"
 standard = "c11"
 symbols = ["btrcFileClone", "btrcFileRenameExclusive"]
 read-only-borrows = ["btrcFileClone.source", "btrcFileClone.destination", "btrcFileRenameExclusive.source", "btrcFileRenameExclusive.destination"]
-os = ["android", "ios", "linux", "macos", "windows"]
+os = ["android", "ios", "linux", "macos", "web", "windows"]
 
 [[native.sources]]
 path = "Unix/FileTransfer.c"
 language = "c"
 standard = "c11"
 modules = ["FileTransfer"]
-os = ["android", "ios", "linux", "macos"]
+os = ["android", "ios", "linux", "macos", "web"]
 
 [[native.sources]]
 path = "Windows/FileTransfer.c"
@@ -194,6 +199,13 @@ standard = "c11"
 modules = ["Trash"]
 os = ["android"]
 
+[[native.sources]]
+path = "Web/Trash.c"
+language = "c"
+standard = "c11"
+modules = ["Trash"]
+os = ["web"]
+
 [[native.bindings]]
 module = "Windows.FileWatcherProvider"
 header = "Windows/Win32FileWatcher.h"
@@ -225,6 +237,37 @@ os = ["android"]
 module = "ApplicationDirectories"
 implementation = "Portable.AppDirectoriesProvider"
 os = ["ios", "linux", "macos", "windows"]
+
+[[package.providers]]
+module = "ApplicationDirectories"
+implementation = "Web.AppDirectoriesProvider"
+os = ["web"]
+
+# The browser's storage behind the Web's in-memory files: the application
+# directories register with it and fsync saves to it (Web/PersistentStore.h).
+[[native.bindings]]
+module = "Web.AppDirectoriesProvider"
+header = "Web/PersistentStore.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWebStoreRestore"]
+read-only-borrows = ["btrcWebStoreRestore.root"]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.PosixSyncProvider"
+header = "Web/PersistentStore.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWebStoreSave"]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/PersistentStore.c"
+language = "c"
+standard = "c11"
+modules = ["Web.AppDirectoriesProvider", "Web.PosixSyncProvider"]
+os = ["web"]
 
 [[native.bindings]]
 module = "Android.AppDirectoriesProvider"

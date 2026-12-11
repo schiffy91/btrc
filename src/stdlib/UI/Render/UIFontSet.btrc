@@ -1,12 +1,15 @@
 //! The fonts a renderer draws with, numbered, and the text measure that
 //! reads their real advances.
 //!
-//! Font 0 is the system's interface font, found by trying the files each
-//! platform ships it in. A font file is read once, when it is added; faces
-//! load from those bytes at whole pixel sizes through `Library.UI.Fonts`,
-//! so drawing and measuring do no file input. Advances are cached per font,
-//! pixel size and character, so measuring a character a second time reads a
-//! table.
+//! Font 0 is the system's interface font: the file each platform ships it
+//! in, or in a browser the font the page gets from the browser (the Local
+//! Font Access API where the user allowed it, else the page's asset
+//! `fonts/system-ui.ttf`, or the URL in `Module.btrcSystemFontUrl`). A font
+//! comes in as bytes, read once from a file or handed over by the caller;
+//! faces load from those bytes at whole pixel sizes through
+//! `Library.UI.Fonts`, so drawing and measuring do no file input. Advances
+//! are cached per font, pixel size and character, so measuring a character
+//! a second time reads a table.
 //!
 //! @example
 //! ```btrc no-run
@@ -29,7 +32,7 @@ import Library.UI.Layout.IUITextMeasure;
 /// Numbered font files and the faces loaded from them, measuring text in
 /// logical points at a backing scale.
 class UIFontSet implements IUITextMeasure {
-	private Vector<string> _paths = [];
+	private Vector<string> _names = [];
 	private Vector<Bytes> _files = [];
 	private Map<long long, Font> _faces = {};
 	private float* _advances = null;
@@ -38,59 +41,79 @@ class UIFontSet implements IUITextMeasure {
 	private int _used = 0;
 	private float _scale = 1.0f;
 
-	/// A set whose font 0 is `path`, or the system interface font when
-	/// `path` is empty.
+	/// A set whose font 0 is `data` when it is given, else the font file
+	/// `path`, else the system interface font.
 	///
-	/// @param path a font file, or "" for the system's
-	/// @throws when no font file is given and none of the system's is found,
-	/// or the file cannot be read
-	public UIFontSet(string path = "") {
-		string chosen = path;
-		if (chosen.isEmpty()) {
-			string? system = UIFontSet.systemFontPath();
-			if (system == null) { throw "UIFontSet: no system interface font found; pass a font file"; }
-			chosen = system;
+	/// @param path a font file, or "" for the system's; with `data`, the
+	/// name `path(0)` reports
+	/// @param data a font's bytes (TrueType, OpenType, WOFF or WOFF2), or
+	/// null to read a file
+	/// @throws when no font is given and the system's cannot be found, or
+	/// the file cannot be read, or the bytes are not a font
+	public UIFontSet(string path = "", Bytes? data = null) {
+		if (data != null) {
+			self.addBytes(data, path.isEmpty() ? "font" : path);
+		} else if (!path.isEmpty()) {
+			self.add(path);
+		} else {
+			Bytes? system = SystemFontProvider.read();
+			if (system == null) { throw "UIFontSet: no system interface font found; pass a font file or its bytes"; }
+			self.addBytes(system, SystemFontProvider.path() ?? "system-ui");
 		}
-		self.add(chosen);
 		self._slots = 4096;
 		self._advances = (float*)__btrc_safe_calloc((size_t)self._slots, sizeof(float));
 		self._keys = (unsigned long long*)__btrc_safe_calloc((size_t)self._slots, sizeof(unsigned long long));
 	}
 
-	/// The first existing file among the places macOS, iOS, Linux,
-	/// Windows and Android keep their interface font.
+	/// A set whose font 0 is a font's bytes, for a program that has no file
+	/// system to read fonts from or carries its fonts with it.
 	///
-	/// @returns the path, or null when none exists
-	class string? systemFontPath() {
-		Vector<string> candidates = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Core/SFUI.ttf", "/System/Library/Fonts/Helvetica.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf", "/run/current-system/sw/share/X11/fonts/DejaVuSans.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "/system/fonts/Roboto-Regular.ttf"];
-		for candidate in candidates {
-			if (FileSystem.exists(candidate)) { return candidate; }
-		}
-		return null;
-	}
+	/// @param data the font's bytes (TrueType, OpenType, WOFF or WOFF2)
+	/// @param name the name `path(0)` reports
+	/// @returns the set
+	/// @throws when the bytes are not a font
+	class UIFontSet fromBytes(Bytes data, string name = "font") { return UIFontSet(name, data); }
+
+	/// The file the system interface font is read from: the first existing
+	/// file among the places macOS, iOS, Linux, Windows and Android keep it.
+	///
+	/// @returns the path, or null when none exists, and always in a browser,
+	/// which has no font files
+	class string? systemFontPath() { return SystemFontProvider.path(); }
 
 	/// Adds a font file, reading it now.
 	///
 	/// @param path the font file
 	/// @returns its number
-	/// @throws when the file cannot be read
+	/// @throws when the file cannot be read or is not a font
 	public int add(string path) {
 		var bytes = FileSystem.readBytes(path);
 		if (bytes.length < 4) { throw f"UIFontSet: cannot read the font file {path}"; }
-		self._paths.push(path);
-		self._files.push(Fonts.unpack(bytes));
-		return self._paths.length - 1;
+		return self.addBytes(bytes, path);
 	}
 
-	/// The file a font was read from.
+	/// Adds a font from its bytes.
+	///
+	/// @param data the font's bytes (TrueType, OpenType, WOFF or WOFF2)
+	/// @param name the name `path` reports for it
+	/// @returns its number
+	/// @throws when the bytes are not a font
+	public int addBytes(Bytes data, string name) {
+		if (data.length < 4) { throw f"UIFontSet: {name} is not a font"; }
+		self._files.push(Fonts.unpack(data));
+		self._names.push(name);
+		return self._names.length - 1;
+	}
+
+	/// The file a font was read from, or the name it was added under.
 	///
 	/// @param font the font's number
-	/// @returns the path
-	public string path(int font) { return self._paths.get(font); }
+	/// @returns the path or name
+	public string path(int font) { return self._names.get(font); }
 
 	/// How many fonts the set has.
 	public int length {
-		get { return self._paths.length; }
+		get { return self._names.length; }
 	}
 
 	/// Backing pixels per logical point; text measures and rasterizes at
@@ -131,7 +154,7 @@ class UIFontSet implements IUITextMeasure {
 	/// @returns the face
 	@ui(allowBlocking)
 	public Font face(int font, int pixelSize) {
-		if (font < 0 || font >= self._paths.length) { throw f"UIFontSet: no font {font}"; }
+		if (font < 0 || font >= self._names.length) { throw f"UIFontSet: no font {font}"; }
 		long long key = (long long)font * 65536LL + (long long)pixelSize;
 		if (self._faces.has(key)) { return self._faces.get(key); }
 		var loaded = Fonts.loadBytes(self._files.get(font), pixelSize);

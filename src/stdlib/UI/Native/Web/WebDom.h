@@ -172,6 +172,12 @@ uint64_t btrcWebDomMonotonicNowNs(void);
 int btrcWebDomModifierState(void);
 bool btrcWebDomRequestWake(void);
 void btrcWebDomScheduleWakeAt(double delayMs);
+/* Returns control to the browser until the page queues an event for
+ * btrcWebDomPollEvent or timeoutMs passes (never, when negative), so the
+ * browser can run its event handlers and animation frames (Asyncify). False,
+ * without waiting, where nothing can arrive: before btrcWebDomInit, outside
+ * a page (node) and in the host build, which has no browser. */
+bool btrcWebDomWaitForEvents(double timeoutMs);
 void btrcWebDomRequestQuit(void);
 bool btrcWebDomQuitRequested(void);
 

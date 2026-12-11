@@ -1,6 +1,7 @@
 /* FileSystem.cloneFile and FileSystem.renameNoReplace for the POSIX targets:
  * macOS, iOS and iPadOS (clonefile, renamex_np), Linux and Android (FICLONE,
- * renameat2). */
+ * renameat2), and the Web, whose in-memory file system copies and renames
+ * on the page's one thread. */
 #if (defined(__linux__) || defined(__ANDROID__)) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE 1
 #endif
@@ -17,7 +18,7 @@
 
 #if defined(__APPLE__)
 #include <sys/clonefile.h>
-#else
+#elif !defined(__EMSCRIPTEN__)
 #include <sys/ioctl.h>
 #include <sys/syscall.h>
 #ifndef FICLONE
@@ -163,7 +164,7 @@ int btrcFileClone(const char *source, const char *destination, int mode, char **
 
     int ok = 1;
     if (outcome != BTRC_FILE_CLONE_SHARED) {
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
         if (ioctl(destinationDescriptor, FICLONE, sourceDescriptor) == 0) outcome = BTRC_FILE_CLONE_SHARED;
 #endif
         if (outcome != BTRC_FILE_CLONE_SHARED) {
@@ -208,6 +209,20 @@ int btrcFileRenameExclusive(const char *source, const char *destination, char **
     }
 #if defined(__APPLE__)
     int status = renamex_np(source, destination, RENAME_EXCL);
+#elif defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    /* The page's file system belongs to its one thread and no other process
+     * shares it, so nothing can create the destination between the check and
+     * the rename. A build with threads has no such guarantee and fails. */
+    struct stat existing;
+    int status = -1;
+    if (lstat(destination, &existing) == 0) {
+        errno = EEXIST;
+    } else if (errno == ENOENT) {
+        status = rename(source, destination);
+    }
+#elif defined(__EMSCRIPTEN__)
+    int status = -1;
+    errno = ENOTSUP;
 #else
     int status = (int)syscall(SYS_renameat2, AT_FDCWD, source, AT_FDCWD, destination, RENAME_NOREPLACE);
 #endif

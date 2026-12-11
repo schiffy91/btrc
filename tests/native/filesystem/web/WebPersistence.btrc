@@ -1,0 +1,51 @@
+/* The Web's files across two visits of a page.
+ *
+ * tests/unit/python/test_filesystem_web.py builds this for web-wasm32 and
+ * opens its page twice in one headless Chrome profile, once with the origin
+ * private file system and once with it hidden, so the files go to
+ * IndexedDB. The first visit writes under the state directory, removes a
+ * file it wrote and checks that a lock is refused; the second finds what
+ * the first saved, and not the removed file. The harness appends the main
+ * that calls webMain. */
+import Library.System.FileSystem;
+import Library.System.FileSystem.ApplicationDirectories;
+import Library.System.FileSystem.FileSystemHandles;
+import Library.System.FileSystem.FileSystemTypes;
+
+int webMain() {
+	var resolved = ApplicationDirectories.resolveStandard();
+	if (!resolved.ok()) {
+		print(f"FAIL: resolve: {resolved.error().message()}");
+		return 1;
+	}
+	var roots = resolved.value();
+	string app = PathTools.join(roots.stateRoot(), "dev.btrc.webtest");
+	string notes = PathTools.join(app, "notes.txt");
+	string scratch = PathTools.join(app, "scratch.txt");
+	string nested = PathTools.join(PathTools.join(app, "nested"), "deep.bin");
+	print(f"state root: {roots.stateRoot()}");
+	if (!FileSystem.exists(notes)) {
+		FileSystem.mkdirp(PathTools.dirname(nested));
+		bool written = FileSystem.writeAtomic(scratch, "removed before the visit ends\n", 0o600);
+		written = written && FileSystem.writeAtomicBytes(nested, Bytes.fromHex("00ff10ef") ?? Bytes(), 0o600);
+		written = written && FileSystem.removeFile(scratch) == 0;
+		written = written && FileSystem.writeAtomic(notes, "kept by the browser\n", 0o600);
+		if (!written) {
+			print("FAIL: the first visit could not write");
+			return 1;
+		}
+		var lock = AdvisoryFileLock.acquire(PathTools.join(app, "lock"));
+		if (lock.ok()) {
+			print("FAIL: a lock was granted");
+			return 1;
+		}
+		print(f"lock: unsupported {lock.error().kind() == FS_UNSUPPORTED}");
+		print("visit 1: saved");
+		return 0;
+	}
+	print(f"visit 2: notes {FileSystem.readText(notes).trim()}");
+	print(f"visit 2: nested {FileSystem.readBytes(nested).toHex()}");
+	print(f"visit 2: scratch exists {FileSystem.exists(scratch)}");
+	print(f"visit 2: notes mode {FileSystem.stat(notes).permissions()}");
+	return 0;
+}

@@ -110,6 +110,8 @@ class NativeWorker {
 	/// @param body the work; the worker keeps it until `join`
 	/// @returns `NATIVE_WORKER_STARTED`; any other kind leaves nothing
 	/// retained and the worker unstarted
+	/// @platform web unsupported A Web build has one thread, so `start`
+	/// reports `NATIVE_WORKER_START_THREAD_FAILED`.
 	public NativeWorkerStartKind start(INativeWorkerBody body) {
 		if (body == null || self._started) { return NATIVE_WORKER_START_INVALID; }
 		var context = (struct NativeWorkerContext*)calloc(1, sizeof(struct NativeWorkerContext));

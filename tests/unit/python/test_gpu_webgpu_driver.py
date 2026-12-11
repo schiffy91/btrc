@@ -11,9 +11,9 @@ Three kinds of check, each with its own needs:
   and runs it in headless Chrome on ``navigator.gpu``. The programs check
   their own results; the tests here check what they print.
 
-A check whose tool is missing skips. The dev shell carries ``naga`` but not
-Emscripten: put its ``bin`` on PATH and point ``EM_CACHE`` at a writable
-cache to run the compile and the live runs.
+A check whose tool is missing skips. The dev shell carries ``naga``; the web
+shell (``nix develop .#web``) adds Emscripten and a writable ``EM_CACHE`` for
+the compile and the live runs.
 
 ``BTRC_WEBGPU_CORPUS=1`` also runs every program of ``tests/corpus/gpu`` in
 the browser, one build each.
