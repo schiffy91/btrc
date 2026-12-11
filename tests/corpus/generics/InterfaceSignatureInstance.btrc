@@ -1,0 +1,19 @@
+// An interface method's container types are instantiated from its signature,
+// even when no implementation or call site names them: the dispatch typedef
+// for apply spells Vector<Edit>.
+class Edit {
+	public int value;
+	public Edit(int value) { self.value = value; }
+}
+
+interface IHolder {
+	int size();
+	int apply(Vector<Edit> edits);
+}
+
+int count(IHolder? holder) { return holder == null ? 0 : holder.size(); }
+
+int main() {
+	print(f"PASS: interface signature instances ({count(null)} holders)");
+	return 0;
+}

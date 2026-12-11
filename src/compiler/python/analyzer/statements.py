@@ -1959,6 +1959,8 @@ class StatementAnalyzer:
                             self.generics.collect_type_instances(parameter.type)
                 elif isinstance(declaration, VarDeclStmt) and newly_reached and declaration.type is not None:
                     self.generics.collect_type_instances(declaration.type)
+                elif isinstance(declaration, InterfaceDecl) and newly_reached:
+                    self._collect_interface_signature_instances(declaration)
 
     def _pending_body(self, body) -> bool:
         return (
@@ -1979,8 +1981,21 @@ class StatementAnalyzer:
             self._analyze_function(decl)
         elif isinstance(decl, VarDeclStmt):
             self._analyze_var_decl(decl)
+        elif isinstance(decl, InterfaceDecl):
+            self._collect_interface_signature_instances(decl)
         elif isinstance(decl, (EnumDecl, RichEnumDecl)):
             return
+
+    def _collect_interface_signature_instances(self, decl) -> None:
+        """Dispatch signatures need concrete types even when no implementation
+        or call site independently instantiates the interface's containers."""
+        if not self.session.declaration_reached(decl):
+            return
+        unresolved = tuple(decl.generic_params)
+        for method in decl.methods:
+            self.generics.collect_type_instances(method.return_type, unresolved)
+            for parameter in method.params:
+                self.generics.collect_type_instances(parameter.type, unresolved)
 
     def _declare_value_generic_params(self, value_params) -> None:
         for name, vtype in value_params.items():
