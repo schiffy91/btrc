@@ -154,7 +154,9 @@ class GUIAppBuilder:
             MANIFEST.format(package=package, label=label, activity=ACTIVITY, target=self.api, instrumentation=declared),
             encoding="utf-8",
         )
-        dex = self.dex([SHIM_JAVA, MEDIA_TRASH_JAVA, MIDI_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, GAMEPAD_JAVA, *java], work)
+        dex = self.dex(
+            [SHIM_JAVA, MEDIA_TRASH_JAVA, MIDI_JAVA, USB_HOST_JAVA, BLUETOOTH_JAVA, GAMEPAD_JAVA, *java], work
+        )
         linked = work / "linked.apk"
         self.run(
             [
