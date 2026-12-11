@@ -49,7 +49,11 @@ class Tree:
             and node.get("role", {}).get("value") == role
             and node.get("name", {}).get("value") == name
         ]
-        assert len(found) == 1, (role, name, [(n.get("role"), n.get("name")) for n in self.nodes if not n.get("ignored")])
+        assert len(found) == 1, (
+            role,
+            name,
+            [(n.get("role"), n.get("name")) for n in self.nodes if not n.get("ignored")],
+        )
         return found[0]
 
     def text(self):
@@ -92,7 +96,9 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
         assert (value(volume, "valuemin"), value(volume, "valuenow"), value(volume, "valuemax")) == (0, 5, 10)
         assert value(mute, "checked") == "false"
         assert "Ready" in tree.text()
-        children = {tree.by_id[child]["name"]["value"] for child in group.get("childIds", []) if "name" in tree.by_id[child]}
+        children = {
+            tree.by_id[child]["name"]["value"] for child in group.get("childIds", []) if "name" in tree.by_id[child]
+        }
         assert {"Play", "Volume", "Mute"} <= children, children
         seen["roles"] = [node["role"]["value"] for node in (group, play, volume, mute)]
 
@@ -101,12 +107,16 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
 
         def key(name, code):
             for kind in ("keyDown", "keyUp"):
-                devtools.call("Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code})
+                devtools.call(
+                    "Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code}
+                )
 
         # What a screen reader does: move focus to an element, activate it,
         # step a slider with the arrow keys, toggle a check box, dismiss a group.
         devtools.call("DOM.focus", {"backendNodeId": play["backendDOMNodeId"]})
-        devtools.call("Runtime.callFunctionOn", {"objectId": element(play), "functionDeclaration": "function() { this.click(); }"})
+        devtools.call(
+            "Runtime.callFunctionOn", {"objectId": element(play), "functionDeclaration": "function() { this.click(); }"}
+        )
         devtools.call("DOM.focus", {"backendNodeId": volume["backendDOMNodeId"]})
         key("ArrowUp", 38)
         devtools.call("DOM.focus", {"backendNodeId": mute["backendDOMNodeId"]})
@@ -119,7 +129,9 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
         assert "Playing" in tree.text()
 
         # What an input method does in the hidden textarea.
-        area = devtools.call("Runtime.evaluate", {"expression": "document.querySelector('[data-btrc-text-input]')"})["result"]
+        area = devtools.call("Runtime.evaluate", {"expression": "document.querySelector('[data-btrc-text-input]')"})[
+            "result"
+        ]
         devtools.call("DOM.focus", {"objectId": area["objectId"]})
         devtools.call("Input.insertText", {"text": "café"})
         devtools.call("Input.imeSetComposition", {"text": "に", "selectionStart": 1, "selectionEnd": 1})
@@ -138,7 +150,9 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
     state = report.line("STATE")
     assert "presses=1 " in state and "volume=6 " in state and "muted=1 " in state, state
     heard = report.line("HEARD").split(" | ")
-    assert "action 4 on 2" in heard and "action 1 on 2" in heard and "action 2 on 3" in heard and "action 1 on 4" in heard, heard
+    assert (
+        "action 4 on 2" in heard and "action 1 on 2" in heard and "action 2 on 3" in heard and "action 1 on 4" in heard
+    ), heard
     text = [line for line in heard if not line.startswith("action ")]
     assert text == [
         "insert café",

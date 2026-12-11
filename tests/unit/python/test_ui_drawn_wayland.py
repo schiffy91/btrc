@@ -38,7 +38,16 @@ def build(source, work):
     work.mkdir(parents=True, exist_ok=True)
     generated, plan, program = work / "program.c", work / "program.json", work / "program"
     environment = {**os.environ, "BTRC_HOME": str(ROOT / "src")}
-    command = [sys.executable, "-m", "src.compiler.python.main", str(source), "--emit-link-plan", str(plan), "-o", str(generated)]
+    command = [
+        sys.executable,
+        "-m",
+        "src.compiler.python.main",
+        str(source),
+        "--emit-link-plan",
+        str(plan),
+        "-o",
+        str(generated),
+    ]
     result = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=900)
     assert result.returncode == 0, result.stdout + result.stderr
     NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=program)

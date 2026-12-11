@@ -40,19 +40,21 @@ a directory the same way and prints the report, for work on the driver.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import http.server
 import json
 import os
-import time
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, ClassVar
+from typing import Any, ClassVar
 
 import pytest
 
@@ -186,7 +188,9 @@ class DevTools:
                         self._answers[decoded["id"]] = decoded
                         self._arrived.notify_all()
 
-    def send(self, method: str, params: dict[str, Any] | None = None, session: str | None = None, timeout: float = 30.0) -> dict[str, Any]:
+    def send(
+        self, method: str, params: dict[str, Any] | None = None, session: str | None = None, timeout: float = 30.0
+    ) -> dict[str, Any]:
         """One command, to the browser or to `session`: its result."""
         with self._lock:
             self._next += 1
@@ -217,7 +221,9 @@ class DevTools:
             if time.monotonic() > deadline:
                 raise AssertionError("DevTools: no page to attach to")
             time.sleep(0.1)
-        self.session = self.send("Target.attachToTarget", {"targetId": pages[0]["targetId"], "flatten": True})["sessionId"]
+        self.session = self.send("Target.attachToTarget", {"targetId": pages[0]["targetId"], "flatten": True})[
+            "sessionId"
+        ]
 
     def call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """A command to the page's session."""
@@ -314,10 +320,8 @@ class BrowserRun:
                 browser.kill()
                 browser.wait(timeout=10)
             for descriptor in pipes:
-                try:
+                with contextlib.suppress(OSError):
                     os.close(descriptor)
-                except OSError:
-                    pass
             server.shutdown()
             server.server_close()
             shutil.rmtree(profile, ignore_errors=True)

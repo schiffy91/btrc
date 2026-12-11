@@ -16,18 +16,24 @@
 //!
 //! @platform macos full An NSTextInputClient subview that is first
 //! responder while active, with interpretKeyEvents: and
-//! firstRectForCharacterRange: for the candidate window. Selections are in
-//! UTF-16 code units.
-//! @platform linux partial `attach` returns null; drawn views do not
-//! receive text-input-v3 events yet.
-//! @platform windows partial `attach` returns null; no IMM or TSF
-//! client for drawn views yet.
-//! @platform ios partial `attach` returns null; no UITextInput client
-//! for drawn views yet.
-//! @platform android partial `attach` returns null; no InputConnection
-//! for drawn views yet.
-//! @platform web partial `attach` returns null; no hidden input
-//! element for the canvas yet.
+//! firstRectForCharacterRange: for the candidate window.
+//! @platform linux full A zwp_text_input_v3 client: the compositor's
+//! input method composes into the focused drawn view and the cursor
+//! rectangle follows the caret; editing keys become commands. Checked
+//! against an input method in another process under labwc.
+//! @platform windows full IMM32: the window's input context while active,
+//! WM_IME_COMPOSITION for the composition and the result, and the
+//! composition and candidate windows at the caret. No TSF text store.
+//! Compiled for x64 and arm64; it has not run on Windows.
+//! @platform ios full A UITextInput view at the caret that is first
+//! responder while active: insertText:, setMarkedText:selectedRange: and
+//! deleteBackward reach the client.
+//! @platform android full An InputConnection from the window's view:
+//! commitText, setComposingText, finishComposingText,
+//! deleteSurroundingText and editor actions reach the client. Compiled for
+//! arm64-v8a and x86_64; it has not run on a device.
+//! @platform web full A transparent textarea at the caret: its composition
+//! events, input events and editing keys reach the client.
 //!
 //! @example
 //!     import Library.UI.Native.TextInputBridge;

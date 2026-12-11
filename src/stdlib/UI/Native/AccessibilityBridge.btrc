@@ -17,16 +17,29 @@
 //! @platform macos full NSAccessibilityElement children of the view, with
 //! press, increment, decrement, focus and cancel, announcements and hit
 //! testing.
-//! @platform linux partial `attach` returns null: drawn elements are
-//! not yet published over AT-SPI.
-//! @platform windows partial `attach` returns null: no UI Automation
-//! provider for drawn elements yet.
-//! @platform ios partial `attach` returns null: no UIAccessibility
-//! elements for drawn views yet.
-//! @platform android partial `attach` returns null: no
-//! AccessibilityNodeProvider for drawn views yet.
-//! @platform web partial `attach` returns null: no ARIA mirror for the
-//! canvas yet.
+//! @platform linux full AT-SPI2 over the accessibility bus with the
+//! stdlib's own D-Bus client: each element is an Accessible under its
+//! window's frame, with Component, Text for labels and static text, Value
+//! for sliders and progress, and Action (click, increment, decrement,
+//! cancel); state, value, children and announcement events. Checked by a
+//! separate libatspi process in a private session.
+//! @platform windows full UI Automation fragments under the window's root
+//! provider, with Invoke, Toggle, RangeValue and Value patterns, structure,
+//! focus, property and notification events. UI Automation has no dismiss
+//! pattern, so cancel comes from the view's own Escape handling. Compiled
+//! for x64 and arm64; it has not run on Windows.
+//! @platform ios full UIAccessibilityElement children of the window's
+//! content view, groups as semantic-group containers, with activate,
+//! increment, decrement, escape and focus, and announcements.
+//! @platform android full Virtual views of an AccessibilityNodeProvider on
+//! the window's view, with click, scroll forward and backward, focus and
+//! dismiss, and content-change events. Compiled for arm64-v8a and x86_64;
+//! it has not run on a device.
+//! @platform web full A transparent ARIA mirror over the canvas: one
+//! element per drawn element with its role, aria-label, value attributes,
+//! states and tabindex, and live regions for announcements. Click, the
+//! arrow keys, Enter, Space, Escape and focus on a mirrored element become
+//! actions.
 //!
 //! @example
 //!     import Library.UI.Native.AccessibilityBridge;

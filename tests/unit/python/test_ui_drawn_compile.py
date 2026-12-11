@@ -64,8 +64,22 @@ def test_the_ui_automation_mapping_runs_on_the_host(tmp_path):
         pytest.skip("needs a host C compiler")
     program = tmp_path / "uia"
     sanitizers = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
-    compiled([cc, *STRICT, *sanitizers, ROOT / "tests/native/gui/UIAMappingCheck.c", NATIVE / "Shim/ShimAccessibility.c", "-o", program], host_environment())
-    environment = {**host_environment(), "ASAN_OPTIONS": "detect_leaks=0" if sys.platform == "darwin" else "detect_leaks=1"}
+    compiled(
+        [
+            cc,
+            *STRICT,
+            *sanitizers,
+            ROOT / "tests/native/gui/UIAMappingCheck.c",
+            NATIVE / "Shim/ShimAccessibility.c",
+            "-o",
+            program,
+        ],
+        host_environment(),
+    )
+    environment = {
+        **host_environment(),
+        "ASAN_OPTIONS": "detect_leaks=0" if sys.platform == "darwin" else "detect_leaks=1",
+    }
     result = subprocess.run([program], capture_output=True, text=True, timeout=60, env=environment)
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "PASS: UI Automation mapping and the shared element store"
@@ -77,7 +91,9 @@ def test_windows_drawn_accessibility_and_ime_compile(architecture, tmp_path):
     if zig is None:
         pytest.skip("needs zig for the MinGW targets")
     for source in ("Windows/Win32Accessibility.c", "Windows/Win32Shim.c", "Shim/ShimAccessibility.c"):
-        compiled([zig, "cc", "-target", WINDOWS[architecture], *STRICT, "-c", NATIVE / source, "-o", tmp_path / "out.o"])
+        compiled(
+            [zig, "cc", "-target", WINDOWS[architecture], *STRICT, "-c", NATIVE / source, "-o", tmp_path / "out.o"]
+        )
 
 
 def ndk_clang(name):
