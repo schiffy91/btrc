@@ -2885,7 +2885,7 @@ class DeclarationLowerer {
      * fields, typedef targets) and for inferred local tuple types. This stands
      * in for the Python node_types scan, which the on-demand inference design
      * of this compiler doesn't maintain. */
-	private class bool isTupleScanLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT; }
+	private class bool isTupleScanLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_STRING_CONCAT || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT || kind == NK_GOTO_STMT || kind == NK_LABEL_STMT; }
 
 	public void collectTupleTypesBody(Node? n, TupleShapeScan scan) {
 		if (n == null) { return; }

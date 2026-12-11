@@ -7,6 +7,7 @@ import os
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES
 from src.compiler.python.syntax.ast import generated as ast
 
 DSP_MATH_CPU: Mapping[str, str] = MappingProxyType(
@@ -774,9 +775,8 @@ class DspAnalyzer:
         if isinstance(
             node,
             (
-                ast.StringLiteral,
+                *STRING_CONSTANT_NODES,
                 ast.FStringLiteral,
-                ast.StringConcat,
                 ast.ListLiteral,
                 ast.MapLiteral,
                 ast.LambdaExpr,

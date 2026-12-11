@@ -8,17 +8,72 @@ NODE = ROOT / "src/compiler/btrc/generated/ast/Node.btrc"
 IDENTITY = ROOT / "src/compiler/btrc/syntax/Identity.btrc"
 
 
+# Fields a node carries beyond its ASDL constructor, which every walk must
+# still reach: an explicit generic call keeps its type arguments on the call.
+_EXTRA_WALKED_FIELDS = {"NK_CALL_EXPR": ("genericArgs",)}
+_KIND_BRANCH = re.compile(r"\n\t\tif \(((?:k == NK_[A-Z0-9_]+(?: \|\| )?)+)\) \{(.*?)\n\t\t(?=\}|if|Vector)", re.S)
+
+
+def _node_fields():
+    declared = re.findall(r"public (?:Node\??|Vector<Node>\??) ([a-zA-Z_]+);", NODE.read_text())
+    return [re.sub(r"Storage$", "", name) for name in declared]
+
+
+def _walked(text):
+    return list(dict.fromkeys(re.sub(r"Storage$", "", name) for name in re.findall(r"node\.([a-zA-Z_]+)", text)))
+
+
+def _method(source, head):
+    body = source[source.index(head) :]
+    return body[: body.index("\n\t}")]
+
+
+def _kind_branches(method):
+    """Each `if (k == ...)` fast path: its kinds and the fields it walks."""
+    return {
+        kind: _walked(match.group(2))
+        for match in _KIND_BRANCH.finditer(method)
+        for kind in re.findall(r"NK_[A-Z0-9_]+", match.group(1))
+    }
+
+
+def _constructor_fields(source, fields):
+    """Node-valued fields per kind, as the ASDL-verified canonical renderer names them."""
+    renderer = source[source.index("class AstCanonicalRenderer {") : source.index("\nclass TypeIdentity {")]
+    branches = list(re.finditer(r"(?:if|else if) \(node\.kind == (NK_[A-Z0-9_]+)\) \{", renderer))
+    result = {}
+    for index, branch in enumerate(branches):
+        end = branches[index + 1].start() if index + 1 < len(branches) else len(renderer)
+        rendered = re.findall(
+            r'"[A-Za-z_]+=" \+ self\.canon[A-Za-z]*\(node\.([A-Za-z_]+)', renderer[branch.end() : end]
+        )
+        rendered = {re.sub(r"Storage$", "", name) for name in rendered}
+        result[branch.group(1)] = [name for name in fields if name in rendered]
+    return result
+
+
 def test_structural_walk_lists_every_node_field_in_declaration_order():
     # A lazy list field is declared, and walked, as nullable storage named for
     # the field, so the suffix comes off both sides before comparing.
-    declared = re.findall(r"public (?:Node\??|Vector<Node>\??) ([a-zA-Z_]+);", NODE.read_text())
-    fields = [re.sub(r"Storage$", "", name) for name in declared]
+    fields = _node_fields()
     source = IDENTITY.read_text()
-    body = source[source.index("class void children(Node node, Vector<Node> out) {") :]
-    body = body[: body.index("\n\t}")]
-    walked = [re.sub(r"Storage$", "", name) for name in re.findall(r"node\.([a-zA-Z_]+)", body)]
-    # Each single child is named twice (null check, push); a list once.
-    assert list(dict.fromkeys(walked)) == fields
+    children = _method(source, "class void children(Node node, Vector<Node> out) {")
+    # The general walk, after the per-kind fast paths, names every field. Each
+    # single child is named twice (null check, push); a list once.
+    general = children[children.rindex("return;") :]
+    assert _walked(general) == fields
+    # A fast path walks exactly its kind's fields, in declaration order, so the
+    # pre-order it produces is the general walk's.
+    expected = _constructor_fields(source, fields)
+    fast = _kind_branches(children)
+    assert fast
+    for kind, walked in fast.items():
+        extra = _EXTRA_WALKED_FIELDS.get(kind, ())
+        assert walked == [name for name in fields if name in expected[kind] or name in extra], kind
+    # The recursive pre-order mirrors every fast path and falls back to children().
+    preorder = _method(source, "class void visitPreorder(Node? node, Vector<Node> result, Map<Node, bool> seen) {")
+    assert _kind_branches(preorder) == fast
+    assert "AstStructure.children(node, fallback);" in preorder[preorder.rindex("return;") :]
 
 
 SELFHOST = ROOT / "src/compiler/btrc"

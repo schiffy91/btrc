@@ -598,7 +598,7 @@ class DeclarationRegistry {
 	private void normalizeVoidParamNode(Node? node, Map<string, bool> activeTypeParams) {
 		if (node == null) { return; }
 		int k = node.kind;
-		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
 		if (k == NK_TYPE_EXPR) {
 			if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && node.genericArgs().length == 2) {
 				if (DeclarationRegistry.classifyVoidTypedef(node.genericArgs().get(1), self.analyzed.typedefTable, activeTypeParams) == 2) {
@@ -801,7 +801,7 @@ class DeclarationRegistry {
 	private void normalizeRecordTagsNode(Node? node, Map<string, string> unshadowedRecords, Map<string, string> shadowedRecords, Map<string, bool> shadowed) {
 		if (node == null) { return; }
 		int k = node.kind;
-		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
 			return;
 		}
 		if (k == NK_TYPE_EXPR) {
@@ -2362,7 +2362,7 @@ class StateAndLambdaLowerer {
 	private void scanNodeNeeds(Node? node, bool* outNeedState, bool* outNeedLambda) {
 		if (node == null || (*outNeedState && *outNeedLambda)) { return; }
 		int k = node.kind;
-		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_TYPE_EXPR || k == NK_DOC_COMMENT) { return; }
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_TYPE_EXPR || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
 		if (k == NK_LAMBDA_EXPR) {
 			*outNeedLambda = true;
 			if (*outNeedState) { return; }

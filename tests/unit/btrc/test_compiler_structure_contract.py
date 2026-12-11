@@ -22,6 +22,7 @@ EXPECTED_BTRC_FILES = frozenset(
     """
     analyzer/Analyzer.btrc
     analyzer/Declarations.btrc
+    analyzer/DSP.btrc
     analyzer/Expressions.btrc
     analyzer/Generics.btrc
     analyzer/GPU.btrc
@@ -177,6 +178,9 @@ INTENTIONAL_DEFINITION_ONLY_METHODS = frozenset(
         ("TypeIdentity", "symbolComponent"),
         # Called by the stdlib worker pool through IWorkerRequestHandler.
         ("ModuleUnitWorker", "handle"),
+        ("ParallelBodyWorker", "handle"),
+        ("ParallelCheckWorker", "handle"),
+        ("FeNativeHeaderReadWorker", "handle"),
         # Reached through the `!=` operator, which this walk does not count.
         ("GpuType", "__ne__"),
         # Exercised by fixtures/GpuCatalogValues.btrc.
@@ -210,6 +214,7 @@ REQUIRED_OWNER_BY_PATH = {
     "frontend/Visibility.btrc": "FeImportVisibilityChecker",
     "analyzer/Analyzer.btrc": "SemanticAnalyzer",
     "analyzer/Declarations.btrc": "DeclarationRegistry",
+    "analyzer/DSP.btrc": "DspAnalyzer",
     "analyzer/Types.btrc": "SemanticTypeSystem",
     "analyzer/Expressions.btrc": "ExpressionTypeResolver",
     "analyzer/Generics.btrc": "GenericSpecializer",
@@ -557,7 +562,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 124
+    assert len(actual) == 125
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
