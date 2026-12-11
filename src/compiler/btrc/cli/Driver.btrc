@@ -2010,6 +2010,23 @@ class BtrccCompilerIdentity {
 	}
 }
 
+/// One whole-program generation the eviction pass weighs.
+class BtrccCacheEntry {
+	/// Entry directory name (the generation key).
+	public string name;
+	/// Bytes of the files in the entry.
+	public long long size;
+	/// Modification time of the entry directory, in seconds: its last use.
+	public long long lastUsed;
+
+	/// Records one entry.
+	public BtrccCacheEntry(string name, long long size, long long lastUsed) {
+		self.name = name;
+		self.size = size;
+		self.lastUsed = lastUsed;
+	}
+}
+
 /* Optional persistent emitted generations. Each key has one private lease;
  * payloads are replaced first and the checksummed manifest is committed last.
  * An interrupted or corrupt cache is a miss, never publication authority. */
@@ -2193,7 +2210,15 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var digests = self.artifactDigests;
 		if (digests != null) { digests.clear(); }
 		BtrccCompilationResult? result = null;
-		try { if (self.open(identity)) { result = self.read(identity); } }
+		try {
+			if (self.open(identity)) {
+				result = self.read(identity);
+				/* Rewriting the marker touches the entry directory, whose
+				 * modification time is the generation's last use. */
+				var lease = self.lease;
+				if (result != null && lease != null) { lease.replaceRegularChildAtomically("last-used", Bytes()); }
+			}
+		}
 		catch (string error) { result = null; }
 		if (!self.close()) { result = null; }
 		/* A partial or rejected cache generation must not remain alive beside
@@ -2237,11 +2262,66 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		lease.replaceRegularChildAtomically("manifest.json", Bytes.fromString(manifest.stringify()));
 	}
 
-	/// Stores a successful compilation `result` under `identity`.
+	/// Stores a successful compilation `result` under `identity`, then evicts
+	/// least recently used generations past the aggregate limit.
 	public void store(string identity, BtrccCompilationResult result) {
-		try { if (result.success && self.open(identity)) { self.write(identity, result); } }
+		bool stored = false;
+		try {
+			if (result.success && self.open(identity)) {
+				self.write(identity, result);
+				stored = true;
+			}
+		}
 		catch (string error) { }
 		self.close();
+		if (!stored) { return; }
+		try { self.evict(self.key(identity), BtrccArtifactCache.aggregateLimit()); }
+		catch (string error) { }
+	}
+
+	/// The most bytes the whole-generation cache keeps across its entries: 512 MiB.
+	class long long aggregateLimit() { return 536870912LL; }
+
+	/* Least recently used generations go first until the total is back under
+	 * `limit`. The cache directory's `eviction.lock` makes compilers take turns;
+	 * one that finds it held leaves eviction to the holder. An entry whose lease
+	 * another process holds, because it is reading or publishing, is skipped, as
+	 * is `keep`, the entry just written. A removed entry's directory and lock go
+	 * while its lease is held: a waiting reader then fails its path check and
+	 * misses, and a later reader creates a fresh entry. */
+	private void evict(string keep, long long limit) {
+		PrivateDirectory? root = self.openRoot();
+		if (root == null) { return; }
+		var guard = root.acquireExclusiveLease("eviction.lock", false);
+		if (!guard.ok()) { return; }
+		Vector<BtrccCacheEntry> entries = [];
+		long long total = 0LL;
+		for name in FileSystem.listDir(self.directory) {
+			string path = PathTools.join(self.directory, name);
+			if (name.startsWith(".") || FileSystem.isSymlink(path) || !FileSystem.isDir(path)) { continue; }
+			long long size = 0LL;
+			for child in FileSystem.listDir(path) {
+				FileStatus status = FileSystem.stat(PathTools.join(path, child));
+				if (status.found) { size = size + status.size; }
+			}
+			total = total + size;
+			entries.push(BtrccCacheEntry(name, size, FileSystem.stat(path).mtimeSeconds));
+		}
+		entries.sortBy((BtrccCacheEntry left, BtrccCacheEntry right) => left.lastUsed < right.lastUsed || (left.lastUsed == right.lastUsed && Strings.lessThan(left.name, right.name)));
+		for entry in entries {
+			if (total <= limit) { break; }
+			if (entry.name == keep) { continue; }
+			var opened = root.openChildDirectory(entry.name);
+			if (!opened.ok()) { continue; }
+			var directory = opened.value();
+			var held = directory.acquireExclusiveLease(".artifacts.lock", false);
+			if (held.ok()) {
+				if (directory.validatePath().ok() && FileSystem.removeRecursive(directory.path()) == 0) { total = total - entry.size; }
+				held.value().close();
+			}
+			directory.close();
+		}
+		guard.value().close();
 	}
 
 	/* A receipt binds every file in the entry; the record is published last. */
