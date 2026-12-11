@@ -333,7 +333,7 @@ NATIVE_GUI_TESTS := $(addprefix tests/unit/python/,test_native_gui_runtime.py te
 	test_native_linux_call_shapes.py test_native_gpu_imports.py test_native_gpu_child.py test_native_gpu_view_configuration.py \
 	test_first_party_wayland_window.py \
 	test_linux_portal_picker.py test_gui_shared_frame_view.py test_gui_grapheme.py \
-	test_gui_line_break.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py tests/unit/python/test_wayland_*.py))
+	test_gui_line_break.py test_ui_surface_gui.py) $(sort $(wildcard tests/unit/python/test_native_ui_*.py tests/unit/python/test_native_ui2_*.py tests/unit/python/test_wayland_*.py))
 
 generate: ## Regenerate compiler and devex data from the shared specs
 	$(NIX) python3 -m src.compiler.codegen.main generate
