@@ -2212,11 +2212,12 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		BtrccCompilationResult? result = null;
 		try {
 			if (self.open(identity)) {
-				result = self.read(identity);
 				/* Rewriting the marker touches the entry directory, whose
-				 * modification time is the generation's last use. */
+				 * modification time is the generation's last use. It goes
+				 * first: reading referenced module units moves the lease. */
 				var lease = self.lease;
-				if (result != null && lease != null) { lease.replaceRegularChildAtomically("last-used", Bytes()); }
+				if (lease != null) { lease.replaceRegularChildAtomically("last-used", Bytes()); }
+				result = self.read(identity);
 			}
 		}
 		catch (string error) { result = null; }
