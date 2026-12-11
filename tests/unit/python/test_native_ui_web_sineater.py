@@ -675,8 +675,7 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
     """Verify web-wasm32 transpilation, WebDom.h/btrc.toml binding alignment, doc comments, and Asyncify link plan."""
     from src.compiler.python.frontend.packages import PackageManifestReader, PackageManifestValidator
 
-    # 1. Every symbol and read-only-borrows entry in Web.* stanzas matches WebDom.h declarations.
-    header_text = (WEB_DIR / "WebDom.h").read_text(encoding="utf-8")
+    # 1. Every symbol and read-only-borrows entry in Web.* stanzas matches the header its stanza names.
     ui_root = REPO / "src/stdlib/UI/Native"
     manifest, _ = PackageManifestReader().read_document(str(ui_root / "btrc.toml"))
     validator = PackageManifestValidator()
@@ -685,14 +684,20 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
         for b in validator.bindings(manifest, str(ui_root), "btrc_stdlib_ui_native", str(ui_root / "btrc.toml"))
         if b.operating_systems == ("web",)
     ]
-    assert len(web_bindings) == 4
+    assert sorted({Path(binding.header).name for binding in web_bindings}) == [
+        "WebDom.h",
+        "WebDomCanvas2D.h",
+        "WebDomFrame.h",
+    ]
+    assert len(web_bindings) == 6
     for binding in web_bindings:
+        header_text = (ui_root / binding.header).read_text(encoding="utf-8")
         for sym in binding.symbols:
-            assert re.search(rf"\b{re.escape(sym)}\b", header_text), f"missing symbol {sym} in WebDom.h"
+            assert re.search(rf"\b{re.escape(sym)}\b", header_text), f"missing symbol {sym} in {binding.header}"
         for borrow in binding.read_only_borrows:
             fn_name, param_name = borrow.split(".", 1)
             fn_match = re.search(rf"\b{re.escape(fn_name)}\s*\(([^)]*)\)", header_text, re.S)
-            assert fn_match is not None, f"missing function {fn_name} in WebDom.h"
+            assert fn_match is not None, f"missing function {fn_name} in {binding.header}"
             assert re.search(rf"\b{re.escape(param_name)}\b", fn_match.group(1)), (
                 f"borrow param {borrow} not found in {fn_name} signature"
             )
@@ -797,7 +802,8 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

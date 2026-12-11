@@ -4852,6 +4852,251 @@ name = "value"
 doc = "The native value."
 
 [[members]]
+type = "Canvas2DDrawing"
+name = "clear"
+doc = "Forgets everything recorded and returns to a new drawing's paints."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "clipPath"
+doc = "Keeps everything drawn afterwards inside a path and the clip already in force."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "clipRect"
+doc = "Keeps everything drawn afterwards inside a rectangle and the clip already in force."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "clipRoundedRect"
+doc = "Keeps everything drawn afterwards inside a rounded rectangle and the clip already in force."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "drawImage"
+doc = "Draws an image scaled into a rectangle. The drawing keeps the image; the view reads its pixels when the drawing is set."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "fillPath"
+doc = "Fills a path. The path is read now; steps added to it later do not change the drawing."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "fillRect"
+doc = "Fills a rectangle."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "fillRoundedRect"
+doc = "Fills a rectangle with rounded corners. A radius beyond half the shorter side is cut to it."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "fillText"
+doc = "Fills one line of text in the system's interface font. A platform whose font lacks the weight draws the nearest it has: the Wayland provider draws 500 as regular and 600 as bold."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "image"
+doc = "The image a CANVAS2D_DRAW_IMAGE command names by index."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "imageCount"
+doc = "How many different images the drawing uses."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "number"
+doc = "One of the numbers that record the drawing: a command's code or an operand (see Canvas2DCommand)."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "numberCount"
+doc = "How many numbers record the drawing."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "restore"
+doc = "Returns to the transform, clip and paints of the matching save()."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "rotate"
+doc = "Turns everything drawn afterwards about the origin, clockwise on screen."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "save"
+doc = "Remembers the transform, the clip and the paints until the matching restore()."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "scale"
+doc = "Scales everything drawn afterwards about the origin."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "setFill"
+doc = "Fills with one colour from here on."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "setFillGradient"
+doc = "Fills with a gradient from here on. The gradient is read now; stops added to it later do not change the drawing."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "setStroke"
+doc = "Strokes with this colour and width from here on."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "strokePath"
+doc = "Strokes a path's outline, centred on it."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "strokeRect"
+doc = "Strokes a rectangle's edge, centred on it."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "strokeRoundedRect"
+doc = "Strokes the edge of a rectangle with rounded corners, centred on it."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "transform"
+doc = "Applies a transform to everything drawn afterwards: a point (x, y) becomes (a x + c y + e, b x + d y + f) in the coordinates before it."
+
+[[members]]
+type = "Canvas2DDrawing"
+name = "translate"
+doc = "Moves the origin for everything drawn afterwards."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "addStop"
+doc = "Adds a colour at a position from 0 (the start) to 1 (the end). Stops are added in order of position; a gradient holds 2 to 16."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "isRadial"
+doc = "True for a gradient made by radial()."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "linear"
+doc = "A gradient along the line from (x0, y0) to (x1, y1). Beyond the ends the first and last colours continue."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "numbers"
+doc = "One of the numbers that record the gradient: its positions, the number of stops, then each stop."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "radial"
+doc = "A gradient outwards from a centre to a radius. Beyond the radius the last colour continues."
+
+[[members]]
+type = "Canvas2DGradient"
+name = "stopCount"
+doc = "How many colours have been added."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "copy"
+doc = "An independent copy of this paint."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "fill"
+doc = "The operands of the fill command in force."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "fillCommand"
+doc = "The fill command in force: CANVAS2D_FILL_COLOR, CANVAS2D_FILL_LINEAR or CANVAS2D_FILL_RADIAL."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "sameFill"
+doc = "True when the other paint fills the same way."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "strokeAlpha"
+doc = "Alpha of the stroke colour, 0 to 255."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "strokeBlue"
+doc = "Blue of the stroke colour, 0 to 255."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "strokeGreen"
+doc = "Green of the stroke colour, 0 to 255."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "strokeRed"
+doc = "Red of the stroke colour, 0 to 255."
+
+[[members]]
+type = "Canvas2DPaintState"
+name = "strokeWidth"
+doc = "Stroke width in points."
+
+[[members]]
+type = "Canvas2DPath"
+name = "close"
+doc = "Joins the current point to the start of its figure."
+
+[[members]]
+type = "Canvas2DPath"
+name = "cubicTo"
+doc = "Adds a cubic curve from the current point, bent towards two control points."
+
+[[members]]
+type = "Canvas2DPath"
+name = "isEmpty"
+doc = "True until the first moveTo."
+
+[[members]]
+type = "Canvas2DPath"
+name = "lineTo"
+doc = "Adds a straight line from the current point."
+
+[[members]]
+type = "Canvas2DPath"
+name = "moveTo"
+doc = "Starts a new figure at a point."
+
+[[members]]
+type = "Canvas2DPath"
+name = "quadTo"
+doc = "Adds a quadratic curve from the current point, bent towards the control point."
+
+[[members]]
+type = "Canvas2DPath"
+name = "step"
+doc = "One of the numbers that record the path: a step's code or a coordinate."
+
+[[members]]
+type = "Canvas2DPath"
+name = "stepCount"
+doc = "How many numbers record the path."
+
+[[members]]
+type = "Canvas2DView"
+name = "create"
+doc = "Creates an empty canvas view. Needs GUI.initialize() and the UI thread."
+
+[[members]]
 type = "ChaCha20"
 name = "keystream"
 doc = "Writes `length` bytes of keystream, starting at block `counter`."

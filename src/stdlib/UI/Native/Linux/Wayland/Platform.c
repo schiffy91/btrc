@@ -90,6 +90,7 @@ unsigned long long btrcShimTicksNS(void) {
 }
 
 BtrcShimWindow *btrcWaylandPlatformWindows(void) { return windows; }
+BtrcWaylandDisplay *btrcWaylandPlatformDisplay(void) { return disconnected ? NULL : display; }
 
 BtrcShimWindow *btrcShimWindowCreate(const char *title, int width, int height) {
     if (!display || disconnected) { return NULL; }

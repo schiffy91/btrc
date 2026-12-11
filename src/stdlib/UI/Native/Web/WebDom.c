@@ -766,7 +766,8 @@ EM_JS(void, btrcJsDomInitListeners, (void), {
 			if (k === "=") return 187;
 			if (k === "[") return 219;
 			if (k === "]") return 221;
-			if (k === "\\") return 220;
+			/* No backslash literal here: emcc drops one level of escaping from EM_JS bodies. */
+			if (c === 92) return 220;
 			if (k === ",") return 188;
 			if (k === ".") return 190;
 			if (k === "/") return 191;
@@ -875,7 +876,7 @@ EM_JS(void, btrcJsInstallPickerFsHelpers, (void), {
 		return { types: types, accept: exts.join(",") };
 	};
 	w.cleanSeg = function(name) {
-		var s = String(name || "file").split("/").join("_").split("\\").join("_"); while (s.length > 0 && s.charAt(0) === ".") s = s.slice(1); return s || "file";
+		var s = String(name || "file").split("/").join("_").split(String.fromCharCode(92)).join("_"); while (s.length > 0 && s.charAt(0) === ".") s = s.slice(1); return s || "file";
 	};
 	w.ensureDir = function(dir) {
 		if (typeof FS === "undefined") return;

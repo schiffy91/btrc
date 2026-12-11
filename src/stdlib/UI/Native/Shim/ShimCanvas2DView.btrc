@@ -1,0 +1,55 @@
+import Library.Interop.Callback;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.ICanvas2DView;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim.ShimPainter;
+import Library.UI.Native.Shim.ShimControls;
+
+/* The drawing lives in the platform's canvas control, which redraws it on
+ * its own. This view only hands a new drawing over and says where the
+ * control goes. */
+@RequireNodeOpen(self.node())
+class ShimCanvas2DView extends ShimNodeView implements ICanvas2DView {
+	private BtrcShimControl* _control;
+
+	public ShimCanvas2DView(ShimContext context) {
+		self.adoptNode(ShimViewNode(context));
+		self._control = btrcShimCanvasCreate((unsigned int)self.node().id);
+		if (self._control == null) { throw "Cannot create native canvas view"; }
+	}
+
+	private BtrcShimControl* control() { if (self._control == null) { throw "Canvas view is closed"; } return self._control; }
+
+	@skip(RequireNodeOpen)
+	public void paint(ShimPlacer painter, double x, double y) { painter.place(self.control(), x, y, self.node().width, self.node().height); }
+
+	public void setDrawing(Canvas2DDrawing? drawing) {
+		var control = self.control();
+		btrcShimCanvasBegin(control);
+		if (drawing != null) {
+			for (int index = 0; index < drawing.imageCount(); index++) {
+				var image = drawing.image(index);
+				btrcShimCanvasImage(control, image.data, image.width, image.height);
+			}
+			for (int index = 0; index < drawing.numberCount(); index++) { btrcShimCanvasNumber(control, drawing.number(index)); }
+		}
+		bool accepted = btrcShimCanvasEnd(control);
+		self.node().invalidate();
+		if (!accepted) { throw "Canvas view refused the drawing"; }
+	}
+
+	public void setToolTip(string text) { self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
+	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
+
+	@skip(RequireNodeOpen)
+	public CallbackCancellation close() { var state = self.node().close(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
+
+	@skip(RequireNodeOpen)
+	public CallbackCancellation pollClose() { var state = self.node().pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
+
+	public void __del__() { self.releaseNative(); }
+}

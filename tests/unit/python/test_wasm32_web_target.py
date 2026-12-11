@@ -370,7 +370,8 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     assert matched_providers == {
         "Native.btrc": "Web/WebApplication.btrc",
         "WebView.btrc": "Web/WebView.btrc",
-        "SharedFrameView.btrc": "Unavailable/SharedFrameViewProvider.btrc",
+        "SharedFrameView.btrc": "Web/WebSharedFrameView.btrc",
+        "Canvas2DView.btrc": "Web/WebCanvas2DView.btrc",
     }
 
     matched_bindings = {
@@ -381,7 +382,9 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     assert matched_bindings == {
         "UIWatchdog.btrc": "UIThreadIdentity.h",
         "Web/WebApplication.btrc": "Web/WebDom.h",
+        "Web/WebCanvas2DView.btrc": "Web/WebDomCanvas2D.h",
         "Web/WebGPUCanvas.btrc": "Web/WebDom.h",
+        "Web/WebSharedFrameView.btrc": "Web/WebDomFrame.h",
         "Web/WebView.btrc": "Web/WebDom.h",
         "Web/WebWindow.btrc": "Web/WebDom.h",
     }
@@ -391,13 +394,20 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
         for d in validator.native(manifest, str(ui_root), "btrc_stdlib_ui_native", str(ui_root / "btrc.toml"))
         if not d.operating_systems or target.operating_system in d.operating_systems
     ]
-    assert matched_native == [("source", "Web/WebDom.c")]
+    assert matched_native == [
+        ("source", "Canvas2DList.c"),
+        ("source", "Web/WebDom.c"),
+        ("source", "Web/WebDomCanvas2D.c"),
+        ("source", "Web/WebDomFrame.c"),
+    ]
 
     # Every Web/*.btrc module parses cleanly and starts with a //! module doc comment.
     btrc_files = sorted(WEB_DIR.glob("*.btrc"))
     assert [path.name for path in btrc_files] == [
         "WebApplication.btrc",
+        "WebCanvas2DView.btrc",
         "WebGPUCanvas.btrc",
+        "WebSharedFrameView.btrc",
         "WebView.btrc",
         "WebWindow.btrc",
     ]
@@ -544,7 +554,8 @@ def test_ui_native_web_btrc_provider_typechecks_links_and_runs_end_to_end(
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

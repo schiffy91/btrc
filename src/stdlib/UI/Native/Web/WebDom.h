@@ -80,7 +80,9 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_TOUCH = 31,
 	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32,
 	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START = 33,
-	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34
+	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34,
+	/* A shared-frame view accepted a frame (WebDomFrame.h). */
+	BTRC_WEB_DOM_EVENT_FRAME_AVAILABLE = 35
 };
 
 enum BtrcWebDomModifierMask {

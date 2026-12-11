@@ -44,6 +44,7 @@
         "tests/unit/python/test_module_units.py",
         "tests/unit/btrc/test_artifact_cache.py",
         "tests/unit/python/test_filesystem_mmap_watcher.py",
+        "tests/unit/python/test_gui_canvas2d_view.py",
         "tests/unit/python/test_gui_shared_frame_view.py",
         "tests/unit/python/test_image_codec_and_raw.py",
         "tests/unit/python/test_image_grid.py",

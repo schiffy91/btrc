@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ContinuousGesture", "ContextInteraction", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "Canvas2D", "Canvas2DView", "Clipboard", "ContinuousGesture", "ContextInteraction", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "ICanvas2DView", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -1042,17 +1042,17 @@ os = ["macos"]
 
 [[native.frameworks]]
 name = "QuartzCore"
-modules = ["UITelemetry", "UIAppDriver", "MacOS.MetalLayer", "MacOS.MacOSPanel", "MacOS.MacOSWindow", "MacOS.CoreFoundation", "MacOS.MacOSSharedFrameView"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MetalLayer", "MacOS.MacOSPanel", "MacOS.MacOSWindow", "MacOS.CoreFoundation", "MacOS.MacOSSharedFrameView", "MacOS.MacOSCanvas2DView"]
 os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreFoundation"
-modules = ["MacOS.CoreFoundation", "MacOS.MacOSSystemText", "MacOS.MacOSSharedFrameView", "MacOS.MetalLayer", "MacOS.MacOSImageHandle"]
+modules = ["MacOS.CoreFoundation", "MacOS.MacOSSystemText", "MacOS.MacOSSharedFrameView", "MacOS.MetalLayer", "MacOS.MacOSImageHandle", "MacOS.MacOSCanvas2DView"]
 os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreGraphics"
-modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation", "MacOS.MacOSImageHandle"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation", "MacOS.MacOSImageHandle", "MacOS.MacOSCanvas2DView"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -1142,7 +1142,7 @@ release = "CGColorSpaceRelease"
 
 [[native.frameworks]]
 name = "CoreText"
-modules = ["MacOS.MacOSSystemText"]
+modules = ["MacOS.MacOSSystemText", "MacOS.MacOSCanvas2DView"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -1519,7 +1519,7 @@ module = "Shim.ShimSharedFrameView"
 header = "Shim/SharedFrame.h"
 language = "c"
 standard = "c11"
-symbols = ["btrcShimFrameTransport", "btrcShimFrameCreate", "btrcShimFrameListen", "btrcShimFrameDisconnect", "btrcShimFramePresent", "btrcShimFrameWidth", "btrcShimFrameHeight"]
+symbols = ["btrcShimFrameTransport", "btrcShimFrameCreate", "btrcShimFrameListen", "btrcShimFrameDisconnect", "btrcShimFramePresent", "btrcShimFrameWidth", "btrcShimFrameHeight", "btrcShimFrameAnnounce", "btrcShimFrameTakeAnnouncement"]
 os = ["ios", "android", "windows"]
 
 [[native.sources]]
@@ -1578,8 +1578,20 @@ module = "MacOS.MacOSSharedFrameView"
 header = "MacOS/AppKitSharedFrame.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[BTRCSharedFrameHost makeView]", "-[BTRCSharedFrameHost listenToProcess:]", "-[BTRCSharedFrameHost disconnect]", "-[BTRCSharedFrameHost presentPending]", "-[BTRCSharedFrameHost frameWidth]", "-[BTRCSharedFrameHost frameHeight]"]
+symbols = ["+[BTRCSharedFrameHost makeView]", "-[BTRCSharedFrameHost listenToProcess:]", "-[BTRCSharedFrameHost disconnect]", "-[BTRCSharedFrameHost presentPending]", "-[BTRCSharedFrameHost frameWidth]", "-[BTRCSharedFrameHost frameHeight]", "-[BTRCSharedFrameHost setTarget:]", "-[BTRCSharedFrameHost target]", "-[BTRCSharedFrameHost setAction:]", "-[BTRCSharedFrameHost action]", "-[BTRCSharedFrameHost setAnnouncing:]", "-[BTRCSharedFrameHost takeAnnouncement]"]
 os = ["macos"]
+
+[native.bindings.callbacks."-[BTRCSharedFrameHost setTarget:].target"]
+interface = "IAppKitFrameEvents"
+lifetime = "stored"
+failure = "abort"
+executor = "caller"
+unregister = "-[BTRCSharedFrameHost setTarget:]"
+slot-getter = "-[BTRCSharedFrameHost target]"
+action-setter = "-[BTRCSharedFrameHost setAction:]"
+action-getter = "-[BTRCSharedFrameHost action]"
+activation-failure = "abort"
+cancellation = "entry-barrier"
 
 [[native.sources]]
 modules = ["MacOS.MacOSSharedFrameView"]
@@ -1618,7 +1630,7 @@ module = "Linux.LinuxSharedFrameView"
 header = "Linux/SharedFrame.h"
 language = "c"
 standard = "c11"
-symbols = ["BtrcDmaBufReceiver", "btrcDmaBufListen", "btrcDmaBufAddress", "btrcDmaBufDisconnect", "btrcLinuxSupportsSharedFrames", "btrcLinuxSharedFrameCreate", "btrcLinuxSharedFrameClear", "btrcLinuxSharedFrameReceive", "btrcLinuxSharedFrameWidth", "btrcLinuxSharedFrameHeight"]
+symbols = ["BtrcLinuxFrameView", "btrcLinuxSupportsSharedFrames", "btrcLinuxFrameCreate", "btrcLinuxFrameDestroy", "btrcLinuxFramePicture", "btrcLinuxFrameListen", "btrcLinuxFrameDisconnect", "btrcLinuxFramePresent", "btrcLinuxFrameAnnounce", "btrcLinuxFrameTakeAnnouncement", "btrcLinuxFrameWidth", "btrcLinuxFrameHeight", "btrcLinuxFrameDirect"]
 os = ["linux"]
 
 [[native.sources]]
@@ -1688,7 +1700,26 @@ os = ["linux", "windows", "android", "ios"]
 
 [[package.providers]]
 module = "SharedFrameView"
-implementation = "Unavailable.SharedFrameViewProvider"
+implementation = "Web.WebSharedFrameView"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebSharedFrameView"
+header = "Web/WebDomFrame.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWebDomFrameCreate", "btrcWebDomFrameRelease", "btrcWebDomFrameListen", "btrcWebDomFrameDisconnect",
+	"btrcWebDomFramePresent", "btrcWebDomFrameAnnounce", "btrcWebDomFrameTakeAnnouncement",
+	"btrcWebDomFrameWidth", "btrcWebDomFrameHeight"
+]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/WebDomFrame.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebSharedFrameView"]
 os = ["web"]
 
 [[native.bindings]]
@@ -1957,7 +1988,7 @@ symbols = [
 	"BTRC_WEB_DOM_EVENT_MENU_CHOSEN", "BTRC_WEB_DOM_EVENT_MENU_DISMISSED",
 	"BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE", "BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE",
 	"BTRC_WEB_DOM_EVENT_DISPLAY_FRAME", "BTRC_WEB_DOM_EVENT_MAGNIFY", "BTRC_WEB_DOM_EVENT_TOUCH", "BTRC_WEB_DOM_EVENT_SLIDER_RESET",
-	"BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START", "BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END",
+	"BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START", "BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END", "BTRC_WEB_DOM_EVENT_FRAME_AVAILABLE",
 	"BTRC_WEB_DOM_PICKER_PENDING", "BTRC_WEB_DOM_PICKER_SELECTED", "BTRC_WEB_DOM_PICKER_CANCELLED",
 	"BTRC_WEB_DOM_PICKER_FAILED", "BTRC_WEB_DOM_PICKER_UNAVAILABLE",
 	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
@@ -2012,4 +2043,149 @@ path = "Web/WebDom.c"
 language = "c"
 standard = "c11"
 modules = ["Web.WebApplication", "Web.WebWindow", "Web.WebView", "Web.WebGPUCanvas"]
+os = ["web"]
+
+# Canvas 2D view: one recorded drawing, redrawn by each platform's own 2D path.
+
+[[package.providers]]
+module = "Canvas2DView"
+implementation = "MacOS.Canvas2DViewProvider"
+os = ["macos"]
+
+[[native.bindings]]
+module = "MacOS.MacOSCanvas2DView"
+header = "MacOS/AppKitCanvas.h"
+language = "objective-c"
+standard = "c11"
+symbols = ["+[NSThread isMainThread]", "+[BTRCCanvasView makeView]", "-[BTRCCanvasView beginDrawing]", "-[BTRCCanvasView addNumber:]", "-[BTRCCanvasView addImage:width:height:]", "-[BTRCCanvasView endDrawing]"]
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSCanvas2DView"]
+path = "MacOS/AppKitCanvas.m"
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSCanvas2DView"]
+path = "Canvas2DQuartz.c"
+language = "c"
+standard = "c11"
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSCanvas2DView"]
+path = "Canvas2DList.c"
+language = "c"
+standard = "c11"
+os = ["macos"]
+
+[[package.providers]]
+module = "Canvas2DView"
+implementation = "Shim.Canvas2DViewProvider"
+os = ["ios", "android", "windows", "linux"]
+
+[[native.bindings]]
+module = "Shim.ShimCanvas2DView"
+header = "Shim/Canvas2D.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcShimCanvasCreate", "btrcShimCanvasBegin", "btrcShimCanvasNumber", "btrcShimCanvasImage", "btrcShimCanvasEnd"]
+read-only-borrows = ["btrcShimCanvasImage.rgba"]
+os = ["ios", "android", "windows", "linux"]
+
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Canvas2DList.c"
+language = "c"
+standard = "c11"
+os = ["ios", "android", "windows", "linux"]
+
+# Linux: the provider's own rasterizer draws the list into memory once; the scene composes those pixels.
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Canvas2DRaster.c"
+language = "c"
+standard = "c11"
+os = ["linux"]
+
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Linux/Wayland/Canvas2D.c"
+language = "c"
+standard = "c11"
+os = ["linux"]
+
+# iOS and iPadOS: a UIView that replays the drawing with Core Graphics, as AppKit does.
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "IOS/UIKitCanvas2D.m"
+language = "objective-c"
+standard = "c11"
+os = ["ios"]
+
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Canvas2DQuartz.c"
+language = "c"
+standard = "c11"
+os = ["ios"]
+
+# Android: dev.btrc.shim.ShimCanvas (Android/Java) replays the drawing with android.graphics.Canvas.
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Android/AndroidCanvas2D.c"
+language = "c"
+standard = "c11"
+os = ["android"]
+
+# Windows: Direct2D and DirectWrite replay the drawing in the control's own window.
+[[native.sources]]
+modules = ["Shim.ShimCanvas2DView"]
+path = "Windows/Win32Canvas2D.c"
+language = "c"
+standard = "c11"
+os = ["windows"]
+
+[[native.libraries]]
+name = "d2d1"
+modules = ["Shim.ShimCanvas2DView"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "dwrite"
+modules = ["Shim.ShimCanvas2DView"]
+os = ["windows"]
+
+# Web: a <canvas> whose 2D context replays the drawing; the page keeps it and redraws on resize.
+[[package.providers]]
+module = "Canvas2DView"
+implementation = "Web.WebCanvas2DView"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebCanvas2DView"
+header = "Web/WebDomCanvas2D.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWebDomCanvas2DCreate", "btrcWebDomCanvas2DRelease", "btrcWebDomCanvas2DBegin",
+	"btrcWebDomCanvas2DNumber", "btrcWebDomCanvas2DImage", "btrcWebDomCanvas2DEnd"
+]
+read-only-borrows = ["btrcWebDomCanvas2DImage.rgba"]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/WebDomCanvas2D.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebCanvas2DView"]
+os = ["web"]
+
+[[native.sources]]
+path = "Canvas2DList.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebCanvas2DView"]
 os = ["web"]
