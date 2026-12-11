@@ -19,7 +19,32 @@ typedef struct {
 	IDXGISwapChain1 *chain;
 	UINT bufferWidth, bufferHeight;
 	int width, height;
+	/* Announcing. The producer sets `ready` after each message; a thread-pool
+	 * wait posts BTRC_FRAME_READY to the host, whose procedure looks at the
+	 * pipe on the application thread. `counted` says the message waiting in
+	 * the pipe has been announced. */
+	HANDLE ready, wait;
+	bool announcing, counted;
+	unsigned int id, window, announcements;
 } BtrcFrameView;
+
+#define BTRC_FRAME_READY (WM_APP + 0x3F1)
+
+static VOID CALLBACK frameReady(PVOID host, BOOLEAN timedOut) {
+	(void)timedOut;
+	PostMessageW((HWND)host, BTRC_FRAME_READY, 0, 0);
+}
+
+static void watch(BtrcFrameView *view) {
+	if (view->wait || !view->ready || !view->announcing) { return; }
+	if (!RegisterWaitForSingleObject(&view->wait, view->ready, frameReady, view->host, INFINITE, WT_EXECUTEINWAITTHREAD)) { view->wait = NULL; }
+}
+
+/* Returns once no callback is running; a posted message that is already
+ * queued finds nothing to count. */
+static void unwatch(BtrcFrameView *view) {
+	if (view->wait) { UnregisterWaitEx(view->wait, INVALID_HANDLE_VALUE); view->wait = NULL; }
+}
 
 static void releaseDevice(BtrcFrameView *view) {
 	if (view->chain) { IDXGISwapChain1_Release(view->chain); view->chain = NULL; }
@@ -35,6 +60,10 @@ static void releaseDevice(BtrcFrameView *view) {
 }
 
 static void disconnect(BtrcFrameView *view) {
+	unwatch(view);
+	if (view->ready) { CloseHandle(view->ready); view->ready = NULL; }
+	view->counted = false;
+	view->announcements = 0;
 	if (view->pipe != INVALID_HANDLE_VALUE) { CloseHandle(view->pipe); view->pipe = INVALID_HANDLE_VALUE; }
 	releaseDevice(view);
 	view->producer = 0;
@@ -60,9 +89,12 @@ static void layout(BtrcFrameView *view) {
 	             SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
 }
 
+static void count(BtrcFrameView *view);
+
 static LRESULT CALLBACK hostProcedure(HWND window, UINT message, WPARAM w, LPARAM l) {
 	BtrcFrameView *view = (void *)GetWindowLongPtrW(window, GWLP_USERDATA);
 	if (message == WM_SIZE && view) { layout(view); }
+	if (message == BTRC_FRAME_READY) { if (view) { count(view); } return 0; }
 	return DefWindowProcW(window, message, w, l);
 }
 
@@ -93,6 +125,7 @@ BtrcShimControl *btrcShimFrameCreate(unsigned int id) {
 	view->pipe = INVALID_HANDLE_VALUE;
 	BtrcShimControl *control = btrcWinControlHost(id, L"BtrcSharedFrameHost", view, releaseView);
 	if (!control) { free(view); return NULL; }
+	view->id = id;
 	view->host = btrcWinControlHandle(control);
 	view->canvas = CreateWindowExW(0, L"BtrcSharedFrameCanvas", L"", WS_CHILD | WS_DISABLED, 0, 0, 0, 0,
 	                               view->host, NULL, btrcWinModule(), NULL);
@@ -105,16 +138,21 @@ const char *btrcShimFrameListen(BtrcShimControl *control, int producerPid) {
 	BtrcFrameView *view = btrcWinControlExtension(control);
 	disconnect(view);
 	GUID id;
-	wchar_t suffix[39], path[96];
+	wchar_t suffix[39], path[96], ready[96];
 	if (producerPid <= 0 || FAILED(CoCreateGuid(&id)) || !StringFromGUID2(&id, suffix, 39)) { return NULL; }
 	if (swprintf(path, 96, L"\\\\.\\pipe\\BtrcFrame-%ls", suffix) < 0 ||
+	    swprintf(ready, 96, BTRC_DXGI_READY_PREFIX L"%ls", suffix) < 0 ||
 	    !WideCharToMultiByte(CP_UTF8, 0, path, -1, view->address, sizeof view->address, NULL, NULL)) { return NULL; }
+	view->ready = CreateEventW(NULL, FALSE, FALSE, ready);
+	if (!view->ready) { return NULL; }
+	if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(view->ready); view->ready = NULL; return NULL; }
 	view->pipe = CreateNamedPipeW(path, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
 	                             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
 	                             1, 128, 128, 0, NULL);
-	if (view->pipe == INVALID_HANDLE_VALUE) { return NULL; }
+	if (view->pipe == INVALID_HANDLE_VALUE) { CloseHandle(view->ready); view->ready = NULL; return NULL; }
 	ConnectNamedPipe(view->pipe, NULL); /* Put the nonblocking instance into listening state. */
 	view->producer = (DWORD)producerPid;
+	watch(view);
 	return view->address;
 }
 
@@ -227,8 +265,9 @@ static void listenAgain(BtrcFrameView *view) {
 	ConnectNamedPipe(view->pipe, NULL);
 }
 
-bool btrcShimFramePresent(BtrcShimControl *control) {
-	BtrcFrameView *view = btrcWinControlExtension(control);
+/* True when one whole message from the producer waits in the pipe. Anything
+ * else that arrived is refused. */
+static bool messageWaiting(BtrcFrameView *view) {
 	if (view->pipe == INVALID_HANDLE_VALUE) { return false; }
 	if (ConnectNamedPipe(view->pipe, NULL)) { return false; }
 	DWORD error = GetLastError();
@@ -242,14 +281,61 @@ bool btrcShimFramePresent(BtrcShimControl *control) {
 	DWORD bytes;
 	if (!PeekNamedPipe(view->pipe, NULL, 0, NULL, NULL, &bytes)) { listenAgain(view); return false; }
 	if (bytes == 0) { return false; }
+	if (bytes != sizeof(BtrcDxgiFrameMessage)) { listenAgain(view); return false; }
+	return true;
+}
+
+static void wake(BtrcFrameView *view) {
+	if (!view->window || !view->announcements) { return; }
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_CONTROL_ACTIVATED;
+	event.window = view->window;
+	event.control = view->id;
+	btrcWinPush(&event, NULL);
+}
+
+/* Application thread. Count the message that waits, once. */
+static void count(BtrcFrameView *view) {
+	if (!view->announcing || view->counted || !messageWaiting(view)) { return; }
+	view->counted = true;
+	view->announcements++;
+	wake(view);
+}
+
+bool btrcShimFramePresent(BtrcShimControl *control) {
+	BtrcFrameView *view = btrcWinControlExtension(control);
+	if (!messageWaiting(view)) { return false; }
 	BtrcDxgiFrameMessage message;
-	if (bytes != sizeof message || !ReadFile(view->pipe, &message, sizeof message, &bytes, NULL) || bytes != sizeof message) {
+	DWORD bytes;
+	view->counted = false;
+	if (!ReadFile(view->pipe, &message, sizeof message, &bytes, NULL) || bytes != sizeof message) {
 		listenAgain(view);
 		return false;
 	}
 	unsigned char ack = importFrame(view, &message) ? 1 : 0;
 	if (!WriteFile(view->pipe, &ack, 1, &bytes, NULL) || bytes != 1) { listenAgain(view); }
+	/* A producer that does not wait for the answer may have written again
+	 * and set an event that was already set. */
+	count(view);
 	return ack != 0;
+}
+
+void btrcShimFrameAnnounce(BtrcShimControl *control, bool announcing, unsigned int window) {
+	BtrcFrameView *view = btrcWinControlExtension(control);
+	view->window = announcing ? window : 0;
+	if (announcing == view->announcing) { wake(view); return; }
+	view->announcing = announcing;
+	if (!announcing) { unwatch(view); view->counted = false; view->announcements = 0; return; }
+	watch(view);
+	count(view);
+}
+
+bool btrcShimFrameTakeAnnouncement(BtrcShimControl *control) {
+	BtrcFrameView *view = btrcWinControlExtension(control);
+	if (!view->announcements) { return false; }
+	view->announcements--;
+	return true;
 }
 
 void btrcShimFrameDisconnect(BtrcShimControl *control) { disconnect(btrcWinControlExtension(control)); }

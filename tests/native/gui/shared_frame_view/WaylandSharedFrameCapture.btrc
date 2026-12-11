@@ -47,7 +47,15 @@ class SharedFrameCaptureWork implements IApplicationWork {
 				self.signal("shown");
 			} else if (self.step == 1 && FileSystem.isFile(PathTools.join(self.folder, "observe-overlay"))) {
 				if (FileSystem.isFile(PathTools.join(self.folder, "reject")) && self.frame.presentPending()) {
-					throw "Accepted an unsupported driver-backed buffer";
+					/* The compositor imports this driver's buffers, so the view handed the
+					 * frame over as it is. It is on a child surface that the scene's own
+					 * capture does not read; only its size can be checked from here. */
+					if (self.frame.frameWidth() != 320 || self.frame.frameHeight() != 160) { throw "Driver-backed frame has the wrong size"; }
+					self.step = 2;
+					self.signal("direct");
+					self.signal("mixed");
+					GUI.postAfter(0.01, self);
+					return;
 				}
 				var displayed = GUI.capture(self.root, layers);
 				self.checkPixel(displayed, 64, 64, 255, 0, 0);

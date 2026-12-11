@@ -22,6 +22,11 @@ import Library.GPU.GPUReadback;
 /// requestCapture() makes the next one so. Offscreen-backed views (Linux)
 /// are always capturable.
 ///
+/// configure() selects a depth attachment, 4x multisampling and the color
+/// space frames are presented in. A view that is never configured draws
+/// without depth, with one sample, in sRGB, as it did before configurations
+/// existed. Take frameRenderer().renderState() for pipelines that match.
+///
 /// @example Request a capturable GPU view
 /// ```btrc no-run
 /// import Library.UI.Native;
@@ -32,6 +37,24 @@ import Library.GPU.GPUReadback;
 /// window.attachRoot(view);
 /// window.show();
 /// if (view.poll()) { print(view.pixelWidth()); }
+/// GUI.close();
+/// ```
+///
+/// @example Depth-tested 4x multisampled frames in Display P3
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.GPU.GPUSurfaceRenderer;
+///
+/// GUI.initialize();
+/// var view = GUI.createGPUView(false);
+/// view.configure(GPUViewConfiguration().depth(GPU_DEPTH_FLOAT32).samples(4).space(GPU_COLOR_SPACE_DISPLAY_P3));
+/// var window = GUI.createWindow("Scene", 640.0, 400.0);
+/// window.attachRoot(view);
+/// window.show();
+/// if (view.poll()) {
+///     var state = view.frameRenderer().renderState();
+///     print(view.configuration().colorSpace == GPU_COLOR_SPACE_DISPLAY_P3);
+/// }
 /// GUI.close();
 /// ```
 interface IGPUView extends IView {
@@ -61,6 +84,8 @@ interface IGPUView extends IView {
 	void requestCapture();
 	/// Opt into Extended Dynamic Range / high-bit-depth HDR presentation (e.g. RGBA16Float + Extended sRGB on macOS XDR).
 	/// Must be called before poll() initializes the surface renderer for swapchain format selection.
+	/// configure() with GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 asks for the same range and
+	/// reports its fallback; use one of the two on a view, since a configured macOS view ignores this switch.
 	void setExtendedDynamicRange(bool enabled);
 	/// True once the active surface renderer is configured with an HDR format (RGBA16Float or RGB10A2Unorm).
 	bool isHDR();
@@ -70,4 +95,18 @@ interface IGPUView extends IView {
 	double currentEdrHeadroom();
 	/// Maximum linear extended-range headroom for this display, or 1.0 on an SDR or unsupported provider.
 	double potentialEdrHeadroom();
+	/// Sets the depth attachment, the sample count (1 or 4) and the color space
+	/// of the frames that follow. Before the view is ready the values are kept
+	/// for its first frame; afterwards they apply from the next beginFrame, and
+	/// pipelines made for the old state must be made again. A color space the
+	/// display cannot present falls back as GPUColorSpace describes.
+	void configure(GPUViewConfiguration configuration);
+	/// The configuration in effect. Its color space is the one the display
+	/// accepted once the view is ready, and the requested one before.
+	GPUViewConfiguration configuration();
+	/// Whether the display the view is on can present `colorSpace` now. sRGB
+	/// always can; the others answer false until poll() is true. For
+	/// GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16, potentialEdrHeadroom() says
+	/// how far above SDR white the display reaches.
+	bool supportsColorSpace(GPUColorSpace colorSpace);
 }

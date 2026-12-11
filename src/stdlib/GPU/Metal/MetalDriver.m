@@ -24,6 +24,13 @@
 #import <QuartzCore/CATransaction.h>
 
 #include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#import <AppKit/NSScreen.h>
+#import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
+#else
+#import <UIKit/UIKit.h>
+#endif
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -1136,6 +1143,10 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 		pthread_mutex_unlock(&device->lock);
 		id<MTLCommandBuffer> commands = BTRC_METAL(id<MTLCommandBuffer>, batch->commands);
 		if (presentedSurface != NULL && presentedDrawableRaw != NULL) {
+			/* The iOS simulator's MTLDrawable declares no presented handler, so
+			 * a simulator surface counts no unpresented drawables and is paced
+			 * by its in-flight batches alone. */
+#if !TARGET_OS_SIMULATOR
 			if (@available(macOS 10.15.4, iOS 10.3, *)) {
 				CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, presentedSurface->layer);
 				if (layer != nil && layer.superlayer != nil) {
@@ -1150,6 +1161,7 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 					}];
 				}
 			}
+#endif
 			btrcMetalUnhold(presentedDrawableRaw);
 		}
 		uint64_t submitNs = (btrcGpuTelemetryIsActive() || btrcMetalActiveTelemetry() != NULL) ? btrcMetalNow() : 0ull;
@@ -1648,13 +1660,126 @@ static bool btrcMetalIsLayerFormat(uint32_t format) {
 		format == BTRC_GPU_FORMAT_RGB10A2_UNORM || format == BTRC_GPU_FORMAT_RGBA16_FLOAT;
 }
 
+/* The Core Graphics name of a color space, and the format its frames take
+ * when the caller names none. NULL for DEFAULT, which leaves the layer's
+ * color space alone, and for a space this platform's layers cannot carry:
+ * BT.2020 with the sRGB curve needs a 10-bit SDR layer format, which only
+ * macOS has among the driver's formats. */
+static CFStringRef btrcMetalColorSpaceName(uint32_t colorSpace, uint32_t* format) {
+	switch (colorSpace) {
+	case BTRC_GPU_COLOR_SPACE_SRGB: *format = BTRC_GPU_FORMAT_BGRA8_UNORM; return kCGColorSpaceSRGB;
+	case BTRC_GPU_COLOR_SPACE_DISPLAY_P3: *format = BTRC_GPU_FORMAT_BGRA8_UNORM; return kCGColorSpaceDisplayP3;
+#if TARGET_OS_OSX
+	case BTRC_GPU_COLOR_SPACE_REC2020: *format = BTRC_GPU_FORMAT_RGB10A2_UNORM; return kCGColorSpaceITUR_2020_sRGBGamma;
+#endif
+	case BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16: *format = BTRC_GPU_FORMAT_RGBA16_FLOAT; return kCGColorSpaceExtendedLinearSRGB;
+	default: return NULL;
+	}
+}
+
+/* The driver links neither AppKit nor UIKit, so a compute program loads no
+ * UI framework. A layer on a screen implies the process has one loaded; the
+ * classes are therefore found by name, and a process without them has no
+ * display to describe. */
+#if TARGET_OS_OSX
+/* The screen showing `layer`: the one its hosting view's window is on, else
+ * the main screen. */
+static NSScreen* btrcMetalLayerScreen(CAMetalLayer* layer) {
+	Class views = NSClassFromString(@"NSView");
+	Class screens = NSClassFromString(@"NSScreen");
+	if (views == Nil || screens == Nil) { return nil; }
+	for (CALayer* node = layer; node != nil; node = node.superlayer) {
+		id owner = node.delegate;
+		if ([owner isKindOfClass:views]) {
+			NSScreen* screen = ((NSView*)owner).window.screen;
+			if (screen != nil) { return screen; }
+		}
+	}
+	return [screens mainScreen];
+}
+#else
+static UIScreen* btrcMetalLayerScreen(CAMetalLayer* layer) {
+	Class views = NSClassFromString(@"UIView");
+	Class screens = NSClassFromString(@"UIScreen");
+	if (views == Nil || screens == Nil) { return nil; }
+	for (CALayer* node = layer; node != nil; node = node.superlayer) {
+		id owner = node.delegate;
+		if ([owner isKindOfClass:views]) {
+			UIScreen* screen = ((UIView*)owner).window.windowScene.screen;
+			if (screen != nil) { return screen; }
+		}
+	}
+	return [screens mainScreen];
+}
+#endif
+
+/* What the layer's display shows without loss. Core Animation matches a
+ * layer's colors to any display, so surface_configure takes every space the
+ * layer can carry; this answer is what lets a caller avoid wide or extended
+ * frames on a display that would only clamp them. */
+static bool btrcMetalSurfaceCapabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
+	(void)error;
+	@autoreleasepool {
+		CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, surface->layer);
+		uint32_t spaces = (1u << BTRC_GPU_COLOR_SPACE_DEFAULT) | (1u << BTRC_GPU_COLOR_SPACE_SRGB);
+#if TARGET_OS_OSX
+		NSScreen* screen = btrcMetalLayerScreen(layer);
+		if (screen != nil) {
+			if ([screen canRepresentDisplayGamut:NSDisplayGamutP3]) {
+				spaces |= (1u << BTRC_GPU_COLOR_SPACE_DISPLAY_P3) | (1u << BTRC_GPU_COLOR_SPACE_REC2020);
+			}
+			if (screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1.0) {
+				spaces |= 1u << BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
+			}
+		}
+#else
+		UIScreen* screen = btrcMetalLayerScreen(layer);
+		if (screen != nil) {
+			if (screen.traitCollection.displayGamut == UIDisplayGamutP3) { spaces |= 1u << BTRC_GPU_COLOR_SPACE_DISPLAY_P3; }
+			if (@available(iOS 16.0, *)) {
+				if (screen.potentialEDRHeadroom > 1.0) { spaces |= 1u << BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16; }
+			}
+		}
+#endif
+		capabilities->colorSpaces = spaces;
+		return true;
+	}
+}
+
 static bool btrcMetalSurfaceConfigure(BtrcGpuSurface* surface, const BtrcGpuSurfaceConfiguration* configuration, BtrcGpuError* error) {
 	@autoreleasepool {
 		uint32_t format = configuration->format;
-		if (format == BTRC_GPU_FORMAT_UNDEFINED) {
+		uint32_t colorSpace = configuration->colorSpace;
+		CGColorSpaceRef named = NULL;
+		BOOL extendedSpace = colorSpace == BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
+		if (colorSpace != BTRC_GPU_COLOR_SPACE_DEFAULT) {
+			uint32_t spaceFormat = BTRC_GPU_FORMAT_UNDEFINED;
+			CFStringRef name = btrcMetalColorSpaceName(colorSpace, &spaceFormat);
+			if (name == NULL) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: a layer on this platform cannot present color space %u", colorSpace);
+				return false;
+			}
+			if (format == BTRC_GPU_FORMAT_UNDEFINED) { format = spaceFormat; }
+			if (extendedSpace && format != BTRC_GPU_FORMAT_RGBA16_FLOAT) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: extended linear frames are RGBA16_FLOAT, not format %u", format);
+				return false;
+			}
+			BOOL extendedLayers = NO;
+			if (@available(iOS 16.0, *)) { extendedLayers = YES; }
+			if (extendedSpace && !extendedLayers) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: extended range layers need iOS 16");
+				return false;
+			}
+			named = CGColorSpaceCreateWithName(name);
+			if (named == NULL) {
+				btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: the system has no color space for space %u", colorSpace);
+				return false;
+			}
+		} else if (format == BTRC_GPU_FORMAT_UNDEFINED) {
 			format = configuration->extendedRange ? BTRC_GPU_FORMAT_RGBA16_FLOAT : BTRC_GPU_FORMAT_BGRA8_UNORM;
 		}
 		if (!btrcMetalIsLayerFormat(format)) {
+			if (named != NULL) { CGColorSpaceRelease(named); }
 			btrcMetalFail(error, BTRC_GPU_UNSUPPORTED, "Metal: a layer cannot present format %u", format);
 			return false;
 		}
@@ -1692,6 +1817,15 @@ static bool btrcMetalSurfaceConfigure(BtrcGpuSurface* surface, const BtrcGpuSurf
 			if (space != NULL) {
 				layer.colorspace = space;
 				CGColorSpaceRelease(space);
+			}
+		}
+		if (named != NULL) {
+			/* A named space owns the layer's color state: its color space, and
+			 * whether values above 1.0 reach the display's extended range. */
+			if (layer.colorspace == NULL || !CFEqual(layer.colorspace, named)) { layer.colorspace = named; }
+			CGColorSpaceRelease(named);
+			if (@available(iOS 16.0, *)) {
+				if (layer.wantsExtendedDynamicRangeContent != extendedSpace) { layer.wantsExtendedDynamicRangeContent = extendedSpace; }
 			}
 		}
 		[CATransaction commit];
@@ -1777,7 +1911,9 @@ static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame
 		frame->width = (uint32_t)drawable.texture.width;
 		frame->height = (uint32_t)drawable.texture.height;
 		frame->format = surface->configuration.format;
-		frame->extendedRange = surface->configuration.extendedRange && frame->format == BTRC_GPU_FORMAT_RGBA16_FLOAT;
+		frame->colorSpace = surface->configuration.colorSpace;
+		frame->extendedRange = frame->format == BTRC_GPU_FORMAT_RGBA16_FLOAT &&
+			(surface->configuration.extendedRange || frame->colorSpace == BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16);
 		return true;
 	}
 }
@@ -1806,7 +1942,13 @@ static bool btrcMetalBatchPresent(BtrcGpuBatch* batch, BtrcGpuSurface* surface, 
 			atomic_store_explicit(&gBtrcMetalLastPresentedNs, 0ull, memory_order_relaxed);
 		}
 		if (c11Active || legacyTel != NULL) {
+			/* The display's own presentation time where the drawable reports
+			 * it; the time of the request on the iOS simulator, whose
+			 * MTLDrawable declares no presented handler, and on older systems. */
+			bool timedByDisplay = false;
+#if !TARGET_OS_SIMULATOR
 			if (@available(macOS 10.15.4, iOS 10.3, *)) {
+				timedByDisplay = true;
 				[drawable addPresentedHandler:^(id<MTLDrawable> presented) {
 					double sec = (double)presented.presentedTime;
 					if (btrcGpuTelemetryIsActive()) {
@@ -1821,12 +1963,14 @@ static bool btrcMetalBatchPresent(BtrcGpuBatch* batch, BtrcGpuSurface* surface, 
 						}
 					}
 				}];
-			} else if (c11Active) {
+			}
+#endif
+			if (!timedByDisplay && c11Active) {
 				uint64_t presentNs = btrcMetalNow();
 				uint64_t prevNs = atomic_exchange_explicit(&gBtrcMetalLastPresentedNs, presentNs, memory_order_relaxed);
 				uint64_t intervalNs = (prevNs != 0ull && presentNs >= prevNs) ? (presentNs - prevNs) : 0ull;
 				btrcGpuTelemetryEmitPresent(presentNs, intervalNs);
-			} else if (legacyTel != NULL) {
+			} else if (!timedByDisplay && legacyTel != NULL) {
 				legacyTel->recordPresent(0.0);
 			}
 		}
@@ -2137,6 +2281,7 @@ const BtrcGpuDriver* btrc_gpu_metal_driver(void) {
 		.surface_acquire = btrcMetalSurfaceAcquire,
 		.surface_discard = btrcMetalSurfaceDiscard,
 		.surface_destroy = btrcMetalSurfaceDestroy,
+		.surface_capabilities = btrcMetalSurfaceCapabilities,
 		.blas_gemm = btrcMetalBlasGemm,
 		.fused_pipeline_create = btrcMetalFusedPipelineCreate,
 	};

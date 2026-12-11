@@ -94,6 +94,16 @@ class GPURenderTargets {
 		return self;
 	}
 
+	/// The depth and stencil values are dropped when the pass ends instead of
+	/// stored: for a depth target nothing reads afterwards. Call it after
+	/// depthStencil.
+	public GPURenderTargets discardDepthStencil() {
+		if (self._descriptor.depthStencil.texture == null) { throw "GPU render targets have no depth target to discard"; }
+		self._descriptor.depthStencil.depthStore = (uint32_t)BTRC_GPU_STORE_DISCARD;
+		self._descriptor.depthStencil.stencilStore = (uint32_t)BTRC_GPU_STORE_DISCARD;
+		return self;
+	}
+
 	/// Returns the current attachment or pipeline description by value for a native driver call.
 	public BtrcGpuRenderPassDescriptor driverDescriptor() { return self._descriptor; }
 }

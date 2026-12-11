@@ -1,0 +1,23 @@
+//! Game controllers in one import.
+//!
+//! `import Library.Hardware.Gamepad;` brings in `GamepadHub` and
+//! `GamepadDevice` (the pads attached to this machine), the standard layout
+//! they report (`GamepadButton`, `GamepadAxis`, `GamepadState`,
+//! `GamepadEvent`, `GamepadInfo`, `GamepadBattery`, `IGamepadListener`) and
+//! the Linux evdev mapping (`GamepadEvdevDescriptor`, `GamepadEvdevMapping`,
+//! `GamepadEvdevDecoder`), which runs on every target.
+//!
+//! @example
+//!     import Library.Hardware.Gamepad;
+//!
+//!     GamepadHub hub = GamepadHub.open();
+//!     hub.update();
+//!     for pad in hub.pads() {
+//!     	GamepadInfo info = pad.info();
+//!     	if (info.hasButton(GAMEPAD_BUTTON_SOUTH) && pad.pressed(GAMEPAD_BUTTON_SOUTH)) { print(f"{info.name()} holds south"); }
+//!     }
+//!     hub.close();
+
+import Library.Hardware.Gamepad.GamepadEvdev;
+import Library.Hardware.Gamepad.GamepadHub;
+import Library.Hardware.Gamepad.GamepadTypes;

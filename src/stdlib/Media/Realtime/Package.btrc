@@ -4,6 +4,16 @@
 //! `OwnedBuffer` holds fixed-size buffers whose storage never moves, so a
 //! realtime thread can keep a borrowed pointer. `SPSC` is a bounded queue
 //! between one producer and one consumer that never locks or allocates after
-//! it is opened. `RealtimeClock` maps a device's frame count to a transport
-//! position. Everything is btrc source with no native dependency, the same
-//! on every target.
+//! it is opened, and `MPSC` the same for several producers. `RealtimeClock`
+//! maps a device's frame count to a transport position.
+//!
+//! Four modules carry multi-channel audio between a callback and the threads
+//! around it. `AudioRing` streams interleaved frames from one writer to one
+//! reader. `AudioTap` lets any thread copy the newest frames a callback
+//! wrote, for meters and scopes, without the callback waiting. `AudioBlockPool`
+//! lends fixed-size blocks of channel buffers that one thread fills and
+//! another returns. `BankSwitch` publishes one of two banks of state to
+//! realtime readers so a control thread can rebuild the other.
+//!
+//! Everything is btrc source with no native dependency, the same on every
+//! target.

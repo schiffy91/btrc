@@ -103,7 +103,7 @@ public final class Shim {
     private static volatile int heldModifiers;
     static int modState() { return heldModifiers; }
 
-    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12;
+    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12, CANVAS = 13;
 
     private static ShimActivity activity;
     private static Handler ui;
@@ -924,6 +924,11 @@ public final class Shim {
 
 
     private static volatile boolean edrEnabled = false;
+    /** The color space of the surface's frames, numbered as btrcShimWindowSetColorSpace numbers it. */
+    private static volatile int surfaceColorSpace = 0;
+    /** Whether the window's color mode was set for a color space, and so must be set back for sRGB. */
+    private static boolean colorModeForSpace = false;
+    private static final int COLOR_SPACE_EXTENDED_LINEAR = 3;
 
     @SuppressWarnings("deprecation")
     private static Display legacyDefaultDisplay(Activity act) {
@@ -1191,12 +1196,39 @@ public final class Shim {
 
     static void windowSetExtendedDynamicRange(final int id, final boolean enabled) {
         edrEnabled = enabled;
+        applyColorMode();
+    }
+
+    /**
+     * The surface's frames are in another color space from now on. A wide
+     * gamut or an extended range reaches the display only from a window
+     * whose color mode asks for it, whatever the swapchain says.
+     */
+    static void windowSetColorSpace(final int id, final int colorSpace) {
+        surfaceColorSpace = colorSpace;
+        applyColorMode();
+    }
+
+    /**
+     * HDR for extended dynamic range, asked for or implied by extended
+     * linear frames (API 34); wide color gamut for the other spaces beyond
+     * sRGB, and for extended linear frames below API 34; else the default.
+     * Below API 34 the mode is touched only for a color space, as it was not
+     * touched before color spaces existed.
+     */
+    private static void applyColorMode() {
+        final boolean hdr = edrEnabled || surfaceColorSpace == COLOR_SPACE_EXTENDED_LINEAR;
+        final boolean wide = surfaceColorSpace != 0;
         onUi(new Runnable() {
             @Override
             public void run() {
                 Activity act = activity;
-                if (act != null && act.getWindow() != null && Build.VERSION.SDK_INT >= 34) {
-                    act.getWindow().setColorMode(enabled ? ActivityInfo.COLOR_MODE_HDR : ActivityInfo.COLOR_MODE_DEFAULT);
+                if (act == null || act.getWindow() == null) { return; }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    act.getWindow().setColorMode(hdr ? ActivityInfo.COLOR_MODE_HDR : wide ? ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT : ActivityInfo.COLOR_MODE_DEFAULT);
+                } else if (wide || colorModeForSpace) {
+                    act.getWindow().setColorMode(wide ? ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT : ActivityInfo.COLOR_MODE_DEFAULT);
+                    colorModeForSpace = wide;
                 }
             }
         });
@@ -1224,7 +1256,7 @@ public final class Shim {
     }
 
     static double windowCurrentEdrHeadroom(final int id) {
-        return edrEnabled ? windowPotentialEdrHeadroom(id) : 1.0;
+        return (edrEnabled || surfaceColorSpace == COLOR_SPACE_EXTENDED_LINEAR) ? windowPotentialEdrHeadroom(id) : 1.0;
     }
 
     /** A modal message with one button; returns when it is dismissed. */
@@ -1752,6 +1784,9 @@ public final class Shim {
                     }
                     case FRAME:
                         control.view = new SharedFrameImage(activity);
+                        break;
+                    case CANVAS:
+                        control.view = new ShimCanvas(activity);
                         break;
                     case FILL:
                         control.view = new View(activity);

@@ -1,0 +1,66 @@
+/* A batch the browser rejects reaches its fence, through Library.GPU.
+ *
+ * tests/unit/python/test_gpu_webgpu_driver.py builds this for web-wasm32 and
+ * runs it in headless Chrome. A browser refuses a render pass that samples
+ * the texture it draws into, which the driver front does not check. The
+ * batch's fence must report FAILED with the browser's message, and the
+ * device must go on working: the next batch succeeds. The harness appends
+ * the main that calls webMain. */
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPURenderPipeline;
+import Library.GPU.GPUTexture;
+
+struct Varyings {
+	@position Float4 clip;
+}
+
+@gpu(vertex) Varyings place(VertexContext vertex) {
+	Varyings out;
+	Float2 xy = vertex.vertexIndex == 0 ? Float2(-1.0f, -1.0f) : vertex.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f);
+	out.clip = Float4(xy, 0.5f, 1.0f);
+	return out;
+}
+
+@gpu(pixel) Float4 echo(Varyings input, SampledTexture2D image) { return image.sample(Float2(0.5f, 0.5f)); }
+
+@gpu(compute) void fill(ElementIndex element, float value, ReadWriteBuffer<float> output) { output[element.index] = value; }
+
+int webMain() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	var target = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_SAMPLED, false);
+	var pipeline = GPURenderPipeline.create(device, place, echo, GPURenderState().colorTarget(GPU_FORMAT_RGBA8_UNORM, GPU_BLEND_NONE));
+	var batch = GPUCommandBatch.begin(device);
+	var pass = batch.beginRenderPass(GPURenderTargets().color(target));
+	pass.draw(pipeline, 3, 1, target);
+	pass.end();
+	var fence = batch.submit();
+	var state = fence.wait(30000);
+	string failure = fence.error();
+	bool failed = state == GPU_FENCE_FAILED && failure.contains("WebGPU: the batch failed:");
+	print(f"rejected batch: failed {state == GPU_FENCE_FAILED}");
+	print(f"message: {failure}");
+	fence.close();
+
+	var output = new GPUBuffer<float>(device, 8);
+	var next = GPUCommandBatch.begin(device);
+	next.dispatch(fill, 8, 7.0f, output);
+	next.submitAndWait();
+	bool recovered = output.get(0) == 7.0f && output.get(7) == 7.0f;
+	print(f"next batch: {recovered}");
+
+	output.close();
+	pipeline.close();
+	target.close();
+	device.close();
+	bool passed = failed && recovered;
+	print(passed ? "PASS: WebgpuFailure" : "FAIL: WebgpuFailure");
+	return passed ? 0 : 1;
+}

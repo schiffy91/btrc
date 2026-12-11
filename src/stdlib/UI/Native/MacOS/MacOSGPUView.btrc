@@ -36,7 +36,11 @@ class RequireGPUViewOpen {
 /* Construction publishes no GPU work. The first poll() opens a Metal device
  * for the view's layer and the renderer that presents on it. The existing
  * CallbackScope owns readbacks, the pipeline list closes before the device,
- * and the native subtree owns this view throughout shutdown. */
+ * and the native subtree owns this view throughout shutdown.
+ *
+ * A configuration set before the renderer exists is kept for it. Once a view
+ * is configured the Metal driver owns the layer's color space and extended
+ * range, and setExtendedDynamicRange only records its preference. */
 @RequireGPUViewOpen(self._work, self._closing, self._closed)
 class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	private MacOSGPUSurface _target = MacOSGPUSurface();
@@ -47,6 +51,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	private CallbackScope _work = CallbackScope();
 	private bool _capture;
 	private bool _preferHDR = false;
+	/* What configure() asked for; null while the view was never configured. */
+	private GPUViewConfiguration? _configuration = null;
 	private bool _captureRequestPending = false;
 	private bool _closing = false;
 	private bool _deviceClosing = false;
@@ -146,7 +152,10 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 				bool wantHDR = self._preferHDR && !self._capture;
 				var renderer = GPUSurfaceRenderer.forSurface(device, self._target.surfaceSource(), self._capture, wantHDR);
 				self._renderer = renderer;
-				if (wantHDR && renderer.isHDR()) {
+				var configuration = self._configuration;
+				if (configuration != null) {
+					renderer.configure(configuration);
+				} else if (wantHDR && renderer.isHDR()) {
 					self._target.setExtendedDynamicRange(true);
 				}
 				if (self._captureRequestPending) { self._captureRequestPending = false; renderer.requestCapture(); }
@@ -167,7 +176,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		bool visible = !self.nativeView().isHiddenOrHasHiddenAncestor();
 		renderer.resize(visible ? self._target.pixelWidth() : 0, visible ? self._target.pixelHeight() : 0);
 		/* A reconfigured surface may have reset the layer's EDR state. */
-		if (renderer.isHDR() && self._target.extendedDynamicRangeEnabled() != self._preferHDR) { self._target.setExtendedDynamicRange(self._preferHDR); }
+		if (self._configuration == null && renderer.isHDR() && self._target.extendedDynamicRangeEnabled() != self._preferHDR) { self._target.setExtendedDynamicRange(self._preferHDR); }
 		return renderer.beginFrame(red, green, blue, alpha);
 	}
 
@@ -185,8 +194,29 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		renderer.requestCapture();
 	}
 
+	public void configure(GPUViewConfiguration configuration) {
+		if (configuration.sampleCount != 1 && configuration.sampleCount != 4) { throw f"A GPU view takes 1 or 4 samples, not {configuration.sampleCount}"; }
+		var kept = configuration.copy();
+		var renderer = self._renderer;
+		if (renderer != null) { renderer.configure(kept); }
+		self._configuration = kept;
+	}
+
+	public GPUViewConfiguration configuration() {
+		var renderer = self._renderer;
+		if (renderer != null) { return renderer.configuration(); }
+		var configuration = self._configuration;
+		return configuration == null ? GPUViewConfiguration() : configuration.copy();
+	}
+
+	public bool supportsColorSpace(GPUColorSpace colorSpace) {
+		var renderer = self._renderer;
+		return colorSpace == GPU_COLOR_SPACE_SRGB || (renderer != null && renderer.supportsColorSpace(colorSpace));
+	}
+
 	public void setExtendedDynamicRange(bool enabled) {
 		self._preferHDR = enabled;
+		if (self._configuration != null) { return; }
 		if (self._renderer != null && self._renderer.isHDR()) {
 			self._target.setExtendedDynamicRange(enabled);
 		} else if (!enabled) {

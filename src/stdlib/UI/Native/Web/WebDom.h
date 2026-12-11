@@ -80,7 +80,9 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_TOUCH = 31,
 	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32,
 	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START = 33,
-	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34
+	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34,
+	/* A shared-frame view accepted a frame (WebDomFrame.h). */
+	BTRC_WEB_DOM_EVENT_FRAME_AVAILABLE = 35
 };
 
 enum BtrcWebDomModifierMask {
@@ -379,6 +381,11 @@ const char* btrcWebDomCanvasSelector(int elementId);
 void btrcWebDomCanvasSetPixelSize(int elementId, int pixelWidth, int pixelHeight);
 int btrcWebDomCanvasPixelWidth(int elementId);
 int btrcWebDomCanvasPixelHeight(int elementId);
+/* Gives the canvas a 2D context for good: a canvas keeps the first kind of
+ * context it hands out. Call it before btrcWebDomCanvasConfigureWebGPU on a
+ * browser with no usable WebGPU device. False when the canvas already
+ * presents through WebGPU or has no 2D context. */
+bool btrcWebDomCanvasUse2D(int elementId);
 bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHeight, bool hdr);
 bool btrcWebDomCanvasIsWebGPUReady(int elementId);
 bool btrcWebDomCanvasSupportsHDR(int elementId);

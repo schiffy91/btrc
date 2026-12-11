@@ -45,7 +45,10 @@ module = "Fake"
 header = "FakeGPU.h"
 language = "c"
 standard = "c11"
-symbols = ["fakeGpuInstall", "fakeGpuSetFenceMode", "fakeGpuReleaseFences", "fakeGpuSetLimits", "fakeGpuCallCount"]
+symbols = [
+	"fakeGpuInstall", "fakeGpuSetFenceMode", "fakeGpuReleaseFences", "fakeGpuSetLimits", "fakeGpuCallCount",
+	"fakeGpuSetColorSpaces", "fakeGpuSurfaceSource", "BtrcGpuSurfaceSource",
+]
 read-only-borrows = ["fakeGpuCallCount.member"]
 """
 

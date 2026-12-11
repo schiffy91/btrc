@@ -1,0 +1,24 @@
+# The pad Steam Input creates with uinput for each controller it manages
+# (28de:11ff). It copies the xpad layout of an Xbox 360 pad, and being a
+# uinput device it has no kernel driver in sysfs, so it is known by its IDs.
+# The key and axis lists are the xpad Xbox 360 set from xpad.c v6.12; that
+# Steam's device matches them is from Steam's documented behaviour.
+# Constructed by hand, not captured from a pad.
+device Microsoft X-Box 360 pad 0
+id 0003 28de 11ff 0001
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 -32768 32767 16 128 0
+abs 0x01 -32768 32767 16 128 0
+abs 0x02 0 255 0 0 0
+abs 0x03 -32768 32767 16 128 0
+abs 0x04 -32768 32767 16 128 0
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+layout xbox
+send 1 0x133 1
+want button west 1
+send 1 0x134 1
+want button north 1
+send 3 0x11 1
+want button dpad_down 1

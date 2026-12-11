@@ -317,7 +317,7 @@ static void test_surfaces(BtrcGpuDevice* device) {
     int window = 0;
     BtrcGpuSurfaceSource source = {BTRC_GPU_SURFACE_METAL_LAYER, 0u, &window, NULL};
     BtrcGpuSurfaceSource empty = {BTRC_GPU_SURFACE_WAYLAND, 0u, NULL, NULL};
-    BtrcGpuSurfaceConfiguration configuration = {320u, 200u, BTRC_GPU_FORMAT_UNDEFINED, BTRC_GPU_PRESENT_VSYNC, false, false};
+    BtrcGpuSurfaceConfiguration configuration = {320u, 200u, BTRC_GPU_FORMAT_UNDEFINED, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
     BtrcGpuSurfaceConfiguration bad;
     BtrcGpuSurface* surface = NULL;
     BtrcGpuSurfaceFrame frame;
@@ -393,6 +393,65 @@ static void test_surfaces(BtrcGpuDevice* device) {
     btrc_gpu_surface_destroy(NULL);
     btrc_gpu_buffer_destroy(readback);
     printf("PASS surfaces\n");
+}
+
+/* Color spaces: the front validates the space and bounds the capability
+ * mask; whether the display presents a space is the backend's answer. */
+static void test_surface_color_spaces(BtrcGpuDevice* device) {
+    int window = 0;
+    BtrcGpuSurfaceSource source = {BTRC_GPU_SURFACE_METAL_LAYER, 0u, &window, NULL};
+    BtrcGpuSurfaceConfiguration configuration = {320u, 200u, BTRC_GPU_FORMAT_UNDEFINED, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
+    BtrcGpuSurfaceConfiguration bad;
+    BtrcGpuSurfaceCapabilities capabilities;
+    BtrcGpuSurfaceFrame frame;
+    BtrcGpuError refused;
+    BtrcGpuSurface* surface = NULL;
+    const uint32_t standard = (1u << BTRC_GPU_COLOR_SPACE_DEFAULT) | (1u << BTRC_GPU_COLOR_SPACE_SRGB);
+    memset(&frame, 0, sizeof frame);
+    memset(&capabilities, 0, sizeof capabilities);
+    ACCEPTED((surface = btrc_gpu_surface_create(device, &source, &error_)) != NULL);
+    bad = configuration;
+    bad.colorSpace = BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 + 1u;
+    REJECTED(btrc_gpu_surface_configure(surface, &bad, &error_), "color space 5");
+    /* A named space selects the range by itself. */
+    bad = configuration;
+    bad.colorSpace = BTRC_GPU_COLOR_SPACE_SRGB;
+    bad.extendedRange = true;
+    REJECTED(btrc_gpu_surface_configure(surface, &bad, &error_), "color space alone");
+
+    /* The mask always holds DEFAULT and SRGB, whatever the backend says, and
+     * never a bit past the last color space. */
+    REJECTED(btrc_gpu_surface_capabilities(surface, NULL, &error_), "a record");
+    REJECTED(btrc_gpu_surface_capabilities(NULL, &capabilities, &error_), "the surface");
+    btrc_gpu_fake_set_color_spaces(0u);
+    ACCEPTED(btrc_gpu_surface_capabilities(surface, &capabilities, &error_));
+    CHECK(capabilities.colorSpaces == standard);
+    btrc_gpu_fake_set_color_spaces(0xffffffffu);
+    ACCEPTED(btrc_gpu_surface_capabilities(surface, &capabilities, &error_));
+    CHECK(capabilities.colorSpaces == (1u << (BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 + 1u)) - 1u);
+
+    /* A space the display lacks is refused by the backend; one it has
+     * reaches the frame with the format the space implies. */
+    btrc_gpu_fake_set_color_spaces(standard | (1u << BTRC_GPU_COLOR_SPACE_DISPLAY_P3));
+    bad = configuration;
+    bad.colorSpace = BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
+    memset(&refused, 0, sizeof refused);
+    CHECK(!btrc_gpu_surface_configure(surface, &bad, &refused) && refused.status == BTRC_GPU_UNSUPPORTED);
+    bad.colorSpace = BTRC_GPU_COLOR_SPACE_DISPLAY_P3;
+    ACCEPTED(btrc_gpu_surface_configure(surface, &bad, &error_));
+    ACCEPTED(btrc_gpu_surface_acquire(surface, &frame, &error_));
+    CHECK(frame.colorSpace == BTRC_GPU_COLOR_SPACE_DISPLAY_P3 && frame.format == BTRC_GPU_FORMAT_BGRA8_UNORM && !frame.extendedRange);
+    btrc_gpu_fake_set_color_spaces(standard | (1u << BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16));
+    bad.colorSpace = BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
+    ACCEPTED(btrc_gpu_surface_configure(surface, &bad, &error_));
+    ACCEPTED(btrc_gpu_surface_acquire(surface, &frame, &error_));
+    CHECK(frame.colorSpace == BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 && frame.format == BTRC_GPU_FORMAT_RGBA16_FLOAT && frame.extendedRange);
+    /* The unnamed space keeps the frame a surface always had. */
+    ACCEPTED(btrc_gpu_surface_configure(surface, &configuration, &error_));
+    ACCEPTED(btrc_gpu_surface_acquire(surface, &frame, &error_));
+    CHECK(frame.colorSpace == BTRC_GPU_COLOR_SPACE_DEFAULT && frame.format == BTRC_GPU_FORMAT_BGRA8_UNORM && !frame.extendedRange);
+    btrc_gpu_surface_destroy(surface);
+    printf("PASS surface color spaces\n");
 }
 
 /* A6 retry regression: rejecting the zero specialization tuple does not poison
@@ -493,6 +552,8 @@ int main(void) {
     test_specialization_retry(device);
     btrc_gpu_fake_reset();
     test_surfaces(device);
+    btrc_gpu_fake_reset();
+    test_surface_color_spaces(device);
     btrc_gpu_device_close(device);
     test_without_render();
     return front_finish("front_render");

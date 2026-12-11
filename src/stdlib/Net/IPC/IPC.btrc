@@ -3,5 +3,9 @@
 //!
 //! `import Library.Net.IPC;` brings in `LocalApplicationChannel` and
 //! `LocalPeerCredentials`.
+//!
+//! Sockets, request channels and peer credentials live here. Shared-memory
+//! data planes live in `Library.System.IPC`, whose `ShmRingBuffer` carries a
+//! stream of messages between processes that already trust each other.
 import Library.Net.IPC.LocalApplicationChannel;
 import Library.Net.IPC.LocalPeerCredentials;
