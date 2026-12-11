@@ -152,6 +152,13 @@ class SourceDependencyGraph:
     _outgoing: dict[str, set[SourceDependency]] = field(default_factory=dict)
     _reads: dict[str, SourceReadIdentity] = field(default_factory=dict)
     _tests: list[ConditionalTest] = field(default_factory=list)
+    # Canonical visibility adjacency and edge targets, built once per edge
+    # set. The visibility check asks for every file's reachable set, and
+    # canonicalizing every edge for each question made it quadratic in
+    # realpath calls.
+    _canonical: tuple[dict[str, set[str]], frozenset[str]] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def record_read(self, identity: SourceReadIdentity) -> None:
         previous = self._reads.get(identity.path)
@@ -175,6 +182,7 @@ class SourceDependencyGraph:
         return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
     def ensure_source(self, source: str) -> None:
+        self._canonical = None
         self._outgoing.setdefault(os.path.abspath(source), set())
 
     def add(self, source: str, target: str, kind: SourceDependencyKind) -> None:
@@ -183,6 +191,7 @@ class SourceDependencyGraph:
         self.ensure_source(source)
         self.ensure_source(target)
         self._outgoing[source].add(SourceDependency(target, kind))
+        self._canonical = None
 
     def add_import(self, source: str, target: str) -> None:
         self.add(source, target, SourceDependencyKind.IMPORT)
@@ -199,8 +208,23 @@ class SourceDependencyGraph:
                 yield source, dependency
 
     def has_target(self, target: str) -> bool:
-        canonical_target = self.canonical_file(target)
-        return any(self.canonical_file(dependency.target) == canonical_target for _, dependency in self.iter_edges())
+        return self.canonical_file(target) in self._canonical_edges()[1]
+
+    def _canonical_edges(self) -> tuple[dict[str, set[str]], frozenset[str]]:
+        """The visibility adjacency over canonical paths, with every canonical edge target."""
+        if self._canonical is None:
+            adjacency: dict[str, set[str]] = {}
+            targets: set[str] = set()
+            for source, dependency in self.iter_edges():
+                canonical_source = self.canonical_file(source)
+                canonical_target = self.canonical_file(dependency.target)
+                targets.add(canonical_target)
+                adjacency.setdefault(canonical_source, set()).add(canonical_target)
+                adjacency.setdefault(canonical_target, set())
+                if dependency.kind is SourceDependencyKind.INCLUDE:
+                    adjacency[canonical_target].add(canonical_source)
+            self._canonical = (adjacency, frozenset(targets))
+        return self._canonical
 
     def source_paths(self) -> tuple[str, ...]:
         """Return every loaded source path for package-plan projection."""
@@ -283,15 +307,7 @@ class SourceDependencyGraph:
     def visibility_reachable(self, start: str) -> set[str]:
         """Return files visible from ``start`` under import/include rules."""
 
-        adjacency: dict[str, set[str]] = {}
-        for source, dependency in self.iter_edges():
-            canonical_source = self.canonical_file(source)
-            canonical_target = self.canonical_file(dependency.target)
-            adjacency.setdefault(canonical_source, set()).add(canonical_target)
-            adjacency.setdefault(canonical_target, set())
-            if dependency.kind is SourceDependencyKind.INCLUDE:
-                adjacency[canonical_target].add(canonical_source)
-
+        adjacency = self._canonical_edges()[0]
         canonical_start = self.canonical_file(start)
         seen = {canonical_start}
         pending = list(adjacency.get(canonical_start, ()))

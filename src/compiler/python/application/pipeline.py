@@ -1073,9 +1073,9 @@ class CompilationPipeline:
     def _finalize_module_unit_ir(self, module) -> None:
         self._finalize_optimized_ir(module, canonical=True)
 
-    def emit(self, module, profile: dict[str, float] | None = None) -> str:
+    def emit(self, module, profile: dict[str, float] | None = None, *, validated: bool = False) -> str:
         start = time.perf_counter()
-        c_source = CEmitter().emit(module)
+        c_source = CEmitter().emit(module, validated=validated)
         self._timed(profile, "emit", start)
         return c_source
 
@@ -1355,11 +1355,14 @@ class CompilationPipeline:
                     module,
                     int(os.environ.get("BTRC_UNIT_LINES", "40000")),
                     NativeLinkPlan.output_prefix(options.units_prefix),
+                    validated=True,
                 )
                 self._timed(profile, "emit", start)
                 c_source, c_units = units[0], tuple(units[1:])
             else:
-                c_source = self.emit(module, profile)
+                # Both routes here end in _finalize_optimized_ir, which ran the
+                # complete verification the emitter would repeat.
+                c_source = self.emit(module, profile, validated=True)
         except (CodegenError, IncludeResolutionError, StdlibArchiveError, RecursionError) as error:
             return self._result(source, options, profile, failure=self.failure_for(error), **common)
         return self._result(

@@ -130,9 +130,14 @@ class CEmitter:
 
         IRVerifier(module).validate()
 
-    def emit(self, module: IRModule) -> str:
-        """Emit the entire IR module as C source text."""
-        self._prepare_module(module)
+    def emit(self, module: IRModule, *, validated: bool = False) -> str:
+        """Emit the entire IR module as C source text.
+
+        ``validated`` says the caller ran the complete IR verification on this
+        module and changed nothing since, so it is not repeated.
+        """
+        if not validated:
+            self._prepare_module(module)
         self._line_filenames = {}
         return self._emit_unit(module, -1, 0, len(module.function_defs))
 
@@ -155,13 +160,17 @@ class CEmitter:
         self._line_filenames = {}
         return self._emit_unit(module, -1, 0, len(module.function_defs), runtime_definitions=True)
 
-    def emit_units(self, module: IRModule, target_lines: int, units_prefix: str | None = None) -> list[str]:
+    def emit_units(
+        self, module: IRModule, target_lines: int, units_prefix: str | None = None, *, validated: bool = False
+    ) -> list[str]:
         """The module as one primary unit followed by secondaries of about
         `target_lines` lines of function definitions each. Every unit carries
         the prologue, helpers, types and prototypes; the primary defines the
         globals and kernels and the secondaries declare them. Functions are
-        split in module order. Objective-C and C++ modules stay one unit."""
-        self._prepare_module(module)
+        split in module order. Objective-C and C++ modules stay one unit.
+        ``validated`` is as for ``emit``."""
+        if not validated:
+            self._prepare_module(module)
         self._line_filenames = {}
         if module.language != "c" or module.objective_c_classes or target_lines <= 0:
             return [self._emit_unit(module, -1, 0, len(module.function_defs))]
