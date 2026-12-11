@@ -4351,7 +4351,7 @@ class _ObjectCache:
         self._manifests: dict[str, dict[str, object]] = {}
         self._probe_lock = threading.Lock()
         self._version_cache: dict[tuple[str, ...], tuple[int, str]] = {}
-        self._digest_cache: dict[tuple[str, int, int, int, int], str] = {}
+        self._digest_cache: dict[tuple[str, int, int, int, int, int], str] = {}
         self._gch_cache: dict[str, bool] = {}
         self._default_env_digest: str | None = None
         # Each restored object's verified SHA-256, by its build path, so the
@@ -4376,10 +4376,9 @@ class _ObjectCache:
             return hashlib.file_digest(stream, "sha256").hexdigest()
 
     def _cached_file_digest(self, path: Path) -> str:
-        # An edit that keeps the size and restores the mtime still moves the
-        # change time, which no caller can set back.
         st = path.stat()
-        key = (str(path), st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        # A write that restores size and mtime still moves ctime.
+        key = (str(path), st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
         with self._probe_lock:
             digest = self._digest_cache.get(key)
         if digest is not None:
