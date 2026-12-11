@@ -63,7 +63,7 @@ class Compiler {
 		var cached = getenv("BTRC_VERIFY_VALIDATION_RECORDS") == null ? cache.load(identity) : null;
 		BtrccPhaseTimer.mark("h-load");
 		if (cached != null && cached.success) {
-			var restored = input.packages.linkPlan.withCachedArtifacts(cached.linkPlan, cached.units.length, options.unitsPrefix, cached.units);
+			var restored = input.packages.linkPlan.withCachedArtifacts(cached.linkPlan, cached.units.length, options.unitsPrefix, cached.units, cached.unitDigests);
 			/* A no-op build reuses every unit of the stored generation. */
 			if (restored != null) {
 				cached.inputPaths = input.inputPaths;

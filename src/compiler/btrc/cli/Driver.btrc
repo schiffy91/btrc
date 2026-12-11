@@ -2179,8 +2179,10 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var result = BtrccCompilationResult(true, payloads.get(0), manifest.get("diagnostic").asString(), planText);
 		Vector<string>? paths = FeNativeLinkPlan.cachedUnitPaths(plan, self.unitsPrefix, count);
 		if (paths == null) { return null; }
+		/* Each unit's text was checked against its listed digest above. */
 		for (int index = 0; index < count; index++) {
 			result.units.push(payloads.get(index + 1));
+			result.unitDigests.push(hashes.at(index + 1).asString());
 			result.unitPaths.push(paths.get(index));
 		}
 		return result;
