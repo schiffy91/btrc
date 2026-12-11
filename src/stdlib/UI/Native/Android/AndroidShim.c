@@ -9,6 +9,7 @@
  * program polls; no callback enters BTRC. */
 #include "AndroidShimPrivate.h"
 #include "../Shim/ShimInjectUtil.h"
+#include "../Shim/ShimAccessibility.h"
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -24,6 +25,7 @@ _Static_assert(BTRC_SHIM_EVENT_CONTROL_ACTIVATED == 24 && BTRC_SHIM_EVENT_CONTRO
 _Static_assert(BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED == 35 && BTRC_SHIM_EVENT_CONTROL_SCROLLBAR_CHANGED == 38 && BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION == 40, "Shim.java's control events");
 _Static_assert(BTRC_SHIM_EVENT_DISPLAY_FRAME == 46, "Shim.java's display-frame event");
 _Static_assert(BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START == 47 && BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END == 48, "Shim.java's live-resize events");
+_Static_assert(BTRC_SHIM_EVENT_TEXT_EDITING == 18 && BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION == 49 && BTRC_SHIM_EVENT_TEXT_COMMAND == 50, "ShimDrawn.java's events");
 _Static_assert(BTRC_SHIM_KEY_ESCAPE == 1 && BTRC_SHIM_KEY_RETURN == 2 && BTRC_SHIM_KEY_SPACE == 4 && BTRC_SHIM_KEY_TAB == 9 && BTRC_SHIM_KEY_END == 13 && BTRC_SHIM_KEY_V == 20, "Shim.java's keys");
 _Static_assert(BTRC_SHIM_KEY_PAGE_UP == 21 && BTRC_SHIM_KEY_PAGE_DOWN == 22, "Shim.java's page keys");
 _Static_assert(BTRC_SHIM_KEY_F10 == 23 && BTRC_SHIM_KEY_MENU == 24, "Shim.java's context keys");
@@ -60,6 +62,7 @@ static struct {
 
 static JavaVM* btrcAndroidMachine;
 static jclass btrcAndroidShim;
+static jclass btrcAndroidDrawn;
 static pthread_t btrcAndroidThread;
 static bool btrcAndroidStarted;
 static BtrcShimWindow* btrcAndroidWindows;
@@ -79,6 +82,8 @@ JNIEnv* btrcAndroidEnv(void) {
 }
 
 jclass btrcAndroidShimClass(void) { return btrcAndroidShim; }
+
+jclass btrcAndroidDrawnClass(void) { return btrcAndroidDrawn; }
 
 /* A static method of Shim, looked up once per call site. A missing one is a
  * build that does not match its Java: nothing can be done but say so. */
@@ -116,6 +121,8 @@ jint JNI_OnLoad(JavaVM* machine, void* reserved) {
 	jclass shim = (*env)->FindClass(env, "dev/btrc/shim/Shim");
 	if (shim == NULL) { (*env)->ExceptionClear(env); return JNI_VERSION_1_6; }
 	btrcAndroidShim = (*env)->NewGlobalRef(env, shim);
+	jclass drawn = (*env)->FindClass(env, "dev/btrc/shim/ShimDrawn");
+	if (drawn == NULL) { (*env)->ExceptionClear(env); } else { btrcAndroidDrawn = (*env)->NewGlobalRef(env, drawn); }
 	return JNI_VERSION_1_6;
 }
 
@@ -402,6 +409,7 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 		if (*link == window) { *link = window->next; break; }
 	}
 	btrcAndroidReleaseNativeWindow(window);
+	btrcShimAccessibilityForget(window);
 	{
 		BTRC_ANDROID_CALL(env, "windowDestroy", "(I)V");
 		(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id);
@@ -675,23 +683,6 @@ void btrcShimWindowShowPicture(BtrcShimWindow* window, const unsigned char* pixe
 	(void)pixels;
 	(void)pixelWidth;
 	(void)pixelHeight;
-}
-
-/* Text entry is the system's fields' own; the provider's editor is not used here. */
-void btrcShimWindowStartTextInput(BtrcShimWindow* window) { window->textInput = true; }
-
-void btrcShimWindowStopTextInput(BtrcShimWindow* window) { window->textInput = false; }
-
-bool btrcShimWindowTextInputActive(BtrcShimWindow* window) { return window->textInput; }
-
-void btrcShimWindowClearComposition(BtrcShimWindow* window) { (void)window; }
-
-void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int width, int height) {
-	(void)window;
-	(void)x;
-	(void)y;
-	(void)width;
-	(void)height;
 }
 
 unsigned int btrcShimModState(void) {

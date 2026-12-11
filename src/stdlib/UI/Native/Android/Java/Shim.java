@@ -233,6 +233,8 @@ public final class Shim {
         Choreographer.FrameCallback frameCallback;
         boolean liveResizing;
         Runnable liveResizeEndTask;
+        /* Its drawn views' elements and text input, once a drawn view has any. */
+        ShimDrawn drawn;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -272,6 +274,16 @@ public final class Shim {
             int width = pixels(Math.floor(points(MeasureSpec.getSize(widthSpec))));
             int height = pixels(Math.floor(points(MeasureSpec.getSize(heightSpec))));
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        }
+
+        @Override
+        public boolean onCheckIsTextEditor() {
+            return drawn != null && drawn.textInput;
+        }
+
+        @Override
+        public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info) {
+            return drawn == null ? null : drawn.connect(info);
         }
 
         void notifyLiveResizeBurst() {
@@ -344,6 +356,11 @@ public final class Shim {
     /* The slider a person is dragging, and the one whose drag Escape ended. */
     private static Control dragging;
     private static Control cancelled;
+
+    /** The window with this id, or null. UI thread only. */
+    static Window windowOf(int id) {
+        return windows.get(id);
+    }
 
     private static Window topWindow() {
         return shown.isEmpty() ? null : shown.get(shown.size() - 1);

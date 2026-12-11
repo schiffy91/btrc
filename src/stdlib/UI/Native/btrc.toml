@@ -1436,6 +1436,13 @@ modules = ["Shim.Shim"]
 os = ["android"]
 
 [[native.sources]]
+path = "Android/AndroidDrawn.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["android"]
+
+[[native.sources]]
 path = "Android/AndroidSurface.c"
 language = "c"
 standard = "c11"
