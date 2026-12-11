@@ -6458,3 +6458,60 @@ kept outside the repository in `~/.cache/btrc/scratch/peak`
 (`census/patch.py`, `census_impl.c`, `census_attr.c`, `measure.sh`;
 `runs/attr2/stderr.txt` holds the raw census lines, `runs/census1` the phase
 timeline and `guard/` the guard runs).
+
+## Linux module-unit no-op and edits (December 11)
+
+All rows are btrdaw-ui with `module_units = true` on the PC (Ryzen 7950X,
+NixOS, btrcc jobs 4, plan jobs 4) from one session. Other agents used the PC at
+the same time; the load column is the 1-minute load average when each run
+started. "Base" is the flake btrcc (gcc 15.3 `-O2`) built from the merge with
+main; "head" is the same compiler driver built from this branch.
+
+| Run | Base | Head | Load |
+| --- | ---: | ---: | --- |
+| btrcc alone, no-op | 4.07 s | 1.32 s | 3.5 / 8.6 |
+| btrc-build, no-op | 6.7 s | 2.7 s | 19.6 / 21.6 |
+| btrc-build, leaf edit (a string literal) | 15.8 s | 11.7 s | 7.8 / 5.3 |
+| btrc-build, wide edit (a method on a shared class) | 18.1 s | 14.5 s | 6.4 / 4.5 |
+
+The edits carry a fresh nonce each run; a fixed alternating edit hits the
+artifact cache from earlier runs and measures a no-op instead.
+
+Where base's no-op went (gprof and phase marks): reusing a stored generation
+hashed every referenced unit's `record.txt` (33 MB), `unit.c` (91 MB) and
+`interface.header` (53 MB) on load, `unit.c` again in the generation read, and
+`unit.c` once more while the link plan rebuilt its emitted-unit digests, about
+400 MB of SHA-256 per no-op. gcc also left `SHA256State_rotateRight` out of
+line in btrcc's 100 MB translation unit, so each rotation was a call and
+hashing ran about three times slower than clang's build of the same C.
+
+Head reads only each referenced unit's C text and checks it against the
+generation's digest once, after checking that the entry's own receipt lists
+the same digest; the link plan reuses those verified digests; SHA-256 spells
+its rotations out. A compile that reuses a module entry still verifies all of
+its files. What is left of the 1.3 s: the native header reader (0.39 s; the
+receipt cache that skips it is Apple-only), loading the generation (0.29 s),
+the import graph (0.26 s) and source snapshot (0.07 s).
+
+A one-file edit is still whole-program in the frontend. Head's leaf edit
+spends 10.1 s in phases: analysis 4.5 s, module-unit lowering and
+optimization 1.7 s (forked workers), resolve and native bindings 1.1 s, lex
+and parse 1.0 s, lowering setup 0.9 s, visibility 0.9 s. The 2 s edit target
+needs the per-group reuse of `stage-b-reuse-keys.md` or the resident compiler
+of `separate-compilation.md`; neither is in this change.
+
+Optimization level, cold `btrc-build` plan on the same project with a fresh
+object cache (499 units), and the DSP cost of `daw.project.bounce` over 64
+beats (32.0 s of audio, median of 7; peak and RMS identical at every level):
+
+| C flags | Plan wall | Plan user | Bounce | Realtime factor |
+| --- | ---: | ---: | ---: | ---: |
+| `-O2` (release) | 34.4 s | 102.0 s | 9.71 s | 3.3x |
+| `-O1` | 33.7 s | 99.2 s | 7.84 s | 4.1x |
+| `-O1 -g` | 39.8 s | 120.6 s | 8.22 s | 3.9x |
+| `-O0 -g` (dev) | 27.4 s | 74.1 s | 24.14 s | 1.3x |
+
+`-O1` saves no cold time over `-O2`; dev's `-O0` is already the fastest cold
+level and leaves 1.3x realtime for offline rendering. The cold plan's own cost
+is per-unit dependency scans (39.0 s summed) and cache validation (13.6 s
+summed), which Linux pays because it has no preprocessing receipt provider.
