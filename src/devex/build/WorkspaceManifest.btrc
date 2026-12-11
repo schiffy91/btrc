@@ -1,6 +1,6 @@
 //! Declarative workspace and build manifest model for extended `btrc.toml`.
 //!
-//! Supports `[workspace]`, `[defaults]`, `[bin.*]`, `[tests.*]`, `[checks]`,
+//! Supports `[workspace]`, `[defaults]`, `[build]`, `[bin.*]`, `[tests.*]`, `[checks]`,
 //! `[task.*]`, `[bundle]` and `[update]` alongside standard `[package]`, `[dependencies]`, and
 //! `[native]` sections with full backward compatibility.
 
@@ -36,6 +36,14 @@ class DefaultsConfig {
 		self.target = "host";
 		self.releaseMode = false;
 	}
+}
+
+/// `[build]` settings for development builds.
+class BuildConfig {
+	/// Packages, by name or directory, whose units development builds always compile at `-O1`.
+	public Vector<string> optimize;
+
+	public BuildConfig() { self.optimize = []; }
 }
 
 /// `[bin.<name>]` executable target definition.
@@ -194,6 +202,8 @@ class WorkspaceManifest {
 	public string packageName;
 	public WorkspaceConfig workspace;
 	public DefaultsConfig defaults;
+	/// The `[build]` table, or its defaults.
+	public BuildConfig buildConfig;
 	public Vector<BinTarget> bins;
 	public Vector<TestSuiteConfig> tests;
 	public ChecksConfig checks;
@@ -211,6 +221,7 @@ class WorkspaceManifest {
 		self.packageName = "";
 		self.workspace = WorkspaceConfig();
 		self.defaults = DefaultsConfig();
+		self.buildConfig = BuildConfig();
 		self.bins = [];
 		self.tests = [];
 		self.checks = ChecksConfig();
@@ -374,6 +385,7 @@ class WorkspaceManifest {
 			"native",
 			"workspace",
 			"defaults",
+			"build",
 			"bin",
 			"tests",
 			"checks",
@@ -442,6 +454,18 @@ class WorkspaceManifest {
 			manifest.defaults.target = ManifestToml.optionalString(defTable, "target", "host").trim();
 			WorkspaceManifest.validateTargetString(manifest.defaults.target, f"{defTable.source}:{defTable.line}: defaults.target");
 			manifest.defaults.releaseMode = ManifestToml.optionalBool(defTable, "release", false);
+		}
+
+		// Optional [build] section.
+		TOMLTable? buildTable = ManifestToml.optionalTable(root, "build");
+		if (buildTable != null) {
+			ManifestToml.rejectUnknownKeys(buildTable, ["optimize"], "[build]");
+			manifest.buildConfig.optimize = ManifestToml.optionalStringArray(buildTable, "optimize");
+			for entry in manifest.buildConfig.optimize {
+				if (entry.trim().isEmpty()) {
+					throw f"{buildTable.source}:{buildTable.line}: [build].optimize entries must name a package";
+				}
+			}
 		}
 
 		// Optional [bin.<name>] targets.

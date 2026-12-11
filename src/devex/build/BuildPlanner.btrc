@@ -1,6 +1,7 @@
 //! Toolchain discovery, host target detection, glob expansion, and build
 //! action planning for `btrc-build`.
 
+import Library.Core.Data.TOML;
 import Library.Core.Text.Glob;
 import Library.System.FileSystem;
 import Library.System.Platform;
@@ -385,15 +386,91 @@ class TestRunPlan {
 }
 
 /// Plans concrete compiler, linker, and test invocations from a `WorkspaceManifest`.
+/// A package directory `[build].optimize` may name, and the names it answers to.
+class HotPackageCandidate {
+	public string relDir;
+	public Vector<string> names;
+
+	public HotPackageCandidate(string relDir) {
+		self.relDir = relDir;
+		self.names = [relDir, PathTools.basenameFor(relDir, false)];
+	}
+}
+
 class BuildPlanner {
 	public WorkspaceManifest manifest;
 	public Toolchain toolchain;
 	public BuildLayout layout;
+	private Vector<string>? hotDirs;
 
 	public BuildPlanner(WorkspaceManifest manifest, Toolchain toolchain) {
 		self.manifest = manifest;
 		self.toolchain = toolchain;
 		self.layout = BuildLayout(manifest.rootDir, manifest.workspace.buildDir);
+		self.hotDirs = null;
+	}
+
+	/// The absolute directories of the `[build].optimize` packages.
+	///
+	/// An entry names a workspace member or path dependency by its `[package].name`,
+	/// its `[dependencies]` alias, its workspace-relative directory or that directory's
+	/// last component; any other existing workspace-relative directory names itself.
+	///
+	/// @throws when an entry names no package, or names several
+	public Vector<string> hotPackageDirs() {
+		Vector<string>? known = self.hotDirs;
+		if (known != null) { return known; }
+		Vector<HotPackageCandidate> candidates = [];
+		for dep in self.manifest.dependencyPaths {
+			self.addHotCandidate(PureChecker.normalizeRelPath(dep.path), dep.alias, candidates);
+		}
+		for pattern in self.manifest.workspace.members {
+			for relDir in PureChecker.expandDirGlob(self.manifest.rootDir, pattern) {
+				self.addHotCandidate(PureChecker.normalizeRelPath(relDir), "", candidates);
+			}
+		}
+		Vector<string> result = [];
+		for entry in self.manifest.buildConfig.optimize {
+			string wanted = PureChecker.normalizeRelPath(entry);
+			Vector<string> matched = [];
+			for candidate in candidates {
+				if (candidate.names.contains(wanted) && !matched.contains(candidate.relDir)) { matched.push(candidate.relDir); }
+			}
+			if (matched.isEmpty() && !wanted.startsWith("/") && FileSystem.isDir(PathTools.join(self.manifest.rootDir, wanted))) {
+				matched.push(wanted);
+			}
+			if (matched.isEmpty()) {
+				throw f"{self.manifest.manifestPath}: [build].optimize names no package '{entry}'";
+			}
+			if (matched.length > 1) {
+				throw f"{self.manifest.manifestPath}: [build].optimize entry '{entry}' names several packages: {matched.join(", ")}";
+			}
+			string absDir = PathTools.join(self.manifest.rootDir, matched.get(0));
+			if (!result.contains(absDir)) { result.push(absDir); }
+		}
+		self.hotDirs = result;
+		return result;
+	}
+
+	/// Records a candidate `[build].optimize` package directory and the names it answers to.
+	private void addHotCandidate(string relDir, string alias, Vector<HotPackageCandidate> candidates) {
+		if (relDir.isEmpty() || relDir.startsWith("/") || relDir.startsWith("..")) { return; }
+		HotPackageCandidate? found = null;
+		for candidate in candidates {
+			if (candidate.relDir == relDir) { found = candidate; }
+		}
+		HotPackageCandidate target = found ?? HotPackageCandidate(relDir);
+		if (found == null) { candidates.push(target); }
+		if (!alias.isEmpty()) { target.names.push(alias); }
+		string pkgManifest = PathTools.join(PathTools.join(self.manifest.rootDir, relDir), "btrc.toml");
+		if (!FileSystem.isFile(pkgManifest)) { return; }
+		try {
+			TOMLTable? pkgSec = ManifestToml.optionalTable(TOMLDocument.load(pkgManifest), "package");
+			string pkgName = pkgSec != null ? ManifestToml.optionalString(pkgSec, "name", "").trim() : "";
+			if (!pkgName.isEmpty() && !target.names.contains(pkgName)) { target.names.push(pkgName); }
+		} catch (string ignoredError) {
+			// The compile reports an unreadable member manifest; its directory still matches.
+		}
 	}
 
 	/// Detects the canonical host BTRC target triple via `Library.System.Platform`.
@@ -665,11 +742,20 @@ class BuildPlanner {
 			link.args.push(self.toolchain.sanitizeCxx);
 		} else {
 			link.args.push("--optimization");
-			/* Development builds keep debug info at -O1: a DSP-heavy app runs
-			 * about three times faster than at -O0 for a few seconds more of
-			 * cold native build, and an edit recompiles only its own units. */
-			link.args.push(releaseMode ? "2" : "1");
-			if (!releaseMode) { link.args.push("--debug-info"); }
+			link.args.push(releaseMode ? "2" : "0");
+			if (!releaseMode) {
+				/* Development builds compile at -O0 -g, so an edit recompiles
+				 * quickly, except the units holding @realtime, @dsp or @gpu code
+				 * or [build].optimize packages: those compile at -O1, which runs
+				 * a DSP-heavy app about three times faster than -O0. */
+				link.args.push("--debug-info");
+				link.args.push("--hot-optimization");
+				link.args.push("1");
+				for hotDir in self.hotPackageDirs() {
+					link.args.push("--hot-path");
+					link.args.push(hotDir);
+				}
+			}
 			link.args.push("--object-cache");
 			link.args.push(self.layout.objectsDir);
 			link.args.push("--cc");

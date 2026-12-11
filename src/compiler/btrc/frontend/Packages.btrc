@@ -2642,7 +2642,7 @@ class FePackageManifestParser {
 		return null;
 	}
 
-	private bool isBuildTable(string name) { return name == "workspace" || name.startsWith("workspace.") || name == "defaults" || name.startsWith("defaults.") || name == "bin" || name.startsWith("bin.") || name == "tests" || name.startsWith("tests.") || name == "checks" || name.startsWith("checks.") || name == "task" || name.startsWith("task.") || name == "bundle" || name.startsWith("bundle.") || name == "update" || name.startsWith("update."); }
+	private bool isBuildTable(string name) { return name == "workspace" || name.startsWith("workspace.") || name == "defaults" || name.startsWith("defaults.") || name == "build" || name.startsWith("build.") || name == "bin" || name.startsWith("bin.") || name == "tests" || name.startsWith("tests.") || name == "checks" || name.startsWith("checks.") || name == "task" || name.startsWith("task.") || name == "bundle" || name.startsWith("bundle.") || name == "update" || name.startsWith("update."); }
 
 	private int bracketDepthDelta(string text) {
 		int delta = 0;

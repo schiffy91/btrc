@@ -43,7 +43,33 @@ path is relative to the workspace root and may not leave it.
 | `module_units` | `false` | Build with module units (per-module C and objects) |
 | `jobs` | `"auto"` | Parallel jobs, `"auto"` or 1 to 64 |
 | `target` | `"host"` | Target triple such as `macos-arm64` or `windows-x86_64` |
-| `release` | `false` | Release builds by default: `-O2` without debug info. Development builds use `-O1 -g`; sanitizer builds use `-O1 -g` with the sanitizers |
+| `release` | `false` | Release builds by default: `-O2` without debug info. Development builds choose the level per unit (see [`[build]`](#build)); sanitizer builds use `-O1 -g` with the sanitizers |
+
+### `[build]`
+
+Development builds compile with `-g` and choose the optimization level per
+unit. A unit compiles at `-O1` when it holds code from a `.btrc` file that
+declares `@realtime`, `@dsp` or `@gpu` code, or from a package listed in
+`optimize`; every other unit compiles at `-O0`, so an edit to UI or glue code
+recompiles quickly while the audio and GPU paths still run at speed. Release
+builds compile everything at `-O2`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `optimize` | `[]` | Packages whose units always compile at `-O1` in development builds, each named by its `[package].name`, its `[dependencies]` alias or its directory (`"packages/engine"` or `"engine"`) |
+
+```toml
+[build]
+optimize = ["engine"]
+```
+
+With module units each `.btrc` file is a unit of its own. Without them the
+program is one unit, which compiles at `-O1` if any of its code is hot.
+`btrc-native-plan` makes the choice from the `#line` directives of the
+generated C (`--hot-optimization 1`, plus `--hot-path DIR` for each
+`optimize` package). An annotation inside a comment or a string does not
+count. The object cache keys each object by its level, so a unit that becomes
+hot or stops being hot recompiles once.
 
 ### `[bin.NAME]`
 

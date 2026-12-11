@@ -671,6 +671,9 @@ members = ["."]
 [defaults]
 target = "native"
 
+[build]
+optimize = ["."]
+
 [bin.tone_demo]
 entry = "src/Main.btrc"
 

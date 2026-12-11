@@ -459,13 +459,16 @@ class TestManifestParsingAndDiagnostics:
         assert "[dry-run] compile cli-alpha:" in dev_res.stdout
         assert "[dry-run] compile cli-beta:" in dev_res.stdout
         assert "--target linux-x86_64" in dev_res.stdout
-        assert "--optimization 1 --debug-info" in dev_res.stdout
+        # Development builds compile at -O0 -g and hot units at -O1.
+        assert "--optimization 0 --debug-info --hot-optimization 1" in dev_res.stdout
+        assert "--hot-path" not in dev_res.stdout
         assert not build_dir.exists()
 
         rel_res = _run_cli(btrc_build_bin, ["build", "cli-alpha", "--release", "--dry-run"], cwd=ws)
         assert rel_res.returncode == 0, rel_res.stderr
         assert "--optimization 2" in rel_res.stdout
         assert "--debug-info" not in rel_res.stdout
+        assert "--hot-optimization" not in rel_res.stdout
 
         san_res = _run_cli(btrc_build_bin, ["build", "cli-alpha", "--sanitize", "--dry-run"], cwd=ws)
         assert san_res.returncode == 0, san_res.stderr
@@ -480,6 +483,12 @@ class TestManifestParsingAndDiagnostics:
         assert "[dry-run] run cli-beta:" in run_res.stdout
         assert "--default-tag --extra val" in run_res.stdout
         assert not build_dir.exists()
+
+        manifest = ws / "btrc.toml"
+        manifest.write_text(manifest.read_text(encoding="utf-8") + '\n[build]\noptimize = ["nope"]\n', encoding="utf-8")
+        unknown_res = _run_cli(btrc_build_bin, ["build", "--dry-run"], cwd=ws)
+        assert unknown_res.returncode == 1
+        assert "[build].optimize names no package 'nope'" in unknown_res.stderr
 
 
 class TestEndToEndMultiPackageWorkspace:
@@ -610,6 +619,9 @@ module_units = true
 jobs = "auto"
 target = "host"
 
+[build]
+optimize = ["engine", "btrdaw_plugin_sdk"]
+
 [bin.btrdaw-plugin-host]
 entry = "packages/plugin-host/src/PluginHostWorkerMain.btrc"
 module_units = false
@@ -705,6 +717,13 @@ cmd = ["rm", "-rf", "build"]
         dry_res = _run_cli(btrc_build_bin, ["build", "btrdaw-ui", "--dry-run", "--jobs", "4"], cwd=proto)
         assert dry_res.returncode == 0, dry_res.stderr
         assert "--module-units --jobs 4" in dry_res.stdout
+        # [build].optimize names packages by directory or by [package].name.
+        real_proto = proto.resolve()
+        for hot in ("engine", "plugin-sdk"):
+            assert f"--hot-path {real_proto / 'packages' / hot}" in dry_res.stdout or (
+                f"--hot-path {proto / 'packages' / hot}" in dry_res.stdout
+            ), dry_res.stdout
+        assert dry_res.stdout.count("--hot-path") == 2
 
         # The plan takes every job; the compiler's forked workers stop at eight.
         wide_res = _run_cli(btrc_build_bin, ["build", "btrdaw-ui", "--dry-run", "--jobs", "16"], cwd=proto)
