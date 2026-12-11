@@ -40,3 +40,4 @@ file and regenerate; never edit the generated output.
 | [`docs/design/platform-target-contract.md`](../design/platform-target-contract.md) | The shared target contract: target rows, the hosted ABI per target, provider filters and cache identity |
 | [`docs/design/platform-toolchain-matrix.md`](../design/platform-toolchain-matrix.md) | The pinned toolchain for each target, read by `.github/ci/toolchain.py` |
 | [`docs/devex/formatter.md`](../devex/formatter.md) | The `btrc-format` style and exit codes |
+| [`docs/devex/build.md`](../devex/build.md) | The `btrc-build` commands and the workspace tables of `btrc.toml`, `[bundle]` and `[update]` included |
