@@ -119,6 +119,21 @@
       "note": "CoreAudio exists only on macOS; Linux audio runs through the ALSA cases of test_native_linux_providers.py."
     },
     {
+      "id": "core-midi-runtime",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_core_midi_*"
+      ],
+      "reason": "^CoreMIDI is available only on macOS$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "CoreMIDI exists only on macOS. The same file's host harness, Node case and Linux and Windows builds run here."
+    },
+    {
       "id": "imageio-runtime",
       "files": [
         "tests/unit/python/test_apple_encoded_image_decoder_runtime.py"

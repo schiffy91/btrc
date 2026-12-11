@@ -37,23 +37,23 @@ binaries = ["libc.so.*", "libm.so.*", "libpthread.so.*", "libdl.so.*", "librt.so
 # Android: bionic, the NDK's stable system libraries, and the framework classes
 # of android.jar reached through the application's own VM.
 [supplied.android]
-libraries = ["c", "m", "dl", "log", "android", "aaudio", "jnigraphics", "nativewindow", "mediandk", "EGL", "GLESv2", "GLESv3", "vulkan"]
+libraries = ["c", "m", "dl", "log", "android", "aaudio", "amidi", "jnigraphics", "nativewindow", "mediandk", "EGL", "GLESv2", "GLESv3", "vulkan"]
 headers = [
-	"aaudio/*", "android/*", "arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h",
+	"aaudio/*", "amidi/*", "android/*", "arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h",
 	"jni.h", "linux/*", "net/*", "netdb.h", "netinet/*", "poll.h", "pthread.h", "pty.h", "pwd.h",
 	"regex.h", "sched.h", "semaphore.h", "sound/*", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
 ]
 loads = ["libaaudio.so", "libjnigraphics.so"]
 programs = ["/system/bin/sh"]
 classes = ["android.*", "dalvik.*", "java.*", "javax.*", "org.json.*", "org.w3c.*", "org.xml.*"]
-binaries = ["libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libaaudio.so", "libjnigraphics.so", "libnativewindow.so", "libmediandk.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so", "libvulkan.so"]
+binaries = ["libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libaaudio.so", "libamidi.so", "libjnigraphics.so", "libnativewindow.so", "libmediandk.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so", "libvulkan.so"]
 
 # macOS and iOS: libSystem and the SDK's frameworks.
 [supplied.macos]
 libraries = ["c", "m", "pthread", "dl", "objc", "System", "util", "bsm"]
 frameworks = [
 	"AppKit", "AudioToolbox", "AVFoundation", "Carbon", "CFNetwork", "CoreAudio", "CoreBluetooth",
-	"CoreFoundation", "CoreGraphics", "CoreImage", "CoreMedia", "CoreServices", "CoreText", "CoreVideo",
+	"CoreFoundation", "CoreGraphics", "CoreImage", "CoreMedia", "CoreMIDI", "CoreServices", "CoreText", "CoreVideo",
 	"Foundation", "FSKit", "ImageIO", "IOBluetooth", "IOKit", "IOSurface", "IOUSBHost", "Metal", "MetalKit",
 	"MetalPerformanceShaders", "Network",
 	"QuartzCore", "Security", "SystemConfiguration", "UniformTypeIdentifiers", "Vision", "WebKit",
@@ -62,7 +62,7 @@ headers = [
 	"IOSurface/IOSurface.h", "FSKit/*", "IOUSBHost/*", "bsm/libbsm.h", "crt_externs.h", "servers/bootstrap.h", "uuid/uuid.h",
 	"TargetConditionals.h", "dispatch/dispatch.h",
 	"AppKit/*", "AudioToolbox/*", "AVFoundation/*", "Carbon/*", "CFNetwork/*", "CommonCrypto/*",
-	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreServices/*",
+	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreMIDI/*", "CoreServices/*",
 	"CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*", "IOBluetooth/*", "IOKit/*", "Metal/*",
 	"MetalPerformanceShaders/*", "Network/*",
 	"QuartzCore/*", "Security/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
@@ -83,7 +83,7 @@ binaries = ["/usr/lib/*", "/System/Library/*"]
 libraries = ["c", "m", "pthread", "dl", "objc", "System"]
 frameworks = [
 	"AudioToolbox", "AVFAudio", "AVFoundation", "CFNetwork", "CoreAudio", "CoreBluetooth", "CoreFoundation",
-	"CoreGraphics", "CoreImage", "CoreMedia", "CoreText", "CoreVideo", "Foundation", "ImageIO",
+	"CoreGraphics", "CoreImage", "CoreMedia", "CoreMIDI", "CoreText", "CoreVideo", "Foundation", "ImageIO",
 	"IOSurface", "Metal", "MetalKit", "MetalPerformanceShaders", "Network", "QuartzCore", "Security",
 	"SystemConfiguration",
 	"UIKit", "UniformTypeIdentifiers", "Vision", "WebKit",
@@ -91,7 +91,7 @@ frameworks = [
 headers = [
 	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h",
 	"AudioToolbox/*", "AVFAudio/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
-	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
+	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreMIDI/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
 	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h",
 	"Metal/*", "MetalPerformanceShaders/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "mach-o/*", "mach/*",

@@ -1632,6 +1632,81 @@ name = "createDevice"
 doc = "Opens the device provider for the platform the program was compiled for and reads its first inventory."
 
 [[members]]
+type = "AudioBlockPool"
+name = "blockCount"
+doc = "How many blocks the pool holds, or 0 after `close`."
+
+[[members]]
+type = "AudioBlockPool"
+name = "blockFrames"
+doc = "Samples per channel in each block, or 0 after `close`."
+
+[[members]]
+type = "AudioBlockPool"
+name = "channel"
+doc = "One channel of a block: `blockFrames` samples."
+
+[[members]]
+type = "AudioBlockPool"
+name = "channelCount"
+doc = "Channels per block, or 0 after `close`."
+
+[[members]]
+type = "AudioBlockPool"
+name = "close"
+doc = "Frees the pool; later calls do nothing."
+
+[[members]]
+type = "AudioBlockPool"
+name = "freeBlocks"
+doc = "How many blocks are free right now."
+
+[[members]]
+type = "AudioBlockPool"
+name = "storage"
+doc = "The raw pool, for a realtime callback that keeps only plain data."
+
+[[members]]
+type = "AudioBlockPool"
+name = "tryAcquire"
+doc = "Takes a free block out of the pool, from the one acquiring thread."
+
+[[members]]
+type = "AudioBlockPool"
+name = "tryRelease"
+doc = "Puts a block back, from any thread."
+
+[[members]]
+type = "AudioBlockPools"
+name = "channel"
+doc = "One channel of a block: `blockFrames` samples."
+
+[[members]]
+type = "AudioBlockPools"
+name = "close"
+doc = "Frees a pool and sets the caller's token to null."
+
+[[members]]
+type = "AudioBlockPools"
+name = "freeBlocks"
+doc = "How many blocks are free."
+
+[[members]]
+type = "AudioBlockPools"
+name = "tryAcquire"
+doc = "Takes a free block out of the pool, from the one acquiring thread."
+
+[[members]]
+type = "AudioBlockPools"
+name = "tryOpen"
+doc = "Allocates a pool of zeroed blocks, all free."
+
+[[members]]
+type = "AudioBlockPools"
+name = "tryRelease"
+doc = "Puts a block back, from any thread."
+
+[[members]]
 type = "AudioChannelSelection"
 name = "at"
 doc = "The device channel at a position in the selection."
@@ -1797,6 +1872,81 @@ name = "succeeded"
 doc = "Whether the provider was opened."
 
 [[members]]
+type = "AudioRing"
+name = "capacityFrames"
+doc = "The most frames the ring holds, or 0 after `close`."
+
+[[members]]
+type = "AudioRing"
+name = "channelCount"
+doc = "Samples per frame, or 0 after `close`."
+
+[[members]]
+type = "AudioRing"
+name = "close"
+doc = "Frees the ring; later calls do nothing."
+
+[[members]]
+type = "AudioRing"
+name = "read"
+doc = "Copies the oldest frames out of the ring, from the reader thread."
+
+[[members]]
+type = "AudioRing"
+name = "readableFrames"
+doc = "The number of frames waiting to be read."
+
+[[members]]
+type = "AudioRing"
+name = "storage"
+doc = "The raw ring, for a realtime callback that keeps only plain data."
+
+[[members]]
+type = "AudioRing"
+name = "writableFrames"
+doc = "The number of frames that fit before the ring is full."
+
+[[members]]
+type = "AudioRing"
+name = "write"
+doc = "Copies interleaved frames into the ring, from the writer thread."
+
+[[members]]
+type = "AudioRings"
+name = "channelCount"
+doc = "Samples per frame."
+
+[[members]]
+type = "AudioRings"
+name = "close"
+doc = "Frees a ring and sets the caller's token to null."
+
+[[members]]
+type = "AudioRings"
+name = "read"
+doc = "Copies the oldest frames out of the ring, from the reader thread."
+
+[[members]]
+type = "AudioRings"
+name = "readableFrames"
+doc = "The number of frames waiting to be read."
+
+[[members]]
+type = "AudioRings"
+name = "tryOpen"
+doc = "Allocates an empty ring that holds up to `capacityFrames` frames of `channelCount` samples."
+
+[[members]]
+type = "AudioRings"
+name = "writableFrames"
+doc = "The number of frames that fit before the ring is full."
+
+[[members]]
+type = "AudioRings"
+name = "write"
+doc = "Copies interleaved frames into the ring, from the writer thread."
+
+[[members]]
 type = "AudioSampleRateRange"
 name = "contains"
 doc = "Whether a sample rate lies in the range."
@@ -1950,6 +2100,86 @@ doc = "Whether shared access is unacceptable for this request."
 type = "AudioStreamRequest"
 name = "sampleRate"
 doc = "The requested sample rate."
+
+[[members]]
+type = "AudioTap"
+name = "capacityFrames"
+doc = "The number of frames the tap keeps, or 0 after `close`."
+
+[[members]]
+type = "AudioTap"
+name = "channelCount"
+doc = "Samples per frame, or 0 after `close`."
+
+[[members]]
+type = "AudioTap"
+name = "close"
+doc = "Frees the tap; later calls do nothing."
+
+[[members]]
+type = "AudioTap"
+name = "framesWritten"
+doc = "Frames the writer has finished since the tap was opened, wrapping at 2 to the 32nd."
+
+[[members]]
+type = "AudioTap"
+name = "requestClear"
+doc = "Asks the writer to forget what it wrote, at its next `write`."
+
+[[members]]
+type = "AudioTap"
+name = "snapshot"
+doc = "Copies the newest frames, oldest first, from a reader thread."
+
+[[members]]
+type = "AudioTap"
+name = "storage"
+doc = "The raw tap, for a realtime callback that keeps only plain data."
+
+[[members]]
+type = "AudioTap"
+name = "write"
+doc = "Writes interleaved frames over the oldest ones, from the writer thread."
+
+[[members]]
+type = "AudioTaps"
+name = "bitsOf"
+doc = "The bit pattern of a sample, copied byte by byte."
+
+[[members]]
+type = "AudioTaps"
+name = "close"
+doc = "Frees a tap and sets the caller's token to null."
+
+[[members]]
+type = "AudioTaps"
+name = "framesWritten"
+doc = "Frames the writer has finished since the tap was opened, wrapping at 2 to the 32nd."
+
+[[members]]
+type = "AudioTaps"
+name = "requestClear"
+doc = "Asks the writer to forget what it wrote, from a reader thread."
+
+[[members]]
+type = "AudioTaps"
+name = "sampleOf"
+doc = "The sample a bit pattern stands for, copied byte by byte."
+
+[[members]]
+type = "AudioTaps"
+name = "snapshot"
+doc = "Copies the newest frames, oldest first, from any thread but the writer's."
+
+[[members]]
+type = "AudioTaps"
+name = "tryOpen"
+doc = "Allocates an empty tap that keeps the newest frames."
+
+[[members]]
+type = "AudioTaps"
+name = "write"
+doc = "Writes interleaved frames over the oldest ones, from the writer thread."
 
 [[members]]
 type = "BLAKE2b"
@@ -2680,6 +2910,81 @@ doc = "Waits for the child to exit, checking every 10 milliseconds until a deadl
 type = "BackgroundTaskBox"
 name = "value"
 doc = "The stored return value."
+
+[[members]]
+type = "BankSwitch"
+name = "awaitIdle"
+doc = "Waits until a bank is idle, on the control thread."
+
+[[members]]
+type = "BankSwitch"
+name = "close"
+doc = "Frees the switch; later calls do nothing."
+
+[[members]]
+type = "BankSwitch"
+name = "enter"
+doc = "Enters the published bank."
+
+[[members]]
+type = "BankSwitch"
+name = "isIdle"
+doc = "Whether a bank is closed to readers and none is inside it."
+
+[[members]]
+type = "BankSwitch"
+name = "leave"
+doc = "Leaves a bank `enter` returned."
+
+[[members]]
+type = "BankSwitch"
+name = "publish"
+doc = "Makes a bank the one readers enter, from the control thread."
+
+[[members]]
+type = "BankSwitch"
+name = "stagingBank"
+doc = "The bank the control thread may write next."
+
+[[members]]
+type = "BankSwitch"
+name = "storage"
+doc = "The raw switch, for a realtime callback that keeps only plain data."
+
+[[members]]
+type = "BankSwitches"
+name = "close"
+doc = "Frees a switch and sets the caller's token to null."
+
+[[members]]
+type = "BankSwitches"
+name = "enter"
+doc = "Enters the published bank, from a realtime reader."
+
+[[members]]
+type = "BankSwitches"
+name = "isIdle"
+doc = "Whether a bank is closed to readers and none is inside it."
+
+[[members]]
+type = "BankSwitches"
+name = "leave"
+doc = "Leaves a bank `enter` returned, from the same realtime reader."
+
+[[members]]
+type = "BankSwitches"
+name = "publish"
+doc = "Makes a bank the one readers enter, from the control thread."
+
+[[members]]
+type = "BankSwitches"
+name = "stagingBank"
+doc = "The bank the control thread may write next: the one that is not published."
+
+[[members]]
+type = "BankSwitches"
+name = "tryOpen"
+doc = "Allocates a switch with nothing published."
 
 [[members]]
 type = "Base64"
@@ -17882,6 +18187,406 @@ name = "outputOf"
 doc = "Returns the cached `SignalBuffer` produced for `nodeId`, or `null` if not cached."
 
 [[members]]
+type = "Midi"
+name = "backendName"
+doc = "The name of the platform's MIDI service: \"CoreMIDI\", \"ALSA sequencer\", \"WinMM\", \"AMidi\" or \"Web MIDI\"."
+
+[[members]]
+type = "Midi"
+name = "createVirtualInput"
+doc = "Creates a port other programs can send to, and opens it for receiving. Other programs list it among their outputs until the input closes."
+
+[[members]]
+type = "Midi"
+name = "createVirtualOutput"
+doc = "Creates a port other programs can receive from, and opens it for sending. Other programs list it among their inputs until the output closes."
+
+[[members]]
+type = "Midi"
+name = "hostNanoseconds"
+doc = "The current time on the clock that stamps messages, in nanoseconds. The same clock stamps `AudioBlockView.hostNanoseconds`."
+
+[[members]]
+type = "Midi"
+name = "listInputs"
+doc = "The ports the program can receive from."
+
+[[members]]
+type = "Midi"
+name = "listOutputs"
+doc = "The ports the program can send to."
+
+[[members]]
+type = "Midi"
+name = "openInput"
+doc = "Opens a port for receiving."
+
+[[members]]
+type = "Midi"
+name = "openOutput"
+doc = "Opens a port for sending."
+
+[[members]]
+type = "Midi"
+name = "pendingMessages"
+doc = "How many messages an input's queue holds now."
+
+[[members]]
+type = "Midi"
+name = "supportsVirtualPorts"
+doc = "Whether this platform's MIDI service lets a program create ports."
+
+[[members]]
+type = "Midi"
+name = "tryReceive"
+doc = "Takes the oldest message from an input's queue, in a realtime callback. It does not lock, allocate or block."
+
+[[members]]
+type = "Midi"
+name = "watchDevices"
+doc = "Starts watching for ports arriving and leaving."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "id"
+doc = "The platform's name for the port."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "isInput"
+doc = "Whether the program can receive from the port."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "isOutput"
+doc = "Whether the program can send to the port."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "isVirtual"
+doc = "Whether a program, not hardware, provides the port."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "manufacturer"
+doc = "The maker's name, or \"\" when the platform gives none."
+
+[[members]]
+type = "MidiDeviceInfo"
+name = "name"
+doc = "The name to show a person."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "Listed"
+doc = "A successful result."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "devices"
+doc = "The devices; empty when the result failed."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "find"
+doc = "The listed device with this id."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "message"
+doc = "What went wrong, for a person; \"\" on success."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "MidiDeviceListResult"
+name = "succeeded"
+doc = "Whether the devices were listed."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "message"
+doc = "What went wrong, for a person; \"\" on success."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "succeeded"
+doc = "Whether the watcher was opened."
+
+[[members]]
+type = "MidiDeviceWatcherOpenResult"
+name = "watcher"
+doc = "The opened watcher."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "input"
+doc = "The opened input."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "message"
+doc = "What went wrong, for a person; \"\" on success."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "MidiInputOpenResult"
+name = "succeeded"
+doc = "Whether the input was opened."
+
+[[members]]
+type = "MidiMessages"
+name = "activeSensing"
+doc = "An Active Sensing."
+
+[[members]]
+type = "MidiMessages"
+name = "channel"
+doc = "The channel of a channel voice message."
+
+[[members]]
+type = "MidiMessages"
+name = "channelPressure"
+doc = "A Channel Pressure message."
+
+[[members]]
+type = "MidiMessages"
+name = "clock"
+doc = "A Timing Clock."
+
+[[members]]
+type = "MidiMessages"
+name = "controlChange"
+doc = "A Control Change."
+
+[[members]]
+type = "MidiMessages"
+name = "controller"
+doc = "The controller number of a Control Change."
+
+[[members]]
+type = "MidiMessages"
+name = "controllerValue"
+doc = "The value of a Control Change."
+
+[[members]]
+type = "MidiMessages"
+name = "isChannelVoice"
+doc = "Whether `message` is a channel voice message (0x80 to 0xEF)."
+
+[[members]]
+type = "MidiMessages"
+name = "isNoteOff"
+doc = "Whether `message` ends a note: a Note Off, or a Note On with velocity 0."
+
+[[members]]
+type = "MidiMessages"
+name = "isNoteOn"
+doc = "Whether `message` starts a note: a Note On with a velocity above 0."
+
+[[members]]
+type = "MidiMessages"
+name = "isRealtime"
+doc = "Whether `message` is a System Realtime message (0xF8 to 0xFF)."
+
+[[members]]
+type = "MidiMessages"
+name = "isSystemCommon"
+doc = "Whether `message` is a System Common message (0xF1 to 0xF6)."
+
+[[members]]
+type = "MidiMessages"
+name = "isSystemExclusive"
+doc = "Whether `message` is a chunk of a System Exclusive message."
+
+[[members]]
+type = "MidiMessages"
+name = "kind"
+doc = "What `message` is."
+
+[[members]]
+type = "MidiMessages"
+name = "make"
+doc = "A message of `length` bytes with no timestamp and no flags."
+
+[[members]]
+type = "MidiMessages"
+name = "note"
+doc = "The first data byte: a note number, a controller number, a program, a channel pressure, a quarter-frame value or a song number."
+
+[[members]]
+type = "MidiMessages"
+name = "noteOff"
+doc = "A Note Off."
+
+[[members]]
+type = "MidiMessages"
+name = "noteOn"
+doc = "A Note On."
+
+[[members]]
+type = "MidiMessages"
+name = "pitchBend"
+doc = "A Pitch Bend."
+
+[[members]]
+type = "MidiMessages"
+name = "pitchBendValue"
+doc = "The bend of a Pitch Bend message."
+
+[[members]]
+type = "MidiMessages"
+name = "polyPressure"
+doc = "A Polyphonic Key Pressure message."
+
+[[members]]
+type = "MidiMessages"
+name = "pressure"
+doc = "The pressure of a Channel Pressure or Polyphonic Key Pressure message."
+
+[[members]]
+type = "MidiMessages"
+name = "program"
+doc = "The program of a Program Change."
+
+[[members]]
+type = "MidiMessages"
+name = "programChange"
+doc = "A Program Change."
+
+[[members]]
+type = "MidiMessages"
+name = "reset"
+doc = "A System Reset."
+
+[[members]]
+type = "MidiMessages"
+name = "resume"
+doc = "A Continue."
+
+[[members]]
+type = "MidiMessages"
+name = "songPosition"
+doc = "A Song Position Pointer."
+
+[[members]]
+type = "MidiMessages"
+name = "songPositionBeats"
+doc = "The position of a Song Position Pointer, in MIDI beats (sixteenth notes)."
+
+[[members]]
+type = "MidiMessages"
+name = "songSelect"
+doc = "A Song Select."
+
+[[members]]
+type = "MidiMessages"
+name = "start"
+doc = "A Start."
+
+[[members]]
+type = "MidiMessages"
+name = "stop"
+doc = "A Stop."
+
+[[members]]
+type = "MidiMessages"
+name = "timeCode"
+doc = "A MIDI Time Code Quarter Frame."
+
+[[members]]
+type = "MidiMessages"
+name = "tuneRequest"
+doc = "A Tune Request."
+
+[[members]]
+type = "MidiMessages"
+name = "velocity"
+doc = "The second data byte: a velocity, a key pressure or a controller value."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "Failed"
+doc = "A failed result."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "Opened"
+doc = "A successful result."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "message"
+doc = "What went wrong, for a person; \"\" on success."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "output"
+doc = "The opened output."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "status"
+doc = "The result's status."
+
+[[members]]
+type = "MidiOutputOpenResult"
+name = "succeeded"
+doc = "Whether the output was opened."
+
+[[members]]
+type = "MidiSystemExclusiveAssembler"
+name = "accept"
+doc = "Takes the next chunk."
+
+[[members]]
+type = "MidiSystemExclusiveAssembler"
+name = "message"
+doc = "The message the last successful `accept` completed, from 0xF0 to 0xF7."
+
+[[members]]
+type = "MidiSystemExclusiveAssembler"
+name = "timestampNanoseconds"
+doc = "When the first chunk of that message arrived, on the audio host clock."
+
+[[members]]
 type = "MonotonicClock"
 name = "before"
 doc = "Whether a deadline is still in the future."
@@ -21718,6 +22423,21 @@ doc = "The number of values waiting."
 
 [[members]]
 type = "SPSCQueue"
+name = "popMany"
+doc = "Takes up to `maximum` of the oldest values out of the queue with one cursor update, from the consumer thread."
+
+[[members]]
+type = "SPSCQueue"
+name = "pushMany"
+doc = "Copies up to `count` values into the queue with one cursor update, from the producer thread."
+
+[[members]]
+type = "SPSCQueue"
+name = "storage"
+doc = "The raw queue, for a realtime callback that keeps only plain data."
+
+[[members]]
+type = "SPSCQueue"
 name = "tryPop"
 doc = "Takes the oldest value out of the queue, from the consumer thread."
 
@@ -21738,8 +22458,23 @@ doc = "Copies `count` bytes with a plain loop, so a realtime thread never calls 
 
 [[members]]
 type = "SPSCQueues"
+name = "lengthBorrowed"
+doc = "The number of values waiting, read from either thread."
+
+[[members]]
+type = "SPSCQueues"
 name = "nextCursor"
 doc = "The ring position after `cursor`, wrapping to 0 at `slotCount`."
+
+[[members]]
+type = "SPSCQueues"
+name = "popManyBorrowed"
+doc = "Copies up to `maximum` of the oldest values out of the queue with one cursor update, from the consumer thread."
+
+[[members]]
+type = "SPSCQueues"
+name = "pushManyBorrowed"
+doc = "Copies up to `count` values into the queue with one cursor update, from the producer thread."
 
 [[members]]
 type = "SPSCQueues"

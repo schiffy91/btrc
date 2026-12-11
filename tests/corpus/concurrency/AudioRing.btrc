@@ -1,0 +1,100 @@
+import Library.Media.Realtime.AudioRing;
+import Library.Media.Realtime.SPSC;
+import Library.Testing.Expect;
+
+struct RingContext {
+	struct AudioRingStorage* ring;
+};
+
+@realtime uint writePeriod(struct RingContext* context, const float* interleaved, uint frames) { return AudioRings.write(context->ring, interleaved, frames); }
+
+void checkContract() {
+	struct AudioRingStorage* raw = null;
+	Expect.isTrue(AudioRings.tryOpen(0u, 4u, &raw) == SPSC_QUEUE_INVALID_ARGUMENT && raw == null, "zero channels");
+	Expect.isTrue(AudioRings.tryOpen(4097u, 4u, &raw) == SPSC_QUEUE_INVALID_ARGUMENT && raw == null, "too many channels");
+	Expect.isTrue(AudioRings.tryOpen(2u, 0u, &raw) == SPSC_QUEUE_CAPACITY_OUT_OF_RANGE && raw == null, "zero capacity");
+	Expect.isTrue(AudioRings.tryOpen(2u, 5u, null) == SPSC_QUEUE_INVALID_ARGUMENT, "null output");
+	Expect.isTrue(AudioRings.tryOpen(2u, 5u, &raw) == SPSC_QUEUE_OPENED && raw != null, "open");
+	Expect.intEq((long long)AudioRings.channelCount(raw), 2LL, "channels");
+	Expect.intEq((long long)AudioRings.writableFrames(raw), 5LL, "empty ring is writable");
+	Expect.intEq((long long)AudioRings.readableFrames(raw), 0LL, "empty ring has nothing to read");
+
+	float frames[12];
+	for (int index = 0; index < 12; index++) { frames[index] = (float)index; }
+	struct RingContext context = {raw};
+	Expect.intEq((long long)writePeriod(&context, frames, 3u), 3LL, "first write");
+	Expect.intEq((long long)writePeriod(&context, frames + 6, 3u), 2LL, "a full ring keeps what fits");
+	Expect.intEq((long long)AudioRings.write(raw, frames, 1u), 0LL, "full ring");
+	Expect.intEq((long long)AudioRings.write(raw, null, 1u), 0LL, "null source");
+	Expect.intEq((long long)AudioRings.readableFrames(raw), 5LL, "full ring is readable");
+
+	float taken[12];
+	Expect.intEq((long long)AudioRings.read(raw, taken, 2u), 2LL, "partial read");
+	Expect.isTrue(taken[0] == 0.0f && taken[3] == 3.0f, "first frames in order");
+	/* The next write wraps past the end of the storage. */
+	Expect.intEq((long long)AudioRings.write(raw, frames, 2u), 2LL, "wrapped write");
+	Expect.intEq((long long)AudioRings.read(raw, taken, 6u), 5LL, "wrapped read");
+	Expect.isTrue(taken[0] == 4.0f && taken[1] == 5.0f && taken[2] == 6.0f && taken[5] == 9.0f, "oldest first across the wrap");
+	Expect.isTrue(taken[6] == 0.0f && taken[9] == 3.0f, "wrapped frames last");
+	Expect.intEq((long long)AudioRings.read(raw, taken, 6u), 0LL, "empty ring");
+	AudioRings.close(&raw);
+	Expect.isTrue(raw == null, "closed");
+	AudioRings.close(&raw);
+	Expect.intEq((long long)AudioRings.write(raw, frames, 1u), 0LL, "closed write");
+	Expect.intEq((long long)AudioRings.read(raw, taken, 1u), 0LL, "closed read");
+
+	Expect.throws(() => { AudioRing none = AudioRing(0u, 8u); }, "AudioRing construction failed");
+}
+
+int main() {
+	checkContract();
+
+	/* One thread writes 300000 numbered stereo frames in uneven blocks while
+	 * this one reads them in other uneven blocks. Every frame must arrive
+	 * once, in order, with both channels intact. */
+	int total = 300000;
+	AudioRing ring = AudioRing(2u, 96u);
+	Expect.intEq((long long)ring.capacityFrames(), 96LL, "capacity");
+	Thread<int> writer = spawn(() => {
+			float block[128];
+			int next = 0;
+			int size = 1;
+			while (next < total) {
+				int count = size;
+				if (count > total - next) { count = total - next; }
+				for (int frame = 0; frame < count; frame++) {
+					block[frame * 2] = (float)(next + frame);
+					block[frame * 2 + 1] = -(float)(next + frame);
+				}
+				int done = 0;
+				while (done < count) { done += (int)ring.write(block + done * 2, (uint)(count - done)); }
+				next += count;
+				size = size % 61 + 1;
+			}
+			return 0;
+		});
+
+	float received[160];
+	int expected = 0;
+	int want = 80;
+	int largest = 0;
+	while (expected < total) {
+		int count = (int)ring.read(received, (uint)want);
+		if (count > largest) { largest = count; }
+		for (int frame = 0; frame < count; frame++) {
+			if (received[frame * 2] != (float)(expected + frame) || received[frame * 2 + 1] != -(float)(expected + frame)) {
+				print(f"frame {expected + frame} arrived as {received[frame * 2]} {received[frame * 2 + 1]}");
+				return 1;
+			}
+		}
+		expected += count;
+		want = want % 77 + 3;
+	}
+	Expect.intEq((long long)writer.join(), 0LL, "writer");
+	Expect.intEq((long long)ring.readableFrames(), 0LL, "drained");
+	Expect.isTrue(largest > 1, "blocks arrive more than one frame at a time");
+	ring.close();
+	Expect.intEq((long long)ring.capacityFrames(), 0LL, "closed capacity");
+	print("PASS: AudioRing");
+	return 0;
+}

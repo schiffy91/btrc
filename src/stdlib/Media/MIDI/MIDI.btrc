@@ -1,0 +1,193 @@
+//! Lists, opens and watches the MIDI ports of the platform the program is
+//! compiled for.
+//!
+//! `Midi` is the only module of the package that depends on the platform.
+//! Programs use what it returns through the portable types in `MidiDevice`
+//! and `MidiMessage` and never name a platform module.
+//!
+//! Every platform delivers the same thing: complete MIDI 1.0 messages with
+//! running status expanded, System Exclusive as chunks, System Realtime
+//! messages in the order they arrived, each stamped in nanoseconds on the
+//! host clock that platform's audio provider uses.
+//!
+//! @platform macos full CoreMIDI, through the MIDI 1.0 protocol event-list
+//! API. Ids are `coremidi:<unique id>` and survive reconnecting a device.
+//! Timestamps are CoreMIDI's own, on the mach host clock. Virtual ports are
+//! CoreMIDI virtual sources and destinations. The first use starts one
+//! thread that owns the CoreMIDI client and its run loop, and both last
+//! until the process exits, because CoreMIDI delivers a process's device
+//! notifications only on the run loop of its first client.
+//! @platform ios full CoreMIDI, as on macOS. iPadOS is the same target. iOS
+//! lets an application create virtual ports only when its Info.plist lists
+//! `audio` under `UIBackgroundModes`; without it `createVirtualInput` and
+//! `createVirtualOutput` return `MIDI_PERMISSION_DENIED`.
+//! @platform linux partial The kernel's ALSA sequencer through `/dev/snd/seq`
+//! (no ALSA library is linked). Ids are `alsa:<client>:<port>` and last until
+//! the client goes away. A reader thread stamps each event with
+//! `CLOCK_MONOTONIC` when it reads it. Virtual ports are sequencer ports
+//! other clients can subscribe to. Hardware MIDI on a PipeWire system is
+//! reached here too, because PipeWire leaves the kernel sequencer in place;
+//! ports that exist only inside PipeWire or JACK are not listed.
+//! @platform windows partial WinMM. Ids are `winmm:in:<index>:<name>` and
+//! `winmm:out:<index>:<name>`, and change when devices are added or removed. Each message is stamped with the
+//! performance counter when its callback runs. Windows has no virtual ports
+//! through this API, and device changes are found by comparing the device
+//! list on each poll.
+//! @platform android partial AMidi with the Java `MidiManager`, API level 29
+//! or later. The host activity packages `Android/MidiBridge.java` and calls
+//! `dev.btrc.media.MidiBridge.install(context)` after loading the native
+//! library, as the stdlib's own activity does; without it every call returns
+//! `MIDI_UNAVAILABLE`. Ids are `android:<device>:in:<port>` and
+//! `android:<device>:out:<port>` and last while the device is attached.
+//! Timestamps are the framework's, on `CLOCK_MONOTONIC`. No virtual ports.
+//! @platform web partial The Web MIDI API. The browser asks the user for
+//! permission, with System Exclusive access, the first time a list or a port
+//! is requested, and nothing is listed until the user answers. Timestamps
+//! are the event's `timeStamp`, on the `performance.now()` clock. No virtual
+//! ports.
+
+import Library.Media.MIDI.MidiDevice;
+import Library.Media.MIDI.MidiMessage;
+
+/// The entry point for this platform's MIDI ports.
+///
+/// Receiving in an ordinary loop:
+///
+/// ```
+/// import Library.Media.MIDI;
+/// import Library.Media.MIDI.MidiDevice;
+/// import Library.Media.MIDI.MidiMessage;
+///
+/// class Printer implements IMidiReceiver {
+/// 	public void onMidiMessage(struct MidiMessage message) {
+/// 		if (MidiMessages.isNoteOn(message)) { print(f"note {MidiMessages.note(message)}"); }
+/// 	}
+/// 	public void onMidiSystemExclusive(Bytes data, unsigned long long timestampNanoseconds) { print(f"{data.length} bytes of System Exclusive"); }
+/// }
+///
+/// var listed = Midi.listInputs();
+/// if (!listed.succeeded() || listed.devices().length == 0) { return 1; }
+/// var opened = Midi.openInput(listed.devices()[0]);
+/// if (!opened.succeeded()) { return 1; }
+/// IMidiInput input = opened.input();
+/// var printer = Printer();
+/// while (running) {
+/// 	input.dispatch(printer);
+/// 	Timer.sleepMillis(1);
+/// }
+/// input.close();
+/// ```
+///
+/// Receiving in an audio callback, sample-accurately:
+///
+/// ```
+/// struct SynthContext {
+/// 	struct MidiRealtimeQueue midi;
+/// };
+///
+/// @realtime
+/// void render(struct SynthContext* context, struct AudioBlockView block, Span<float> output) {
+/// 	struct MidiMessage message;
+/// 	while (Midi.tryReceive(context->midi, &message)) {
+/// 		// block.hostNanoseconds and message.timestampNanoseconds share a clock.
+/// 	}
+/// }
+/// ```
+class Midi {
+	/// The ports the program can receive from.
+	///
+	/// @returns the list, or a failure: `MIDI_UNAVAILABLE` when the system has
+	/// no MIDI service the program can reach, `MIDI_PERMISSION_DENIED` when
+	/// access was refused
+	/// @platform web partial Returns an empty list until the user has answered
+	/// the browser's permission prompt.
+	class MidiDeviceListResult listInputs() { return MidiProvider.list(true, false); }
+
+	/// The ports the program can send to.
+	///
+	/// @returns the list, or the same failures as `listInputs`
+	class MidiDeviceListResult listOutputs() { return MidiProvider.list(false, true); }
+
+	/// Opens a port for receiving.
+	///
+	/// @param device a description from `listInputs` or a watcher
+	/// @param queueCapacity how many messages the input's queue holds, 1 to
+	/// 65536; it is rounded up to a power of two of at least 16
+	/// @returns the open input, or a failure: `MIDI_INVALID_ARGUMENT` for a
+	/// null device or a capacity out of range, `MIDI_DEVICE_NOT_FOUND` when
+	/// the port is gone or cannot be received from
+	class MidiInputOpenResult openInput(MidiDeviceInfo device, int queueCapacity = 1024) {
+		if (device == null || device.id().isEmpty()) { return MidiInputOpenResult.Failed(MIDI_INVALID_ARGUMENT); }
+		return MidiProvider.openInput(device.id(), "", queueCapacity);
+	}
+
+	/// Opens a port for sending.
+	///
+	/// @param device a description from `listOutputs` or a watcher
+	/// @returns the open output, or a failure: `MIDI_INVALID_ARGUMENT` for a
+	/// null device, `MIDI_DEVICE_NOT_FOUND` when the port is gone or cannot
+	/// be sent to
+	class MidiOutputOpenResult openOutput(MidiDeviceInfo device) {
+		if (device == null || device.id().isEmpty()) { return MidiOutputOpenResult.Failed(MIDI_INVALID_ARGUMENT); }
+		return MidiProvider.openOutput(device.id(), "");
+	}
+
+	/// Creates a port other programs can send to, and opens it for receiving.
+	/// Other programs list it among their outputs until the input closes.
+	///
+	/// @param name the name other programs see
+	/// @param queueCapacity as for `openInput`
+	/// @returns the open input, or a failure: `MIDI_UNSUPPORTED` where
+	/// `supportsVirtualPorts` is false, `MIDI_INVALID_ARGUMENT` for an empty
+	/// name or a capacity out of range
+	class MidiInputOpenResult createVirtualInput(string name, int queueCapacity = 1024) {
+		if (name == null || name.isEmpty()) { return MidiInputOpenResult.Failed(MIDI_INVALID_ARGUMENT); }
+		return MidiProvider.openInput("", name, queueCapacity);
+	}
+
+	/// Creates a port other programs can receive from, and opens it for
+	/// sending. Other programs list it among their inputs until the output
+	/// closes.
+	///
+	/// @param name the name other programs see
+	/// @returns the open output, or a failure: `MIDI_UNSUPPORTED` where
+	/// `supportsVirtualPorts` is false, `MIDI_INVALID_ARGUMENT` for an empty
+	/// name
+	class MidiOutputOpenResult createVirtualOutput(string name) {
+		if (name == null || name.isEmpty()) { return MidiOutputOpenResult.Failed(MIDI_INVALID_ARGUMENT); }
+		return MidiProvider.openOutput("", name);
+	}
+
+	/// Whether this platform's MIDI service lets a program create ports.
+	///
+	/// @returns true on macOS, iOS and Linux
+	class bool supportsVirtualPorts() { return MidiProvider.supportsVirtualPorts(); }
+
+	/// Starts watching for ports arriving and leaving.
+	///
+	/// @returns a watcher holding the current ports, or the failure of
+	/// reaching the MIDI service
+	class MidiDeviceWatcherOpenResult watchDevices() { return MidiProvider.watch(); }
+
+	/// The name of the platform's MIDI service: "CoreMIDI", "ALSA sequencer",
+	/// "WinMM", "AMidi" or "Web MIDI".
+	class string backendName() { return MidiProvider.backendName(); }
+
+	/// Takes the oldest message from an input's queue, in a realtime callback.
+	/// It does not lock, allocate or block.
+	///
+	/// @param queue a value from `IMidiInput.realtimeQueue`
+	/// @param message receives the message; left alone when the queue is empty
+	/// @returns false when the queue is empty or its storage is null
+	@realtime
+	class bool tryReceive(struct MidiRealtimeQueue queue, struct MidiMessage* message) { return MidiProvider.tryPop(queue, message); }
+
+	/// How many messages an input's queue holds now.
+	@realtime
+	class uint pendingMessages(struct MidiRealtimeQueue queue) { return MidiProvider.pending(queue); }
+
+	/// The current time on the clock that stamps messages, in nanoseconds.
+	/// The same clock stamps `AudioBlockView.hostNanoseconds`.
+	@realtime
+	class unsigned long long hostNanoseconds() { return MidiProvider.now(); }
+}

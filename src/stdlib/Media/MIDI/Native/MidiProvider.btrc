@@ -1,0 +1,222 @@
+import Library.Core.Bytes;
+import Library.Core.Text.Strings;
+import Library.Media.MIDI.MidiDevice;
+import Library.Media.MIDI.MidiMessage;
+
+/* The provider every platform shares. Native/Midi.h is the boundary: each
+ * platform's C file implements it, and nothing here names an operating system. */
+
+MidiDeviceInfo nativeMidiDevice(BtrcMidiDeviceRow* row) { return MidiDeviceInfo(Strings.copy(row->id), Strings.copy(row->name), Strings.copy(row->manufacturer), row->input != 0, row->output != 0, row->isVirtual != 0); }
+
+class NativeMidiInput implements IMidiInput {
+	private BtrcMidiInputPort? _port;
+	private void* _queue;
+	private MidiDeviceInfo _device;
+	private MidiSystemExclusiveAssembler _assembler = MidiSystemExclusiveAssembler();
+
+	public NativeMidiInput(BtrcMidiInputPort port, MidiDeviceInfo device) {
+		self._queue = btrcMidiInputQueue(port);
+		self._port = port;
+		self._device = device;
+	}
+
+	public MidiDeviceInfo device() { return self._device; }
+
+	public bool isOpen() { return self._port != null; }
+
+	public struct MidiRealtimeQueue realtimeQueue() {
+		struct MidiRealtimeQueue queue = {self._queue};
+		return queue;
+	}
+
+	public bool tryReceive(struct MidiMessage* message) { return self._queue != null && message != null && btrcMidiQueuePop(self._queue, message) != 0; }
+
+	public int dispatch(IMidiReceiver receiver) {
+		if (self._queue == null || receiver == null) { return 0; }
+		int calls = 0;
+		/* A bound, so a source that never pauses cannot hold the caller here. */
+		for (int taken = 0; taken < 65536; taken++) {
+			struct MidiMessage message;
+			if (btrcMidiQueuePop(self._queue, &message) == 0) { break; }
+			if ((message.flags & (uint)MIDI_MESSAGE_FLAG_SYSTEM_EXCLUSIVE) != 0u) {
+				if (self._assembler.accept(message)) {
+					receiver.onMidiSystemExclusive(self._assembler.message(), self._assembler.timestampNanoseconds());
+					calls++;
+				}
+			} else {
+				receiver.onMidiMessage(message);
+				calls++;
+			}
+		}
+		return calls;
+	}
+
+	public unsigned long long droppedMessages() { return self._queue != null ? btrcMidiQueueDropped(self._queue) : 0ULL; }
+
+	public MidiStatus close() {
+		var port = self._port;
+		if (port == null) { return MIDI_OK; }
+		self._queue = null;
+		self._port = null;
+		port.close();
+		return MIDI_OK;
+	}
+}
+
+class NativeMidiOutput implements IMidiOutput {
+	private BtrcMidiOutputPort? _port;
+	private MidiDeviceInfo _device;
+
+	public NativeMidiOutput(BtrcMidiOutputPort port, MidiDeviceInfo device) {
+		self._port = port;
+		self._device = device;
+	}
+
+	public MidiDeviceInfo device() { return self._device; }
+
+	public bool isOpen() { return self._port != null; }
+
+	public MidiStatus send(struct MidiMessage message) {
+		if (self._port == null) { return MIDI_CLOSED; }
+		if (message.length > 16u) { return MIDI_INVALID_ARGUMENT; }
+		return (MidiStatus)btrcMidiOutputSend(self._port, (const char*)message.bytes, (int)message.length);
+	}
+
+	public MidiStatus sendBytes(Bytes bytes) {
+		if (self._port == null) { return MIDI_CLOSED; }
+		if (bytes == null) { return MIDI_INVALID_ARGUMENT; }
+		if (bytes.length == 0) { return MIDI_OK; }
+		return (MidiStatus)btrcMidiOutputSend(self._port, (const char*)bytes.rawPointer(), bytes.length);
+	}
+
+	public MidiStatus close() {
+		var port = self._port;
+		if (port == null) { return MIDI_OK; }
+		self._port = null;
+		port.close();
+		return MIDI_OK;
+	}
+}
+
+class NativeMidiDeviceWatcher implements IMidiDeviceWatcher {
+	private BtrcMidiWatch? _watch;
+	private Vector<MidiDeviceInfo> _devices;
+	private unsigned long long _changes;
+
+	public NativeMidiDeviceWatcher(BtrcMidiWatch watch, Vector<MidiDeviceInfo> devices, unsigned long long changes) {
+		self._watch = watch;
+		self._devices = devices;
+		self._changes = changes;
+	}
+
+	public bool isOpen() { return self._watch != null; }
+
+	public Vector<MidiDeviceInfo> devices() { return self._devices; }
+
+	public int poll(IMidiDeviceListener listener) {
+		if (self._watch == null || listener == null) { return -1; }
+		unsigned long long changes = btrcMidiWatchChanges(self._watch);
+		if (changes == self._changes) { return 0; }
+		var listed = MidiProvider.list(true, true);
+		if (!listed.succeeded()) { return -1; }
+		Vector<MidiDeviceInfo> current = listed.devices();
+		Vector<MidiDeviceInfo> previous = self._devices;
+		self._devices = current;
+		self._changes = changes;
+		int calls = 0;
+		for (int index = 0; index < previous.length; index++) {
+			if (!NativeMidiDeviceWatcher.holds(current, previous[index])) {
+				listener.onMidiDeviceRemoved(previous[index]);
+				calls++;
+			}
+		}
+		for (int index = 0; index < current.length; index++) {
+			if (!NativeMidiDeviceWatcher.holds(previous, current[index])) {
+				listener.onMidiDeviceAdded(current[index]);
+				calls++;
+			}
+		}
+		return calls;
+	}
+
+	class bool holds(Vector<MidiDeviceInfo> devices, MidiDeviceInfo device) {
+		for (int index = 0; index < devices.length; index++) {
+			if (devices[index] == device) { return true; }
+		}
+		return false;
+	}
+
+	public MidiStatus close() {
+		var watch = self._watch;
+		if (watch == null) { return MIDI_OK; }
+		self._watch = null;
+		watch.close();
+		return MIDI_OK;
+	}
+}
+
+class MidiProvider {
+	class string backendName() {
+		int backend = btrcMidiBackend();
+		if (backend == BTRC_MIDI_BACKEND_COREMIDI) { return "CoreMIDI"; }
+		if (backend == BTRC_MIDI_BACKEND_ALSA) { return "ALSA sequencer"; }
+		if (backend == BTRC_MIDI_BACKEND_WINMM) { return "WinMM"; }
+		if (backend == BTRC_MIDI_BACKEND_AMIDI) { return "AMidi"; }
+		return "Web MIDI";
+	}
+
+	class bool supportsVirtualPorts() { return btrcMidiVirtualPorts() != 0; }
+
+	class MidiDeviceListResult list(bool inputs, bool outputs) {
+		var result = btrcMidiEnumerate();
+		var inventory = result.value;
+		if (result.status != 0 || inventory == null) { return MidiDeviceListResult.Failed(result.status == 0 ? MIDI_FAILED : (MidiStatus)result.status); }
+		Vector<MidiDeviceInfo> devices = [];
+		for (int index = 0; index < btrcMidiInventoryCount(inventory); index++) {
+			BtrcMidiDeviceRow row;
+			if (btrcMidiInventoryAt(inventory, index, &row) != 0) { return MidiDeviceListResult.Failed(MIDI_FAILED); }
+			if ((row.input != 0 && inputs) || (row.output != 0 && outputs)) { devices.push(nativeMidiDevice(&row)); }
+		}
+		return MidiDeviceListResult.Listed(devices);
+	}
+
+	class MidiInputOpenResult openInput(string id, string name, int capacity) {
+		if (capacity < 1 || capacity > 65536) { return MidiInputOpenResult.Failed(MIDI_INVALID_ARGUMENT, "a MIDI input queue holds 1 to 65536 messages"); }
+		var result = btrcMidiInputOpen(id, name, (uint)capacity);
+		var port = result.value;
+		if (result.status != 0 || port == null) { return MidiInputOpenResult.Failed(result.status == 0 ? MIDI_FAILED : (MidiStatus)result.status); }
+		BtrcMidiDeviceRow row;
+		btrcMidiInputRow(port, &row);
+		return MidiInputOpenResult.Opened(NativeMidiInput(port, nativeMidiDevice(&row)));
+	}
+
+	class MidiOutputOpenResult openOutput(string id, string name) {
+		var result = btrcMidiOutputOpen(id, name);
+		var port = result.value;
+		if (result.status != 0 || port == null) { return MidiOutputOpenResult.Failed(result.status == 0 ? MIDI_FAILED : (MidiStatus)result.status); }
+		BtrcMidiDeviceRow row;
+		btrcMidiOutputRow(port, &row);
+		return MidiOutputOpenResult.Opened(NativeMidiOutput(port, nativeMidiDevice(&row)));
+	}
+
+	class MidiDeviceWatcherOpenResult watch() {
+		var result = btrcMidiWatchOpen();
+		var watch = result.value;
+		if (result.status != 0 || watch == null) { return MidiDeviceWatcherOpenResult.Failed(result.status == 0 ? MIDI_FAILED : (MidiStatus)result.status); }
+		/* Read the counter before the list, so a change between the two is
+		 * seen again by the first poll instead of missed. */
+		unsigned long long changes = btrcMidiWatchChanges(watch);
+		var listed = MidiProvider.list(true, true);
+		if (!listed.succeeded()) { return MidiDeviceWatcherOpenResult.Failed(listed.status(), listed.message()); }
+		return MidiDeviceWatcherOpenResult.Opened(NativeMidiDeviceWatcher(watch, listed.devices(), changes));
+	}
+
+	@realtime
+	class bool tryPop(struct MidiRealtimeQueue queue, struct MidiMessage* message) { return btrcMidiQueuePop(queue.storage, message) != 0; }
+
+	@realtime
+	class uint pending(struct MidiRealtimeQueue queue) { return btrcMidiQueueLength(queue.storage); }
+
+	@realtime
+	class unsigned long long now() { return btrcMidiNowNanoseconds(); }
+}

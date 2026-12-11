@@ -1,0 +1,276 @@
+//! Publishes one of two banks of state to realtime readers, so a control
+//! thread can rebuild what a callback reads without the callback ever
+//! waiting.
+//!
+//! The owner keeps two copies of some state, bank 0 and bank 1: sample
+//! tables, routing, automation. The control thread writes the bank no reader
+//! can see, publishes it with one atomic store, and reuses the other bank
+//! once the readers that were inside it have left. A realtime reader enters
+//! the published bank, reads it and leaves; entering and leaving are a few
+//! atomic operations and never block, lock or allocate.
+//!
+//! The switch holds no state of its own, only which bank is published and
+//! who is inside. `BankSwitches` is the raw boundary for realtime callbacks
+//! that keep only plain data, and `BankSwitch` the managed owner for
+//! ordinary code.
+//!
+//! @example Swapping a gain table under a callback
+//!     import Library.Media.Realtime.BankSwitch;
+//!
+//!     float gains[2] = {0.0f, 0.0f};
+//!     BankSwitch banks = BankSwitch();
+//!     if (banks.enter() != -1) { return 1; }
+//!     int staging = banks.stagingBank();
+//!     gains[staging] = 0.5f;
+//!     banks.publish(staging);
+//!     int bank = banks.enter();
+//!     if (bank != staging || gains[bank] != 0.5f) { return 1; }
+//!     int next = banks.stagingBank();
+//!     gains[next] = 0.25f;
+//!     banks.publish(next);
+//!     if (banks.isIdle(bank)) { return 1; }
+//!     banks.leave(bank);
+//!     if (!banks.isIdle(bank) || banks.enter() != next) { return 1; }
+
+import Library.Core.Time.Timer;
+
+/// The indexes of a switch's cells in `BankSwitchStorage.cells`.
+enum BankSwitchCell {
+	/// The bank most recently published.
+	BANK_SWITCH_PUBLISHED = 0,
+	/// Bank 0's state: bit 0 is set while it is open to readers, and each
+	/// reader inside adds 2.
+	BANK_SWITCH_BANK_ZERO = 1,
+	/// Bank 1's state, in the same form.
+	BANK_SWITCH_BANK_ONE = 2,
+	/// How many cells a switch has.
+	BANK_SWITCH_CELL_COUNT = 3
+};
+
+/// The owner token of one raw switch.
+///
+/// Treat it as opaque and pass it to `BankSwitches`.
+///
+/// @see BankSwitches
+struct BankSwitchStorage {
+	Atomic<uint>* cells;
+};
+
+/// The raw switch boundary: open, publish, enter, leave and close a
+/// `BankSwitchStorage` through a pointer.
+///
+/// One control thread stages and publishes. Any number of realtime threads
+/// enter and leave.
+///
+/// @example
+///     import Library.Media.Realtime.BankSwitch;
+///
+///     struct BankSwitchStorage* banks = null;
+///     if (!BankSwitches.tryOpen(&banks)) { return 1; }
+///     bool ok = BankSwitches.enter(banks) == -1 && BankSwitches.stagingBank(banks) == 0;
+///     BankSwitches.publish(banks, 0);
+///     int bank = BankSwitches.enter(banks);
+///     ok = ok && bank == 0 && BankSwitches.stagingBank(banks) == 1 && BankSwitches.isIdle(banks, 1);
+///     BankSwitches.leave(banks, bank);
+///     BankSwitches.close(&banks);
+///     if (!ok || banks != null) { return 1; }
+class BankSwitches {
+	/// Allocates a switch with nothing published.
+	///
+	/// @param output receives the owner token, or null on failure
+	/// @returns false when `output` is null or memory runs out
+	class bool tryOpen(struct BankSwitchStorage** output) {
+		if (output == null) { return false; }
+		*output = null;
+		struct BankSwitchStorage* banks = (struct BankSwitchStorage*)calloc((size_t)1, sizeof(struct BankSwitchStorage));
+		if (banks == null) { return false; }
+		banks->cells = (Atomic<uint>*)calloc((size_t)BANK_SWITCH_CELL_COUNT, sizeof(Atomic<uint>));
+		if (banks->cells == null) {
+			free(banks);
+			return false;
+		}
+		/* Bank 1 counts as published but closed, so the first staging bank
+		 * is bank 0 and no reader gets in before the first publish. */
+		banks->cells[BANK_SWITCH_PUBLISHED].init(1u);
+		banks->cells[BANK_SWITCH_BANK_ZERO].init(0u);
+		banks->cells[BANK_SWITCH_BANK_ONE].init(0u);
+		*output = banks;
+		return true;
+	}
+
+	/// The bank the control thread may write next: the one that is not
+	/// published.
+	///
+	/// Write it only while `isIdle` is true for it.
+	///
+	/// @param banks the owner token
+	/// @returns 0 or 1; 0 for a null token
+	class int stagingBank(struct BankSwitchStorage* banks) {
+		if (banks == null) { return 0; }
+		return 1 - (int)(banks->cells[BANK_SWITCH_PUBLISHED].load(MemoryOrder.ACQUIRE) & 1u);
+	}
+
+	/// Whether a bank is closed to readers and none is inside it.
+	///
+	/// A bank that was just replaced becomes idle when the readers that
+	/// entered before the publish have left.
+	///
+	/// @param banks the owner token
+	/// @param bank 0 or 1
+	/// @returns false for the published bank, a bank with a reader inside,
+	/// a bank number other than 0 or 1, or a null token
+	class bool isIdle(struct BankSwitchStorage* banks, int bank) {
+		if (banks == null || bank < 0 || bank > 1) { return false; }
+		return banks->cells[(int)BANK_SWITCH_BANK_ZERO + bank].load(MemoryOrder.ACQUIRE) == 0u;
+	}
+
+	/// Makes a bank the one readers enter, from the control thread.
+	///
+	/// Readers already inside the other bank finish with it; new readers
+	/// get `bank`. Publishing the bank that is already published changes
+	/// nothing.
+	///
+	/// @param banks the owner token
+	/// @param bank 0 or 1; anything else is ignored
+	class void publish(struct BankSwitchStorage* banks, int bank) {
+		if (banks == null || bank < 0 || bank > 1) { return; }
+		int other = 1 - bank;
+		banks->cells[(int)BANK_SWITCH_BANK_ZERO + bank].fetchOr(1u, MemoryOrder.ACQ_REL);
+		banks->cells[BANK_SWITCH_PUBLISHED].store((uint)bank, MemoryOrder.RELEASE);
+		banks->cells[(int)BANK_SWITCH_BANK_ZERO + other].fetchAnd(~1u, MemoryOrder.ACQ_REL);
+	}
+
+	/// Enters the published bank, from a realtime reader.
+	///
+	/// Never blocks, locks or allocates. The bank stays readable until the
+	/// matching `leave`, however many times the control thread publishes in
+	/// between.
+	///
+	/// @param banks the owner token
+	/// @returns the bank entered, 0 or 1; -1 when nothing has been published
+	/// yet, when a publish won the race on every attempt, or for a null
+	/// token. On -1 the reader skips this pass and must not call `leave`.
+	@realtime
+	class int enter(struct BankSwitchStorage* banks) {
+		if (banks == null) { return -1; }
+		for (int attempt = 0; attempt < 4; attempt++) {
+			int bank = (int)(banks->cells[BANK_SWITCH_PUBLISHED].load(MemoryOrder.ACQUIRE) & 1u);
+			uint state = banks->cells[(int)BANK_SWITCH_BANK_ZERO + bank].load(MemoryOrder.ACQUIRE);
+			if ((state & 1u) == 0u) { continue; }
+			if (banks->cells[(int)BANK_SWITCH_BANK_ZERO + bank].compareExchangeStrong(&state, state + 2u, MemoryOrder.ACQ_REL, MemoryOrder.ACQUIRE)) { return bank; }
+		}
+		return -1;
+	}
+
+	/// Leaves a bank `enter` returned, from the same realtime reader.
+	///
+	/// @param banks the owner token
+	/// @param bank the value `enter` returned; -1 is ignored
+	@realtime
+	class void leave(struct BankSwitchStorage* banks, int bank) {
+		if (banks == null || bank < 0 || bank > 1) { return; }
+		banks->cells[(int)BANK_SWITCH_BANK_ZERO + bank].fetchSub(2u, MemoryOrder.RELEASE);
+	}
+
+	/// Frees a switch and sets the caller's token to null.
+	///
+	/// Call it only after every reader has stopped. A null token, or a
+	/// pointer to one, is ignored.
+	///
+	/// @param owner the variable that holds the token
+	class void close(struct BankSwitchStorage** owner) {
+		if (owner == null || *owner == null) { return; }
+		struct BankSwitchStorage* banks = *owner;
+		*owner = null;
+		free(banks->cells);
+		banks->cells = null;
+		free(banks);
+	}
+}
+
+/// A managed switch between two banks of state.
+///
+/// The switch frees its storage on `close` or when it is released; after
+/// that `enter` returns -1.
+///
+/// @example
+///     import Library.Media.Realtime.BankSwitch;
+///
+///     BankSwitch banks = BankSwitch();
+///     banks.publish(banks.stagingBank());
+///     int bank = banks.enter();
+///     if (bank != 0 || banks.stagingBank() != 1) { return 1; }
+///     banks.publish(1);
+///     if (banks.awaitIdle(0, 5LL)) { return 1; }
+///     banks.leave(bank);
+///     if (!banks.awaitIdle(0, 1000LL)) { return 1; }
+class BankSwitch {
+	private struct BankSwitchStorage* _banks;
+
+	/// Opens a switch with nothing published.
+	///
+	/// @throws "BankSwitch construction failed" when memory runs out
+	public BankSwitch() {
+		struct BankSwitchStorage* opened = null;
+		if (!BankSwitches.tryOpen(&opened)) { throw "BankSwitch construction failed"; }
+		self._banks = opened;
+	}
+
+	/// The raw switch, for a realtime callback that keeps only plain data.
+	///
+	/// The pointer is borrowed: it stays valid until `close`, and the
+	/// callback passes it to `BankSwitches`.
+	///
+	/// @returns the owner token, or null after `close`
+	public struct BankSwitchStorage* storage() { return self._banks; }
+
+	/// The bank the control thread may write next.
+	public int stagingBank() { return BankSwitches.stagingBank(self._banks); }
+
+	/// Whether a bank is closed to readers and none is inside it.
+	///
+	/// @param bank 0 or 1
+	public bool isIdle(int bank) { return BankSwitches.isIdle(self._banks, bank); }
+
+	/// Waits until a bank is idle, on the control thread.
+	///
+	/// The wait sleeps between checks, so never call it from realtime code.
+	///
+	/// @param bank 0 or 1
+	/// @param timeoutMilliseconds the longest to wait; 0 checks once
+	/// @returns true when the bank became idle in time
+	public bool awaitIdle(int bank, long long timeoutMilliseconds) {
+		long long deadline = MonotonicClock.deadlineAfter(timeoutMilliseconds);
+		while (!BankSwitches.isIdle(self._banks, bank)) {
+			if (!MonotonicClock.before(deadline)) { return false; }
+			Timer.sleepMillis(1);
+		}
+		return true;
+	}
+
+	/// Makes a bank the one readers enter, from the control thread.
+	///
+	/// @param bank 0 or 1
+	public void publish(int bank) { BankSwitches.publish(self._banks, bank); }
+
+	/// Enters the published bank.
+	///
+	/// @returns the bank entered, or -1 when there is none to enter
+	public int enter() { return BankSwitches.enter(self._banks); }
+
+	/// Leaves a bank `enter` returned.
+	///
+	/// @param bank the value `enter` returned
+	public void leave(int bank) { BankSwitches.leave(self._banks, bank); }
+
+	/// Frees the switch; later calls do nothing.
+	///
+	/// Call it only after every reader has stopped.
+	public void close() {
+		struct BankSwitchStorage* banks = self._banks;
+		self._banks = null;
+		BankSwitches.close(&banks);
+	}
+
+	public void __del__() { self.close(); }
+}

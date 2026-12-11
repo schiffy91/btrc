@@ -1,0 +1,133 @@
+import Library.Media.Realtime.AudioTap;
+import Library.Testing.Expect;
+
+struct TapContext {
+	struct AudioTapStorage* tap;
+};
+
+@realtime void writePeriod(struct TapContext* context, const float* interleaved, uint frames) { AudioTaps.write(context->tap, interleaved, frames); }
+
+@realtime uint readNewest(struct TapContext* context, float* interleaved, uint frames) { return AudioTaps.snapshot(context->tap, interleaved, frames); }
+
+void checkContract() {
+	struct AudioTapStorage* raw = null;
+	Expect.isTrue(AudioTaps.tryOpen(0u, 8u, &raw) == AUDIO_TAP_INVALID_ARGUMENT && raw == null, "zero channels");
+	Expect.isTrue(AudioTaps.tryOpen(4097u, 8u, &raw) == AUDIO_TAP_INVALID_ARGUMENT && raw == null, "too many channels");
+	Expect.isTrue(AudioTaps.tryOpen(2u, 0u, &raw) == AUDIO_TAP_CAPACITY_OUT_OF_RANGE && raw == null, "zero capacity");
+	Expect.isTrue(AudioTaps.tryOpen(2u, (1u << 24u) + 1u, &raw) == AUDIO_TAP_CAPACITY_OUT_OF_RANGE && raw == null, "capacity too large");
+	Expect.isTrue(AudioTaps.tryOpen(2u, 8u, null) == AUDIO_TAP_INVALID_ARGUMENT, "null output");
+	Expect.isTrue(AudioTaps.tryOpen(2u, 5u, &raw) == AUDIO_TAP_OPENED && raw != null && raw->capacity == 8u, "capacity rounds up to a power of two");
+	struct TapContext context = {raw};
+
+	float seen[32];
+	Expect.intEq((long long)readNewest(&context, seen, 8u), 0LL, "nothing written");
+	Expect.intEq((long long)AudioTaps.framesWritten(raw), 0LL, "no frames yet");
+
+	float frames[40];
+	for (int index = 0; index < 20; index++) {
+		frames[index * 2] = (float)index;
+		frames[index * 2 + 1] = (float)index + 0.5f;
+	}
+	writePeriod(&context, frames, 3u);
+	Expect.intEq((long long)AudioTaps.framesWritten(raw), 3LL, "three frames");
+	Expect.intEq((long long)readNewest(&context, seen, 8u), 3LL, "a snapshot is no longer than what was written");
+	Expect.isTrue(seen[0] == 0.0f && seen[1] == 0.5f && seen[4] == 2.0f && seen[5] == 2.5f, "oldest first");
+	Expect.intEq((long long)readNewest(&context, seen, 2u), 2LL, "a short snapshot ends at the newest frame");
+	Expect.isTrue(seen[0] == 1.0f && seen[2] == 2.0f, "newest two");
+
+	/* Seven more frames wrap the ring and overwrite frames 0 and 1. */
+	writePeriod(&context, frames + 6, 7u);
+	Expect.intEq((long long)readNewest(&context, seen, 16u), 8LL, "a full tap gives its capacity");
+	for (int index = 0; index < 8; index++) { Expect.isTrue(seen[index * 2] == (float)(index + 2) && seen[index * 2 + 1] == (float)(index + 2) + 0.5f, "the newest eight"); }
+
+	/* A period longer than the tap keeps its last frames. */
+	writePeriod(&context, frames, 20u);
+	Expect.intEq((long long)AudioTaps.framesWritten(raw), 30LL, "every frame counts");
+	Expect.intEq((long long)readNewest(&context, seen, 8u), 8LL, "still full");
+	Expect.isTrue(seen[0] == 12.0f && seen[14] == 19.0f && seen[15] == 19.5f, "the last eight of the long period");
+
+	AudioTaps.requestClear(raw);
+	Expect.intEq((long long)readNewest(&context, seen, 8u), 8LL, "a clear waits for the writer");
+	writePeriod(&context, frames, 2u);
+	Expect.intEq((long long)readNewest(&context, seen, 8u), 2LL, "after a clear only new frames show");
+	Expect.isTrue(seen[0] == 0.0f && seen[2] == 1.0f, "the new frames");
+
+	AudioTaps.write(raw, null, 4u);
+	AudioTaps.write(null, frames, 4u);
+	Expect.intEq((long long)AudioTaps.snapshot(raw, null, 4u), 0LL, "null output");
+	Expect.intEq((long long)AudioTaps.snapshot(null, seen, 4u), 0LL, "null tap");
+	Expect.isTrue(AudioTaps.sampleOf(AudioTaps.bitsOf(-0.125f)) == -0.125f && AudioTaps.bitsOf(1.0f) == 0x3F800000u, "samples keep their bits");
+	AudioTaps.close(&raw);
+	Expect.isTrue(raw == null, "closed");
+	AudioTaps.close(&raw);
+
+	Expect.throws(() => { AudioTap none = AudioTap(2u, 0u); }, "AudioTap construction failed");
+}
+
+int main() {
+	checkContract();
+
+	/* A writer thread laps a 64-frame tap about 6000 times with numbered
+	 * stereo frames while this thread takes snapshots. Every snapshot must
+	 * be one unbroken run of frames with both channels of each frame
+	 * matching: a copy the writer overtook must be thrown away, not
+	 * returned. */
+	int total = 400000;
+	AudioTap tap = AudioTap(2u, 64u);
+	Atomic<bool> stopped = Atomic(false);
+	Atomic<bool>* done = &stopped;
+	Thread<int> writer = spawn(() => {
+			float block[96];
+			int next = 0;
+			int size = 1;
+			while (next < total) {
+				int count = size;
+				if (count > total - next) { count = total - next; }
+				for (int frame = 0; frame < count; frame++) {
+					block[frame * 2] = (float)(next + frame);
+					block[frame * 2 + 1] = (float)(next + frame) + 0.5f;
+				}
+				tap.write(block, (uint)count);
+				next += count;
+				size = size % 48 + 1;
+			}
+			done->store(true, MemoryOrder.RELEASE);
+			return 0;
+		});
+
+	float seen[128];
+	long long taken = 0LL;
+	long long lapped = 0LL;
+	int want = 64;
+	float newest = -1.0f;
+	bool finished = false;
+	while (!finished) {
+		finished = stopped.load(MemoryOrder.ACQUIRE);
+		int count = (int)tap.snapshot(seen, (uint)want);
+		if (count == 0) { lapped++; }
+		else {
+			taken++;
+			for (int frame = 0; frame < count; frame++) {
+				if (seen[frame * 2 + 1] != seen[frame * 2] + 0.5f || (frame > 0 && seen[frame * 2] != seen[frame * 2 - 2] + 1.0f)) {
+					print(f"torn snapshot at frame {frame} of {count}: {seen[frame * 2]} {seen[frame * 2 + 1]}");
+					return 1;
+				}
+			}
+			if (seen[count * 2 - 2] < newest) {
+				print("a snapshot went back in time");
+				return 1;
+			}
+			newest = seen[count * 2 - 2];
+		}
+		want = want % 64 + 1;
+	}
+	Expect.intEq((long long)writer.join(), 0LL, "writer");
+	Expect.isTrue(taken > 0LL, "some snapshots succeeded");
+	Expect.intEq((long long)tap.framesWritten(), (long long)total, "frames written");
+	Expect.intEq((long long)tap.snapshot(seen, 64u), 64LL, "a quiet tap always gives a snapshot");
+	Expect.isTrue(seen[126] == (float)(total - 1) && seen[0] == (float)(total - 64), "the final snapshot ends at the last frame");
+	tap.close();
+	Expect.intEq((long long)tap.snapshot(seen, 4u), 0LL, "closed");
+	print("PASS: AudioTap");
+	return 0;
+}

@@ -1,0 +1,70 @@
+import Library.Media.Realtime.SPSC;
+
+struct Stamp {
+	int sequence;
+	unsigned long long token;
+};
+
+struct StampContext {
+	struct SPSCQueueStorage* stamps;
+};
+
+@realtime uint takeStamps(struct StampContext* context, struct Stamp* output, uint maximum) { return SPSCQueues.popManyBorrowed(context->stamps, output, maximum); }
+
+int main() {
+	struct SPSCQueueStorage* stamps = null;
+	if (SPSCQueues.tryOpen(4u, sizeof(struct Stamp), &stamps) != SPSC_QUEUE_OPENED) { return 1; }
+	struct Stamp sent[6];
+	for (int index = 0; index < 6; index++) {
+		sent[index].sequence = index + 1;
+		sent[index].token = (unsigned long long)(index + 1) * 11ULL;
+	}
+	struct Stamp taken[6];
+	struct StampContext context = {stamps};
+	if (SPSCQueues.pushManyBorrowed(null, sent, 2u) != 0u || SPSCQueues.pushManyBorrowed(stamps, null, 2u) != 0u || SPSCQueues.pushManyBorrowed(stamps, sent, 0u) != 0u) { return 2; }
+	if (SPSCQueues.popManyBorrowed(stamps, taken, 6u) != 0u || SPSCQueues.lengthBorrowed(stamps) != 0u) { return 3; }
+	if (SPSCQueues.pushManyBorrowed(stamps, sent, 3u) != 3u || SPSCQueues.lengthBorrowed(stamps) != 3u) { return 4; }
+	if (SPSCQueues.pushManyBorrowed(stamps, sent + 3, 3u) != 1u || SPSCQueues.lengthBorrowed(stamps) != 4u) { return 5; }
+	if (takeStamps(&context, taken, 3u) != 3u || taken[0].sequence != 1 || taken[2].token != 33ULL) { return 6; }
+	/* The cursors now sit near the end of the storage, so this block wraps. */
+	if (SPSCQueues.pushManyBorrowed(stamps, sent + 4, 2u) != 2u) { return 7; }
+	if (takeStamps(&context, taken, 6u) != 3u || taken[0].sequence != 4 || taken[1].sequence != 5 || taken[2].sequence != 6 || taken[2].token != 66ULL) { return 8; }
+	if (takeStamps(&context, taken, 6u) != 0u || SPSCQueues.lengthBorrowed(null) != 0u) { return 9; }
+	SPSCQueues.close(&stamps);
+
+	/* A producer thread sends 200000 numbered values in uneven blocks. */
+	int total = 200000;
+	SPSCQueue<int> queue = SPSCQueue(50u);
+	if (queue.storage() == null) { return 10; }
+	Thread<int> producer = spawn(() => {
+			int block[64];
+			int next = 0;
+			int size = 1;
+			while (next < total) {
+				int count = size;
+				if (count > total - next) { count = total - next; }
+				for (int index = 0; index < count; index++) { block[index] = next + index; }
+				int done = 0;
+				while (done < count) { done += (int)queue.pushMany(block + done, (uint)(count - done)); }
+				next += count;
+				size = size % 47 + 1;
+			}
+			return 0;
+		});
+	int received[64];
+	int expected = 0;
+	int want = 64;
+	while (expected < total) {
+		int count = (int)queue.popMany(received, (uint)want);
+		for (int index = 0; index < count; index++) {
+			if (received[index] != expected + index) { return 11; }
+		}
+		expected += count;
+		want = want % 53 + 2;
+	}
+	if (producer.join() != 0 || queue.length != 0u) { return 12; }
+	queue.close();
+	if (queue.storage() != null || queue.pushMany(received, 1u) != 0u) { return 13; }
+	print("PASS spsc_blocks");
+	return 0;
+}

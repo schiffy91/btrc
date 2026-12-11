@@ -206,6 +206,86 @@ class SPSCQueues {
 		return true;
 	}
 
+	/// The number of values waiting, read from either thread.
+	///
+	/// The other thread may change the count before the caller uses it: the
+	/// producer can rely on at least `capacity - length` free slots, and the
+	/// consumer on at least `length` values.
+	///
+	/// @param queue the owner token
+	/// @returns the count, or 0 for a null token
+	@realtime
+	class uint lengthBorrowed(struct SPSCQueueStorage* queue) {
+		if (queue == null) { return 0u; }
+		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.ACQUIRE);
+		uint read = queue->cursors[SPSC_QUEUE_READ_CURSOR].load(MemoryOrder.ACQUIRE);
+		if (write >= read) { return write - read; }
+		return queue->slotCount - (read - write);
+	}
+
+	/// Copies up to `count` values into the queue with one cursor update,
+	/// from the producer thread.
+	///
+	/// The values that fit are added in order and the rest are left out, so a
+	/// block of audio frames costs one publication instead of one per frame.
+	/// Never blocks, locks or allocates.
+	///
+	/// @param queue the owner token
+	/// @param values `count` values of `valueSize` bytes each, back to back
+	/// @param count how many values to add
+	/// @returns how many were added, from 0 to `count`; 0 when the queue is
+	/// full or an argument is null
+	@realtime
+	class uint pushManyBorrowed(struct SPSCQueueStorage* queue, const void* values, uint count) {
+		if (queue == null || values == null || count == 0u) { return 0u; }
+		uint slotCount = queue->slotCount;
+		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.RELAXED);
+		uint read = queue->cursors[SPSC_QUEUE_READ_CURSOR].load(MemoryOrder.ACQUIRE);
+		uint used = write >= read ? write - read : slotCount - (read - write);
+		uint room = slotCount - 1u - used;
+		uint accepted = count < room ? count : room;
+		if (accepted == 0u) { return 0u; }
+		uint first = slotCount - write;
+		if (first > accepted) { first = accepted; }
+		const unsigned char* source = (const unsigned char*)values;
+		SPSCQueues.copyBytes(queue->values + (size_t)write * queue->valueSize, source, (size_t)first * queue->valueSize);
+		SPSCQueues.copyBytes(queue->values, source + (size_t)first * queue->valueSize, (size_t)(accepted - first) * queue->valueSize);
+		uint next = write + accepted;
+		if (next >= slotCount) { next -= slotCount; }
+		queue->cursors[SPSC_QUEUE_WRITE_CURSOR].store(next, MemoryOrder.RELEASE);
+		return accepted;
+	}
+
+	/// Copies up to `maximum` of the oldest values out of the queue with one
+	/// cursor update, from the consumer thread.
+	///
+	/// Never blocks, locks or allocates.
+	///
+	/// @param queue the owner token
+	/// @param output room for `maximum` values of `valueSize` bytes each
+	/// @param maximum the most values to take
+	/// @returns how many were taken, in order, from 0 to `maximum`; 0 when
+	/// the queue is empty or an argument is null
+	@realtime
+	class uint popManyBorrowed(struct SPSCQueueStorage* queue, void* output, uint maximum) {
+		if (queue == null || output == null || maximum == 0u) { return 0u; }
+		uint slotCount = queue->slotCount;
+		uint read = queue->cursors[SPSC_QUEUE_READ_CURSOR].load(MemoryOrder.RELAXED);
+		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.ACQUIRE);
+		uint waiting = write >= read ? write - read : slotCount - (read - write);
+		uint taken = maximum < waiting ? maximum : waiting;
+		if (taken == 0u) { return 0u; }
+		uint first = slotCount - read;
+		if (first > taken) { first = taken; }
+		unsigned char* destination = (unsigned char*)output;
+		SPSCQueues.copyBytes(destination, queue->values + (size_t)read * queue->valueSize, (size_t)first * queue->valueSize);
+		SPSCQueues.copyBytes(destination + (size_t)first * queue->valueSize, queue->values, (size_t)(taken - first) * queue->valueSize);
+		uint next = read + taken;
+		if (next >= slotCount) { next -= slotCount; }
+		queue->cursors[SPSC_QUEUE_READ_CURSOR].store(next, MemoryOrder.RELEASE);
+		return taken;
+	}
+
 	/// Frees a queue and sets the caller's token to null.
 	///
 	/// Call it only after both threads have stopped using the queue. A null
@@ -299,6 +379,30 @@ class SPSCQueue<T> {
 	/// popped
 	/// @returns false when the queue is empty or closed, or `output` is null
 	public bool tryPop(T* output) { return SPSCQueues.tryPopBorrowed(self.queue, output); }
+
+	/// Copies up to `count` values into the queue with one cursor update,
+	/// from the producer thread.
+	///
+	/// @param values `count` values, back to back
+	/// @param count how many values to add
+	/// @returns how many were added, in order, from 0 to `count`
+	public uint pushMany(const T* values, uint count) { return SPSCQueues.pushManyBorrowed(self.queue, values, count); }
+
+	/// Takes up to `maximum` of the oldest values out of the queue with one
+	/// cursor update, from the consumer thread.
+	///
+	/// @param output room for `maximum` values
+	/// @param maximum the most values to take
+	/// @returns how many were taken, in order, from 0 to `maximum`
+	public uint popMany(T* output, uint maximum) { return SPSCQueues.popManyBorrowed(self.queue, output, maximum); }
+
+	/// The raw queue, for a realtime callback that keeps only plain data.
+	///
+	/// The pointer is borrowed: it stays valid until `close`, and the
+	/// callback passes it to `SPSCQueues`.
+	///
+	/// @returns the owner token, or null after `close`
+	public struct SPSCQueueStorage* storage() { return self.queue; }
 
 	/// Frees the queue; later calls do nothing.
 	///

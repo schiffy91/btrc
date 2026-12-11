@@ -1,0 +1,211 @@
+import Library.Media.Realtime.AudioBlockPool;
+import Library.Media.Realtime.MPSC;
+import Library.Media.Realtime.SPSC;
+import Library.Testing.Expect;
+
+struct PoolContext {
+	struct AudioBlockPoolStorage* pool;
+	struct SPSCQueueStorage* played;
+};
+
+/* What an audio callback does with a block a loader queued for it. */
+@realtime int playOne(struct PoolContext* context) {
+	struct AudioBlock block;
+	if (!SPSCQueues.tryPopBorrowed(context->played, &block)) { return -1; }
+	float* left = AudioBlockPools.channel(context->pool, block, 0u);
+	int value = left == null ? -2 : (int)left[0];
+	if (!AudioBlockPools.tryRelease(context->pool, block)) { return -3; }
+	return value;
+}
+
+void checkContract() {
+	struct AudioBlockPoolStorage* raw = null;
+	Expect.isTrue(AudioBlockPools.tryOpen(0u, 2u, 8u, &raw) == AUDIO_BLOCK_POOL_INVALID_ARGUMENT && raw == null, "zero blocks");
+	Expect.isTrue(AudioBlockPools.tryOpen(2u, 0u, 8u, &raw) == AUDIO_BLOCK_POOL_INVALID_ARGUMENT && raw == null, "zero channels");
+	Expect.isTrue(AudioBlockPools.tryOpen(2u, 2u, 0u, &raw) == AUDIO_BLOCK_POOL_INVALID_ARGUMENT && raw == null, "zero frames");
+	Expect.isTrue(AudioBlockPools.tryOpen(2u, 2u, 8u, null) == AUDIO_BLOCK_POOL_INVALID_ARGUMENT, "null output");
+	Expect.isTrue(AudioBlockPools.tryOpen((1u << 20u) + 1u, 2u, 8u, &raw) == AUDIO_BLOCK_POOL_COUNT_OUT_OF_RANGE && raw == null, "too many blocks");
+	Expect.isTrue(AudioBlockPools.tryOpen(2u, 4097u, 8u, &raw) == AUDIO_BLOCK_POOL_COUNT_OUT_OF_RANGE && raw == null, "too many channels");
+	Expect.isTrue(AudioBlockPools.tryOpen(1u << 20u, 4096u, UINT_MAX, &raw) == AUDIO_BLOCK_POOL_SIZE_OVERFLOW && raw == null, "size overflow");
+	Expect.isTrue(AudioBlockPools.tryOpen(3u, 2u, 8u, &raw) == AUDIO_BLOCK_POOL_OPENED && raw != null, "open");
+	Expect.intEq((long long)AudioBlockPools.freeBlocks(raw), 3LL, "all free");
+
+	struct AudioBlock blocks[3];
+	for (int index = 0; index < 3; index++) {
+		blocks[index].frameCount = 99u;
+		blocks[index].position = 99ULL;
+		Expect.isTrue(AudioBlockPools.tryAcquire(raw, &blocks[index]), "acquire");
+		Expect.isTrue(blocks[index].frameCount == 0u && blocks[index].position == 0ULL, "acquire clears the description");
+	}
+	Expect.isTrue(blocks[0].index != blocks[1].index && blocks[1].index != blocks[2].index && blocks[0].index != blocks[2].index, "distinct blocks");
+	struct AudioBlock extra;
+	extra.index = 77u;
+	Expect.isTrue(!AudioBlockPools.tryAcquire(raw, &extra) && extra.index == 77u, "an empty pool leaves the output alone");
+	Expect.isTrue(!AudioBlockPools.tryAcquire(raw, null) && !AudioBlockPools.tryAcquire(null, &extra), "null arguments");
+	Expect.intEq((long long)AudioBlockPools.freeBlocks(raw), 0LL, "none free");
+
+	/* Channels are separate runs of blockFrames samples that start zeroed. */
+	for (int index = 0; index < 3; index++) {
+		for (uint channel = 0u; channel < 2u; channel++) {
+			float* samples = AudioBlockPools.channel(raw, blocks[index], channel);
+			Expect.isTrue(samples != null, "channel");
+			for (int frame = 0; frame < 8; frame++) {
+				Expect.isTrue(samples[frame] == 0.0f, "zeroed");
+				samples[frame] = (float)(index * 100 + (int)channel * 10 + frame);
+			}
+		}
+	}
+	for (int index = 0; index < 3; index++) {
+		for (uint channel = 0u; channel < 2u; channel++) {
+			float* samples = AudioBlockPools.channel(raw, blocks[index], channel);
+			for (int frame = 0; frame < 8; frame++) { Expect.isTrue(samples[frame] == (float)(index * 100 + (int)channel * 10 + frame), "channels do not overlap"); }
+		}
+	}
+	Expect.isTrue(AudioBlockPools.channel(raw, blocks[0], 2u) == null, "channel past the last");
+	extra.index = 3u;
+	Expect.isTrue(AudioBlockPools.channel(raw, extra, 0u) == null && !AudioBlockPools.tryRelease(raw, extra), "a block the pool does not have");
+	Expect.isTrue(AudioBlockPools.channel(null, blocks[0], 0u) == null && !AudioBlockPools.tryRelease(null, blocks[0]), "null pool");
+
+	Expect.isTrue(AudioBlockPools.tryRelease(raw, blocks[1]), "release");
+	Expect.isTrue(!AudioBlockPools.tryRelease(raw, blocks[1]), "second release is refused");
+	Expect.intEq((long long)AudioBlockPools.freeBlocks(raw), 1LL, "one free");
+	Expect.isTrue(AudioBlockPools.tryAcquire(raw, &extra) && extra.index == blocks[1].index, "a released block comes back");
+	Expect.isTrue(AudioBlockPools.channel(raw, extra, 0u)[3] == 103.0f, "samples survive a release");
+
+	/* A realtime callback takes a queued block and returns it to the pool. */
+	struct SPSCQueueStorage* played = null;
+	Expect.isTrue(SPSCQueues.tryOpen(3u, sizeof(struct AudioBlock), &played) == SPSC_QUEUE_OPENED, "queue");
+	struct PoolContext context = {raw, played};
+	Expect.intEq((long long)playOne(&context), -1LL, "nothing queued");
+	Expect.isTrue(SPSCQueues.tryPushBorrowed(played, &blocks[2]), "queue a block");
+	Expect.intEq((long long)playOne(&context), 200LL, "played the queued block");
+	Expect.intEq((long long)AudioBlockPools.freeBlocks(raw), 1LL, "the callback released it");
+	SPSCQueues.close(&played);
+	AudioBlockPools.close(&raw);
+	Expect.isTrue(raw == null, "closed");
+	AudioBlockPools.close(&raw);
+
+	Expect.throws(() => { AudioBlockPool none = AudioBlockPool(1u, 0u, 8u); }, "AudioBlockPool construction failed");
+}
+
+/* This thread acquires and fills numbered blocks; one consumer checks each in
+ * order and releases it. */
+void checkOrderedHandoff() {
+	int total = 60000;
+	AudioBlockPool pool = AudioBlockPool(8u, 2u, 16u);
+	SPSCQueue<AudioBlock> ready = SPSCQueue(8u);
+	Thread<int> consumer = spawn(() => {
+			int expected = 0;
+			while (expected < total) {
+				struct AudioBlock block;
+				if (!ready.tryPop(&block)) { continue; }
+				if (block.position != (unsigned long long)expected || block.frameCount != (uint)(expected % 16 + 1)) { return 1; }
+				float* left = pool.channel(block, 0u);
+				float* right = pool.channel(block, 1u);
+				for (uint frame = 0u; frame < block.frameCount; frame++) {
+					if (left[frame] != (float)(expected + (int)frame) || right[frame] != -(float)(expected + (int)frame)) { return 2; }
+				}
+				if (!pool.tryRelease(block)) { return 3; }
+				expected++;
+			}
+			return 0;
+		});
+	int sent = 0;
+	while (sent < total) {
+		struct AudioBlock block;
+		if (!pool.tryAcquire(&block)) { continue; }
+		block.position = (unsigned long long)sent;
+		block.frameCount = (uint)(sent % 16 + 1);
+		float* left = pool.channel(block, 0u);
+		float* right = pool.channel(block, 1u);
+		for (uint frame = 0u; frame < block.frameCount; frame++) {
+			left[frame] = (float)(sent + (int)frame);
+			right[frame] = -(float)(sent + (int)frame);
+		}
+		while (!ready.tryPush(block)) {}
+		sent++;
+	}
+	Expect.intEq((long long)consumer.join(), 0LL, "ordered consumer");
+	Expect.intEq((long long)pool.freeBlocks(), 8LL, "every block came back");
+}
+
+/* This thread acquires; three workers verify and release at once. Each worker
+ * reports how many blocks it took and the sum of their positions. */
+void checkSharedRelease() {
+	int total = 90000;
+	AudioBlockPool pool = AudioBlockPool(6u, 1u, 4u);
+	MPSCQueue<long long> counts = MPSCQueue(4u);
+	MPSCQueue<long long> sums = MPSCQueue(4u);
+	SPSCQueue<AudioBlock> first = SPSCQueue(4u);
+	SPSCQueue<AudioBlock> second = SPSCQueue(4u);
+	SPSCQueue<AudioBlock> third = SPSCQueue(4u);
+	Atomic<bool> finished = Atomic(false);
+	Atomic<bool>* done = &finished;
+	Thread<int> a = spawn(() => { return releaseWorker(pool, first, counts, sums, done); });
+	Thread<int> b = spawn(() => { return releaseWorker(pool, second, counts, sums, done); });
+	Thread<int> c = spawn(() => { return releaseWorker(pool, third, counts, sums, done); });
+	long long expectedSum = 0LL;
+	int sent = 0;
+	while (sent < total) {
+		struct AudioBlock block;
+		if (!pool.tryAcquire(&block)) { continue; }
+		block.position = (unsigned long long)sent;
+		block.frameCount = 4u;
+		float* samples = pool.channel(block, 0u);
+		for (int frame = 0; frame < 4; frame++) { samples[frame] = (float)(sent % 4096 + frame); }
+		bool queued = false;
+		while (!queued) {
+			int lane = sent % 3;
+			queued = lane == 0 ? first.tryPush(block) : (lane == 1 ? second.tryPush(block) : third.tryPush(block));
+		}
+		expectedSum += (long long)sent;
+		sent++;
+	}
+	finished.store(true, MemoryOrder.RELEASE);
+	Expect.intEq((long long)a.join(), 0LL, "worker a");
+	Expect.intEq((long long)b.join(), 0LL, "worker b");
+	Expect.intEq((long long)c.join(), 0LL, "worker c");
+	long long count = 0LL;
+	long long sum = 0LL;
+	for (int index = 0; index < 3; index++) {
+		long long workerCount = 0LL;
+		long long workerSum = 0LL;
+		Expect.isTrue(counts.tryPop(&workerCount) && sums.tryPop(&workerSum), "worker result");
+		Expect.isTrue(workerCount > 0LL, "every worker released blocks");
+		count += workerCount;
+		sum += workerSum;
+	}
+	Expect.intEq(count, (long long)total, "every block was released once");
+	Expect.intEq(sum, expectedSum, "every position arrived once");
+	Expect.intEq((long long)pool.freeBlocks(), 6LL, "every block came back");
+}
+
+int releaseWorker(AudioBlockPool pool, SPSCQueue<AudioBlock> lane, MPSCQueue<long long> counts, MPSCQueue<long long> sums, Atomic<bool>* done) {
+	long long count = 0LL;
+	long long sum = 0LL;
+	while (true) {
+		struct AudioBlock block;
+		if (!lane.tryPop(&block)) {
+			if (done->load(MemoryOrder.ACQUIRE) && lane.length == 0u) { break; }
+			continue;
+		}
+		float* samples = pool.channel(block, 0u);
+		for (int frame = 0; frame < 4; frame++) {
+			if (samples[frame] != (float)((int)(block.position % 4096ULL) + frame)) { return 1; }
+		}
+		if (!pool.tryRelease(block)) { return 2; }
+		count++;
+		sum += (long long)block.position;
+	}
+	while (!counts.tryPush(count)) {}
+	while (!sums.tryPush(sum)) {}
+	return 0;
+}
+
+int main() {
+	checkContract();
+	checkOrderedHandoff();
+	checkSharedRelease();
+	print("PASS: AudioBlockPool");
+	return 0;
+}

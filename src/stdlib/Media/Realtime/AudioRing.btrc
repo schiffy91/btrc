@@ -1,0 +1,247 @@
+//! A bounded first-in, first-out ring of interleaved multi-channel audio
+//! frames between one writer thread and one reader thread.
+//!
+//! The ring is an `SPSCQueue` whose value is one frame: `channelCount`
+//! samples, one per channel. A block of frames is written or read with one
+//! cursor update, so a realtime audio callback can hand a whole period to a
+//! disk writer, or take one from a decoder, without waiting on the other
+//! thread. A write to a full ring keeps the frames that fit and reports how
+//! many; nothing already in the ring is overwritten.
+//!
+//! `AudioRings` is the raw boundary for realtime callbacks that keep only
+//! plain data, and `AudioRing` the managed owner for ordinary code. Close a
+//! ring only after both threads have stopped using it.
+//!
+//! @example A capture callback feeding a writer
+//!     import Library.Media.Realtime.AudioRing;
+//!
+//!     AudioRing ring = AudioRing(2u, 4u);
+//!     float period[6] = {0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f};
+//!     if (ring.write(period, 3u) != 3u || ring.readableFrames() != 3u || ring.writableFrames() != 1u) { return 1; }
+//!     if (ring.write(period, 3u) != 1u) { return 1; }
+//!     float taken[8];
+//!     if (ring.read(taken, 4u) != 4u || taken[2] != 0.2f || taken[6] != 0.1f) { return 1; }
+
+import Library.Media.Realtime.SPSC;
+
+/// The owner token of one raw audio ring: its frame queue and channel count.
+///
+/// Treat it as opaque and pass it to `AudioRings`.
+///
+/// @see AudioRings
+struct AudioRingStorage {
+	struct SPSCQueueStorage* frames;
+	uint channelCount;
+};
+
+/// The raw audio ring boundary: open, write, read and close an
+/// `AudioRingStorage` through a pointer.
+///
+/// One thread may write and one other thread may read at the same time; more
+/// than one of either is a data race.
+///
+/// @example A ring a realtime callback fills
+///     import Library.Media.Realtime.AudioRing;
+///     import Library.Media.Realtime.SPSC;
+///
+///     struct AudioRingStorage* captured = null;
+///     if (AudioRings.tryOpen(1u, 8u, &captured) != SPSC_QUEUE_OPENED) { return 1; }
+///     float block[3] = {1.0f, 2.0f, 3.0f};
+///     bool ok = AudioRings.write(captured, block, 3u) == 3u && AudioRings.readableFrames(captured) == 3u;
+///     float first[2];
+///     ok = ok && AudioRings.read(captured, first, 2u) == 2u && first[1] == 2.0f;
+///     AudioRings.close(&captured);
+///     if (!ok || captured != null) { return 1; }
+class AudioRings {
+	/// Allocates an empty ring that holds up to `capacityFrames` frames of
+	/// `channelCount` samples.
+	///
+	/// Nothing is allocated unless every allocation succeeds.
+	///
+	/// @param channelCount samples per frame, from 1 to 4096
+	/// @param capacityFrames the most frames the ring holds, from 1 to
+	/// `UINT_MAX - 1`
+	/// @param output receives the owner token, or null on any failure
+	/// @returns `SPSC_QUEUE_OPENED`, or the reason the ring was not opened;
+	/// a channel count out of range is `SPSC_QUEUE_INVALID_ARGUMENT`
+	class SPSCQueueOpenKind tryOpen(uint channelCount, uint capacityFrames, struct AudioRingStorage** output) {
+		if (output == null) { return SPSC_QUEUE_INVALID_ARGUMENT; }
+		*output = null;
+		if (channelCount == 0u || channelCount > 4096u) { return SPSC_QUEUE_INVALID_ARGUMENT; }
+		struct AudioRingStorage* ring = (struct AudioRingStorage*)calloc((size_t)1, sizeof(struct AudioRingStorage));
+		if (ring == null) { return SPSC_QUEUE_OUT_OF_MEMORY; }
+		struct SPSCQueueStorage* frames = null;
+		SPSCQueueOpenKind opened = SPSCQueues.tryOpen(capacityFrames, (size_t)channelCount * sizeof(float), &frames);
+		if (opened != SPSC_QUEUE_OPENED) {
+			free(ring);
+			return opened;
+		}
+		ring->frames = frames;
+		ring->channelCount = channelCount;
+		*output = ring;
+		return SPSC_QUEUE_OPENED;
+	}
+
+	/// Samples per frame.
+	///
+	/// @param ring the owner token
+	/// @returns the channel count, or 0 for a null token
+	@realtime
+	class uint channelCount(struct AudioRingStorage* ring) { return ring == null ? 0u : ring->channelCount; }
+
+	/// Copies interleaved frames into the ring, from the writer thread.
+	///
+	/// Never blocks, locks or allocates. Frames that do not fit are left
+	/// out; the caller decides whether that is an overrun.
+	///
+	/// @param ring the owner token
+	/// @param interleaved `frameCount * channelCount` samples, frame by frame
+	/// @param frameCount how many frames to write
+	/// @returns how many frames were written, from 0 to `frameCount`
+	@realtime
+	class uint write(struct AudioRingStorage* ring, const float* interleaved, uint frameCount) {
+		if (ring == null) { return 0u; }
+		return SPSCQueues.pushManyBorrowed(ring->frames, interleaved, frameCount);
+	}
+
+	/// Copies the oldest frames out of the ring, from the reader thread.
+	///
+	/// Never blocks, locks or allocates.
+	///
+	/// @param ring the owner token
+	/// @param interleaved room for `maximumFrames * channelCount` samples
+	/// @param maximumFrames the most frames to take
+	/// @returns how many frames were read, from 0 to `maximumFrames`
+	@realtime
+	class uint read(struct AudioRingStorage* ring, float* interleaved, uint maximumFrames) {
+		if (ring == null) { return 0u; }
+		return SPSCQueues.popManyBorrowed(ring->frames, interleaved, maximumFrames);
+	}
+
+	/// The number of frames waiting to be read.
+	///
+	/// The reader can rely on at least this many; the writer may add more
+	/// before the caller uses the count.
+	///
+	/// @param ring the owner token
+	/// @returns the count, or 0 for a null token
+	@realtime
+	class uint readableFrames(struct AudioRingStorage* ring) {
+		if (ring == null) { return 0u; }
+		return SPSCQueues.lengthBorrowed(ring->frames);
+	}
+
+	/// The number of frames that fit before the ring is full.
+	///
+	/// The writer can rely on at least this many; the reader may free more
+	/// before the caller uses the count.
+	///
+	/// @param ring the owner token
+	/// @returns the count, or 0 for a null token
+	@realtime
+	class uint writableFrames(struct AudioRingStorage* ring) {
+		if (ring == null || ring->frames == null) { return 0u; }
+		return ring->frames->slotCount - 1u - SPSCQueues.lengthBorrowed(ring->frames);
+	}
+
+	/// Frees a ring and sets the caller's token to null.
+	///
+	/// Call it only after both threads have stopped using the ring. A null
+	/// token, or a pointer to one, is ignored.
+	///
+	/// @param owner the variable that holds the token
+	class void close(struct AudioRingStorage** owner) {
+		if (owner == null || *owner == null) { return; }
+		struct AudioRingStorage* ring = *owner;
+		*owner = null;
+		struct SPSCQueueStorage* frames = ring->frames;
+		ring->frames = null;
+		ring->channelCount = 0u;
+		SPSCQueues.close(&frames);
+		free(ring);
+	}
+}
+
+/// A managed ring of interleaved audio frames between one writer thread and
+/// one reader thread.
+///
+/// The ring frees its storage on `close` or when it is released; after that
+/// every write and read returns 0.
+///
+/// @example
+///     import Library.Media.Realtime.AudioRing;
+///
+///     AudioRing ring = AudioRing(2u, 3u);
+///     if (ring.channelCount() != 2u || ring.capacityFrames() != 3u) { return 1; }
+///     float frame[2] = {0.5f, -0.5f};
+///     if (ring.write(frame, 1u) != 1u || ring.readableFrames() != 1u) { return 1; }
+///     float back[2];
+///     if (ring.read(back, 1u) != 1u || back[1] != -0.5f) { return 1; }
+///     bool threw = false;
+///     try { AudioRing none = AudioRing(0u, 3u); } catch (string message) { threw = message.startsWith("AudioRing construction failed"); }
+///     if (!threw) { return 1; }
+class AudioRing {
+	private struct AudioRingStorage* _ring;
+
+	/// Opens an empty ring.
+	///
+	/// @param channelCount samples per frame, from 1 to 4096
+	/// @param capacityFrames the most frames the ring holds
+	/// @throws "AudioRing construction failed (<kind>)", with the
+	/// `SPSCQueueOpenKind`, when an argument is out of range or memory runs
+	/// out
+	public AudioRing(uint channelCount, uint capacityFrames) {
+		struct AudioRingStorage* opened = null;
+		SPSCQueueOpenKind kind = AudioRings.tryOpen(channelCount, capacityFrames, &opened);
+		if (kind != SPSC_QUEUE_OPENED) { throw f"AudioRing construction failed ({kind})"; }
+		self._ring = opened;
+	}
+
+	/// The raw ring, for a realtime callback that keeps only plain data.
+	///
+	/// The pointer is borrowed: it stays valid until `close`, and the
+	/// callback passes it to `AudioRings`.
+	///
+	/// @returns the owner token, or null after `close`
+	public struct AudioRingStorage* storage() { return self._ring; }
+
+	/// Samples per frame, or 0 after `close`.
+	public uint channelCount() { return AudioRings.channelCount(self._ring); }
+
+	/// The most frames the ring holds, or 0 after `close`.
+	public uint capacityFrames() {
+		if (self._ring == null || self._ring->frames == null) { return 0u; }
+		return self._ring->frames->slotCount - 1u;
+	}
+
+	/// Copies interleaved frames into the ring, from the writer thread.
+	///
+	/// @param interleaved `frameCount * channelCount` samples
+	/// @param frameCount how many frames to write
+	/// @returns how many frames were written
+	public uint write(const float* interleaved, uint frameCount) { return AudioRings.write(self._ring, interleaved, frameCount); }
+
+	/// Copies the oldest frames out of the ring, from the reader thread.
+	///
+	/// @param interleaved room for `maximumFrames * channelCount` samples
+	/// @param maximumFrames the most frames to take
+	/// @returns how many frames were read
+	public uint read(float* interleaved, uint maximumFrames) { return AudioRings.read(self._ring, interleaved, maximumFrames); }
+
+	/// The number of frames waiting to be read.
+	public uint readableFrames() { return AudioRings.readableFrames(self._ring); }
+
+	/// The number of frames that fit before the ring is full.
+	public uint writableFrames() { return AudioRings.writableFrames(self._ring); }
+
+	/// Frees the ring; later calls do nothing.
+	///
+	/// Call it only after both threads have stopped using the ring.
+	public void close() {
+		struct AudioRingStorage* ring = self._ring;
+		self._ring = null;
+		AudioRings.close(&ring);
+	}
+
+	public void __del__() { self.close(); }
+}

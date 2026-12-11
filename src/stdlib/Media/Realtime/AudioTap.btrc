@@ -1,0 +1,352 @@
+//! A window onto the most recent audio a realtime thread produced, for
+//! meters, scopes and waveform views.
+//!
+//! One realtime thread writes every period into a fixed ring and never
+//! waits; older frames are overwritten. Any other thread asks for a snapshot
+//! of the newest frames and gets either a consistent copy or nothing. The
+//! writer publishes how far it is about to write before it touches a sample,
+//! and the reader checks that mark after copying, so a snapshot never mixes
+//! frames from two passes over the ring.
+//!
+//! `AudioTaps` is the raw boundary for realtime callbacks that keep only
+//! plain data, and `AudioTap` the managed owner for ordinary code. Close a
+//! tap only after the writer and every reader have stopped using it.
+//!
+//! @example A meter reading what the callback last played
+//!     import Library.Media.Realtime.AudioTap;
+//!
+//!     AudioTap tap = AudioTap(2u, 4u);
+//!     float period[6] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f};
+//!     tap.write(period, 3u);
+//!     float recent[4];
+//!     if (tap.snapshot(recent, 2u) != 2u || recent[0] != 0.3f || recent[3] != 0.6f) { return 1; }
+//!     if (tap.framesWritten() != 3u) { return 1; }
+
+import Library.Media.Realtime.SPSC;
+
+/// The outcome of opening a tap.
+///
+/// @see AudioTaps.tryOpen
+enum AudioTapOpenKind {
+	/// The tap is allocated and empty.
+	AUDIO_TAP_OPENED = 0,
+	/// The output pointer was null, or the channel count was 0 or above 4096.
+	AUDIO_TAP_INVALID_ARGUMENT = 1,
+	/// The frame capacity was 0 or above `1u << 24`.
+	AUDIO_TAP_CAPACITY_OUT_OF_RANGE = 2,
+	/// An allocation failed.
+	AUDIO_TAP_OUT_OF_MEMORY = 3
+};
+
+/// The indexes of a tap's cursors in `AudioTapStorage.cursors`.
+enum AudioTapCursor {
+	/// Frames the writer has finished, counted from the first write and
+	/// wrapping at 2 to the 32nd.
+	AUDIO_TAP_COMMITTED = 0,
+	/// The frame count the writer is working towards.
+	AUDIO_TAP_RESERVED = 1,
+	/// Frames a snapshot may take, at most the capacity.
+	AUDIO_TAP_FILLED = 2,
+	/// How many times a reader asked the writer to forget what it wrote.
+	AUDIO_TAP_CLEAR_REQUESTS = 3,
+	/// How many cursors a tap has.
+	AUDIO_TAP_CURSOR_COUNT = 4
+};
+
+/// The owner token of one raw tap: its sample cells and cursors.
+///
+/// Treat it as opaque and pass it to `AudioTaps`.
+///
+/// @see AudioTaps
+struct AudioTapStorage {
+	Atomic<uint>* cells;
+	Atomic<uint>* cursors;
+	uint capacity;
+	uint mask;
+	uint channelCount;
+	uint clearsSeen;
+};
+
+/// The raw tap boundary: open, write, snapshot and close an
+/// `AudioTapStorage` through a pointer.
+///
+/// Exactly one thread writes. Any number of other threads may take
+/// snapshots.
+///
+/// @example
+///     import Library.Media.Realtime.AudioTap;
+///
+///     struct AudioTapStorage* meter = null;
+///     if (AudioTaps.tryOpen(1u, 4u, &meter) != AUDIO_TAP_OPENED) { return 1; }
+///     float ramp[6] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
+///     AudioTaps.write(meter, ramp, 6u);
+///     float newest[4];
+///     bool ok = AudioTaps.snapshot(meter, newest, 4u) == 4u && newest[0] == 3.0f && newest[3] == 6.0f;
+///     AudioTaps.close(&meter);
+///     if (!ok || meter != null) { return 1; }
+class AudioTaps {
+	/// The bit pattern of a sample, copied byte by byte.
+	///
+	/// @param sample the sample
+	/// @returns its 32 bits
+	@realtime
+	class uint bitsOf(float sample) {
+		uint bits = 0u;
+		SPSCQueues.copyBytes((unsigned char*)&bits, (const unsigned char*)&sample, sizeof(float));
+		return bits;
+	}
+
+	/// The sample a bit pattern stands for, copied byte by byte.
+	///
+	/// @param bits 32 bits from `bitsOf`
+	/// @returns the sample
+	@realtime
+	class float sampleOf(uint bits) {
+		float sample = 0.0f;
+		SPSCQueues.copyBytes((unsigned char*)&sample, (const unsigned char*)&bits, sizeof(float));
+		return sample;
+	}
+
+	/// Allocates an empty tap that keeps the newest frames.
+	///
+	/// The capacity is rounded up to a power of two. Nothing is allocated
+	/// unless every allocation succeeds.
+	///
+	/// @param channelCount samples per frame, from 1 to 4096
+	/// @param capacityFrames the fewest frames the tap must keep, from 1 to
+	/// `1u << 24`
+	/// @param output receives the owner token, or null on any failure
+	/// @returns `AUDIO_TAP_OPENED`, or the reason the tap was not opened
+	class AudioTapOpenKind tryOpen(uint channelCount, uint capacityFrames, struct AudioTapStorage** output) {
+		if (output == null) { return AUDIO_TAP_INVALID_ARGUMENT; }
+		*output = null;
+		if (channelCount == 0u || channelCount > 4096u) { return AUDIO_TAP_INVALID_ARGUMENT; }
+		if (capacityFrames == 0u || capacityFrames > (1u << 24u)) { return AUDIO_TAP_CAPACITY_OUT_OF_RANGE; }
+		uint capacity = 1u;
+		while (capacity < capacityFrames) { capacity = capacity << 1u; }
+		struct AudioTapStorage* tap = (struct AudioTapStorage*)calloc((size_t)1, sizeof(struct AudioTapStorage));
+		if (tap == null) { return AUDIO_TAP_OUT_OF_MEMORY; }
+		size_t cellCount = (size_t)capacity * (size_t)channelCount;
+		tap->cells = (Atomic<uint>*)calloc(cellCount, sizeof(Atomic<uint>));
+		tap->cursors = (Atomic<uint>*)calloc((size_t)AUDIO_TAP_CURSOR_COUNT, sizeof(Atomic<uint>));
+		if (tap->cells == null || tap->cursors == null) {
+			free(tap->cells);
+			free(tap->cursors);
+			free(tap);
+			return AUDIO_TAP_OUT_OF_MEMORY;
+		}
+		for (size_t index = 0; index < cellCount; index++) { tap->cells[index].init(0u); }
+		for (int cursor = 0; cursor < (int)AUDIO_TAP_CURSOR_COUNT; cursor++) { tap->cursors[cursor].init(0u); }
+		tap->capacity = capacity;
+		tap->mask = capacity - 1u;
+		tap->channelCount = channelCount;
+		tap->clearsSeen = 0u;
+		*output = tap;
+		return AUDIO_TAP_OPENED;
+	}
+
+	/// Writes interleaved frames over the oldest ones, from the writer
+	/// thread.
+	///
+	/// Never blocks, locks or allocates, and never fails: when more frames
+	/// arrive than the tap keeps, only the newest are stored.
+	///
+	/// @param tap the owner token
+	/// @param interleaved `frameCount * channelCount` samples, frame by frame
+	/// @param frameCount how many frames to write
+	@realtime
+	class void write(struct AudioTapStorage* tap, const float* interleaved, uint frameCount) {
+		if (tap == null || interleaved == null || frameCount == 0u) { return; }
+		uint capacity = tap->capacity;
+		uint channels = tap->channelCount;
+		uint filled = tap->cursors[AUDIO_TAP_FILLED].load(MemoryOrder.RELAXED);
+		uint clears = tap->cursors[AUDIO_TAP_CLEAR_REQUESTS].load(MemoryOrder.ACQUIRE);
+		if (clears != tap->clearsSeen) {
+			tap->clearsSeen = clears;
+			filled = 0u;
+		}
+		uint committed = tap->cursors[AUDIO_TAP_COMMITTED].load(MemoryOrder.RELAXED);
+		uint end = committed + frameCount;
+		/* Readers compare this mark with the frames they copied, so it is
+		 * published before the first sample is overwritten. */
+		tap->cursors[AUDIO_TAP_RESERVED].store(end, MemoryOrder.RELEASE);
+		uint skipped = frameCount > capacity ? frameCount - capacity : 0u;
+		uint kept = frameCount - skipped;
+		for (uint frame = 0u; frame < kept; frame++) {
+			size_t cell = (size_t)((committed + skipped + frame) & tap->mask) * (size_t)channels;
+			size_t source = (size_t)(skipped + frame) * (size_t)channels;
+			for (uint channel = 0u; channel < channels; channel++) {
+				tap->cells[cell + (size_t)channel].store(AudioTaps.bitsOf(interleaved[source + (size_t)channel]), MemoryOrder.RELEASE);
+			}
+		}
+		filled = capacity - filled < kept ? capacity : filled + kept;
+		/* A reader takes the fill count first and the frame count second, so
+		 * the fill count is published last: the frames it counts are then
+		 * already committed. */
+		tap->cursors[AUDIO_TAP_COMMITTED].store(end, MemoryOrder.RELEASE);
+		tap->cursors[AUDIO_TAP_FILLED].store(filled, MemoryOrder.RELEASE);
+	}
+
+	/// Copies the newest frames, oldest first, from any thread but the
+	/// writer's.
+	///
+	/// Never blocks, locks or allocates. The copy is retried a bounded
+	/// number of times when the writer overwrites it in passing.
+	///
+	/// @param tap the owner token
+	/// @param interleaved room for `maximumFrames * channelCount` samples
+	/// @param maximumFrames the most frames to take
+	/// @returns how many frames were copied, ending at the newest finished
+	/// frame; 0 when nothing has been written, or when the writer lapped
+	/// every attempt
+	@realtime
+	class uint snapshot(struct AudioTapStorage* tap, float* interleaved, uint maximumFrames) {
+		if (tap == null || interleaved == null || maximumFrames == 0u) { return 0u; }
+		uint channels = tap->channelCount;
+		for (int attempt = 0; attempt < 8; attempt++) {
+			uint filled = tap->cursors[AUDIO_TAP_FILLED].load(MemoryOrder.ACQUIRE);
+			uint end = tap->cursors[AUDIO_TAP_COMMITTED].load(MemoryOrder.ACQUIRE);
+			uint count = maximumFrames < filled ? maximumFrames : filled;
+			if (count == 0u) { return 0u; }
+			uint start = end - count;
+			for (uint frame = 0u; frame < count; frame++) {
+				size_t cell = (size_t)((start + frame) & tap->mask) * (size_t)channels;
+				size_t destination = (size_t)frame * (size_t)channels;
+				for (uint channel = 0u; channel < channels; channel++) {
+					interleaved[destination + (size_t)channel] = AudioTaps.sampleOf(tap->cells[cell + (size_t)channel].load(MemoryOrder.ACQUIRE));
+				}
+			}
+			/* The writer has touched no frame at or after `start` unless it
+			 * reserved past `start + capacity`. */
+			uint reserved = tap->cursors[AUDIO_TAP_RESERVED].load(MemoryOrder.ACQUIRE);
+			if (reserved - start <= tap->capacity) { return count; }
+		}
+		return 0u;
+	}
+
+	/// Frames the writer has finished since the tap was opened, wrapping at
+	/// 2 to the 32nd.
+	///
+	/// A reader compares two readings to learn how much new audio arrived.
+	///
+	/// @param tap the owner token
+	/// @returns the count, or 0 for a null token
+	@realtime
+	class uint framesWritten(struct AudioTapStorage* tap) {
+		if (tap == null) { return 0u; }
+		return tap->cursors[AUDIO_TAP_COMMITTED].load(MemoryOrder.ACQUIRE);
+	}
+
+	/// Asks the writer to forget what it wrote, from a reader thread.
+	///
+	/// The writer honours the request at its next `write`: snapshots taken
+	/// after that write see only frames written from then on.
+	///
+	/// @param tap the owner token
+	@realtime
+	class void requestClear(struct AudioTapStorage* tap) {
+		if (tap == null) { return; }
+		tap->cursors[AUDIO_TAP_CLEAR_REQUESTS].fetchAdd(1u, MemoryOrder.ACQ_REL);
+	}
+
+	/// Frees a tap and sets the caller's token to null.
+	///
+	/// Call it only after the writer and every reader have stopped. A null
+	/// token, or a pointer to one, is ignored.
+	///
+	/// @param owner the variable that holds the token
+	class void close(struct AudioTapStorage** owner) {
+		if (owner == null || *owner == null) { return; }
+		struct AudioTapStorage* tap = *owner;
+		*owner = null;
+		free(tap->cells);
+		tap->cells = null;
+		free(tap->cursors);
+		tap->cursors = null;
+		tap->capacity = 0u;
+		tap->channelCount = 0u;
+		free(tap);
+	}
+}
+
+/// A managed window onto the newest audio one realtime thread wrote.
+///
+/// The tap frees its storage on `close` or when it is released; after that
+/// `write` does nothing and `snapshot` returns 0.
+///
+/// @example
+///     import Library.Media.Realtime.AudioTap;
+///
+///     AudioTap tap = AudioTap(1u, 3u);
+///     if (tap.channelCount() != 1u || tap.capacityFrames() != 4u) { return 1; }
+///     float first[2] = {1.0f, 2.0f};
+///     tap.write(first, 2u);
+///     tap.requestClear();
+///     float second[1] = {9.0f};
+///     tap.write(second, 1u);
+///     float seen[4];
+///     if (tap.snapshot(seen, 4u) != 1u || seen[0] != 9.0f) { return 1; }
+class AudioTap {
+	private struct AudioTapStorage* _tap;
+
+	/// Opens an empty tap.
+	///
+	/// @param channelCount samples per frame, from 1 to 4096
+	/// @param capacityFrames the fewest frames the tap must keep; rounded up
+	/// to a power of two
+	/// @throws "AudioTap construction failed (<kind>)", with the
+	/// `AudioTapOpenKind`, when an argument is out of range or memory runs
+	/// out
+	public AudioTap(uint channelCount, uint capacityFrames) {
+		struct AudioTapStorage* opened = null;
+		AudioTapOpenKind kind = AudioTaps.tryOpen(channelCount, capacityFrames, &opened);
+		if (kind != AUDIO_TAP_OPENED) { throw f"AudioTap construction failed ({kind})"; }
+		self._tap = opened;
+	}
+
+	/// The raw tap, for a realtime callback that keeps only plain data.
+	///
+	/// The pointer is borrowed: it stays valid until `close`, and the
+	/// callback passes it to `AudioTaps`.
+	///
+	/// @returns the owner token, or null after `close`
+	public struct AudioTapStorage* storage() { return self._tap; }
+
+	/// Samples per frame, or 0 after `close`.
+	public uint channelCount() { return self._tap == null ? 0u : self._tap->channelCount; }
+
+	/// The number of frames the tap keeps, or 0 after `close`.
+	public uint capacityFrames() { return self._tap == null ? 0u : self._tap->capacity; }
+
+	/// Writes interleaved frames over the oldest ones, from the writer
+	/// thread.
+	///
+	/// @param interleaved `frameCount * channelCount` samples
+	/// @param frameCount how many frames to write
+	public void write(const float* interleaved, uint frameCount) { AudioTaps.write(self._tap, interleaved, frameCount); }
+
+	/// Copies the newest frames, oldest first, from a reader thread.
+	///
+	/// @param interleaved room for `maximumFrames * channelCount` samples
+	/// @param maximumFrames the most frames to take
+	/// @returns how many frames were copied
+	public uint snapshot(float* interleaved, uint maximumFrames) { return AudioTaps.snapshot(self._tap, interleaved, maximumFrames); }
+
+	/// Frames the writer has finished since the tap was opened, wrapping at
+	/// 2 to the 32nd.
+	public uint framesWritten() { return AudioTaps.framesWritten(self._tap); }
+
+	/// Asks the writer to forget what it wrote, at its next `write`.
+	public void requestClear() { AudioTaps.requestClear(self._tap); }
+
+	/// Frees the tap; later calls do nothing.
+	///
+	/// Call it only after the writer and every reader have stopped.
+	public void close() {
+		struct AudioTapStorage* tap = self._tap;
+		self._tap = null;
+		AudioTaps.close(&tap);
+	}
+
+	public void __del__() { self.close(); }
+}

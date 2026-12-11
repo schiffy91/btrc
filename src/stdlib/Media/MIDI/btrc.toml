@@ -1,0 +1,138 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_media_midi"
+exports = ["MIDI", "MidiDevice", "MidiMessage"]
+
+[dependencies]
+core = { path = "../../Core" }
+
+# One provider for every platform: Native/Midi.h is the boundary, and each
+# platform supplies its implementation as a native source.
+[[package.providers]]
+module = "MIDI"
+implementation = "Native.MidiProvider"
+os = ["macos", "ios", "linux", "windows", "android", "web"]
+
+[[native.bindings]]
+module = "Native.MidiProvider"
+header = "Native/Midi.h"
+language = "c"
+standard = "c11"
+os = ["macos", "ios", "linux", "windows", "android", "web"]
+symbols = [
+	"BtrcMidiInventory", "BtrcMidiWatch", "BtrcMidiInputPort", "BtrcMidiOutputPort", "BtrcMidiDeviceRow",
+	"BTRC_MIDI_BACKEND_COREMIDI", "BTRC_MIDI_BACKEND_ALSA", "BTRC_MIDI_BACKEND_WINMM", "BTRC_MIDI_BACKEND_AMIDI",
+	"btrcMidiBackend", "btrcMidiVirtualPorts", "btrcMidiNowNanoseconds",
+	"btrcMidiEnumerate", "btrcMidiInventoryFree", "btrcMidiInventoryCount", "btrcMidiInventoryAt",
+	"btrcMidiWatchOpen", "btrcMidiWatchChanges", "btrcMidiWatchClose",
+	"btrcMidiInputOpen", "btrcMidiInputQueue", "btrcMidiInputRow", "btrcMidiInputClose",
+	"btrcMidiOutputOpen", "btrcMidiOutputRow", "btrcMidiOutputSend", "btrcMidiOutputClose",
+	"btrcMidiQueuePop", "btrcMidiQueueLength", "btrcMidiQueueDropped"
+]
+read-only-borrows = ["btrcMidiInputOpen.id", "btrcMidiInputOpen.name", "btrcMidiOutputOpen.id", "btrcMidiOutputOpen.name"]
+borrowed-parameters = [
+	"btrcMidiInventoryCount.inventory", "btrcMidiInventoryAt.inventory", "btrcMidiWatchChanges.watch",
+	"btrcMidiInputQueue.port", "btrcMidiInputRow.port", "btrcMidiOutputRow.port", "btrcMidiOutputSend.port"
+]
+# The queue's consumer side and the clock read: atomics, a copy and a clock
+# call, with no lock, allocation or system call that can block.
+realtime-safe = ["btrcMidiQueuePop", "btrcMidiQueueLength", "btrcMidiQueueDropped", "btrcMidiNowNanoseconds"]
+
+[native.bindings.resources.BtrcMidiInventory]
+ownership = "unique"
+release = "btrcMidiInventoryFree"
+[native.bindings.owned-outputs."btrcMidiEnumerate.inventory"]
+result = "NativeMidiInventoryResult"
+
+[native.bindings.resources.BtrcMidiWatch]
+ownership = "unique"
+release = "btrcMidiWatchClose"
+[native.bindings.owned-outputs."btrcMidiWatchOpen.watch"]
+result = "NativeMidiWatchResult"
+
+[native.bindings.resources.BtrcMidiInputPort]
+ownership = "unique"
+release = "btrcMidiInputClose"
+[native.bindings.owned-outputs."btrcMidiInputOpen.port"]
+result = "NativeMidiInputResult"
+
+[native.bindings.resources.BtrcMidiOutputPort]
+ownership = "unique"
+release = "btrcMidiOutputClose"
+[native.bindings.owned-outputs."btrcMidiOutputOpen.port"]
+result = "NativeMidiOutputResult"
+
+[[native.sources]]
+path = "Native/MidiCore.c"
+language = "c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["macos", "ios", "linux", "windows", "android", "web"]
+
+[[native.sources]]
+path = "Apple/CoreMidi.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreMIDI"
+modules = ["Native.MidiProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreFoundation"
+modules = ["Native.MidiProvider"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.MidiProvider"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Linux/AlsaSequencer.c"
+language = "c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["linux"]
+
+[[native.libraries]]
+name = "pthread"
+modules = ["Native.MidiProvider"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Windows/WinMM.c"
+language = "c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "winmm"
+modules = ["Native.MidiProvider"]
+os = ["windows"]
+
+# dev.btrc.media.MidiBridge (Android/MidiBridge.java) is the Java half; the
+# host activity compiles it into the application and installs it.
+[[native.sources]]
+path = "Android/AMidi.c"
+language = "c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["android"]
+
+[[native.libraries]]
+name = "amidi"
+modules = ["Native.MidiProvider"]
+os = ["android"]
+
+[[native.sources]]
+path = "Web/WebMidi.c"
+language = "c"
+standard = "c11"
+modules = ["Native.MidiProvider"]
+os = ["web"]
