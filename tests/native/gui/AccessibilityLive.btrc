@@ -193,7 +193,12 @@ class Journey implements IApplicationWork {
 			self._step = 2;
 		} else if (self._step == 2) {
 			/* Where the platform queues actions they arrive with the window's
-			 * events, which ran before this step. */
+			 * events: wait for them. */
+			bool arrived = self.panel.presses == 1 && self.panel.volume == 6.0 && self.panel.muted && self.panel.cancelled && self.panel.focusedKey == AccessibleElements.keyOf(UIIds.of("play"));
+			if (!arrived && self._deadline.elapsed() < 10.0f) {
+				GUI.postAfter(0.02, self);
+				return;
+			}
 			Expect.isTrue(self.panel.presses == 1 && self.panel.volume == 6.0 && self.panel.muted && self.panel.cancelled);
 			Expect.isTrue(self.panel.focusedKey == AccessibleElements.keyOf(UIIds.of("play")));
 			self.refresh();
@@ -231,7 +236,7 @@ class Journey implements IApplicationWork {
 int main(Vector<string> args) {
 	string peer = "";
 	string? path = UIFontSet.systemFontPath();
-	for (int index = 1; index + 1 < args.length; index++) {
+	for (int index = 0; index + 1 < args.length; index++) {
 		if (args.get(index) == "peer") { peer = args.get(index + 1); }
 		if (args.get(index) == "font") { path = args.get(index + 1); }
 	}
