@@ -265,6 +265,7 @@ static const char* front_backend_name(uint32_t backend) {
     case BTRC_GPU_BACKEND_METAL: return "metal";
     case BTRC_GPU_BACKEND_VULKAN: return "vulkan";
     case BTRC_GPU_BACKEND_CUDA: return "cuda";
+    case BTRC_GPU_BACKEND_WEBGPU: return "webgpu";
     default: return "auto";
     }
 }
@@ -275,6 +276,7 @@ static const char* front_backend_target(uint32_t backend) {
     case BTRC_GPU_BACKEND_METAL: return "msl";
     case BTRC_GPU_BACKEND_VULKAN: return "spirv";
     case BTRC_GPU_BACKEND_CUDA: return "ptx";
+    case BTRC_GPU_BACKEND_WEBGPU: return "wgsl";
     default: return "auto";
     }
 }
@@ -284,6 +286,7 @@ static bool front_backend_accepts(uint32_t backend, uint32_t format) {
     case BTRC_GPU_BACKEND_METAL: return format == BTRC_GPU_PAYLOAD_MSL_SOURCE || format == BTRC_GPU_PAYLOAD_METALLIB;
     case BTRC_GPU_BACKEND_VULKAN: return format == BTRC_GPU_PAYLOAD_SPIRV;
     case BTRC_GPU_BACKEND_CUDA: return format == BTRC_GPU_PAYLOAD_PTX;
+    case BTRC_GPU_BACKEND_WEBGPU: return format == BTRC_GPU_PAYLOAD_WGSL;
     default: return false;
     }
 }
@@ -416,6 +419,8 @@ static uint32_t front_environment_backend(bool* invalid) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_VULKAN;
         } else if (strcmp(value, "cuda") == 0) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_CUDA;
+        } else if (strcmp(value, "webgpu") == 0) {
+            state = 3u + (unsigned int)BTRC_GPU_BACKEND_WEBGPU;
         } else {
             state = 2u;
         }
@@ -445,7 +450,7 @@ static const BtrcGpuDriver* front_select(const BtrcGpuDeviceDescriptor* descript
         bool invalid = false;
         requested = front_environment_backend(&invalid);
         if (invalid) {
-            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan and cuda", front_text(getenv("BTRC_GPU_BACKEND"), ""));
+            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan, cuda and webgpu", front_text(getenv("BTRC_GPU_BACKEND"), ""));
             return NULL;
         }
     }
@@ -544,7 +549,7 @@ BtrcGpuDevice* btrc_gpu_device_open(const BtrcGpuDeviceDescriptor* descriptor, B
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "opening a GPU device needs a descriptor");
         return NULL;
     }
-    if (descriptor->backend > BTRC_GPU_BACKEND_CUDA) {
+    if (descriptor->backend > BTRC_GPU_BACKEND_WEBGPU) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "GPU device descriptor names backend %u, which does not exist", (unsigned)descriptor->backend);
         return NULL;
     }
@@ -2277,7 +2282,7 @@ BtrcGpuSurface* btrc_gpu_surface_create(BtrcGpuDevice* handle, const BtrcGpuSurf
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "creating a GPU surface needs a device and a surface source");
         return NULL;
     }
-    if (!front_in_range(source->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_WIN32) || source->first == NULL) {
+    if (!front_in_range(source->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_WEB_CANVAS) || source->first == NULL) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "a GPU surface source of kind %u without its native object cannot be presented to", (unsigned)source->kind);
         return NULL;
     }
@@ -2310,6 +2315,15 @@ bool btrc_gpu_surface_configure(BtrcGpuSurface* handle, const BtrcGpuSurfaceConf
     }
     if ((configuration->format != BTRC_GPU_FORMAT_UNDEFINED && (!front_format_valid(configuration->format) || front_format_is_depth(configuration->format))) || !front_in_range(configuration->presentMode, BTRC_GPU_PRESENT_VSYNC, BTRC_GPU_PRESENT_IMMEDIATE)) {
         return front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "a GPU surface configuration names format %u and present mode %u, which are not a color format and a present mode", (unsigned)configuration->format, (unsigned)configuration->presentMode);
+    }
+    if (configuration->colorSpace > BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16) {
+        return front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "a GPU surface configuration names color space %u, which does not exist", (unsigned)configuration->colorSpace);
+    }
+    if (configuration->colorSpace != BTRC_GPU_COLOR_SPACE_DEFAULT && configuration->extendedRange) {
+        return front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "a GPU surface configuration names a color space and also sets extendedRange; the color space alone selects the range");
+    }
+    if (configuration->colorSpace > BTRC_GPU_COLOR_SPACE_SRGB && surface->device->driver->surface_capabilities == NULL) {
+        return front_fail(error, BTRC_GPU_UNSUPPORTED, "the %s backend presents sRGB only; color space %u is unavailable", front_backend_name(surface->device->driver->backend), (unsigned)configuration->colorSpace);
     }
     front_retire_frame(surface, true);
     if (!surface->device->driver->surface_configure(surface->backend, configuration, error)) {
@@ -2356,6 +2370,17 @@ bool btrc_gpu_surface_acquire(BtrcGpuSurface* handle, BtrcGpuSurfaceFrame* frame
     surface->frameLive = true;
     *frame = acquired;
     frame->texture = (BtrcGpuTexture*)(void*)texture;
+    return true;
+}
+
+bool btrc_gpu_surface_capabilities(BtrcGpuSurface* handle, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
+    FrontSurface* surface = front_surface(handle);
+    const uint32_t always = (1u << BTRC_GPU_COLOR_SPACE_DEFAULT) | (1u << BTRC_GPU_COLOR_SPACE_SRGB);
+    if (surface == NULL || capabilities == NULL) { return front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "reading a GPU surface's capabilities needs the surface and a record"); }
+    memset(capabilities, 0, sizeof *capabilities);
+    if (surface->device->driver->surface_capabilities != NULL && !surface->device->driver->surface_capabilities(surface->backend, capabilities, error)) { return false; }
+    capabilities->colorSpaces |= always;
+    capabilities->colorSpaces &= (1u << (BTRC_GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16 + 1u)) - 1u;
     return true;
 }
 

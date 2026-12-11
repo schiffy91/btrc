@@ -1,4 +1,4 @@
-//! Opens a compute or presentation device and reports the capabilities of its selected backend. Metal, Vulkan and CUDA availability depends on the host and installed driver.
+//! Opens a compute or presentation device and reports the capabilities of its selected backend. Metal, Vulkan, CUDA and WebGPU availability depends on the host, the installed driver and, on the Web, the browser.
 
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
@@ -6,7 +6,7 @@ import Library.GPU.Driver;
 import Library.Interop.Callback;
 
 /// Driver selected for a device.
-enum GPUBackend { GPU_BACKEND_METAL, GPU_BACKEND_VULKAN, GPU_BACKEND_CUDA };
+enum GPUBackend { GPU_BACKEND_METAL, GPU_BACKEND_VULKAN, GPU_BACKEND_CUDA, GPU_BACKEND_WEBGPU };
 
 /// Optional operations and resource capabilities reported by the chosen backend.
 enum GPUFeature {
@@ -146,6 +146,7 @@ class GPUDevice {
 		if (self._backend == 1u) { return GPU_BACKEND_METAL; }
 		if (self._backend == 2u) { return GPU_BACKEND_VULKAN; }
 		if (self._backend == 3u) { return GPU_BACKEND_CUDA; }
+		if (self._backend == 4u) { return GPU_BACKEND_WEBGPU; }
 		throw "Unknown GPU driver backend";
 	}
 

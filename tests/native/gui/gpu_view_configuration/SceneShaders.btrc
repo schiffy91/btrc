@@ -1,0 +1,34 @@
+/* A flat-colored parallelogram at one depth: the unit square scaled by
+ * placement.xy, sheared by shape.y per unit of height, moved by placement.zw
+ * in clip space and placed at depth shape.x. */
+struct SceneShape {
+	Float4 tint;
+	Float4 placement;
+	Float4 shape;
+};
+
+struct SceneCorner {
+	@position Float4 position;
+};
+
+/* Six vertices: (-1, -1) (1, -1) (-1, 1), then (-1, 1) (1, -1) (1, 1). */
+@gpu(vertex) SceneCorner sceneVertex(VertexContext context, SceneShape shape) {
+	int index = context.vertexIndex;
+	Float2 corner = Float2(index == 1 || index == 4 || index == 5 ? 1.0f : -1.0f, index == 2 || index == 3 || index == 5 ? 1.0f : -1.0f);
+	Float2 placed = corner * shape.placement.xy + shape.placement.zw;
+	SceneCorner result;
+	result.position = Float4(placed.x + corner.y * shape.shape.y, placed.y, shape.shape.x, 1.0f);
+	return result;
+}
+
+@gpu(pixel) Float4 scenePixel(SceneCorner corner, SceneShape shape) { return shape.tint; }
+
+/* The near shape is red and left of center, the far one green and right of
+ * center; they overlap around the middle of the view. */
+SceneShape sceneShape(bool near, float brightness) {
+	SceneShape shape;
+	shape.tint = near ? Float4(brightness, 0.0f, 0.0f, 1.0f) : Float4(0.0f, brightness, 0.0f, 1.0f);
+	shape.placement = Float4(0.4f, 0.8f, near ? -0.2f : 0.2f, 0.0f);
+	shape.shape = Float4(near ? 0.25f : 0.75f, 0.15f, 0.0f, 0.0f);
+	return shape;
+}

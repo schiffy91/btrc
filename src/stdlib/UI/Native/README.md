@@ -234,6 +234,23 @@ capturable. Shutdown closes renderer aliases immediately, drains asynchronous
 work, then releases the GPU resources; the application shutdown loop keeps
 polling pending views, and product code must not spin on the UI thread.
 
+`view.configure(GPUViewConfiguration().depth(...).samples(4).space(...))`
+selects a depth attachment (`GPU_DEPTH_NONE`, `GPU_DEPTH_FLOAT32`,
+`GPU_DEPTH_FLOAT32_STENCIL8`), 1 or 4 samples resolved into the frame, and
+the color space frames present in (`GPU_COLOR_SPACE_SRGB`,
+`GPU_COLOR_SPACE_DISPLAY_P3`, `GPU_COLOR_SPACE_REC2020`,
+`GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16`). It may be called before `poll()`.
+`supportsColorSpace(space)` says whether the view's display presents a
+space; a space it does not present falls back to Display P3 and then sRGB,
+and `configuration().colorSpace` reports the one in use. Make pipelines from
+`frameRenderer().renderState()` after configuring, and again when the
+configuration or its color space changes. A view that is never configured
+draws as before: no depth, one sample, sRGB. On macOS a configured view owns
+the layer's color space and extended range, so `setExtendedDynamicRange`
+only records its preference there. The Shim views render offscreen in the
+space they settled on, and the window presents in the widest space its
+views use; the painter converts the rest.
+
 `GUI.capture(root, layers)` returns an image of a view subtree with each
 `GUICaptureLayer`'s completed GPU readback composed in. It does not depend on
 capturing an unlocked desktop. The Linux window already composites its GPU

@@ -134,6 +134,7 @@ bool btrcShimWindowSetPixelCursor(BtrcShimWindow *w, const unsigned char *rgba, 
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow *w, bool enabled) { btrcWaylandWindowSetEdr(w ? w->native : NULL, enabled); }
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowCurrentEdrHeadroom(w ? w->native : NULL); }
 double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowPotentialEdrHeadroom(w ? w->native : NULL); }
+void btrcShimWindowSetColorSpace(BtrcShimWindow *w, int colorSpace) { btrcWaylandWindowSetColorSpace(w ? w->native : NULL, colorSpace); }
 void btrcShimWindowSetTitle(BtrcShimWindow *w, const char *title) { btrcWaylandAccessibilityChanged(); btrcWaylandWindowTitle(w->native, title); }
 void btrcShimWindowSetSize(BtrcShimWindow *w, int width, int height) { btrcWaylandWindowResize(w->native, width, height); }
 void btrcShimWindowSetMinimumSize(BtrcShimWindow *w, int width, int height) { btrcWaylandWindowMinimum(w->native, width, height); }
