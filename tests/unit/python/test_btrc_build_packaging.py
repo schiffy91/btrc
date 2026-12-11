@@ -275,29 +275,134 @@ def test_macos_bundle_rejects_a_plist_that_disagrees_with_the_manifest(btrc_buil
     assert "placeholder '@UNSET@' has no value" in result.stderr
 
 
-@pytest.mark.skipif(not LINUX, reason="Linux bundles read libraries with ldd on a Linux host")
-def test_linux_appdir_has_an_fhs_tree_without_store_paths(btrc_build, tmp_path):
-    workspace = _minimal_workspace(
-        tmp_path / "ws",
-        '[bundle]\nbin = "app"\nname = "Example"\nid = "dev.example.app"\nversion = "1.2.3"\nsummary = "An example"\n'
-        'helpers = ["helper"]\nresources = ["note.txt"]\n\n[bundle.linux]\ncategories = ["Development"]\n',
+def _shared_library_workspace(root: Path) -> Path:
+    """A Linux workspace whose app loads libgreet.so.1 (found through its build
+    run path), which loads libinner.so: a Nix-style dependency closure."""
+    vendor = root / "vendor"
+    lib = vendor / "lib"
+    lib.mkdir(parents=True)
+    _write_text(vendor / "include" / "greet.h", "#ifndef GREET_H\n#define GREET_H\nint greetValue(void);\n#endif\n")
+    _write_text(vendor / "inner.c", "int innerValue(void) { return 40; }\n")
+    _write_text(vendor / "greet.c", "int innerValue(void);\nint greetValue(void) { return innerValue() + 2; }\n")
+    compiler = os.environ.get("CC", "cc")
+    subprocess.run(
+        [compiler, "-shared", "-fPIC", str(vendor / "inner.c"), "-Wl,-soname,libinner.so", "-o", str(lib / "libinner.so")],
+        check=True,
     )
-    _write_text(workspace / "note.txt", "note\n")
-    result = _run(btrc_build, ["bundle", "--out", str(tmp_path / "out"), "--no-appimage", "--debug"], workspace)
+    subprocess.run(
+        [
+            compiler,
+            "-shared",
+            "-fPIC",
+            str(vendor / "greet.c"),
+            "-L",
+            str(lib),
+            "-linner",
+            f"-Wl,-rpath,{lib}",
+            "-Wl,-soname,libgreet.so.1",
+            "-o",
+            str(lib / "libgreet.so.1"),
+        ],
+        check=True,
+    )
+    (lib / "libgreet.so").symlink_to("libgreet.so.1")
+    _write_text(
+        vendor / "pkgconfig" / "greet.pc",
+        f"Name: greet\nDescription: test\nVersion: 1\nCflags: -I{vendor / 'include'}\nLibs: -L{lib} -Wl,-rpath,{lib} -lgreet\n",
+    )
+    _write_text(
+        root / "btrc.toml",
+        """manifest-version = 1
+
+[package]
+name = "greetApp"
+
+[[native.pkg-config]]
+name = "greet"
+modules = ["Greet"]
+os = ["linux"]
+
+[[native.bindings]]
+module = "Greet"
+header = "vendor/include/greet.h"
+language = "c"
+standard = "c11"
+symbols = ["greetValue"]
+os = ["linux"]
+
+[workspace]
+build_dir = "build"
+
+[bin.greet-app]
+entry = "Main.btrc"
+
+[bin.greet-helper]
+entry = "Helper.btrc"
+
+[bundle]
+bin = "greet-app"
+name = "Greet App"
+id = "dev.btrc.greet-app"
+version = "1.4.2"
+summary = "Greets through two libraries"
+icon = "icon.png"
+helpers = ["greet-helper"]
+resources = ["note.txt"]
+
+[bundle.linux]
+categories = ["Development"]
+""",
+    )
+    _write_text(root / "Greet.btrc", "class Greet {\n\tclass int value() { return greetValue(); }\n}\n")
+    _write_text(
+        root / "Main.btrc",
+        'import ./Greet.btrc;\n\nint main() {\n\tprint(f"greet {Greet.value()}");\n\treturn Greet.value() == 42 ? 0 : 1;\n}\n',
+    )
+    _write_text(root / "Helper.btrc", 'int main() {\n\tprint("helper ok");\n\treturn 0;\n}\n')
+    _write_text(root / "note.txt", "note\n")
+    # A 48x48 PNG header is all the icon placement reads.
+    (root / "icon.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (48).to_bytes(4, "big") * 2 + b"\x08\x06\x00\x00\x00")
+    return root
+
+
+@pytest.mark.skipif(not LINUX, reason="Linux bundles read libraries with ldd on a Linux host")
+def test_linux_appdir_bundles_libraries_in_an_fhs_tree(btrc_build, tmp_path):
+    workspace = _shared_library_workspace(tmp_path / "ws")
+    env = {"PKG_CONFIG_PATH": str(workspace / "vendor" / "pkgconfig")}
+    result = _run(btrc_build, ["bundle", "--out", str(tmp_path / "out"), "--no-appimage", "--debug"], workspace, env)
     assert result.returncode == 0, result.stdout + result.stderr
-    appdir = tmp_path / "out" / "Example.AppDir"
+    appdir = tmp_path / "out" / "Greet App.AppDir"
     usr = appdir / "usr"
-    assert (usr / "bin" / "app").is_file() and (usr / "bin" / "helper").is_file()
-    assert (usr / "share" / "app" / "note.txt").read_text() == "note\n"
-    desktop = (usr / "share" / "applications" / "dev.example.app.desktop").read_text()
-    assert "Exec=app" in desktop and "Categories=Development;" in desktop and "Comment=An example" in desktop
-    assert (appdir / "dev.example.app.desktop").read_text() == desktop
+    assert sorted(path.name for path in (usr / "bin").iterdir()) == ["greet-app", "greet-helper"]
+    assert sorted(path.name for path in (usr / "lib").iterdir()) == ["libgreet.so.1", "libinner.so"]
+    assert (usr / "share" / "greet-app" / "note.txt").read_text() == "note\n"
+    desktop = (usr / "share" / "applications" / "dev.btrc.greet-app.desktop").read_text()
+    assert "Exec=greet-app" in desktop and "Categories=Development;" in desktop
+    assert "Comment=Greets through two libraries" in desktop and "Icon=dev.btrc.greet-app" in desktop
+    assert (appdir / "dev.btrc.greet-app.desktop").read_text() == desktop
+    assert (usr / "share" / "icons" / "hicolor" / "48x48" / "apps" / "dev.btrc.greet-app.png").is_file()
+    assert os.readlink(appdir / ".DirIcon") == "dev.btrc.greet-app.png"
     assert os.access(appdir / "AppRun", os.X_OK)
+
+    def patchelf(*args: str) -> str:
+        return subprocess.run(["patchelf", *args], capture_output=True, text=True, check=True).stdout.strip()
+
     for program in (usr / "bin").iterdir():
-        interpreter = subprocess.run(["patchelf", "--print-interpreter", str(program)], capture_output=True, text=True, check=True)
-        assert interpreter.stdout.strip() in {"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"}
-        rpath = subprocess.run(["patchelf", "--print-rpath", str(program)], capture_output=True, text=True, check=True)
-        assert rpath.stdout.strip() == "$ORIGIN/../lib"
+        assert patchelf("--print-interpreter", str(program)) in {"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"}
+        assert patchelf("--print-rpath", str(program)) == "$ORIGIN/../lib"
+    for library in (usr / "lib").iterdir():
+        assert patchelf("--print-rpath", str(library)) == "$ORIGIN"
+        assert str(workspace) not in library.read_bytes().decode("latin-1")
+
+    # The vendored libraries move away, so only the AppDir's copies can satisfy
+    # the loads. The build's own loader runs the program: a NixOS host has no
+    # FHS loader at the standard path unless nix-ld provides one.
+    loader = patchelf("--print-interpreter", str(workspace / "build" / "bin" / "greet-app"))
+    shutil.move(str(workspace / "vendor"), str(tmp_path / "vendor-moved"))
+    env = {key: value for key, value in os.environ.items() if key != "LD_LIBRARY_PATH"}
+    launched = subprocess.run([loader, str(usr / "bin" / "greet-app")], capture_output=True, text=True, timeout=30, env=env)
+    assert launched.returncode == 0, launched.stderr
+    assert launched.stdout.strip() == "greet 42"
 
 
 @pytest.mark.skipif(shutil.which("zig") is None or os.name == "nt", reason="cross-builds Windows executables with zig")
