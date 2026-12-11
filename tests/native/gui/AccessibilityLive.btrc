@@ -1,0 +1,202 @@
+// Drawn elements reach NSAccessibility: a test process reads its own window
+// through the NSAccessibility protocol the system's accessibility server
+// uses, and performs assistive actions the same way. No screen reader runs
+// and no input is injected.
+
+import Library.Core.Time.Timer;
+import Library.Testing.Expect;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IWindow;
+import Library.UI.Render;
+
+class Panel implements IUISurfaceContent, IAccessibleActions {
+	public int presses = 0;
+	public double volume = 5.0;
+	public bool muted = false;
+	public string status = "Ready";
+	public long long focusedKey = -1LL;
+	public bool cancelled = false;
+
+	public void build(UILayoutArena layout) {
+		layout.open(UIIds.of("panel"), UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withPadding(20.0f).withGap(10.0f));
+		layout.leaf(UIIds.of("play"), UILayoutStyle.row().withSize(UISizing.fixed(100.0f), UISizing.fixed(32.0f)));
+		layout.leaf(UIIds.of("volume"), UILayoutStyle.row().withSize(UISizing.fixed(200.0f), UISizing.fixed(24.0f)));
+		layout.leaf(UIIds.of("mute"), UILayoutStyle.row().withSize(UISizing.fixed(24.0f), UISizing.fixed(24.0f)));
+		layout.leaf(UIIds.of("status"), UILayoutStyle.row().withSize(UISizing.fixed(200.0f), UISizing.fixed(20.0f)));
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		commands.rectangle(layout.boxOf(UIIds.of("panel")), UIColors.hex(0x1C1C1EFF), 12.0f);
+		commands.rectangle(layout.boxOf(UIIds.of("play")), UIColors.hex(0x0A84FFFF), 8.0f, 1);
+	}
+
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		tree.begin();
+		AccessibleElements.add(tree, layout, UIIds.of("panel"), ACCESSIBLE_GROUP, "Player");
+		var play = AccessibleElements.add(tree, layout, UIIds.of("play"), ACCESSIBLE_BUTTON, "Play", UIIds.of("panel"));
+		if (play != null) {
+			play.hint = "Starts playback";
+			play.focused = self.focusedKey == AccessibleElements.keyOf(UIIds.of("play"));
+		}
+		var volume = AccessibleElements.add(tree, layout, UIIds.of("volume"), ACCESSIBLE_SLIDER, "Volume", UIIds.of("panel"));
+		if (volume != null) { volume.range(self.volume, 0.0, 10.0); }
+		var mute = AccessibleElements.add(tree, layout, UIIds.of("mute"), ACCESSIBLE_CHECKBOX, "Mute", UIIds.of("panel"));
+		if (mute != null) {
+			mute.checked = self.muted;
+			mute.enabled = self.presses < 5;
+		}
+		var status = AccessibleElements.add(tree, layout, UIIds.of("status"), ACCESSIBLE_TEXT, "Status", UIIds.of("panel"));
+		if (status != null) {
+			status.value = self.status;
+			status.live = ACCESSIBLE_LIVE_POLITE;
+		}
+		tree.end();
+	}
+
+	public bool accessibleAction(long long key, AccessibleAction action) {
+		if (key == AccessibleElements.keyOf(UIIds.of("play")) && action == ACCESSIBLE_ACTION_PRESS) {
+			self.presses++;
+			self.status = "Playing";
+			return true;
+		}
+		if (key == AccessibleElements.keyOf(UIIds.of("volume")) && action == ACCESSIBLE_ACTION_INCREMENT) {
+			self.volume += 1.0;
+			return true;
+		}
+		if (key == AccessibleElements.keyOf(UIIds.of("volume")) && action == ACCESSIBLE_ACTION_DECREMENT) {
+			self.volume -= 1.0;
+			return true;
+		}
+		if (key == AccessibleElements.keyOf(UIIds.of("mute")) && action == ACCESSIBLE_ACTION_PRESS) {
+			self.muted = !self.muted;
+			return true;
+		}
+		if (action == ACCESSIBLE_ACTION_FOCUS) {
+			self.focusedKey = key;
+			return true;
+		}
+		if (action == ACCESSIBLE_ACTION_CANCEL) {
+			self.cancelled = true;
+			return true;
+		}
+		return false;
+	}
+}
+
+class Journey implements IApplicationWork {
+	public UISurface surface;
+	public Panel panel;
+	public AccessibilityBridge bridge;
+	public AccessibilityTree tree = AccessibilityTree();
+	public bool done = false;
+	private int _step = 0;
+	private Timer _deadline = Timer();
+
+	public Journey(UISurface surface, Panel panel, AccessibilityBridge bridge) {
+		self.surface = surface;
+		self.panel = panel;
+		self.bridge = bridge;
+		self._deadline.start();
+	}
+
+	private int indexOf(string label) {
+		for (int index = 0; index < self.bridge.exposedCount(); index++) {
+			if (self.bridge.exposed(index).label == label) { return index; }
+		}
+		return -1;
+	}
+
+	private void refresh() {
+		self.surface.update(360.0f, 240.0f);
+		self.panel.describe(self.tree, self.surface.layout());
+		self.bridge.update(self.tree);
+	}
+
+	public void run() {
+		if (self._deadline.elapsed() > 15.0f) { throw f"timeout at step {self._step}"; }
+		if (self._step == 0) {
+			self.refresh();
+			Expect.isTrue(self.bridge.exposedCount() == 5);
+			var group = self.bridge.exposed(0);
+			Expect.isTrue(group.role == "AXGroup" && group.label == "Player" && group.depth == 0);
+			var play = self.bridge.exposed(self.indexOf("Play"));
+			Expect.isTrue(play.role == "AXButton" && play.depth == 1 && play.enabled);
+			Expect.isTrue(play.width == 100.0 && play.height == 32.0);
+			var volume = self.bridge.exposed(self.indexOf("Volume"));
+			Expect.isTrue(volume.role == "AXSlider" && volume.value == "5");
+			var mute = self.bridge.exposed(self.indexOf("Mute"));
+			Expect.isTrue(mute.role == "AXCheckBox" && mute.value == "0");
+			var status = self.bridge.exposed(self.indexOf("Status"));
+			Expect.isTrue(status.role == "AXStaticText" && status.value == "Ready");
+			print(f"PASS: five drawn elements exposed: {group.role} {play.role} {volume.role} {mute.role} {status.role}");
+			self._step = 1;
+		} else if (self._step == 1) {
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_PRESS));
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Volume"), ACCESSIBLE_ACTION_INCREMENT));
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Mute"), ACCESSIBLE_ACTION_PRESS));
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Play"), ACCESSIBLE_ACTION_FOCUS));
+			Expect.isTrue(self.bridge.performExposed(self.indexOf("Player"), ACCESSIBLE_ACTION_CANCEL));
+			Expect.isTrue(self.panel.presses == 1 && self.panel.volume == 6.0 && self.panel.muted && self.panel.cancelled);
+			Expect.isTrue(self.panel.focusedKey == AccessibleElements.keyOf(UIIds.of("play")));
+			self.refresh();
+			Expect.isTrue(self.bridge.exposed(self.indexOf("Volume")).value == "6");
+			Expect.isTrue(self.bridge.exposed(self.indexOf("Mute")).value == "1");
+			Expect.isTrue(self.bridge.exposed(self.indexOf("Play")).focused);
+			Expect.isTrue(self.tree.announcementCount == 1 && self.tree.announcement(0) == "Status Playing");
+			print("PASS: press, increment, focus and cancel reached the elements and their new state is exposed");
+			self._step = 2;
+		} else if (self._step == 2) {
+			long long hit = self.bridge.keyAt(30.0, 30.0);
+			Expect.isTrue(hit == AccessibleElements.keyOf(UIIds.of("play")));
+			long long slider = self.bridge.keyAt(40.0, 75.0);
+			Expect.isTrue(slider == AccessibleElements.keyOf(UIIds.of("volume")));
+			self.panel.presses = 5;
+			self.refresh();
+			Expect.isTrue(!self.bridge.exposed(self.indexOf("Mute")).enabled);
+			Expect.isTrue(!self.bridge.performExposed(self.indexOf("Mute"), ACCESSIBLE_ACTION_PRESS));
+			print("PASS: hit testing finds drawn elements and a disabled element refuses actions");
+			self.tree.mirrorWidth = 360.0;
+			self.refresh();
+			Expect.isTrue(self.bridge.keyAt(300.0, 30.0) == AccessibleElements.keyOf(UIIds.of("play")));
+			print("PASS: a mirrored description puts elements on the right");
+			self.bridge.close();
+			Expect.isTrue(self.bridge.exposedCount() == 0);
+			self.surface.close();
+			self.done = true;
+			GUI.requestQuit();
+			return;
+		}
+		GUI.postAfter(0.01, self);
+	}
+}
+
+int main() {
+	string? path = UIFontSet.systemFontPath();
+	if (path == null) { return 77; }
+	GUI.initialize();
+	var window = GUI.createWindow("Accessibility", 360.0, 240.0);
+	var root = GUI.createContainer();
+	var view = GUI.createGPUView(true);
+	root.attach(view);
+	window.attachRoot(root);
+	var panel = Panel();
+	var surface = UISurface(panel, UIFontSet(path));
+	surface.attach(window, view);
+	surface.arrange(0.0, 0.0, 360.0, 240.0);
+	window.show();
+	var bridge = AccessibilityBridge.attach(view, panel);
+	if (bridge == null) { throw "no accessibility bridge on macOS"; }
+	var journey = Journey(surface, panel, bridge);
+	GUI.postAfter(0.1, journey);
+	GUI.run();
+	Expect.isTrue(journey.done);
+	GUI.close();
+	return 0;
+}

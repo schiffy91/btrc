@@ -1,0 +1,9 @@
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IView;
+
+/* No platform bridge for drawn elements on this target. */
+class AccessibilityHostProvider {
+	class string platformApi() { return "none"; }
+	class IAccessibilityHost? attach(IView view, IAccessibleActions actions) { return null; }
+}

@@ -1,0 +1,124 @@
+//! Hands an `AccessibilityTree` to the platform's accessibility API for a
+//! view that draws its own elements, and sends assistive actions back.
+//!
+//! `AccessibilityBridge.attach(view, actions)` returns a bridge where the
+//! platform has one and null where it does not. After each frame the
+//! content calls `update(tree)`; the bridge exposes the elements as the
+//! view's accessibility children, posts the notifications screen readers
+//! follow (layout, value and focus changes) and speaks the tree's
+//! announcements. When assistive technology presses, increments,
+//! decrements, focuses or cancels an element, `actions` hears it on the UI
+//! thread.
+//!
+//! `exposedCount`, `exposed`, `performExposed` and `keyAt` read the view's
+//! tree back through the same platform API that assistive technology uses,
+//! so a test in the process can check what a screen reader would find.
+//!
+//! @platform macos full NSAccessibilityElement children of the view, with
+//! press, increment, decrement, focus and cancel, announcements and hit
+//! testing.
+//! @platform linux unsupported `attach` returns null: drawn elements are
+//! not yet published over AT-SPI.
+//! @platform windows unsupported `attach` returns null: no UI Automation
+//! provider for drawn elements yet.
+//! @platform ios unsupported `attach` returns null: no UIAccessibility
+//! elements for drawn views yet.
+//! @platform android unsupported `attach` returns null: no
+//! AccessibilityNodeProvider for drawn views yet.
+//! @platform web unsupported `attach` returns null: no ARIA mirror for the
+//! canvas yet.
+//!
+//! @example
+//!     import Library.UI.Native.AccessibilityBridge;
+//!
+//!     if (AccessibilityBridge.platformApi() == "") { return 1; }
+
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IView;
+
+/// What a platform bridge does; `AccessibilityBridge` wraps one.
+interface IAccessibilityHost {
+	/// Exposes a description.
+	///
+	/// @param tree the description
+	void update(AccessibilityTree tree);
+	/// Removes the elements from the view and stops delivering actions.
+	void close();
+	/// How many elements the view exposes, nested ones included.
+	///
+	/// @returns the count
+	int exposedCount();
+	/// An exposed element, depth first.
+	///
+	/// @param index from 0 to `exposedCount() - 1`
+	/// @returns what the platform reports
+	ExposedAccessible exposed(int index);
+	/// Performs an action through the platform API.
+	///
+	/// @param index the exposed element
+	/// @param action what to do
+	/// @returns whether the platform accepted it
+	bool performExposed(int index, AccessibleAction action);
+	/// The element the platform's hit testing finds at a point.
+	///
+	/// @param x view points from the left
+	/// @param y view points from the top
+	/// @returns its key, or -1
+	long long keyAt(double x, double y);
+}
+
+/// The platform accessibility of one drawn view.
+class AccessibilityBridge {
+	private IAccessibilityHost _host;
+
+	private AccessibilityBridge(IAccessibilityHost host) { self._host = host; }
+
+	/// The platform API the bridge uses here.
+	///
+	/// @returns a short name, as `NSAccessibility`, or "none"
+	class string platformApi() { return AccessibilityHostProvider.platformApi(); }
+
+	/// Exposes a view's drawn elements.
+	///
+	/// @param view the view the elements are drawn in
+	/// @param actions who performs assistive actions
+	/// @returns the bridge, or null where the platform has none
+	class AccessibilityBridge? attach(IView view, IAccessibleActions actions) {
+		IAccessibilityHost? host = AccessibilityHostProvider.attach(view, actions);
+		if (host == null) { return null; }
+		return AccessibilityBridge(host);
+	}
+
+	/// Exposes a description; call after each frame that changed it.
+	///
+	/// @param tree the description
+	public void update(AccessibilityTree tree) { self._host.update(tree); }
+
+	/// Removes the elements from the view.
+	public void close() { self._host.close(); }
+
+	/// How many elements the view exposes, nested ones included.
+	///
+	/// @returns the count
+	public int exposedCount() { return self._host.exposedCount(); }
+
+	/// An exposed element, depth first, as the platform reports it.
+	///
+	/// @param index from 0 to `exposedCount() - 1`
+	/// @returns the reading
+	public ExposedAccessible exposed(int index) { return self._host.exposed(index); }
+
+	/// Performs an action the way assistive technology does.
+	///
+	/// @param index the exposed element
+	/// @param action what to do
+	/// @returns whether the platform accepted it
+	public bool performExposed(int index, AccessibleAction action) { return self._host.performExposed(index, action); }
+
+	/// The element the platform's hit testing finds at a point.
+	///
+	/// @param x view points from the left
+	/// @param y view points from the top
+	/// @returns its key, or -1
+	public long long keyAt(double x, double y) { return self._host.keyAt(x, y); }
+}
