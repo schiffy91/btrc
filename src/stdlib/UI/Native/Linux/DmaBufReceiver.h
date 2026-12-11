@@ -5,7 +5,12 @@
 
 /* One local Unix datagram per completed, immutable image. The 64-byte
  * little-endian header starts with "BTF1". SCM_RIGHTS carries one fd per
- * plane in the same order. Row zero is at the top of the image. */
+ * plane in the same order. Row zero is at the top of the image.
+ *
+ * The datagram is the signal: a view that announces frames watches the
+ * socket and counts each valid datagram once. It reads two ahead at most, so
+ * a producer that outruns the consumer fills the socket's queue and its
+ * nonblocking sendmsg fails with EAGAIN. */
 typedef struct {
     uint32_t magic, width, height, fourcc;
     uint64_t modifier;
@@ -23,5 +28,10 @@ BtrcDmaBufReceiver* btrcDmaBufListen(int producerPid);
 const char* btrcDmaBufAddress(BtrcDmaBufReceiver* receiver);
 void btrcDmaBufDisconnect(BtrcDmaBufReceiver* receiver);
 bool btrcDmaBufReceive(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame);
+/* As btrcDmaBufReceive, telling an empty queue from a refused datagram:
+ * 1 with a frame, 0 when nothing waits, -1 when one waited and was refused. */
+int btrcDmaBufTake(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame);
+/* The socket, readable when a datagram waits. The receiver keeps it. */
+int btrcDmaBufDescriptor(BtrcDmaBufReceiver* receiver);
 void btrcDmaBufRelease(BtrcDmaBufFrame* frame);
 #endif

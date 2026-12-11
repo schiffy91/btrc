@@ -1,0 +1,208 @@
+import Library.System.Terminal.Console;
+import Library.UI.Native;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.Canvas2DView;
+import Library.Media.Image;
+
+/* Draws one scene that uses every kind of command, reads the window back
+ * through GUI.capture and checks pixels whose colour the scene fixes. Then it
+ * moves the view without setting the drawing again, to show the view redraws
+ * from what it kept, and empties it. Prints "ok" and exits 0, or the first
+ * pixel that is wrong. */
+class CanvasCheck implements IApplicationWork {
+	private IWindow window;
+	private IContainer root;
+	private ICanvas2DView canvas;
+	private int step = 0;
+	public string verdict = "did not finish";
+
+	public CanvasCheck(IWindow window, IContainer root, ICanvas2DView canvas) {
+		self.window = window;
+		self.root = root;
+		self.canvas = canvas;
+	}
+
+	class Canvas2DDrawing scene() {
+		var drawing = Canvas2DDrawing();
+		drawing.setFill(RGBA(255, 255, 255));
+		drawing.fillRect(0.0, 0.0, 320.0, 240.0);
+		drawing.setFill(RGBA(200, 30, 30));
+		drawing.fillRect(20.0, 20.0, 60.0, 40.0);
+		drawing.setFill(RGBA(30, 160, 60));
+		drawing.fillRoundedRect(100.0, 20.0, 80.0, 60.0, 20.0);
+		var triangle = Canvas2DPath();
+		triangle.moveTo(200.0, 20.0);
+		triangle.lineTo(300.0, 20.0);
+		triangle.lineTo(250.0, 90.0);
+		triangle.close();
+		drawing.setFill(RGBA(30, 30, 200));
+		drawing.fillPath(triangle);
+		var line = Canvas2DPath();
+		line.moveTo(20.0, 100.0);
+		line.lineTo(120.0, 100.0);
+		drawing.setStroke(RGBA(0, 0, 0), 10.0);
+		drawing.strokePath(line);
+
+		/* A save keeps the blue fill; the magenta one ends with the restore. */
+		drawing.save();
+		drawing.translate(160.0, 100.0);
+		drawing.rotate(Math.PIDouble() / 2.0);
+		drawing.setFill(RGBA(200, 0, 200));
+		drawing.fillRect(0.0, 0.0, 40.0, 10.0);
+		drawing.restore();
+		drawing.fillRect(180.0, 100.0, 10.0, 10.0);
+		drawing.save();
+		drawing.clipRect(20.0, 130.0, 40.0, 40.0);
+		drawing.setFill(RGBA(0, 180, 180));
+		drawing.fillRect(0.0, 120.0, 200.0, 80.0);
+		drawing.restore();
+		var curve = Canvas2DPath();
+		curve.moveTo(100.0, 170.0);
+		curve.cubicTo(100.0, 130.0, 160.0, 130.0, 160.0, 170.0);
+		curve.quadTo(130.0, 190.0, 100.0, 170.0);
+		drawing.save();
+		drawing.clipPath(curve);
+		drawing.setFill(RGBA(240, 140, 0));
+		drawing.fillRect(90.0, 120.0, 90.0, 80.0);
+		drawing.restore();
+		var fade = Canvas2DGradient.linear(200.0, 130.0, 300.0, 130.0);
+		fade.addStop(0.0, RGBA(255, 0, 0));
+		fade.addStop(1.0, RGBA(0, 0, 255));
+		drawing.setFillGradient(fade);
+		drawing.fillRect(200.0, 130.0, 100.0, 40.0);
+		var glow = Canvas2DGradient.radial(270.0, 205.0, 20.0);
+		glow.addStop(0.0, RGBA(0, 200, 0));
+		glow.addStop(1.0, RGBA(230, 230, 0));
+		drawing.setFillGradient(glow);
+		drawing.fillRect(240.0, 180.0, 60.0, 50.0);
+		var tile = Image(4, 4);
+		tile.fillRect(0, 0, 2, 2, RGBA(200, 30, 30));
+		tile.fillRect(2, 0, 2, 2, RGBA(30, 160, 60));
+		tile.fillRect(0, 2, 2, 2, RGBA(30, 30, 200));
+		tile.fillRect(2, 2, 2, 2, RGBA(0, 0, 0));
+		drawing.drawImage(tile, 20.0, 180.0, 40.0, 40.0);
+		drawing.setFill(RGBA(0, 0, 0));
+		drawing.fillText("HHHH", 80.0, 196.0, 32.0, 700);
+		drawing.setStroke(RGBA(120, 0, 120), 4.0);
+		drawing.strokeRoundedRect(300.0, 100.0, 16.0, 16.0, 4.0);
+		return drawing;
+	}
+
+	private Image picture() {
+		var image = GUI.capture(self.root, []);
+		if (image.width < 320 || image.width % 320 != 0 || image.height != image.width / 320 * 240) { throw f"The capture is {image.width} by {image.height}"; }
+		return image;
+	}
+
+	private void expect(Image image, double x, double y, int red, int green, int blue, int slack, string what) {
+		int scale = image.width / 320;
+		var pixel = image.pixel((int)(x * (double)scale), (int)(y * (double)scale));
+		if (Math.abs(pixel.red - red) > slack || Math.abs(pixel.green - green) > slack || Math.abs(pixel.blue - blue) > slack) {
+			throw f"{what}: ({x}, {y}) is {pixel.red} {pixel.green} {pixel.blue}, expected {red} {green} {blue}";
+		}
+	}
+
+	/* How many pixels of a box, in points, are darker than mid grey. */
+	private int ink(Image image, int left, int top, int width, int height) {
+		int scale = image.width / 320;
+		int count = 0;
+		for (int y = top * scale; y < (top + height) * scale; y++) {
+			for (int x = left * scale; x < (left + width) * scale; x++) {
+				var pixel = image.pixel(x, y);
+				if (pixel.red + pixel.green + pixel.blue < 384) { count++; }
+			}
+		}
+		return count;
+	}
+
+	private void checkScene(Image image, double dx) {
+		self.expect(image, 5.0 + dx, 5.0, 255, 255, 255, 3, "background");
+		self.expect(image, 50.0 + dx, 40.0, 200, 30, 30, 3, "rectangle");
+		self.expect(image, 85.0 + dx, 40.0, 255, 255, 255, 3, "beside the rectangle");
+		self.expect(image, 140.0 + dx, 50.0, 30, 160, 60, 3, "rounded rectangle");
+		self.expect(image, 102.0 + dx, 22.0, 255, 255, 255, 3, "outside a rounded corner");
+		self.expect(image, 108.0 + dx, 28.0, 30, 160, 60, 3, "inside a rounded corner");
+		self.expect(image, 250.0 + dx, 40.0, 30, 30, 200, 3, "path fill");
+		self.expect(image, 210.0 + dx, 80.0, 255, 255, 255, 3, "beside the path");
+		self.expect(image, 70.0 + dx, 100.0, 0, 0, 0, 3, "stroke");
+		self.expect(image, 70.0 + dx, 97.0, 0, 0, 0, 3, "stroke width");
+		self.expect(image, 70.0 + dx, 92.0, 255, 255, 255, 3, "above the stroke");
+		self.expect(image, 17.0 + dx, 100.0, 0, 0, 0, 3, "round stroke end");
+		self.expect(image, 155.0 + dx, 120.0, 200, 0, 200, 3, "rotated rectangle");
+		self.expect(image, 170.0 + dx, 105.0, 255, 255, 255, 3, "where the rectangle was before turning");
+		self.expect(image, 185.0 + dx, 105.0, 30, 30, 200, 3, "fill brought back by restore");
+		self.expect(image, 40.0 + dx, 150.0, 0, 180, 180, 3, "clipped fill");
+		self.expect(image, 70.0 + dx, 150.0, 255, 255, 255, 3, "outside the clip");
+		self.expect(image, 130.0 + dx, 160.0, 240, 140, 0, 3, "fill clipped to a path");
+		self.expect(image, 95.0 + dx, 135.0, 255, 255, 255, 3, "outside the path clip");
+		self.expect(image, 203.0 + dx, 150.0, 247, 0, 8, 12, "gradient start");
+		self.expect(image, 250.0 + dx, 150.0, 128, 0, 128, 12, "gradient middle");
+		self.expect(image, 297.0 + dx, 150.0, 8, 0, 247, 12, "gradient end");
+		self.expect(image, 270.0 + dx, 205.0, 0, 200, 0, 12, "radial gradient centre");
+		self.expect(image, 243.0 + dx, 183.0, 230, 230, 0, 12, "beyond the radial gradient");
+		self.expect(image, 25.0 + dx, 185.0, 200, 30, 30, 3, "image top left");
+		self.expect(image, 55.0 + dx, 185.0, 30, 160, 60, 3, "image top right");
+		self.expect(image, 25.0 + dx, 215.0, 30, 30, 200, 3, "image bottom left");
+		self.expect(image, 55.0 + dx, 215.0, 0, 0, 0, 3, "image bottom right");
+		self.expect(image, 300.0 + dx, 108.0, 120, 0, 120, 3, "rounded stroke");
+		self.expect(image, 308.0 + dx, 108.0, 255, 255, 255, 3, "inside the rounded stroke");
+		int scale = image.width / 320;
+		int inked = self.ink(image, 80 + (int)dx, 196, 120, 40);
+		if (inked < 400 * scale * scale || inked > 2600 * scale * scale) { throw f"text covers {inked} pixels at scale {scale}"; }
+		if (self.ink(image, 80 + (int)dx, 186, 120, 9) != 0) { throw "text reaches above its line"; }
+	}
+
+	public @ui(blocking) void run() {
+		try {
+			if (self.step == 0) {
+				self.checkScene(self.picture(), 0.0);
+				/* Nothing is drawn again: the view has the drawing and is asked only to move. */
+				self.canvas.arrange(10.0, 0.0, 320.0, 240.0);
+			} else if (self.step == 1) {
+				var moved = self.picture();
+				self.checkScene(moved, 10.0);
+				self.canvas.arrange(0.0, 0.0, 320.0, 240.0);
+				var smaller = Canvas2DDrawing();
+				smaller.setFill(RGBA(30, 30, 200));
+				smaller.fillRect(0.0, 0.0, 160.0, 240.0);
+				self.canvas.setDrawing(smaller);
+			} else if (self.step == 2) {
+				var replaced = self.picture();
+				self.expect(replaced, 50.0, 40.0, 30, 30, 200, 3, "the replacing drawing");
+				self.canvas.setDrawing(null);
+			} else {
+				var empty = self.picture();
+				var left = empty.pixel(50 * (empty.width / 320), 40 * (empty.width / 320));
+				var right = empty.pixel(250 * (empty.width / 320), 40 * (empty.width / 320));
+				if (left.red != right.red || left.green != right.green || left.blue != right.blue) { throw "an emptied canvas still shows a drawing"; }
+				self.verdict = "ok";
+				GUI.requestQuit();
+				return;
+			}
+			self.step++;
+			GUI.postAfter(0.2, self);
+		} catch (string error) {
+			self.verdict = error;
+			GUI.requestQuit();
+		}
+	}
+}
+
+int main() {
+	GUI.initialize();
+	try {
+		var window = GUI.createWindow("Canvas 2D", 320.0, 240.0);
+		var root = GUI.createContainer();
+		window.attachRoot(root);
+		var canvas = Canvas2DView.create();
+		root.attach(canvas);
+		canvas.arrange(0.0, 0.0, 320.0, 240.0);
+		canvas.setDrawing(CanvasCheck.scene());
+		window.show();
+		var check = CanvasCheck(window, root, canvas);
+		GUI.postAfter(0.3, check);
+		GUI.run();
+		Console.log(check.verdict);
+		return check.verdict == "ok" ? 0 : 1;
+	} finally { GUI.close(); }
+}

@@ -1,0 +1,14 @@
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ICanvas2DView;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSCanvas2DView;
+
+class Canvas2DViewProvider {
+	class ICanvas2DView create() {
+		var application = (IMacOSApplication?)GUIApplicationSlot.require();
+		if (application == null) { throw "Canvas views require an active macOS application"; }
+		var view = MacOSCanvas2DView();
+		application.adopt(view);
+		return view;
+	}
+}

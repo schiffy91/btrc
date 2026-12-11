@@ -1,0 +1,54 @@
+//! Canvas view for `web-wasm32`: a `<canvas>` whose 2D context replays one recorded drawing.
+
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.ICanvas2DView;
+import Library.UI.Native.Web.WebView;
+
+/// Browser `<canvas>` implementing `ICanvas2DView`. The page keeps the checked
+/// drawing and redraws it when the element's size or the display's pixel
+/// ratio changes (see `WebDomCanvas2D.h`).
+class WebCanvas2DView extends WebDomView implements ICanvas2DView {
+	/// Creates an empty, transparent `<canvas>` element.
+	public WebCanvas2DView() { self.adoptElement(btrcWebDomCanvas2DCreate()); }
+
+	/// Replaces what the view shows; null empties it. The page copies the drawing now.
+	public void setDrawing(Canvas2DDrawing? drawing) {
+		self.requireOpen();
+		int element = self.elementId();
+		btrcWebDomCanvas2DBegin(element);
+		if (drawing != null) {
+			for (int index = 0; index < drawing.imageCount(); index++) {
+				var image = drawing.image(index);
+				btrcWebDomCanvas2DImage(element, image.data, image.width, image.height);
+			}
+			for (int index = 0; index < drawing.numberCount(); index++) { btrcWebDomCanvas2DNumber(element, drawing.number(index)); }
+		}
+		if (!btrcWebDomCanvas2DEnd(element)) { throw "Canvas view refused the drawing"; }
+	}
+
+	/// Forgets the drawing before the `<canvas>` goes.
+	public void closeSubtree() {
+		if (self.isOpen()) { btrcWebDomCanvas2DRelease(self.elementId()); }
+		self.closeOwnElement();
+	}
+
+	/// Closes a detached view. A view still in a container is closed with it.
+	public CallbackCancellation close() {
+		if (!self.isOpen()) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self.isAttached()) { throw "Detach a view from its parent before closing it"; }
+		self.closeSubtree();
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/// Package provider behind `Library.UI.Native.Canvas2DView` on `web-wasm32`.
+class Canvas2DViewProvider {
+	/// Creates a canvas view for the active GUI application.
+	class ICanvas2DView create() {
+		GUIApplicationSlot.require();
+		return WebCanvas2DView();
+	}
+}

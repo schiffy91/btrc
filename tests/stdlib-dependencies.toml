@@ -59,7 +59,7 @@ frameworks = [
 	"QuartzCore", "Security", "SystemConfiguration", "UniformTypeIdentifiers", "Vision", "WebKit",
 ]
 headers = [
-	"IOSurface/IOSurface.h", "FSKit/*", "IOUSBHost/*", "bsm/libbsm.h", "crt_externs.h", "servers/bootstrap.h", "uuid/uuid.h",
+	"IOSurface/IOSurface.h", "IOSurface/IOSurfaceRef.h", "FSKit/*", "IOUSBHost/*", "bsm/libbsm.h", "crt_externs.h", "servers/bootstrap.h", "uuid/uuid.h",
 	"TargetConditionals.h", "dispatch/dispatch.h",
 	"AppKit/*", "AudioToolbox/*", "AVFoundation/*", "Carbon/*", "CFNetwork/*", "CommonCrypto/*",
 	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreServices/*",
@@ -92,7 +92,7 @@ headers = [
 	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h",
 	"AudioToolbox/*", "AVFAudio/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
 	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "ImageIO/*",
-	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h",
+	"CoreImage/CoreImage.h", "IOSurface/IOSurfaceObjC.h", "IOSurface/IOSurfaceRef.h",
 	"Metal/*", "MetalPerformanceShaders/*", "Network/*", "QuartzCore/*", "Security/*", "UIKit/*", "UniformTypeIdentifiers/*", "Vision/*", "WebKit/*",
 	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "mach-o/*", "mach/*",
 	"net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",

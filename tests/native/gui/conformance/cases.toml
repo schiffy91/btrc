@@ -126,6 +126,16 @@ operations = [
 ]
 
 [[case]]
+name = "canvas.drawing"
+operations = [
+  "Canvas2DView.create", "ICanvas2DView.setDrawing", "Canvas2DDrawing.fillRect",
+  "Canvas2DDrawing.fillRoundedRect", "Canvas2DDrawing.fillPath", "Canvas2DDrawing.strokePath",
+  "Canvas2DDrawing.drawImage", "Canvas2DDrawing.setFill", "Canvas2DDrawing.setStroke",
+  "Canvas2DDrawing.save", "Canvas2DDrawing.restore", "Canvas2DDrawing.translate",
+  "Canvas2DDrawing.scale", "Canvas2DDrawing.clipRect"
+]
+
+[[case]]
 name = "app.post"
 operations = [
   "GUI.initialize", "GUI.post", "IApplication.post", "IApplicationWork.run", "GUI.attachHost",

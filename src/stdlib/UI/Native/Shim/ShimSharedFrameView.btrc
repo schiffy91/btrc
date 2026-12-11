@@ -5,20 +5,48 @@ import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
+import Library.UI.Native.Shim.ShimFrameEvents;
+import Library.UI.Native.Shim;
 
 @RequireNodeOpen(self.node())
-class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
+class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView, IShimFrameSource {
 	private BtrcShimControl* _picture;
+	private ShimFrameEvents? _events = null;
 
 	public ShimSharedFrameView(ShimContext context) {
 		self.adoptNode(ShimViewNode(context));
 		self._picture = btrcShimFrameCreate((unsigned int)self.node().id);
 		if (self._picture == null) { throw "Cannot create native shared frame view"; }
+		self._events = ShimFrameEvents(self.node(), self);
+	}
+
+	@skip(RequireNodeOpen)
+	public void announce(bool announcing, unsigned int window) { if (self._picture != null) { btrcShimFrameAnnounce(self._picture, announcing, window); } }
+
+	@skip(RequireNodeOpen)
+	public bool takeAnnouncement() { return self._picture != null && btrcShimFrameTakeAnnouncement(self._picture); }
+
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler handler, CallbackScope owner) {
+		var events = self._events;
+		if (events == null) { throw "Shared frame view is closed"; }
+		return events.onFrameAvailable(handler, owner);
+	}
+
+	@skip(RequireNodeOpen)
+	public void attachTo(ShimViewHost? host) { self.node().setHost(host); var events = self._events; if (events != null) { events.rehosted(); } }
+
+	/* The native view queued a wake for a frame it counted. */
+	@skip(RequireNodeOpen)
+	public void controlEvent(BtrcShimEvent* event) {
+		var events = self._events;
+		if (events == null || event->type != (unsigned int)BTRC_SHIM_EVENT_CONTROL_ACTIVATED) { return; }
+		if (!events.collect()) { throw "Shared frame handler is unavailable"; }
 	}
 
 	public SharedFrameEndpoint listen(int producerPid) {
 		var address = btrcShimFrameListen(self._picture, producerPid);
 		if (address == null) { throw "Cannot listen for shared frames from that process"; }
+		var events = self._events; if (events != null) { events.restart(); }
 		self.node().invalidate();
 		return SharedFrameEndpoint(Strings.copy((char*)btrcShimFrameTransport()), Strings.copy((char*)address));
 	}
@@ -45,9 +73,14 @@ class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
 	public double fittingHeight() { return (double)self.frameHeight(); }
 
 	@skip(RequireNodeOpen)
-	public void paint(ShimPlacer painter, double x, double y) { painter.place(self._picture, x, y, self.node().width, self.node().height); }
+	public void paint(ShimPlacer painter, double x, double y) {
+		painter.place(self._picture, x, y, self.node().width, self.node().height);
+		/* Wakes queued while the window could not take events were dropped. */
+		var events = self._events; if (events != null) { events.collect(); }
+	}
 
 	private void releaseNative() {
+		var events = self._events; if (events != null) { events.close(); self._events = null; }
 		if (self._picture != null) {
 			btrcShimFrameDisconnect(self._picture);
 			btrcShimControlDestroy(self._picture);

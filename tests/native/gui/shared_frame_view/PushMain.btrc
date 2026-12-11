@@ -1,0 +1,70 @@
+import Library.Interop.Callback;
+import Library.UI.Native;
+import Library.UI.Native.SharedFrameView;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+
+/* Presents each frame from the handler and nowhere else: this program posts
+ * no work and starts no timer, so a frame that is not announced is never
+ * shown and the run ends only when the test's own timeout kills it.
+ * Frame i is 64 + 2i pixels wide; a 32-pixel frame ends the run.
+ *
+ * Arguments: a folder for `address` and `verdict`, the producer's process
+ * id, and how many frames come before the last. */
+class PushedFrames implements ISharedFrameHandler {
+	private ISharedFrameView view;
+	private int expected;
+	private long long calls = 0LL;
+	public string verdict = "the run loop ended before the last frame";
+
+	public PushedFrames(ISharedFrameView view, int expected) {
+		self.view = view;
+		self.expected = expected;
+	}
+
+	private void finish(string verdict) {
+		self.verdict = verdict;
+		GUI.requestQuit();
+	}
+
+	public void frameAvailable(long long sequence) {
+		try {
+			self.calls++;
+			if (sequence != self.calls) { throw f"Announcement {self.calls} carried sequence {sequence}"; }
+			if (!self.view.presentPending()) { throw f"Announced frame {sequence} was not there to present"; }
+			int width = self.view.frameWidth();
+			if (width == 32) {
+				if (self.calls != (long long)self.expected + 1LL) { throw f"The last frame arrived after {self.calls - 1LL} announcements, not {self.expected}"; }
+				if (self.view.presentPending()) { throw "A frame was presented without an announcement"; }
+				self.finish(f"ok {self.expected}");
+				return;
+			}
+			long long wanted = 64LL + 2LL * (sequence - 1LL);
+			if ((long long)width != wanted) { throw f"Announcement {sequence} presented a frame {width} wide, not {wanted}"; }
+		} catch (string error) { self.finish(error); }
+	}
+}
+
+int main(Vector<string> args) {
+	if (args.length != 3) { return 1; }
+	GUI.initialize();
+	try {
+		var window = GUI.createWindow("Shared frame push", 320.0, 160.0);
+		var root = GUI.createContainer();
+		window.attachRoot(root);
+		var view = SharedFrameView.create();
+		root.attach(view);
+		view.arrange(0.0, 0.0, 320.0, 160.0);
+		window.show();
+		var scope = CallbackScope();
+		var frames = PushedFrames(view, args.get(2).toInt());
+		view.onFrameAvailable(frames, scope);
+		var endpoint = view.listen(args.get(1).toInt());
+		if (!FileSystem.writeAtomic(PathTools.join(args.get(0), "address"), endpoint.address(), 0o600)) { return 1; }
+		GUI.run();
+		scope.cancel();
+		if (!FileSystem.writeText(PathTools.join(args.get(0), "verdict"), frames.verdict)) { return 1; }
+		if (!frames.verdict.startsWith("ok ")) { Console.error(frames.verdict); return 1; }
+		return 0;
+	} finally { GUI.close(); }
+}

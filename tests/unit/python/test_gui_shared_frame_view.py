@@ -92,6 +92,93 @@ def test_shared_frame_view_checks_sender_format_and_session(native_project, nati
     exercise_viewer(root, env, viewer, [sender], "42475241", "52474241", check_8k=True)
 
 
+PUSHED_FRAMES = 300
+
+
+@pytest.mark.macos_gui
+def test_shared_frame_view_announces_each_frame_in_order(native_project, native_compile, gui_provider_root):
+    """A second process publishes frames as fast as the port takes them. The viewer starts no
+    timer and posts no work: it presents from frameAvailable alone, and checks the count and order."""
+    root = native_project[0].parent.parent / "frame-push"
+    shutil.copytree(REPO / "tests/native/gui/shared_frame_view", root)
+    plan = root / "Program.link.json"
+    compiled = native_compile(root / "PushMain.btrc", plan_path=plan)
+    assert compiled.successful, str(compiled.failure) + "\n" + "\n".join(map(str, compiled.diagnostics))
+    generated = root / "Program.c"
+    generated.write_text(compiled.c_source)
+    env = {**apple_environment(), "BTRC_GUI_BACKGROUND": "1"}
+
+    def run(command, **kwargs):
+        return subprocess.run(command, env=env, **kwargs)
+
+    viewer = root / "viewer"
+    NativePlanBuilder(runner=run).build(
+        plan_path=plan, generated_c=generated, output=viewer, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+    )
+    sender = root / "sender"
+    run(
+        [
+            "/usr/bin/clang",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            root / "PushProducer.m",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "IOSurface",
+            "-o",
+            sender,
+        ],
+        check=True,
+    )
+    with contextlib.ExitStack() as stack:
+        producer = launch(stack, [sender], env)
+        app = launch(stack, [viewer, root, str(producer.pid), str(PUSHED_FRAMES)], env)
+        address = wait_file(root / "address", app)
+        producer.stdin.write(f"{address} {PUSHED_FRAMES}\n")
+        producer.stdin.flush()
+        assert app.wait(timeout=30) == 0, app.stderr.read()
+        assert (root / "verdict").read_text() == f"ok {PUSHED_FRAMES}"
+        assert producer.wait(timeout=10) == 0, producer.stderr.read()
+        assert re.fullmatch(rf"published {PUSHED_FRAMES} refused \d+", producer.stdout.read().strip())
+
+
+@pytest.mark.linux_gui
+@pytest.mark.parametrize("frontend", ["python", "selfhost"])
+def test_linux_shared_frame_view_announces_each_frame_in_order(tmp_path, request, frontend):
+    require_linux_reader()
+    sources = [("/dev/udmabuf", []), ("/dev/dma_heap/system", ["system"])]
+    available = [args for device, args in sources if os.access(device, os.R_OK | os.W_OK)]
+    if not os.environ.get("WAYLAND_DISPLAY") or not available:
+        pytest.skip("requires Wayland and udmabuf or the Linux system DMA heap")
+    source = REPO / "tests/native/gui/shared_frame_view"
+    viewer = build_provider_program(source / "PushMain.btrc", tmp_path, frontend, False, request)
+    sender = tmp_path / "kernel-producer"
+    subprocess.run(
+        ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", source / "ProducerLinuxKernel.c", "-o", sender],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    frames = 24
+    for args in available:
+        folder = tmp_path / ("system" if args else "udmabuf")
+        folder.mkdir()
+        with contextlib.ExitStack() as stack:
+            env = provider_environment(False)
+            producer = launch(stack, [sender, *args], env)
+            lines = read_output(producer)
+            app = launch(stack, [viewer, folder, str(producer.pid), str(frames)], env)
+            address = wait_file(folder / "address", app)
+            for index in range(frames):
+                assert send(producer, lines, address, 64 + 2 * index, "1") == "sent"
+            assert send(producer, lines, address, 32, "1") == "sent"
+            assert app.wait(timeout=30) == 0, app.stderr.read()
+            assert (folder / "verdict").read_text() == f"ok {frames}"
+
+
 @pytest.mark.linux_gui
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_linux_shared_frame_view(tmp_path, request, frontend):
@@ -190,7 +277,10 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
                     (folder / "reject").touch()
                 (folder / "observe-overlay").touch()
                 wait_file(folder / "mixed", app)
-                observe_shared_pixels(mixed=True)
+                # A compositor that imports the driver's buffers shows the frame on a child
+                # surface; the viewer says so, and the overlay capture has nothing to compare.
+                if not (folder / "direct").exists():
+                    observe_shared_pixels(mixed=True)
                 if case == "capture":
                     assert send(producer, lines, address, 320, "1") == "sent"
                     (folder / "alpha").touch()

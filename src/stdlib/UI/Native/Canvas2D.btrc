@@ -1,0 +1,536 @@
+//! Records 2D drawing for a canvas view to keep and redraw.
+
+import Library.Core.Bytes;
+import Library.Core.Math;
+import Library.Core.Collections.Vector;
+import Library.Media.Image;
+
+/// The commands of a recorded drawing. A drawing is a list of numbers: each
+/// command is its code followed by its operands, in the order given here.
+/// Coordinates are the view's points, x to the right and y down from its
+/// top-left corner. Colour channels are 0 to 255.
+enum Canvas2DCommand {
+	/// Remember the transform and the clip. No operands.
+	CANVAS2D_SAVE = 1,
+	/// Return to the transform and clip of the matching save. No operands.
+	CANVAS2D_RESTORE = 2,
+	/// Apply a transform before the current one: a, b, c, d, e, f, where a
+	/// point becomes (a x + c y + e, b x + d y + f).
+	CANVAS2D_TRANSFORM = 3,
+	/// Keep later drawing inside a rectangle: x, y, width, height.
+	CANVAS2D_CLIP_RECT = 4,
+	/// Keep later drawing inside a rounded rectangle: x, y, width, height, radius.
+	CANVAS2D_CLIP_ROUNDED_RECT = 5,
+	/// Keep later drawing inside a path: the path's numbers (see Canvas2DPath).
+	CANVAS2D_CLIP_PATH = 6,
+	/// Fill with one colour from here on: red, green, blue, alpha.
+	CANVAS2D_FILL_COLOR = 7,
+	/// Fill with a gradient along a line from here on: x0, y0, x1, y1, the
+	/// number of stops, then offset, red, green, blue, alpha for each stop.
+	CANVAS2D_FILL_LINEAR = 8,
+	/// Fill with a gradient outwards from a centre from here on: x, y, radius,
+	/// the number of stops, then offset, red, green, blue, alpha for each stop.
+	CANVAS2D_FILL_RADIAL = 9,
+	/// Stroke with this colour from here on: red, green, blue, alpha.
+	CANVAS2D_STROKE_COLOR = 10,
+	/// Stroke this wide from here on: width.
+	CANVAS2D_STROKE_WIDTH = 11,
+	/// Fill a rectangle: x, y, width, height.
+	CANVAS2D_FILL_RECT = 12,
+	/// Stroke a rectangle's edge: x, y, width, height.
+	CANVAS2D_STROKE_RECT = 13,
+	/// Fill a rounded rectangle: x, y, width, height, radius.
+	CANVAS2D_FILL_ROUNDED_RECT = 14,
+	/// Stroke a rounded rectangle's edge: x, y, width, height, radius.
+	CANVAS2D_STROKE_ROUNDED_RECT = 15,
+	/// Fill a path: the path's numbers.
+	CANVAS2D_FILL_PATH = 16,
+	/// Stroke a path: the path's numbers.
+	CANVAS2D_STROKE_PATH = 17,
+	/// Fill one line of text: x, y, size, weight, the number of UTF-8 bytes,
+	/// then each byte. (x, y) is the top-left corner of the line.
+	CANVAS2D_FILL_TEXT = 18,
+	/// Draw an image into a rectangle: the image's index, x, y, width, height.
+	CANVAS2D_DRAW_IMAGE = 19
+};
+
+/// The steps of a recorded path. A path is the count of the numbers that
+/// follow, then each step's code and its points.
+enum Canvas2DPathStep {
+	/// Start a new figure: x, y.
+	CANVAS2D_MOVE = 0,
+	/// A straight line to a point: x, y.
+	CANVAS2D_LINE = 1,
+	/// A quadratic curve: control x, control y, x, y.
+	CANVAS2D_QUAD = 2,
+	/// A cubic curve: first control x, y, second control x, y, x, y.
+	CANVAS2D_CUBIC = 3,
+	/// A straight line back to the figure's start. No points.
+	CANVAS2D_CLOSE = 4
+};
+
+/// An outline made of straight lines and curves. Figures fill by the nonzero
+/// winding rule.
+///
+/// @example A triangle
+/// ```btrc
+/// import Library.UI.Native.Canvas2D;
+///
+/// var triangle = Canvas2DPath();
+/// triangle.moveTo(10.0, 10.0);
+/// triangle.lineTo(90.0, 10.0);
+/// triangle.lineTo(50.0, 80.0);
+/// triangle.close();
+/// if (triangle.isEmpty()) { return 1; }
+/// ```
+class Canvas2DPath {
+	private Vector<double> _steps = [];
+	private bool _started = false;
+
+	/// Makes an empty path.
+	public Canvas2DPath() {}
+
+	private void point(double x, double y) {
+		if (!Math.isFinite(x) || !Math.isFinite(y)) { throw "Canvas path points must be finite"; }
+		self._steps.push(x);
+		self._steps.push(y);
+	}
+
+	private void requireStarted() { if (!self._started) { throw "A canvas path starts with moveTo"; } }
+
+	/// Starts a new figure at a point.
+	public void moveTo(double x, double y) {
+		self._steps.push((double)CANVAS2D_MOVE);
+		self.point(x, y);
+		self._started = true;
+	}
+
+	/// Adds a straight line from the current point.
+	public void lineTo(double x, double y) {
+		self.requireStarted();
+		self._steps.push((double)CANVAS2D_LINE);
+		self.point(x, y);
+	}
+
+	/// Adds a quadratic curve from the current point, bent towards the control point.
+	public void quadTo(double controlX, double controlY, double x, double y) {
+		self.requireStarted();
+		self._steps.push((double)CANVAS2D_QUAD);
+		self.point(controlX, controlY);
+		self.point(x, y);
+	}
+
+	/// Adds a cubic curve from the current point, bent towards two control points.
+	public void cubicTo(double firstX, double firstY, double secondX, double secondY, double x, double y) {
+		self.requireStarted();
+		self._steps.push((double)CANVAS2D_CUBIC);
+		self.point(firstX, firstY);
+		self.point(secondX, secondY);
+		self.point(x, y);
+	}
+
+	/// Joins the current point to the start of its figure.
+	public void close() {
+		self.requireStarted();
+		self._steps.push((double)CANVAS2D_CLOSE);
+	}
+
+	/// True until the first moveTo.
+	public bool isEmpty() { return self._steps.length == 0; }
+
+	/// How many numbers record the path.
+	public int stepCount() { return self._steps.length; }
+
+	/// One of the numbers that record the path: a step's code or a coordinate.
+	public double step(int index) { return self._steps.get(index); }
+}
+
+/// A colour that changes along a line or outwards from a centre. Positions
+/// are in the coordinates in force where the gradient is used.
+///
+/// @example Red to blue across 100 points
+/// ```btrc
+/// import Library.UI.Native.Canvas2D;
+/// import Library.Media.Image;
+///
+/// var fade = Canvas2DGradient.linear(0.0, 0.0, 100.0, 0.0);
+/// fade.addStop(0.0, RGBA(255, 0, 0));
+/// fade.addStop(1.0, RGBA(0, 0, 255));
+/// if (fade.stopCount() != 2) { return 1; }
+/// ```
+class Canvas2DGradient {
+	private bool _radial;
+	private double _x0;
+	private double _y0;
+	private double _x1;
+	private double _y1;
+	private Vector<double> _stops = [];
+
+	private Canvas2DGradient(bool radial, double x0, double y0, double x1, double y1) {
+		if (!Math.isFinite(x0) || !Math.isFinite(y0) || !Math.isFinite(x1) || !Math.isFinite(y1)) { throw "Canvas gradient positions must be finite"; }
+		self._radial = radial;
+		self._x0 = x0;
+		self._y0 = y0;
+		self._x1 = x1;
+		self._y1 = y1;
+	}
+
+	/// A gradient along the line from (x0, y0) to (x1, y1). Beyond the ends
+	/// the first and last colours continue.
+	class Canvas2DGradient linear(double x0, double y0, double x1, double y1) { return Canvas2DGradient(false, x0, y0, x1, y1); }
+
+	/// A gradient outwards from a centre to a radius. Beyond the radius the
+	/// last colour continues.
+	class Canvas2DGradient radial(double centerX, double centerY, double radius) {
+		if (!(radius > 0.0)) { throw "A radial canvas gradient needs a positive radius"; }
+		return Canvas2DGradient(true, centerX, centerY, radius, 0.0);
+	}
+
+	/// Adds a colour at a position from 0 (the start) to 1 (the end). Stops
+	/// are added in order of position; a gradient holds 2 to 16.
+	public void addStop(double offset, RGBA color) {
+		if (!(offset >= 0.0 && offset <= 1.0)) { throw "A canvas gradient stop lies between 0 and 1"; }
+		if (self._stops.length >= 80) { throw "A canvas gradient holds 16 stops"; }
+		if (self._stops.length > 0 && offset < self._stops.get(self._stops.length - 5)) { throw "Canvas gradient stops are added in order"; }
+		self._stops.push(offset);
+		self._stops.push((double)color.red);
+		self._stops.push((double)color.green);
+		self._stops.push((double)color.blue);
+		self._stops.push((double)color.alpha);
+	}
+
+	/// How many colours have been added.
+	public int stopCount() { return self._stops.length / 5; }
+
+	/// True for a gradient made by radial().
+	public bool isRadial() { return self._radial; }
+
+	/// One of the numbers that record the gradient: its positions, the
+	/// number of stops, then each stop.
+	public Vector<double> numbers() {
+		Vector<double> numbers = [];
+		numbers.push(self._x0);
+		numbers.push(self._y0);
+		numbers.push(self._x1);
+		if (!self._radial) { numbers.push(self._y1); }
+		numbers.push((double)self.stopCount());
+		for value in self._stops { numbers.push(value); }
+		return numbers;
+	}
+}
+
+/// The paint a drawing has in force. Canvas2DDrawing compares against it so
+/// that restore() records the saved paint again, and the view needs no stack
+/// of paints of its own.
+class Canvas2DPaintState {
+	/// The operands of the fill command in force.
+	public Vector<double> fill = [];
+	/// The fill command in force: CANVAS2D_FILL_COLOR, CANVAS2D_FILL_LINEAR or CANVAS2D_FILL_RADIAL.
+	public int fillCommand = (int)CANVAS2D_FILL_COLOR;
+	/// Red of the stroke colour, 0 to 255.
+	public int strokeRed = 0;
+	/// Green of the stroke colour, 0 to 255.
+	public int strokeGreen = 0;
+	/// Blue of the stroke colour, 0 to 255.
+	public int strokeBlue = 0;
+	/// Alpha of the stroke colour, 0 to 255.
+	public int strokeAlpha = 255;
+	/// Stroke width in points.
+	public double strokeWidth = 1.0;
+
+	/// An independent copy of this paint.
+	public Canvas2DPaintState copy() {
+		var copy = Canvas2DPaintState();
+		for value in self.fill { copy.fill.push(value); }
+		copy.fillCommand = self.fillCommand;
+		copy.strokeRed = self.strokeRed;
+		copy.strokeGreen = self.strokeGreen;
+		copy.strokeBlue = self.strokeBlue;
+		copy.strokeAlpha = self.strokeAlpha;
+		copy.strokeWidth = self.strokeWidth;
+		return copy;
+	}
+
+	/// True when the other paint fills the same way.
+	///
+	/// @param other the paint to compare with
+	public bool sameFill(Canvas2DPaintState other) {
+		if (self.fillCommand != other.fillCommand || self.fill.length != other.fill.length) { return false; }
+		for (int index = 0; index < self.fill.length; index++) { if (self.fill.get(index) != other.fill.get(index)) { return false; } }
+		return true;
+	}
+}
+
+/// A drawing recorded once and redrawn as often as the view needs. Record
+/// shapes, text and images, then hand the drawing to ICanvas2DView.setDrawing.
+///
+/// A new drawing fills with opaque black and strokes one point wide in opaque
+/// black. Strokes have round joins and round ends. save() and restore() cover
+/// the transform, the clip and both paints.
+///
+/// @example A panel with a title
+/// ```btrc
+/// import Library.UI.Native.Canvas2D;
+/// import Library.Media.Image;
+///
+/// var drawing = Canvas2DDrawing();
+/// drawing.setFill(RGBA(32, 32, 40));
+/// drawing.fillRoundedRect(0.0, 0.0, 240.0, 80.0, 12.0);
+/// drawing.setFill(RGBA(255, 255, 255));
+/// drawing.fillText("Ready", 16.0, 16.0, 18.0);
+/// if (drawing.numberCount() == 0) { return 1; }
+/// ```
+class Canvas2DDrawing {
+	private Vector<double> _commands = [];
+	private Vector<Image> _images = [];
+	private Vector<Canvas2DPaintState> _saved = [];
+	private Canvas2DPaintState _paint = Canvas2DPaintState();
+
+	/// Makes an empty drawing.
+	public Canvas2DDrawing() {
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(255.0);
+	}
+
+	private void put(double value) {
+		if (!Math.isFinite(value)) { throw "Canvas drawing numbers must be finite"; }
+		self._commands.push(value);
+	}
+
+	private void start(Canvas2DCommand code) { self._commands.push((double)code); }
+
+	private void box(double x, double y, double width, double height) {
+		if (!(width >= 0.0) || !(height >= 0.0)) { throw "A canvas rectangle cannot have a negative size"; }
+		self.put(x);
+		self.put(y);
+		self.put(width);
+		self.put(height);
+	}
+
+	private void radius(double value) {
+		if (!(value >= 0.0)) { throw "A canvas corner radius cannot be negative"; }
+		self.put(value);
+	}
+
+	private void path(Canvas2DPath path) {
+		if (path == null) { throw "A canvas path is required"; }
+		self._commands.push((double)path.stepCount());
+		for (int index = 0; index < path.stepCount(); index++) { self._commands.push(path.step(index)); }
+	}
+
+	private void emitFill() {
+		self._commands.push((double)self._paint.fillCommand);
+		for value in self._paint.fill { self._commands.push(value); }
+	}
+
+	private void emitStrokeColor() {
+		self.start(CANVAS2D_STROKE_COLOR);
+		self._commands.push((double)self._paint.strokeRed);
+		self._commands.push((double)self._paint.strokeGreen);
+		self._commands.push((double)self._paint.strokeBlue);
+		self._commands.push((double)self._paint.strokeAlpha);
+	}
+
+	/// Forgets everything recorded and returns to a new drawing's paints.
+	public void clear() {
+		self._commands.clear();
+		self._images.clear();
+		self._saved.clear();
+		self._paint = Canvas2DPaintState();
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(0.0);
+		self._paint.fill.push(255.0);
+	}
+
+	/// Remembers the transform, the clip and the paints until the matching restore().
+	public void save() {
+		if (self._saved.length >= 64) { throw "Canvas drawings nest 64 saves"; }
+		self._saved.push(self._paint.copy());
+		self.start(CANVAS2D_SAVE);
+	}
+
+	/// Returns to the transform, clip and paints of the matching save().
+	public void restore() {
+		if (self._saved.length == 0) { throw "Canvas restore has no matching save"; }
+		var saved = self._saved.get(self._saved.length - 1);
+		self._saved.pop();
+		self.start(CANVAS2D_RESTORE);
+		var current = self._paint;
+		self._paint = saved;
+		if (!saved.sameFill(current)) { self.emitFill(); }
+		if (saved.strokeRed != current.strokeRed || saved.strokeGreen != current.strokeGreen || saved.strokeBlue != current.strokeBlue || saved.strokeAlpha != current.strokeAlpha) { self.emitStrokeColor(); }
+		if (saved.strokeWidth != current.strokeWidth) { self.start(CANVAS2D_STROKE_WIDTH); self._commands.push(saved.strokeWidth); }
+	}
+
+	/// Applies a transform to everything drawn afterwards: a point (x, y)
+	/// becomes (a x + c y + e, b x + d y + f) in the coordinates before it.
+	public void transform(double a, double b, double c, double d, double e, double f) {
+		self.start(CANVAS2D_TRANSFORM);
+		self.put(a);
+		self.put(b);
+		self.put(c);
+		self.put(d);
+		self.put(e);
+		self.put(f);
+	}
+
+	/// Moves the origin for everything drawn afterwards.
+	public void translate(double x, double y) { self.transform(1.0, 0.0, 0.0, 1.0, x, y); }
+
+	/// Scales everything drawn afterwards about the origin.
+	public void scale(double x, double y) { self.transform(x, 0.0, 0.0, y, 0.0, 0.0); }
+
+	/// Turns everything drawn afterwards about the origin, clockwise on screen.
+	///
+	/// @param radians the angle; a quarter turn is half of pi
+	public void rotate(double radians) {
+		double cosine = Math.cosDouble(radians);
+		double sine = Math.sinDouble(radians);
+		self.transform(cosine, sine, -sine, cosine, 0.0, 0.0);
+	}
+
+	/// Keeps everything drawn afterwards inside a rectangle and the clip already in force.
+	public void clipRect(double x, double y, double width, double height) {
+		self.start(CANVAS2D_CLIP_RECT);
+		self.box(x, y, width, height);
+	}
+
+	/// Keeps everything drawn afterwards inside a rounded rectangle and the clip already in force.
+	public void clipRoundedRect(double x, double y, double width, double height, double radius) {
+		self.start(CANVAS2D_CLIP_ROUNDED_RECT);
+		self.box(x, y, width, height);
+		self.radius(radius);
+	}
+
+	/// Keeps everything drawn afterwards inside a path and the clip already in force.
+	public void clipPath(Canvas2DPath path) {
+		self.start(CANVAS2D_CLIP_PATH);
+		self.path(path);
+	}
+
+	/// Fills with one colour from here on.
+	public void setFill(RGBA color) {
+		self._paint.fillCommand = (int)CANVAS2D_FILL_COLOR;
+		self._paint.fill.clear();
+		self._paint.fill.push((double)color.red);
+		self._paint.fill.push((double)color.green);
+		self._paint.fill.push((double)color.blue);
+		self._paint.fill.push((double)color.alpha);
+		self.emitFill();
+	}
+
+	/// Fills with a gradient from here on. The gradient is read now; stops
+	/// added to it later do not change the drawing.
+	public void setFillGradient(Canvas2DGradient gradient) {
+		if (gradient == null || gradient.stopCount() < 2) { throw "A canvas gradient needs two stops"; }
+		self._paint.fillCommand = gradient.isRadial() ? (int)CANVAS2D_FILL_RADIAL : (int)CANVAS2D_FILL_LINEAR;
+		self._paint.fill = gradient.numbers();
+		self.emitFill();
+	}
+
+	/// Strokes with this colour and width from here on.
+	///
+	/// @param width the stroke's width in points, more than zero
+	public void setStroke(RGBA color, double width = 1.0) {
+		if (!(width > 0.0) || !Math.isFinite(width)) { throw "A canvas stroke needs a positive width"; }
+		self._paint.strokeRed = color.red;
+		self._paint.strokeGreen = color.green;
+		self._paint.strokeBlue = color.blue;
+		self._paint.strokeAlpha = color.alpha;
+		self._paint.strokeWidth = width;
+		self.emitStrokeColor();
+		self.start(CANVAS2D_STROKE_WIDTH);
+		self._commands.push(width);
+	}
+
+	/// Fills a rectangle.
+	public void fillRect(double x, double y, double width, double height) {
+		self.start(CANVAS2D_FILL_RECT);
+		self.box(x, y, width, height);
+	}
+
+	/// Strokes a rectangle's edge, centred on it.
+	public void strokeRect(double x, double y, double width, double height) {
+		self.start(CANVAS2D_STROKE_RECT);
+		self.box(x, y, width, height);
+	}
+
+	/// Fills a rectangle with rounded corners. A radius beyond half the
+	/// shorter side is cut to it.
+	public void fillRoundedRect(double x, double y, double width, double height, double radius) {
+		self.start(CANVAS2D_FILL_ROUNDED_RECT);
+		self.box(x, y, width, height);
+		self.radius(radius);
+	}
+
+	/// Strokes the edge of a rectangle with rounded corners, centred on it.
+	public void strokeRoundedRect(double x, double y, double width, double height, double radius) {
+		self.start(CANVAS2D_STROKE_ROUNDED_RECT);
+		self.box(x, y, width, height);
+		self.radius(radius);
+	}
+
+	/// Fills a path. The path is read now; steps added to it later do not change the drawing.
+	public void fillPath(Canvas2DPath path) {
+		self.start(CANVAS2D_FILL_PATH);
+		self.path(path);
+	}
+
+	/// Strokes a path's outline, centred on it.
+	public void strokePath(Canvas2DPath path) {
+		self.start(CANVAS2D_STROKE_PATH);
+		self.path(path);
+	}
+
+	/// Fills one line of text in the system's interface font. A platform
+	/// whose font lacks the weight draws the nearest it has: the Wayland
+	/// provider draws 500 as regular and 600 as bold.
+	///
+	/// @param x the left edge of the line
+	/// @param y the top edge of the line
+	/// @param size the font size in points, 8 to 256
+	/// @param weight 400 regular, 500 medium, 600 semibold or 700 bold
+	public void fillText(string text, double x, double y, double size, int weight = 400) {
+		if (text == null || text.length > 4096 || !Bytes.fromString(text).isNulFreeUtf8() || text.contains("\n") || text.contains("\r")) { throw "Canvas text is one line of UTF-8, 4096 bytes at most"; }
+		if (!(size >= 8.0 && size <= 256.0) || (weight != 400 && weight != 500 && weight != 600 && weight != 700)) { throw "Canvas text needs a size from 8 to 256 and a weight of 400, 500, 600 or 700"; }
+		self.start(CANVAS2D_FILL_TEXT);
+		self.put(x);
+		self.put(y);
+		self._commands.push(size);
+		self._commands.push((double)weight);
+		var bytes = Bytes.fromString(text);
+		self._commands.push((double)bytes.length);
+		for (int index = 0; index < bytes.length; index++) { self._commands.push((double)bytes.get(index)); }
+	}
+
+	/// Draws an image scaled into a rectangle. The drawing keeps the image;
+	/// the view reads its pixels when the drawing is set.
+	public void drawImage(Image image, double x, double y, double width, double height) {
+		if (image == null || image.isEmpty() || image.data == null) { throw "A canvas image needs pixels"; }
+		int index = -1;
+		for (int known = 0; known < self._images.length; known++) { if (self._images.get(known) == image) { index = known; } }
+		if (index < 0) {
+			if (self._images.length >= 256) { throw "A canvas drawing holds 256 images"; }
+			index = self._images.length;
+			self._images.push(image);
+		}
+		self.start(CANVAS2D_DRAW_IMAGE);
+		self._commands.push((double)index);
+		self.box(x, y, width, height);
+	}
+
+	/// How many numbers record the drawing.
+	public int numberCount() { return self._commands.length; }
+
+	/// One of the numbers that record the drawing: a command's code or an operand (see Canvas2DCommand).
+	public double number(int index) { return self._commands.get(index); }
+
+	/// How many different images the drawing uses.
+	public int imageCount() { return self._images.length; }
+
+	/// The image a CANVAS2D_DRAW_IMAGE command names by index.
+	public Image image(int index) { return self._images.get(index); }
+}

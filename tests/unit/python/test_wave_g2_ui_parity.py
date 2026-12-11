@@ -631,7 +631,8 @@ def test_web_telemetry_driver_gpu_canvas_and_ui_affinity_e2e(tmp_path: Path, mon
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")
@@ -1596,7 +1597,8 @@ int main() {
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "Unavailable.SharedFrameViewProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

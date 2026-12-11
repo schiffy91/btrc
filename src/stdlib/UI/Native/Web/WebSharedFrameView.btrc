@@ -1,0 +1,122 @@
+//! Shared-frame view for `web-wasm32`: a `<canvas>` that shows frames another same-origin browsing context posts to the page.
+
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ISharedFrameView;
+import Library.UI.Native.Web.WebView;
+
+/// Browser `<canvas>` implementing `ISharedFrameView`. The producer posts each
+/// frame to the page's window as a transferred `VideoFrame` or `ImageBitmap`
+/// (see `WebDomFrame.h` for the message and its reply). Two frames wait at
+/// most; the reply tells the producer when a frame was refused.
+class WebSharedFrameView extends WebDomView implements ISharedFrameView {
+	private ISharedFrameHandler? _handler = null;
+	private WebCallbackRegistration? _registration = null;
+	private long long _sequence = 0LL;
+
+	/// Creates the `<canvas>` element and its frame bookkeeping.
+	public WebSharedFrameView() { self.adoptElement(btrcWebDomFrameCreate()); }
+
+	/* A cancelled registration returns the view to polling. Frames it already
+	 * holds stay first in line for presentPending. */
+	private void settle() {
+		var registration = self._registration;
+		if (registration != null && !registration.isOpen()) {
+			self._registration = null;
+			self._handler = null;
+			btrcWebDomFrameAnnounce(self.elementId(), false);
+		}
+	}
+
+	/// Starts a new session and returns the address the producer puts in each message.
+	/// A browser has no process identifiers, so `producerPid` is not used: the view
+	/// takes frames only from its own origin and only for this unguessable address.
+	public SharedFrameEndpoint listen(int producerPid) {
+		self.requireOpen();
+		var address = btrcWebDomFrameListen(self.elementId());
+		if (address == null) { throw "Cannot open a shared frame session: the browser has no secure random numbers"; }
+		self._sequence = 0LL;
+		return SharedFrameEndpoint("postmessage", Strings.copy((char*)address));
+	}
+
+	/// Ends the session, closes the frames that wait and clears the picture.
+	public void disconnect() {
+		self.requireOpen();
+		btrcWebDomFrameDisconnect(self.elementId());
+	}
+
+	/// Draws the oldest waiting frame. False when none waits or the browser could not draw it.
+	public bool presentPending() {
+		self.requireOpen();
+		self.settle();
+		return btrcWebDomFramePresent(self.elementId());
+	}
+
+	/// Registers the one handler told about each frame the view accepts, in order.
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Shared frame handler is missing"; }
+		self.settle();
+		if (self._registration != null) { throw "Cancel the existing frame handler first"; }
+		var registration = WebCallbackRegistration(owner);
+		self._handler = handler;
+		self._registration = registration;
+		self._sequence = 0LL;
+		btrcWebDomFrameAnnounce(self.elementId(), true);
+		return registration;
+	}
+
+	/// Width in pixels of the frame last presented.
+	public int frameWidth() {
+		self.requireOpen();
+		return btrcWebDomFrameWidth(self.elementId());
+	}
+
+	/// Height in pixels of the frame last presented.
+	public int frameHeight() {
+		self.requireOpen();
+		return btrcWebDomFrameHeight(self.elementId());
+	}
+
+	/// Tells the handler about each frame accepted since the last wake.
+	public void dispatchFrameAvailable() {
+		if (!self.isOpen()) { return; }
+		self.settle();
+		while (true) {
+			var handler = self._handler;
+			var registration = self._registration;
+			if (handler == null || registration == null || !registration.isOpen()) { self.settle(); return; }
+			if (!btrcWebDomFrameTakeAnnouncement(self.elementId())) { return; }
+			self._sequence++;
+			handler.frameAvailable(self._sequence);
+		}
+	}
+
+	/// Closes the waiting frames and the session before the `<canvas>` goes.
+	public void closeSubtree() {
+		var registration = self._registration;
+		self._registration = null;
+		self._handler = null;
+		if (registration != null) { registration.cancel(); }
+		if (self.isOpen()) { btrcWebDomFrameRelease(self.elementId()); }
+		self.closeOwnElement();
+	}
+
+	/// Closes a detached view. A view still in a container is closed with it.
+	public CallbackCancellation close() {
+		if (!self.isOpen()) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self.isAttached()) { throw "Detach a view from its parent before closing it"; }
+		self.closeSubtree();
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/// Package provider behind `Library.UI.Native.SharedFrameView` on `web-wasm32`.
+class SharedFrameViewProvider {
+	/// Creates a shared-frame view for the active GUI application.
+	class ISharedFrameView? tryCreate() {
+		GUIApplicationSlot.require();
+		return WebSharedFrameView();
+	}
+}

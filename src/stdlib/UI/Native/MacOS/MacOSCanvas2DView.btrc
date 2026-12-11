@@ -1,0 +1,87 @@
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.Interop.Callback;
+import Library.UI.Native.Canvas2D;
+import Library.UI.Native.ICanvas2DView;
+import Library.UI.Native.MacOS.MacOSView;
+
+/* The drawing lives in the native view, which redraws it with Core Graphics
+ * into its own layer when AppKit asks. Nothing here runs per frame. */
+class MacOSCanvas2DView implements ICanvas2DView, IMacOSView {
+	private BTRCCanvasView? _canvas;
+	private MacOSView _view;
+
+	public MacOSCanvas2DView() {
+		if (!NSThread.isMainThread()) { throw "Canvas views require the main thread"; }
+		var view = BTRCCanvasView.makeView();
+		if (view == null) { throw "Cannot create native canvas view"; }
+		self._canvas = view;
+		self._view = MacOSView(view);
+	}
+
+	public MacOSViewState stateNode() { return self._view.stateNode(); }
+
+	public ViewInteractionState interactionState() { return self._view.interactionState(); }
+
+	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner) { return self._view.onInteractionStateChanged(handler, owner); }
+
+	public NSView nativeView() { return self._view.nativeView(); }
+
+	public void attachTo(NSView parent) { self._view.attachTo(parent); }
+
+	public void detachFrom(NSView parent) { self._view.detachFrom(parent); }
+
+	public bool isOpen() { return self._view.isOpen(); }
+
+	public double fittingWidth() { return self._view.fittingWidth(); }
+
+	public double fittingHeight() { return self._view.fittingHeight(); }
+
+	public void arrange(double x, double y, double width, double height) { self._view.arrange(x, y, width, height); }
+
+	public bool isVisible() { return self._view.isVisible(); }
+
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._view.onPointer(handler, owner); }
+
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._view.onScroll(handler, owner); }
+
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
+
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
+
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._view.onContextAction(handler, owner); }
+
+	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
+
+	public void setVisible(bool visible) { self._view.setVisible(visible); }
+
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
+
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
+	public CallbackCancellation pollClose() { return self._view.pollClose(); }
+
+	public void setDrawing(Canvas2DDrawing? drawing) {
+		self.nativeView();
+		var view = self._canvas;
+		if (view == null) { throw "Canvas view is closed"; }
+		view.beginDrawing();
+		if (drawing != null) {
+			for (int index = 0; index < drawing.imageCount(); index++) {
+				var image = drawing.image(index);
+				view.addImage(image.data, image.width, image.height);
+			}
+			for (int index = 0; index < drawing.numberCount(); index++) { view.addNumber(drawing.number(index)); }
+		}
+		if (!view.endDrawing()) { throw "Canvas view refused the drawing"; }
+	}
+
+	public CallbackCancellation close() { var state = self._view.close(); self._canvas = null; return state; }
+}

@@ -53,6 +53,8 @@ void btrcWaylandPictureStorage(BtrcShimControl *picture, unsigned char *pixels, 
                                int width, int height, enum BtrcWaylandPixelLayout layout,
                                void *owner, void (*release)(void *));
 BtrcShimWindow *btrcWaylandPlatformWindows(void);
+/* The open connection, or NULL. Application thread. */
+BtrcWaylandDisplay *btrcWaylandPlatformDisplay(void);
 bool btrcWaylandSceneDark(void);
 bool btrcWaylandWindowDark(const BtrcShimWindow *window);
 bool btrcWaylandSceneStandardEdit(BtrcShimWindow *window, int action);

@@ -1,16 +1,93 @@
+import Library.Interop.Callback;
+import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.ISharedFrameView;
+
+/* Frames the host announced and the UI executor has not delivered yet. The
+ * window's queue keeps one entry that says "there are frames"; delivering it
+ * makes one call for each, so none is merged away. */
+class MacOSFrameInbox {
+	public long long announced = 0LL;
+	public long long sequence = 0LL;
+}
+
+/* The host's target. The dispatch source reports on the main thread, inside
+ * native dispatch; each report is counted and queued for the handler, never
+ * delivered from here. The host keeps this object, never the view. */
+class MacOSFrameEvents implements IAppKitFrameEvents {
+	private BTRCSharedFrameHost _host;
+	private MacOSViewState _state;
+	private MacOSFrameInbox _inbox = MacOSFrameInbox();
+	private ControlEventChannel<ISharedFrameHandler, MacOSFrameInbox>? _frames = null;
+	private bool _open = true;
+
+	public MacOSFrameEvents(BTRCSharedFrameHost host, MacOSViewState state) { self._host = host; self._state = state; }
+
+	class void deliver(ISharedFrameHandler receiver, MacOSFrameInbox inbox) {
+		while (inbox.announced > 0LL) { inbox.announced--; inbox.sequence++; receiver.frameAvailable(inbox.sequence); }
+	}
+
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler receiver, CallbackScope owner) {
+		self._state.requireMutation();
+		var context = self._state.context();
+		if (context != null) { context.requireSemanticRegistration(); }
+		var existing = self._frames;
+		if (existing != null && existing.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing frame handler first"; }
+		var channel = new ControlEventChannel<ISharedFrameHandler, MacOSFrameInbox>(self._state.events(), MacOSViewObservation(self._state), receiver, MacOSFrameEvents.deliver, owner, self._state.events().captureEnabled() ? CONTROL_CAPTURE_OBSERVER : CONTROL_CAPTURE_LEGACY);
+		self._state.ownChannel(channel); self._inbox.announced = 0LL; self._inbox.sequence = 0LL; self._frames = channel;
+		self._host.setAnnouncing(true);
+		return channel;
+	}
+
+	/* A cancelled registration returns the host to polling. Frames it already
+	 * holds stay first in line for presentPending. */
+	public void settle() {
+		var channel = self._frames;
+		if (channel != null && !channel.isOpen()) { self._frames = null; self._host.setAnnouncing(false); self._inbox.announced = 0LL; }
+	}
+
+	/* A new endpoint starts a new count. */
+	public void restart() { self._inbox.announced = 0LL; self._inbox.sequence = 0LL; }
+
+	private void take() {
+		var host = self._host;
+		long long taken = 0LL;
+		while (host.takeAnnouncement()) { taken++; }
+		if (taken == 0LL || !self._open) { return; }
+		var channel = self._frames;
+		if (channel == null || !channel.isOpen()) { self.settle(); return; }
+		self._inbox.announced += taken;
+		if (!channel.publish(self._inbox, self._state.generation(), 0LL, 1LL)) { throw "Shared frame handler is unavailable"; }
+	}
+
+	/* Throwing from a dispatch callback would terminate the process: a failure
+	 * is recorded for the application to report after native dispatch. */
+	public void invoke() {
+		try { self.take(); }
+		catch (string error) { var context = self._state.context(); if (context != null) { context.recordNativeFailure(error); } }
+	}
+
+	public void close() { self._open = false; self._inbox.announced = 0LL; }
+}
 
 class MacOSSharedFrameView implements ISharedFrameView, IMacOSView {
 	private BTRCSharedFrameHost? _host;
 	private MacOSView _view;
+	private MacOSFrameEvents? _events;
+	private CallbackScope _native = CallbackScope();
+	private bool _closing = false;
 
 	public MacOSSharedFrameView() {
 		var host = BTRCSharedFrameHost.makeView();
 		if (host == null) { throw "Cannot create native shared frame view"; }
 		self._host = host;
 		self._view = MacOSView(host);
+		var events = MacOSFrameEvents(host, self._view.stateNode());
+		self._events = events;
+		try { host.setTarget(events, self._native); }
+		catch (string error) { self._closing = true; events.close(); host.disconnect(); self._native.cancel(); self._view.close(); self._host = null; throw error; }
 	}
 
 	private BTRCSharedFrameHost host() {
@@ -23,12 +100,24 @@ class MacOSSharedFrameView implements ISharedFrameView, IMacOSView {
 	public SharedFrameEndpoint listen(int producerPid) {
 		var address = self.host().listenToProcess(producerPid);
 		if (address == null) { throw "Cannot open IOSurface receiver"; }
+		var events = self._events; if (events != null) { events.restart(); }
 		return SharedFrameEndpoint("iosurface", AppKitText.ownedValue(address));
+	}
+
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler handler, CallbackScope owner) {
+		self.host();
+		var events = self._events;
+		if (events == null) { throw "Shared frame view is closed"; }
+		return events.onFrameAvailable(handler, owner);
 	}
 
 	public void disconnect() { self.host().disconnect(); }
 
-	public bool presentPending() { return self.host().presentPending(); }
+	public bool presentPending() {
+		var host = self.host();
+		var events = self._events; if (events != null) { events.settle(); }
+		return host.presentPending();
+	}
 
 	public int frameWidth() { return self.host().frameWidth(); }
 
@@ -82,11 +171,36 @@ class MacOSSharedFrameView implements ISharedFrameView, IMacOSView {
 
 	public string toolTip() { return self._view.toolTip(); }
 
-	public CallbackCancellation pollClose() { return self._view.pollClose(); }
+	/* The host stops before its target is withdrawn, so nothing it reports
+	 * afterwards is waiting for a handler that has gone. */
+	private void stopNative() {
+		var events = self._events; if (events != null) { events.close(); }
+		var host = self._host; if (host != null) { host.disconnect(); }
+		self._native.cancel();
+	}
+
+	public CallbackCancellation pollClose() {
+		if (!self._closing) { return self._view.pollClose(); }
+		var native = self._native.pollCompletion(); if (native != CALLBACK_CANCELLATION_COMPLETE) { return native; }
+		var state = self._view.pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self._host = null; self._events = null; } return state;
+	}
 
 	public CallbackCancellation close() {
-		var state = self._view.close();
-		if (self._host != null) { self._host.disconnect(); self._host = null; }
-		return state;
+		self._view.requireDetached();
+		if (!self._closing) {
+			self._closing = true;
+			string failure = "";
+			try { self.stopNative(); } catch (string error) { failure = error; }
+			try { self._view.close(); } catch (string error) { if (failure.isEmpty()) { failure = error; } }
+			if (!failure.isEmpty()) { throw failure; }
+		}
+		return self.pollClose();
+	}
+
+	/* A view dropped without being closed still withdraws its target. */
+	public void __del__() {
+		if (self._closing || self._native == null) { return; }
+		self._closing = true; self.stopNative();
+		if (self._native.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Shared frame view destroyed before callback drain"; }
 	}
 }

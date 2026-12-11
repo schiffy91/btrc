@@ -953,6 +953,8 @@ class WebApplication implements IApplication, IScopeRetirer {
 				view.dispatchScrollOffset(btrcWebDomEventX(), btrcWebDomEventY());
 			} else if (kind == BTRC_WEB_DOM_EVENT_WEB_MESSAGE) {
 				view.dispatchWebMessage(Strings.copy((char*)btrcWebDomEventText()));
+			} else if (kind == BTRC_WEB_DOM_EVENT_FRAME_AVAILABLE) {
+				view.dispatchFrameAvailable();
 			} else if (kind == BTRC_WEB_DOM_EVENT_WEB_NAVIGATION) {
 				view.dispatchWebNavigation(Strings.copy((char*)btrcWebDomEventText()), btrcWebDomEventIntData());
 			} else if (kind == BTRC_WEB_DOM_EVENT_WHEEL) {

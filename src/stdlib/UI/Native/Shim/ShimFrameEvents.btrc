@@ -1,0 +1,89 @@
+import Library.Interop.Callback;
+import Library.UI.Native.ISharedFrameView;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim;
+
+/* Frames the native view counted and the UI executor has not delivered yet.
+ * The window's queue keeps one entry that says "there are frames"; delivering
+ * it makes one call for each, so none is merged away. */
+class ShimFrameInbox {
+	public long long announced = 0LL;
+	public long long sequence = 0LL;
+}
+
+/* What a native frame view does for its announcements. While announcing it
+ * counts each frame the producer publishes and, when it knows its window,
+ * queues one control event for each count. */
+interface IShimFrameSource {
+	/* Start or stop counting, and name the window whose events carry the wake (zero for none). */
+	void announce(bool announcing, unsigned int window);
+	/* True once for each frame counted since the last call that returned false. */
+	bool takeAnnouncement();
+}
+
+/* One frame view's handler. The native count is the truth: a wake that never
+ * arrives (the window was hidden, or the view was in no window) loses nothing,
+ * because the next wake or the next paint collects the whole count. */
+class ShimFrameEvents {
+	private ShimViewNode _node;
+	private IShimFrameSource _source;
+	private ShimFrameInbox _inbox = ShimFrameInbox();
+	private ControlEventChannel<ISharedFrameHandler, ShimFrameInbox>? _frames = null;
+
+	public ShimFrameEvents(ShimViewNode node, IShimFrameSource source) { self._node = node; self._source = source; }
+
+	class void deliver(ISharedFrameHandler receiver, ShimFrameInbox inbox) {
+		while (inbox.announced > 0LL) { inbox.announced--; inbox.sequence++; receiver.frameAvailable(inbox.sequence); }
+	}
+
+	private unsigned int window() {
+		var host = self._node.host;
+		return host == null || host.window == null ? 0u : btrcShimWindowId(host.window);
+	}
+
+	public ICallbackRegistration onFrameAvailable(ISharedFrameHandler receiver, CallbackScope owner) {
+		self._node.context.requireSemanticRegistration(); self._node.requireOpen();
+		var existing = self._frames;
+		if (existing != null && existing.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing frame handler first"; }
+		var channel = new ControlEventChannel<ISharedFrameHandler, ShimFrameInbox>(self._node.events(), ShimViewObservationTarget(self._node), receiver, ShimFrameEvents.deliver, owner, self._node.context.eventRole(CONTROL_CAPTURE_OBSERVER));
+		self._node.ownSemantic(channel); self.restart(); self._frames = channel;
+		self._source.announce(true, self.window());
+		return channel;
+	}
+
+	/* A new endpoint starts a new count. */
+	public void restart() { self._inbox.announced = 0LL; self._inbox.sequence = 0LL; }
+
+	/* The view moved to another window, or to none. */
+	public void rehosted() {
+		var channel = self._frames;
+		if (channel != null && channel.isOpen()) { self._source.announce(true, self.window()); }
+	}
+
+	/* A cancelled registration returns the native view to polling. */
+	private bool settled() {
+		var channel = self._frames;
+		if (channel == null) { return true; }
+		if (channel.isOpen()) { return false; }
+		self._frames = null; self._source.announce(false, 0u); self._inbox.announced = 0LL;
+		return true;
+	}
+
+	/* Move the native count to the handler's queue. False when the queue refused it;
+	 * the count stays in the inbox for the next call. */
+	public bool collect() {
+		if (self.settled()) { return true; }
+		while (self._source.takeAnnouncement()) { self._inbox.announced++; }
+		if (self._inbox.announced == 0LL) { return true; }
+		var channel = self._frames;
+		return channel != null && channel.publish(self._inbox, self._node.generation(), 0LL, 1LL);
+	}
+
+	public void close() {
+		var channel = self._frames;
+		if (channel != null) { self._frames = null; self._source.announce(false, 0u); }
+		self._inbox.announced = 0LL;
+	}
+}

@@ -2,7 +2,8 @@
 #define BTRC_SHARED_FRAME_IOSURFACE_H
 
 #include "SharedFrameLayout.h"
-#include <IOSurface/IOSurface.h>
+/* The reference API alone: iOS has no IOSurface.h umbrella. */
+#include <IOSurface/IOSurfaceRef.h>
 #include <CoreVideo/CVPixelBuffer.h>
 
 static inline bool btrcSharedFrameIOSurface(IOSurfaceRef surface) {

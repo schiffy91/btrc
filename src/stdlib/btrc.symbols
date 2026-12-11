@@ -1,4 +1,4 @@
-btrc-symbols 1 fb625abc-4790344-300
+btrc-symbols 1 e1808d66-4814815-303
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -346,6 +346,30 @@ CALLBACK_CANCELLATION_FAILED	Interop/Callback/Callback.btrc
 CALLBACK_CANCELLATION_NOT_REQUESTED	Interop/Callback/Callback.btrc
 CALLBACK_CANCELLATION_PENDING	Interop/Callback/Callback.btrc
 CALLBACK_CANCELLATION_RETRYABLE_FAILURE	Interop/Callback/Callback.btrc
+CANVAS2D_CLIP_PATH	UI/Native/Canvas2D.btrc
+CANVAS2D_CLIP_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_CLIP_ROUNDED_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_CLOSE	UI/Native/Canvas2D.btrc
+CANVAS2D_CUBIC	UI/Native/Canvas2D.btrc
+CANVAS2D_DRAW_IMAGE	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_COLOR	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_LINEAR	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_PATH	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_RADIAL	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_ROUNDED_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_FILL_TEXT	UI/Native/Canvas2D.btrc
+CANVAS2D_LINE	UI/Native/Canvas2D.btrc
+CANVAS2D_MOVE	UI/Native/Canvas2D.btrc
+CANVAS2D_QUAD	UI/Native/Canvas2D.btrc
+CANVAS2D_RESTORE	UI/Native/Canvas2D.btrc
+CANVAS2D_SAVE	UI/Native/Canvas2D.btrc
+CANVAS2D_STROKE_COLOR	UI/Native/Canvas2D.btrc
+CANVAS2D_STROKE_PATH	UI/Native/Canvas2D.btrc
+CANVAS2D_STROKE_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_STROKE_ROUNDED_RECT	UI/Native/Canvas2D.btrc
+CANVAS2D_STROKE_WIDTH	UI/Native/Canvas2D.btrc
+CANVAS2D_TRANSFORM	UI/Native/Canvas2D.btrc
 CFA_XTRANS_6X6	Media/Image/RawMosaic.btrc
 CHILD_STDIN_INHERIT	System/Process/Command.btrc
 CHILD_STDIN_NULL	System/Process/Command.btrc
@@ -405,6 +429,13 @@ CallbackRoot	Interop/Callback/Callback.btrc
 CallbackScope	Interop/Callback/Callback.btrc
 CallbackState	Interop/Callback/Callback.btrc
 CallbackToken	Interop/Callback/Callback.btrc
+Canvas2DCommand	UI/Native/Canvas2D.btrc
+Canvas2DDrawing	UI/Native/Canvas2D.btrc
+Canvas2DGradient	UI/Native/Canvas2D.btrc
+Canvas2DPaintState	UI/Native/Canvas2D.btrc
+Canvas2DPath	UI/Native/Canvas2D.btrc
+Canvas2DPathStep	UI/Native/Canvas2D.btrc
+Canvas2DView	UI/Native/Canvas2DView.btrc
 ChaCha20	Crypto/Primitives/ChaCha20.btrc
 ChaCha20Poly1305	Crypto/Primitives/ChaCha20.btrc
 ChildDescriptorMapping	System/Process/Command.btrc
@@ -944,6 +975,7 @@ IButton	UI/Native/IButton.btrc
 IButtonAction	UI/Native/IButton.btrc
 ICallbackContext	Interop/Callback/Callback.btrc
 ICallbackRegistration	Interop/Callback/Callback.btrc
+ICanvas2DView	UI/Native/ICanvas2DView.btrc
 ICheckpointBlock	ML/Tape.btrc
 IClipboard	UI/Native/IClipboard.btrc
 IContainer	UI/Native/IContainer.btrc
@@ -1046,6 +1078,7 @@ IScrollView	UI/Native/IScrollView.btrc
 ISearchFieldHandler	UI/Native/SearchField.btrc
 ISelect	UI/Native/ISelect.btrc
 ISelectionControlEventHandler	UI/Native/ISelect.btrc
+ISharedFrameHandler	UI/Native/ISharedFrameView.btrc
 ISharedFrameView	UI/Native/ISharedFrameView.btrc
 ISignalGpuBuffer	Media/DSP/Signal.btrc
 ISignalNodeProcessor	Media/DSP/SignalGraph.btrc

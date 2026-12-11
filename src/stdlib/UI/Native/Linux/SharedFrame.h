@@ -2,14 +2,25 @@
 #define BTRC_LINUX_SHARED_FRAME_H
 #include "../Shim/ShimControls.h"
 
-typedef struct BtrcDmaBufReceiver BtrcDmaBufReceiver;
-BtrcDmaBufReceiver* btrcDmaBufListen(int producerPid);
-const char* btrcDmaBufAddress(BtrcDmaBufReceiver* receiver);
-void btrcDmaBufDisconnect(BtrcDmaBufReceiver* receiver);
-BtrcShimControl* btrcLinuxSharedFrameCreate(unsigned int id);
-void btrcLinuxSharedFrameClear(BtrcShimControl* picture);
+/* One shared frame view: its place in the window's scene, its endpoint, and
+ * the frame it shows. A frame in system memory is sampled by the software
+ * scene. Any other frame is handed to the compositor as it is, on a child
+ * surface over the view's place, when the compositor imports its format. */
+typedef struct BtrcLinuxFrameView BtrcLinuxFrameView;
 bool btrcLinuxSupportsSharedFrames(void);
-bool btrcLinuxSharedFrameReceive(BtrcShimControl* picture, BtrcDmaBufReceiver* receiver);
-int btrcLinuxSharedFrameWidth(BtrcShimControl* picture);
-int btrcLinuxSharedFrameHeight(BtrcShimControl* picture);
+BtrcLinuxFrameView* btrcLinuxFrameCreate(unsigned int id);
+void btrcLinuxFrameDestroy(BtrcLinuxFrameView* view);
+/* What the scene places. The view keeps it. */
+BtrcShimControl* btrcLinuxFramePicture(BtrcLinuxFrameView* view);
+/* The endpoint's address, or NULL. It replaces the view's earlier endpoint. */
+const char* btrcLinuxFrameListen(BtrcLinuxFrameView* view, int producerPid);
+void btrcLinuxFrameDisconnect(BtrcLinuxFrameView* view);
+bool btrcLinuxFramePresent(BtrcLinuxFrameView* view);
+/* As btrcShimFrameAnnounce and btrcShimFrameTakeAnnouncement. */
+void btrcLinuxFrameAnnounce(BtrcLinuxFrameView* view, bool announcing, unsigned int window);
+bool btrcLinuxFrameTakeAnnouncement(BtrcLinuxFrameView* view);
+int btrcLinuxFrameWidth(BtrcLinuxFrameView* view);
+int btrcLinuxFrameHeight(BtrcLinuxFrameView* view);
+/* True while the compositor reads the frame directly. */
+bool btrcLinuxFrameDirect(BtrcLinuxFrameView* view);
 #endif

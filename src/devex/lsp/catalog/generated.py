@@ -1782,6 +1782,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("GUIBackgroundSlot", (
         BuiltinMemberSpec("shutdown", "void", "method", (), "Tears down the active background dispatcher when `GUI.close()` runs."),
     )),
+    ("Canvas2DView", (
+        BuiltinMemberSpec("create", "ICanvas2DView", "method", (), "create"),
+    )),
     ("Clipboard", (
         BuiltinMemberSpec("getText", "string?", "method", (), "Reads plain UTF-8 text from the system clipboard, or returns null when no text is available."),
         BuiltinMemberSpec("setText", "bool", "method", (("string", "text"),), "Replaces the system clipboard contents with plain UTF-8 text."),

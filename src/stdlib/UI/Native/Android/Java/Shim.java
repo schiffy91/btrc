@@ -103,7 +103,7 @@ public final class Shim {
     private static volatile int heldModifiers;
     static int modState() { return heldModifiers; }
 
-    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12;
+    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12, CANVAS = 13;
 
     private static ShimActivity activity;
     private static Handler ui;
@@ -1752,6 +1752,9 @@ public final class Shim {
                     }
                     case FRAME:
                         control.view = new SharedFrameImage(activity);
+                        break;
+                    case CANVAS:
+                        control.view = new ShimCanvas(activity);
                         break;
                     case FILL:
                         control.view = new View(activity);

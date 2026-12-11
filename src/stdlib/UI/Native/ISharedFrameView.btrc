@@ -1,5 +1,6 @@
 //! Negotiates a receiver endpoint for a producer process and presents pending shared frames on the UI thread.
 
+import Library.Interop.Callback;
 import Library.UI.Native.IView;
 
 /// Give the endpoint to the producer over an existing private control channel.
@@ -30,11 +31,54 @@ class SharedFrameEndpoint {
 	public string address() { return self._address; }
 }
 
+/// Told on the UI thread that the producer published a frame.
+///
+/// @example Present each frame as it arrives
+/// ```btrc no-run
+/// import Library.Interop.Callback;
+/// import Library.UI.Native;
+/// import Library.UI.Native.SharedFrameView;
+///
+/// class Screen implements ISharedFrameHandler {
+/// 	public ISharedFrameView view;
+/// 	public Screen(ISharedFrameView view) { self.view = view; }
+/// 	public void frameAvailable(long long sequence) { self.view.presentPending(); }
+/// }
+///
+/// GUI.initialize();
+/// var view = SharedFrameView.create();
+/// var scope = CallbackScope();
+/// view.onFrameAvailable(Screen(view), scope);
+/// var endpoint = view.listen(4242);
+/// scope.cancel();
+/// GUI.close();
+/// ```
+interface ISharedFrameHandler {
+	/// Runs once for each frame the view accepted from the producer on the current endpoint,
+	/// in the order the producer published them. The frame waits until presentPending() takes
+	/// it; presentPending() can still return false when the frame turns out to be unusable.
+	///
+	/// @param sequence count of frames announced to this handler, starting at 1
+	@ui void frameAvailable(long long sequence);
+}
+
 /// Receives frames from a shared-frame transport and presents them through a native view.
 /// Apple, Android and Windows accept up to 35,389,440 pixels, with at most 16,384 pixels
 /// on either side. A 7680 by 4320 frame fits. Apple also requires a packed BGRA IOSurface
 /// with at most 256 MiB of backing storage. Wayland accepts DMA-BUF dimensions up to
 /// 32,768 on either side when the compositor supports the format and modifier.
+///
+/// A consumer either polls presentPending() or registers onFrameAvailable and
+/// presents from the handler. While a handler is registered the view holds a
+/// small number of announced frames (one on Windows and Android, two
+/// elsewhere). Beyond that the transport makes the producer wait or refuses
+/// its next frame, so a slow consumer falls behind without seeing frames out
+/// of order. On Windows, Android, iOS, iPadOS and Linux a frame that arrives
+/// while the view's window is hidden or the view is in no window is announced
+/// when the window next shows.
+///
+/// On the web there are no processes: the producer is same-origin script
+/// that posts frames to the page, and listen() ignores its argument.
 interface ISharedFrameView extends IView {
 	/// Begins receiving shared frames from the specified producer process and returns the endpoint to pass to it.
 	///
@@ -46,6 +90,14 @@ interface ISharedFrameView extends IView {
 	/// Poll once on the UI thread. True means the provider accepted a frame
 	/// for presentation. An empty receiver and a dropped frame return false.
 	bool presentPending();
+	/// Registers the one handler told about each frame the producer publishes. Delivery runs
+	/// on the UI thread after native dispatch, like a button's action, with no polling timer.
+	/// Cancel the registration before registering another handler.
+	///
+	/// @param handler receiver of one call for each published frame
+	/// @param owner scope whose cancellation ends the registration
+	/// @returns the registration, cancelled with its scope
+	ICallbackRegistration onFrameAvailable(ISharedFrameHandler handler, CallbackScope owner);
 	/// Width in pixels of the currently received frame.
 	int frameWidth();
 	/// Height in pixels of the currently received frame.

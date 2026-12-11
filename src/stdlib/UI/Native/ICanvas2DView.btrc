@@ -1,0 +1,40 @@
+//! A view that keeps a recorded 2D drawing and redraws it itself.
+
+import Library.UI.Native.IView;
+import Library.UI.Native.Canvas2D;
+
+/// Shows a recorded drawing. The view keeps its own copy of the drawing and
+/// redraws from it whenever the system needs the pixels again: after a
+/// resize, a change of display scale or a return to the screen. The program
+/// draws once and does not repaint.
+///
+/// The drawing's coordinates are the view's points from its top-left corner.
+/// Nothing shows outside the view. Where nothing is drawn, whatever is behind
+/// the view shows through, except on Windows, where the view is opaque and
+/// shows the window's background colour there.
+///
+/// macOS, iOS and iPadOS draw with Core Graphics, Windows with Direct2D,
+/// Android with its hardware-accelerated Canvas and the web with a canvas
+/// element's 2D context. Linux has no system 2D library: the Wayland provider
+/// rasterizes the drawing in memory once per change and composes the result.
+///
+/// @example Show a rounded panel
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.UI.Native.Canvas2D;
+/// import Library.UI.Native.Canvas2DView;
+/// import Library.Media.Image;
+///
+/// GUI.initialize();
+/// var canvas = Canvas2DView.create();
+/// var drawing = Canvas2DDrawing();
+/// drawing.setFill(RGBA(32, 32, 40));
+/// drawing.fillRoundedRect(8.0, 8.0, 200.0, 60.0, 10.0);
+/// canvas.setDrawing(drawing);
+/// GUI.close();
+/// ```
+interface ICanvas2DView extends IView {
+	/// Replaces what the view shows. The view copies the drawing now; record
+	/// more into it and set it again to show the change. Null empties the view.
+	void setDrawing(Canvas2DDrawing? drawing);
+}

@@ -73,7 +73,13 @@ static bool completedBuffer(int fd) {
     return ready;
 }
 
+int btrcDmaBufDescriptor(BtrcDmaBufReceiver* receiver) { return receiver->socket; }
+
 bool btrcDmaBufReceive(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
+    return btrcDmaBufTake(receiver, frame) == 1;
+}
+
+int btrcDmaBufTake(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
     *frame = (BtrcDmaBufFrame){ .fd = {-1, -1, -1, -1} };
     union {
         struct cmsghdr align;
@@ -83,7 +89,7 @@ bool btrcDmaBufReceive(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
     struct msghdr msg = { .msg_iov = &payload, .msg_iovlen = 1,
                           .msg_control = ancillary.data, .msg_controllen = sizeof ancillary.data };
     ssize_t size = recvmsg(receiver->socket, &msg, MSG_CMSG_CLOEXEC);
-    if (size < 0) { return false; }
+    if (size < 0) { return 0; }
 
     bool authorized = false;
     size_t count = 0;
@@ -127,5 +133,5 @@ bool btrcDmaBufReceive(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
         if (size >= 0) { lseek(frame->fd[i], 0, SEEK_SET); }
     }
     if (!valid) { btrcDmaBufRelease(frame); }
-    return valid;
+    return valid ? 1 : -1;
 }

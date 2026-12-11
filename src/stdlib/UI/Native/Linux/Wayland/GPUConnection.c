@@ -181,7 +181,26 @@ static const struct wl_message pinchGestureEvents[] = {
 static const struct wl_message holdGestureEvents[] = {
     {"begin", "uuou", arguments}, {"end", "uui", arguments}
 };
+static const struct wl_message dmabufRequests[] = {
+    {"destroy", "", NULL}, {"create_params", "n", arguments},
+    {"get_default_feedback", "4n", arguments}, {"get_surface_feedback", "4no", arguments}
+};
+static const struct wl_message dmabufEvents[] = {{"format", "u", arguments}, {"modifier", "3uuu", arguments}};
+static const struct wl_message dmabufParamsRequests[] = {
+    {"destroy", "", NULL}, {"add", "huuuuu", arguments}, {"create", "iiuu", arguments},
+    {"create_immed", "2niiuu", arguments}
+};
+static const struct wl_message dmabufParamsEvents[] = {{"created", "n", arguments}, {"failed", "", NULL}};
+static const struct wl_message dmabufFeedbackRequests[] = {{"destroy", "", NULL}};
+static const struct wl_message dmabufFeedbackEvents[] = {
+    {"done", "", NULL}, {"format_table", "hu", arguments}, {"main_device", "a", arguments},
+    {"tranche_done", "", NULL}, {"tranche_target_device", "a", arguments},
+    {"tranche_formats", "a", arguments}, {"tranche_flags", "u", arguments}
+};
 static const struct wl_interface shellInterfaces[] = {
+    {"zwp_linux_dmabuf_v1", 4, 4, dmabufRequests, 2, dmabufEvents},
+    {"zwp_linux_buffer_params_v1", 4, 4, dmabufParamsRequests, 2, dmabufParamsEvents},
+    {"zwp_linux_dmabuf_feedback_v1", 4, 1, dmabufFeedbackRequests, 7, dmabufFeedbackEvents},
     {"zxdg_exporter_v1", 1, 2, exporterRequestsV1, 0, NULL}, {"zxdg_exporter_v2", 1, 2, exporterRequestsV2, 0, NULL},
     {"zxdg_exported_v1", 1, 1, exportedRequests, 1, exportedEvents}, {"zxdg_exported_v2", 1, 1, exportedRequests, 1, exportedEvents},
     {"xdg_wm_dialog_v1", 1, 2, dialogManagerRequests, 0, NULL},
@@ -448,7 +467,8 @@ bool btrcWaylandGPUSend(BtrcWaylandGPUWire *gpu, uint32_t id, unsigned opcode, c
             uint32_t object = va_arg(args, uint32_t);
             arg->o = btrcWaylandGPUProxy(gpu, object);
             if (object && !arg->o) { return false; }
-        } else if (type != *s) { return false; }
+        } else if (*s == 'f' && type == 'i') { arg->f = va_arg(args, int32_t); } /* 24.8 fixed point */
+        else if (type != *s) { return false; }
         else if (type == 'i') { arg->i = va_arg(args, int32_t); }
         else if (type == 'u') { arg->u = va_arg(args, uint32_t); }
         else if (type == 'h') { arg->h = va_arg(args, int); }

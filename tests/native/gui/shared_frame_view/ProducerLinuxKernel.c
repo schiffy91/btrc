@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     char address[108];
     unsigned width, valid;
     while (scanf("%107s %u %u", address, &width, &valid) == 3) {
-        REQUIRE(width == 320 || width == 640);
+        REQUIRE(width >= 32 && width <= 640 && width % 2 == 0);
         deliver(address, width, valid == 1, heap);
         /* The optional EGL producer inherits the authenticated PID. */
         if (argc == 4) {
