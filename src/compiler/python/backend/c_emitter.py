@@ -493,20 +493,13 @@ class CEmitter:
             )
             if module.needs_runtime and not has_seam:
                 raise ValueError("freestanding runtime dependency lacks a typed btrc_rt.h include")
-            lines = [
-                line
-                for declaration in module.preprocessor_decls
-                for line in self._preprocessor_text(declaration).split("\n")
-            ]
-            if lines:
-                lines.append("")
-            return lines
         lines = [
             line
             for declaration in module.preprocessor_decls
             for line in self._preprocessor_text(declaration).split("\n")
         ]
         if lines:
+            lines.extend(self.WINDOWS_NAME_MACROS)
             lines.append("")
         return lines
 
@@ -1424,6 +1417,27 @@ class CEmitter:
             self._line(f"{declarator}{suffix};")
         self._indent -= 1
 
+    # windows.h defines these ordinary names as macros (minwindef.h), so a
+    # btrc function, parameter or local named `near` would vanish from the C.
+    # Nothing is included after the prologue, so undefining them there is
+    # safe; FAR and NEAR, which MSVC defines as far and near, become empty.
+    WINDOWS_NAME_MACROS = (
+        "#ifdef _WIN32",
+        "#undef near",
+        "#undef far",
+        "#undef pascal",
+        "#undef cdecl",
+        "#ifdef FAR",
+        "#undef FAR",
+        "#define FAR",
+        "#endif",
+        "#ifdef NEAR",
+        "#undef NEAR",
+        "#define NEAR",
+        "#endif",
+        "#endif",
+    )
+
     @staticmethod
     def _include_text(include: IRInclude) -> str:
         if include.is_system:
@@ -1460,4 +1474,6 @@ class CEmitter:
         for declaration in module.preprocessor_decls:
             self._line(self._preprocessor_text(declaration))
         if module.preprocessor_decls:
+            for line in self.WINDOWS_NAME_MACROS:
+                self._line(line)
             self._line("")

@@ -535,7 +535,28 @@ class CEmitter {
 			}
 			i = i + 1;
 		}
-		if (out.length > 0) { out.push(""); }
+		if (out.length > 0) {
+			/* windows.h defines these ordinary names as macros (minwindef.h),
+			 * so a btrc function, parameter or local named `near` would vanish
+			 * from the C. Nothing is included after the prologue, so
+			 * undefining them there is safe; FAR and NEAR, which MSVC defines
+			 * as far and near, become empty. */
+			out.push("#ifdef _WIN32");
+			out.push("#undef near");
+			out.push("#undef far");
+			out.push("#undef pascal");
+			out.push("#undef cdecl");
+			out.push("#ifdef FAR");
+			out.push("#undef FAR");
+			out.push("#define FAR");
+			out.push("#endif");
+			out.push("#ifdef NEAR");
+			out.push("#undef NEAR");
+			out.push("#define NEAR");
+			out.push("#endif");
+			out.push("#endif");
+			out.push("");
+		}
 		return out;
 	}
 

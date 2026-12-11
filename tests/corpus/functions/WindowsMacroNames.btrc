@@ -1,0 +1,42 @@
+/* near, far, pascal and cdecl are ordinary names. windows.h defines them as
+ * macros, and Library.Interop.Callback includes windows.h on Windows, so the
+ * generated C undefines them after its includes. */
+import Library.Interop.Callback;
+import Library.Testing.Expect;
+
+int near(int far) { return far - 1; }
+
+int far(int near) { return near + 1; }
+
+int pascal(int cdecl) { return cdecl * 2; }
+
+int span() {
+	int near = 3;
+	int far = 10;
+	return far - near;
+}
+
+class Clip {
+	public float near;
+	public float far;
+
+	public Clip(float near, float far) {
+		self.near = near;
+		self.far = far;
+	}
+
+	public float depth() { return self.far - self.near; }
+}
+
+int main() {
+	var scope = CallbackScope();
+	Expect.intEq(near(10), 9);
+	Expect.intEq(far(3), 4);
+	Expect.intEq(pascal(3), 6);
+	Expect.intEq(span(), 7);
+	var clip = Clip(0.5f, 100.0f);
+	Expect.isTrue(clip.depth() == 99.5f);
+	scope.cancel();
+	print("PASS: near, far, pascal and cdecl are ordinary names");
+	return 0;
+}
