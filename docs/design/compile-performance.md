@@ -6748,3 +6748,72 @@ about 6 s. Emission is 3.5 s, so per-module emission has nothing to win.
 A persistent analysis cache would have to serialize the analyzed program;
 when nothing changed the artifact cache already answers in 2.5 s, and when
 something changed the analyzer reruns over the whole program anyway.
+
+Since `88a81c300` a one-unit transpile forks only when asked: `--jobs N`
+without `--module-units` sizes its analysis workers and the default is 1, so
+the 1.3 GB above is opt-in. btrcc accepts the same flag with the same
+meaning; its own default for body analysis stays the pool's suggestion.
+
+### Other interpreters and compiled modules
+
+Both measured against CPython 3.14.10 on one tree: an archive of
+`88a81c300` with the syntax newer than Python 3.11 rewritten mechanically
+(below), so all three runs read the same source. One process each,
+`--no-cache`, `--jobs 1`.
+
+| Machine, program | Run | Wall | User | Max RSS | Stages (resolve, lex, parse, analyze, lower, optimize, emit) |
+|---|---|---|---|---|---|
+| PC, BtrccMain | CPython | 5:23 | 318 s | 2.17 GB | 6.7, 2.9, 5.4, 57.8, 94.1, 146.0, 3.4 s |
+| PC, BtrccMain | PyPy 7.3.20 | 2:45 | 160 s | 2.99 GB | 2.5, 0.8, 2.5, 39.1, 52.7, 61.2, 2.5 s |
+| PC, BtrccMain | mypyc, IR passes | 4:40 | 277 s | 2.16 GB | 6.4, 2.7, 5.0, 53.1, 87.1, 116.5, 3.5 s |
+| PC, BtrccMain | mypyc, IR nodes and passes | 4:07 | 244 s | 2.02 GB | 6.6, 2.8, 5.1, 53.7, 88.1, 81.0, 3.5 s |
+| PC, BtrccMain | mypyc, also lowering | 4:09 | 245 s | 2.02 GB | 6.8, 2.9, 5.3, 54.3, 75.7, 93.5, 3.4 s |
+| Mac, MacOSMain | CPython | 319.1 s | 317 s | 2.45 GB | 6.7, 2.7, 5.3, 59.9, 96.8, 137.6, 3.3 s |
+| Mac, MacOSMain | PyPy 7.3.20 | 200.5 s | 197 s | 3.73 GB | 3.0, 0.9, 3.1, 47.5, 68.6, 69.2, 2.8 s |
+
+Every run emitted the same C as CPython, and so did all 1,147 programs of
+the C output parity manifest under PyPy and under the mypyc build with
+lowering.
+
+PyPy halves the large transpile on the PC and takes 37 percent off on the
+Mac, at 38 and 52 percent more memory. It loses on short compiles, where its
+JIT has not warmed up: Hello took 2.5 s against 1.1 s, ChildProcess 11.2 s
+against 4.4 s, UIRenderer 21.6 s against 14.6 s, and the parity manifest
+(1,147 programs over 24 parallel slices) 179 s against 110 s. Test runs are
+mostly short compiles, and modular compilation will make even the driver's
+compiles short, so PyPy as the default interpreter would slow the common case.
+It also does not run the source as written: nixpkgs' PyPy implements Python
+3.11 and btrcpy requires 3.14. The measured tree rewrote 23 files: 32 PEP 758
+`except A, B:` clauses, the PEP 695 aliases in `analyzer/aggregates.py` and
+`ir/lowering/generics.py`, the generic class in `ir/lowering/generics.py`,
+`def merge[V]` in `src/compiler/codegen/hosted_abi.py` and
+`def gate[**P, R]` in `tests/harness/skips.py`. PyPy has no `gc.freeze`,
+which the forked worker pools call before forking. No library dependency
+failed: the native header reader is a separate executable.
+
+mypyc compiled the IR nodes and passes (`ir/nodes.py`, `ir/verifier.py`,
+ARC elision, loops, error effects, guards, the optimizer) and, in the last
+row, 18 of the 20 lowering modules (`generics.py` crashed mypyc and
+`translation_unit.py` has a `continue` inside `try`/`finally`, which mypyc
+does not implement). It took the large transpile from 5:23 to 4:07 and did
+nothing for short compiles: the parity manifest took 109 s against 110 s.
+mypyc checks declared and inferred types at run time, and the IR stores
+values its annotations do not describe (mypy reports 206 errors in the seven
+IR modules alone), so the measured build replaced every parameter, return,
+field and local annotation in the compiled modules with `Any`. That gives up
+most of what mypyc gains from types, which is why adding lowering made
+optimize slower again. The build also needed these source changes, each of
+which would be a real change to adopt it: `ClassVar` annotations on class
+constants, exception classes and `object.__new__` construction kept
+non-native, `functools.lru_cache` on a static method replaced, and an
+explicit `__deepcopy__` on the three frozen IR dataclasses (deep copies of
+frozen native dataclasses fail). One difference changed results without an
+error: `walk_value` compares a cached accessor with a sentinel by identity,
+and mypyc unboxes the `tuple | None` it reads, so the identity test never
+held and every walk stopped at its root. Compiling the modules adds about a
+minute of C build on the PC.
+
+Neither reaches the 20 to 30 s target. PyPy would need the source held to
+Python 3.11 and would slow the test suite. mypyc would need the IR's
+annotations made true before it could pay more than the 1.3 times measured
+here, plus a build step and a guard against its identity and copy semantics.
