@@ -21,8 +21,9 @@ import threading
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-# A `#line N "file.btrc"` directive; the emitter escapes `\` and `"` in names.
-_LINE = re.compile(rb'^#line [0-9]+ "((?:[^"\\\n]|\\.)*\.btrc)"$', re.M)
+# A `#line N "file.btrc"` directive. The emitter escapes `\` and `"` in names;
+# a name holding a quote is not read, which keeps this scan of every unit fast.
+_LINE = re.compile(rb'\n#line [0-9]+ "([^"\n]*\.btrc)"')
 _ESCAPE = re.compile(r"\\(.)")
 # Comments and string or character literals, which may mention an annotation
 # without declaring one.
