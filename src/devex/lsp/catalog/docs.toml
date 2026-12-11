@@ -8988,6 +8988,11 @@ doc = "Changes the permission bits of what the path names, links followed."
 
 [[members]]
 type = "FileSystem"
+name = "cloneFile"
+doc = "Makes `destination` a copy of the regular file `source`, links followed, sharing the source's blocks where the file system can."
+
+[[members]]
+type = "FileSystem"
 name = "copyFile"
 doc = "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."
 
@@ -9130,6 +9135,16 @@ doc = "Removes a file, a symbolic link, or a directory and everything in it."
 type = "FileSystem"
 name = "rename"
 doc = "Renames or moves an entry, replacing a file already at `destination`."
+
+[[members]]
+type = "FileSystem"
+name = "renameNoReplace"
+doc = "Renames or moves an entry only when nothing is at `destination`."
+
+[[members]]
+type = "FileSystem"
+name = "revealInFileManager"
+doc = "Shows a file or directory selected in the desktop's file manager: Finder on macOS, File Explorer on Windows, and on Linux the file manager that answers `org.freedesktop.FileManager1` on the session bus."
 
 [[members]]
 type = "FileSystem"

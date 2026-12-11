@@ -140,6 +140,30 @@ standard = "c11"
 modules = ["LinuxKernel.FileWatcherProvider"]
 os = ["android", "linux"]
 
+# FileSystem.cloneFile and FileSystem.renameNoReplace (FileTransfer.h).
+[[native.bindings]]
+module = "FileTransfer"
+header = "FileTransfer.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcFileClone", "btrcFileRenameExclusive"]
+read-only-borrows = ["btrcFileClone.source", "btrcFileClone.destination", "btrcFileRenameExclusive.source", "btrcFileRenameExclusive.destination"]
+os = ["android", "ios", "linux", "macos", "windows"]
+
+[[native.sources]]
+path = "Unix/FileTransfer.c"
+language = "c"
+standard = "c11"
+modules = ["FileTransfer"]
+os = ["android", "ios", "linux", "macos"]
+
+[[native.sources]]
+path = "Windows/FileTransfer.c"
+language = "c"
+standard = "c11"
+modules = ["FileTransfer"]
+os = ["windows"]
+
 [[native.sources]]
 path = "Apple/Trash.c"
 language = "c"

@@ -1,4 +1,4 @@
-btrc-symbols 1 fb625abc-4790344-300
+btrc-symbols 1 a63336a5-4797108-300
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -586,6 +586,8 @@ ExclusiveLeaseOpen	System/FileSystem/FileSystemHandles.btrc
 ExecResult	System/Process/Command.btrc
 ExecutionGraph	System/Graph/Graph.btrc
 Expect	Testing/Expect.btrc
+FILE_CLONE_COPIED_BYTES	System/FileSystem/FileSystem.btrc
+FILE_CLONE_SHARED_BLOCKS	System/FileSystem/FileSystem.btrc
 FILE_DIRECTORY	System/FileSystem/IO.btrc
 FILE_LINE_READ_END	System/FileSystem/IO.btrc
 FILE_LINE_READ_IO_FAILED	System/FileSystem/IO.btrc
@@ -632,6 +634,7 @@ FS_SYMLINK	System/FileSystem/FileSystemTypes.btrc
 FS_UNSUPPORTED	System/FileSystem/FileSystemTypes.btrc
 FS_WRONG_TYPE	System/FileSystem/FileSystemTypes.btrc
 File	System/FileSystem/IO.btrc
+FileCloneMethod	System/FileSystem/FileSystem.btrc
 FileHandle	System/FileSystem/FileSystemHandles.btrc
 FileHandleOpen	System/FileSystem/FileSystemHandles.btrc
 FileKind	System/FileSystem/IO.btrc
@@ -1526,6 +1529,9 @@ REALTIME_CLIP_TRANSPORT_NOT_FOUND	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OK	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_WRONG_STATE	Media/Transport/RealtimeClipTransport.btrc
+RENAME_NO_REPLACE_DESTINATION_EXISTS	System/FileSystem/FileSystem.btrc
+RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS	System/FileSystem/FileSystem.btrc
+RENAME_NO_REPLACE_RENAMED	System/FileSystem/FileSystem.btrc
 RESPONSIVE_COMPACT	Testing/ResponsiveMatrix.btrc
 RESPONSIVE_LANDSCAPE	Testing/ResponsiveMatrix.btrc
 RESPONSIVE_MEDIUM	Testing/ResponsiveMatrix.btrc
@@ -1594,6 +1600,7 @@ ReduceSettings	ML/Kernels.btrc
 Regex	Core/Text/Regex.btrc
 RegularFileSnapshot	System/FileSystem/FileSystemHandles.btrc
 RegularFileSnapshotOpen	System/FileSystem/FileSystemHandles.btrc
+RenameNoReplaceResult	System/FileSystem/FileSystem.btrc
 RequireBatchRecording	GPU/GPUCommandBatch.btrc
 RequireOutsideRenderPass	GPU/GPUCommandBatch.btrc
 RequireUIThread	UI/Native/Native.btrc

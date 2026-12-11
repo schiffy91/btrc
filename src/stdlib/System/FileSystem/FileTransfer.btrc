@@ -1,0 +1,29 @@
+import Library.Core.Text.Strings;
+
+/// Block-sharing file clones and exclusive renames through the operating
+/// system's own calls (`FileTransfer.h`).
+class FileTransfer {
+	/* True when the blocks are shared, false when the bytes were copied. */
+	class bool clone(string source, string destination, int mode) {
+		char* messageRaw = NULL;
+		int outcome = btrcFileClone(source, destination, mode, &messageRaw);
+		if (outcome == 0) {
+			string message = messageRaw != NULL ? Strings.copy(messageRaw) : "out of memory";
+			if (messageRaw != NULL) { free(messageRaw); }
+			throw f"FileSystem.cloneFile: {message}";
+		}
+		return outcome == 1;
+	}
+
+	/* 0 renamed, 1 destination exists, 2 different file systems. */
+	class int renameExclusive(string source, string destination) {
+		char* messageRaw = NULL;
+		int outcome = btrcFileRenameExclusive(source, destination, &messageRaw);
+		if (outcome == 3) {
+			string message = messageRaw != NULL ? Strings.copy(messageRaw) : "out of memory";
+			if (messageRaw != NULL) { free(messageRaw); }
+			throw f"FileSystem.renameNoReplace: {message}";
+		}
+		return outcome;
+	}
+}

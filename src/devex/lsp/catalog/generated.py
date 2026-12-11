@@ -1495,6 +1495,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("writeAtomic", "bool", "method", (("string", "path"), ("string", "content"), ("int", "mode"),), "Replaces a file's contents with text, as `writeAtomicBytes` does."),
         BuiltinMemberSpec("writeAtomicPrivate", "bool", "method", (("string", "path"), ("string", "content"),), "Replaces a file's contents with text atomically using owner-only `0o600` permissions."),
         BuiltinMemberSpec("copyFile", "bool", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."),
+        BuiltinMemberSpec("cloneFile", "FileCloneMethod", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Makes `destination` a copy of the regular file `source`, links followed, sharing the source's blocks where the file system can."),
+        BuiltinMemberSpec("renameNoReplace", "RenameNoReplaceResult", "method", (("string", "source"), ("string", "destination"),), "Renames or moves an entry only when nothing is at `destination`."),
+        BuiltinMemberSpec("revealInFileManager", "bool", "method", (("string", "path"),), "Shows a file or directory selected in the desktop's file manager: Finder on macOS, File Explorer on Windows, and on Linux the file manager that answers `org.freedesktop.FileManager1` on the session bus."),
     )),
     ("ExactFileSnapshot", (
         BuiltinMemberSpec("validate", "FileSystemError?", "method", (("FileSnapshot", "expected"), ("FileSnapshotResult", "held"), ("string", "path"), ("string", "operation"),), "Compares a fresh snapshot with the expected one."),

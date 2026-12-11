@@ -57,6 +57,23 @@ calls `MediaTrash.request(activity, path, requestCode)` and checks for `RESULT_O
 `onActivityResult`. Android has no system trash for arbitrary app-private files. Earlier Android
 releases lack `MediaStore.IS_TRASHED`.
 
+## Clones, exclusive renames and revealing a file
+
+`FileSystem.cloneFile(source, destination, mode)` asks the file system to share the source's
+blocks (APFS `clonefile`, Linux `FICLONE`, ReFS block cloning) and copies the bytes when it
+cannot. The result, `FILE_CLONE_SHARED_BLOCKS` or `FILE_CLONE_COPIED_BYTES`, says which
+happened. The file is built beside `destination` and renamed over it, so a failure leaves
+`destination` as it was.
+
+`FileSystem.renameNoReplace(source, destination)` moves an entry only onto a free name, in one
+system call (`renamex_np` with `RENAME_EXCL`, `renameat2` with `RENAME_NOREPLACE`,
+`MoveFileExW` without replacement). It returns `RENAME_NO_REPLACE_DESTINATION_EXISTS` or
+`RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS` without moving anything, and throws where the system
+or file system has no atomic form. It never checks and then renames.
+
+`FileSystem.revealInFileManager(path)` selects the entry in Finder, File Explorer, or the
+`org.freedesktop.FileManager1` service on Linux, and returns false where there is none.
+
 ## Outcomes
 
 Every open, read, snapshot and resolution in the package returns one

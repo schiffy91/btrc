@@ -42,7 +42,28 @@ import Library.System.FileSystem.FileTree;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
 
+import ./FileTransfer.btrc;
 import ./Trash.btrc;
+
+/// How `FileSystem.cloneFile` made the destination.
+enum FileCloneMethod {
+	/// The file system shares the source's blocks with the destination, so
+	/// the clone took no extra space and no time proportional to its size.
+	FILE_CLONE_SHARED_BLOCKS,
+	/// The bytes were read and written, because the file system cannot share
+	/// blocks between these two paths.
+	FILE_CLONE_COPIED_BYTES
+};
+
+/// What `FileSystem.renameNoReplace` did.
+enum RenameNoReplaceResult {
+	/// `source` is now at `destination`.
+	RENAME_NO_REPLACE_RENAMED,
+	/// Something was already at `destination`. Nothing moved.
+	RENAME_NO_REPLACE_DESTINATION_EXISTS,
+	/// The two paths are on different file systems. Nothing moved.
+	RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS
+};
 
 /// One look at a path: what it is, its size, owner, mode and modification time,
 /// both through the link and of the link itself.
@@ -1040,5 +1061,115 @@ class FileSystem {
 		string base = PathTools.basename(destination);
 		if (base.isEmpty() || base == "." || base == "..") { return false; }
 		return FileSystemHostProvider.copyFileAtomic(source, destination, dir, base, mode);
+	}
+
+	/// Makes `destination` a copy of the regular file `source`, links
+	/// followed, sharing the source's blocks where the file system can.
+	///
+	/// The file system is asked first: `clonefile` on APFS, `FICLONE` on Linux
+	/// file systems with reflinks (Btrfs, XFS, bcachefs), block cloning on
+	/// ReFS. A shared clone of a file of any size takes constant time and no
+	/// extra space until one of the two files changes. When the file system
+	/// cannot share blocks between the two paths, the bytes are copied in
+	/// 1 MiB chunks, and the result says so.
+	///
+	/// Either way the file is built under a temporary name beside
+	/// `destination`, flushed, and renamed over it, so a reader sees the old
+	/// `destination` or the whole new one, and a failure leaves `destination`
+	/// untouched.
+	///
+	/// @param mode the permission bits of `destination`, set exactly: the
+	/// process umask does not apply
+	/// @returns `FILE_CLONE_SHARED_BLOCKS` or `FILE_CLONE_COPIED_BYTES`
+	/// @throws "FileSystem.cloneFile: <reason>" when `source` is missing or
+	/// not a regular file, a path is empty, or the destination cannot be
+	/// written
+	/// @platform windows partial `mode` is ignored: the clone inherits the
+	/// directory's access control list. Blocks are shared on ReFS and Dev
+	/// Drive volumes only; NTFS copies.
+	/// @platform android partial The file systems Android formats (ext4,
+	/// f2fs) have no reflinks, so the result is `FILE_CLONE_COPIED_BYTES`.
+	/// @platform web unsupported The package has no browser provider.
+	/// @example
+	///     import Library.System.FileSystem;
+	///
+	///     string directory = FileSystem.tempDir("clone-doc-");
+	///     string disk = PathTools.join(directory, "disk.img");
+	///     string snapshot = PathTools.join(directory, "snapshot.img");
+	///     if (!FileSystem.writeText(disk, "sector")) { return 1; }
+	///     FileCloneMethod how = FileSystem.cloneFile(disk, snapshot, 0o600);
+	///     bool ok = how == FILE_CLONE_SHARED_BLOCKS || how == FILE_CLONE_COPIED_BYTES;
+	///     ok = ok && FileSystem.readText(snapshot) == "sector";
+	///     FileSystem.removeRecursive(directory);
+	///     if (!ok) { return 1; }
+	@blocking(io)
+	class FileCloneMethod cloneFile(string source, string destination, int mode = 0o644) {
+		BlockingGuard.check("FileSystem.cloneFile");
+		if (source == null || source.isEmpty() || destination == null || destination.isEmpty()) {
+			throw "FileSystem.cloneFile: a source and a destination path are required";
+		}
+		return FileTransfer.clone(source, destination, mode) ? FILE_CLONE_SHARED_BLOCKS : FILE_CLONE_COPIED_BYTES;
+	}
+
+	/// Renames or moves an entry only when nothing is at `destination`.
+	///
+	/// The check and the rename are one system call: `renamex_np` with
+	/// `RENAME_EXCL` on macOS, iOS and iPadOS, `renameat2` with
+	/// `RENAME_NOREPLACE` on Linux and Android, `MoveFileExW` without
+	/// replacement on Windows. Of several callers racing to claim one
+	/// destination exactly one gets `RENAME_NO_REPLACE_RENAMED`. Files,
+	/// directories and symbolic links all move this way, and a symbolic link at
+	/// `destination` counts as something there even when it dangles.
+	///
+	/// @returns `RENAME_NO_REPLACE_RENAMED`,
+	/// `RENAME_NO_REPLACE_DESTINATION_EXISTS`, or
+	/// `RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS` when the move would have to
+	/// copy; in the last two cases nothing changed
+	/// @throws "FileSystem.renameNoReplace: <reason>" when `source` is missing,
+	/// a path is empty, permission is denied, or the system or file system has
+	/// no atomic exclusive rename (FAT and exFAT on macOS, Linux before 3.15).
+	/// It never falls back to checking and then renaming.
+	/// @platform web unsupported The package has no browser provider.
+	/// @example
+	///     import Library.System.FileSystem;
+	///
+	///     string directory = FileSystem.tempDir("claim-doc-");
+	///     string draft = PathTools.join(directory, "draft");
+	///     string name = PathTools.join(directory, "name");
+	///     bool ok = FileSystem.writeText(draft, "one") && FileSystem.writeText(name, "taken");
+	///     ok = ok && FileSystem.renameNoReplace(draft, name) == RENAME_NO_REPLACE_DESTINATION_EXISTS;
+	///     ok = ok && FileSystem.readText(name) == "taken" && FileSystem.exists(draft);
+	///     ok = ok && FileSystem.renameNoReplace(draft, PathTools.join(directory, "free")) == RENAME_NO_REPLACE_RENAMED;
+	///     FileSystem.removeRecursive(directory);
+	///     if (!ok) { return 1; }
+	class RenameNoReplaceResult renameNoReplace(string source, string destination) {
+		if (source == null || source.isEmpty() || destination == null || destination.isEmpty()) {
+			throw "FileSystem.renameNoReplace: a source and a destination path are required";
+		}
+		int outcome = FileTransfer.renameExclusive(source, destination);
+		if (outcome == 1) { return RENAME_NO_REPLACE_DESTINATION_EXISTS; }
+		if (outcome == 2) { return RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS; }
+		return RENAME_NO_REPLACE_RENAMED;
+	}
+
+	/// Shows a file or directory selected in the desktop's file manager:
+	/// Finder on macOS, File Explorer on Windows, and on Linux the file
+	/// manager that answers `org.freedesktop.FileManager1` on the session bus.
+	///
+	/// The path goes to the operating system directly; no shell or helper
+	/// program such as `open` or `xdg-open` runs.
+	///
+	/// @param path an existing file or directory
+	/// @returns true when the file manager accepted the request; false for a
+	/// null, empty or missing path, when no file manager answered, and on a
+	/// system that has none to ask
+	/// @platform ios unsupported Always false: an app has no file manager to
+	/// reveal a path in.
+	/// @platform android unsupported Always false: an app has no file manager
+	/// to reveal a path in.
+	/// @platform web unsupported The package has no browser provider.
+	class bool revealInFileManager(string path) {
+		if (path == null || path.isEmpty() || !FileSystem.exists(path)) { return false; }
+		return Platform.revealPath(FileSystem.realPath(path));
 	}
 }
