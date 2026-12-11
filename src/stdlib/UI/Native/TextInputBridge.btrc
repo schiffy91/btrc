@@ -89,8 +89,8 @@ interface ITextInputClient {
 	/// text means the composition closed without committing.
 	///
 	/// @param text the composition
-	/// @param selectionStart where its selection starts
-	/// @param selectionLength how long its selection is
+	/// @param selectionStart where its selection starts, in UTF-8 bytes
+	/// @param selectionLength how long its selection is, in UTF-8 bytes
 	void composeText(string text, int selectionStart, int selectionLength);
 	/// An editing command.
 	///
@@ -127,8 +127,8 @@ interface ITextInputHost {
 	/// Sets the composition through the platform protocol.
 	///
 	/// @param text the composition
-	/// @param selectionStart its selection's start
-	/// @param selectionLength its selection's length
+	/// @param selectionStart its selection's start, in UTF-8 bytes
+	/// @param selectionLength its selection's length, in UTF-8 bytes
 	void deliverComposition(string text, int selectionStart, int selectionLength);
 	/// Sends a command by its platform name.
 	///
@@ -227,8 +227,8 @@ class TextInputBridge {
 	/// Sets the composition through the platform protocol.
 	///
 	/// @param text the composition
-	/// @param selectionStart its selection's start
-	/// @param selectionLength its selection's length
+	/// @param selectionStart its selection's start, in UTF-8 bytes
+	/// @param selectionLength its selection's length, in UTF-8 bytes
 	public void deliverComposition(string text, int selectionStart, int selectionLength) { self._host.deliverComposition(text, selectionStart, selectionLength); }
 
 	/// Sends an editing command by its platform name.

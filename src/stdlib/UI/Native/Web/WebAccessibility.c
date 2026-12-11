@@ -28,6 +28,8 @@ EM_JS(void, btrcJsAriaInstall, (void), {
 			if (window.__btrcWebDom && window.__btrcWebDom.pushEvent) window.__btrcWebDom.pushEvent(2, 0);
 		},
 		keyOf: function(lo, hi) { return (hi >>> 0) + ":" + (lo >>> 0); },
+		/* UTF-8 bytes in the first `units` UTF-16 units of text. */
+		bytes: function(text, units) { return lengthBytesUTF8(text.slice(0, units)); },
 		takes: function(el, action) {
 			if (el.getAttribute("aria-disabled") === "true") return false;
 			var role = Number(el.dataset.btrcRole);
@@ -352,7 +354,7 @@ EM_JS(int, btrcJsTextOpen, (int elementId), {
 	area.addEventListener("compositionstart", function() { t.composing = true; });
 	area.addEventListener("compositionupdate", function(ev) {
 		var data = ev.data || "";
-		var selection = t.selection || {start: data.length, length: 0};
+		var selection = t.selection || {start: a.bytes(data, data.length), length: 0};
 		t.selection = null;
 		report(2, data, selection.start, selection.length);
 	});

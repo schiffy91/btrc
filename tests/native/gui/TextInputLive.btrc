@@ -82,7 +82,7 @@ class Journey implements IApplicationWork {
 		} else if (self._step == 1) {
 			if (self.waiting(self.input.isActive, "text input to start")) { return; }
 			self.input.deliverText("café");
-			self.input.deliverComposition("に", 1, 0);
+			self.input.deliverComposition("に", 3, 0);
 			self.next();
 		} else if (self._step == 2) {
 			if (self.waiting(self.field.composing == "に" && self.field.text == "café", "the composition")) { return; }

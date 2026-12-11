@@ -21,6 +21,12 @@ source defines ``int webMain()`` and the harness appends the ``main`` that
 calls it and prints ``BTRC_WEB_EXIT <status>``, the line the page reports on.
 A program that calls ``exit`` is recognised by the runtime's own message.
 
+A test can also drive the page while it runs: ``BrowserRun.driver`` is called
+with a ``DevTools`` session on the page, over Chrome's DevTools protocol on a
+pipe (``--remote-debugging-pipe``, no port), before the harness waits for the
+report. The accessibility test reads Chrome's own accessibility tree and
+types through the input method this way.
+
 A program can ask the page a question while it runs: it prints
 ``BTRC_WEB_PROBE <tag>`` and the page, when the test's ``body`` defines
 ``window.btrcProbe``, records ``probe <tag>: <answer>`` in the output in
@@ -34,9 +40,11 @@ a directory the same way and prints the report, for work on the driver.
 
 from __future__ import annotations
 
+import fcntl
 import http.server
 import json
 import os
+import time
 import shutil
 import subprocess
 import sys
@@ -44,7 +52,7 @@ import tempfile
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, Callable, ClassVar
 
 import pytest
 
@@ -138,6 +146,102 @@ class _ResultHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
+class DevTools:
+    """Chrome's DevTools protocol on the pipe Chrome reads on fd 3 and writes on fd 4.
+
+    Messages are JSON objects, each ended by a NUL byte. ``attach`` opens a
+    session on the page; ``call`` sends a command to it and returns the
+    result, raising on a protocol error.
+    """
+
+    def __init__(self, commands: int, replies: int) -> None:
+        self._commands = commands
+        self._replies = replies
+        self._next = 0
+        self._buffer = b""
+        self._answers: dict[int, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._arrived = threading.Condition(self._lock)
+        self._closed = False
+        self.session: str | None = None
+        self._reader = threading.Thread(target=self._read, daemon=True)
+        self._reader.start()
+
+    def _read(self) -> None:
+        while True:
+            try:
+                chunk = os.read(self._replies, 65536)
+            except OSError:
+                chunk = b""
+            with self._lock:
+                if not chunk:
+                    self._closed = True
+                    self._arrived.notify_all()
+                    return
+                self._buffer += chunk
+                while b"\0" in self._buffer:
+                    message, self._buffer = self._buffer.split(b"\0", 1)
+                    decoded = json.loads(message)
+                    if "id" in decoded:
+                        self._answers[decoded["id"]] = decoded
+                        self._arrived.notify_all()
+
+    def send(self, method: str, params: dict[str, Any] | None = None, session: str | None = None, timeout: float = 30.0) -> dict[str, Any]:
+        """One command, to the browser or to `session`: its result."""
+        with self._lock:
+            self._next += 1
+            ident = self._next
+        message: dict[str, Any] = {"id": ident, "method": method, "params": params or {}}
+        if session is not None:
+            message["sessionId"] = session
+        os.write(self._commands, json.dumps(message).encode() + b"\0")
+        deadline = time.monotonic() + timeout
+        with self._lock:
+            while ident not in self._answers:
+                left = deadline - time.monotonic()
+                if self._closed or left <= 0:
+                    raise AssertionError(f"DevTools: no answer to {method}")
+                self._arrived.wait(left)
+            answer = self._answers.pop(ident)
+        if "error" in answer:
+            raise AssertionError(f"DevTools: {method} failed: {answer['error']}")
+        return answer.get("result", {})
+
+    def attach(self, timeout: float = 30.0) -> None:
+        """Opens a session on the page."""
+        deadline = time.monotonic() + timeout
+        while True:
+            pages = [target for target in self.send("Target.getTargets")["targetInfos"] if target["type"] == "page"]
+            if pages:
+                break
+            if time.monotonic() > deadline:
+                raise AssertionError("DevTools: no page to attach to")
+            time.sleep(0.1)
+        self.session = self.send("Target.attachToTarget", {"targetId": pages[0]["targetId"], "flatten": True})["sessionId"]
+
+    def call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        """A command to the page's session."""
+        return self.send(method, params, self.session)
+
+    def evaluate(self, expression: str) -> Any:
+        """The value of a JavaScript expression in the page."""
+        result = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True})
+        if "exceptionDetails" in result:
+            raise AssertionError(f"DevTools: {expression} threw {result['exceptionDetails']}")
+        return result["result"].get("value")
+
+    def wait_for(self, expression: str, timeout: float = 30.0) -> Any:
+        """Polls until the expression is truthy in the page; its value."""
+        deadline = time.monotonic() + timeout
+        while True:
+            value = self.evaluate(expression)
+            if value:
+                return value
+            if time.monotonic() > deadline:
+                raise AssertionError(f"timed out waiting for {expression}")
+            time.sleep(0.05)
+
+
 @dataclass
 class BrowserRun:
     """One headless Chrome visit to a page of a served directory."""
@@ -147,6 +251,7 @@ class BrowserRun:
     page: str = "index.html"
     timeout: float = 90.0
     arguments: tuple[str, ...] = ()
+    driver: Callable[[DevTools], None] | None = None
     report: str | None = field(default=None, init=False)
 
     def run(self) -> str | None:
@@ -174,8 +279,31 @@ class BrowserRun:
             *self.arguments,
             url,
         ]
-        browser = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pipes: list[int] = []
+        launch: dict[str, Any] = {}
+        if self.driver is not None:
+            to_chrome, from_chrome = os.pipe(), os.pipe()
+            pipes = [*to_chrome, *from_chrome]
+            ends = (to_chrome[0], from_chrome[1])
+
+            def descriptors() -> None:
+                # Chrome reads commands on 3 and writes on 4; move the ends
+                # above 4 first so neither is overwritten by the other.
+                high = [fcntl.fcntl(end, fcntl.F_DUPFD, 10) for end in ends]
+                os.dup2(high[0], 3)
+                os.dup2(high[1], 4)
+
+            command.insert(1, "--remote-debugging-pipe")
+            launch = {"preexec_fn": descriptors, "pass_fds": (3, 4)}
+        browser = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **launch)
         try:
+            if self.driver is not None:
+                os.close(to_chrome[0])
+                os.close(from_chrome[1])
+                pipes = [to_chrome[1], from_chrome[0]]
+                devtools = DevTools(to_chrome[1], from_chrome[0])
+                devtools.attach()
+                self.driver(devtools)
             server.reported.wait(self.timeout)  # type: ignore[attr-defined]
             self.report = server.report  # type: ignore[attr-defined]
         finally:
@@ -185,6 +313,11 @@ class BrowserRun:
             except subprocess.TimeoutExpired:
                 browser.kill()
                 browser.wait(timeout=10)
+            for descriptor in pipes:
+                try:
+                    os.close(descriptor)
+                except OSError:
+                    pass
             server.shutdown()
             server.server_close()
             shutil.rmtree(profile, ignore_errors=True)
@@ -331,15 +464,21 @@ class WebProgram:
 
 
 def run_script(
-    toolchain: WebToolchain, directory: Path, script: str, body: str = "", timeout: float = 120.0
+    toolchain: WebToolchain,
+    directory: Path,
+    script: str,
+    body: str = "",
+    timeout: float = 120.0,
+    driver: Callable[[DevTools], None] | None = None,
 ) -> WebReport:
     """Runs an Emscripten script already built into `directory`, for a C probe.
 
-    The program prints ``BTRC_WEB_EXIT <status>`` itself.
+    The program prints ``BTRC_WEB_EXIT <status>`` itself. `driver`, when
+    given, drives the page over DevTools while it runs.
     """
     page = PAGE.replace("__BODY__", body).replace("__SCRIPT__", script)
     (directory / "index.html").write_text(page, encoding="utf-8")
-    raw = BrowserRun(directory, toolchain.chrome, timeout=timeout).run()
+    raw = BrowserRun(directory, toolchain.chrome, timeout=timeout, driver=driver).run()
     assert raw is not None, f"the page sent no report within {timeout} seconds"
     decoded = json.loads(raw)
     return WebReport(int(decoded["status"]), tuple(decoded["output"]), decoded["error"])

@@ -118,12 +118,32 @@ static NSString *btrcTextInputPlain(id string) {
 	[self report:BtrcTextInputInsert text:btrcTextInputPlain(string) start:0 length:0];
 }
 
+/* UTF-8 bytes before `units` UTF-16 units of `text`: what the client is given. */
+static NSInteger btrcTextInputBytes(NSString *text, NSUInteger units) {
+	units = MIN(units, [text length]);
+	return (NSInteger)[[text substringToIndex:[text rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, units)].length] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+}
+
+/* UTF-16 units of `text` in its first `bytes` UTF-8 bytes. */
+static NSUInteger btrcTextInputUnits(NSString *text, NSInteger bytes) {
+	NSUInteger unit = 0;
+	NSInteger counted = 0;
+	while (unit < [text length] && counted < bytes) {
+		NSRange glyph = [text rangeOfComposedCharacterSequenceAtIndex:unit];
+		counted += (NSInteger)[[text substringWithRange:glyph] lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+		unit = NSMaxRange(glyph);
+	}
+	return unit;
+}
+
 - (void)setMarkedText:(id)string selectedRange:(NSRange)selectedRange replacementRange:(NSRange)replacementRange {
 	(void)replacementRange;
 	NSString *plain = btrcTextInputPlain(string);
 	[_marked setAttributedString:[[[NSAttributedString alloc] initWithString:plain] autorelease]];
 	_markedSelection = selectedRange;
-	[self report:BtrcTextInputMarked text:plain start:(NSInteger)selectedRange.location length:(NSInteger)selectedRange.length];
+	NSInteger start = btrcTextInputBytes(plain, selectedRange.location);
+	NSInteger end = btrcTextInputBytes(plain, selectedRange.location + selectedRange.length);
+	[self report:BtrcTextInputMarked text:plain start:start length:end - start];
 }
 
 - (void)unmarkText {
@@ -160,7 +180,9 @@ static NSString *btrcTextInputPlain(id string) {
 
 - (void)sendInsert:(NSString *)text { [self insertText:text replacementRange:NSMakeRange(NSNotFound, 0)]; }
 - (void)sendMarked:(NSString *)text selectionStart:(NSInteger)start length:(NSInteger)length {
-	[self setMarkedText:text selectedRange:NSMakeRange((NSUInteger)start, (NSUInteger)length) replacementRange:NSMakeRange(NSNotFound, 0)];
+	NSUInteger from = btrcTextInputUnits(text, start);
+	NSUInteger to = btrcTextInputUnits(text, start + length);
+	[self setMarkedText:text selectedRange:NSMakeRange(from, to - from) replacementRange:NSMakeRange(NSNotFound, 0)];
 }
 - (void)sendUnmark { [self unmarkText]; }
 - (void)sendCommand:(NSString *)selector { [self doCommandBySelector:NSSelectorFromString(selector)]; }
