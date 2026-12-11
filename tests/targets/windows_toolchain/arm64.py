@@ -23,6 +23,8 @@ PINS = json.loads(Path(__file__).with_name("pins.json").read_text())
 TARGET_LABEL = "windows-aarch64"
 TARGET, MACHINE = TARGETS[TARGET_LABEL]
 FLAGS = compiler_flags(root=ROOT)
+# How much of a failed step's stderr its error message carries.
+STDERR_TAIL_BYTES = 4000
 
 
 def pe_arm64(path: Path) -> dict[str, str | int]:
@@ -49,14 +51,17 @@ class Evidence:
             "steps": [],
         }
 
-    def run(self, args: list[str | Path], name: str, *, timeout: int = 3600) -> bytes:
+    def run(
+        self, args: list[str | Path], name: str, *, timeout: int = 3600, environment: dict[str, str] | None = None
+    ) -> bytes:
         if self.deadline is not None:
             timeout = min(timeout, self.deadline - time.monotonic())
             if timeout <= 0:
                 raise TimeoutError(f"overall native evidence deadline expired before {name}")
         command = list(map(str, args))
         started = time.monotonic()
-        result = run_process(command, cwd=ROOT, env=self.environment, timeout=timeout)
+        env = self.environment if environment is None else {**self.environment, **environment}
+        result = run_process(command, cwd=ROOT, env=env, timeout=timeout)
         (self.output / f"{name}.stdout").write_bytes(result.stdout)
         (self.output / f"{name}.stderr").write_bytes(result.stderr)
         self.report["steps"].append(
@@ -74,8 +79,31 @@ class Evidence:
         if result.timed_out:
             raise RuntimeError(f"{name} timed out after {timeout}s; partial stdout/stderr retained")
         if result.returncode:
-            raise RuntimeError(f"{name} exited {result.returncode}; see {self.output / (name + '.stderr')}")
+            # The step's stderr goes into the error too, so a CI log that
+            # cannot reach the retained file still shows why the step failed.
+            tail = result.stderr[-STDERR_TAIL_BYTES:].decode("utf-8", errors="replace").rstrip()
+            raise RuntimeError(
+                f"{name} exited {result.returncode}; see {self.output / (name + '.stderr')}"
+                + (f"\n--- last {STDERR_TAIL_BYTES} bytes of {name}.stderr ---\n{tail}" if tail else "")
+            )
         return result.stdout
+
+    def native_target(self) -> dict[str, str]:
+        """The triple and zig's MinGW sysroot that the transpile's native header
+        reader needs for this row; the stdlib it compiles imports C headers."""
+        from src.compiler.python.frontend.packages import PackageTarget
+        from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
+
+        row = PackageTarget.parse(TARGET_LABEL).row
+        environment = dict(self.environment)
+        zig = Path(self.zig)
+        if zig.parent != Path():
+            environment["PATH"] = os.pathsep.join([str(zig.resolve().parent), environment.get("PATH", "")])
+        try:
+            sysroot = TargetToolchain(row, environment=environment).sysroot()
+        except NativePlanError as error:
+            raise RuntimeError(f"cannot find the {row.label} sysroot for native imports: {error}") from error
+        return {"BTRC_NATIVE_TARGET": row.triple, "BTRC_NATIVE_SYSROOT": str(sysroot)}
 
     def identify(self) -> None:
         self.report["revision"] = self.run(["git", "rev-parse", "HEAD"], "revision", timeout=60).decode().strip()
@@ -152,6 +180,7 @@ $report | ConvertTo-Json -Depth 6
                 source,
             ],
             "transpile",
+            environment=self.native_target(),
         )
         if any(line.startswith(b"warning:") for line in (self.output / "transpile.stderr").read_bytes().splitlines()):
             raise RuntimeError("Windows compiler transpile emitted analyzer warnings")
