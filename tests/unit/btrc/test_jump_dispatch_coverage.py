@@ -187,6 +187,14 @@ NAME_READ_CONTRACTS = {
         {"declaration"},
         "An entry guard exits for every kind except IRK_VAR_DECL; the name becomes the slot's variable.",
     ),
+    "btrc/ir/optimization/Loops.btrc:BoundsCheckVersioning.receiverPath": (
+        {"value"},
+        "Returns null unless the resolved receiver is an IRK_VAR, checked in the same condition.",
+    ),
+    "btrc/ir/optimization/Loops.btrc:BoundsCheckVersioning.resolve": (
+        {"current"},
+        "The loop condition reads the name only after it has checked IRK_VAR.",
+    ),
     "btrc/ir/optimization/Optimizer.btrc:IROptimizer.collectTemporaryNames": (
         {"cur"},
         "renumberedName admits only variables, declarations, labels and gotos: labels join the temporaries' "
