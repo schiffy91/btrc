@@ -84,11 +84,10 @@ class CompilerCommand:
         )
         parser.add_argument(
             "--jobs",
-            type=int,
             metavar="N",
             help=(
-                "Use N worker processes (1-64; default one per CPU, up to 4): module units lower their groups on "
-                "them, and a one-unit compile runs read-only per-function analyses on them"
+                "Use N worker processes (1-64): module units lower their groups on them (default one per CPU, "
+                "up to 4), and a one-unit compile runs read-only per-function analyses on them (default 1)"
             ),
         )
         parser.add_argument(
@@ -340,8 +339,11 @@ class CompilerCommand:
             parser.error("the following arguments are required: input")
         if args.module_units and args.emit_units is None:
             parser.error("--module-units requires --emit-units")
-        if args.jobs is not None and not 1 <= args.jobs <= 64:
-            parser.error("--jobs requires a worker count from 1 to 64")
+        if args.jobs is not None:
+            # Read as btrcc reads it: one or two decimal digits, 1 to 64.
+            if not (args.jobs.isascii() and args.jobs.isdigit() and len(args.jobs) <= 2 and 1 <= int(args.jobs) <= 64):
+                parser.error("--jobs requires a worker count from 1 to 64")
+            args.jobs = int(args.jobs)
         target = self._selected_target(args.target)
         gpu_target = self._selected_gpu_target(args.gpu_target, target, args.freestanding, args.gpu_metallib)
 
@@ -371,7 +373,9 @@ class CompilerCommand:
             generated_c_path=out_path,
             units_prefix=args.emit_units,
             module_units=args.module_units,
-            module_jobs=args.jobs or ForkedModuleUnitWorkers.suggested_count(),
+            # Forking a one-unit compile is opt-in: its workers save little
+            # time and each adds its own copy of the pages it reads.
+            module_jobs=args.jobs or (ForkedModuleUnitWorkers.suggested_count() if args.module_units else 1),
             target=target,
             gpu_unchecked=args.gpu_unchecked,
             gpu_target=gpu_target,

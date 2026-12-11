@@ -136,6 +136,10 @@ output into several translation units, and `--module-units` lowers and emits
 one unit per source compilation group, on `--jobs N` worker processes. The
 bootstrap proves its fixed point in this mode, so the C compiler works on the
 units in parallel ([separate compilation](../design/separate-compilation.md)).
+Without `--module-units`, `--jobs N` runs read-only per-function analyses on N
+workers: btrcc's body analysis, and btrcpy's ARC parameter escape analysis and
+error-return protocol check. btrcpy forks for these only when `--jobs` asks;
+the C is the same for every worker count.
 
 Both compilers cache complete emitted generations and publish outputs
 atomically under directory locks. `BTRC_CACHE_DIR` moves the cache and
