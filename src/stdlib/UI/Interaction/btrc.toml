@@ -4,6 +4,8 @@ manifest-version = 1
 name = "btrc_stdlib_ui_interaction"
 exports = [
 	"AccessibleElements",
+	"CommandBindings",
+	"CommandDriver",
 	"DragAndDrop",
 	"FocusScope",
 	"GestureArbiter",
@@ -14,13 +16,15 @@ exports = [
 	"MeasuredSlot",
 	"MotionDriver",
 	"Spring",
-	"UndoManager",
 ]
 
 [dependencies]
 core = { path = "../../Core" }
+interop_callback = { path = "../../Interop/Callback" }
 interop_dbus = { path = "../../Interop/DBus" }
+interop_mcp = { path = "../../Interop/MCP" }
 system_platform = { path = "../../System/Platform" }
+ui_declarative = { path = "../Declarative" }
 ui_layout = { path = "../Layout" }
 ui_native = { path = "../Native" }
 ui_render = { path = "../Render" }

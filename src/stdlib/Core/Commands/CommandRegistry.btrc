@@ -212,15 +212,21 @@ class CommandRegistry {
 		return specs;
 	}
 
-	/// One command's state.
+	/// One command's state, in general or for one call.
 	///
 	/// @param name the command
-	/// @returns its state; an unknown command is hidden
-	public CommandState state(string name) {
+	/// @param args a call's arguments, or null to ask about running at all
+	/// @returns its state; an unknown command is hidden, and arguments that
+	/// do not validate disable it
+	public CommandState state(string name, JSONValue? args = null) {
 		var found = self.entry(name);
 		if (found == null) { return CommandState(name, name, CommandAvailability.hidden(), false); }
 		var checker = found.checker;
-		return CommandState(name, found.spec.title, found.availability(null), checker != null && checker.checked());
+		bool checked = checker != null && checker.checked();
+		if (args == null) { return CommandState(name, found.spec.title, found.availability(null), checked); }
+		string? invalid = found.spec.validate(args);
+		if (invalid != null) { return CommandState(name, found.spec.title, CommandAvailability.disabled(invalid), checked); }
+		return CommandState(name, found.spec.title, found.availability(found.spec.complete(args)), checked);
 	}
 
 	/// Every command's state, in registration order, for one menu refresh.

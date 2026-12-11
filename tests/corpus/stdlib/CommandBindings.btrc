@@ -1,0 +1,252 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.Commands;
+import Library.Core.Commands.UndoHistory;
+import Library.Core.Data.TOML;
+import Library.Core.Reactive.StateCell;
+import Library.Interop.MCP.MCPServer;
+import Library.System.Platform;
+import Library.Testing.Expect;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UITemplate;
+import Library.UI.Interaction.CommandBindings;
+import Library.UI.Interaction.CommandDriver;
+import Library.UI.Native.App;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.Menu;
+import Library.UI.Native.UIAppDriver;
+
+/* Menus, shortcuts, template actions, sliders and the driver socket all go
+ * through one dispatcher and one undo history. */
+
+class Canvas implements IDocument {
+	public Vector<string> shapes = [];
+	public double opacity = 1.0;
+	public bool grid = false;
+	public double previewed = -1.0;
+
+	/* The grid is view state, so the digest leaves it out. */
+	public string digest() {
+		string shapes = Strings.join(self.shapes, ",");
+		return f"{shapes}|{self.opacity}";
+	}
+}
+
+class AddShape implements IEdit {
+	private Canvas _canvas;
+	private string _shape;
+
+	public AddShape(Canvas canvas, string shape) {
+		self._canvas = canvas;
+		self._shape = shape;
+	}
+
+	public void undo() { self._canvas.shapes.pop(); }
+
+	public void redo() { self._canvas.shapes.push(self._shape); }
+
+	public long long sizeBytes() { return 16LL; }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class Add implements ICommand {
+	private Canvas _canvas;
+	public Add(Canvas canvas) { self._canvas = canvas; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		var edit = AddShape(self._canvas, args.text("shape"));
+		edit.redo();
+		return CommandResult.done(edit);
+	}
+}
+
+class OpacitySnapshot implements ISnapshot {
+	private Canvas _canvas;
+	private double _opacity;
+
+	public OpacitySnapshot(Canvas canvas) {
+		self._canvas = canvas;
+		self._opacity = canvas.opacity;
+	}
+
+	public void restore() { self._canvas.opacity = self._opacity; }
+
+	public long long sizeBytes() { return 8LL; }
+}
+
+class OpacitySource implements ISnapshotSource {
+	private Canvas _canvas;
+	public OpacitySource(Canvas canvas) { self._canvas = canvas; }
+
+	public ISnapshot capture() { return OpacitySnapshot(self._canvas); }
+}
+
+class SetOpacity implements IPreviewCommand {
+	private Canvas _canvas;
+	public SetOpacity(Canvas canvas) { self._canvas = canvas; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._canvas.opacity = args.number("opacity");
+		return CommandResult.done();
+	}
+
+	public void preview(CommandArguments args, CommandContext context) { self._canvas.previewed = args.number("opacity"); }
+
+	public void cancelPreview(CommandContext context) { self._canvas.previewed = -1.0; }
+}
+
+class GridToggle implements ICommand, ICheckedState {
+	private Canvas _canvas;
+	public GridToggle(Canvas canvas) { self._canvas = canvas; }
+
+	public CommandAvailability availability(CommandArguments? args) { return self._canvas.shapes.length > 0 ? CommandAvailability.enabled() : CommandAvailability.disabled("nothing to align"); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._canvas.grid = !self._canvas.grid;
+		return CommandResult.done();
+	}
+
+	public bool checked() { return self._canvas.grid; }
+}
+
+class Ping implements IUIAction {
+	public int count = 0;
+	public void invoke() { self.count++; }
+}
+
+Commands make(Canvas canvas) {
+	var commands = Commands(canvas);
+	commands.registry.add(CommandSpec.edit("shape.add", "Add Shape").argument(ArgumentSpec.choice("shape", ["circle", "square"])), Add(canvas));
+	commands.registry.addPreview(CommandSpec.edit("canvas.opacity", "Opacity").argument(ArgumentSpec.number("opacity").atLeast(0.0).atMost(1.0)).snapshots(OpacitySource(canvas)), SetOpacity(canvas));
+	var grid = GridToggle(canvas);
+	commands.registry.add(CommandSpec.view("view.grid", "Show Grid"), grid, grid);
+	return commands;
+}
+
+AppKeyboardEvent primaryKey(AppKeyCode key, bool shift = false) {
+	bool command = Platform.primaryModifierIsCommand();
+	return AppKeyboardEvent(APP_KEY_PRESSED, key, AppKeyModifiers(shift, !command, false, command));
+}
+
+SliderControlEvent slide(ControlPhase phase, double value) {
+	var event = SliderControlEvent();
+	event.phase = phase;
+	event.value = value;
+	return event;
+}
+
+void menus() {
+	var canvas = Canvas();
+	var commands = make(canvas);
+	var menus = CommandMenus(commands);
+	var square = JSONValue.parse("{\"shape\": \"square\"}");
+	var menu = menus.item(Menu(), "shape.add", "Primary+N", square);
+	menus.item(menu, "view.grid");
+	menus.item(menu, "shape.add", "", JSONValue.parse("{\"shape\": \"hexagon\"}"));
+	Expect.isTrue(menu.items.get(0).title == "Add Shape" && menu.items.get(0).enabled, "an item per command");
+	Expect.isTrue(!menu.items.get(1).enabled, "disabled while unavailable");
+	Expect.isTrue(!menu.items.get(2).enabled, "disabled when its arguments do not validate");
+	var chosen = menus.choose(menus.id("shape.add", square));
+	Expect.isTrue(chosen != null && canvas.shapes.length == 1 && canvas.shapes.get(0) == "square", "choosing invokes it");
+	Expect.isTrue(menus.choose(5) == null, "other ids are not commands");
+	var edit = menus.addUndoRedo(Menu());
+	Expect.isTrue(edit.items.get(0).title == "Undo Add Shape" && edit.items.get(0).enabled && !edit.items.get(1).enabled, "the Edit menu names the step");
+	menus.choose(menus.id("history.undo"));
+	Expect.isTrue(canvas.shapes.length == 0, "Undo undoes");
+	var again = menus.addUndoRedo(Menu());
+	Expect.isTrue(again.items.get(1).title == "Redo Add Shape", "and Redo names it");
+	print("PASS: menu items follow command state and invoke commands through the history");
+}
+
+void shortcuts() {
+	var canvas = Canvas();
+	var commands = make(canvas);
+	var keys = CommandKeymap(commands);
+	keys.load(TOMLDocument.parse("[keys]\n\"Primary+K\" = \"view.grid\"\n", "keys.toml").requireTable("keys"));
+	keys.bind("Primary+N", "shape.add", JSONValue.parse("{\"shape\": \"circle\"}"));
+	Expect.isTrue(keys.key(primaryKey(APP_KEY_N)) && canvas.shapes.length == 1, "a bound chord invokes its command");
+	Expect.isTrue(keys.key(primaryKey(APP_KEY_K)) && canvas.grid, "chords load from TOML");
+	keys.key(primaryKey(APP_KEY_Z));
+	Expect.isTrue(canvas.shapes.length == 0 && canvas.grid, "Primary+Z undoes the edit; showing the grid is a view change, not a step");
+	bool redo = Platform.isWindows() ? keys.key(primaryKey(APP_KEY_Y)) : keys.key(primaryKey(APP_KEY_Z, true));
+	Expect.isTrue(redo && canvas.shapes.length == 1, "the platform's redo chord redoes");
+	Expect.isFalse(keys.key(primaryKey(APP_KEY_Q)), "unbound chords pass through");
+	bool threw = false;
+	try {
+		keys.bind("Primary+J", "no.such");
+	} catch (string error) {
+		threw = true;
+	}
+	Expect.isTrue(threw, "binding an unknown command throws");
+	print("PASS: shortcuts invoke commands, load from TOML, and undo and redo with the platform's chords");
+}
+
+void templates() {
+	var canvas = Canvas();
+	var commands = make(canvas);
+	var ping = Ping();
+	var source = CommandBindingSource(commands, UITemplateBindings().onAction("ping", ping));
+	var own = source.action("ping");
+	if (own != null) { own.invoke(); }
+	Expect.intEq(ping.count, 1, "the app's own actions come first");
+	var enabled = source.boolCell("enabled:view.grid");
+	var checked = source.boolCell("checked:view.grid");
+	Expect.isTrue(enabled != null && checked != null && !enabled.peek() && !checked.peek(), "flags start from command state");
+	commands.invoke("shape.add", JSONValue.parse("{\"shape\": \"circle\"}"));
+	Expect.isTrue(enabled != null && enabled.peek(), "flags follow commands");
+	var grid = source.action("view.grid");
+	if (grid != null) { grid.invoke(); }
+	Expect.isTrue(canvas.grid && checked != null && checked.peek(), "a template action invokes its command");
+	Expect.isTrue(source.action("shape.rotate") == null && source.unresolved().length == 1 && source.unresolved().get(0) == "shape.rotate", "unknown actions are listed for audit");
+	Expect.isTrue(source.boolCell("enabled:nope") == null, "unknown commands have no flags");
+	print("PASS: templates name commands as actions and read their enabled and checked state");
+}
+
+void sliders() {
+	var canvas = Canvas();
+	var commands = make(canvas);
+	var slider = CommandSlider(commands, "canvas.opacity", "opacity");
+	slider.sliderEvent(slide(CONTROL_PHASE_PREVIEW, 0.8));
+	slider.sliderEvent(slide(CONTROL_PHASE_PREVIEW, 0.6));
+	Expect.isTrue(canvas.previewed == 0.6 && canvas.opacity == 1.0, "a drag previews");
+	slider.sliderEvent(slide(CONTROL_PHASE_COMMIT, 0.5));
+	Expect.isTrue(canvas.opacity == 0.5 && canvas.previewed == -1.0 && commands.history.undoCount == 1, "letting go commits one step");
+	slider.sliderEvent(slide(CONTROL_PHASE_PREVIEW, 0.2));
+	slider.sliderEvent(slide(CONTROL_PHASE_CANCEL, 0.2));
+	Expect.isTrue(canvas.opacity == 0.5 && canvas.previewed == -1.0 && commands.history.undoCount == 1, "a cancelled drag leaves nothing");
+	slider.sliderEvent(slide(CONTROL_PHASE_COMMIT, 0.25));
+	Expect.isTrue(canvas.opacity == 0.25 && commands.history.undoCount == 2, "a keyboard step commits alone");
+	commands.undo();
+	commands.undo();
+	Expect.isTrue(canvas.opacity == 1.0, "each undoes exactly");
+	print("PASS: a slider drag is one command session and one undo step");
+}
+
+void driver() {
+	var canvas = Canvas();
+	var commands = make(canvas);
+	UIAppDriver.attachMethods(CommandDriverMethods(MCPServer(commands, "canvas", "1.0")));
+	var listed = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 1, \"method\": \"tools/list\"}"));
+	Expect.isTrue(listed.get("result").get("tools").elements().length > 3, "the driver socket lists tools");
+	var called = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 2, \"method\": \"tools/call\", \"params\": {\"name\": \"shape.add\", \"arguments\": {\"shape\": \"square\"}}}"));
+	Expect.isTrue(!called.get("result").get("isError").asBool() && canvas.shapes.length == 1, "and calls them");
+	var unknown = JSONValue.parse(UIAppDriver.executeJsonCommand("{\"id\": 3, \"method\": \"nope\"}"));
+	Expect.isTrue(!unknown.get("ok").asBool(), "other methods are still unknown");
+	UIAppDriver.attachMethods(null);
+	print("PASS: the driver socket answers MCP from the app's commands");
+}
+
+int main() {
+	menus();
+	shortcuts();
+	templates();
+	sliders();
+	driver();
+	return 0;
+}

@@ -6,7 +6,6 @@ PASS: Tab order, an arrow-key group that remembers its member, and a modal trap 
 PASS: the focus ring is drawn around the focused element
 PASS: a tap waits for a double tap, a drag goes to the ancestor that drags, and a held press is a long press only
 PASS: a card dragged onto a bin is dropped there and its source hears the move
-PASS: typing coalesces into one step, a group undoes together, and the Edit menu names the step
 PASS: a measured slot offers its room down, takes its content's size up, and remeasures only when the room changes
 PASS: commands mirror for right-to-left layouts and Arabic reads right to left
 PASS: an accessibility description takes frames from the layout and announces live changes

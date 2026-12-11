@@ -4,7 +4,6 @@ import Library.UI.Layout;
 import Library.UI.Native.AccessibilityTree;
 import Library.UI.Native.App;
 import Library.UI.Native.IWindow;
-import Library.UI.Native.Menu;
 import Library.UI.Render.UIRenderCommandBuffer;
 
 class Log implements IGestureHandler {
@@ -15,20 +14,6 @@ class Log implements IGestureHandler {
 		self.lines.push(f"{kind}:{(int)event.phase}");
 		return true;
 	}
-}
-
-class Append implements IUndoable {
-	public Vector<string> text;
-	public string piece;
-
-	public Append(Vector<string> text, string piece) {
-		self.text = text;
-		self.piece = piece;
-	}
-
-	public void undo() { self.text.pop(); }
-
-	public void redo() { self.text.push(self.piece); }
 }
 
 class Card implements IDragProvider {
@@ -254,38 +239,6 @@ void gestures() {
 	print("PASS: a card dragged onto a bin is dropped there and its source hears the move");
 }
 
-void undo() {
-	Vector<string> text = [];
-	var undo = UndoManager();
-	undo.clock = 0.0;
-	for piece in ["a", "b", "c"] {
-		text.push(piece);
-		undo.record("Typing", Append(text, piece), "typing");
-	}
-	undo.clock = 5.0;
-	text.push("d");
-	undo.record("Typing", Append(text, "d"), "typing");
-	Expect.isTrue(undo.undoCount == 2);
-	undo.undo();
-	Expect.isTrue(text.join("") == "abc");
-	undo.undo();
-	Expect.isTrue(text.join("") == "" && undo.redoTitle == "Typing");
-	undo.redo();
-	Expect.isTrue(text.join("") == "abc");
-	undo.beginGroup("Paste");
-	text.push("x");
-	undo.record("Insert", Append(text, "x"));
-	text.push("y");
-	undo.record("Insert", Append(text, "y"));
-	undo.endGroup();
-	var menu = Menu();
-	undo.addMenuItems(menu, 1, 2);
-	Expect.isTrue(menu.items.get(0).title == "Undo Paste" && menu.items.get(0).enabled && !menu.items.get(1).enabled);
-	undo.chooseMenuItem(1, 1, 2);
-	Expect.isTrue(text.join("") == "abc");
-	print("PASS: typing coalesces into one step, a group undoes together, and the Edit menu names the step");
-}
-
 void layoutPieces() {
 	var driver = MotionDriver();
 	var slot = MeasuredSlot(UIIds.of("text"), Paragraph(), driver);
@@ -332,7 +285,6 @@ int main() {
 	motion();
 	focus();
 	gestures();
-	undo();
 	layoutPieces();
 	return 0;
 }

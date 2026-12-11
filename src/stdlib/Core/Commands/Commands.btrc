@@ -70,7 +70,9 @@ import Library.Core.Data.JSON;
 
 /// The document a dispatcher guards, when it can describe its own state.
 interface IDocument {
-	/// A digest of the document's whole content: equal digests mean equal documents.
+	/// A digest of the document's whole content: equal digests mean equal
+	/// documents. Leave out view state such as zoom or selection, which
+	/// undo does not restore.
 	string digest();
 }
 
@@ -501,6 +503,10 @@ class Commands {
 				barrier.revision = self._revision;
 				self.history.record(barrier);
 			}
+		} else {
+			/* View and action commands are not steps, but they ran through
+			 * the dispatcher, so what they changed is not an outside change. */
+			self.resetDigest();
 		}
 		var outcome = self.settled(result.job.isEmpty() ? OUTCOME_DONE : OUTCOME_PENDING);
 		outcome.job = result.job;
