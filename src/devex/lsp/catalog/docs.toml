@@ -82,6 +82,246 @@ name = "sealBytes"
 doc = "Encrypts the plaintext and appends its 16-byte authentication tag."
 
 [[members]]
+type = "AccessibilityBridge"
+name = "attach"
+doc = "Exposes a view's drawn elements."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "close"
+doc = "Removes the elements from the view."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "exposed"
+doc = "An exposed element, depth first, as the platform reports it."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "exposedCount"
+doc = "How many elements the view exposes, nested ones included."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "keyAt"
+doc = "The element the platform's hit testing finds at a point."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "performExposed"
+doc = "Performs an action the way assistive technology does."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "platformApi"
+doc = "The platform API the bridge uses here."
+
+[[members]]
+type = "AccessibilityBridge"
+name = "update"
+doc = "Exposes a description; call after each frame that changed it."
+
+[[members]]
+type = "AccessibilityTree"
+name = "add"
+doc = "Adds an element after its parent."
+
+[[members]]
+type = "AccessibilityTree"
+name = "announce"
+doc = "Queues an announcement for assistive technology to speak."
+
+[[members]]
+type = "AccessibilityTree"
+name = "announcement"
+doc = "A queued announcement's text."
+
+[[members]]
+type = "AccessibilityTree"
+name = "announcementCount"
+doc = "How many announcements the last description queued."
+
+[[members]]
+type = "AccessibilityTree"
+name = "begin"
+doc = "Starts a new description. Nodes from the last one are reused."
+
+[[members]]
+type = "AccessibilityTree"
+name = "end"
+doc = "Ends the description and queues an announcement for every live region whose label or value changed since the last one."
+
+[[members]]
+type = "AccessibilityTree"
+name = "find"
+doc = "The element with a key."
+
+[[members]]
+type = "AccessibilityTree"
+name = "isAssertive"
+doc = "Whether a queued announcement interrupts."
+
+[[members]]
+type = "AccessibilityTree"
+name = "length"
+doc = "How many elements the description holds."
+
+[[members]]
+type = "AccessibilityTree"
+name = "mirrorWidth"
+doc = "Mirrors every frame across this width before the platform reads it, for a surface drawn right to left; 0 leaves frames as they are."
+
+[[members]]
+type = "AccessibilityTree"
+name = "node"
+doc = "An element of the description."
+
+[[members]]
+type = "AccessibilityTree"
+name = "revision"
+doc = "How many descriptions have ended."
+
+[[members]]
+type = "AccessibleElements"
+name = "add"
+doc = "Adds an element with its solved frame."
+
+[[members]]
+type = "AccessibleElements"
+name = "keyOf"
+doc = "The accessibility key of a layout id: its value without the sign bit."
+
+[[members]]
+type = "AccessibleNode"
+name = "checked"
+doc = "Whether it is checked, as a checkbox or a switch."
+
+[[members]]
+type = "AccessibleNode"
+name = "current"
+doc = "The numeric value."
+
+[[members]]
+type = "AccessibleNode"
+name = "describe"
+doc = "Clears the node for reuse with a new identity, as `AccessibilityTree` does each frame."
+
+[[members]]
+type = "AccessibleNode"
+name = "enabled"
+doc = "Whether it can be used."
+
+[[members]]
+type = "AccessibleNode"
+name = "expandable"
+doc = "Whether it can expand and collapse."
+
+[[members]]
+type = "AccessibleNode"
+name = "expanded"
+doc = "Whether it is expanded, when expandable."
+
+[[members]]
+type = "AccessibleNode"
+name = "focused"
+doc = "Whether it has keyboard focus."
+
+[[members]]
+type = "AccessibleNode"
+name = "frame"
+doc = "Sets the frame."
+
+[[members]]
+type = "AccessibleNode"
+name = "height"
+doc = "Its frame's height in points."
+
+[[members]]
+type = "AccessibleNode"
+name = "hint"
+doc = "What it does, when the label does not say."
+
+[[members]]
+type = "AccessibleNode"
+name = "key"
+doc = "The caller's stable number for the element, not negative."
+
+[[members]]
+type = "AccessibleNode"
+name = "label"
+doc = "Its name, as \"Save\"."
+
+[[members]]
+type = "AccessibleNode"
+name = "live"
+doc = "Whether changes to it are announced."
+
+[[members]]
+type = "AccessibleNode"
+name = "maximum"
+doc = "The greatest numeric value."
+
+[[members]]
+type = "AccessibleNode"
+name = "minimum"
+doc = "The least numeric value."
+
+[[members]]
+type = "AccessibleNode"
+name = "mixed"
+doc = "Whether a checkbox is partly checked."
+
+[[members]]
+type = "AccessibleNode"
+name = "numeric"
+doc = "Whether it has a numeric value from `minimum` to `maximum`."
+
+[[members]]
+type = "AccessibleNode"
+name = "parent"
+doc = "The parent's key, or -1 for a top-level element."
+
+[[members]]
+type = "AccessibleNode"
+name = "range"
+doc = "Sets a numeric value and its range."
+
+[[members]]
+type = "AccessibleNode"
+name = "role"
+doc = "What it is."
+
+[[members]]
+type = "AccessibleNode"
+name = "selected"
+doc = "Whether it is selected, as a tab or a list item."
+
+[[members]]
+type = "AccessibleNode"
+name = "stateBits"
+doc = "The state as the bits the platform bridges read: 1 disabled, 2 focused, 4 selected, 8 checked, 16 mixed, 32 expanded, 64 collapsed, 128 numeric."
+
+[[members]]
+type = "AccessibleNode"
+name = "value"
+doc = "Its value as text, as a field's contents."
+
+[[members]]
+type = "AccessibleNode"
+name = "width"
+doc = "Its frame's width in points."
+
+[[members]]
+type = "AccessibleNode"
+name = "x"
+doc = "Its frame in view points from the top left."
+
+[[members]]
+type = "AccessibleNode"
+name = "y"
+doc = "Its frame in view points from the top left."
+
+[[members]]
 type = "ActionMailbox"
 name = "enqueue"
 doc = "False when the click was not queued: the ring is full or already overflowed."
@@ -5903,6 +6143,11 @@ doc = "Incremental vertical translation for this frame in logical points."
 
 [[members]]
 type = "ContinuousTransformFrame"
+name = "endsTouch"
+doc = "Whether this frame ends the fingers' part of a gesture (a lift or a cancel), however small its deltas."
+
+[[members]]
+type = "ContinuousTransformFrame"
 name = "fingerCentroids"
 doc = "Active finger contact coordinates for this frame so N-finger gestures need no custom touch tracking."
 
@@ -5953,6 +6198,16 @@ doc = "Root-mean-square radial spread of active contacts around their centroid i
 
 [[members]]
 type = "ContinuousTransformFrame"
+name = "stage"
+doc = "Where this frame falls in its gesture: started, changed, lifted, momentum, settled or cancelled."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "stageOf"
+doc = "The stage a phase has, given whether the frame comes from momentum."
+
+[[members]]
+type = "ContinuousTransformFrame"
 name = "timestampNs"
 doc = "Monotonic capture timestamp in nanoseconds, or `0` when unavailable."
 
@@ -5978,6 +6233,36 @@ doc = "Returns the number of contacts participating in the current active touch 
 
 [[members]]
 type = "ContinuousTransformSolver"
+name = "allowPanMomentum"
+doc = "Whether pan keeps gliding after the lift (default true)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "allowPanX"
+doc = "Whether horizontal pan reaches the handler (default true)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "allowPanY"
+doc = "Whether vertical pan reaches the handler (default true)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "allowRotate"
+doc = "Whether two-finger twist reaches the handler (default false)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "allowScaleMomentum"
+doc = "Whether zoom keeps going after the lift (default false: a pinch stops dead)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "allowZoom"
+doc = "Whether pinch, magnify and Primary+wheel zoom reach the handler (default true)."
+
+[[members]]
+type = "ContinuousTransformSolver"
 name = "cancelMomentum"
 doc = "Stops any active momentum decay without disturbing ongoing touch contacts."
 
@@ -5999,7 +6284,7 @@ doc = "Logical points per discrete mouse-wheel notch when `AppScrollEvent.precis
 [[members]]
 type = "ContinuousTransformSolver"
 name = "feedMagnify"
-doc = "Feeds an OS magnification event into the unified transform stream, suppressed only during an active raw multi-touch session."
+doc = "Feeds an OS magnification event into the unified transform stream."
 
 [[members]]
 type = "ContinuousTransformSolver"
@@ -6018,8 +6303,18 @@ doc = "Reports whether post-release momentum decay is currently running."
 
 [[members]]
 type = "ContinuousTransformSolver"
+name = "isRotationEngaged"
+doc = "Whether rotation has engaged in the current gesture."
+
+[[members]]
+type = "ContinuousTransformSolver"
 name = "isTouchSessionActive"
 doc = "Reports whether an active raw N-finger touch session is currently driving pan, zoom and rotation."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "isZoomEngaged"
+doc = "Whether zoom has engaged in the current gesture."
 
 [[members]]
 type = "ContinuousTransformSolver"
@@ -6058,8 +6353,13 @@ doc = "Discards all tracked touch contacts, velocities and active momentum."
 
 [[members]]
 type = "ContinuousTransformSolver"
+name = "rotationActivationRadians"
+doc = "Twist since the gesture began, in radians, before rotation engages (default 7 degrees)."
+
+[[members]]
+type = "ContinuousTransformSolver"
 name = "rotationNoiseFloor"
-doc = "Angular delta floor in radians suppressing micro-jitter without locking rotation (default `0.001`)."
+doc = "Per-frame angular delta floor in radians once rotation has engaged (default `0.001`)."
 
 [[members]]
 type = "ContinuousTransformSolver"
@@ -6083,8 +6383,13 @@ doc = "Supplies the current view-local pointer coordinates used as the zoom anch
 
 [[members]]
 type = "ContinuousTransformSolver"
+name = "setViewportSize"
+doc = "Sets the view's size in logical points, which scales indirect trackpad pan by `trackpadGain`."
+
+[[members]]
+type = "ContinuousTransformSolver"
 name = "spreadNoiseFloor"
-doc = "Fractional spread change floor suppressing micro-jitter without locking zoom (default `0.0005`)."
+doc = "Per-frame fractional spread change floor once zoom has engaged (default `0.0005`)."
 
 [[members]]
 type = "ContinuousTransformSolver"
@@ -6103,6 +6408,11 @@ doc = "`IViewTouchHandler` entry point feeding raw multi-touch contact frames in
 
 [[members]]
 type = "ContinuousTransformSolver"
+name = "trackpadGain"
+doc = "Fraction of the view a stroke across the whole trackpad pans (default `1.15`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
 name = "velocityRestTimeoutSeconds"
 doc = "Idle rest duration in seconds before release that zeroes fling momentum."
 
@@ -6115,6 +6425,11 @@ doc = "Exponential moving average smoothing weight for release velocity estimati
 type = "ContinuousTransformSolver"
 name = "wheelZoomSensitivity"
 doc = "Log-scale zoom sensitivity per discrete mouse-wheel notch with Primary/Control held."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "zoomActivationFraction"
+doc = "Spread change since the gesture began, as a fraction, before zoom engages (default `0.05`)."
 
 [[members]]
 type = "Contrast"
@@ -7590,6 +7905,121 @@ doc = "Predicted monotonic presentation target timestamp in nanoseconds."
 type = "DisplayFrameEvent"
 name = "timestampNs"
 doc = "Monotonic frame start timestamp in nanoseconds."
+
+[[members]]
+type = "DragAndDrop"
+name = "addSource"
+doc = "Adds a source for this frame."
+
+[[members]]
+type = "DragAndDrop"
+name = "addTarget"
+doc = "Adds a target for this frame."
+
+[[members]]
+type = "DragAndDrop"
+name = "beginFrame"
+doc = "Forgets last frame's sources and targets. Call before building."
+
+[[members]]
+type = "DragAndDrop"
+name = "isDragging"
+doc = "Whether a drag is under way."
+
+[[members]]
+type = "DragAndDrop"
+name = "operation"
+doc = "What a drop now would do."
+
+[[members]]
+type = "DragAndDrop"
+name = "pointer"
+doc = "Follows a pointer event. The content routes pointer events here before its other handlers and stops when this returns true."
+
+[[members]]
+type = "DragAndDrop"
+name = "previewBox"
+doc = "Where the dragged element would be drawn now: its box moved with the pointer."
+
+[[members]]
+type = "DragAndDrop"
+name = "recordPreview"
+doc = "Draws a simple drag preview: a translucent rounded box where the dragged element is, and an outline around the accepting target."
+
+[[members]]
+type = "DragAndDrop"
+name = "slop"
+doc = "How far the pointer moves before a press becomes a drag, in points."
+
+[[members]]
+type = "DragAndDrop"
+name = "source"
+doc = "The element being dragged, or `UIIds.none()`."
+
+[[members]]
+type = "DragAndDrop"
+name = "target"
+doc = "The target the drag is over and that accepts it, or `UIIds.none()`."
+
+[[members]]
+type = "DragAndDrop"
+name = "withCursor"
+doc = "Drags that set `view`'s cursor to show what a drop would do."
+
+[[members]]
+type = "DragData"
+name = "has"
+doc = "Whether the data has a type."
+
+[[members]]
+type = "DragData"
+name = "set"
+doc = "Sets the value of a type."
+
+[[members]]
+type = "DragData"
+name = "text"
+doc = "Data with one plain-text value."
+
+[[members]]
+type = "DragData"
+name = "types"
+doc = "The data's types, in the order they were set."
+
+[[members]]
+type = "DragData"
+name = "value"
+doc = "The value of a type."
+
+[[members]]
+type = "DragSource"
+name = "id"
+doc = "The element."
+
+[[members]]
+type = "DragSource"
+name = "provider"
+doc = "Supplies the data."
+
+[[members]]
+type = "DropTarget"
+name = "accepts"
+doc = "Whether it accepts any of the data's types."
+
+[[members]]
+type = "DropTarget"
+name = "handler"
+doc = "Decides what a drop does."
+
+[[members]]
+type = "DropTarget"
+name = "id"
+doc = "The element."
+
+[[members]]
+type = "DropTarget"
+name = "types"
+doc = "The data types it accepts."
 
 [[members]]
 type = "DspBiquadParams"
@@ -9332,6 +9762,61 @@ name = "throwsWith"
 doc = "Runs an action on a value and checks that it throws."
 
 [[members]]
+type = "ExposedAccessible"
+name = "depth"
+doc = "How deep it sits: 0 for a child of the view."
+
+[[members]]
+type = "ExposedAccessible"
+name = "enabled"
+doc = "Whether it can be used."
+
+[[members]]
+type = "ExposedAccessible"
+name = "focused"
+doc = "Whether it has focus."
+
+[[members]]
+type = "ExposedAccessible"
+name = "height"
+doc = "The frame's height."
+
+[[members]]
+type = "ExposedAccessible"
+name = "label"
+doc = "The label."
+
+[[members]]
+type = "ExposedAccessible"
+name = "role"
+doc = "The platform's role name, as `AXButton`."
+
+[[members]]
+type = "ExposedAccessible"
+name = "subrole"
+doc = "The platform's subrole name, or \"\"."
+
+[[members]]
+type = "ExposedAccessible"
+name = "value"
+doc = "The value as text."
+
+[[members]]
+type = "ExposedAccessible"
+name = "width"
+doc = "The frame's width."
+
+[[members]]
+type = "ExposedAccessible"
+name = "x"
+doc = "The frame on screen, in the platform's screen coordinates."
+
+[[members]]
+type = "ExposedAccessible"
+name = "y"
+doc = "The frame on screen, in the platform's screen coordinates."
+
+[[members]]
 type = "File"
 name = "close"
 doc = "Closes the file; calling it again does nothing."
@@ -10777,6 +11262,126 @@ name = "value"
 doc = "The hash of everything appended so far."
 
 [[members]]
+type = "FocusScope"
+name = "activeTrap"
+doc = "The innermost trap in the last frame, or null."
+
+[[members]]
+type = "FocusScope"
+name = "add"
+doc = "Names a focusable element, in tab order."
+
+[[members]]
+type = "FocusScope"
+name = "arrow"
+doc = "Moves focus inside the focused element's group by an arrow key, or to its first or last member by Home or End."
+
+[[members]]
+type = "FocusScope"
+name = "beginFrame"
+doc = "Starts naming this frame's focusable elements."
+
+[[members]]
+type = "FocusScope"
+name = "beginGroup"
+doc = "Starts a group: the elements named until `endGroup` share one Tab stop and the arrow keys move between them."
+
+[[members]]
+type = "FocusScope"
+name = "beginTrap"
+doc = "Starts a trap: while it is in the frame, Tab stays among the elements named until `endTrap`."
+
+[[members]]
+type = "FocusScope"
+name = "changes"
+doc = "How many times focus has moved, for observers that poll."
+
+[[members]]
+type = "FocusScope"
+name = "endFrame"
+doc = "Ends the frame's naming: settles traps that appeared or went, and moves focus off an element that left the frame."
+
+[[members]]
+type = "FocusScope"
+name = "endGroup"
+doc = "Ends the group `beginGroup` started."
+
+[[members]]
+type = "FocusScope"
+name = "endTrap"
+doc = "Ends the trap `beginTrap` started."
+
+[[members]]
+type = "FocusScope"
+name = "focus"
+doc = "Moves focus to an element; it need not be named this frame yet."
+
+[[members]]
+type = "FocusScope"
+name = "focused"
+doc = "The focused element, or `UIIds.none()`."
+
+[[members]]
+type = "FocusScope"
+name = "isVisible"
+doc = "Whether focus was last moved by the keyboard, so the ring shows."
+
+[[members]]
+type = "FocusScope"
+name = "key"
+doc = "Handles Tab, Shift-Tab, the arrows inside a group, and Escape inside a trap."
+
+[[members]]
+type = "FocusScope"
+name = "length"
+doc = "How many focusable elements the last frame named."
+
+[[members]]
+type = "FocusScope"
+name = "press"
+doc = "Focuses the focusable element a press landed in, without the ring: the target itself or its nearest focusable ancestor."
+
+[[members]]
+type = "FocusScope"
+name = "recordRing"
+doc = "Draws the focus ring around the focused element, `inset` points outside its box, springing from the element focused before."
+
+[[members]]
+type = "FocusScope"
+name = "ringCurve"
+doc = "How the ring moves between elements."
+
+[[members]]
+type = "FocusScope"
+name = "stop"
+doc = "The focusable element at a position in tab order."
+
+[[members]]
+type = "FocusScope"
+name = "tab"
+doc = "Moves focus to the next or previous Tab stop, wrapping at either end."
+
+[[members]]
+type = "FocusTrap"
+name = "closesOnEscape"
+doc = "Whether Escape inside the trap sets `escaped`."
+
+[[members]]
+type = "FocusTrap"
+name = "escaped"
+doc = "Set when Escape was pressed inside the trap; the content closes the region and clears it."
+
+[[members]]
+type = "FocusTrap"
+name = "id"
+doc = "The trap's identity."
+
+[[members]]
+type = "FocusTrap"
+name = "restore"
+doc = "The element focused before the trap appeared."
+
+[[members]]
 type = "Font"
 name = "glyph"
 doc = "Loads a character's metrics or bitmap. Returns null when the face cannot load the code point."
@@ -10880,6 +11485,36 @@ doc = "Engine that produced `pixels`, distinguishing hardware ML from the border
 type = "ForegroundMask"
 name = "width"
 doc = "Width of the matte in pixels."
+
+[[members]]
+type = "FrameClock"
+name = "advance"
+doc = "Moves a set clock forward."
+
+[[members]]
+type = "FrameClock"
+name = "display"
+doc = "Sets the time to a display frame's predicted presentation time, so animations show where they will be when the frame reaches the screen. A surface's display frames, or a test's injected ones, call this before building; time then holds until the next frame."
+
+[[members]]
+type = "FrameClock"
+name = "follow"
+doc = "Follows the monotonic clock again."
+
+[[members]]
+type = "FrameClock"
+name = "isManual"
+doc = "Whether the time was set by a test."
+
+[[members]]
+type = "FrameClock"
+name = "now"
+doc = "The time in seconds."
+
+[[members]]
+type = "FrameClock"
+name = "setTime"
+doc = "Stops following the monotonic clock and reads `seconds` until the next `setTime` or `advance`. This is the hook tests use to step animations."
 
 [[members]]
 type = "GGUFCursor"
@@ -14147,6 +14782,121 @@ name = "setButton"
 doc = "Sets one button."
 
 [[members]]
+type = "GestureArbiter"
+name = "beginFrame"
+doc = "Forgets last frame's recognizers. Call before building."
+
+[[members]]
+type = "GestureArbiter"
+name = "doubleTapDistance"
+doc = "How close the second tap of a double tap must land, in points."
+
+[[members]]
+type = "GestureArbiter"
+name = "doubleTapSeconds"
+doc = "How long a tap waits for a second one."
+
+[[members]]
+type = "GestureArbiter"
+name = "longPressSeconds"
+doc = "How long a press is held before it is a long press."
+
+[[members]]
+type = "GestureArbiter"
+name = "magnify"
+doc = "Routes a magnify event to the innermost pinch recognizer, which cancels a drag in progress."
+
+[[members]]
+type = "GestureArbiter"
+name = "mouseSlop"
+doc = "How far a mouse moves before it is a drag, in points."
+
+[[members]]
+type = "GestureArbiter"
+name = "on"
+doc = "Adds a recognizer for this frame."
+
+[[members]]
+type = "GestureArbiter"
+name = "pointer"
+doc = "Routes a pointer event."
+
+[[members]]
+type = "GestureArbiter"
+name = "scroll"
+doc = "Routes a scroll to the innermost scroll recognizer that accepts it."
+
+[[members]]
+type = "GestureArbiter"
+name = "touchSlop"
+doc = "How far a touch moves before it is a drag, in points."
+
+[[members]]
+type = "GestureArbiter"
+name = "update"
+doc = "Fires timers: a long press once the press has been held long enough, and a waiting single tap once no second tap came. Call once per frame."
+
+[[members]]
+type = "GestureEvent"
+name = "kind"
+doc = "What was recognized."
+
+[[members]]
+type = "GestureEvent"
+name = "phase"
+doc = "Where the gesture is."
+
+[[members]]
+type = "GestureEvent"
+name = "scale"
+doc = "A pinch's scale since it began, 1 at the start."
+
+[[members]]
+type = "GestureEvent"
+name = "scrollX"
+doc = "A scroll's movement as the platform reported it."
+
+[[members]]
+type = "GestureEvent"
+name = "scrollY"
+doc = "A scroll's movement as the platform reported it."
+
+[[members]]
+type = "GestureEvent"
+name = "target"
+doc = "The element whose recognizer won."
+
+[[members]]
+type = "GestureEvent"
+name = "translationX"
+doc = "A drag's movement since it began, in points."
+
+[[members]]
+type = "GestureEvent"
+name = "translationY"
+doc = "A drag's movement since it began, in points."
+
+[[members]]
+type = "GestureEvent"
+name = "velocityX"
+doc = "A drag's velocity at its end, in points per second."
+
+[[members]]
+type = "GestureEvent"
+name = "velocityY"
+doc = "A drag's velocity at its end, in points per second."
+
+[[members]]
+type = "GestureEvent"
+name = "x"
+doc = "The pointer's position in surface points."
+
+[[members]]
+type = "GestureEvent"
+name = "y"
+doc = "The pointer's position in surface points."
+
+[[members]]
 type = "Glob"
 name = "anyMatches"
 doc = "Whether `text` matches at least one of several patterns."
@@ -15798,6 +16548,11 @@ doc = "Mode selected for this operation."
 
 [[members]]
 type = "ImageGallery"
+name = "onGridTransform"
+doc = "Applies one frame of the grid's two-finger gesture: vertical scroll, including its momentum, and tile size once the pinch has engaged. Frames that arrive outside the grid are ignored."
+
+[[members]]
+type = "ImageGallery"
 name = "onKey"
 doc = "Handles gallery navigation keys and any registered client key handler."
 
@@ -15979,7 +16734,7 @@ doc = "Routes a compositor's simultaneous pan and pinch through the same pager."
 [[members]]
 type = "ImageGallery"
 name = "touches"
-doc = "Handles viewer contacts in the gallery's own subscription scope."
+doc = "Handles the view's contacts in the gallery's own subscription scope: in the viewer they page, pan and zoom the photo; in the grid two fingers scroll it and pinch the tile size."
 
 [[members]]
 type = "ImageGallery"
@@ -16010,6 +16765,11 @@ doc = "Number of currently visible grid tiles that have a decoded thumbnail resi
 type = "ImageGallery"
 name = "visibleTileCount"
 doc = "Number of grid tiles laid out in the current viewport."
+
+[[members]]
+type = "ImageGalleryGridTransformAdapter"
+name = "transform"
+doc = "Forwards a transform frame to its gallery's grid."
 
 [[members]]
 type = "ImageGalleryKeyAdapter"
@@ -16962,6 +17722,81 @@ name = "items"
 doc = "Idle `Array<int>` instances retained in this size class."
 
 [[members]]
+type = "InterfaceMonitor"
+name = "close"
+doc = "Stops observing and forgets the observers."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "current"
+doc = "The latest reading."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "interfaceChanged"
+doc = "Receives a reading and passes it on when it differs from the last."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "poll"
+doc = "Delivers changes that waited for the UI thread. Does not wait."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "refresh"
+doc = "Reads the preferences now and tells the observers when they changed."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "source"
+doc = "The platform API the readings come from."
+
+[[members]]
+type = "InterfaceMonitor"
+name = "subscribe"
+doc = "Adds an observer and starts observing the platform."
+
+[[members]]
+type = "InterfacePreferences"
+name = "copy"
+doc = "A copy of the reading."
+
+[[members]]
+type = "InterfacePreferences"
+name = "direction"
+doc = "Which way the interface reads."
+
+[[members]]
+type = "InterfacePreferences"
+name = "directionOfLanguage"
+doc = "The direction of a language, from a locale name such as `ar_EG.UTF-8` or a tag such as `he-IL`."
+
+[[members]]
+type = "InterfacePreferences"
+name = "fontScale"
+doc = "The user's text size over the platform's default, 1 when unchanged."
+
+[[members]]
+type = "InterfacePreferences"
+name = "isRightToLeft"
+doc = "Whether the interface reads right to left."
+
+[[members]]
+type = "InterfacePreferences"
+name = "reducedMotion"
+doc = "The user asked for less motion: springs and scrolling settle at once."
+
+[[members]]
+type = "InterfacePreferences"
+name = "same"
+doc = "Whether two readings hold the same values."
+
+[[members]]
+type = "InterfacePreferences"
+name = "scaled"
+doc = "A text size scaled by `fontScale`."
+
+[[members]]
 type = "JPEG"
 name = "decode"
 doc = "Decodes a JPEG to an opaque RGBA image in its stored orientation."
@@ -17537,6 +18372,36 @@ name = "unbindAction"
 doc = "Removes all shortcuts for the supplied action ID."
 
 [[members]]
+type = "KeyboardGroup"
+name = "axis"
+doc = "Which arrows move focus."
+
+[[members]]
+type = "KeyboardGroup"
+name = "columns"
+doc = "Members per row for `KEYBOARD_GROUP_GRID`."
+
+[[members]]
+type = "KeyboardGroup"
+name = "id"
+doc = "The group's identity."
+
+[[members]]
+type = "KeyboardGroup"
+name = "last"
+doc = "The member focused last, which Tab returns to."
+
+[[members]]
+type = "KeyboardGroup"
+name = "mirrored"
+doc = "Whether Left and Right are swapped, for right-to-left layouts."
+
+[[members]]
+type = "KeyboardGroup"
+name = "wraps"
+doc = "Whether moving past the last member goes to the first."
+
+[[members]]
 type = "L2CAP"
 name = "deadlineAfter"
 doc = "The monotonic deadline a timeout ends at."
@@ -17635,6 +18500,161 @@ doc = "The PSM the listener was opened on."
 type = "L2CAPListener"
 name = "secure"
 doc = "Requires a security level of every channel accepted from now on."
+
+[[members]]
+type = "LayoutMotion"
+name = "animate"
+doc = "Animates element `id`'s changes this frame. Call it every frame the element should animate, while building."
+
+[[members]]
+type = "LayoutMotion"
+name = "box"
+doc = "Where to draw an element of the solved frame this frame."
+
+[[members]]
+type = "LayoutMotion"
+name = "curve"
+doc = "How positions and sizes move."
+
+[[members]]
+type = "LayoutMotion"
+name = "exit"
+doc = "One element fading out."
+
+[[members]]
+type = "LayoutMotion"
+name = "exitCount"
+doc = "How many elements are fading out this frame."
+
+[[members]]
+type = "LayoutMotion"
+name = "fadeCurve"
+doc = "How appearing and leaving elements fade."
+
+[[members]]
+type = "LayoutMotion"
+name = "isAnimating"
+doc = "Whether any transition is still moving."
+
+[[members]]
+type = "LayoutMotion"
+name = "opacity"
+doc = "How opaque to draw an element: below 1 while it fades in, and for the children of a fading element."
+
+[[members]]
+type = "LayoutMotion"
+name = "share"
+doc = "Animates element `id` and gives it a transition id: when it appears in the frame another element with the same transition id leaves, it flies from the leaving element's box."
+
+[[members]]
+type = "LayoutMotion"
+name = "update"
+doc = "Reads the solved frame's changes, moves the springs to the driver's frame time and works out each element's shown box. Call it after the arena's `endFrame` and before drawing."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "begin"
+doc = "Starts the panel's frame: reads last frame's sizes, advances the motion and opens the container and its body."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "body"
+doc = "The scroll position and its motion."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "builtCount"
+doc = "How many children the last frame built."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "child"
+doc = "Declares the next child. When it is near the viewport the panel opens its element and returns true: build the child's content, then call `endChild`. Otherwise it returns false and the child costs only its height."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "childId"
+doc = "The identity of a child's element."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "clearMeasurements"
+doc = "Forgets every measured size."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "clipBegin"
+doc = "Starts clipping drawing to the panel. Draw the built children, then call `commands.clipEnd()`."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "contentHeight"
+doc = "The content's height as of the last `end`."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "contentWidth"
+doc = "The widest measured child, for a panel that scrolls sideways."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "end"
+doc = "Ends the panel's frame: closes the body and the container and asks for another frame while sizes are still being measured."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "endChild"
+doc = "Closes the child `child` opened."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "gap"
+doc = "Space between children in points."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "heightOf"
+doc = "The height a child takes in the content: measured, or the estimate."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "id"
+doc = "The panel container's identity."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "initialViewport"
+doc = "The viewport size assumed before the panel has been solved once."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "key"
+doc = "Scrolls by arrows, Page Up and Page Down, Home and End."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "overscan"
+doc = "How far past the viewport's edges children are still built, in points."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "pointer"
+doc = "Handles a pointer event: direct touches drag the panel."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "scroll"
+doc = "Handles a wheel or trackpad event over the panel."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "scrollToChild"
+doc = "Scrolls to the child with `key` as the content declares it, and keeps it there while children around it are measured."
+
+[[members]]
+type = "LazyScrollPanel"
+name = "style"
+doc = "The container's layout: by default it fills its parent and clips."
 
 [[members]]
 type = "LeasedAudioSessionBackend"
@@ -18987,6 +20007,56 @@ name = "truncateDouble"
 doc = "Drops the fraction of a `double`, rounding toward zero."
 
 [[members]]
+type = "MeasuredSizes"
+name = "of"
+doc = "A size."
+
+[[members]]
+type = "MeasuredSlot"
+name = "build"
+doc = "Adds the slot and its measured content to the frame being built."
+
+[[members]]
+type = "MeasuredSlot"
+name = "contentId"
+doc = "The content element's identity: the slot's child holding the measured size."
+
+[[members]]
+type = "MeasuredSlot"
+name = "id"
+doc = "The slot's identity."
+
+[[members]]
+type = "MeasuredSlot"
+name = "initialWidth"
+doc = "The room offered before the slot has been solved once."
+
+[[members]]
+type = "MeasuredSlot"
+name = "invalidate"
+doc = "Measures the content again next frame, as after its own data changed."
+
+[[members]]
+type = "MeasuredSlot"
+name = "measures"
+doc = "How many times the content has been measured."
+
+[[members]]
+type = "MeasuredSlot"
+name = "settle"
+doc = "Checks the solved frame: when the slot was given different room than its content was measured for, asks for another frame."
+
+[[members]]
+type = "MeasuredSlot"
+name = "size"
+doc = "The last measured size."
+
+[[members]]
+type = "MeasuredSlot"
+name = "style"
+doc = "The slot's style. Its width and height decide the room offered: a fitting axis offers unbounded room, any other offers the solved size."
+
+[[members]]
 type = "MediaPagerInteraction"
 name = "animateToFitted"
 doc = "Smooth animated reset back to 1.0x fitted view (e.g. double-click when zoomed in)."
@@ -19835,6 +20905,61 @@ doc = "The current monotonic time in nanoseconds."
 type = "MonotonicClock"
 name = "remaining"
 doc = "The milliseconds left before a deadline."
+
+[[members]]
+type = "MotionDriver"
+name = "beginFrame"
+doc = "Starts a frame: reads the clock and forgets last frame's requests. Call it first in the content's `build`."
+
+[[members]]
+type = "MotionDriver"
+name = "clock"
+doc = "The clock every animation on the surface reads."
+
+[[members]]
+type = "MotionDriver"
+name = "forSurface"
+doc = "A driver that keeps `surface` drawing while animations run."
+
+[[members]]
+type = "MotionDriver"
+name = "frames"
+doc = "How many frames have begun."
+
+[[members]]
+type = "MotionDriver"
+name = "interfaceChanged"
+doc = "Follows a new reading of the interface preferences: reduced motion makes every animation on the driver settle at once."
+
+[[members]]
+type = "MotionDriver"
+name = "isRunning"
+doc = "Whether anything asked for another frame since `beginFrame`."
+
+[[members]]
+type = "MotionDriver"
+name = "keepRunning"
+doc = "Asks for another frame after this one because something is still moving."
+
+[[members]]
+type = "MotionDriver"
+name = "now"
+doc = "The time `beginFrame` read."
+
+[[members]]
+type = "MotionDriver"
+name = "reducedMotion"
+doc = "Whether animations should jump to their end instead of moving, as the platform's reduced-motion setting asks. `interfaceChanged` sets it from a reading; tests set it directly."
+
+[[members]]
+type = "MotionDriver"
+name = "surface"
+doc = "The surface the driver wakes, or null."
+
+[[members]]
+type = "MotionDriver"
+name = "wake"
+doc = "Asks for one frame because input changed what is shown."
 
 [[members]]
 type = "MountedWindow"
@@ -25597,6 +26722,81 @@ name = "typeName"
 doc = "Returns the lowercase type name of this value."
 
 [[members]]
+type = "ScrollBody"
+name = "driver"
+doc = "The driver whose clock and frames the body uses."
+
+[[members]]
+type = "ScrollBody"
+name = "horizontal"
+doc = "The horizontal axis."
+
+[[members]]
+type = "ScrollBody"
+name = "horizontalTarget"
+doc = "The horizontal position that shows a span of content as asked."
+
+[[members]]
+type = "ScrollBody"
+name = "isAnimating"
+doc = "Whether either axis is coasting or springing."
+
+[[members]]
+type = "ScrollBody"
+name = "key"
+doc = "Scrolls by a keyboard step on the vertical axis (the horizontal one when it is the only axis): arrows by `lineStep`, Page Up and Page Down by most of the viewport, Home and End to either end."
+
+[[members]]
+type = "ScrollBody"
+name = "offsetX"
+doc = "The horizontal position in points."
+
+[[members]]
+type = "ScrollBody"
+name = "offsetY"
+doc = "The vertical position in points."
+
+[[members]]
+type = "ScrollBody"
+name = "pointer"
+doc = "Follows a direct touch: a press starts tracking, movement past `touchSlop` becomes a drag, and the release flings. Mouse events are left alone."
+
+[[members]]
+type = "ScrollBody"
+name = "scroll"
+doc = "Moves by a wheel or trackpad event. Phased trackpad events follow the fingers and then the platform's momentum; events without phases glide by `lineStep` per notch, or move by their exact delta when precise."
+
+[[members]]
+type = "ScrollBody"
+name = "scrollTo"
+doc = "Moves to a position, by animation unless reduced motion is on."
+
+[[members]]
+type = "ScrollBody"
+name = "setLengths"
+doc = "Sets the content and viewport sizes."
+
+[[members]]
+type = "ScrollBody"
+name = "touchSlop"
+doc = "How far a touch moves before it becomes a drag, in points."
+
+[[members]]
+type = "ScrollBody"
+name = "update"
+doc = "Advances any motion to the driver's frame time and asks for another frame while it continues. Call once per frame before reading the offsets."
+
+[[members]]
+type = "ScrollBody"
+name = "vertical"
+doc = "The vertical axis."
+
+[[members]]
+type = "ScrollBody"
+name = "verticalTarget"
+doc = "The vertical position that shows a span of content as asked."
+
+[[members]]
 type = "ScrollControlEvent"
 name = "context"
 doc = "Generation, interaction, ordering and revision information shared by the event."
@@ -25612,6 +26812,71 @@ name = "visibleRect"
 doc = "Rectangle of content visible at that scroll position."
 
 [[members]]
+type = "ScrollExtents"
+name = "clearMeasurements"
+doc = "Forgets every measurement."
+
+[[members]]
+type = "ScrollExtents"
+name = "estimate"
+doc = "The length of an item not yet measured. Setting it changes every unmeasured item, in O(n)."
+
+[[members]]
+type = "ScrollExtents"
+name = "indexAt"
+doc = "The item that covers an offset."
+
+[[members]]
+type = "ScrollExtents"
+name = "insert"
+doc = "Makes room for `count` items at `index`, each at the estimate."
+
+[[members]]
+type = "ScrollExtents"
+name = "isMeasured"
+doc = "Whether an item has been measured."
+
+[[members]]
+type = "ScrollExtents"
+name = "length"
+doc = "How many items there are."
+
+[[members]]
+type = "ScrollExtents"
+name = "lengthOf"
+doc = "An item's length."
+
+[[members]]
+type = "ScrollExtents"
+name = "measuredCount"
+doc = "How many items have a measured length."
+
+[[members]]
+type = "ScrollExtents"
+name = "offsetOf"
+doc = "The offset of an item's start: the sum of the lengths before it."
+
+[[members]]
+type = "ScrollExtents"
+name = "remove"
+doc = "Removes `count` items starting at `index`."
+
+[[members]]
+type = "ScrollExtents"
+name = "resize"
+doc = "Sets the number of items. New items take the estimate; items past the new end are forgotten."
+
+[[members]]
+type = "ScrollExtents"
+name = "setLength"
+doc = "Records an item's measured length."
+
+[[members]]
+type = "ScrollExtents"
+name = "total"
+doc = "The sum of every length."
+
+[[members]]
 type = "ScrollOffset"
 name = "x"
 doc = "Horizontal position in the containing coordinate system."
@@ -25620,6 +26885,131 @@ doc = "Horizontal position in the containing coordinate system."
 type = "ScrollOffset"
 name = "y"
 doc = "Vertical position in the containing coordinate system."
+
+[[members]]
+type = "ScrollPhysics"
+name = "animateTo"
+doc = "Springs to `offset`, clamped inside the content, from the current position and velocity."
+
+[[members]]
+type = "ScrollPhysics"
+name = "beginDrag"
+doc = "Starts following a finger or a trackpad; stops any motion."
+
+[[members]]
+type = "ScrollPhysics"
+name = "contentLength"
+doc = "The content's length in points."
+
+[[members]]
+type = "ScrollPhysics"
+name = "dragBy"
+doc = "Moves with the finger: `delta` points of content movement, positive toward the end. Past either end the movement meets the feel's resistance, or stops for the desktop feel."
+
+[[members]]
+type = "ScrollPhysics"
+name = "endDrag"
+doc = "Lets go: past an end the position springs back, otherwise it coasts with the drag's velocity."
+
+[[members]]
+type = "ScrollPhysics"
+name = "endMomentum"
+doc = "Ends the platform's momentum: springs back when past an end."
+
+[[members]]
+type = "ScrollPhysics"
+name = "feel"
+doc = "The feel in use."
+
+[[members]]
+type = "ScrollPhysics"
+name = "fling"
+doc = "Starts coasting at `velocity`, or springs back when past an end."
+
+[[members]]
+type = "ScrollPhysics"
+name = "isAnimating"
+doc = "Whether the position is moving by itself and needs frames."
+
+[[members]]
+type = "ScrollPhysics"
+name = "jumpTo"
+doc = "Jumps to `offset`, clamped inside the content, and stops."
+
+[[members]]
+type = "ScrollPhysics"
+name = "lineStep"
+doc = "The distance one wheel notch scrolls, in points."
+
+[[members]]
+type = "ScrollPhysics"
+name = "maximum"
+doc = "The largest position inside the content: content length minus viewport length, or 0."
+
+[[members]]
+type = "ScrollPhysics"
+name = "momentumBy"
+doc = "Follows one platform momentum event: `delta` points of movement the platform computed after a fling."
+
+[[members]]
+type = "ScrollPhysics"
+name = "motion"
+doc = "What the position is doing."
+
+[[members]]
+type = "ScrollPhysics"
+name = "offset"
+doc = "The position in points from the start of the content; below 0 or above `maximum` while overscrolled."
+
+[[members]]
+type = "ScrollPhysics"
+name = "overscroll"
+doc = "Whether the position may move past the ends while dragging. Off for `SCROLL_FEEL_DESKTOP`."
+
+[[members]]
+type = "ScrollPhysics"
+name = "platformFeel"
+doc = "The feel of the platform the program runs on."
+
+[[members]]
+type = "ScrollPhysics"
+name = "restingOffset"
+doc = "Where the position will come to rest if nothing else happens."
+
+[[members]]
+type = "ScrollPhysics"
+name = "setLengths"
+doc = "Sets the content and viewport lengths. A still position outside the new range moves inside it at once."
+
+[[members]]
+type = "ScrollPhysics"
+name = "shift"
+doc = "Moves the position by `delta` without animation and without changing what it is doing: an anchor keeping content in place when items above the viewport change size."
+
+[[members]]
+type = "ScrollPhysics"
+name = "step"
+doc = "One wheel movement without phases: a mouse wheel notch or a keyboard step. It glides to the new position, adding to a glide already under way."
+
+[[members]]
+type = "ScrollPhysics"
+name = "stop"
+doc = "Stops all motion where the position is, inside the content."
+
+[[members]]
+type = "ScrollPhysics"
+name = "update"
+doc = "Advances coasting or springing to `now`."
+
+[[members]]
+type = "ScrollPhysics"
+name = "velocity"
+doc = "The velocity in points per second: the fling's or the spring's, 0 otherwise."
+
+[[members]]
+type = "ScrollPhysics"
+name = "viewportLength"
+doc = "The viewport's length in points."
 
 [[members]]
 type = "ScrollRect"
@@ -25640,6 +27030,231 @@ doc = "Horizontal position in the containing coordinate system."
 type = "ScrollRect"
 name = "y"
 doc = "Vertical position in the containing coordinate system."
+
+[[members]]
+type = "ScrollRows"
+name = "anchorRow"
+doc = "The row at the viewport's start, which anchoring keeps in place."
+
+[[members]]
+type = "ScrollRows"
+name = "begin"
+doc = "Starts a frame: reads the viewport and the heights of last frame's rows from `layout`'s previous solved frame, keeps the anchor row in place, advances the motion and chooses this frame's rows."
+
+[[members]]
+type = "ScrollRows"
+name = "body"
+doc = "The scroll position and its motion."
+
+[[members]]
+type = "ScrollRows"
+name = "built"
+doc = "Notes that a row was built as the element `id`, so its height is read back next frame."
+
+[[members]]
+type = "ScrollRows"
+name = "builtCount"
+doc = "How many rows were built this frame."
+
+[[members]]
+type = "ScrollRows"
+name = "builtId"
+doc = "One built row's element identity."
+
+[[members]]
+type = "ScrollRows"
+name = "builtRow"
+doc = "One built row."
+
+[[members]]
+type = "ScrollRows"
+name = "closeBody"
+doc = "Closes the body, leaving the container open for anything drawn over the rows, and asks for another frame when a row was built at an estimated height or the viewport changed, so the next frame lays out with measured heights. The caller closes the container."
+
+[[members]]
+type = "ScrollRows"
+name = "contentHeight"
+doc = "The total content height: every row and the gaps between them."
+
+[[members]]
+type = "ScrollRows"
+name = "end"
+doc = "One past the last row built this frame."
+
+[[members]]
+type = "ScrollRows"
+name = "extents"
+doc = "The rows' heights, measured once built."
+
+[[members]]
+type = "ScrollRows"
+name = "first"
+doc = "The first row built this frame."
+
+[[members]]
+type = "ScrollRows"
+name = "gap"
+doc = "Space between rows in points."
+
+[[members]]
+type = "ScrollRows"
+name = "initialViewport"
+doc = "The viewport size assumed before the container has been solved once."
+
+[[members]]
+type = "ScrollRows"
+name = "insert"
+doc = "Inserts rows, keeping the content in the viewport where it is."
+
+[[members]]
+type = "ScrollRows"
+name = "openBody"
+doc = "Opens the container element and, inside it, the body the rows go in, with the scroll offset applied. The body is zero points tall, so the container's own size never depends on the rows: the rows overflow the body and the container clips them."
+
+[[members]]
+type = "ScrollRows"
+name = "overscan"
+doc = "Rows built beyond each edge of the viewport."
+
+[[members]]
+type = "ScrollRows"
+name = "remove"
+doc = "Removes rows, keeping the content in the viewport where it is; when the anchor row is removed, the row after the removed ones takes its place."
+
+[[members]]
+type = "ScrollRows"
+name = "resize"
+doc = "Sets how many rows there are. Rows past the end are forgotten and new rows take the estimate."
+
+[[members]]
+type = "ScrollRows"
+name = "rowOfElement"
+doc = "The built row an element belongs to: the element itself or one of its ancestors is a row element."
+
+[[members]]
+type = "ScrollRows"
+name = "scrollToRow"
+doc = "Scrolls so a row sits where `alignment` says, and keeps it there while rows around it are measured."
+
+[[members]]
+type = "ScrollRows"
+name = "top"
+doc = "A row's top in content points."
+
+[[members]]
+type = "ScrollRows"
+name = "viewportHeight"
+doc = "The viewport height the rows were chosen for."
+
+[[members]]
+type = "ScrollRows"
+name = "viewportWidth"
+doc = "The viewport width the rows were chosen for."
+
+[[members]]
+type = "ScrollSections"
+name = "build"
+doc = "Builds the container, the rows in view and the pinned header."
+
+[[members]]
+type = "ScrollSections"
+name = "headerId"
+doc = "A section header's identity."
+
+[[members]]
+type = "ScrollSections"
+name = "headerRow"
+doc = "The row that shows a section's header."
+
+[[members]]
+type = "ScrollSections"
+name = "id"
+doc = "The container's identity."
+
+[[members]]
+type = "ScrollSections"
+name = "isCollapsed"
+doc = "Whether a section is collapsed to its header."
+
+[[members]]
+type = "ScrollSections"
+name = "itemId"
+doc = "An item's identity."
+
+[[members]]
+type = "ScrollSections"
+name = "key"
+doc = "Scrolls by arrows, Page Up and Page Down, Home and End."
+
+[[members]]
+type = "ScrollSections"
+name = "pinHeaders"
+doc = "Whether the header of the section at the top stays pinned."
+
+[[members]]
+type = "ScrollSections"
+name = "pinnedSection"
+doc = "The section whose header is pinned this frame, or -1."
+
+[[members]]
+type = "ScrollSections"
+name = "pointer"
+doc = "Handles a pointer event: direct touches drag the body."
+
+[[members]]
+type = "ScrollSections"
+name = "record"
+doc = "Draws the built rows and the pinned header, clipped to the container."
+
+[[members]]
+type = "ScrollSections"
+name = "rows"
+doc = "Every section's rows, their heights and the scroll position."
+
+[[members]]
+type = "ScrollSections"
+name = "scroll"
+doc = "Handles a wheel or trackpad event."
+
+[[members]]
+type = "ScrollSections"
+name = "scrollToItem"
+doc = "Scrolls an item into view, expanding its section if needed."
+
+[[members]]
+type = "ScrollSections"
+name = "scrollToSection"
+doc = "Scrolls so a section's header sits at the top."
+
+[[members]]
+type = "ScrollSections"
+name = "sectionCount"
+doc = "How many sections there are."
+
+[[members]]
+type = "ScrollSections"
+name = "setCollapsed"
+doc = "Collapses or expands a section, keeping the rows in view in place."
+
+[[members]]
+type = "ScrollSections"
+name = "setSection"
+doc = "Sets a section's item count and layout."
+
+[[members]]
+type = "ScrollSections"
+name = "setSectionCount"
+doc = "Sets the number of sections. New sections are empty lists."
+
+[[members]]
+type = "ScrollSections"
+name = "style"
+doc = "The container's layout: by default it fills its parent and clips."
+
+[[members]]
+type = "ScrollSections"
+name = "toggle"
+doc = "Collapses an expanded section or expands a collapsed one."
 
 [[members]]
 type = "ScrubberRect"
@@ -27575,6 +29190,96 @@ doc = "Reports whether this subscription is still receiving split-position updat
 type = "SplitViewRegistration"
 name = "pollCompletion"
 doc = "Reports whether cancellation has completed."
+
+[[members]]
+type = "Spring"
+name = "advance"
+doc = "Advances the spring."
+
+[[members]]
+type = "Spring"
+name = "curve"
+doc = "How the spring moves."
+
+[[members]]
+type = "Spring"
+name = "isResting"
+doc = "Whether the spring has stopped on its target."
+
+[[members]]
+type = "Spring"
+name = "jump"
+doc = "Moves the spring to `position` at rest, with no animation."
+
+[[members]]
+type = "Spring"
+name = "push"
+doc = "Gives the spring a velocity, as a fling does."
+
+[[members]]
+type = "Spring"
+name = "state"
+doc = "The spring's state as a plain value."
+
+[[members]]
+type = "Spring"
+name = "target"
+doc = "The value the spring moves toward; setting it keeps the current position and velocity."
+
+[[members]]
+type = "Spring"
+name = "value"
+doc = "The current value."
+
+[[members]]
+type = "Spring"
+name = "velocity"
+doc = "The current velocity in units per second."
+
+[[members]]
+type = "SpringCurves"
+name = "bouncy"
+doc = "A visible overshoot: playful motion and drops."
+
+[[members]]
+type = "SpringCurves"
+name = "dampingRatio"
+doc = "The damping ratio of a curve: 1 is critical damping."
+
+[[members]]
+type = "SpringCurves"
+name = "of"
+doc = "A curve from how long one oscillation takes and how strongly it is damped, the way designers describe springs."
+
+[[members]]
+type = "SpringCurves"
+name = "smooth"
+doc = "No overshoot, about a third of a second: layout changes and most transitions."
+
+[[members]]
+type = "SpringCurves"
+name = "snappy"
+doc = "Quick and without overshoot: small movements such as focus rings."
+
+[[members]]
+type = "Springs"
+name = "advance"
+doc = "The spring after `seconds`, from the exact solution of its motion."
+
+[[members]]
+type = "Springs"
+name = "at"
+doc = "A spring resting at `position`."
+
+[[members]]
+type = "Springs"
+name = "retarget"
+doc = "The same spring heading for a new target, keeping its position and velocity."
+
+[[members]]
+type = "Springs"
+name = "settle"
+doc = "The spring moved straight to its target and stopped, as reduced motion asks."
 
 [[members]]
 type = "StagedFile"
@@ -29865,6 +31570,71 @@ doc = "Current phase of the input or control interaction."
 type = "TextControlEvent"
 name = "text"
 doc = "Text displayed or edited by the control."
+
+[[members]]
+type = "TextInputBridge"
+name = "activate"
+doc = "Starts receiving key presses, as when a drawn field takes focus."
+
+[[members]]
+type = "TextInputBridge"
+name = "attach"
+doc = "Attaches text input to a view."
+
+[[members]]
+type = "TextInputBridge"
+name = "caretOnScreen"
+doc = "The caret rectangle the input method is given, on screen: x, y and height in the platform's screen points, and 0."
+
+[[members]]
+type = "TextInputBridge"
+name = "close"
+doc = "Removes the input view from the view."
+
+[[members]]
+type = "TextInputBridge"
+name = "commandOf"
+doc = "The portable command for a macOS editing selector."
+
+[[members]]
+type = "TextInputBridge"
+name = "deactivate"
+doc = "Stops receiving key presses and drops any composition."
+
+[[members]]
+type = "TextInputBridge"
+name = "deliverCommand"
+doc = "Sends an editing command by its platform name."
+
+[[members]]
+type = "TextInputBridge"
+name = "deliverComposition"
+doc = "Sets the composition through the platform protocol."
+
+[[members]]
+type = "TextInputBridge"
+name = "deliverKey"
+doc = "Runs a key through the platform's input method, as a key press does."
+
+[[members]]
+type = "TextInputBridge"
+name = "deliverText"
+doc = "Commits text through the platform protocol, as an input method does."
+
+[[members]]
+type = "TextInputBridge"
+name = "isActive"
+doc = "Whether key presses arrive here."
+
+[[members]]
+type = "TextInputBridge"
+name = "platformApi"
+doc = "The platform's text input protocol, as `NSTextInputClient` or `text-input-v3`."
+
+[[members]]
+type = "TextInputBridge"
+name = "setCaret"
+doc = "Tells the input method where the caret is drawn, so its candidate window sits beside it."
 
 [[members]]
 type = "TextRasterization"
@@ -33038,6 +34808,11 @@ doc = "Empties the frame being built and opens its root. O(1): nothing is freed 
 
 [[members]]
 type = "UILayoutArena"
+name = "rightToLeft"
+doc = "Whether the frame lays out right to left: each element's children are placed mirrored inside it, so a row starts at the right, leading padding and start alignment are on the right, and a horizontal scroll position moves the children right. Sizes are not affected. Set it before `endFrame`."
+
+[[members]]
+type = "UILayoutArena"
 name = "rootId"
 doc = "The identity of every arena's root element."
 
@@ -34330,6 +36105,11 @@ doc = "An image registered with the renderer, stretched to the box."
 type = "UIRenderCommandBuffer"
 name = "length"
 doc = "How many commands the buffer holds."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "mirror"
+doc = "Mirrors every command across a vertical line, for right-to-left layouts: each box moves to `width - x - boxWidth`, corner radii swap sides, shadow offsets and gradient angles flip horizontally. Text, images and icons keep their own orientation."
 
 [[members]]
 type = "UIRenderCommandBuffer"
@@ -35855,6 +37635,11 @@ doc = "Milliseconds of CPU work in the last frame: build, solve, record, placeme
 type = "UISurface"
 name = "layout"
 doc = "The arena, solved as of the last frame."
+
+[[members]]
+type = "UISurface"
+name = "mirrored"
+doc = "Whether the surface reads right to left. The content builds and handles input in left-to-right coordinates, where leading is left; the surface mirrors every recorded command and native view across its width, and mirrors pointer and scroll positions (and horizontal scroll deltas) back before routing them. Glyphs and images are placed mirrored but drawn unflipped."
 
 [[members]]
 type = "UISurface"
@@ -38932,6 +40717,136 @@ name = "wordScalar"
 doc = "Whether the byte at `offset` starts a word scalar for keyboard navigation: an ASCII letter, digit or `_`, or any non-ASCII byte."
 
 [[members]]
+type = "UndoGroup"
+name = "edits"
+doc = "The edits, oldest first."
+
+[[members]]
+type = "UndoGroup"
+name = "key"
+doc = "The coalescing key, or \"\" for none."
+
+[[members]]
+type = "UndoGroup"
+name = "time"
+doc = "When the last edit joined, in seconds."
+
+[[members]]
+type = "UndoGroup"
+name = "title"
+doc = "The step's name, as in \"Undo Typing\"."
+
+[[members]]
+type = "UndoManager"
+name = "addMenuItems"
+doc = "Appends Undo and Redo items to an Edit menu, titled after the steps they would undo and redo and enabled only when there is one."
+
+[[members]]
+type = "UndoManager"
+name = "beginGroup"
+doc = "Starts gathering edits into one step. Groups nest; the outermost names the step."
+
+[[members]]
+type = "UndoManager"
+name = "canRedo"
+doc = "Whether there is a step to redo."
+
+[[members]]
+type = "UndoManager"
+name = "canUndo"
+doc = "Whether there is a step to undo."
+
+[[members]]
+type = "UndoManager"
+name = "chooseMenuItem"
+doc = "Performs a chosen Undo or Redo item."
+
+[[members]]
+type = "UndoManager"
+name = "clear"
+doc = "Forgets every step."
+
+[[members]]
+type = "UndoManager"
+name = "clock"
+doc = "A time in seconds that overrides the monotonic clock, for tests; a negative value follows the clock."
+
+[[members]]
+type = "UndoManager"
+name = "coalesceSeconds"
+doc = "How long after an edit a following edit with the same key still joins its step."
+
+[[members]]
+type = "UndoManager"
+name = "endGroup"
+doc = "Ends the group `beginGroup` started; the outermost end records the step, unless it holds no edits."
+
+[[members]]
+type = "UndoManager"
+name = "key"
+doc = "Handles the undo and redo shortcuts, for windows without a menu bar."
+
+[[members]]
+type = "UndoManager"
+name = "limit"
+doc = "The most steps kept; the oldest are dropped past it."
+
+[[members]]
+type = "UndoManager"
+name = "observe"
+doc = "Adds an observer."
+
+[[members]]
+type = "UndoManager"
+name = "record"
+doc = "Records a done edit. It joins the last step when that step has the same non-empty `key`, was not sealed, and was last added to less than `coalesceSeconds` ago; inside `beginGroup` it joins the open group."
+
+[[members]]
+type = "UndoManager"
+name = "redo"
+doc = "Redoes the last undone step, its edits oldest first."
+
+[[members]]
+type = "UndoManager"
+name = "redoCount"
+doc = "How many steps can be redone."
+
+[[members]]
+type = "UndoManager"
+name = "redoShortcut"
+doc = "The redo shortcut of the platform the program runs on."
+
+[[members]]
+type = "UndoManager"
+name = "redoTitle"
+doc = "The name of the step `redo` would redo, or \"\"."
+
+[[members]]
+type = "UndoManager"
+name = "revision"
+doc = "Counts changes to the document: up on record and redo, down on undo."
+
+[[members]]
+type = "UndoManager"
+name = "seal"
+doc = "Ends coalescing: the next edit starts a new step even with the same key, as after the caret moves."
+
+[[members]]
+type = "UndoManager"
+name = "undo"
+doc = "Undoes the last step, its edits newest first."
+
+[[members]]
+type = "UndoManager"
+name = "undoCount"
+doc = "How many steps can be undone."
+
+[[members]]
+type = "UndoManager"
+name = "undoTitle"
+doc = "The name of the step `undo` would undo, or \"\"."
+
+[[members]]
 type = "UnixShell"
 name = "logError"
 doc = "Writes a line to the process's stderr."
@@ -40465,6 +42380,191 @@ doc = "Projects a world-space vertical coordinate into screen space."
 type = "ViewportTransform2D"
 name = "zoom"
 doc = "Uniform positive zoom factor (`screen = world * zoom + pan`)."
+
+[[members]]
+type = "VirtualGrid"
+name = "build"
+doc = "Builds the container and the rows in view. Call it inside the content's `build`, after the driver's `beginFrame`."
+
+[[members]]
+type = "VirtualGrid"
+name = "columns"
+doc = "How many columns the last build used."
+
+[[members]]
+type = "VirtualGrid"
+name = "current"
+doc = "The item the keyboard is on, or -1."
+
+[[members]]
+type = "VirtualGrid"
+name = "id"
+doc = "The grid container's identity."
+
+[[members]]
+type = "VirtualGrid"
+name = "itemId"
+doc = "The identity of item `index`'s cell element."
+
+[[members]]
+type = "VirtualGrid"
+name = "itemOfElement"
+doc = "The item an element belongs to."
+
+[[members]]
+type = "VirtualGrid"
+name = "key"
+doc = "Moves the current item: Left and Right by one, Up and Down by a row, Home and End to either end; then scrolls it into view. With no current item the keys scroll the grid."
+
+[[members]]
+type = "VirtualGrid"
+name = "length"
+doc = "How many items the grid has."
+
+[[members]]
+type = "VirtualGrid"
+name = "mirrored"
+doc = "Whether Left and Right are swapped, for right-to-left layouts."
+
+[[members]]
+type = "VirtualGrid"
+name = "pointer"
+doc = "Handles a pointer event: direct touches drag the grid."
+
+[[members]]
+type = "VirtualGrid"
+name = "record"
+doc = "Draws the built cells, clipped to the container."
+
+[[members]]
+type = "VirtualGrid"
+name = "rows"
+doc = "The rows of cells, their heights and the scroll position."
+
+[[members]]
+type = "VirtualGrid"
+name = "scroll"
+doc = "Handles a wheel or trackpad event over the grid."
+
+[[members]]
+type = "VirtualGrid"
+name = "scrollToItem"
+doc = "Scrolls so item `index`'s row sits where `alignment` says."
+
+[[members]]
+type = "VirtualGrid"
+name = "setCount"
+doc = "Sets the number of items."
+
+[[members]]
+type = "VirtualGrid"
+name = "style"
+doc = "The container's layout: by default it fills its parent and clips."
+
+[[members]]
+type = "VirtualList"
+name = "build"
+doc = "Builds the container and the items in view. Call it inside the content's `build`, after the driver's `beginFrame`."
+
+[[members]]
+type = "VirtualList"
+name = "builtCount"
+doc = "How many items the last `build` built."
+
+[[members]]
+type = "VirtualList"
+name = "current"
+doc = "The item the keyboard is on, or -1."
+
+[[members]]
+type = "VirtualList"
+name = "firstBuilt"
+doc = "The first item built."
+
+[[members]]
+type = "VirtualList"
+name = "gap"
+doc = "Space between items in points."
+
+[[members]]
+type = "VirtualList"
+name = "id"
+doc = "The list container's identity."
+
+[[members]]
+type = "VirtualList"
+name = "insertItems"
+doc = "Inserts items before `index`, keeping the visible items in place."
+
+[[members]]
+type = "VirtualList"
+name = "itemId"
+doc = "The identity of item `index`'s element."
+
+[[members]]
+type = "VirtualList"
+name = "itemOfElement"
+doc = "The item an element belongs to, such as the target of a click."
+
+[[members]]
+type = "VirtualList"
+name = "key"
+doc = "Moves the current item with the arrows, Page Up and Page Down, Home and End, and scrolls it into view. With no current item the keys scroll the list."
+
+[[members]]
+type = "VirtualList"
+name = "length"
+doc = "How many items the list has."
+
+[[members]]
+type = "VirtualList"
+name = "offset"
+doc = "The vertical scroll position in points."
+
+[[members]]
+type = "VirtualList"
+name = "pointer"
+doc = "Handles a pointer event: direct touches drag the list."
+
+[[members]]
+type = "VirtualList"
+name = "record"
+doc = "Draws the built items, clipped to the container. Call it inside the content's `record`."
+
+[[members]]
+type = "VirtualList"
+name = "reload"
+doc = "Forgets every measured height, for when every item may have changed."
+
+[[members]]
+type = "VirtualList"
+name = "removeItems"
+doc = "Removes items, keeping the visible items in place."
+
+[[members]]
+type = "VirtualList"
+name = "rows"
+doc = "The rows, their heights and the scroll position."
+
+[[members]]
+type = "VirtualList"
+name = "scroll"
+doc = "Handles a wheel or trackpad event over the list."
+
+[[members]]
+type = "VirtualList"
+name = "scrollToItem"
+doc = "Scrolls so item `index` sits where `alignment` says, and keeps it there while the items around it are measured."
+
+[[members]]
+type = "VirtualList"
+name = "setCount"
+doc = "Sets the number of items. Measured heights of the items that remain are kept."
+
+[[members]]
+type = "VirtualList"
+name = "style"
+doc = "The container's layout: by default it fills its parent and clips."
 
 [[members]]
 type = "WakeLock"
