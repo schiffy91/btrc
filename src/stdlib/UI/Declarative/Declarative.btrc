@@ -20,6 +20,6 @@ import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
-import Library.UI.Declarative.UITemplate;
 import Library.UI.Declarative.UITOMLTemplate;
+import Library.UI.Declarative.UITemplate;
 import Library.UI.Declarative.UIWindow;
