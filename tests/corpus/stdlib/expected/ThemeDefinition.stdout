@@ -1,0 +1,4 @@
+PASS: a ten-line theme derives every token
+PASS: variants, application tokens and extends
+PASS: errors name their line
+PASS: the active theme follows the system reading

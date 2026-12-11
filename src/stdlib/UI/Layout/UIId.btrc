@@ -1,0 +1,108 @@
+//! Stable element identities for the layout arena.
+//!
+//! A `UIId` is a 64-bit FNV-1a hash of a name and an index. It never comes
+//! from an address, so the same name and index give the same identity in
+//! every frame and every process.
+//!
+//! @example
+//!     import Library.UI.Layout.UIId;
+//!
+//!     UIId row = UIIds.of("row", 3);
+//!     if (!UIIds.same(row, UIIds.of("row", 3))) { return 1; }
+//!     if (UIIds.same(row, UIIds.of("row", 4)) || UIIds.isNone(row)) { return 1; }
+
+/// The identity of one element across frames: a hash of a name, an index
+/// and, for a child identity, its parent's identity. Zero means no identity.
+struct UIId {
+	/// The 64-bit hash; 0 is reserved for "no identity".
+	uint64_t value;
+};
+
+/// Builds and compares `UIId` values. Every member is static and allocates
+/// nothing.
+class UIIds {
+	/// The FNV-1a 64-bit offset basis.
+	private class uint64_t basis() { return 14695981039346656037ULL; }
+
+	private class uint64_t mixByte(uint64_t hash, int value) { return (hash ^ (uint64_t)(value & 0xFF)) * 1099511628211ULL; }
+
+	private class uint64_t mixInt(uint64_t hash, long long value) {
+		uint64_t mixed = hash;
+		uint64_t bits = (uint64_t)value;
+		for (int shift = 0; shift < 64; shift += 8) { mixed = UIIds.mixByte(mixed, (int)((bits >> (uint64_t)shift) & 0xFFULL)); }
+		return mixed;
+	}
+
+	private class UIId wrap(uint64_t hash) {
+		UIId id;
+		id.value = hash == 0ULL ? 1ULL : hash;
+		return id;
+	}
+
+	/// The identity of the element called `name`, the `index`th of its kind.
+	///
+	/// @param name the element's name; any bytes
+	/// @param index separates repeated elements of one name, such as list rows
+	/// @returns a non-zero identity that depends only on `name` and `index`
+	@alloc(none)
+	class UIId of(string name, int index = 0) {
+		uint64_t hash = UIIds.basis();
+		int length = name.length;
+		for (int position = 0; position < length; position++) { hash = UIIds.mixByte(hash, (int)name[position]); }
+		return UIIds.wrap(UIIds.mixInt(hash, (long long)index));
+	}
+
+	/// The identity of a child of `parent` called `name`, so two parents can
+	/// reuse a child name without the identities colliding.
+	///
+	/// @param parent the enclosing element's identity
+	/// @param name the child's name
+	/// @param index separates repeated children of one name
+	/// @returns a non-zero identity that depends on all three arguments
+	@alloc(none)
+	class UIId child(UIId parent, string name, int index = 0) {
+		uint64_t hash = UIIds.mixInt(UIIds.basis(), (long long)parent.value);
+		int length = name.length;
+		for (int position = 0; position < length; position++) { hash = UIIds.mixByte(hash, (int)name[position]); }
+		return UIIds.wrap(UIIds.mixInt(hash, (long long)index));
+	}
+
+	/// The identity of the `ordinal`th child of `parent` when the child has
+	/// no name of its own. The arena gives unnamed elements this identity.
+	///
+	/// @param parent the enclosing element's identity
+	/// @param ordinal the child's position among its siblings, from 0
+	/// @returns a non-zero identity derived from the parent and the position
+	@alloc(none)
+	class UIId ordinal(UIId parent, int ordinal) {
+		uint64_t hash = UIIds.mixInt(UIIds.basis(), (long long)parent.value);
+		hash = UIIds.mixByte(hash, 0x23);
+		return UIIds.wrap(UIIds.mixInt(hash, (long long)ordinal));
+	}
+
+	/// The empty identity: an element opened with it gets one from its parent
+	/// and its position.
+	///
+	/// @returns an identity whose value is 0
+	@alloc(none)
+	class UIId none() {
+		UIId id;
+		id.value = 0ULL;
+		return id;
+	}
+
+	/// Whether `id` is the empty identity.
+	///
+	/// @param id the identity to test
+	/// @returns true when the value is 0
+	@alloc(none)
+	class bool isNone(UIId id) { return id.value == 0ULL; }
+
+	/// Whether two identities are equal.
+	///
+	/// @param a one identity
+	/// @param b another identity
+	/// @returns true when both hold the same value
+	@alloc(none)
+	class bool same(UIId a, UIId b) { return a.value == b.value; }
+}

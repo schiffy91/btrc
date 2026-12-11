@@ -18,6 +18,8 @@ import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
+import Library.UI.Theme.SystemAppearance;
+import Library.UI.Theme.ThemeDefinition;
 import Library.UI.Native.ContinuousGesture;
 import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.ViewportMetrics;
@@ -215,6 +217,9 @@ class UITomlDocument {
 	private double _minWidth = 320.0;
 	private double _minHeight = 480.0;
 	private string _themeName = "studio-dark";
+	private ThemeDefinition? _theme = null;
+	private UIThemeTokens? _tokens = null;
+	private Vector<string> _colorFindings = [];
 	private string _windowGestures = "";
 	private string _windowCloseAction = "";
 	private string _preset = "";
@@ -280,8 +285,35 @@ class UITomlDocument {
 	/// Default logical window height.
 	public double windowHeight() { return self._windowHeight; }
 
-	/// Resolved studio theme tokens (`studio-dark` or `studio-light`).
-	public UIThemeTokens themeTokens() { return UIThemeTokens.named(self._themeName); }
+	/// The document's theme: the `[theme]` table over the built-in theme
+	/// `[window] theme` names, or that built-in theme alone.
+	///
+	/// @returns a copy the caller may change
+	public ThemeDefinition themeDefinition() {
+		ThemeDefinition? theme = self._theme;
+		return theme != null ? theme.copy() : UIThemeTokens.definitionNamed(self._themeName);
+	}
+
+	/// Colours written into the document outside `[theme]`, which should
+	/// name semantic tokens instead.
+	///
+	/// @returns one message with file and line per colour; empty for a
+	/// document that names only tokens
+	public Vector<string> hardCodedColors() { return self._colorFindings; }
+
+	/// The tokens of the document's theme.
+	///
+	/// @param system the system reading a `mode = "system"` theme follows;
+	/// null resolves such a theme light
+	/// @returns the tokens; without `system` the same object every call
+	public UIThemeTokens themeTokens(SystemAppearance? system = null) {
+		if (system != null) { return UIThemeTokens.fromDefinition(self.themeDefinition(), system); }
+		UIThemeTokens? cached = self._tokens;
+		if (cached != null) { return cached; }
+		UIThemeTokens tokens = UIThemeTokens.fromDefinition(self.themeDefinition());
+		self._tokens = tokens;
+		return tokens;
+	}
 
 	/// Window-level gesture policy (for example `"continuous_n_finger"`).
 	public string windowGestures() { return self._windowGestures; }
@@ -1007,6 +1039,11 @@ class UITomlDocument {
 				}
 			}
 		}
+
+		// [theme]: palette, scales and tokens over the window's built-in theme
+		TOMLTable? themeTbl = root.optionalTable("theme");
+		if (themeTbl != null) { doc._theme = ThemeDefinition.fromTable(themeTbl, UIThemeTokens.definitionNamed(doc._themeName)); }
+		doc._colorFindings = ThemeDefinition.hardCodedColors(root);
 
 		// [layout]
 		TOMLTable layoutTbl = root.requireTable("layout");

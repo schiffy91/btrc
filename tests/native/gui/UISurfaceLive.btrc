@@ -1,0 +1,139 @@
+/* UISurface in a real window: display frames build once for many state
+ * writes, the GPU view shows the recorded frame, and a native text field is
+ * arranged at its element's box once. The display link does not tick while
+ * the screen is locked or asleep, so the journey delivers display frames
+ * itself when none arrived within half a second. Run with
+ * BTRC_GUI_BACKGROUND=1. */
+import Library.Core.Reactive.StateCell;
+import Library.GPU.GPUReadback;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IWindow;
+import Library.UI.Render;
+
+class Card implements IUISurfaceContent {
+	public StateCell<int> taps = StateCell(0);
+
+	public void build(UILayoutArena layout) {
+		layout.open(UIIds.of("card"), UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withPadding(16.0f).withGap(12.0f));
+		layout.leaf(UIIds.of("swatch"), UILayoutStyle.row().withSize(UISizing.fixed(120.0f + (float)self.taps.get()), UISizing.fixed(60.0f)));
+		layout.text(UIIds.of("label"), "Drawn by UISurface", UITextStyle(15.0f));
+		layout.leaf(UIIds.of("field"), UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(28.0f)));
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		commands.rectangle(layout.boxOf(UIIds.of("card")), UIColors.hex(0x1C1C1EFF), 12.0f);
+		commands.rectangle(layout.boxOf(UIIds.of("swatch")), UIColors.hex(0x0A84FFFF), 10.0f, 1);
+		commands.textElement(layout, layout.find(UIIds.of("label")), UIColors.hex(0xFFFFFFFF), 1);
+	}
+}
+
+class Journey implements IApplicationWork {
+	public UISurface surface;
+	public Card card;
+	public IGPUView view;
+	public ITextField field;
+	private unsigned long long _sequence = 0ULL;
+	public int step = 0;
+	public bool done = false;
+	private int _builds = 0;
+	private GPUReadback? _readback = null;
+	private Timer _deadline = Timer();
+
+	public Journey(UISurface surface, Card card, IGPUView view, ITextField field) {
+		self.surface = surface; self.card = card; self.view = view; self.field = field;
+		self._deadline.start();
+	}
+
+	public void run() {
+		/* The display link does not tick while the screen is locked, so the
+		 * journey delivers the display frames itself when none arrived. */
+		if (self.surface.isDirty && self._deadline.elapsed() > 0.5f) {
+			self._sequence = self._sequence + 1ULL;
+			self.surface.displayFrame(DisplayFrameEvent(1ULL, 2ULL, 60000, 2.0, self._sequence));
+		}
+		if (self._deadline.elapsed() > 15.0f) { throw f"timeout at step {self.step}: draws {self.surface.draws} builds {self.surface.builds} dirty {self.surface.isDirty}"; }
+		if (self.step == 0 && self.surface.draws >= 1) {
+			self._builds = self.surface.builds;
+			for (int write = 1; write <= 10; write++) { self.card.taps.set(write); }
+			self.step = 1;
+		} else if (self.step == 1 && self.surface.draws >= 2) {
+			if (self.surface.builds != self._builds + 1) { throw f"builds {self.surface.builds} vs {self._builds}"; }
+			Expect.isTrue(self.surface.layout().boxOf(UIIds.of("swatch")).width == 130.0f);
+			print("PASS: ten state writes, one build");
+			self.step = 2;
+		} else if (self.step == 2) {
+			Expect.isTrue(self.view.poll());
+			Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+			var target = self.view.frameRenderer();
+			float scale = (float)self.view.backingScale();
+			self.surface.update((float)target.width() / scale, (float)target.height() / scale, scale);
+			self.surface.draw(target);
+			var readback = self.view.readback();
+			Expect.isTrue(readback.submit());
+			self._readback = readback;
+			self.step = 3;
+		} else if (self.step == 3) {
+			var readback = self._readback;
+			if (readback == null) { throw "no readback"; }
+			readback.poll();
+			if (readback.state() == GPU_READBACK_FAILED) { throw readback.error(); }
+			if (readback.state() == GPU_READBACK_READY) {
+				var pixels = readback.takeImage();
+				float scale = (float)self.view.backingScale();
+				var swatch = pixels.pixel((int)(80.0f * scale), (int)(46.0f * scale));
+				var card = pixels.pixel((int)(300.0f * scale), (int)(46.0f * scale));
+				Expect.isTrue(swatch.blue > 200 && swatch.red < 40);
+				Expect.isTrue(card.red < 40 && card.blue < 40);
+				int bright = 0;
+				for (int y = (int)(88.0f * scale); y < (int)(108.0f * scale); y++) {
+					for (int x = (int)(16.0f * scale); x < (int)(160.0f * scale); x++) {
+						if (pixels.pixel(x, y).red > 200) { bright++; }
+					}
+				}
+				Expect.isTrue(bright > 20);
+				print("PASS: the window shows the drawn frame");
+				if (self.surface.nativeUpdates != 1) { throw f"native updates {self.surface.nativeUpdates}"; }
+				print("PASS: the native field was arranged once and never again for an unchanged box");
+				self.surface.close();
+				GUI.requestQuit();
+				self.done = true;
+				return;
+			}
+		}
+		GUI.postAfter(0.005, self);
+	}
+}
+
+int main() {
+	string? path = UIFontSet.systemFontPath();
+	if (path == null) { return 77; }
+	GUI.initialize();
+	var window = GUI.createWindow("UISurface", 360.0, 240.0);
+	var root = GUI.createContainer();
+	var view = GUI.createGPUView(true);
+	var field = GUI.createTextField("Native field");
+	root.attach(view);
+	root.attach(field);
+	window.attachRoot(root);
+	var card = Card();
+	var surface = UISurface(card, UIFontSet(path));
+	surface.attach(window, view);
+	surface.arrange(0.0, 0.0, 360.0, 240.0);
+	surface.placeView(UIIds.of("field"), field);
+	window.show();
+	var journey = Journey(surface, card, view, field);
+	GUI.postAfter(0.1, journey);
+	GUI.run();
+	Expect.isTrue(journey.done);
+	GUI.close();
+	return 0;
+}

@@ -48,6 +48,9 @@ Testing = { path = "Testing" }
 UI_Canvas = { path = "UI/Canvas" }
 UI_Declarative = { path = "UI/Declarative" }
 UI_Fonts = { path = "UI/Fonts" }
+UI_Layout = { path = "UI/Layout" }
 UI_Native = { path = "UI/Native" }
 UI_Native_Tray = { path = "UI/Native/Tray" }
 UI_Native_WebView = { path = "UI/Native/WebView" }
+UI_Render = { path = "UI/Render" }
+UI_Theme = { path = "UI/Theme" }

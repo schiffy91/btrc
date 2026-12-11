@@ -1,0 +1,225 @@
+//! One GPU texture holding rasterized glyphs, icons and small images,
+//! packed in shelves and found by key.
+//!
+//! A glyph is rasterized through `Library.UI.Fonts` the first time its font,
+//! pixel size and character are drawn (the pixel size carries the backing
+//! scale), copied into the texture, and found by a table lookup after that.
+//! When the texture fills, the atlas empties, packs its images and icons
+//! again, and rasterizes glyphs as they are next drawn.
+
+import Library.Core.Collections.Vector;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+import Library.UI.Fonts.Font;
+import Library.UI.Fonts.IFontFace;
+import Library.UI.Render.UIFontSet;
+
+/// Where one glyph sits in the atlas and how to place it.
+struct UIGlyph {
+	/// The glyph's key: font, pixel size and character; 0 for a free slot.
+	uint64_t key;
+	/// The left edge of its pixels in the atlas.
+	int x;
+	/// The top edge of its pixels in the atlas.
+	int y;
+	/// Its width in pixels; 0 for a blank glyph such as a space.
+	int width;
+	/// Its height in pixels.
+	int height;
+	/// The distance from the pen to its left edge, in pixels.
+	int left;
+	/// The distance from the baseline up to its top edge, in pixels.
+	int top;
+	/// How far the pen moves after it, in pixels.
+	float advance;
+};
+
+/// The glyph, icon and image texture of one renderer. UI thread.
+class UIGlyphAtlas {
+	private GPUDevice _device;
+	private UIFontSet _fonts;
+	private GPUTexture2D _texture;
+	private int _size;
+	private UIGlyph* _glyphs = null;
+	private int _slots = 0;
+	private int _glyphCount = 0;
+	private int _shelfX = 0;
+	private int _shelfY = 0;
+	private int _shelfHeight = 0;
+	private Vector<Image> _images = [];
+	private Vector<Float4> _regions = [];
+	/// How many times the atlas has filled and emptied.
+	public int resets = 0;
+	/// Glyphs rasterized since the atlas was made.
+	public int rasterized = 0;
+
+	/// An atlas of `size` by `size` RGBA pixels on `device`.
+	///
+	/// @param device the GPU device
+	/// @param fonts the fonts glyphs come from
+	/// @param size the texture's side in pixels
+	public UIGlyphAtlas(GPUDevice device, UIFontSet fonts, int size = 2048) {
+		self._device = device;
+		self._fonts = fonts;
+		self._size = size;
+		self._texture = GPUTexture2D.create(device, size, size, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED, true);
+		self._slots = 8192;
+		self._glyphs = (UIGlyph*)__btrc_safe_calloc((size_t)self._slots, sizeof(UIGlyph));
+		var blank = Image(4, 4);
+		blank.fill(RGBA(255, 255, 255, 255));
+		self.addImage(blank);
+	}
+
+	/// The texture, for the renderer's draw.
+	///
+	/// @returns the texture
+	public GPUTexture2D texture() { return self._texture; }
+
+	/// The texture's side in pixels.
+	public int size {
+		get { return self._size; }
+	}
+
+	/// The fonts glyphs come from.
+	///
+	/// @returns the font set
+	public UIFontSet fonts() { return self._fonts; }
+
+	/* Finds room for a width by height box, opening a new shelf when the
+	 * current one is full; returns false when the texture is full. */
+	private bool place(int width, int height) {
+		if (width + 2 > self._size || height + 2 > self._size) { throw f"UIGlyphAtlas: {width}x{height} does not fit a {self._size}-pixel atlas"; }
+		if (self._shelfX + width + 1 > self._size) {
+			self._shelfY += self._shelfHeight + 1;
+			self._shelfX = 0;
+			self._shelfHeight = 0;
+		}
+		if (self._shelfY + height + 1 > self._size) { return false; }
+		return true;
+	}
+
+	private void reset() {
+		memset(self._glyphs, 0, (size_t)self._slots * sizeof(UIGlyph));
+		self._glyphCount = 0;
+		self._shelfX = 0;
+		self._shelfY = 0;
+		self._shelfHeight = 0;
+		self.resets++;
+		for (int index = 0; index < self._images.length; index++) { self._regions.set(index, self.pack(self._images.get(index))); }
+	}
+
+	/* Copies an image into the next free box and returns its texture
+	 * coordinates (left, top, right, bottom). */
+	private Float4 pack(Image image) {
+		if (!self.place(image.width, image.height)) {
+			self.reset();
+			if (!self.place(image.width, image.height)) { throw "UIGlyphAtlas: the atlas cannot hold its images"; }
+		}
+		int x = self._shelfX + 1;
+		int y = self._shelfY + 1;
+		self._texture.uploadImageRegion(image, x, y);
+		self._shelfX += image.width + 1;
+		if (image.height + 1 > self._shelfHeight) { self._shelfHeight = image.height + 1; }
+		float side = (float)self._size;
+		return Float4((float)x / side, (float)y / side, (float)(x + image.width) / side, (float)(y + image.height) / side);
+	}
+
+	/// Adds an RGBA image, kept for the atlas's lifetime. Images larger than
+	/// a quarter of the atlas side belong in their own texture.
+	///
+	/// @param image the pixels, straight alpha
+	/// @returns the image's number for `region`
+	public int addImage(Image image) {
+		if (image.width * 4 > self._size || image.height * 4 > self._size) { throw "UIGlyphAtlas: the image is too large for the atlas"; }
+		self._images.push(image);
+		self._regions.push(self.pack(image));
+		return self._images.length - 1;
+	}
+
+	/// An image's texture coordinates: left, top, right, bottom from 0 to 1.
+	///
+	/// @param image the image's number
+	/// @returns the region
+	public Float4 region(int image) { return self._regions.get(image); }
+
+	/// The texture coordinates of an opaque white texel, for shapes that
+	/// sample nothing.
+	///
+	/// @returns a region inside the white image the atlas starts with
+	public Float4 white() {
+		var whole = self._regions.get(0);
+		float middleX = (whole.x + whole.z) * 0.5f;
+		float middleY = (whole.y + whole.w) * 0.5f;
+		return Float4(middleX, middleY, middleX, middleY);
+	}
+
+	/// A glyph's place in the atlas, rasterizing it on first use.
+	///
+	/// @param font the font's number
+	/// @param pixelSize the size in pixels
+	/// @param codepoint the character
+	/// @returns the glyph
+	public UIGlyph glyph(int font, int pixelSize, int codepoint) {
+		uint64_t key = ((uint64_t)(uint32_t)font << 48u) | ((uint64_t)(uint32_t)pixelSize << 32u) | (uint64_t)(uint32_t)codepoint;
+		key = key == 0ULL ? 1ULL : key;
+		int mask = self._slots - 1;
+		int slot = (int)((key * 11400714819323198485ULL) >> 51u) & mask;
+		while (self._glyphs[slot].key != 0ULL) {
+			if (self._glyphs[slot].key == key) { return self._glyphs[slot]; }
+			slot = (slot + 1) & mask;
+		}
+		return self.rasterize(key, font, pixelSize, codepoint);
+	}
+
+	/* Rasterizing a glyph not drawn before is the atlas's one slow path:
+	 * outline scan conversion, or a colour bitmap's image decode, and the
+	 * texture upload. */
+	@ui(allowBlocking)
+	private UIGlyph rasterize(uint64_t key, int font, int pixelSize, int codepoint) {
+		UIGlyph glyph;
+		memset(&glyph, 0, sizeof(UIGlyph));
+		glyph.key = key;
+		var rendered = self._fonts.face(font, pixelSize).glyph(codepoint, true);
+		if (rendered != null) {
+			glyph.advance = (float)rendered.advanceFixed() / 64.0f;
+			glyph.left = rendered.bitmapLeft();
+			glyph.top = rendered.bitmapTop();
+			int width = rendered.width();
+			int height = rendered.rows();
+			if (width > 0 && height > 0 && rendered.pixelMode() != FONT_PIXEL_UNSUPPORTED) {
+				var pixels = Image(width, height);
+				for (int row = 0; row < height; row++) {
+					for (int column = 0; column < width; column++) { pixels.setRGBA(column, row, 255, 255, 255, rendered.coverage(row, column)); }
+				}
+				if ((self._glyphCount + 1) * 2 > self._slots) { self.reset(); }
+				var region = self.pack(pixels);
+				float side = (float)self._size;
+				glyph.x = (int)(region.x * side + 0.5f);
+				glyph.y = (int)(region.y * side + 0.5f);
+				glyph.width = width;
+				glyph.height = height;
+			}
+		}
+		int mask = self._slots - 1;
+		int slot = (int)((key * 11400714819323198485ULL) >> 51u) & mask;
+		while (self._glyphs[slot].key != 0ULL) { slot = (slot + 1) & mask; }
+		self._glyphs[slot] = glyph;
+		self._glyphCount++;
+		self.rasterized++;
+		return glyph;
+	}
+
+	/// Releases the texture and the glyph table.
+	public void close() {
+		self._texture.close();
+		free(self._glyphs);
+		self._glyphs = null;
+	}
+
+	/// Frees the glyph table. The texture closes in its own destructor.
+	public void __del__() {
+		free(self._glyphs);
+		self._glyphs = null;
+	}
+}

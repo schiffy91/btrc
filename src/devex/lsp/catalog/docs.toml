@@ -187,6 +187,56 @@ name = "retire"
 doc = "Once consumed, the ring owns the charge. Native tracking cleanup may retire its token again without releasing the queued click's storage."
 
 [[members]]
+type = "ActiveTheme"
+name = "appearanceChanged"
+doc = "Takes a new system reading. In `THEME_MODE_SYSTEM` it may switch the variant; the accent, high contrast and reduced transparency apply in every mode, as far as the definition uses them."
+
+[[members]]
+type = "ActiveTheme"
+name = "current"
+doc = "The tokens on screen. Inside a `ReactiveScope` the read is recorded, so the scope's observer runs again when the theme changes."
+
+[[members]]
+type = "ActiveTheme"
+name = "definition"
+doc = "The definition shown."
+
+[[members]]
+type = "ActiveTheme"
+name = "mode"
+doc = "The variant rule in force."
+
+[[members]]
+type = "ActiveTheme"
+name = "observe"
+doc = "Calls `observer` after every change of the tokens on screen."
+
+[[members]]
+type = "ActiveTheme"
+name = "peek"
+doc = "The tokens on screen, without recording a dependency."
+
+[[members]]
+type = "ActiveTheme"
+name = "setDefinition"
+doc = "Shows another definition. Observers are always notified."
+
+[[members]]
+type = "ActiveTheme"
+name = "setMode"
+doc = "Changes the variant rule; the tokens change when the shown variant does."
+
+[[members]]
+type = "ActiveTheme"
+name = "system"
+doc = "The latest system reading."
+
+[[members]]
+type = "ActiveTheme"
+name = "unobserve"
+doc = "Stops calling the observer of `subscription`."
+
+[[members]]
 type = "AdamW"
 name = "setLearningRate"
 doc = "Replaces the learning rate used for subsequent updates."
@@ -1280,6 +1330,46 @@ doc = "Horizontal displacement since the gesture began."
 type = "AppTouchGesture"
 name = "translationY"
 doc = "Vertical displacement since the gesture began."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "appearanceChanged"
+doc = "Receives a reading from the platform; observers hear of it only when it differs from the last one."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "close"
+doc = "Stops observing and drops every observer."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "current"
+doc = "The latest reading."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "poll"
+doc = "Delivers the changes the system reported since the last call."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "refresh"
+doc = "Reads the settings now and tells the observers when they changed."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "source"
+doc = "The platform API the readings come from, such as `NSAppearance`."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "subscribe"
+doc = "Adds an observer and, with the first one, starts observing the system."
+
+[[members]]
+type = "AppearanceMonitor"
+name = "unsubscribe"
+doc = "Removes an observer added by `subscribe`; observing continues until `close`."
 
 [[members]]
 type = "ApplicationDirectories"
@@ -2893,11 +2983,6 @@ doc = "Asks the child to stop by sending it `SIGTERM`, if it is still running."
 
 [[members]]
 type = "BackgroundProcess"
-name = "terminateGracefully"
-doc = "Asks the child to stop, waits for it up to a grace period, kills it if it is still running, and says which of the two ended it."
-
-[[members]]
-type = "BackgroundProcess"
 name = "tryWait"
 doc = "How the child ended, without blocking."
 
@@ -3622,6 +3707,36 @@ name = "lineText"
 doc = "The line as text, without its ending."
 
 [[members]]
+type = "BoundingBoxes"
+name = "contains"
+doc = "Whether the point lies inside the box. The left and top edges are inside, the right and bottom edges are not."
+
+[[members]]
+type = "BoundingBoxes"
+name = "empty"
+doc = "The empty box at the origin."
+
+[[members]]
+type = "BoundingBoxes"
+name = "intersection"
+doc = "The overlap of two boxes, empty (width or height 0) when they do not overlap."
+
+[[members]]
+type = "BoundingBoxes"
+name = "isEmpty"
+doc = "Whether the box covers no area."
+
+[[members]]
+type = "BoundingBoxes"
+name = "of"
+doc = "A box with the given edges and size."
+
+[[members]]
+type = "BoundingBoxes"
+name = "same"
+doc = "Whether two boxes have the same edges and size."
+
+[[members]]
 type = "BrotliDecoder"
 name = "decode"
 doc = "Decompresses the whole stream, which must produce exactly `expected` bytes."
@@ -3675,6 +3790,16 @@ doc = "Total backing bytes currently retained across all idle pooled buffers."
 type = "BufferPool"
 name = "trim"
 doc = "Evicts and frees the largest idle buffers until `retainedBytes <= targetBytes`."
+
+[[members]]
+type = "BuiltInThemes"
+name = "names"
+doc = "The built-in theme names, `system` first."
+
+[[members]]
+type = "BuiltInThemes"
+name = "source"
+doc = "The `.theme.toml` text of a built-in theme."
 
 [[members]]
 type = "ButtonTypography"
@@ -5322,6 +5447,151 @@ name = "open"
 doc = "Null unless every device is an open CUDA device, no device is named twice, and NCCL loads and connects them."
 
 [[members]]
+type = "Color"
+name = "alpha"
+doc = "The opacity, from 0 (transparent) to 1 (opaque)."
+
+[[members]]
+type = "Color"
+name = "black"
+doc = "Opaque sRGB black."
+
+[[members]]
+type = "Color"
+name = "blue"
+doc = "The blue component, 0 to 1 when in gamut."
+
+[[members]]
+type = "Color"
+name = "byteOf"
+doc = "Rounds a component from 0 to 1 to a byte."
+
+[[members]]
+type = "Color"
+name = "clipped"
+doc = "The colour with every component clamped to 0 to 1."
+
+[[members]]
+type = "Color"
+name = "cubeRoot"
+doc = "The real cube root, defined for negative values."
+
+[[members]]
+type = "Color"
+name = "decimal"
+doc = "Formats a number with at most `places` decimals and no trailing zeros."
+
+[[members]]
+type = "Color"
+name = "encodedComponent"
+doc = "Encodes one linear component with the sRGB curve, mirrored for negative values."
+
+[[members]]
+type = "Color"
+name = "fromLinear"
+doc = "Encodes linear components of `space`."
+
+[[members]]
+type = "Color"
+name = "green"
+doc = "The green component, 0 to 1 when in gamut."
+
+[[members]]
+type = "Color"
+name = "inSpace"
+doc = "The same colour in another space, with no gamut mapping: a colour the target cannot show gets components outside 0 to 1."
+
+[[members]]
+type = "Color"
+name = "isHexLiteral"
+doc = "Whether `text` looks like a hexadecimal colour literal: `#` and 3, 4, 6 or 8 hexadecimal digits."
+
+[[members]]
+type = "Color"
+name = "isInGamut"
+doc = "Whether every component lies within 0 to 1, allowing a rounding error of 0.000075."
+
+[[members]]
+type = "Color"
+name = "linearComponent"
+doc = "Decodes one sRGB-curve component to linear light. Negative values mirror the curve, as CSS Color 4 extends it."
+
+[[members]]
+type = "Color"
+name = "luminance"
+doc = "WCAG 2.x relative luminance of the sRGB colour, ignoring alpha."
+
+[[members]]
+type = "Color"
+name = "over"
+doc = "This colour drawn over an opaque `background` with straight-alpha blending in sRGB, as a renderer composites it."
+
+[[members]]
+type = "Color"
+name = "parse"
+doc = "Reads a colour written as `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `oklch(L C H)` or `oklch(L C H / A)`, `color(srgb r g b)` or `color(display-p3 r g b)`. OKLCH colours become sRGB, gamut mapped."
+
+[[members]]
+type = "Color"
+name = "parseNumber"
+doc = "Reads a decimal number with an optional sign, fraction and trailing `%` (which divides it by 100)."
+
+[[members]]
+type = "Color"
+name = "red"
+doc = "The red component, 0 to 1 when in gamut."
+
+[[members]]
+type = "Color"
+name = "rgb8"
+doc = "An sRGB colour from 8-bit channels."
+
+[[members]]
+type = "Color"
+name = "space"
+doc = "The space the components are in."
+
+[[members]]
+type = "Color"
+name = "toFloat4"
+doc = "The sRGB colour as a renderer value: straight-alpha components from 0 to 1 in red, green, blue, alpha order."
+
+[[members]]
+type = "Color"
+name = "toHex"
+doc = "The sRGB colour as `#rrggbb`, or `#rrggbbaa` when it is not opaque."
+
+[[members]]
+type = "Color"
+name = "toLinear"
+doc = "The components decoded to linear light, in the same space. The result's fields hold linear values."
+
+[[members]]
+type = "Color"
+name = "toOklch"
+doc = "The colour in OKLCH. A grey reports hue 0."
+
+[[members]]
+type = "Color"
+name = "toRGBA8"
+doc = "The sRGB colour rounded to 8-bit channels."
+
+[[members]]
+type = "Color"
+name = "toString"
+doc = "The colour as CSS text: `toHex()` for sRGB and `color(display-p3 r g b)` for Display P3."
+
+[[members]]
+type = "Color"
+name = "white"
+doc = "Opaque sRGB white."
+
+[[members]]
+type = "Color"
+name = "withAlpha"
+doc = "The same colour with another opacity."
+
+[[members]]
 type = "Command"
 name = "arg"
 doc = "Appends one argument."
@@ -5842,6 +6112,66 @@ name = "wheelZoomSensitivity"
 doc = "Log-scale zoom sensitivity per discrete mouse-wheel notch with Primary/Control held."
 
 [[members]]
+type = "Contrast"
+name = "adjust"
+doc = "`color` with its OKLCH lightness moved away from `backgrounds` until it reaches `target` against every one of them. Chroma and hue are kept as far as the sRGB gamut allows. The direction is lighter when the backgrounds are darker than mid grey on average, darker otherwise."
+
+[[members]]
+type = "Contrast"
+name = "foreground"
+doc = "A text colour for `background` that meets `level`: `light` or `dark`, whichever contrasts more. When neither meets it, the better one is moved in lightness, with its hue kept, until it does, with white or black as the last resort. White or black always reaches AA (4.5:1); on a mid-tone background (relative luminance between about 0.1 and 0.3) nothing reaches AAA, and the result is the more contrasting of the two. To reach AAA there, change the background, as `ThemeDefinition` does with accent fills."
+
+[[members]]
+type = "Contrast"
+name = "lowest"
+doc = "The lowest ratio `foreground` reaches against any of `backgrounds`."
+
+[[members]]
+type = "Contrast"
+name = "meets"
+doc = "Whether `foreground` over `background` reaches `level` for body text."
+
+[[members]]
+type = "Contrast"
+name = "minimum"
+doc = "The smallest ratio `level` allows."
+
+[[members]]
+type = "Contrast"
+name = "ratio"
+doc = "The contrast ratio of `foreground` drawn over `background`."
+
+[[members]]
+type = "ContrastCheck"
+name = "background"
+doc = "The background token, such as `surface.elevated`."
+
+[[members]]
+type = "ContrastCheck"
+name = "foreground"
+doc = "The foreground token, such as `text.secondary`."
+
+[[members]]
+type = "ContrastCheck"
+name = "passes"
+doc = "Whether the pair reaches its target."
+
+[[members]]
+type = "ContrastCheck"
+name = "ratio"
+doc = "The ratio the pair reaches, with a translucent background drawn over `surface.window` first."
+
+[[members]]
+type = "ContrastCheck"
+name = "target"
+doc = "The smallest ratio the pair must reach."
+
+[[members]]
+type = "ContrastCheck"
+name = "toString"
+doc = "The check as one line, such as `text.secondary on surface.elevated: 6.12 (needs 4.5)`."
+
+[[members]]
 type = "ControlEventContext"
 name = "generation"
 doc = "Generation used to discard events from a previous lifetime."
@@ -5880,11 +6210,6 @@ doc = "Vertical hotspot offset from the image's top edge in pixels."
 type = "CursorImage"
 name = "image"
 doc = "Straight-alpha RGBA8888 cursor image."
-
-[[members]]
-type = "CursorImage"
-name = "scale"
-doc = "Image pixels per logical point. A 64 by 64 image at scale 2 is drawn 32 by 32 points, sharp on a display with two pixels per point."
 
 [[members]]
 type = "DBusAddress"
@@ -9548,11 +9873,6 @@ doc = "Changes the permission bits of what the path names, links followed."
 
 [[members]]
 type = "FileSystem"
-name = "cloneFile"
-doc = "Makes `destination` a copy of the regular file `source`, links followed, sharing the source's blocks where the file system can."
-
-[[members]]
-type = "FileSystem"
 name = "copyFile"
 doc = "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."
 
@@ -9695,16 +10015,6 @@ doc = "Removes a file, a symbolic link, or a directory and everything in it."
 type = "FileSystem"
 name = "rename"
 doc = "Renames or moves an entry, replacing a file already at `destination`."
-
-[[members]]
-type = "FileSystem"
-name = "renameNoReplace"
-doc = "Renames or moves an entry only when nothing is at `destination`."
-
-[[members]]
-type = "FileSystem"
-name = "revealInFileManager"
-doc = "Shows a file or directory selected in the desktop's file manager: Finder on macOS, File Explorer on Windows, and on Linux the file manager that answers `org.freedesktop.FileManager1` on the session bus."
 
 [[members]]
 type = "FileSystem"
@@ -10510,6 +10820,16 @@ doc = "Line height in 26.6 fixed-point pixels."
 type = "Fonts"
 name = "load"
 doc = "Loads a scalable font face from the requested file and size."
+
+[[members]]
+type = "Fonts"
+name = "loadBytes"
+doc = "Loads a face at a pixel size from bytes `unpack` returned. It does no file input or decompression, so it can run on a frame path."
+
+[[members]]
+type = "Fonts"
+name = "unpack"
+doc = "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."
 
 [[members]]
 type = "ForegroundMask"
@@ -11500,6 +11820,16 @@ doc = "Never blocks."
 type = "GPUFence"
 name = "wait"
 doc = "Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out."
+
+[[members]]
+type = "GPUFrameStream"
+name = "close"
+doc = "Closes every buffer. Later uploads throw."
+
+[[members]]
+type = "GPUFrameStream"
+name = "upload"
+doc = "Elements 0 to count - 1 of `elements`, in a buffer no earlier frame still reads."
 
 [[members]]
 type = "GPUMappedBuffer"
@@ -12908,11 +13238,6 @@ doc = "Creates an editable native text field with an initial value and placehold
 
 [[members]]
 type = "GUI"
-name = "createTrayItem"
-doc = "Creates a hidden, empty item in the desktop's status area (see ITrayItem). `GUI.close()` closes the items that are still open."
-
-[[members]]
-type = "GUI"
 name = "createWindow"
 doc = "Creates an application-owned native window at the requested logical content size."
 
@@ -13000,11 +13325,6 @@ doc = "Pop a native context menu up over `view` at view-local (x, y), never insi
 type = "GUI"
 name = "supportsSystemSymbol"
 doc = "Reports whether the active GUI provider can render the named system symbol on buttons."
-
-[[members]]
-type = "GUI"
-name = "supportsTrayItems"
-doc = "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."
 
 [[members]]
 type = "GUI"
@@ -19657,6 +19977,61 @@ name = "tryAcquire"
 doc = "Pops a warm pooled instance, or returns `null` when the pool is empty."
 
 [[members]]
+type = "Oklch"
+name = "alpha"
+doc = "Opacity from 0 (transparent) to 1 (opaque)."
+
+[[members]]
+type = "Oklch"
+name = "chroma"
+doc = "Colourfulness, 0 for a grey."
+
+[[members]]
+type = "Oklch"
+name = "difference"
+doc = "The Oklab distance between two colours (deltaE OK). 0.02 is about one just-noticeable difference."
+
+[[members]]
+type = "Oklch"
+name = "hue"
+doc = "Hue angle in degrees, from 0 up to 360."
+
+[[members]]
+type = "Oklch"
+name = "lightness"
+doc = "Perceptual lightness from 0 to 1."
+
+[[members]]
+type = "Oklch"
+name = "normalizeHue"
+doc = "Brings any angle into 0 up to 360 degrees."
+
+[[members]]
+type = "Oklch"
+name = "toColor"
+doc = "The colour in `space`, mapped into its gamut when it falls outside."
+
+[[members]]
+type = "Oklch"
+name = "toColorUnmapped"
+doc = "The colour in `space` with no gamut mapping: components may fall outside 0 to 1."
+
+[[members]]
+type = "Oklch"
+name = "toString"
+doc = "The colour as CSS text, `oklch(L C H)` with an alpha only when it is not opaque."
+
+[[members]]
+type = "Oklch"
+name = "withChroma"
+doc = "The same colour with another chroma."
+
+[[members]]
+type = "Oklch"
+name = "withLightness"
+doc = "The same colour with another lightness."
+
+[[members]]
 type = "OptimizerWeights"
 name = "of"
 doc = "Uses the float master weights when present. Throws if a reduced-precision parameter has no float master."
@@ -20238,11 +20613,6 @@ doc = "Reads the next line the child wrote to its standard output."
 
 [[members]]
 type = "PipeProcess"
-name = "terminateGracefully"
-doc = "Closes the child's input, asks it to stop, waits for it up to a grace period, kills its process group if it is still running, and says which of the two ended it."
-
-[[members]]
-type = "PipeProcess"
 name = "wait"
 doc = "Waits for the child to exit and reaps it."
 
@@ -20517,21 +20887,6 @@ name = "ordinalInt"
 doc = "Ordinal plural category for an integer rank."
 
 [[members]]
-type = "PointerMotionEvent"
-name = "deltaX"
-doc = "Distance moved to the right, in logical points."
-
-[[members]]
-type = "PointerMotionEvent"
-name = "deltaY"
-doc = "Distance moved down, in logical points."
-
-[[members]]
-type = "PointerMotionEvent"
-name = "timestampNs"
-doc = "Monotonic time of the latest movement in nanoseconds, or 0 when unavailable."
-
-[[members]]
 type = "PollSet"
 name = "addEvents"
 doc = "Adds a handle with the events to wait for."
@@ -20760,51 +21115,6 @@ doc = "Decodes PNG, JPEG, linear TIFF or DDS within the limits."
 type = "PortableEncodedImageDecoder"
 name = "decodeFormat"
 doc = "Decodes a PNG, JPEG or linear TIFF image that `EncodedImageDispatch` admitted and recognized."
-
-[[members]]
-type = "Power"
-name = "batteryPercent"
-doc = "The battery's charge now."
-
-[[members]]
-type = "Power"
-name = "onPowerEvent"
-doc = "Subscribes a handler to power events."
-
-[[members]]
-type = "Power"
-name = "reportsEvent"
-doc = "Whether this system delivers events of a kind."
-
-[[members]]
-type = "Power"
-name = "source"
-doc = "What powers the machine now."
-
-[[members]]
-type = "PowerEvent"
-name = "batteryPercent"
-doc = "The battery's charge when it happened, 0 to 100; -1 when the machine has no battery or the system does not tell."
-
-[[members]]
-type = "PowerEvent"
-name = "kind"
-doc = "What happened."
-
-[[members]]
-type = "PowerSubscription"
-name = "close"
-doc = "Stops listening and drops events that were not dispatched. Closing twice does nothing."
-
-[[members]]
-type = "PowerSubscription"
-name = "dispatch"
-doc = "Hands every waiting event to the handler, oldest first, on the calling thread. Never blocks."
-
-[[members]]
-type = "PowerSubscription"
-name = "isOpen"
-doc = "Whether the subscription is still listening."
 
 [[members]]
 type = "PpmCursor"
@@ -21093,8 +21403,18 @@ doc = "Callback executed once per frame."
 
 [[members]]
 type = "QABudget"
+name = "engineFrame"
+doc = "The frame budget of the drawn UI engine: frame work p95 at most 1 ms and no dropped frame at 240 Hz."
+
+[[members]]
+type = "QABudget"
 name = "fullEdgeCoverageRequired"
 doc = "When true, any uncovered state or directed transition edge fails the suite."
+
+[[members]]
+type = "QABudget"
+name = "maxAllowedDroppedFrames"
+doc = "Maximum benchmark frames allowed to take longer than one display period at `paceHertz`; negative disables."
 
 [[members]]
 type = "QABudget"
@@ -21188,6 +21508,16 @@ doc = "Minimum achievable sustained frames per second required for `benchmarkLoo
 
 [[members]]
 type = "QABudget"
+name = "pace"
+doc = "Paces `benchmarkLoop` frames against a display of `hertz`: a frame whose work takes longer than one period counts as dropped."
+
+[[members]]
+type = "QABudget"
+name = "paceHertz"
+doc = "Display rate in hertz `benchmarkLoop` paces frames against; 0 counts no dropped frames."
+
+[[members]]
+type = "QABudget"
 name = "requireFullEdgeCoverage"
 doc = "Sets whether 100% state and transition edge coverage is required to pass."
 
@@ -21250,6 +21580,11 @@ doc = "Appends a step record to `recentTrace`, retaining at most the last 25 ent
 type = "QAReport"
 name = "assertPassed"
 doc = "Throws a detailed diagnostic with seed, failures, minimal reproduction path, and recent trace if `!passed`."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkDroppedFrames"
+doc = "Benchmark frames that took longer than one display period at the budget's pace."
 
 [[members]]
 type = "QAReport"
@@ -27477,6 +27812,41 @@ name = "exit"
 doc = "Unlocks the bound native mutex when the target callable exits or throws."
 
 [[members]]
+type = "SystemAppearance"
+name = "accent"
+doc = "The user's accent colour in sRGB, or null when the platform reports none."
+
+[[members]]
+type = "SystemAppearance"
+name = "highContrast"
+doc = "Whether the user asked for higher contrast."
+
+[[members]]
+type = "SystemAppearance"
+name = "isLight"
+doc = "Whether the reading is light."
+
+[[members]]
+type = "SystemAppearance"
+name = "light"
+doc = "The default reading: light, no accent, normal contrast, transparency allowed."
+
+[[members]]
+type = "SystemAppearance"
+name = "reducedTransparency"
+doc = "Whether the user asked for less transparency, so translucent surfaces should be drawn opaque."
+
+[[members]]
+type = "SystemAppearance"
+name = "scheme"
+doc = "Whether the system shows light or dark appearance."
+
+[[members]]
+type = "SystemAppearance"
+name = "toString"
+doc = "A short description for logs, such as `dark accent #0a84ff high-contrast`."
+
+[[members]]
 type = "SystemImageDecoder"
 name = "decode"
 doc = "Decodes one image within the limits, through the platform's codec."
@@ -29432,29 +29802,274 @@ name = "weight"
 doc = "Font weight requested for the rasterized line."
 
 [[members]]
-type = "ThreadId"
-name = "current"
-doc = "The thread that is running the caller."
+type = "ThemeDefinition"
+name = "accentFill"
+doc = "The accent fill nearest `color` in lightness that reaches `fillTarget` against `window` while `light` or `dark` text reaches `textTarget` on it, and that text colour."
 
 [[members]]
-type = "ThreadId"
-name = "equals"
-doc = "Whether both values name the same thread; the same as `==`."
+type = "ThemeDefinition"
+name = "colorTokenNames"
+doc = "The semantic colour token names every theme derives, in order."
 
 [[members]]
-type = "ThreadId"
-name = "isCurrent"
-doc = "Whether the caller is running on this thread."
+type = "ThemeDefinition"
+name = "contrast"
+doc = "The contrast the theme must reach."
 
 [[members]]
-type = "ThreadId"
+type = "ThemeDefinition"
+name = "copy"
+doc = "An independent copy: changing it leaves this definition as it is."
+
+[[members]]
+type = "ThemeDefinition"
+name = "danger"
+doc = "The accent for errors and destructive actions."
+
+[[members]]
+type = "ThemeDefinition"
+name = "elevation"
+doc = "The shadow scale: 1 is the default depth."
+
+[[members]]
+type = "ThemeDefinition"
+name = "fromTable"
+doc = "Reads a `[theme]` table, from a `.theme.toml` file or a `.ui.toml` layout."
+
+[[members]]
+type = "ThemeDefinition"
+name = "hardCodedColors"
+doc = "Finds colours written into a `.ui.toml` document instead of named through the theme."
+
+[[members]]
+type = "ThemeDefinition"
+name = "isPaletteKey"
+doc = "Whether `key` is one of the palette keys `neutral`, `primary`, `secondary`, `success`, `warning` and `danger`."
+
+[[members]]
+type = "ThemeDefinition"
+name = "load"
+doc = "Reads and parses a `.theme.toml` file."
+
+[[members]]
+type = "ThemeDefinition"
+name = "mode"
+doc = "The variant the theme asks for: system, light or dark."
+
+[[members]]
+type = "ThemeDefinition"
+name = "name"
+doc = "The theme's name."
+
+[[members]]
+type = "ThemeDefinition"
+name = "named"
+doc = "A built-in theme by name."
+
+[[members]]
+type = "ThemeDefinition"
+name = "neutral"
+doc = "The hue and chroma of the neutral ramp; its lightness is not used."
+
+[[members]]
+type = "ThemeDefinition"
+name = "numberTokenNames"
+doc = "The semantic number token names every theme derives, in order."
+
+[[members]]
+type = "ThemeDefinition"
+name = "parse"
+doc = "Reads `.theme.toml` text: a `[theme]` table and, optionally, `schema = 1`."
+
+[[members]]
+type = "ThemeDefinition"
+name = "primary"
+doc = "The main accent: selection, focus, primary buttons, links."
+
+[[members]]
+type = "ThemeDefinition"
+name = "radius"
+doc = "The base corner radius in points: `radius.medium`."
+
+[[members]]
+type = "ThemeDefinition"
+name = "resolve"
+doc = "Derives every token of one variant."
+
+[[members]]
+type = "ThemeDefinition"
+name = "schemeFor"
+doc = "The variant `mode` shows, given the system's reading."
+
+[[members]]
+type = "ThemeDefinition"
+name = "secondary"
+doc = "The second accent."
+
+[[members]]
+type = "ThemeDefinition"
+name = "setToken"
+doc = "Adds an application token, as `[theme.tokens]` does."
+
+[[members]]
+type = "ThemeDefinition"
+name = "setVariant"
+doc = "Overrides a palette key or a semantic token for one variant, as `[theme.light]` or `[theme.dark]` does."
+
+[[members]]
+type = "ThemeDefinition"
+name = "spacing"
+doc = "The base spacing unit in points: `space.xs`."
+
+[[members]]
+type = "ThemeDefinition"
+name = "success"
+doc = "The accent for success."
+
+[[members]]
+type = "ThemeDefinition"
+name = "surfaces"
+doc = "Opaque or translucent surfaces."
+
+[[members]]
+type = "ThemeDefinition"
+name = "systemAccent"
+doc = "Whether the operating system's accent replaces `primary` when the platform reports one."
+
+[[members]]
+type = "ThemeDefinition"
+name = "warning"
+doc = "The accent for warnings."
+
+[[members]]
+type = "ThemeEntry"
+name = "isNumber"
+doc = "Whether the entry is a number."
+
+[[members]]
+type = "ThemeEntry"
+name = "location"
+doc = "`source:line: path` of the entry, for messages."
+
+[[members]]
+type = "ThemeEntry"
 name = "number"
-doc = "The operating system's number for the thread: the one a debugger and the system's thread listings show, for log lines and diagnostics."
+doc = "The number, when `isNumber`."
 
 [[members]]
-type = "ThreadId"
-name = "toString"
-doc = "The thread's number as text, for log lines."
+type = "ThemeEntry"
+name = "ofNumber"
+doc = "A number entry."
+
+[[members]]
+type = "ThemeEntry"
+name = "text"
+doc = "The text as written; empty for a number."
+
+[[members]]
+type = "ThemeTokens"
+name = "accentNames"
+doc = "The accent names; each has `accent.<name>` and `text.on_<name>`."
+
+[[members]]
+type = "ThemeTokens"
+name = "checks"
+doc = "Every foreground and background pair the theme promises, with the ratio each reaches: each text token on each surface, disabled text on the main surfaces, primary text on the selection, the text on each accent on that accent, the focus ring on the main surfaces, each accent on the window, and in a high-contrast variant the control border on the main surfaces."
+
+[[members]]
+type = "ThemeTokens"
+name = "color"
+doc = "The colour of `token`."
+
+[[members]]
+type = "ThemeTokens"
+name = "colorNames"
+doc = "The colour token names, semantic tokens first, then application tokens in file order."
+
+[[members]]
+type = "ThemeTokens"
+name = "failures"
+doc = "The checks of `checks()` that do not reach their target."
+
+[[members]]
+type = "ThemeTokens"
+name = "graphicTarget"
+doc = "The ratio disabled text, focus rings, accent fills and (in a high-contrast variant) control borders must reach: 3 (AA for graphics), or 4.5 in a high-contrast variant. WCAG sets no minimum for disabled text; this theme holds it to this one anyway."
+
+[[members]]
+type = "ThemeTokens"
+name = "hasColor"
+doc = "Whether `token` names a colour of this theme."
+
+[[members]]
+type = "ThemeTokens"
+name = "hasNumber"
+doc = "Whether `token` names a number of this theme."
+
+[[members]]
+type = "ThemeTokens"
+name = "highContrast"
+doc = "Whether the variant holds text to WCAG AAA instead of AA."
+
+[[members]]
+type = "ThemeTokens"
+name = "isDark"
+doc = "Whether this is the dark variant."
+
+[[members]]
+type = "ThemeTokens"
+name = "name"
+doc = "The theme's name, such as `studio-dark`."
+
+[[members]]
+type = "ThemeTokens"
+name = "number"
+doc = "The number of `token`, in logical points for radii, spacing and elevation."
+
+[[members]]
+type = "ThemeTokens"
+name = "numberNames"
+doc = "The number token names, scales first, then application tokens."
+
+[[members]]
+type = "ThemeTokens"
+name = "opaque"
+doc = "The colour of `token` with a translucent value drawn over `surface.window`, as it shows on screen."
+
+[[members]]
+type = "ThemeTokens"
+name = "scheme"
+doc = "Whether this is the light or the dark variant."
+
+[[members]]
+type = "ThemeTokens"
+name = "setColor"
+doc = "Sets a colour token, keeping the order tokens were first set in."
+
+[[members]]
+type = "ThemeTokens"
+name = "setNumber"
+doc = "Sets a number token, keeping the order tokens were first set in."
+
+[[members]]
+type = "ThemeTokens"
+name = "surfaceTokens"
+doc = "The semantic surfaces text is drawn on."
+
+[[members]]
+type = "ThemeTokens"
+name = "textTarget"
+doc = "The ratio body text must reach: 4.5 (AA), or 7 (AAA) in a high-contrast variant."
+
+[[members]]
+type = "ThemeTokens"
+name = "textTokens"
+doc = "The semantic text tokens checked against every surface."
+
+[[members]]
+type = "ThemeTokens"
+name = "translucent"
+doc = "Whether surfaces are translucent, for a backdrop material to show through."
 
 [[members]]
 type = "Timer"
@@ -30010,16 +30625,6 @@ doc = "Attaches a structured argv state probe command to this item."
 type = "TrayItem"
 name = "withTextArgv"
 doc = "Attaches a structured argv status-text probe command to this item."
-
-[[members]]
-type = "TrayItemPeers"
-name = "create"
-doc = "Creates a hidden item that reports to `events`."
-
-[[members]]
-type = "TrayItemPeers"
-name = "supported"
-doc = "Whether this target has a status area for applications."
 
 [[members]]
 type = "TraySignal"
@@ -30597,6 +31202,26 @@ name = "withAlpha"
 doc = "Returns a color with the same RGB components and the supplied alpha."
 
 [[members]]
+type = "UIColors"
+name = "clear"
+doc = "Fully transparent black."
+
+[[members]]
+type = "UIColors"
+name = "hex"
+doc = "A colour from a 0xRRGGBBAA number."
+
+[[members]]
+type = "UIColors"
+name = "rgba"
+doc = "A colour from 8-bit components."
+
+[[members]]
+type = "UIColors"
+name = "withAlpha"
+doc = "The same colour with another alpha."
+
+[[members]]
 type = "UIControlEnabledEffect"
 name = "applyInitial"
 doc = "Evaluates and applies initial enabled state while tracking reactive dependencies."
@@ -30907,6 +31532,26 @@ name = "virtualGridDescriptor"
 doc = "Virtual-grid data window, when the element represents a virtual grid."
 
 [[members]]
+type = "UIEstimatedTextMeasure"
+name = "advance"
+doc = "A character's advance as a fraction of the font size."
+
+[[members]]
+type = "UIEstimatedTextMeasure"
+name = "leading"
+doc = "The line height as a fraction of the font size."
+
+[[members]]
+type = "UIEstimatedTextMeasure"
+name = "lineHeight"
+doc = "The size times the leading."
+
+[[members]]
+type = "UIEstimatedTextMeasure"
+name = "width"
+doc = "The number of characters in the run (UTF-8 continuation bytes do not count) times the advance."
+
+[[members]]
 type = "UIEvent"
 name = "clicked"
 doc = "Creates an activation event addressed to an element ID."
@@ -31165,6 +31810,61 @@ doc = "Overflow priority (`1` = highest/pinned, `2` = medium, `3` = lowest/overf
 type = "UIFlowBarItem"
 name = "resolveNode"
 doc = "Builds a fallback declarative `IUINode` when none was attached explicitly."
+
+[[members]]
+type = "UIFontSet"
+name = "add"
+doc = "Adds a font file, reading it now."
+
+[[members]]
+type = "UIFontSet"
+name = "advance"
+doc = "The advance of one character in pixels. A character not measured before loads its outline (or, for a colour bitmap font, decodes its image) on the calling thread."
+
+[[members]]
+type = "UIFontSet"
+name = "ascent"
+doc = "The distance from the top of a line to its baseline, in points."
+
+[[members]]
+type = "UIFontSet"
+name = "face"
+doc = "The face of `font` at a whole pixel size, parsed from the font's bytes on first use. That first use parses the font's tables on the calling thread (about a millisecond for a system font, measured 1 to 20 ms on this Mac including the file read the set now does in `add`); later uses read a table."
+
+[[members]]
+type = "UIFontSet"
+name = "length"
+doc = "How many fonts the set has."
+
+[[members]]
+type = "UIFontSet"
+name = "lineHeight"
+doc = "The font's line height at a size, in points."
+
+[[members]]
+type = "UIFontSet"
+name = "path"
+doc = "The file a font was read from."
+
+[[members]]
+type = "UIFontSet"
+name = "pixelSize"
+doc = "The whole pixel size a font size in points draws at."
+
+[[members]]
+type = "UIFontSet"
+name = "scale"
+doc = "Backing pixels per logical point; text measures and rasterizes at this scale. Changing it empties the advance cache."
+
+[[members]]
+type = "UIFontSet"
+name = "systemFontPath"
+doc = "The first existing file among the places macOS, iOS, Linux, Windows and Android keep their interface font."
+
+[[members]]
+type = "UIFontSet"
+name = "width"
+doc = "The sum of the characters' advances, in points."
 
 [[members]]
 type = "UIForEach"
@@ -31437,6 +32137,56 @@ name = "size"
 doc = "Sets an explicit logical size."
 
 [[members]]
+type = "UIGPURenderer"
+name = "addIcon"
+doc = "Registers an icon: a coverage mask in the alpha channel, drawn in the command's colour. Icons live in the atlas."
+
+[[members]]
+type = "UIGPURenderer"
+name = "addImage"
+doc = "Registers an image for image commands. A small one goes in the atlas and draws with everything else; a large one gets its own texture and its own draw."
+
+[[members]]
+type = "UIGPURenderer"
+name = "atlas"
+doc = "The glyph atlas, which also holds icons and small images."
+
+[[members]]
+type = "UIGPURenderer"
+name = "close"
+doc = "Releases the pipeline, the instance stream, the atlas and the image textures."
+
+[[members]]
+type = "UIGPURenderer"
+name = "createPipeline"
+doc = "Straight-alpha source-over blending into one colour target of `format`."
+
+[[members]]
+type = "UIGPURenderer"
+name = "drawCalls"
+doc = "Draw calls the last `render` issued, custom draws included."
+
+[[members]]
+type = "UIGPURenderer"
+name = "fonts"
+doc = "The fonts text commands name."
+
+[[members]]
+type = "UIGPURenderer"
+name = "instanceCount"
+doc = "Instances the last `render` uploaded."
+
+[[members]]
+type = "UIGPURenderer"
+name = "render"
+doc = "Converts the commands to instances, uploads them, and draws them in the target's open pass, in the buffer's order. Sort the buffer by z first when the recording order is not the draw order."
+
+[[members]]
+type = "UIGPURenderer"
+name = "setCustomDrawer"
+doc = "Sets who draws `UI_COMMAND_CUSTOM` commands."
+
+[[members]]
 type = "UIGallery"
 name = "applyTransform"
 doc = "Applies a `ContinuousTransformFrame` pinch scale ratio to update gallery card density smoothly."
@@ -31567,6 +32317,56 @@ name = "setViewport"
 doc = "Updates the viewport dimensions used for default anchor coordinates and random bursts."
 
 [[members]]
+type = "UIGlyphAtlas"
+name = "addImage"
+doc = "Adds an RGBA image, kept for the atlas's lifetime. Images larger than a quarter of the atlas side belong in their own texture."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "close"
+doc = "Releases the texture and the glyph table."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "fonts"
+doc = "The fonts glyphs come from."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "glyph"
+doc = "A glyph's place in the atlas, rasterizing it on first use."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "rasterized"
+doc = "Glyphs rasterized since the atlas was made."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "region"
+doc = "An image's texture coordinates: left, top, right, bottom from 0 to 1."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "resets"
+doc = "How many times the atlas has filled and emptied."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "size"
+doc = "The texture's side in pixels."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "texture"
+doc = "The texture, for the renderer's draw."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "white"
+doc = "The texture coordinates of an opaque white texel, for shapes that sample nothing."
+
+[[members]]
 type = "UIGrid"
 name = "applyViewport"
 doc = "Re-solves and arranges every mounted grid cell when `metrics` changes."
@@ -31650,6 +32450,36 @@ doc = "Optional per-item 12-column responsive span (`{ compact = 12, regular = 6
 type = "UIGridItem"
 name = "title"
 doc = "Display title for audit reporting."
+
+[[members]]
+type = "UIIds"
+name = "child"
+doc = "The identity of a child of `parent` called `name`, so two parents can reuse a child name without the identities colliding."
+
+[[members]]
+type = "UIIds"
+name = "isNone"
+doc = "Whether `id` is the empty identity."
+
+[[members]]
+type = "UIIds"
+name = "none"
+doc = "The empty identity: an element opened with it gets one from its parent and its position."
+
+[[members]]
+type = "UIIds"
+name = "of"
+doc = "The identity of the element called `name`, the `index`th of its kind."
+
+[[members]]
+type = "UIIds"
+name = "ordinal"
+doc = "The identity of the `ordinal`th child of `parent` when the child has no name of its own. The arena gives unnamed elements this identity."
+
+[[members]]
+type = "UIIds"
+name = "same"
+doc = "Whether two identities are equal."
 
 [[members]]
 type = "UIImageRegion"
@@ -31932,6 +32762,176 @@ name = "virtualGridViewports"
 doc = "Computes the data windows visible within the laid-out virtual grids."
 
 [[members]]
+type = "UILayoutArena"
+name = "beginFrame"
+doc = "Starts a frame for a viewport of `width` by `height` points. The root element (index 0) is a fixed column of that size; elements opened before any other are its children. Grows storage if the last frame outgrew it, then resets in O(1)."
+
+[[members]]
+type = "UILayoutArena"
+name = "box"
+doc = "A solved element's box."
+
+[[members]]
+type = "UILayoutArena"
+name = "boxOf"
+doc = "The solved box of the element with `id`, empty when there is none."
+
+[[members]]
+type = "UILayoutArena"
+name = "capacity"
+doc = "How many elements a frame holds before the arena grows."
+
+[[members]]
+type = "UILayoutArena"
+name = "change"
+doc = "One change of the solved frame."
+
+[[members]]
+type = "UILayoutArena"
+name = "changeCount"
+doc = "How many boxes changed between the frame before and the solved one: elements that appeared, disappeared, moved or resized."
+
+[[members]]
+type = "UILayoutArena"
+name = "clipBox"
+doc = "The region a solved element is visible in: the overlap of its ancestors' clipping boxes and the viewport."
+
+[[members]]
+type = "UILayoutArena"
+name = "close"
+doc = "Closes the element opened last."
+
+[[members]]
+type = "UILayoutArena"
+name = "current"
+doc = "The index of the element opened last and not yet closed: the root (0) when no other is open, -1 inside an element the arena had no room for."
+
+[[members]]
+type = "UILayoutArena"
+name = "dropped"
+doc = "Elements left out of the last frame because the arena was full. The next `beginFrame` grows the arena to fit them."
+
+[[members]]
+type = "UILayoutArena"
+name = "duplicates"
+doc = "Identities opened twice in the last frame; the second element keeps its place in the tree but cannot be found by identity."
+
+[[members]]
+type = "UILayoutArena"
+name = "element"
+doc = "A solved element: tree links, style and geometry."
+
+[[members]]
+type = "UILayoutArena"
+name = "endFrame"
+doc = "Ends the frame: measures text the cache has not seen, solves the layout, records the changes since the frame before, and makes this frame the solved one."
+
+[[members]]
+type = "UILayoutArena"
+name = "find"
+doc = "The index of the element with `id` in the solved frame, or -1."
+
+[[members]]
+type = "UILayoutArena"
+name = "frame"
+doc = "The number of the solved frame, counting from 1; 0 before the first."
+
+[[members]]
+type = "UILayoutArena"
+name = "hitTest"
+doc = "The identity of the topmost solved element at a point."
+
+[[members]]
+type = "UILayoutArena"
+name = "hitTestIndex"
+doc = "The topmost solved element at a point that is inside its box and its visible region, searched front to back (later elements are in front)."
+
+[[members]]
+type = "UILayoutArena"
+name = "idAt"
+doc = "A solved element's identity."
+
+[[members]]
+type = "UILayoutArena"
+name = "isWithin"
+doc = "Whether `ancestor` is `index` or encloses it in the solved frame."
+
+[[members]]
+type = "UILayoutArena"
+name = "leaf"
+doc = "Opens and closes an element with no children."
+
+[[members]]
+type = "UILayoutArena"
+name = "length"
+doc = "How many elements the solved frame has, the root included."
+
+[[members]]
+type = "UILayoutArena"
+name = "line"
+doc = "One wrapped line of a solved text element; lines are `lineHeight` apart from the element's top."
+
+[[members]]
+type = "UILayoutArena"
+name = "lineHeight"
+doc = "The distance between a solved text element's lines."
+
+[[members]]
+type = "UILayoutArena"
+name = "open"
+doc = "Opens an element as the last child of the open element; elements opened before the matching `close` are its children."
+
+[[members]]
+type = "UILayoutArena"
+name = "parentOf"
+doc = "A solved element's parent."
+
+[[members]]
+type = "UILayoutArena"
+name = "reset"
+doc = "Empties the frame being built and opens its root. O(1): nothing is freed and no slot is cleared."
+
+[[members]]
+type = "UILayoutArena"
+name = "rootId"
+doc = "The identity of every arena's root element."
+
+[[members]]
+type = "UILayoutArena"
+name = "scroll"
+doc = "Shifts the open element's children, as a scroll position does: they move left by `x` and up by `y` points."
+
+[[members]]
+type = "UILayoutArena"
+name = "setTextMeasure"
+doc = "Replaces the text measure and empties the measurement cache."
+
+[[members]]
+type = "UILayoutArena"
+name = "text"
+doc = "Adds a text leaf. It fits its text on both axes: the width of its longest line, wrapped when the parent is narrower, and the height of its lines."
+
+[[members]]
+type = "UILayoutArena"
+name = "textAt"
+doc = "A solved text element's string."
+
+[[members]]
+type = "UILayoutArena"
+name = "textCache"
+doc = "The measurement cache, for its hit and miss counts."
+
+[[members]]
+type = "UILayoutArena"
+name = "textMeasure"
+doc = "The text measure in use."
+
+[[members]]
+type = "UILayoutArena"
+name = "trackChanges"
+doc = "Whether `endFrame` compares boxes with the frame before and records the changes."
+
+[[members]]
 type = "UILayoutBox"
 name = "accessibilityActivatable"
 doc = "Reports whether an accessibility activation can be dispatched to this box."
@@ -32045,6 +33045,126 @@ doc = "Resolved style used when painting and measuring this element."
 type = "UILayoutBox"
 name = "textLayout"
 doc = "Measured lines and metrics for this node's text."
+
+[[members]]
+type = "UILayoutStyle"
+name = "alignX"
+doc = "Horizontal placement of the children."
+
+[[members]]
+type = "UILayoutStyle"
+name = "alignY"
+doc = "Vertical placement of the children."
+
+[[members]]
+type = "UILayoutStyle"
+name = "aspectRatio"
+doc = "Width divided by height, applied after widths are solved; 0 for none."
+
+[[members]]
+type = "UILayoutStyle"
+name = "clipX"
+doc = "Whether children are clipped at the left and right edges."
+
+[[members]]
+type = "UILayoutStyle"
+name = "clipY"
+doc = "Whether children are clipped at the top and bottom edges."
+
+[[members]]
+type = "UILayoutStyle"
+name = "column"
+doc = "A style whose children run top to bottom."
+
+[[members]]
+type = "UILayoutStyle"
+name = "direction"
+doc = "The axis children follow."
+
+[[members]]
+type = "UILayoutStyle"
+name = "gap"
+doc = "Space between neighbouring children."
+
+[[members]]
+type = "UILayoutStyle"
+name = "height"
+doc = "The vertical sizing rule."
+
+[[members]]
+type = "UILayoutStyle"
+name = "paddingBottom"
+doc = "Space inside the bottom edge."
+
+[[members]]
+type = "UILayoutStyle"
+name = "paddingLeft"
+doc = "Space inside the left edge."
+
+[[members]]
+type = "UILayoutStyle"
+name = "paddingRight"
+doc = "Space inside the right edge."
+
+[[members]]
+type = "UILayoutStyle"
+name = "paddingTop"
+doc = "Space inside the top edge."
+
+[[members]]
+type = "UILayoutStyle"
+name = "row"
+doc = "A style whose children run left to right."
+
+[[members]]
+type = "UILayoutStyle"
+name = "width"
+doc = "The horizontal sizing rule."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withAlignment"
+doc = "Sets where children sit on each axis."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withAspectRatio"
+doc = "Sets the width-to-height ratio; the height follows the solved width."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withClip"
+doc = "Sets which axes clip the children."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withGap"
+doc = "Sets the space between neighbouring children."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withHeight"
+doc = "Sets the vertical sizing rule."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withPadding"
+doc = "Sets the same padding on every edge."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withPaddingSides"
+doc = "Sets each edge's padding."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withSize"
+doc = "Sets both sizing rules."
+
+[[members]]
+type = "UILayoutStyle"
+name = "withWidth"
+doc = "Sets the horizontal sizing rule."
 
 [[members]]
 type = "UILinearGradient"
@@ -33000,6 +34120,111 @@ doc = "Horizontal position in the containing coordinate system."
 type = "UIRect"
 name = "y"
 doc = "Vertical position in the containing coordinate system."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "add"
+doc = "Appends a command as it is; the recording methods below build one and call this."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "blank"
+doc = "A command of `kind` in `box` with every other field zero."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "border"
+doc = "An outline inside the box."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "clear"
+doc = "Empties the buffer without growing it. O(1)."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "clipBegin"
+doc = "Starts clipping to the box, inside any clip already active, with optional rounded corners."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "clipEnd"
+doc = "Ends the innermost clip."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "command"
+doc = "One command."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "custom"
+doc = "Hands the box to the renderer's custom drawer, with a key that says what to draw."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "dropped"
+doc = "Commands left out of the last frame because the buffer was full; the next `reset` grows the buffer to fit them."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "gradient"
+doc = "A rectangle filled with a linear gradient."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "icon"
+doc = "A single-colour icon registered with the renderer."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "image"
+doc = "An image registered with the renderer, stretched to the box."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "length"
+doc = "How many commands the buffer holds."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "rectangle"
+doc = "A filled rectangle of one colour with the same radius at every corner."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "reset"
+doc = "Empties the buffer for a new frame, growing it first if the last frame recorded more than it held."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "shadow"
+doc = "A soft shadow of a rounded rectangle."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "shapedRectangle"
+doc = "A filled rectangle with its own radius at each corner and a corner shape."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "sortByZ"
+doc = "Sorts the commands by z, keeping recording order among equal z: a stable merge sort through a preallocated scratch array. Clip commands keep their recording position relative to the commands they enclose only when those share their z."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "text"
+doc = "One line of text, its top-left at the box's corner. The buffer copies the line's bytes."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "textElement"
+doc = "Every line of a solved text element, each placed by its alignment."
+
+[[members]]
+type = "UIRenderCommandBuffer"
+name = "textOf"
+doc = "A text command's string: a copy in the buffer, valid until `reset`."
 
 [[members]]
 type = "UIRenderer"
@@ -33977,6 +35202,31 @@ name = "value"
 doc = "Accessible text describing the element's value."
 
 [[members]]
+type = "UISizing"
+name = "fit"
+doc = "Fit the content."
+
+[[members]]
+type = "UISizing"
+name = "fixed"
+doc = "Exactly `points`."
+
+[[members]]
+type = "UISizing"
+name = "grow"
+doc = "Fit the content, then share the parent's leftover space."
+
+[[members]]
+type = "UISizing"
+name = "percent"
+doc = "A fraction of the parent's inner size."
+
+[[members]]
+type = "UISizing"
+name = "unbounded"
+doc = "The largest size an unbounded axis may reach: 1e9 points."
+
+[[members]]
 type = "UISlider"
 name = "accent"
 doc = "Sets the active fill accent color."
@@ -34392,6 +35642,156 @@ name = "ruleCount"
 doc = "Number of named class rules in the sheet."
 
 [[members]]
+type = "UISurface"
+name = "animate"
+doc = "Keeps display frames coming while an animation runs, whether or not anything is invalidated."
+
+[[members]]
+type = "UISurface"
+name = "arrange"
+doc = "Places the GPU view, and with it the surface's coordinate origin for native children, in its parent."
+
+[[members]]
+type = "UISurface"
+name = "attach"
+doc = "Shows the surface in `view`, a GPU view inside `window`, and starts receiving its display frames and input. The registrations belong to the window's own callback scope, so they end when the window closes; `close()` makes them do nothing before that."
+
+[[members]]
+type = "UISurface"
+name = "builds"
+doc = "Frames built, solved and recorded."
+
+[[members]]
+type = "UISurface"
+name = "close"
+doc = "Stops drawing and handling input and releases the renderer. Close the surface before the view's device goes away."
+
+[[members]]
+type = "UISurface"
+name = "commands"
+doc = "The last frame's commands."
+
+[[members]]
+type = "UISurface"
+name = "displayFrame"
+doc = "Runs one display frame: builds and draws when dirty or animating, otherwise stops the display frames."
+
+[[members]]
+type = "UISurface"
+name = "draw"
+doc = "Draws the last update's commands into a surface renderer whose frame has begun, creating the renderer on first use."
+
+[[members]]
+type = "UISurface"
+name = "draws"
+doc = "Frames drawn on the GPU."
+
+[[members]]
+type = "UISurface"
+name = "fonts"
+doc = "The fonts text measures and draws with."
+
+[[members]]
+type = "UISurface"
+name = "invalidate"
+doc = "Marks the surface dirty: the next display frame builds and draws once."
+
+[[members]]
+type = "UISurface"
+name = "isDirty"
+doc = "Whether the next display frame builds and draws."
+
+[[members]]
+type = "UISurface"
+name = "lastFrameMillis"
+doc = "Milliseconds of CPU work in the last frame: build, solve, record, placement and the renderer's upload and draw encoding."
+
+[[members]]
+type = "UISurface"
+name = "layout"
+doc = "The arena, solved as of the last frame."
+
+[[members]]
+type = "UISurface"
+name = "nativeUpdates"
+doc = "Calls made to native views' `arrange` and `setVisible`."
+
+[[members]]
+type = "UISurface"
+name = "onStateChanged"
+doc = "Called when a `@state` value the last build read changes."
+
+[[members]]
+type = "UISurface"
+name = "place"
+doc = "Places a native view at the solved box of element `id` every frame the box changes, and hides it while the element is absent."
+
+[[members]]
+type = "UISurface"
+name = "placeView"
+doc = "Places an `IView` at element `id`'s solved box."
+
+[[members]]
+type = "UISurface"
+name = "pointer"
+doc = "Routes a pointer event to the element under it; a press captures its element until the release."
+
+[[members]]
+type = "UISurface"
+name = "renderer"
+doc = "The renderer, once the first frame has drawn."
+
+[[members]]
+type = "UISurface"
+name = "scroll"
+doc = "Routes a scroll event to the element under the pointer."
+
+[[members]]
+type = "UISurface"
+name = "setClearColor"
+doc = "Sets the colour the surface clears to before drawing."
+
+[[members]]
+type = "UISurface"
+name = "setInput"
+doc = "Sets who receives input that lands on drawn elements."
+
+[[members]]
+type = "UISurface"
+name = "unplace"
+doc = "Stops placing the view at element `id`."
+
+[[members]]
+type = "UISurface"
+name = "update"
+doc = "Builds, solves and records one frame at a size, and places the native views, without drawing. A display frame calls this; tests, audits and benchmarks call it directly."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "box"
+doc = "The box, in window points, the view was last arranged to."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "child"
+doc = "The native view."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "id"
+doc = "The element whose box the view fills."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "placed"
+doc = "Whether the view has been arranged at least once."
+
+[[members]]
+type = "UISurfacePlacement"
+name = "visible"
+doc = "Whether the view was last shown."
+
+[[members]]
 type = "UITelemetry"
 name = "configureFromEnvironment"
 doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
@@ -34415,6 +35815,21 @@ doc = "Writes the current telemetry snapshot to `BTRC_TELEMETRY_OUT` when config
 type = "UITelemetry"
 name = "frameCount"
 doc = "Returns the total number of Metal frames presented since start or reset."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkCount"
+doc = "How many frames the ring holds: the frames recorded, at most 2,048."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkDropped"
+doc = "How many recorded frames took longer than one display period."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkPercentile"
+doc = "A percentile of the recorded frame work."
 
 [[members]]
 type = "UITelemetry"
@@ -34468,13 +35883,28 @@ doc = "Returns the process physical memory footprint in megabytes (`phys_footpri
 
 [[members]]
 type = "UITelemetry"
+name = "recordFrameWork"
+doc = "Records the CPU work of one drawn UI frame (build, solve, record and draw encoding), kept in a ring of the last 2,048 frames."
+
+[[members]]
+type = "UITelemetry"
 name = "recordInputEvent"
 doc = "Records `count` delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry."
 
 [[members]]
 type = "UITelemetry"
+name = "requireFrameBudget"
+doc = "Fails when the recorded frame work is over budget."
+
+[[members]]
+type = "UITelemetry"
 name = "reset"
 doc = "Resets all hitch buckets, stack samples, frame pacing rings, and input counters."
+
+[[members]]
+type = "UITelemetry"
+name = "resetFrameWork"
+doc = "Forgets the recorded frame work."
 
 [[members]]
 type = "UITelemetry"
@@ -35247,6 +36677,76 @@ name = "top"
 doc = "Vertical offset of the top edge."
 
 [[members]]
+type = "UITextMeasureCache"
+name = "clear"
+doc = "Empties the cache. Entry numbers from before are no longer valid."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "clears"
+doc = "How many times the cache has emptied itself."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "firstWord"
+doc = "The first run of an entry in the run pool."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "hits"
+doc = "Lookups that found their entry."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "key"
+doc = "The hash of a text's bytes, font and size: what a lookup keys on."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "length"
+doc = "How many texts the cache holds."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "lineHeight"
+doc = "The font's line height for an entry."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "lookup"
+doc = "The entry for a text, font and size, or -1 when it has not been measured since the cache last emptied. Allocates nothing."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "measure"
+doc = "The entry for a text, font and size, measuring it through `measure` on a miss. A miss may empty the cache first, which invalidates every entry number handed out before."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "minWidth"
+doc = "The widest word of an entry's text: the narrowest it can wrap to."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "misses"
+doc = "Measurements made because a lookup missed."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "naturalWidth"
+doc = "The widest line of an entry's text when it breaks only at newlines."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "word"
+doc = "One run from the pool."
+
+[[members]]
+type = "UITextMeasureCache"
+name = "wordCount"
+doc = "How many runs an entry's text has."
+
+[[members]]
 type = "UITextMenu"
 name = "actionAt"
 doc = "Returns the text editing command at a screen point."
@@ -35330,6 +36830,51 @@ doc = "The deterministic raster: the 5x7 glyph run's own width (one advance per 
 type = "UITextRaster"
 name = "tint"
 doc = "Tint a white straight-alpha raster in place: rgb from the colour, alpha scaled by the colour's alpha."
+
+[[members]]
+type = "UITextStyle"
+name = "align"
+doc = "How each line sits across the element's width."
+
+[[members]]
+type = "UITextStyle"
+name = "font"
+doc = "The font, as registered with the text measure; 0 is the default font."
+
+[[members]]
+type = "UITextStyle"
+name = "lineHeight"
+doc = "The distance between baselines in points; 0 uses the font's own."
+
+[[members]]
+type = "UITextStyle"
+name = "size"
+doc = "The font size in logical points."
+
+[[members]]
+type = "UITextStyle"
+name = "withAlign"
+doc = "Sets how each line sits across the element."
+
+[[members]]
+type = "UITextStyle"
+name = "withFont"
+doc = "Sets the font."
+
+[[members]]
+type = "UITextStyle"
+name = "withLineHeight"
+doc = "Sets the distance between baselines."
+
+[[members]]
+type = "UITextStyle"
+name = "withWrap"
+doc = "Sets where lines may break."
+
+[[members]]
+type = "UITextStyle"
+name = "wrap"
+doc = "Where lines may break."
 
 [[members]]
 type = "UITextViewport"
@@ -35449,7 +36994,7 @@ doc = "Background color behind selected text."
 [[members]]
 type = "UIThemeTokens"
 name = "accent"
-doc = "Primary accent tint color."
+doc = "`accent.primary`."
 
 [[members]]
 type = "UIThemeTokens"
@@ -35458,8 +37003,23 @@ doc = "Recommended top toolbar height for the active input modality."
 
 [[members]]
 type = "UIThemeTokens"
+name = "color"
+doc = "A semantic colour token, such as `surface.glass`."
+
+[[members]]
+type = "UIThemeTokens"
 name = "controlHeightPt"
 doc = "Recommended interactive control height for the active input modality."
+
+[[members]]
+type = "UIThemeTokens"
+name = "definitionNamed"
+doc = "The built-in theme a `.ui.toml` window names."
+
+[[members]]
+type = "UIThemeTokens"
+name = "fromDefinition"
+doc = "The variant of `definition` for its mode and, in `THEME_MODE_SYSTEM`, for `system`."
 
 [[members]]
 type = "UIThemeTokens"
@@ -35469,87 +37029,97 @@ doc = "Minimum interactive hit-target size in logical points: `>= 44.0` for touc
 [[members]]
 type = "UIThemeTokens"
 name = "isDark"
-doc = "Whether this theme uses dark chrome and dark surfaces."
+doc = "Whether this variant has dark surfaces."
 
 [[members]]
 type = "UIThemeTokens"
 name = "name"
-doc = "Theme identifier (`\"studio-dark\"` or `\"studio-light\"`)."
+doc = "The theme's name, such as `\"studio-dark\"`."
 
 [[members]]
 type = "UIThemeTokens"
 name = "named"
-doc = "Resolves a theme by canonical name (`\"studio-dark\"` or `\"studio-light\"`)."
+doc = "Resolves a built-in theme by name."
 
 [[members]]
 type = "UIThemeTokens"
 name = "radiusMd"
-doc = "Medium corner radius token in logical points (`8 pt`)."
+doc = "`radius.medium` in logical points (the theme's radius)."
 
 [[members]]
 type = "UIThemeTokens"
 name = "radiusSm"
-doc = "Small corner radius token in logical points (`4 pt`)."
+doc = "`radius.small` in logical points (4 with an 8-point radius)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "rgba"
+doc = "A semantic colour token as 8-bit sRGB."
+
+[[members]]
+type = "UIThemeTokens"
+name = "semantic"
+doc = "Every token of the variant."
 
 [[members]]
 type = "UIThemeTokens"
 name = "spaceLg"
-doc = "Large spacing token in logical points (`20 pt`)."
+doc = "`space.large` in logical points (20)."
 
 [[members]]
 type = "UIThemeTokens"
 name = "spaceMd"
-doc = "Medium spacing token in logical points (`12 pt`)."
+doc = "`space.medium` in logical points (12)."
 
 [[members]]
 type = "UIThemeTokens"
 name = "spaceSm"
-doc = "Small spacing token in logical points (`8 pt`)."
+doc = "`space.small` in logical points (8)."
 
 [[members]]
 type = "UIThemeTokens"
 name = "spaceXs"
-doc = "Extra-small spacing token in logical points (`4 pt`)."
+doc = "`space.xs` in logical points (4 in the built-in themes)."
 
 [[members]]
 type = "UIThemeTokens"
 name = "studioDark"
-doc = "Default dark studio theme (`\"studio-dark\"`)."
+doc = "The built-in `studio-dark` theme."
 
 [[members]]
 type = "UIThemeTokens"
 name = "studioLight"
-doc = "Light studio theme (`\"studio-light\"`)."
+doc = "The built-in `studio-light` theme."
 
 [[members]]
 type = "UIThemeTokens"
 name = "surfaceBorder"
-doc = "Subtle separator border color."
+doc = "`control.border`: separators and control outlines."
 
 [[members]]
 type = "UIThemeTokens"
 name = "surfaceCanvas"
-doc = "Canvas backdrop surface color."
+doc = "`surface.window`: the canvas backdrop."
 
 [[members]]
 type = "UIThemeTokens"
 name = "surfaceElevated"
-doc = "Elevated card / floating HUD / modal surface color."
+doc = "`surface.elevated`: cards, floating HUDs and modals."
 
 [[members]]
 type = "UIThemeTokens"
 name = "surfacePanel"
-doc = "Docked panel / chrome surface color."
+doc = "`surface.content`: docked panels and chrome."
 
 [[members]]
 type = "UIThemeTokens"
 name = "textMuted"
-doc = "Muted secondary text color."
+doc = "`text.secondary`."
 
 [[members]]
 type = "UIThemeTokens"
 name = "textPrimary"
-doc = "Primary foreground text color."
+doc = "`text.primary`."
 
 [[members]]
 type = "UIToggle"
@@ -35618,6 +37188,11 @@ doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/actio
 
 [[members]]
 type = "UITomlDocument"
+name = "hardCodedColors"
+doc = "Colours written into the document outside `[theme]`, which should name semantic tokens instead."
+
+[[members]]
+type = "UITomlDocument"
 name = "hasModal"
 doc = "Reports whether modal `name` was declared in `[modals.*]`."
 
@@ -35673,8 +37248,13 @@ doc = "Source filename or label this document was parsed from."
 
 [[members]]
 type = "UITomlDocument"
+name = "themeDefinition"
+doc = "The document's theme: the `[theme]` table over the built-in theme `[window] theme` names, or that built-in theme alone."
+
+[[members]]
+type = "UITomlDocument"
 name = "themeTokens"
-doc = "Resolved studio theme tokens (`studio-dark` or `studio-light`)."
+doc = "The tokens of the document's theme."
 
 [[members]]
 type = "UITomlDocument"
@@ -36090,6 +37670,16 @@ doc = "Bytes of one run a text raster accepts."
 type = "UITypography"
 name = "wrap"
 doc = "Breaks text into measured lines that fit the supplied width."
+
+[[members]]
+type = "UIViewChild"
+name = "arrange"
+doc = "Arranges the view."
+
+[[members]]
+type = "UIViewChild"
+name = "setVisible"
+doc = "Shows or hides the view."
 
 [[members]]
 type = "UIViewportMetrics"
@@ -38732,31 +40322,6 @@ name = "zoom"
 doc = "Uniform positive zoom factor (`screen = world * zoom + pan`)."
 
 [[members]]
-type = "WakeLock"
-name = "close"
-doc = "Gives the lock back. Closing twice does nothing."
-
-[[members]]
-type = "WakeLock"
-name = "isHeld"
-doc = "Whether the lock is still held."
-
-[[members]]
-type = "WakeLock"
-name = "isSupported"
-doc = "Whether this program can hold a lock of a kind on this system."
-
-[[members]]
-type = "WakeLock"
-name = "kind"
-doc = "What the lock keeps awake."
-
-[[members]]
-type = "WakeLock"
-name = "reason"
-doc = "The reason the lock was taken with."
-
-[[members]]
 type = "Watchdog"
 name = "around"
 doc = "Runs the target callable inside a timed `UIWatchdog` scope without masking thrown exceptions."
@@ -38800,21 +40365,6 @@ doc = "Address associated with the navigation."
 type = "WebView"
 name = "create"
 doc = "Creates an embedded web view using the target's configured provider."
-
-[[members]]
-type = "WindowModeEvent"
-name = "active"
-doc = "Whether the mode is on after the change."
-
-[[members]]
-type = "WindowModeEvent"
-name = "mode"
-doc = "The mode that changed."
-
-[[members]]
-type = "WindowModeEvent"
-name = "reason"
-doc = "The program's request, the person's own action, the window losing the keyboard, or the system declining a request."
 
 [[members]]
 type = "WindowState"

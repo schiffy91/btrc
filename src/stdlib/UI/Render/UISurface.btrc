@@ -1,0 +1,484 @@
+//! Hosts the engine in a window: one `IGPUView` the engine draws into, the
+//! native views it places, and the input it routes to drawn elements.
+//!
+//! A surface draws only when something changed. `invalidate()` (which every
+//! `@state` write the last build read calls through `IReactiveObserver`)
+//! marks it dirty and starts the window's display frames; the next display
+//! frame builds the element tree once, solves it, records commands, uploads
+//! and draws them, places the native views, and stops the display frames
+//! again when nothing else is pending. However many writes happen between
+//! two display frames, the surface builds once.
+//!
+//! The renderer's GPU objects live on the view's device, so call `close()`
+//! before `GUI.close()` closes that device.
+//!
+//! @example
+//! ```btrc no-run
+//! import Library.UI.Layout;
+//! import Library.UI.Native;
+//! import Library.UI.Render;
+//!
+//! class Greeting implements IUISurfaceContent {
+//! 	public void build(UILayoutArena layout) {
+//! 		layout.text(UIIds.of("greeting"), "Hello", UITextStyle(17.0f));
+//! 	}
+//! 	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+//! 		commands.textElement(layout, layout.find(UIIds.of("greeting")), UIColors.hex(0xFFFFFFFF));
+//! 	}
+//! }
+//!
+//! int main() {
+//! 	GUI.initialize();
+//! 	var window = GUI.createWindow("Greeting", 320.0, 200.0);
+//! 	var view = GUI.createGPUView();
+//! 	window.attachRoot(view);
+//! 	var surface = UISurface(Greeting());
+//! 	surface.attach(window, view);
+//! 	window.show();
+//! 	GUI.run();
+//! 	surface.close();
+//! 	GUI.close();
+//! 	return 0;
+//! }
+//! ```
+
+import Library.Core.Collections.Vector;
+import Library.Core.Reactive.StateCell;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.Interop.Callback;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.App;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.UITelemetry;
+import Library.UI.Render.UIFontSet;
+import Library.UI.Render.UIGPURenderer;
+import Library.UI.Render.UIRenderCommandBuffer;
+
+/// What a surface shows. The surface calls `build` and then `record` once
+/// per frame that needs drawing.
+interface IUISurfaceContent {
+	/// Declares the frame's elements between the arena's root open and
+	/// close. Every `@state` value read here invalidates the surface when it
+	/// changes.
+	///
+	/// @param layout the surface's arena, begun at the surface's size
+	void build(UILayoutArena layout);
+	/// Records the frame's draw commands from the solved layout.
+	///
+	/// @param layout the arena, solved
+	/// @param commands the frame's empty command buffer
+	void record(UILayoutArena layout, UIRenderCommandBuffer commands);
+}
+
+/// Receives input that landed on a drawn element.
+interface IUISurfaceInput {
+	/// A pointer event over (or captured by) `target`, in surface points.
+	///
+	/// @param target the frontmost element under the pointer, or the
+	/// element a press captured; `UIIds.none()` over empty space
+	/// @param event the event
+	/// @returns true when handled
+	bool pointer(UIId target, AppPointerEvent event);
+	/// A scroll event over `target`.
+	///
+	/// @param target the frontmost element under the pointer
+	/// @param event the event
+	/// @returns true when handled
+	bool scroll(UIId target, AppScrollEvent event);
+}
+
+/// A native view the surface places at an element's solved box.
+interface IUISurfaceChild {
+	/// Moves and sizes the view, in the coordinates of the surface's parent.
+	///
+	/// @param x the left edge
+	/// @param y the top edge
+	/// @param width the width
+	/// @param height the height
+	void arrange(double x, double y, double width, double height);
+	/// Shows or hides the view.
+	///
+	/// @param visible whether it shows
+	void setVisible(bool visible);
+}
+
+/// Places an `IView`.
+class UIViewChild implements IUISurfaceChild {
+	private IView _view;
+
+	/// A child that places `view`.
+	///
+	/// @param view the native view
+	public UIViewChild(IView view) { self._view = view; }
+
+	/// Arranges the view.
+	///
+	/// @param x the left edge
+	/// @param y the top edge
+	/// @param width the width
+	/// @param height the height
+	public void arrange(double x, double y, double width, double height) { self._view.arrange(x, y, width, height); }
+
+	/// Shows or hides the view.
+	///
+	/// @param visible whether it shows
+	public void setVisible(bool visible) { self._view.setVisible(visible); }
+}
+
+/// One placed native view and what the surface last told it, so the
+/// surface calls the view only when its box or visibility changes.
+class UISurfacePlacement {
+	/// The element whose box the view fills.
+	public UIId id;
+	/// The native view.
+	public IUISurfaceChild child;
+	/// The box, in window points, the view was last arranged to.
+	public BoundingBox box;
+	/// Whether the view has been arranged at least once.
+	public bool placed = false;
+	/// Whether the view was last shown.
+	public bool visible = true;
+
+	/// A view not yet arranged.
+	///
+	/// @param id the element whose box the view fills
+	/// @param child the native view
+	public UISurfacePlacement(UIId id, IUISurfaceChild child) {
+		self.id = id;
+		self.child = child;
+		self.box = BoundingBoxes.empty();
+	}
+}
+
+/// The engine in a window. UI thread.
+class UISurface implements IReactiveObserver, IWindowDisplayFrameHandler, IViewPointerHandler, IViewScrollHandler {
+	private IUISurfaceContent _content;
+	private IUISurfaceInput? _input = null;
+	private UILayoutArena _layout;
+	private UIRenderCommandBuffer _commands;
+	private UIFontSet _fonts;
+	private UIGPURenderer? _renderer = null;
+	private IWindow? _window = null;
+	private IGPUView? _view = null;
+	private Vector<UISurfacePlacement> _children = [];
+	private int _observer;
+	private bool _dirty = true;
+	private bool _animating = false;
+	private bool _linkActive = false;
+	private bool _closed = false;
+	private UIId _captured;
+	private float _scale = 0.0f;
+	private double _originX = 0.0;
+	private double _originY = 0.0;
+	private Float4 _clear;
+	private Timer _clock;
+	/// Frames built, solved and recorded.
+	public int builds = 0;
+	/// Frames drawn on the GPU.
+	public int draws = 0;
+	/// Calls made to native views' `arrange` and `setVisible`.
+	public int nativeUpdates = 0;
+	/// Milliseconds of CPU work in the last frame: build, solve, record,
+	/// placement and the renderer's upload and draw encoding.
+	public double lastFrameMillis = 0.0;
+
+	/// A surface showing `content`. It draws nothing until `attach`.
+	///
+	/// @param content what it shows
+	/// @param fonts the fonts text measures and draws with; null uses the
+	/// system interface font
+	public UISurface(IUISurfaceContent content, UIFontSet? fonts = null) {
+		self._content = content;
+		var set = fonts;
+		if (set == null) { set = UIFontSet(); }
+		self._fonts = set;
+		self._layout = UILayoutArena(1024, set);
+		self._commands = UIRenderCommandBuffer(4096);
+		self._observer = ReactiveScope.nextObserverId();
+		self._captured = UIIds.none();
+		self._clear = Float4(0.0f, 0.0f, 0.0f, 1.0f);
+		self._clock = Timer();
+	}
+
+	/// The arena, solved as of the last frame.
+	///
+	/// @returns the arena
+	public UILayoutArena layout() { return self._layout; }
+
+	/// The last frame's commands.
+	///
+	/// @returns the command buffer
+	public UIRenderCommandBuffer commands() { return self._commands; }
+
+	/// The fonts text measures and draws with.
+	///
+	/// @returns the font set
+	public UIFontSet fonts() { return self._fonts; }
+
+	/// The renderer, once the first frame has drawn.
+	///
+	/// @returns the renderer, or null before the first draw
+	public UIGPURenderer? renderer() { return self._renderer; }
+
+	/// Whether the next display frame builds and draws.
+	public bool isDirty {
+		get { return self._dirty; }
+	}
+
+	/// Sets who receives input that lands on drawn elements.
+	///
+	/// @param input the receiver, or null to ignore input
+	public void setInput(IUISurfaceInput? input) { self._input = input; }
+
+	/// Sets the colour the surface clears to before drawing.
+	///
+	/// @param color straight-alpha sRGB, 0 to 1
+	public void setClearColor(Float4 color) {
+		self._clear = color;
+		self.invalidate();
+	}
+
+	/// Shows the surface in `view`, a GPU view inside `window`, and starts
+	/// receiving its display frames and input. The registrations belong to
+	/// the window's own callback scope, so they end when the window closes;
+	/// `close()` makes them do nothing before that.
+	///
+	/// @param window the window
+	/// @param view the GPU view the surface draws into
+	public void attach(IWindow window, IGPUView view) {
+		if (self._window != null) { throw "UISurface is already attached"; }
+		var scope = window.scope();
+		self._window = window;
+		self._view = view;
+		window.onDisplayFrame(self, scope);
+		view.onPointer(self, scope);
+		view.onScroll(self, scope);
+		self._linkActive = false;
+		self.invalidate();
+	}
+
+	/// Places the GPU view, and with it the surface's coordinate origin for
+	/// native children, in its parent.
+	///
+	/// @param x the left edge
+	/// @param y the top edge
+	/// @param width the width
+	/// @param height the height
+	public void arrange(double x, double y, double width, double height) {
+		var view = self._view;
+		if (view != null) { view.arrange(x, y, width, height); }
+		if (x != self._originX || y != self._originY) {
+			self._originX = x;
+			self._originY = y;
+			for placement in self._children { placement.placed = false; }
+		}
+		self.invalidate();
+	}
+
+	/// Marks the surface dirty: the next display frame builds and draws once.
+	public void invalidate() {
+		self._dirty = true;
+		self.wake();
+	}
+
+	/// Called when a `@state` value the last build read changes.
+	public void onStateChanged() { self.invalidate(); }
+
+	/// Keeps display frames coming while an animation runs, whether or not
+	/// anything is invalidated.
+	///
+	/// @param running whether an animation is running
+	public void animate(bool running) {
+		self._animating = running;
+		if (running) { self.wake(); }
+	}
+
+	private void wake() {
+		var window = self._window;
+		if (window == null || self._linkActive || self._closed) { return; }
+		if (!window.isOpen()) { return; }
+		self._linkActive = true;
+		window.setDisplayFrameActive(true);
+	}
+
+	private void sleep() {
+		var window = self._window;
+		if (window == null || !self._linkActive) { return; }
+		self._linkActive = false;
+		if (window.isOpen()) { window.setDisplayFrameActive(false); }
+	}
+
+	/// Places a native view at the solved box of element `id` every frame
+	/// the box changes, and hides it while the element is absent.
+	///
+	/// @param id the element
+	/// @param child the view
+	public void place(UIId id, IUISurfaceChild child) {
+		for placement in self._children {
+			if (UIIds.same(placement.id, id)) { throw "UISurface already places a view at this element"; }
+		}
+		self._children.push(UISurfacePlacement(id, child));
+		self.invalidate();
+	}
+
+	/// Places an `IView` at element `id`'s solved box.
+	///
+	/// @param id the element
+	/// @param view the native view
+	public void placeView(UIId id, IView view) { self.place(id, UIViewChild(view)); }
+
+	/// Stops placing the view at element `id`.
+	///
+	/// @param id the element
+	public void unplace(UIId id) {
+		for (int index = 0; index < self._children.length; index++) {
+			if (UIIds.same(self._children.get(index).id, id)) {
+				self._children.remove(index);
+				return;
+			}
+		}
+	}
+
+	/// Builds, solves and records one frame at a size, and places the
+	/// native views, without drawing. A display frame calls this; tests,
+	/// audits and benchmarks call it directly.
+	///
+	/// @param width the surface's width in points
+	/// @param height the surface's height in points
+	/// @param scale backing pixels per point
+	public void update(float width, float height, float scale = 1.0f) {
+		if (scale != self._scale) {
+			self._scale = scale;
+			self._fonts.scale = scale;
+			self._layout.textCache().clear();
+		}
+		self._dirty = false;
+		self._layout.beginFrame(width, height);
+		ReactiveScope.pushWithId(self._observer, self);
+		try {
+			self._content.build(self._layout);
+		} finally {
+			ReactiveScope.pop();
+		}
+		self._layout.endFrame();
+		self._commands.reset();
+		self._content.record(self._layout, self._commands);
+		self._commands.sortByZ();
+		self.placeChildren();
+		self.builds++;
+	}
+
+	private void placeChildren() {
+		for placement in self._children {
+			int element = self._layout.find(placement.id);
+			bool visible = element >= 0;
+			if (visible) {
+				var box = self._layout.box(element);
+				if (!placement.placed || !BoundingBoxes.same(box, placement.box)) {
+					placement.child.arrange(self._originX + (double)box.x, self._originY + (double)box.y, (double)box.width, (double)box.height);
+					placement.box = box;
+					placement.placed = true;
+					self.nativeUpdates++;
+				}
+			}
+			if (visible != placement.visible) {
+				placement.child.setVisible(visible);
+				placement.visible = visible;
+				self.nativeUpdates++;
+			}
+		}
+	}
+
+	/// Draws the last update's commands into a surface renderer whose frame
+	/// has begun, creating the renderer on first use.
+	///
+	/// @param target the frame's renderer
+	public void draw(GPUSurfaceRenderer target) {
+		var renderer = self._renderer;
+		if (renderer == null) {
+			renderer = UIGPURenderer(target.device(), target.format(), self._fonts, self._view);
+			self._renderer = renderer;
+		}
+		renderer.render(self._commands, target, self._scale);
+		self.draws++;
+	}
+
+	/// Runs one display frame: builds and draws when dirty or animating,
+	/// otherwise stops the display frames.
+	///
+	/// @param event the display frame
+	public void displayFrame(DisplayFrameEvent event) {
+		var view = self._view;
+		var window = self._window;
+		if (self._closed || view == null || window == null) { return; }
+		if (!window.isOpen()) {
+			self.close();
+			return;
+		}
+		bool ready = view.poll();
+		if (!view.error().isEmpty()) { throw view.error(); }
+		if (!ready) { return; }
+		if (!self._dirty && !self._animating) {
+			self.sleep();
+			return;
+		}
+		var availability = view.beginFrame((double)self._clear.x, (double)self._clear.y, (double)self._clear.z, (double)self._clear.w);
+		if (availability != GPU_SURFACE_FRAME_READY) {
+			if (availability == GPU_SURFACE_FRAME_EMPTY) { self.sleep(); }
+			return;
+		}
+		self._clock.start();
+		var target = view.frameRenderer();
+		float scale = (float)view.backingScale();
+		if (scale <= 0.0f) { scale = 1.0f; }
+		self.update((float)target.width() / scale, (float)target.height() / scale, scale);
+		self.draw(target);
+		self.lastFrameMillis = (double)self._clock.elapsed() * 1000.0;
+		UITelemetry.recordFrameWork(self.lastFrameMillis);
+		if (!target.present()) { throw f"UISurface: present failed: {target.error()}"; }
+		if (!self._animating && !self._dirty) { self.sleep(); }
+	}
+
+	/// Routes a pointer event to the element under it; a press captures its
+	/// element until the release.
+	///
+	/// @param event the event, in surface points
+	/// @returns whether the input receiver handled it
+	public bool pointer(AppPointerEvent event) {
+		var input = self._input;
+		if (input == null || self._closed) { return false; }
+		var target = self._captured;
+		if (UIIds.isNone(target)) { target = self._layout.hitTest((float)event.logicalX, (float)event.logicalY); }
+		if (event.action == APP_POINTER_PRESSED) { self._captured = target; }
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) { self._captured = UIIds.none(); }
+		return input.pointer(target, event);
+	}
+
+	/// Routes a scroll event to the element under the pointer.
+	///
+	/// @param event the event, in surface points
+	/// @returns whether the input receiver handled it
+	public bool scroll(AppScrollEvent event) {
+		var input = self._input;
+		if (input == null || self._closed) { return false; }
+		return input.scroll(self._layout.hitTest((float)event.logicalX, (float)event.logicalY), event);
+	}
+
+	/// Stops drawing and handling input and releases the renderer. Close
+	/// the surface before the view's device goes away.
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self.sleep();
+		var renderer = self._renderer;
+		if (renderer != null) { renderer.close(); }
+		self._renderer = null;
+	}
+
+	/// Closes the surface.
+	public void __del__() { self.close(); }
+}

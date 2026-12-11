@@ -18,7 +18,7 @@ class BtrcUIPreviewCLI {
 	/// Builds the declarative `CLISpec` for `btrc-ui-preview`.
 	public BtrcUIPreviewCLI() {
 		self._spec = CLISpec("btrc-ui-preview", "Preview and audit .ui.toml responsive layouts across all 7 canonical screen geometries");
-		self._spec.flag("--audit", "Headless CI audit mode (exit 0 on pass, exit 1 on any responsive layout violation)");
+		self._spec.flag("--audit", "Headless CI audit mode (exit 0 on pass, exit 1 on any responsive layout violation or hard-coded colour)");
 		self._spec.option("--sizes", "SPEC", "Screen profile list: all or comma-separated (phone,tablet,ipad,laptop,desktop,wide,ultrawide,tall)", "-s", "all");
 		self._spec.flag("--watch", "Watch file mtime via UITemplateCache and re-audit automatically on save", "-w");
 		self._spec.flag("--json", "Emit machine-readable JSON audit report");
