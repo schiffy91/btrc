@@ -124,8 +124,9 @@ these holds:
   field of an invariant local that nothing in the loop can change;
 - the body or header calls anything that may change the receiver path, the
   data field or the length field (field-change summaries over the call graph;
-  a call to code outside the program, a store through a pointer or index, or
-  an indirect call may change anything);
+  a libm function or a scalar GPU builtin such as `floatBitsToUint` changes
+  nothing, while any other call to code outside the program, a store through
+  a pointer or index, or an indirect call may change anything);
 - the body retains, releases a receiver, contains a `try` handler, a
   `finally`, a source label, a native block, a nested loop, or a label that
   code outside the body jumps to;
@@ -134,7 +135,7 @@ these holds:
 
 Proven `restrict`. The hoisted data pointers are declared `restrict` only
 when the copy touches memory through nothing else (no call but a pure libm
-function, no index or dereference but through those pointers, no field
+function or scalar GPU builtin, no index or dereference but through those pointers, no field
 access but on a managed object), when every receiver's class provably owns
 its data buffer alone (every store to the field stores null, a fresh
 allocation or a reallocation of the same object's field, nothing takes its

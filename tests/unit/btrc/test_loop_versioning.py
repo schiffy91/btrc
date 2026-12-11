@@ -157,6 +157,15 @@ float callsInside(Array<float> xs, int n) {
 	return total;
 }
 
+float flushTiny(float x) {
+	uint bits = floatBitsToUint(x);
+	return (bits & 2147483647u) < 8388608u ? 0.0f : x;
+}
+
+void sanitize(Array<float> xs, int n) {
+	for (int i = 0; i < n; i++) { xs[i] = flushTiny(xs[i]); }
+}
+
 int main() {
 	Array<int> xs = Array(4);
 	try {
@@ -207,6 +216,12 @@ int main() {
 	Array<int> grid = Array(6);
 	for (int i = 0; i < 6; i++) { grid[i] = i; }
 	print(f"nested {nested(grid, 2, 3)} calls {callsInside(a, 8)}");
+	Array<float> samples = Array(3);
+	samples[0] = 1.0e-40f;
+	samples[1] = 2.0f;
+	samples[2] = -3.0f;
+	sanitize(samples, 3);
+	print(f"sanitize {samples[0]} {samples[1]} {samples[2]}");
 	var track = Track(5);
 	track.fill(1.0f);
 	print(f"track {track.ring.data[4]}");
@@ -227,6 +242,7 @@ before: Array index out of bounds: -1 (length=4)
 stride: Array index out of bounds: 4 (length=4)
 shrinking 3 global 6 caught -1990
 nested 15 calls 28.000000
+sanitize 0.000000 2.000000 -3.000000
 track 5.000000
 """
 
@@ -240,6 +256,10 @@ VERSIONED = {
     "nested": (True, True),
     # A call the copy keeps can read or write any buffer.
     "callsInside": (True, False),
+    # A scalar GPU builtin such as floatBitsToUint writes no field, so the
+    # call to `flushTiny` keeps the loop versioned; `flushTiny` itself is a
+    # call the restrict proof does not admit.
+    "sanitize": (True, False),
     # `grow` reallocates the vector's data; `swapData` replaces the field.
     "growWhileWriting": (False, False),
     "swapWhileWriting": (False, False),
