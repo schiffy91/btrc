@@ -61,9 +61,7 @@ def _macos_project(tmp_path: Path) -> Path:
     (tmp_path / "src").mkdir()
     for name in ("TrayItemProbe.h", "TrayItemProbe.m"):
         shutil.copyfile(FIXTURE / name, tmp_path / name)
-    shutil.copyfile(
-        FIXTURE / "TrayItemScenario.btrc", tmp_path / "src/TrayItemScenario.btrc"
-    )
+    shutil.copyfile(FIXTURE / "TrayItemScenario.btrc", tmp_path / "src/TrayItemScenario.btrc")
     shutil.copyfile(FIXTURE / "TrayItemNative.btrc", tmp_path / "src/Main.btrc")
     # The module the probe's binding attaches to; its declarations come from the header.
     (tmp_path / "src/TrayItemProbe.btrc").write_text("")
@@ -137,9 +135,7 @@ def test_tray_item_appkit(tmp_path, request, frontend, sanitized):
                 "-fsanitize=address,undefined",
                 "-fno-omit-frame-pointer",
             ]
-        return subprocess.run(
-            command, env=apple_environment(kwargs.pop("env", environment)), **kwargs
-        )
+        return subprocess.run(command, env=apple_environment(kwargs.pop("env", environment)), **kwargs)
 
     executable = tmp_path / "TrayItem"
     NativePlanBuilder(runner=run).build(
@@ -170,9 +166,7 @@ def test_tray_item_linux(tmp_path, request, frontend, sanitized):
         pytest.skip(error)
     if error := linux_tray_backend_error():
         pytest.skip(error)
-    executable = build_provider_program(
-        FIXTURE / "TrayItemDesktop.btrc", tmp_path, frontend, sanitized, request
-    )
+    executable = build_provider_program(FIXTURE / "TrayItemDesktop.btrc", tmp_path, frontend, sanitized, request)
     result = subprocess.run(
         [str(executable)],
         capture_output=True,

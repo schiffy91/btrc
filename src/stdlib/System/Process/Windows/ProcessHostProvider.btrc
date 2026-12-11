@@ -474,9 +474,7 @@ class ProcessHostProvider {
 	 * kinds, and the console group already is the whole group, so `request`
 	 * and `wholeGroup` change nothing. False when the child has neither a
 	 * window nor a shared console. */
-	class bool requestStop(int childPid, int request, bool wholeGroup) {
-		return __btrc_win_bg_signal(childPid, 2) != 0;
-	}
+	class bool requestStop(int childPid, int request, bool wholeGroup) { return __btrc_win_bg_signal(childPid, 2) != 0; }
 
 	class void killGroup(int childPid) { (void)__btrc_win_bg_signal(childPid, 1); }
 
