@@ -48,6 +48,45 @@ compilers then emit the same C. The fix is to keep a native
 header declaration and a source function of the same name apart in the
 function table, so stdlib code types the call from the declaration it binds.
 
+### Names that windows.h defines as macros break Windows builds
+
+MinGW-w64's `minwindef.h`, which every `#include <windows.h>` reaches,
+defines `near`, `far` and `cdecl` as empty object-like macros and `pascal`
+as `__stdcall`. A native header that includes `windows.h` (on Windows,
+`Interop/Callback/Callback.h` does, so most programs reach it) makes every
+later `near` or `far` in the generated C vanish. A function, parameter or
+local with one of these names then fails to compile for `windows-x86_64`
+with both compilers. `tests/corpus/gpu/UIGPURenderer.btrc` declares
+`bool near(RGBA* color, ...)`, and its compile-only Windows build fails:
+
+```text
+program.c:62886:11: error: redefinition of 'RGBA' as different kind of symbol
+```
+
+The GPU track renamed a shader parameter `near` to `nearer` for the same
+reason. The fix is for the C emitter of both compilers to end the hosted
+include prologue with
+
+```c
+#ifdef _WIN32
+#undef near
+#undef far
+#undef pascal
+#undef cdecl
+#endif
+```
+
+after the last native include, so no system header comes after it. MinGW
+defines `FAR` and `NEAR` empty on their own, so they need nothing; MSVC
+defines them as `far` and `near`, so the block would also redefine `FAR` and
+`NEAR` as empty where they are defined. The forced-include
+`btrc_win_compat.h` cannot do it alone: it is read before `windows.h`, and
+including `minwindef.h` there to undefine the names first would bring in
+`winnt.h` and the `min` and `max` macros for every Windows unit. The fix
+changes the emitted C, so it lands with a rebuilt `btrcc`, plus a corpus
+program with a function and a parameter named `near` and `far`, compiled for
+`windows-x86_64` by both compilers.
+
 ## Tooling gaps
 
 The language server applies package-qualified type names
