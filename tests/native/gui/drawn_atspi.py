@@ -54,10 +54,9 @@ def by_name(nodes, name):
 
 
 def action_index(node, name):
-    action = node.get_action_iface()
-    names = [action.get_action_name(index) for index in range(action.get_n_actions())]
+    names = [Atspi.Action.get_action_name(node, index) for index in range(Atspi.Action.get_n_actions(node))]
     assert name in names, names
-    return action, names.index(name)
+    return names.index(name)
 
 
 def wait_until(predicate, what, seconds=10.0):
@@ -106,31 +105,31 @@ def main(executable, directory, *extra):
             mute = by_name(elements, "Mute")
             status = by_name(elements, "Status")
             assert play.get_description() == "Starts playback"
-            extents = play.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+            extents = Atspi.Component.get_extents(play, Atspi.CoordType.WINDOW)
             assert (extents.x, extents.y, extents.width, extents.height) == (20, 20, 100, 32), extents
-            value = volume.get_value_iface()
-            assert (value.get_minimum_value(), value.get_current_value(), value.get_maximum_value()) == (0.0, 5.0, 10.0)
+            assert (
+                Atspi.Value.get_minimum_value(volume),
+                Atspi.Value.get_current_value(volume),
+                Atspi.Value.get_maximum_value(volume),
+            ) == (0.0, 5.0, 10.0)
             assert mute.get_state_set().contains(Atspi.StateType.CHECKABLE)
             assert not mute.get_state_set().contains(Atspi.StateType.CHECKED)
-            assert status.get_text_iface().get_text(0, -1) == "Ready"
+            assert Atspi.Text.get_text(status, 0, -1) == "Ready"
             print(f"PASS: another process reads the drawn tree: {group.get_role_name()} with "
                   + ", ".join(f"{node.get_role_name()} {node.get_name()!r}" for node in elements))
 
-            click, index = action_index(play, "click")
-            assert click.do_action(index)
-            increment, index = action_index(volume, "increment")
-            assert increment.do_action(index)
-            toggle, index = action_index(mute, "click")
-            assert toggle.do_action(index)
-            assert play.get_component_iface().grab_focus()
-            wait_until(lambda: volume.get_value_iface().get_current_value() == 6.0, "the new volume")
+            assert Atspi.Action.do_action(play, action_index(play, "click"))
+            assert Atspi.Action.do_action(volume, action_index(volume, "increment"))
+            assert Atspi.Action.do_action(mute, action_index(mute, "click"))
+            assert Atspi.Component.grab_focus(play)
+            wait_until(lambda: Atspi.Value.get_current_value(volume) == 6.0, "the new volume")
             wait_until(lambda: mute.get_state_set().contains(Atspi.StateType.CHECKED), "the mute check")
             wait_until(lambda: play.get_state_set().contains(Atspi.StateType.FOCUSED), "the play focus")
             wait_until(lambda: "Status Playing" in announcements, "the live status announcement")
             assert any(kind.startswith("object:state-changed:checked") and detail == 1 for kind, detail in states), states
             print("PASS: actions from another process reach the elements, and the new value, check, focus "
                   "and the live announcement come back as AT-SPI2 events")
-            hit = window.get_component_iface().get_accessible_at_point(40, 75, Atspi.CoordType.WINDOW)
+            hit = Atspi.Component.get_accessible_at_point(window, 40, 75, Atspi.CoordType.WINDOW)
             assert hit is not None and hit.get_name() == "Volume", hit
             print("PASS: hit testing over AT-SPI2 finds the drawn slider")
         finally:
