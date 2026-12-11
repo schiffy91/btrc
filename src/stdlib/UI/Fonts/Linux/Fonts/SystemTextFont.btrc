@@ -384,6 +384,9 @@ class SystemTextFont {
 			if (scripts.get(i) > 2) { current = scripts.get(i); }
 			else if (current >= 0) { scripts.set(i, current); }
 		}
+		// A line with no real script (symbols, emoji and their joiners) is
+		// one common run, so a ZWJ sequence reaches the font whole.
+		for (int i = 0; i < scripts.length; i++) { if (scripts.get(i) <= 2) { scripts.set(i, 0); } }
 		// One face per grapheme cluster.
 		Vector<int> edges = [];
 		if (clusters != null) { edges = clusters.boundaries(); }
