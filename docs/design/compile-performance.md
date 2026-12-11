@@ -6711,6 +6711,15 @@ On a quieter Mac earlier the same day, the `ec663a3d3` reference took
 436.5 s wall and 419 s user with 6.36e12 instructions, so the cold speedup
 on the Mac is about 1.4 to 1.5 times, as on the PC.
 
+After main brought in loops (`8c474bb76`, which adds bounds-check
+versioning to the optimizer), the PC again, both cold with `--no-cache`:
+the reference took 7:20 wall, 420 s user, 1.98 GB peak PSS (optimize
+207.9 s); the head (`b46b1bfd3`, 4 workers) took 4:54 wall, 309 s user,
+3.29 GB peak PSS (optimize 124.7 s). The BtrccMain C was the same once each
+tree's own path was normalized, and all 1,147 programs of the C output
+parity manifest gave the same C through both compilers, the head at one
+worker and at four.
+
 ### What remains
 
 Profile of the head with `--jobs 1` (PC, py-spy, 309 s): lowering 93 s
