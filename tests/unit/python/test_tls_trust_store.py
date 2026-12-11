@@ -63,6 +63,11 @@ def test_linux_tls_trust_store(tmp_path, compiler, request, sanitized, chains):
         'standard = "c11"\n'
         'symbols = ["btrcTlsParseIPv6"]\n'
         'read-only-borrows = ["btrcTlsParseIPv6.text"]\n'
+        'os = ["linux"]\n\n'
+        "[[native.defines]]\n"
+        'name = "_GNU_SOURCE"\n'
+        'value = "1"\n'
+        'modules = ["Linux.TrustFiles"]\n'
         'os = ["linux"]\n'
     )
     source = tmp_path / "X509Trust.btrc"

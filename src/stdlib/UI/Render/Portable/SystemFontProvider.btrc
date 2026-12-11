@@ -1,0 +1,24 @@
+/* The system interface font on platforms that keep it in a file. */
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.System.FileSystem;
+
+class SystemFontProvider {
+	/* The first existing file among the places macOS, iOS, Linux, Windows
+	 * and Android keep their interface font. */
+	class string? path() {
+		Vector<string> candidates = ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Core/SFUI.ttf", "/System/Library/Fonts/Helvetica.ttc", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf", "/run/current-system/sw/share/X11/fonts/DejaVuSans.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "/system/fonts/Roboto-Regular.ttf"];
+		for candidate in candidates {
+			if (FileSystem.exists(candidate)) { return candidate; }
+		}
+		return null;
+	}
+
+	/* The bytes of the file `path` names, or null when there is none. */
+	class Bytes? read() {
+		string? found = SystemFontProvider.path();
+		if (found == null) { return null; }
+		return FileSystem.readBytes(found);
+	}
+}

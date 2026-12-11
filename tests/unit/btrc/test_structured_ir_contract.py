@@ -108,11 +108,11 @@ def test_string_literals_do_not_root_dead_functions() -> None:
     end = optimizer.index("private void eliminateDeadFunctions(", start)
     collector = optimizer[start:end]
 
-    assert "node.kind == IRK_CALL" in collector
-    assert "node.kind == IRK_FUNCTION_REF" in collector
-    assert "node.kind == IRK_VAR && names.has(node.name)" not in collector
-    assert "node.kind == IRK_LITERAL" not in collector
-    assert "self.scanTextForNames(declaration.replacement" in optimizer
+    assert "cur.kind == IRK_CALL" in collector
+    assert "cur.kind == IRK_FUNCTION_REF" in collector
+    assert "cur.kind == IRK_VAR" not in collector
+    assert "IRK_LITERAL" not in collector
+    assert "self.scanTextForKnownNames(declaration.replacement" in optimizer
 
 
 def test_selfhost_models_structured_c_expression_forms() -> None:
@@ -391,10 +391,16 @@ def test_type_declarations_follow_the_reference_plan() -> None:
     globals_ = unit.index("self.emitGlobal(")
     assert forwards < planned < prototypes < globals_
     # One plan per emitter entry, as the reference emits the module's one recorded
-    # plan in each: emit, emitModuleUnit, emitRuntimeUnit, emitUnits (once for
-    # every unit) and emitHeader (the precompiled archive header, Python's
-    # emit_header).
-    assert emitter.count("IRTypeDeclarationPlanner.plan(m)") == 5
+    # plan in each: emit, emitRuntimeUnit, emitUnits (once for every unit) and
+    # emitHeader (the precompiled archive header, Python's emit_header). A module
+    # unit's plan is canonical, as the reference refreshes it with
+    # canonical=True before emit_module_unit.
+    assert emitter.count("IRTypeDeclarationPlanner.plan(m)") == 4
+    assert emitter.count("IRTypeDeclarationPlanner.plan(m, true)") == 1
+    module_unit = emitter[
+        emitter.index("public string emitModuleUnit(") : emitter.index("public string emitRuntimeUnit(")
+    ]
+    assert "IRTypeDeclarationPlanner.plan(m, true)" in module_unit
     for retired in ("emitOrderedAliases", "self.emitStruct(m.", "self.emitEnum(m.", "self.emitTaggedUnion(m."):
         assert retired not in unit
     assert "class IRTypeDeclarationPlanner {" in optimizer

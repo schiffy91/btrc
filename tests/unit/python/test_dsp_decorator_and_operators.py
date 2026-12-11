@@ -36,6 +36,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 TEMP_BTRCC = REPO / "build" / "btrcc-dsp-test"
@@ -117,7 +118,9 @@ def btrcc_dsp_binary() -> Iterator[Path]:
                 cwd=REPO,
                 capture_output=True,
                 text=True,
-                timeout=180,
+                # The whole compiler: the host's transpile budget, since a
+                # hosted macOS runner took longer than a fixed 180 s.
+                timeout=TRANSPILE_TIMEOUT,
             )
             assert transpile.returncode == 0, f"btrcc transpile failed:\n{transpile.stdout}\n{transpile.stderr}"
         else:
@@ -145,7 +148,7 @@ def btrcc_dsp_binary() -> Iterator[Path]:
             "-lm",
             "-lpthread",
         ]
-        compiled = subprocess.run(cc_cmd, cwd=REPO, capture_output=True, text=True, timeout=180)
+        compiled = subprocess.run(cc_cmd, cwd=REPO, capture_output=True, text=True, timeout=C_COMPILE_TIMEOUT)
         assert compiled.returncode == 0, f"clang failed building btrcc-dsp-test:\n{compiled.stdout}\n{compiled.stderr}"
         assert TEMP_BTRCC.is_file()
         yield TEMP_BTRCC
@@ -269,7 +272,13 @@ def _build_and_run_c(
         assert built.returncode == 0, f"C compile failed:\n{built.stdout}\n{built.stderr}"
     run_env = os.environ.copy()
     if sanitize and sys.platform == "darwin":
-        for var in ("DEVELOPER_DIR", "SDKROOT", "NIX_CFLAGS_COMPILE", "NIX_LDFLAGS", "MACOSX_DEPLOYMENT_TARGET"):
+        for var in (
+            "DEVELOPER_DIR",
+            "SDKROOT",
+            "NIX_CFLAGS_COMPILE",
+            "NIX_LDFLAGS",
+            "MACOSX_DEPLOYMENT_TARGET",
+        ):
             run_env.pop(var, None)
     run = subprocess.run([str(binary)], env=run_env, capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, f"binary '{name}' exited {run.returncode}:\n{run.stdout}\n{run.stderr}"

@@ -127,7 +127,7 @@ def test_managed_compound_updates_have_one_physical_storage_transaction() -> Non
     assert "public Node resolvedBinaryOverloadType(" in type_validation
     validator = storage_validation[storage_validation.index("public void validateAssignment(") :]
     # A GPU storage scalar (Float16, BFloat16) is validated as the value it reads as.
-    assert "self.types.binaryOverloadMethod(valueTarget, op)" in validator
+    assert "self.types.binaryOverloadMethod(valueTarget, op, valueSource)" in validator
     assert "self.types.assignmentCompatible(valueTarget, result)" in validator
     assert validator.index("self.types.assignmentCompatible(valueTarget, result)") < validator.index(
         "return;", validator.index("self.types.assignmentCompatible(valueTarget, result)")

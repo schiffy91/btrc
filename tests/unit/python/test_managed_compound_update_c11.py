@@ -479,7 +479,14 @@ def test_arc_field_publication_keeps_a_protected_caller_reference(
         published = body.index("__btrc_arc_replace_edge", acquired)
         cleared = body.index(f"({value} = NULL)", published)
         released = body.index("__btrc_arc_release_acyclic", cleared)
-        assert re.search(rf"__btrc_arc_replace_edge\(.*?{value}.*?\}}\), 0\)", body[published:cleared])
+        descriptor = re.search(
+            rf"__btrc_arc_replace_edge\(.*?{value}.*?\(&(__btrc_fb_\d+)\), 0\)", body[published:cleared]
+        )
+        assert descriptor is not None
+        assert (
+            f"static const __btrc_arc_type {descriptor[1]} = {{NULL, Value_destroy, NULL, NULL, NULL, NULL, 0}};"
+            in source
+        )
         assert initialized < acquired < published < cleared < released
 
     borrowed = simple_values[1]

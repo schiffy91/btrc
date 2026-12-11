@@ -6458,3 +6458,180 @@ kept outside the repository in `~/.cache/btrc/scratch/peak`
 (`census/patch.py`, `census_impl.c`, `census_attr.c`, `measure.sh`;
 `runs/attr2/stderr.txt` holds the raw census lines, `runs/census1` the phase
 timeline and `guard/` the guard runs).
+
+## Linux module-unit no-op and edits (December 11)
+
+All rows are btrdaw-ui with `module_units = true` on the PC (Ryzen 7950X,
+NixOS, btrcc jobs 4, plan jobs 4) from one session. Other agents used the PC at
+the same time; the load column is the 1-minute load average when each run
+started. "Base" is the flake btrcc (gcc 15.3 `-O2`) built from the merge with
+main; "head" is the same compiler driver built from this branch.
+
+| Run | Base | Head | Load |
+| --- | ---: | ---: | --- |
+| btrcc alone, no-op | 4.07 s | 1.32 s | 3.5 / 8.6 |
+| btrc-build, no-op | 6.7 s | 2.7 s | 19.6 / 21.6 |
+| btrc-build, leaf edit (a string literal) | 15.8 s | 11.7 s | 7.8 / 5.3 |
+| btrc-build, wide edit (a method on a shared class) | 18.1 s | 14.5 s | 6.4 / 4.5 |
+
+The edits carry a fresh nonce each run; a fixed alternating edit hits the
+artifact cache from earlier runs and measures a no-op instead.
+
+Where base's no-op went (gprof and phase marks): reusing a stored generation
+hashed every referenced unit's `record.txt` (33 MB), `unit.c` (91 MB) and
+`interface.header` (53 MB) on load, `unit.c` again in the generation read, and
+`unit.c` once more while the link plan rebuilt its emitted-unit digests, about
+400 MB of SHA-256 per no-op. gcc also left `SHA256State_rotateRight` out of
+line in btrcc's 100 MB translation unit, so each rotation was a call and
+hashing ran about three times slower than clang's build of the same C.
+
+Head reads only each referenced unit's C text and checks it against the
+generation's digest once, after checking that the entry's own receipt lists
+the same digest; the link plan reuses those verified digests; SHA-256 spells
+its rotations out. A compile that reuses a module entry still verifies all of
+its files. What is left of the 1.3 s: the native header reader (0.39 s; the
+receipt cache that skips it is Apple-only), loading the generation (0.29 s),
+the import graph (0.26 s) and source snapshot (0.07 s).
+
+On the Mac (Apple clang `-O2` for both builds, three runs each, load 8.6 to
+9.0 from other agents), btrcc's no-op went from 1.17 to 1.20 s to 1.03 to
+1.04 s: `artifact-hit` (0.29 s) is gone and loading the generation takes
+0.13 s. clang already inlined the rotations, and the Apple receipt cache
+already skips the header reader, so the Mac had less to gain.
+
+A one-file edit is still whole-program in the frontend. Head's leaf edit
+spends 10.1 s in phases: analysis 4.5 s, module-unit lowering and
+optimization 1.7 s (forked workers), resolve and native bindings 1.1 s, lex
+and parse 1.0 s, lowering setup 0.9 s, visibility 0.9 s. The 2 s edit target
+needs the per-group reuse of `stage-b-reuse-keys.md` or the resident compiler
+of `separate-compilation.md`; neither is in this change.
+
+Optimization level, cold `btrc-build` plan on the same project with a fresh
+object cache (499 units), and the DSP cost of `daw.project.bounce` over 64
+beats (32.0 s of audio, median of 7; peak and RMS identical at every level):
+
+| C flags | Plan wall | Plan user | Bounce | Realtime factor |
+| --- | ---: | ---: | ---: | ---: |
+| `-O2` (release) | 34.4 s | 102.0 s | 9.71 s | 3.3x |
+| `-O1` | 33.7 s | 99.2 s | 7.84 s | 4.1x |
+| `-O1 -g` | 39.8 s | 120.6 s | 8.22 s | 3.9x |
+| `-O0 -g` (dev) | 27.4 s | 74.1 s | 24.14 s | 1.3x |
+
+`-O1` saves no cold time over `-O2`; dev's `-O0` is already the fastest cold
+level and leaves 1.3x realtime for offline rendering. The cold plan's own cost
+is per-unit dependency scans (39.0 s summed) and cache validation (13.6 s
+summed), which Linux pays because it has no preprocessing receipt provider.
+
+## Cold builds without dependency scans, and edits (December 11, continued)
+
+Same PC and project family as the section above; every row names its load.
+The btrcc is gcc 15.3 `-O2`, built from this branch after merging main. Cold
+means a fresh btrcc cache, generation state, object cache and output: a
+release (`-O2`) build of btrdaw-ui, btrcc first and then the native plan.
+
+### Observed compiles
+
+A Linux host has no preprocessing receipt provider, so every cold unit ran
+`clang -E` twice: once before compiling it, to name its object, and once
+after, to check that nothing changed while it compiled. A unit that no direct
+record names now compiles once with `-MD -MF` and
+`-Xclang -header-include-file`, and the files clang reports reading become
+its object's key: compiler identity, arguments, environment and the digest of
+every input. The key is a manifest marked `"observed": "compile"`, so no
+probe can produce it; only a direct record names it, and the next build finds
+the object through that record. It is stored only when the source hashes the
+same after the compile as before and every other input's `mtime` and `ctime`
+are more than two seconds older than the compile's start. Otherwise the unit
+is compiled again on the preprocessing path. On 60 random btrdaw units the
+reported inputs matched the scan's dependency set exactly, apart from the
+prelude header, which the key leaves out as the probe key does, and the
+objects were byte-identical with and without the extra flags. A compiler that
+is not clang, a response file, modules or an explicit PCH keep the old path;
+`BTRC_NATIVE_OBSERVED_COMPILES=0` turns it off.
+
+Cold btrdaw-ui, two runs each, btrcc and plan at the same `--jobs`:
+
+| Jobs | Observed | Total | btrcc | Plan | Scans (summed) | Validation (summed) | btrcc peak PSS | Load |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 4 | off | 57.9 / 59.3 s | 20.9 / 22.5 s | 37.0 / 36.8 s | 42.0 / 41.6 s | 14.9 / 14.6 s | 5.4 GB | 10.9 / 12.9 |
+| 4 | on | 48.5 / 48.9 s | 21.9 / 22.6 s | 26.6 / 26.3 s | 0 | 4.0 / 3.9 s | 5.4 GB | 9.2 / 8.9 |
+| 32 | off | 32.2 / 31.8 s | 21.6 / 21.1 s | 10.6 / 10.7 s | 78.2 / 79.6 s | 32.5 / 33.9 s | 31.2 / 20.5 GB | 9.1 / 7.3 |
+| 32 | on | 29.1 / 30.6 s | 20.7 / 21.3 s | 8.3 / 9.3 s | 0 | 11.5 / 13.6 s | 25.7 / 23.0 GB | 11.6 / 11.4 |
+
+PSS is the btrcc process tree's peak proportional set size (summed RSS
+counts each forked worker's shared pages again: 9.0 GB at 4 jobs, 52 GB at
+32).
+
+### Jobs
+
+`btrc-build` already uses `Platform.cpuCount()` when neither `--jobs` nor
+`[defaults].jobs` is set. It passed the same number to btrcc's module-unit
+workers and to the plan. btrcc's workers are forks that each keep a
+copy-on-write image of the program, so memory grows with them while wall
+time stops improving early: 20.7 to 22.6 s at 4 or 32 workers, 19.9 s in one
+run at 8 (load 13.1, 9.5 GB peak PSS). The plan's compiles keep scaling. That
+is the likely reason btrdaw pinned `jobs = 4`: 32 workers peak at 20 to 31 GB,
+which does not fit beside other work on a 64 GB machine, and the pin held the
+plan at 4 too. `btrc-build` now caps btrcc at 8 workers and gives the plan
+every job. btrdaw's `jobs = 4` should be removed; the cap protects memory now,
+and leaving the line in keeps the plan at 4.
+
+With btrcc at 4 workers and the plan at 32 (observed compiles on), three
+cold btrdaw-ui builds took 32.3, 32.3 and 34.4 s at loads 14.5, 12.9 and
+13.6: btrcc 23.0 to 23.5 s and the plan 8.9 to 10.9 s.
+
+On the Mac (10 cores, 64 GB, Apple clang `-O2` btrcc from this branch's
+compiler source, reader receipts, so observed compiles do not apply), two cold
+runs each at load 3.3 to 5.8:
+
+| Jobs (btrcc and plan) | btrcc | Plan | Preprocessing (summed) |
+| ---: | ---: | ---: | ---: |
+| 4 | 22.2 / 21.7 s | 46.5 / 46.4 s | 17.4 / 17.4 s |
+| 10 | 17.7 / 17.7 s | 29.2 / 28.7 s | 11.6 / 11.5 s |
+
+The Mac's btrcc gains from 10 workers where the PC's barely moved past 8,
+which is why the cap is 8 and not 4. The Mac's cold btrcc spends 3.5 to 3.9 s
+in `n-bindings`, the native header reader before its receipts exist.
+
+What is left of cold is btrcc's own 20 to 22 s, of which 11 to 12 s is serial
+frontend work (lex, parse, visibility, analysis); threads cannot help it while
+the runtime holds one ARC lock. Under 10 s cold needs the frontend changes
+below.
+
+### Edits
+
+The two reuse designs were re-read for this step. Neither alone reaches the
+2 s edit target, and the first is too wide for one change:
+
+- `stage-b-reuse-keys.md` needs its groundwork G1 to G13 in both compilers
+  first: consulted-fact logs in 14 query namespaces, skip-unchanged
+  journals, analysis tables made private, and canonical orders (G12). G12
+  changes emitted C, so every frozen boundary record would be captured
+  again.
+- Even with analysis skipped entirely, a one-process leaf edit still pays
+  about 5 to 6 s in btrcc on the PC: resolve and native bindings 1.1 s, lex
+  and parse 1.0 s, visibility 0.9 s, the declarations lowering session
+  0.9 s, and loading and checking 437 stored records 1.35 s.
+  `separate-compilation.md` reaches the same conclusion: the edit budget
+  needs its resident compiler (step 4), and a resident compiler needs Stage
+  B's in-memory invalidation too.
+
+This change adds the tests both routes must pass:
+`test_module_unit_staleness.py` builds clean and incremental side by side
+after a leaf body edit, a default-argument interface change, a new
+`Vector<Entry>` instantiation, a deleted module, a renamed type and a
+comment-only change, with both compilers, in debug and release, and requires
+byte-identical units. A second test requires btrcpy and btrcc to emit the
+same units for each edited program and runs it. Today a leaf body edit
+relowers one group in both compilers; the interface, instance-set and rename
+edits relower more than their dependents because the keys still cover
+whole-program facts.
+
+The next measured lever for a Linux leaf edit is smaller. Checking each
+stored record recomputes its shared-declaration digest, which hashes the
+concatenated 64-character digests of every declaration in the group's
+closure. In a gprof run of a leaf edit, about 650 MB of portable SHA-256
+went through string digests, and these 500 checks are the only large ones;
+that is most of the 0.8 s `u-record-parse` (the Mac's CommonCrypto provider
+makes it cheaper). The digest exists only in btrcc, so a cheaper form changes no
+emitted C.

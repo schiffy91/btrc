@@ -22,3 +22,43 @@ system_filesystem = { path = "../../System/FileSystem" }
 ui_fonts = { path = "../Fonts" }
 ui_layout = { path = "../Layout" }
 ui_native = { path = "../Native" }
+
+# The system interface font: a file on every platform but the Web, where the
+# page asks the browser for it.
+[[package.providers]]
+module = "UIFontSet"
+implementation = "Portable.SystemFontProvider"
+os = ["android", "ios", "linux", "macos", "windows"]
+
+[[package.providers]]
+module = "UIFontSet"
+implementation = "Web.SystemFontProvider"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.SystemFontProvider"
+header = "Web/SystemFont.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcWebFontBytes", "btrcWebSystemFontLoad", "btrcWebFontBytesRelease", "btrcWebFontBytesLength", "btrcWebFontBytesData"]
+owned-results = ["btrcWebSystemFontLoad"]
+borrowed-parameters = ["btrcWebFontBytesLength.font", "btrcWebFontBytesData.font"]
+os = ["web"]
+
+[native.bindings.resources.BtrcWebFontBytes]
+ownership = "unique"
+release = "btrcWebFontBytesRelease"
+
+[native.bindings.copied-results.btrcWebFontBytesData]
+kind = "bytes"
+owner = "font"
+length-function = "btrcWebFontBytesLength"
+length-arguments = ["font"]
+length-preserves-result = true
+
+[[native.sources]]
+path = "Web/SystemFont.c"
+language = "c"
+standard = "c11"
+modules = ["Web.SystemFontProvider"]
+os = ["web"]

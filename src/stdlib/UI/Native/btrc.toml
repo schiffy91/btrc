@@ -2006,7 +2006,7 @@ symbols = [
 	"BTRC_WEB_DOM_PICKER_PENDING", "BTRC_WEB_DOM_PICKER_SELECTED", "BTRC_WEB_DOM_PICKER_CANCELLED",
 	"BTRC_WEB_DOM_PICKER_FAILED", "BTRC_WEB_DOM_PICKER_UNAVAILABLE",
 	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
-	"btrcWebDomRequestWake", "btrcWebDomScheduleWakeAt", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
+	"btrcWebDomRequestWake", "btrcWebDomScheduleWakeAt", "btrcWebDomWaitForEvents", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
 	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomClipboardHasText", "btrcWebDomPollEvent",
 	"btrcWebDomEventTarget", "btrcWebDomEventX", "btrcWebDomEventY", "btrcWebDomEventDeltaX",
 	"btrcWebDomEventDeltaY", "btrcWebDomEventButton", "btrcWebDomEventKey", "btrcWebDomEventModifiers",

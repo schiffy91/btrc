@@ -8,7 +8,7 @@ import Library.Media.DSP.DspKernelMath;
 ///
 /// Keeps `Signal`, `IDSP`, and `CPUDSP` strictly free of GPU driver dependencies
 /// while preserving zero-roundtrip chained GPU execution and lazy CPU readback.
-interface ISignalGpuBuffer {
+interface ISignalGPUBuffer {
 	/// Reports whether the backing GPU buffer allocation is still open.
 	bool isOpen();
 
@@ -105,7 +105,7 @@ class SignalBuffer {
 	/// Host float32 storage laid out in planar `[track][channel][frame]` order.
 	public Array<float> data;
 	/// Lazily attached GPU residency handle owned by `GPUDSP`, or `null` when CPU-only.
-	public ISignalGpuBuffer? gpuBuffer;
+	public ISignalGPUBuffer? gpuBuffer;
 	/// Whether host `data` has newer samples than `gpuBuffer` and must be uploaded before GPU reads.
 	public bool cpuDirty;
 	/// Whether `gpuBuffer` has newer samples than host `data` and must be read back before CPU reads.
@@ -1369,9 +1369,9 @@ class DspChannelStripState {
 	/// CPU per-track dynamics envelope and hold state (`tracks * 4` floats).
 	public Array<float> stripTrackCpu;
 	/// Persistent GPU buffer mirroring `stripPlaneCpu`, or `null` until allocated.
-	public ISignalGpuBuffer? stripPlaneGpu = null;
+	public ISignalGPUBuffer? stripPlaneGpu = null;
 	/// Persistent GPU buffer mirroring `stripTrackCpu`, or `null` until allocated.
-	public ISignalGpuBuffer? stripTrackGpu = null;
+	public ISignalGPUBuffer? stripTrackGpu = null;
 	/// Whether CPU channel-strip state arrays have been initialized for the current stream.
 	public bool stripCpuInitialized = false;
 	/// Whether GPU channel-strip state buffers have been zero-initialized.
@@ -1389,9 +1389,9 @@ class DspChannelStripState {
 	/// CPU per-plane one-pole feedback damping filter memory (`tracks * channels` floats).
 	public Array<float> delayLpCpu;
 	/// Persistent GPU buffer holding batched modulated delay rings, or `null` until allocated.
-	public ISignalGpuBuffer? delayRingGpu = null;
+	public ISignalGPUBuffer? delayRingGpu = null;
 	/// Persistent GPU buffer holding per-plane feedback damping filter states, or `null` until allocated.
-	public ISignalGpuBuffer? delayLpGpu = null;
+	public ISignalGPUBuffer? delayLpGpu = null;
 	/// Whether CPU modulated-delay state has been initialized.
 	public bool delayCpuInitialized = false;
 	/// Whether GPU modulated-delay state buffers have been zero-initialized.
@@ -1433,9 +1433,9 @@ class DspChannelStripState {
 	/// CPU per-track FDN damping and output high-pass state (`tracks * 12` floats).
 	public Array<float> reverbStateCpu;
 	/// Persistent GPU buffer holding batched reverb workspaces, or `null` until allocated.
-	public ISignalGpuBuffer? reverbRingGpu = null;
+	public ISignalGPUBuffer? reverbRingGpu = null;
 	/// Persistent GPU buffer holding per-track FDN filter states, or `null` until allocated.
-	public ISignalGpuBuffer? reverbStateGpu = null;
+	public ISignalGPUBuffer? reverbStateGpu = null;
 	/// Whether CPU reverb state has been initialized.
 	public bool reverbCpuInitialized = false;
 	/// Whether GPU reverb state buffers have been zero-initialized.

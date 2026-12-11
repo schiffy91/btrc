@@ -12,7 +12,7 @@ import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
-import Library.UI.Declarative.UITomlTemplate;
+import Library.UI.Declarative.UITOMLTemplate;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
 import Library.UI.Native.ContinuousGesture;
@@ -359,9 +359,9 @@ class UITemplateNode {
 /// Parsed declarative UI template (JSON or `.ui.toml`) that builds `UIWindowSpec` or `IUINode` trees without reparsing.
 class UITemplate {
 	private UITemplateNode _root;
-	private UITomlDocument? _toml = null;
+	private UITOMLDocument? _toml = null;
 
-	private UITemplate(UITemplateNode root, UITomlDocument? toml = null) {
+	private UITemplate(UITemplateNode root, UITOMLDocument? toml = null) {
 		self._root = root;
 		self._toml = toml;
 	}
@@ -382,7 +382,7 @@ class UITemplate {
 	///
 	/// @throws with `source:line` diagnostics on malformed TOML, invalid schema, or unknown preset
 	class UITemplate parseToml(string tomlText, string source = "<string>") {
-		UITomlDocument doc = UITomlDocument.parse(tomlText, source);
+		UITOMLDocument doc = UITOMLDocument.parse(tomlText, source);
 		var synthetic = UITemplateNode("window");
 		synthetic.title = doc.windowTitle();
 		synthetic.width = doc.windowWidth();
@@ -431,25 +431,25 @@ class UITemplate {
 	public bool isToml() { return self._toml != null; }
 
 	/// Underlying parsed `.ui.toml` document, or null for JSON templates.
-	public UITomlDocument? tomlDocument() { return self._toml; }
+	public UITOMLDocument? tomlDocument() { return self._toml; }
 
 	/// Adaptive layout preset name when parsed from `.ui.toml`, or the JSON root kind otherwise.
 	public string presetName() {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.presetName(); }
 		return self._root.kind;
 	}
 
 	/// Declared modal names from `[modals.*]` in `.ui.toml`, or empty for JSON templates.
 	public Vector<string> modalNames() {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.modalNames(); }
 		return [];
 	}
 
 	/// Deterministically solves this template's responsive layout for `metrics` without opening an OS window.
 	public AdaptiveLayoutSnapshot solveLayout(ViewportMetrics metrics) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.solveLayout(metrics); }
 		var snap = AdaptiveLayoutSnapshot(self._root.kind, metrics);
 		double w = self._root.width > 0.0 ? Math.minDouble(self._root.width, metrics.usableWidth()) : metrics.usableWidth();
@@ -460,14 +460,14 @@ class UITemplate {
 
 	/// Deterministically solves a named `[modals.<modalName>]` layout for `metrics`.
 	public AdaptiveLayoutSnapshot solveModal(string modalName, ViewportMetrics metrics) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc == null) { throw f"UITemplate.solveModal: JSON template has no modal '{modalName}'"; }
 		return doc.solveModal(modalName, metrics);
 	}
 
 	/// Builds a named `[modals.<modalName>]` adaptive node bound to `bindings`.
 	public IAdaptiveUINode buildModal(string modalName, UITemplateBindings bindings) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc == null) { throw f"UITemplate.buildModal: JSON template has no modal '{modalName}'"; }
 		return doc.buildModalNode(modalName, bindings);
 	}
@@ -483,7 +483,7 @@ class UITemplate {
 	/// When the template root is a view node rather than a `window`, wraps it in
 	/// a default 480x320 window specification.
 	public UIWindowSpec build(UITemplateBindings bindings) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.buildWindowSpec(bindings); }
 		if (self._root.kind == "window") {
 			return self.buildWindowNode(self._root, bindings);
@@ -495,7 +495,7 @@ class UITemplate {
 	///
 	/// @throws when the template root is not a `window`
 	public UIWindowSpec buildWindow(UITemplateBindings bindings) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.buildWindowSpec(bindings); }
 		if (self._root.kind != "window") {
 			throw f"UITemplate.buildWindow: expected 'window' root but got '{self._root.kind}'";
@@ -507,7 +507,7 @@ class UITemplate {
 	///
 	/// When the root is a `window`, returns its body node.
 	public IUINode buildNode(UITemplateBindings bindings) {
-		UITomlDocument? doc = self._toml;
+		UITOMLDocument? doc = self._toml;
 		if (doc != null) { return doc.buildRootNode(bindings); }
 		if (self._root.kind == "window") {
 			UITemplateNode? body = self._root.child;
