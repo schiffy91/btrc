@@ -1,0 +1,30 @@
+/* Opens the host's gamepad hub, reads it once and closes it. It passes with
+ * no pad attached and with any number of them: every pad listed has an id,
+ * a name and a state inside the layout's ranges. Prints
+ * "gamepad hub ok <backend>". */
+
+import Library.Hardware.Gamepad;
+import Library.Testing.Expect;
+
+int main() {
+	GamepadHub hub = GamepadHub.open();
+	int arrivals = 0;
+	for event in hub.update() {
+		Expect.isTrue(hub.pad(event.pad()) != null || event.kind() == GAMEPAD_EVENT_DISCONNECTED, "an event names a listed pad");
+		if (event.kind() == GAMEPAD_EVENT_CONNECTED) { arrivals++; }
+	}
+	Expect.intEq(arrivals, hub.pads().length, "every pad attached at the start is announced once");
+	for pad in hub.pads() {
+		Expect.isTrue(pad.id() > 0 && pad.connected(), "a listed pad is connected");
+		Expect.isFalse(pad.info().layout().isEmpty(), "a pad names its layout");
+		for (int axis = 0; axis < GamepadButtons.axisCount(); axis++) {
+			Expect.isTrue(pad.axis(axis) >= -1.0f && pad.axis(axis) <= 1.0f, f"{GamepadButtons.axisName(axis)} is in range");
+		}
+	}
+	string backend = hub.backend();
+	hub.close();
+	Expect.intEq(hub.pads().length, 0, "a closed hub lists nothing");
+	Expect.isTrue(hub.update().isEmpty(), "a closed hub reports nothing");
+	print(f"gamepad hub ok {backend}");
+	return 0;
+}
