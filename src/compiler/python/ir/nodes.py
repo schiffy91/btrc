@@ -20,6 +20,30 @@ if TYPE_CHECKING:
 # Value is ``(arity, getter)`` where arity is 0 (leaf), 1 (single field), or 2 (multi).
 _TRAVERSAL_ACCESSORS: dict[type, tuple[int, object] | None] = {}
 _SCALAR_TYPES = frozenset({str, int, bool, float, bytes, type(None)})
+# Field annotations whose values hold no dataclass at any depth. A walk
+# yields nothing beneath such a field, so the accessor leaves it out rather
+# than fetch and test its value at every node.
+_SCALAR_ANNOTATIONS = frozenset(
+    {
+        "str",
+        "bool",
+        "int",
+        "float",
+        "str | None",
+        "int | None",
+        "bool | None",
+        "list[int]",
+        "list[str]",
+        "set[str]",
+        "frozenset[str]",
+        "dict[str, str]",
+        "tuple[str, ...]",
+        "tuple[int, int, int]",
+        "tuple[tuple[str, int], ...]",
+        "list[str] | None",
+        "tuple[str, ...] | None",
+    }
+)
 _SEQUENCE_CONTAINERS = (list, tuple)
 _UNORDERED_CONTAINERS = (set, frozenset)
 
@@ -38,15 +62,20 @@ class IRNode:
         optimizer's many whole-module walks the slowest thing in the compiler."""
         if value is None or type(value) in _SCALAR_TYPES:
             return
+        # Children go on the stack unfiltered, in reverse, so the pop order is
+        # the declared pre-order; a scalar child is dropped when popped.
         stack = [value]
         pop = stack.pop
         append = stack.append
+        extend = stack.extend
         accessors_get = _TRAVERSAL_ACCESSORS.get
         scalars = _SCALAR_TYPES
         sentinel = _SEQUENCE_CONTAINERS
         while stack:
             value = pop()
             value_type = type(value)
+            if value_type in scalars:
+                continue
             accessor = accessors_get(value_type, sentinel)
             if accessor is sentinel:
                 if dataclasses.is_dataclass(value):
@@ -54,6 +83,7 @@ class IRNode:
                         node_field.name
                         for node_field in dataclasses.fields(value)
                         if node_field.metadata.get("ir_traverse", True)
+                        and not (isinstance(node_field.type, str) and node_field.type in _SCALAR_ANNOTATIONS)
                     )
                     if not names:
                         accessor = (0, None)
@@ -68,33 +98,19 @@ class IRNode:
                 yield value
                 arity, getter = accessor
                 if arity == 2:
-                    for child in getter(value):
-                        if type(child) not in scalars:
-                            append(child)
+                    extend(getter(value))
                 elif arity == 1:
-                    child = getter(value)
-                    if type(child) not in scalars:
-                        append(child)
+                    append(getter(value))
             elif value_type is list or value_type is tuple:
-                for child in reversed(value):
-                    if type(child) not in scalars:
-                        append(child)
+                extend(reversed(value))
             elif value_type is dict:
-                for child in reversed(tuple(value.values())):
-                    if type(child) not in scalars:
-                        append(child)
+                extend(reversed(tuple(value.values())))
             elif isinstance(value, dict):
-                for child in reversed(list(value.values())):
-                    if type(child) not in scalars:
-                        append(child)
+                extend(reversed(list(value.values())))
             elif isinstance(value, _SEQUENCE_CONTAINERS):
-                for child in reversed(value):
-                    if type(child) not in scalars:
-                        append(child)
+                extend(reversed(value))
             elif isinstance(value, _UNORDERED_CONTAINERS):
-                for child in reversed(list(value)):
-                    if type(child) not in scalars:
-                        append(child)
+                extend(reversed(list(value)))
 
 
 @dataclass(frozen=True)
