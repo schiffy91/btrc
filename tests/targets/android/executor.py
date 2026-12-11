@@ -453,11 +453,15 @@ class AndroidEmulatorExecutor:
 
         if self.base is None:
             return
-        # A bracket keeps pkill's own shell, whose command line holds the pattern, out of the match.
+        # A bracket around the first character keeps the sweep's own shell out
+        # of the match: its command line spells both patterns with the bracket,
+        # never the directory itself. pkill -f excludes only itself, not the
+        # shell that runs it.
         pattern = "[" + self.base[0] + "]" + re.sub(r"([.^$*+?(){}|\\\[\]])", r"\\\1", self.base[1:])
+        directory = "[" + self.base[0] + "]" + shlex.quote(self.base[1:])
         self.device(
             "for p in /proc/[0-9]*; do "
-            f'case "$(readlink "$p/cwd" 2>/dev/null)" in {shlex.quote(self.base)}/*) kill -9 "${{p#/proc/}}";; esac; '
+            f'case "$(readlink "$p/cwd" 2>/dev/null)" in {directory}/*) kill -9 "${{p#/proc/}}";; esac; '
             f"done 2>/dev/null; pkill -9 -f {shlex.quote(pattern)}; exit 0"
         )
 
