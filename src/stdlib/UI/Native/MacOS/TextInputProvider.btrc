@@ -1,0 +1,129 @@
+import Library.Interop.Callback;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.AppKitTextInput;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.TextInputBridge;
+
+/* The input view's target: each report is taken at once and passed to the
+ * client; a failure is kept for the next call to throw, never thrown into
+ * AppKit. */
+class MacOSTextInputEvents implements IAppKitTextInputEvents {
+	private BtrcTextInputView _input;
+	private ITextInputClient _client;
+	public string failure = "";
+	public bool open = true;
+
+	public MacOSTextInputEvents(BtrcTextInputView input, ITextInputClient client) {
+		self._input = input;
+		self._client = client;
+	}
+
+	public void invoke() {
+		var input = self._input;
+		while (input.takeEvent()) {
+			if (!self.open) { continue; }
+			var kind = input.eventKind();
+			string text = AppKitText.ownedValue(input.eventText());
+			try {
+				if (kind == BtrcTextInputInsert) {
+					self._client.insertText(text);
+				} else if (kind == BtrcTextInputMarked) {
+					self._client.composeText(text, (int)input.eventSelectionStart(), (int)input.eventSelectionLength());
+				} else if (kind == BtrcTextInputCommand) {
+					self._client.textCommand(TextInputBridge.commandOf(text), text);
+				}
+			} catch (string error) {
+				self.failure = error;
+			}
+		}
+	}
+}
+
+class MacOSTextInputHost implements ITextInputHost {
+	private BtrcTextInputView _input;
+	private MacOSTextInputEvents _events;
+	private CallbackScope _scope = CallbackScope();
+	private bool _closed = false;
+
+	public MacOSTextInputHost(NSView view, ITextInputClient client) {
+		var input = BtrcTextInputView.new();
+		if (input == null) { throw "Cannot create the text input view"; }
+		self._input = input;
+		self._events = MacOSTextInputEvents(input, client);
+		input.setTarget(self._events, self._scope);
+		input.attachToView(view);
+	}
+
+	private void check() {
+		if (self._closed) { throw "TextInputBridge: used after close"; }
+		string failure = self._events.failure;
+		if (failure != "") {
+			self._events.failure = "";
+			throw failure;
+		}
+	}
+
+	public bool activate() {
+		self.check();
+		return self._input.activate();
+	}
+
+	public void deactivate() {
+		self.check();
+		self._input.deactivate();
+	}
+
+	public bool isActive() { return !self._closed && self._input.isActive(); }
+
+	public void setCaret(double x, double y, double width, double height) {
+		self.check();
+		self._input.setCaretX(x, y, width, height);
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self._events.open = false;
+		self._input.detach();
+		self._scope.cancel();
+	}
+
+	public void deliverText(string text) {
+		self.check();
+		self._input.sendInsert(AppKitText.nativeValue(text));
+		self.check();
+	}
+
+	public void deliverComposition(string text, int selectionStart, int selectionLength) {
+		self.check();
+		self._input.sendMarked(AppKitText.nativeValue(text), (long)selectionStart, (long)selectionLength);
+		self.check();
+	}
+
+	public void deliverCommand(string name) {
+		self.check();
+		self._input.sendCommand(AppKitText.nativeValue(name));
+		self.check();
+	}
+
+	public void deliverKey(string characters, int keyCode) {
+		self.check();
+		self._input.sendKeyCharacters(AppKitText.nativeValue(characters), (long)keyCode);
+		self.check();
+	}
+
+	public Float4 caretOnScreen() {
+		var input = self._input;
+		return Float4((float)input.caretScreenX(), (float)input.caretScreenY(), (float)input.caretScreenHeight(), 0.0f);
+	}
+}
+
+class TextInputHostProvider {
+	class ITextInputHost? attach(IView view, ITextInputClient client) {
+		if (!NSThread.isMainThread()) { throw "TextInputBridge requires the main thread"; }
+		IMacOSView? native = (IMacOSView?)view;
+		if (native == null) { return null; }
+		return MacOSTextInputHost(native.nativeView(), client);
+	}
+}

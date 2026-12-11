@@ -1,0 +1,7 @@
+import Library.UI.Native.IView;
+import Library.UI.Native.TextInputBridge;
+
+/* No text input bridge for drawn views on this target. */
+class TextInputHostProvider {
+	class ITextInputHost? attach(IView view, ITextInputClient client) { return null; }
+}

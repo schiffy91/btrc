@@ -1,0 +1,89 @@
+// Text input for a drawn view: the NSTextInputClient protocol is driven in
+// the process the way the input method drives it, and one key goes through
+// interpretKeyEvents:. Nothing is injected into the system's event stream.
+
+import Library.Core.Collections.Vector;
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.TextInputBridge;
+
+class Field implements ITextInputClient {
+	public Vector<string> log = [];
+	public string text = "";
+	public string composing = "";
+
+	public void insertText(string text) {
+		self.composing = "";
+		self.text = self.text + text;
+		self.log.push(f"insert {text}");
+	}
+
+	public void composeText(string text, int selectionStart, int selectionLength) {
+		self.composing = text;
+		self.log.push(f"compose {text} {selectionStart} {selectionLength}");
+	}
+
+	public void textCommand(TextCommand command, string name) {
+		if (command == TEXT_COMMAND_DELETE_BACKWARD && self.text.length > 0) { self.text = self.text.substring(0, self.text.length - 1); }
+		self.log.push(f"command {name}");
+	}
+}
+
+class Journey implements IApplicationWork {
+	public TextInputBridge input;
+	public Field field;
+	public bool done = false;
+
+	public Journey(TextInputBridge input, Field field) {
+		self.input = input;
+		self.field = field;
+	}
+
+	public void run() {
+		Expect.isTrue(self.input.activate());
+		Expect.isTrue(self.input.isActive);
+		self.input.deliverText("café");
+		self.input.deliverComposition("に", 1, 0);
+		Expect.isTrue(self.field.composing == "に");
+		self.input.deliverText("日本");
+		Expect.isTrue(self.field.composing == "" && self.field.text == "café日本");
+		self.input.deliverCommand("insertNewline:");
+		print(f"PASS: committed and composed text arrived: {self.field.log.join(" | ")}");
+		self.input.deliverText("x");
+		self.field.log.clear();
+		self.input.deliverKey("\x7f", 51);
+		Expect.isTrue(self.field.log.length == 1 && self.field.log.get(0) == "command deleteBackward:");
+		Expect.isTrue(self.field.text == "café日本");
+		print("PASS: the delete key went through the input method as deleteBackward:");
+		self.input.setCaret(40.0, 50.0, 2.0, 18.0);
+		Float4 caret = self.input.caretOnScreen();
+		Expect.isTrue(caret.z == 18.0f);
+		print("PASS: the input method is given the drawn caret's rectangle");
+		self.input.deactivate();
+		Expect.isTrue(!self.input.isActive);
+		self.input.close();
+		self.done = true;
+		GUI.requestQuit();
+	}
+}
+
+int main() {
+	GUI.initialize();
+	var window = GUI.createWindow("Text input", 320.0, 200.0);
+	var root = GUI.createContainer();
+	var view = GUI.createGPUView(true);
+	root.attach(view);
+	window.attachRoot(root);
+	window.show();
+	var field = Field();
+	var input = TextInputBridge.attach(view, field);
+	if (input == null) { throw "no text input bridge on macOS"; }
+	var journey = Journey(input, field);
+	GUI.postAfter(0.1, journey);
+	GUI.run();
+	Expect.isTrue(journey.done);
+	GUI.close();
+	return 0;
+}

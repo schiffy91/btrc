@@ -1,0 +1,2 @@
+/* The text input view declarations selected by the GUI manifest. No application policy. */
+import Library.Interop.Callback;

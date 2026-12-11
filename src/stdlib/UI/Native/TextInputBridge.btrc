@@ -1,0 +1,244 @@
+//! Text input for a view that draws its own text: committed text, the
+//! input method's composition (marked text) and editing commands, with the
+//! candidate window placed at the drawn caret.
+//!
+//! `TextInputBridge.attach(view, client)` returns a bridge where the
+//! platform has one and null where it does not. While a drawn text field
+//! has focus, the content calls `activate` and keeps `setCaret` current;
+//! key presses then go through the platform's input method, and the client
+//! hears `insertText` for committed text, `composeText` while a
+//! composition is open (and once with empty text when it closes), and
+//! `textCommand` for editing keys such as Delete, Return and the arrows.
+//!
+//! `deliverText`, `deliverComposition`, `deliverCommand` and `deliverKey`
+//! drive the same platform protocol the input method uses, inside the
+//! process, so tests need no input injection.
+//!
+//! @platform macos full An NSTextInputClient subview that is first
+//! responder while active, with interpretKeyEvents: and
+//! firstRectForCharacterRange: for the candidate window. Selections are in
+//! UTF-16 code units.
+//! @platform linux unsupported `attach` returns null; drawn views do not
+//! receive text-input-v3 events yet.
+//! @platform windows unsupported `attach` returns null; no IMM or TSF
+//! client for drawn views yet.
+//! @platform ios unsupported `attach` returns null; no UITextInput client
+//! for drawn views yet.
+//! @platform android unsupported `attach` returns null; no InputConnection
+//! for drawn views yet.
+//! @platform web unsupported `attach` returns null; no hidden input
+//! element for the canvas yet.
+//!
+//! @example
+//!     import Library.UI.Native.TextInputBridge;
+//!
+//!     if (TextInputBridge.commandOf("deleteBackward:") != TEXT_COMMAND_DELETE_BACKWARD) { return 1; }
+
+import Library.UI.Native.IView;
+
+/// An editing command from a key the input method did not turn into text.
+enum TextCommand {
+	/// A command with no portable meaning.
+	TEXT_COMMAND_OTHER,
+	/// Delete the character before the caret.
+	TEXT_COMMAND_DELETE_BACKWARD,
+	/// Delete the character after the caret.
+	TEXT_COMMAND_DELETE_FORWARD,
+	/// Delete the word before the caret.
+	TEXT_COMMAND_DELETE_WORD_BACKWARD,
+	/// Start a new line, or submit a single-line field.
+	TEXT_COMMAND_NEWLINE,
+	/// Tab.
+	TEXT_COMMAND_TAB,
+	/// Shift-Tab.
+	TEXT_COMMAND_BACKTAB,
+	/// Move the caret left.
+	TEXT_COMMAND_MOVE_LEFT,
+	/// Move the caret right.
+	TEXT_COMMAND_MOVE_RIGHT,
+	/// Move the caret up a line.
+	TEXT_COMMAND_MOVE_UP,
+	/// Move the caret down a line.
+	TEXT_COMMAND_MOVE_DOWN,
+	/// Move the caret a word left.
+	TEXT_COMMAND_MOVE_WORD_LEFT,
+	/// Move the caret a word right.
+	TEXT_COMMAND_MOVE_WORD_RIGHT,
+	/// Move the caret to the start of the line.
+	TEXT_COMMAND_MOVE_LINE_START,
+	/// Move the caret to the end of the line.
+	TEXT_COMMAND_MOVE_LINE_END,
+	/// Extend the selection left.
+	TEXT_COMMAND_SELECT_LEFT,
+	/// Extend the selection right.
+	TEXT_COMMAND_SELECT_RIGHT,
+	/// Select everything.
+	TEXT_COMMAND_SELECT_ALL,
+	/// Escape.
+	TEXT_COMMAND_CANCEL
+};
+
+/// Receives text input for a drawn text field.
+interface ITextInputClient {
+	/// Text to insert at the caret, replacing the selection; it ends any
+	/// composition.
+	///
+	/// @param text the text
+	void insertText(string text);
+	/// The open composition: text to show, underlined, at the caret. Empty
+	/// text means the composition closed without committing.
+	///
+	/// @param text the composition
+	/// @param selectionStart where its selection starts
+	/// @param selectionLength how long its selection is
+	void composeText(string text, int selectionStart, int selectionLength);
+	/// An editing command.
+	///
+	/// @param command what to do
+	/// @param name the platform's name for it, as `deleteBackward:`
+	void textCommand(TextCommand command, string name);
+}
+
+/// What a platform bridge does; `TextInputBridge` wraps one.
+interface ITextInputHost {
+	/// Starts receiving key presses.
+	///
+	/// @returns false when the view's window refused
+	bool activate();
+	/// Stops receiving them and drops any composition.
+	void deactivate();
+	/// Whether key presses arrive here.
+	///
+	/// @returns true while active
+	bool isActive();
+	/// Where the caret is drawn.
+	///
+	/// @param x view points from the left
+	/// @param y view points from the top
+	/// @param width the caret's width
+	/// @param height the caret's height
+	void setCaret(double x, double y, double width, double height);
+	/// Removes the input view.
+	void close();
+	/// Commits text through the platform protocol.
+	///
+	/// @param text the text
+	void deliverText(string text);
+	/// Sets the composition through the platform protocol.
+	///
+	/// @param text the composition
+	/// @param selectionStart its selection's start
+	/// @param selectionLength its selection's length
+	void deliverComposition(string text, int selectionStart, int selectionLength);
+	/// Sends a command by its platform name.
+	///
+	/// @param name the name
+	void deliverCommand(string name);
+	/// Runs a key through the input method.
+	///
+	/// @param characters what the key types
+	/// @param keyCode the platform's key code
+	void deliverKey(string characters, int keyCode);
+	/// The caret rectangle the input method is given, on screen.
+	///
+	/// @returns x, y and height in the platform's screen points
+	Float4 caretOnScreen();
+}
+
+/// Text input for one drawn view.
+class TextInputBridge {
+	private ITextInputHost _host;
+
+	private TextInputBridge(ITextInputHost host) { self._host = host; }
+
+	/// Attaches text input to a view.
+	///
+	/// @param view the view the text is drawn in
+	/// @param client who receives the input
+	/// @returns the bridge, or null where the platform has none
+	class TextInputBridge? attach(IView view, ITextInputClient client) {
+		ITextInputHost? host = TextInputHostProvider.attach(view, client);
+		if (host == null) { return null; }
+		return TextInputBridge(host);
+	}
+
+	/// The portable command for a macOS editing selector.
+	///
+	/// @param name the selector, as `deleteBackward:`
+	/// @returns the command, or `TEXT_COMMAND_OTHER`
+	class TextCommand commandOf(string name) {
+		if (name == "deleteBackward:") { return TEXT_COMMAND_DELETE_BACKWARD; }
+		if (name == "deleteForward:") { return TEXT_COMMAND_DELETE_FORWARD; }
+		if (name == "deleteWordBackward:") { return TEXT_COMMAND_DELETE_WORD_BACKWARD; }
+		if (name == "insertNewline:" || name == "insertLineBreak:") { return TEXT_COMMAND_NEWLINE; }
+		if (name == "insertTab:") { return TEXT_COMMAND_TAB; }
+		if (name == "insertBacktab:") { return TEXT_COMMAND_BACKTAB; }
+		if (name == "moveLeft:") { return TEXT_COMMAND_MOVE_LEFT; }
+		if (name == "moveRight:") { return TEXT_COMMAND_MOVE_RIGHT; }
+		if (name == "moveUp:") { return TEXT_COMMAND_MOVE_UP; }
+		if (name == "moveDown:") { return TEXT_COMMAND_MOVE_DOWN; }
+		if (name == "moveWordLeft:") { return TEXT_COMMAND_MOVE_WORD_LEFT; }
+		if (name == "moveWordRight:") { return TEXT_COMMAND_MOVE_WORD_RIGHT; }
+		if (name == "moveToBeginningOfLine:" || name == "moveToLeftEndOfLine:") { return TEXT_COMMAND_MOVE_LINE_START; }
+		if (name == "moveToEndOfLine:" || name == "moveToRightEndOfLine:") { return TEXT_COMMAND_MOVE_LINE_END; }
+		if (name == "moveLeftAndModifySelection:") { return TEXT_COMMAND_SELECT_LEFT; }
+		if (name == "moveRightAndModifySelection:") { return TEXT_COMMAND_SELECT_RIGHT; }
+		if (name == "selectAll:") { return TEXT_COMMAND_SELECT_ALL; }
+		if (name == "cancelOperation:") { return TEXT_COMMAND_CANCEL; }
+		return TEXT_COMMAND_OTHER;
+	}
+
+	/// Starts receiving key presses, as when a drawn field takes focus.
+	///
+	/// @returns false when the view's window refused
+	public bool activate() { return self._host.activate(); }
+
+	/// Stops receiving key presses and drops any composition.
+	public void deactivate() { self._host.deactivate(); }
+
+	/// Whether key presses arrive here.
+	public bool isActive {
+		get { return self._host.isActive(); }
+	}
+
+	/// Tells the input method where the caret is drawn, so its candidate
+	/// window sits beside it.
+	///
+	/// @param x view points from the left
+	/// @param y view points from the top
+	/// @param width the caret's width
+	/// @param height the caret's height
+	public void setCaret(double x, double y, double width, double height) { self._host.setCaret(x, y, width, height); }
+
+	/// Removes the input view from the view.
+	public void close() { self._host.close(); }
+
+	/// Commits text through the platform protocol, as an input method does.
+	///
+	/// @param text the text
+	public void deliverText(string text) { self._host.deliverText(text); }
+
+	/// Sets the composition through the platform protocol.
+	///
+	/// @param text the composition
+	/// @param selectionStart its selection's start
+	/// @param selectionLength its selection's length
+	public void deliverComposition(string text, int selectionStart, int selectionLength) { self._host.deliverComposition(text, selectionStart, selectionLength); }
+
+	/// Sends an editing command by its platform name.
+	///
+	/// @param name the name, as `deleteBackward:` on macOS
+	public void deliverCommand(string name) { self._host.deliverCommand(name); }
+
+	/// Runs a key through the platform's input method, as a key press does.
+	///
+	/// @param characters what the key types
+	/// @param keyCode the platform's key code
+	public void deliverKey(string characters, int keyCode) { self._host.deliverKey(characters, keyCode); }
+
+	/// The caret rectangle the input method is given, on screen: x, y and
+	/// height in the platform's screen points, and 0.
+	///
+	/// @returns the rectangle
+	public Float4 caretOnScreen() { return self._host.caretOnScreen(); }
+}
