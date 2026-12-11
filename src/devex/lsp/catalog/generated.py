@@ -1788,6 +1788,14 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontWidth", "int", "method", (("Font", "font"), ("string", "text"),), "Measures the widest line using the supplied font's advances."),
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
+    ("IconSymbols", (
+        BuiltinMemberSpec("find", "IconSymbol?", "method", (("string", "name"),), "find"),
+        BuiltinMemberSpec("names", "Vector<string>", "method", (), "names"),
+    )),
+    ("SystemSymbols", (
+        BuiltinMemberSpec("source", "string", "method", (), "source"),
+        BuiltinMemberSpec("render", "Image?", "method", (("IconSymbol", "symbol"), ("int", "pixels"),), "render"),
+    )),
     ("VectorRasterizer", (
         BuiltinMemberSpec("samplesPerPixel", "int", "method", (), "samplesPerPixel"),
         BuiltinMemberSpec("tolerance", "double", "method", (), "tolerance"),
@@ -1817,6 +1825,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fixed", "UIAxisSizing", "method", (("float", "points"),), "fixed"),
         BuiltinMemberSpec("percent", "UIAxisSizing", "method", (("float", "fraction"), ("float", "min"), ("float", "max"),), "percent"),
     )),
+    ("FrostedNoise", (
+        BuiltinMemberSpec("side", "int", "method", (), "side"),
+        BuiltinMemberSpec("tile", "Image", "method", (), "tile"),
+    )),
     ("GUIBackgroundSlot", (
         BuiltinMemberSpec("shutdown", "void", "method", (), "Tears down the active background dispatcher when `GUI.close()` runs."),
     )),
@@ -1839,6 +1851,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("AppKitText", (
         BuiltinMemberSpec("nativeValue", "NSString", "method", (("string", "text"),), "Returns a native AppKit string representation of BTRC text."),
         BuiltinMemberSpec("ownedValue", "string", "method", (("NSString", "text"),), "Copies native AppKit text into an owned BTRC string."),
+    )),
+    ("MaterialView", (
+        BuiltinMemberSpec("tryCreate", "IMaterialView?", "method", (("MaterialViewKind", "kind"),), "tryCreate"),
+        BuiltinMemberSpec("showThrough", "bool", "method", (("IGPUView", "view"),), "showThrough"),
     )),
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity."),

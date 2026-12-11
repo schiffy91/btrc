@@ -1,4 +1,4 @@
-btrc-symbols 1 9011d92d-5104969-331
+btrc-symbols 1 4bccf4d4-5160941-341
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -693,6 +693,7 @@ FontMetrics	UI/Fonts/IFontFace.btrc
 FontPixelMode	UI/Fonts/IFontFace.btrc
 Fonts	UI/Fonts/Fonts.btrc
 ForegroundMask	Media/Image/ImageCodec.btrc
+FrostedNoise	UI/Material/FrostedNoise.btrc
 GALLERY_MODE_GRID	UI/Native/ImageGallery.btrc
 GALLERY_MODE_VIEWER	UI/Native/ImageGallery.btrc
 GGML_TYPE_BF16	ML/GGUFHeader.btrc
@@ -1029,6 +1030,7 @@ IMAGE_TILE_PREVIEW	UI/Native/ImageTileCache.btrc
 IMAGE_TILE_THUMBNAIL	UI/Native/ImageTileCache.btrc
 IMacOSRunLoopFailure	UI/Native/MacOS/MacOSRunLoop.btrc
 IMappedBytes	Core/Bytes/BitReader.btrc
+IMaterialView	UI/Native/IMaterialView.btrc
 IMenuHandler	UI/Native/Menu.btrc
 IMonkeyAction	UI/Native/UIMonkey.btrc
 INPUT_MODALITY_HYBRID	UI/Native/ViewportMetrics.btrc
@@ -1123,6 +1125,8 @@ IWindowStateHandler	UI/Native/IWindow.btrc
 IWorkerPool	System/Concurrency/WorkerPools.btrc
 IWorkerPoolFactory	System/Concurrency/WorkerPools.btrc
 IWorkerRequestHandler	System/Concurrency/WorkerPools.btrc
+IconSymbol	UI/Icons/IconSymbols.btrc
+IconSymbols	UI/Icons/IconSymbols.btrc
 Ignored	UI/Native/FilmstripScrubber.btrc
 Image	Media/Image/Pixels.btrc
 ImageAtlasAllocator	UI/Native/ImageTileCache.btrc
@@ -1268,6 +1272,19 @@ LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
 MASK_PROVENANCE_APPLE_VISION	Media/Image/ImageCodec.btrc
 MASK_PROVENANCE_BORDER_HEURISTIC	Media/Image/ImageCodec.btrc
+MATERIAL_BAR	UI/Material/MaterialSurface.btrc
+MATERIAL_POPOVER	UI/Material/MaterialSurface.btrc
+MATERIAL_RENDERING_FROSTED	UI/Material/MaterialSurface.btrc
+MATERIAL_RENDERING_NATIVE	UI/Material/MaterialSurface.btrc
+MATERIAL_RENDERING_OPAQUE	UI/Material/MaterialSurface.btrc
+MATERIAL_SHEET	UI/Material/MaterialSurface.btrc
+MATERIAL_SIDEBAR	UI/Material/MaterialSurface.btrc
+MATERIAL_VIEW_BAR	UI/Native/IMaterialView.btrc
+MATERIAL_VIEW_POPOVER	UI/Native/IMaterialView.btrc
+MATERIAL_VIEW_SHEET	UI/Native/IMaterialView.btrc
+MATERIAL_VIEW_SIDEBAR	UI/Native/IMaterialView.btrc
+MATERIAL_VIEW_WINDOW	UI/Native/IMaterialView.btrc
+MATERIAL_WINDOW	UI/Material/MaterialSurface.btrc
 MENU_ITEM_ACTION	UI/Native/Menu.btrc
 MENU_ITEM_SEPARATOR	UI/Native/Menu.btrc
 MENU_ITEM_STANDARD_EDIT	UI/Native/Menu.btrc
@@ -1326,6 +1343,11 @@ Map	Core/Collections/Map.btrc
 Mapped	Media/Realtime/RealtimeClock.btrc
 MappedFile	System/FileSystem/MappedFile.btrc
 MaskProvenance	Media/Image/ImageCodec.btrc
+MaterialKind	UI/Material/MaterialSurface.btrc
+MaterialRendering	UI/Material/MaterialSurface.btrc
+MaterialSurface	UI/Material/MaterialSurface.btrc
+MaterialView	UI/Native/MaterialView.btrc
+MaterialViewKind	UI/Native/IMaterialView.btrc
 Math	Core/Math/Math.btrc
 MediaPagerInteraction	UI/Native/MediaPagerInteraction.btrc
 Menu	UI/Native/Menu.btrc
@@ -1848,6 +1870,7 @@ SystemImageDecoder	Media/Image/SystemImageDecoder.btrc
 SystemInkRun	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemPaintedGlyph	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemRandom	Crypto/Primitives/SystemRandom.btrc
+SystemSymbols	UI/Icons/SystemSymbols.btrc
 SystemTextABI	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
 SystemTextFont	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemTray	UI/Native/Tray/Tray.btrc
@@ -2502,6 +2525,9 @@ VECTOR_CLOSE	UI/Icons/VectorPath.btrc
 VECTOR_CUBIC	UI/Icons/VectorPath.btrc
 VECTOR_FILL_EVENODD	UI/Icons/VectorDrawing.btrc
 VECTOR_FILL_NONZERO	UI/Icons/VectorDrawing.btrc
+VECTOR_ICON_BUNDLED	UI/Icons/VectorIcon.btrc
+VECTOR_ICON_SVG	UI/Icons/VectorIcon.btrc
+VECTOR_ICON_SYSTEM	UI/Icons/VectorIcon.btrc
 VECTOR_JOIN_BEVEL	UI/Icons/VectorDrawing.btrc
 VECTOR_JOIN_MITER	UI/Icons/VectorDrawing.btrc
 VECTOR_JOIN_ROUND	UI/Icons/VectorDrawing.btrc
@@ -2533,6 +2559,9 @@ Vector	Core/Collections/Vector.btrc
 VectorContour	UI/Icons/VectorPath.btrc
 VectorDrawing	UI/Icons/VectorDrawing.btrc
 VectorFillRule	UI/Icons/VectorDrawing.btrc
+VectorIcon	UI/Icons/VectorIcon.btrc
+VectorIconAtlas	UI/Icons/VectorIconAtlas.btrc
+VectorIconSource	UI/Icons/VectorIcon.btrc
 VectorLineCap	UI/Icons/VectorDrawing.btrc
 VectorLineJoin	UI/Icons/VectorDrawing.btrc
 VectorNumberScanner	UI/Icons/VectorPath.btrc
