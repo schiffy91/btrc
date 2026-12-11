@@ -1,0 +1,304 @@
+//! Lossless lexical structure for source-preserving formatting.
+//!
+//! The compiler's lexer stays the authority on what is valid. This scanner
+//! keeps the trivia compiler tokens drop, so layout edits never read comment
+//! or literal contents as code, and it accepts any text: every byte of the
+//! source belongs to exactly one lexeme.
+
+import ../../compiler/btrc/syntax/Tokens.btrc;
+import ./Spelling.btrc;
+
+/// Every lexeme of one source text, in order, as parallel columns.
+///
+/// Lexeme `index` covers `starts[index]` up to `starts[index + 1]`; the last
+/// entry of `starts` is the length of the source.
+class Lexemes {
+	/// The `LexemeKind` of each lexeme.
+	public Vector<int> kinds = [];
+	/// The `Spelling` of each lexeme.
+	public Vector<int> spellings = [];
+	/// The byte offset each lexeme starts at, and one more entry: the source length.
+	public Vector<int> starts = [];
+	/// The 1-based line each lexeme starts on.
+	public Vector<int> lines = [];
+	/// The 1-based line the scanner was on after each lexeme.
+	public Vector<int> endLines = [];
+
+	/// Makes an empty table.
+	public Lexemes() {}
+}
+
+/// Splits a source text into code and protected trivia without losing a byte.
+///
+/// A scanner is used once.
+class LosslessScanner {
+	private string source;
+	private int length;
+	private TokenVocabulary vocabulary;
+	private Lexemes result;
+	private Vector<int> operatorLengths;
+	private int position = 0;
+	private int line = 1;
+	private bool linePrefix = true;
+	/* The last lexeme that is not whitespace, a newline or a comment, or -1. */
+	private int lastCode = -1;
+
+	/// Prepares to scan `source`.
+	///
+	/// @param source well-formed UTF-8
+	/// @param vocabulary the grammar's keywords and operators
+	/// @param operatorLengths the byte length of each grammar operator by its
+	/// ordinal, filled on demand and shared between scanners; -1 marks an
+	/// ordinal not yet seen
+	public LosslessScanner(string source, TokenVocabulary vocabulary, Vector<int> operatorLengths) {
+		self.source = source;
+		self.length = source.length;
+		self.vocabulary = vocabulary;
+		self.operatorLengths = operatorLengths;
+		self.result = Lexemes();
+	}
+
+	/// Scans the whole source.
+	///
+	/// @returns every lexeme, in source order
+	public Lexemes scan() {
+		Lexemes result = self.result;
+		string source = self.source;
+		while (self.position < self.length) {
+			int start = self.position;
+			int startLine = self.line;
+			int kind = self.scanOne();
+			int spelling = SPELL_OTHER;
+			if (kind == LEXEME_SYMBOL) {
+				spelling = Spellings.ofSymbol(source, start, self.position - start);
+			} else if (kind == LEXEME_WORD) {
+				spelling = Spellings.ofWord(source, start, self.position - start);
+			}
+			if (kind <= LEXEME_PREPROCESSOR) { self.lastCode = result.kinds.length; }
+			result.kinds.push(kind);
+			result.spellings.push(spelling);
+			result.starts.push(start);
+			result.lines.push(startLine);
+			result.endLines.push(self.line);
+		}
+		result.starts.push(self.length);
+		return result;
+	}
+
+	private char peek(int offset) {
+		int index = self.position + offset;
+		return index < self.length ? self.source[index] : '\0';
+	}
+
+	private bool startsWith(char first, char second) { return self.position + 1 < self.length && self.source[self.position] == first && self.source[self.position + 1] == second; }
+
+	private bool atTripleQuote() { return self.position + 2 < self.length && self.source[self.position] == '"' && self.source[self.position + 1] == '"' && self.source[self.position + 2] == '"'; }
+
+	private class bool blank(char value) { return value == ' ' || value == '\t' || value == '\f' || value == '\v'; }
+
+	private class bool digit(char value) { return value >= '0' && value <= '9'; }
+
+	private class bool letter(char value) { return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z'); }
+
+	/* One step over a character that is not a line break. */
+	private void advance() {
+		if (!LosslessScanner.blank(self.source[self.position])) { self.linePrefix = false; }
+		self.position++;
+	}
+
+	private void consumeNewline(bool inToken) {
+		if (self.peek(0) == '\r') {
+			self.position++;
+			if (self.peek(0) == '\n') { self.position++; }
+		} else {
+			self.position++;
+		}
+		self.line++;
+		/* Inside a token the next physical line cannot begin a directive. */
+		self.linePrefix = !inToken;
+	}
+
+	/* Whether the last code lexeme ends an operand a "." would select from. */
+	private bool endsOperand() {
+		int previous = self.lastCode;
+		if (previous < 0) { return false; }
+		int kind = self.result.kinds.get(previous);
+		if (kind == LEXEME_WORD) {
+			int start = self.result.starts.get(previous);
+			int end = previous + 1 < self.result.starts.length ? self.result.starts.get(previous + 1) : self.position;
+			string text = self.source.substring(start, end - start);
+			if (self.vocabulary.keywordToken(text).isEmpty()) { return true; }
+			return text == "self" || text == "super" || text == "true" || text == "false" || text == "null";
+		}
+		if (kind == LEXEME_SYMBOL) {
+			int spelling = self.result.spellings.get(previous);
+			return spelling == SPELL_CLOSE_PAREN || spelling == SPELL_CLOSE_BRACKET || spelling == SPELL_CLOSE_BRACE || spelling == SPELL_INCREMENT || spelling == SPELL_DECREMENT || spelling == SPELL_DOT || spelling == SPELL_QUESTION_DOT || spelling == SPELL_ARROW;
+		}
+		return kind == LEXEME_NUMBER || kind == LEXEME_STRING || kind == LEXEME_CHARACTER;
+	}
+
+	private int scanOne() {
+		char character = self.source[self.position];
+		if (LosslessScanner.blank(character)) {
+			while (LosslessScanner.blank(self.peek(0))) { self.position++; }
+			return LEXEME_WHITESPACE;
+		}
+		if (character == '\r' || character == '\n') {
+			self.consumeNewline(false);
+			return LEXEME_NEWLINE;
+		}
+		if (character == '/' && self.startsWith('/', '/')) {
+			while (self.position < self.length && self.source[self.position] != '\r' && self.source[self.position] != '\n') { self.position++; }
+			self.linePrefix = false;
+			return LEXEME_LINE_COMMENT;
+		}
+		if (character == '/' && self.startsWith('/', '*')) {
+			self.position += 2;
+			self.linePrefix = false;
+			while (self.position < self.length && !self.startsWith('*', '/')) {
+				char inside = self.source[self.position];
+				if (inside == '\r' || inside == '\n') {
+					self.consumeNewline(true);
+				} else {
+					self.advance();
+				}
+			}
+			if (self.startsWith('*', '/')) {
+				self.position += 2;
+				self.linePrefix = false;
+			}
+			return LEXEME_BLOCK_COMMENT;
+		}
+		if (character == '#' && self.linePrefix) {
+			self.scanPreprocessor();
+			return LEXEME_PREPROCESSOR;
+		}
+		if (character == '"') {
+			self.scanString();
+			return LEXEME_STRING;
+		}
+		if (character == '\'') {
+			self.scanQuoted('\'');
+			return LEXEME_CHARACTER;
+		}
+		if (character == '_' || LosslessScanner.letter(character)) {
+			self.position++;
+			self.linePrefix = false;
+			char next = self.peek(0);
+			while (next == '_' || LosslessScanner.letter(next) || LosslessScanner.digit(next)) {
+				self.position++;
+				next = self.peek(0);
+			}
+			return LEXEME_WORD;
+		}
+		if (LosslessScanner.digit(character)) {
+			self.scanNumber();
+			return LEXEME_NUMBER;
+		}
+		/* A leading-dot floating constant (C11 6.4.4.2): ".5" in "x = .5". */
+		if (character == '.' && LosslessScanner.digit(self.peek(1)) && !self.endsOperand()) {
+			self.scanNumber();
+			return LEXEME_NUMBER;
+		}
+		self.linePrefix = false;
+		int ordinal = self.vocabulary.operatorIndexAt(self.source, self.position, self.length);
+		if (ordinal >= 0) {
+			self.position += self.operatorLength(ordinal);
+			return LEXEME_SYMBOL;
+		}
+		/* Any other character is a symbol of its own: one code point. */
+		int width = UTF8.width(self.source, self.length, self.position);
+		self.position += width > 0 ? width : 1;
+		return LEXEME_SYMBOL;
+	}
+
+	private int operatorLength(int ordinal) {
+		while (self.operatorLengths.length <= ordinal) { self.operatorLengths.push(-1); }
+		int known = self.operatorLengths.get(ordinal);
+		if (known >= 0) { return known; }
+		int length = self.vocabulary.operatorAt(ordinal).length;
+		self.operatorLengths.set(ordinal, length);
+		return length;
+	}
+
+	private void scanString() {
+		if (!self.atTripleQuote()) {
+			self.scanQuoted('"');
+			return;
+		}
+		self.position += 3;
+		self.linePrefix = false;
+		while (self.position < self.length) {
+			if (self.atTripleQuote()) {
+				self.position += 3;
+				return;
+			}
+			self.scanLiteralCharacter();
+		}
+	}
+
+	/* One character of a literal's body: an escape pair, a line break or anything else. */
+	private void scanLiteralCharacter() {
+		char character = self.source[self.position];
+		if (character == '\\') {
+			self.advance();
+			if (self.position >= self.length) { return; }
+			character = self.source[self.position];
+		}
+		if (character == '\r' || character == '\n') {
+			self.consumeNewline(true);
+		} else {
+			self.advance();
+		}
+	}
+
+	private void scanQuoted(char delimiter) {
+		self.advance();
+		while (self.position < self.length) {
+			if (self.source[self.position] == delimiter) {
+				self.advance();
+				return;
+			}
+			self.scanLiteralCharacter();
+		}
+	}
+
+	private void scanNumber() {
+		self.position++;
+		self.linePrefix = false;
+		bool exponent = false;
+		while (self.position < self.length) {
+			char character = self.source[self.position];
+			if (character == '_' || LosslessScanner.letter(character) || LosslessScanner.digit(character)) {
+				exponent = character == 'e' || character == 'E' || character == 'p' || character == 'P';
+				self.position++;
+			} else if ((character == '.' && self.peek(1) != '.') || ((character == '+' || character == '-') && exponent)) {
+				exponent = false;
+				self.position++;
+			} else {
+				return;
+			}
+		}
+	}
+
+	private void scanPreprocessor() {
+		while (self.position < self.length) {
+			char character = self.source[self.position];
+			if (character == '\r' || character == '\n') {
+				if (!self.spliced()) { return; }
+				self.consumeNewline(true);
+				continue;
+			}
+			self.advance();
+		}
+	}
+
+	/* Whether the directive line ends in a backslash or the `??/` trigraph. */
+	private bool spliced() {
+		int cursor = self.position - 1;
+		while (cursor >= 0 && (self.source[cursor] == ' ' || self.source[cursor] == '\t')) { cursor--; }
+		if (cursor < 0) { return false; }
+		if (self.source[cursor] == '\\') { return true; }
+		return cursor >= 2 && self.source[cursor] == '/' && self.source[cursor - 1] == '?' && self.source[cursor - 2] == '?';
+	}
+}

@@ -393,6 +393,29 @@ lsp-catalog: $(BTRCDOC) ## Refresh the LSP catalog's documentation from the stdl
 	$(NIX) $(BTRCDOC) catalog --out $(BTRCDOC_CATALOG) $(BTRCDOC_STDLIB) src/stdlib
 	$(NIX) python3 -m src.compiler.codegen.main generate
 
+# ─── Formatter (btrc-format) ────────────────────────────────────────────────
+# btrc-format is a btrc program (src/devex/format) that reads sources with the
+# self-hosted compiler's lexer and parser. bin/btrcc compiles it in a few
+# seconds. A fresh checkout has no bin/btrcc, so the reference compiler does
+# it there, which takes about a minute; it also takes over when a bin/btrcc
+# older than the sources fails. The runtime flags are the ones bin/btrcc is
+# built with: the single-threaded batch string runtime, which suits a program
+# that forks its workers, formats and exits.
+BTRC_FORMAT := build/format/bin/btrc-format
+BTRC_FORMAT_SOURCES := $(shell find src/devex/format src/compiler/btrc/frontend src/compiler/btrc/generated src/compiler/btrc/lexer src/compiler/btrc/parser src/compiler/btrc/syntax -type f \( -name '*.btrc' -o -name '*.toml' \) -print | LC_ALL=C sort)
+BTRC_FORMAT_ENTRY := src/devex/format/Main.btrc
+BTRC_FORMAT_RUNTIME := --compile-flag=-DBTRC_SINGLE_THREADED=1 --compile-flag=-DBTRC_BATCH_FAST_RUNTIME=1 --compile-flag=-O2
+
+$(BTRC_FORMAT): $(BTRC_FORMAT_SOURCES) $(BTRCC_STDLIB_SOURCES) $(BTRCC_RUNTIME_SPECS) $(BTRCDOC_NATIVE_PLAN)
+	@mkdir -p $(dir $@)
+	@if [ -x $(BTRCC_NATIVE) ] && $(NIX) $(BTRCC_NATIVE) --emit-link-plan $@.plan.json $(BTRC_FORMAT_ENTRY) -o $@.c; then \
+		echo "Compiled btrc-format with $(BTRCC_NATIVE)"; \
+	else \
+		echo "Compiling btrc-format with the reference compiler (about a minute)"; \
+		$(NIX) python3 -m src.compiler.python.main --strict-imports --emit-link-plan $@.plan.json $(BTRC_FORMAT_ENTRY) -o $@.c; \
+	fi
+	$(NIX) $(BTRCDOC_NATIVE_PLAN) $(BTRC_FORMAT_RUNTIME) --plan $@.plan.json --generated-c $@.c --output $@
+
 # ─── VSCode Extension ───────────────────────────────────────────────────────
 
 extension: generated-check ## Package VSCode extension (.vsix)
@@ -423,7 +446,7 @@ devcontainer: ## Generate .devcontainer/ and build image (DEVCONTAINER_OUTPUT=de
 clean: ## Remove all build artifacts
 	rm -rf bin/ dist/ .btrc-cache/ .devcontainer/
 	rm -rf .pytest_cache/ .ruff_cache/ htmlcov/ .coverage .coverage.* coverage.json coverage.xml
-	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/docs/ build/python-package/ build/temp.*/
+	rm -rf build/generated/ build/devex/vscode/ build/stdlib/ build/out/ build/lib/ build/bdist.*/ build/btrcc/ build/test-btrcc/ build/btrcc-test build/corpus-c/ build/docs/ build/format/ build/python-package/ build/temp.*/
 	rm -rf btrc.egg-info/ src/btrc.egg-info/
 	find src tests -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} +
 	find src tests -type d -name '*.dSYM' -prune -exec rm -rf {} +

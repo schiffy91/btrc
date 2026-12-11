@@ -1,0 +1,74 @@
+//! Where the formatter finds the language's grammar.
+
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Process;
+
+import ../../compiler/btrc/syntax/Grammar.btrc;
+
+/// The grammar the formatter reads sources by, loaded from the same
+/// `language/grammar.ebnf` the compiler uses.
+///
+/// The file is looked for in the data directory `BTRC_HOME` names; else in
+/// `../share/btrc` beside the directory of the executable; else in the btrc
+/// checkout the executable was built in. When `BTRC_HOME` is set, nothing
+/// else is tried.
+class LanguageGrammar {
+	/// The grammar; null when it was not found or could not be read.
+	public GrammarInfo? grammar = null;
+	/// Why there is no grammar; "" when there is one.
+	public string error = "";
+
+	/// Finds and loads the grammar.
+	public LanguageGrammar() {
+		string path = self.locate();
+		if (path.isEmpty()) { return; }
+		string text = FileSystem.readText(path);
+		if (text.isEmpty()) {
+			self.error = f"cannot read the language grammar: {path}";
+			return;
+		}
+		self.grammar = EbnfGrammarParser(text).parse();
+	}
+
+	/* The directory the running executable is in, links resolved; ""
+	 * when it cannot be told. */
+	private class string executableDirectory() {
+		string program = Platform.programName();
+		if (program.isEmpty()) { return ""; }
+		string? located = program.contains("/") ? program : Process.findExecutable(program);
+		if (located == null) { return ""; }
+		string resolved = FileSystem.realPath(located);
+		return resolved.isEmpty() ? "" : PathTools.dirname(resolved);
+	}
+
+	private string locate() {
+		if (Environment.has("BTRC_HOME")) {
+			string home = Environment.get("BTRC_HOME", "");
+			string configured = PathTools.join(home, "language/grammar.ebnf");
+			if (home.isEmpty() || !FileSystem.isFile(configured)) {
+				self.error = f"BTRC_HOME is missing language/grammar.ebnf: {home}";
+				return "";
+			}
+			return configured;
+		}
+		string directory = LanguageGrammar.executableDirectory();
+		if (directory.isEmpty()) {
+			self.error = "cannot find the language grammar: the executable's directory is unknown; set BTRC_HOME to the btrc data directory";
+			return "";
+		}
+		string installed = PathTools.join(PathTools.dirname(directory), "share/btrc/language/grammar.ebnf");
+		if (FileSystem.isFile(installed)) { return installed; }
+		/* A formatter built in a checkout sits a few directories below its root. */
+		string root = directory;
+		for (int level = 0; level < 6; level++) {
+			string grammar = PathTools.join(root, "src/language/grammar.ebnf");
+			if (FileSystem.isFile(grammar) && FileSystem.isFile(PathTools.join(root, "src/devex/format/Main.btrc"))) { return grammar; }
+			string parent = PathTools.dirname(root);
+			if (parent == root || parent.isEmpty()) { break; }
+			root = parent;
+		}
+		self.error = f"cannot find the language grammar: no {installed} and no btrc checkout above {directory}; set BTRC_HOME to the btrc data directory";
+		return "";
+	}
+}

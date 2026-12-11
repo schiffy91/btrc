@@ -1,0 +1,699 @@
+//! The command line of `btrc-format`: its options, its usage and help texts,
+//! and the errors it reports for arguments it cannot read.
+
+import Library.System.Platform;
+import Library.System.Terminal;
+import Library.System.Terminal.Console;
+
+import ./SourceFiles.btrc;
+import ./StyleConfig.btrc;
+
+/// What an option takes and stores.
+enum OptionKind {
+	OPTION_HELP,
+	OPTION_FLAG,
+	OPTION_SWITCH,
+	OPTION_COUNT,
+	OPTION_CHOICE,
+	OPTION_REPEATED
+};
+
+/// One option of a subcommand.
+class OptionSpec {
+	/// The `OptionKind`.
+	public int kind;
+	/// The option's long spelling, such as `--indent-width`.
+	public string name;
+	/// What the usage text calls the option's value; "" when it takes none.
+	public string metavar = "";
+	/// The values a choice accepts.
+	public Vector<string> choices = [];
+	/// The smallest count accepted.
+	public int minimum = 0;
+	/// What the help text says about the option; "" for no description.
+	public string help = "";
+
+	/// Describes an option.
+	public OptionSpec(int kind, string name, string help) {
+		self.kind = kind;
+		self.name = name;
+		self.help = help;
+	}
+
+	/// Whether the option is followed by a value.
+	public bool takesValue() { return self.kind == OPTION_COUNT || self.kind == OPTION_CHOICE || self.kind == OPTION_REPEATED; }
+
+	/// The spelling that turns a switch off, such as `--no-group-imports`.
+	public string negation() { return "--no-" + self.name.substring(2, self.name.length - 2); }
+
+	/// The option's spellings, in the order abbreviations are matched.
+	public Vector<string> spellings() {
+		if (self.kind == OPTION_HELP) { return ["-h", "--help"]; }
+		if (self.kind == OPTION_SWITCH) { return [self.name, self.negation()]; }
+		return [self.name];
+	}
+
+	/// How error messages name the option.
+	public string label() { return Strings.join(self.spellings(), "/"); }
+
+	/// The option as the usage line shows it.
+	public string usage() {
+		if (self.kind == OPTION_HELP) { return "[-h]"; }
+		if (self.kind == OPTION_SWITCH) { return f"[{self.name} | {self.negation()}]"; }
+		return self.takesValue() ? f"[{self.name} {self.metavar}]" : f"[{self.name}]";
+	}
+
+	/// The option as the help text lists it.
+	public string invocation() {
+		if (self.kind == OPTION_HELP) { return "-h, --help"; }
+		if (self.kind == OPTION_SWITCH) { return f"{self.name}, {self.negation()}"; }
+		return self.takesValue() ? f"{self.name} {self.metavar}" : self.name;
+	}
+}
+
+/// Lays out usage and help text in a fixed number of columns.
+class HelpText {
+	private int width;
+	private int longest = 0;
+	private StringBuilder text = StringBuilder();
+
+	/// Makes an empty text for a terminal `columns` wide.
+	public HelpText(int columns) { self.width = columns - 2; }
+
+	/// The width help is laid out for: `COLUMNS` when it is a positive
+	/// number, else the terminal's width, else 80.
+	class int columns() {
+		string configured = Environment.get("COLUMNS", "").trim();
+		bool digits = !configured.isEmpty() && configured.length < 7;
+		for (int index = 0; index < configured.length; index++) { digits = digits && Strings.isDigit(configured[index]); }
+		if (digits && Strings.toInt(configured) > 0) { return Strings.toInt(configured); }
+		if (Console.isTty()) {
+			TerminalSize? size = Terminal.size();
+			if (size != null && size.columns > 0) { return size.columns; }
+		}
+		return 80;
+	}
+
+	/// The text so far.
+	public string toString() { return self.text.toString(); }
+
+	/// Adds text as it is.
+	public void append(string value) { self.text.append(value); }
+
+	private class bool letter(char value) { return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || value == '_'; }
+
+	/* The places a sentence may break: its words, with a hyphenated word
+	 * also breaking after a hyphen that has two letters on each side. */
+	private class Vector<string> chunks(string sentence) {
+		Vector<string> result = [];
+		for word in Strings.split(sentence, " ") {
+			if (word.isEmpty()) { continue; }
+			if (result.length > 0) { result.push(" "); }
+			int length = word.length;
+			int start = 0;
+			for (int index = 2; index + 2 < length; index++) {
+				if (word[index] != '-' || !HelpText.letter(word[index - 1]) || !HelpText.letter(word[index - 2]) || !HelpText.letter(word[index + 1])) { continue; }
+				bool letterAfter = HelpText.letter(word[index + 2]) || (word[index + 2] == '-' && index + 3 < length && HelpText.letter(word[index + 3]));
+				if (!letterAfter) { continue; }
+				result.push(word.substring(start, index + 1 - start));
+				start = index + 1;
+			}
+			result.push(word.substring(start, length - start));
+		}
+		return result;
+	}
+
+	/// A sentence broken into lines no wider than `limit`.
+	class Vector<string> wrapped(string sentence, int limit) {
+		Vector<string> chunks = HelpText.chunks(sentence);
+		Vector<string> lines = [];
+		int index = 0;
+		while (index < chunks.length) {
+			if (chunks.get(index) == " " && lines.length > 0) { index++; }
+			StringBuilder line = StringBuilder();
+			int length = 0;
+			int kept = 0;
+			string last = "";
+			while (index < chunks.length && (length + chunks.get(index).length <= limit || kept == 0)) {
+				if (!last.isEmpty()) { line.append(last); }
+				last = chunks.get(index);
+				length += last.length;
+				kept++;
+				index++;
+			}
+			if (last != " ") { line.append(last); }
+			if (!line.isEmpty()) { lines.push(line.toString()); }
+		}
+		return lines;
+	}
+
+	/* Parts joined by spaces into lines no wider than the text, each line
+	 * indented by `indent` spaces; `lead` columns of the first line are
+	 * already taken. */
+	private Vector<string> filled(Vector<string> parts, int indent, int lead) {
+		Vector<string> lines = [];
+		StringBuilder line = StringBuilder();
+		int limit = self.width < 11 ? 11 : self.width;
+		int length = (lead >= 0 ? lead : indent) - 1;
+		bool empty = true;
+		for part in parts {
+			if (length + 1 + part.length > limit && !empty) {
+				lines.push(line.toString());
+				line = StringBuilder();
+				empty = true;
+				length = indent - 1;
+			}
+			if (empty) {
+				if (lines.length > 0 || lead < 0) { line.appendRepeat(' ', indent); }
+			} else {
+				line.appendChar(' ');
+			}
+			line.append(part);
+			empty = false;
+			length += part.length + 1;
+		}
+		if (!empty) { lines.push(line.toString()); }
+		return lines;
+	}
+
+	/// Adds a usage line, wrapped when it is wider than the text.
+	///
+	/// @param program the command the usage is for
+	/// @param options the optional parts, in order
+	/// @param positionals the positional parts, in order
+	public void usage(string program, Vector<string> options, Vector<string> positionals) {
+		string prefix = "usage: ";
+		Vector<string> all = [program];
+		all.extend(options);
+		all.extend(positionals);
+		string single = Strings.join(all, " ");
+		int limit = self.width < 11 ? 11 : self.width;
+		if (prefix.length + single.length <= limit) {
+			self.text.append(prefix + single + "\n");
+			return;
+		}
+		Vector<string> lines = [];
+		if ((prefix.length + program.length) * 4 <= limit * 3) {
+			int indent = prefix.length + program.length + 1;
+			Vector<string> leading = [program];
+			leading.extend(options.length > 0 ? options : positionals);
+			lines = self.filled(leading, indent, prefix.length);
+			if (options.length > 0) { lines.extend(self.filled(positionals, indent, -1)); }
+		} else {
+			Vector<string> parts = [];
+			parts.extend(options);
+			parts.extend(positionals);
+			Vector<string> body = self.filled(parts, prefix.length, -1);
+			if (body.length > 1) {
+				body = self.filled(options, prefix.length, -1);
+				body.extend(self.filled(positionals, prefix.length, -1));
+			}
+			lines.push(program);
+			lines.extend(body);
+		}
+		self.text.append(prefix + Strings.join(lines, "\n") + "\n");
+	}
+
+	/// Adds a paragraph after an empty line, wrapped to the text's width.
+	public void paragraph(string sentence) {
+		self.text.appendChar('\n');
+		for line in HelpText.wrapped(sentence, self.width < 11 ? 11 : self.width) {
+			self.text.append(line);
+			self.text.appendChar('\n');
+		}
+	}
+
+	/// Takes the entries of a section into account for the column every
+	/// section's descriptions start at. Call it for each section before
+	/// adding the first one.
+	///
+	/// @param entries what each line of the section describes
+	/// @param indents how far each entry is indented
+	public void measure(Vector<string> entries, Vector<int> indents) {
+		for (int index = 0; index < entries.length; index++) {
+			int length = entries.get(index).length + indents.get(index);
+			if (length > self.longest) { self.longest = length; }
+		}
+	}
+
+	/// Adds a section: a heading, then each entry with its description
+	/// beside or below it.
+	///
+	/// @param heading the section's title
+	/// @param entries what each line describes
+	/// @param descriptions the description of each entry; "" for none
+	/// @param indents how far each entry is indented
+	public void section(string heading, Vector<string> entries, Vector<string> descriptions, Vector<int> indents) {
+		int longest = self.longest;
+		int furthest = self.width - 20 > 4 ? self.width - 20 : 4;
+		if (furthest > 24) { furthest = 24; }
+		int position = longest + 2 < furthest ? longest + 2 : furthest;
+		int helpWidth = self.width - position > 11 ? self.width - position : 11;
+		self.text.append(f"\n{heading}:\n");
+		for (int index = 0; index < entries.length; index++) {
+			string entry = entries.get(index);
+			int indent = indents.get(index);
+			self.text.appendRepeat(' ', indent);
+			self.text.append(entry);
+			Vector<string> lines = HelpText.wrapped(descriptions.get(index), helpWidth);
+			if (lines.length == 0) {
+				self.text.appendChar('\n');
+				continue;
+			}
+			int entryWidth = position - indent - 2;
+			if (entry.length <= entryWidth) {
+				self.text.appendRepeat(' ', entryWidth - entry.length + 2);
+			} else {
+				self.text.appendChar('\n');
+				self.text.appendRepeat(' ', position);
+			}
+			self.text.append(lines.get(0));
+			self.text.appendChar('\n');
+			for (int line = 1; line < lines.length; line++) {
+				self.text.appendRepeat(' ', position);
+				self.text.append(lines.get(line));
+				self.text.appendChar('\n');
+			}
+		}
+	}
+}
+
+/// How one argument reads against the options of a parser.
+class ArgumentReading {
+	/// Whether the argument is a path or a value, not an option.
+	public bool positional = false;
+	/// The spellings the argument could stand for; one when it is certain.
+	public Vector<string> matches = [];
+	/// The value written after `=`, when `hasValue`.
+	public string value = "";
+	/// Whether the argument carries a value of its own.
+	public bool hasValue = false;
+	/// Whether that value is run on after a one-letter option, as in
+	/// `-hx`, and not written after `=`.
+	public bool attached = false;
+
+	/// Makes a reading that matches no option.
+	public ArgumentReading() {}
+}
+
+/// The parsed command line of one `btrc-format` run.
+///
+/// The arguments follow the conventions of the reference implementation's
+/// argument parser: a long option may be shortened to any prefix that names
+/// one option, a value may follow its option or `=`, the paths are the first
+/// run of arguments that are not options, and `--` ends the options.
+class CommandLine {
+	/// Whether the run is over before any file is read: help was printed,
+	/// or the arguments were wrong.
+	public bool finished = false;
+	/// The exit status of a finished run.
+	public int exitCode = 0;
+	/// What a finished run prints on standard output.
+	public string output = "";
+	/// What a finished run prints on standard error.
+	public string errorOutput = "";
+	/// `check` or `write`.
+	public string mode = "";
+	/// The files and directories to format, or `-` alone for standard input.
+	public Vector<string> paths = [];
+	/// The files to leave out.
+	public Vector<string> exclusions = [];
+	/// The layout policy.
+	public StyleConfig style;
+	/// Print a unified diff for each file that would change.
+	public bool showDiff = false;
+	/// How many worker processes to use; 0 for one per CPU.
+	public int jobs = 0;
+	private Vector<OptionSpec> options = [];
+	private int columns;
+
+	/// Reads the arguments that follow the program name.
+	public CommandLine(Vector<string> arguments) {
+		self.style = StyleConfig();
+		self.columns = HelpText.columns();
+		self.parse(arguments);
+	}
+
+	private void count(string name, int minimum, string help) {
+		OptionSpec option = OptionSpec(OPTION_COUNT, name, help);
+		option.metavar = "N";
+		option.minimum = minimum;
+		self.options.push(option);
+	}
+
+	private void choice(string name, Vector<string> choices) {
+		OptionSpec option = OptionSpec(OPTION_CHOICE, name, "");
+		option.choices = choices;
+		option.metavar = "{" + Strings.join(choices, ",") + "}";
+		self.options.push(option);
+	}
+
+	private void declareOptions() {
+		self.options.clear();
+		self.options.push(OptionSpec(OPTION_HELP, "--help", "show this help message and exit"));
+		OptionSpec exclude = OptionSpec(OPTION_REPEATED, "--exclude", "exclude one exact discovered .btrc file; repeat for additional intentional fixtures");
+		exclude.metavar = "FILE";
+		self.options.push(exclude);
+		self.choice("--indent-style", ["tabs", "spaces"]);
+		self.count("--indent-width", 1, "");
+		self.count("--line-width", 0, "0 disables wrapping");
+		self.options.push(OptionSpec(OPTION_SWITCH, "--single-line-signatures", "collapse function and method signatures when width permits"));
+		self.options.push(OptionSpec(OPTION_SWITCH, "--single-line-conditions", "collapse control conditions when width permits"));
+		self.options.push(OptionSpec(OPTION_SWITCH, "--single-line-statements", "collapse ordinary statements when width permits"));
+		self.options.push(OptionSpec(OPTION_SWITCH, "--single-line-data", "also collapse explicitly multiline collection and table literals"));
+		self.choice("--opening-paren", ["same-line", "next-line"]);
+		self.choice("--multiline-closing-paren", ["own-line", "same-line"]);
+		self.options.push(OptionSpec(OPTION_SWITCH, "--compact-trivial-functions", ""));
+		self.count("--blank-lines-between-functions", 0, "");
+		self.count("--blank-lines-between-fields", 0, "");
+		self.count("--blank-lines-after-class-opening", 0, "");
+		self.count("--blank-lines-before-class-closing", 0, "");
+		self.options.push(OptionSpec(OPTION_SWITCH, "--group-imports", "stable-partition std imports before user BTRC and C imports"));
+		self.count("--blank-lines-between-import-groups", 0, "");
+		self.count("--blank-lines-within-import-groups", 0, "");
+		self.count("--jobs", 1, "number of worker processes; the default is one for each CPU");
+		if (self.mode == "check") { self.options.push(OptionSpec(OPTION_FLAG, "--diff", "print a unified diff for each unformatted file")); }
+	}
+
+	private string program() { return self.mode.isEmpty() ? "btrc-format" : f"btrc-format {self.mode}"; }
+
+	private string usageText() {
+		HelpText text = HelpText(self.columns);
+		if (self.mode.isEmpty()) {
+			text.usage("btrc-format", ["[-h]"], ["{check,write} ..."]);
+			return text.toString();
+		}
+		Vector<string> parts = [];
+		for option in self.options { parts.push(option.usage()); }
+		text.usage(self.program(), parts, ["PATH [PATH ...]"]);
+		return text.toString();
+	}
+
+	private void printHelp() {
+		HelpText text = HelpText(self.columns);
+		text.append(self.usageText());
+		if (self.mode.isEmpty()) {
+			text.paragraph("Syntax-validated BTRC source formatter and style checker.");
+			Vector<string> modes = ["{check,write}", "check", "write"];
+			Vector<int> modeIndents = [2, 4, 4];
+			Vector<string> help = ["-h, --help"];
+			Vector<int> helpIndents = [2];
+			text.measure(modes, modeIndents);
+			text.measure(help, helpIndents);
+			text.section("positional arguments", modes, ["", "report files that would change", "format files atomically in place"], modeIndents);
+			text.section("options", help, ["show this help message and exit"], helpIndents);
+		} else {
+			Vector<string> positionals = ["PATH"];
+			Vector<int> positionalIndents = [2];
+			Vector<string> entries = [];
+			Vector<string> descriptions = [];
+			Vector<int> indents = [];
+			for option in self.options {
+				entries.push(option.invocation());
+				descriptions.push(option.help);
+				indents.push(2);
+			}
+			text.measure(positionals, positionalIndents);
+			text.measure(entries, indents);
+			text.section("positional arguments", positionals, ["BTRC file, directory, or '-' for standard input"], positionalIndents);
+			text.section("options", entries, descriptions, indents);
+		}
+		self.finished = true;
+		self.exitCode = 0;
+		self.output = text.toString();
+	}
+
+	/* Ends the run with a usage error of the parser in `mode`. */
+	private void fail(string message) {
+		self.finished = true;
+		self.exitCode = 2;
+		self.errorOutput = self.usageText() + f"{self.program()}: error: {message}\n";
+	}
+
+	/// Ends the run with a usage error of the top-level command.
+	public void failTopLevel(string message) {
+		self.mode = "";
+		self.fail(message);
+	}
+
+	/* How `argument` reads against `spellings`, the spellings of every
+	 * option of the parser in declaration order. */
+	private class ArgumentReading read(string argument, Vector<string> spellings) {
+		ArgumentReading reading = ArgumentReading();
+		int length = argument.length;
+		if (length == 0 || argument[0] != '-') {
+			reading.positional = true;
+			return reading;
+		}
+		if (spellings.contains(argument)) {
+			reading.matches.push(argument);
+			return reading;
+		}
+		if (length == 1) {
+			reading.positional = true;
+			return reading;
+		}
+		int equals = argument.indexOf("=");
+		string name = equals < 0 ? argument : argument.substring(0, equals);
+		if (equals >= 0) {
+			reading.hasValue = true;
+			reading.value = argument.substring(equals + 1, length - equals - 1);
+			if (spellings.contains(name)) {
+				reading.matches.push(name);
+				return reading;
+			}
+		}
+		if (argument[1] == '-') {
+			for spelling in spellings {
+				if (spelling.startsWith(name)) { reading.matches.push(spelling); }
+			}
+		} else if (argument[1] == 'h') {
+			/* `-h` with more letters run on is still a request for help. */
+			reading.matches.push("-h");
+			reading.hasValue = true;
+			reading.attached = true;
+			reading.value = argument.substring(2, length - 2);
+		}
+		if (reading.matches.length > 0) { return reading; }
+		bool numeric = Strings.isDigit(argument[1]) || (argument[1] == '.' && length > 2 && Strings.isDigit(argument[2]));
+		reading.positional = numeric || argument.indexOf(" ") >= 0;
+		return reading;
+	}
+
+	private OptionSpec optionFor(string spelling) {
+		for option in self.options {
+			if (option.spellings().contains(spelling)) { return option; }
+		}
+		throw f"no option is spelled {spelling}";
+	}
+
+	/* The whole number `text` spells, or -1 when it spells none: digits
+	 * with single underscores between them, an optional sign, and blanks
+	 * around. A negative number gives -2. */
+	private class int wholeNumber(string text) {
+		string trimmed = text.trim();
+		int length = trimmed.length;
+		int index = 0;
+		bool negative = false;
+		if (index < length && (trimmed[index] == '+' || trimmed[index] == '-')) {
+			negative = trimmed[index] == '-';
+			index++;
+		}
+		if (index >= length) { return -1; }
+		long long value = 0LL;
+		bool digitBefore = false;
+		for (; index < length; index++) {
+			char character = trimmed[index];
+			if (character == '_') {
+				if (!digitBefore || index + 1 >= length) { return -1; }
+				digitBefore = false;
+				continue;
+			}
+			if (!Strings.isDigit(character)) { return -1; }
+			value = value * 10LL + (long long)(character - '0');
+			if (value > 2000000000LL) { value = 2000000000LL; }
+			digitBefore = true;
+		}
+		if (negative && value > 0LL) { return -2; }
+		return (int)value;
+	}
+
+	/* Stores one option's value. Returns false after reporting an error. */
+	private bool store(OptionSpec option, string spelling, string value) {
+		if (option.kind == OPTION_REPEATED) {
+			self.exclusions.push(value);
+			return true;
+		}
+		if (option.kind == OPTION_CHOICE) {
+			if (!option.choices.contains(value)) {
+				Vector<string> quoted = [];
+				for choice in option.choices { quoted.push(PathSpelling.quoted(choice)); }
+				self.fail(f"argument {option.label()}: invalid choice: {PathSpelling.quoted(value)} (choose from {Strings.join(quoted, ", ")})");
+				return false;
+			}
+			if (option.name == "--indent-style") { self.style.indentStyle = value == "tabs" ? INDENT_TABS : INDENT_SPACES; }
+			if (option.name == "--opening-paren") { self.style.openingParen = value == "same-line" ? OPENING_PAREN_SAME_LINE : OPENING_PAREN_NEXT_LINE; }
+			if (option.name == "--multiline-closing-paren") { self.style.multilineClosingParen = value == "own-line" ? CLOSING_PAREN_OWN_LINE : CLOSING_PAREN_SAME_LINE; }
+			return true;
+		}
+		if (option.kind == OPTION_COUNT) {
+			int number = CommandLine.wholeNumber(value);
+			string problem = "";
+			if (number == -1) {
+				problem = "must be an integer";
+			} else if (number == -2) {
+				problem = "cannot be negative";
+			} else if (number < option.minimum) {
+				problem = "must be at least 1";
+			}
+			if (!problem.isEmpty()) {
+				self.fail(f"argument {option.label()}: {problem}");
+				return false;
+			}
+			if (option.name == "--indent-width") { self.style.indentWidth = number; }
+			if (option.name == "--line-width") { self.style.lineWidth = number; }
+			if (option.name == "--blank-lines-between-functions") { self.style.blankLinesBetweenFunctions = number; }
+			if (option.name == "--blank-lines-between-fields") { self.style.blankLinesBetweenFields = number; }
+			if (option.name == "--blank-lines-after-class-opening") { self.style.blankLinesAfterClassOpening = number; }
+			if (option.name == "--blank-lines-before-class-closing") { self.style.blankLinesBeforeClassClosing = number; }
+			if (option.name == "--blank-lines-between-import-groups") { self.style.blankLinesBetweenImportGroups = number; }
+			if (option.name == "--blank-lines-within-import-groups") { self.style.blankLinesWithinImportGroups = number; }
+			if (option.name == "--jobs") { self.jobs = number; }
+			return true;
+		}
+		bool on = spelling == option.name;
+		if (option.name == "--diff") { self.showDiff = true; }
+		if (option.name == "--single-line-signatures") { self.style.singleLineSignatures = on; }
+		if (option.name == "--single-line-conditions") { self.style.singleLineConditions = on; }
+		if (option.name == "--single-line-statements") { self.style.singleLineStatements = on; }
+		if (option.name == "--single-line-data") { self.style.singleLineData = on; }
+		if (option.name == "--compact-trivial-functions") { self.style.compactTrivialFunctions = on; }
+		if (option.name == "--group-imports") { self.style.groupImports = on; }
+		return true;
+	}
+
+	/* Whether a request for help that carries a value is refused, as
+	 * `--help=1` and `-h-x` are; `-hx` is not. Reports the error when so. */
+	private bool helpRefused(ArgumentReading reading) {
+		if (!reading.hasValue || (reading.attached && !reading.value.startsWith("-"))) { return false; }
+		self.fail(f"argument -h/--help: ignored explicit argument {PathSpelling.quoted(reading.value)}");
+		return true;
+	}
+
+	private void parse(Vector<string> arguments) {
+		Vector<string> unknown = [];
+		int index = 0;
+		Vector<string> topLevel = ["-h", "--help"];
+		bool optionsEnded = false;
+		while (index < arguments.length && self.mode.isEmpty()) {
+			string argument = arguments.get(index);
+			index++;
+			if (!optionsEnded && argument == "--") {
+				optionsEnded = true;
+				continue;
+			}
+			ArgumentReading reading = CommandLine.read(argument, topLevel);
+			if (optionsEnded || reading.positional) {
+				if (argument != "check" && argument != "write") {
+					self.fail(f"argument mode: invalid choice: {PathSpelling.quoted(argument)} (choose from 'check', 'write')");
+					return;
+				}
+				self.mode = argument;
+			} else if (reading.matches.length > 0) {
+				if (!self.helpRefused(reading)) { self.printHelp(); }
+				return;
+			} else {
+				unknown.push(argument);
+			}
+		}
+		if (self.mode.isEmpty()) {
+			self.fail("the following arguments are required: mode");
+			return;
+		}
+		self.declareOptions();
+		Vector<string> spellings = [];
+		for option in self.options { spellings.extend(option.spellings()); }
+
+		optionsEnded = false;
+		bool pathsRead = false;
+		while (index < arguments.length) {
+			/* A run of arguments that are not options: the first run is
+			 * the paths. A `--` in a later run is itself left over. */
+			Vector<string> run = [];
+			int separator = -1;
+			while (index < arguments.length) {
+				string argument = arguments.get(index);
+				if (!optionsEnded && argument == "--") {
+					optionsEnded = true;
+					separator = run.length;
+				} else if (!optionsEnded && !CommandLine.read(argument, spellings).positional) {
+					break;
+				}
+				run.push(argument);
+				index++;
+			}
+			bool named = run.length > (separator >= 0 ? 1 : 0);
+			if (named && !pathsRead) {
+				if (separator >= 0) { run.remove(separator); }
+				self.paths = run;
+				pathsRead = true;
+			} else {
+				unknown.extend(run);
+			}
+			if (index >= arguments.length) { break; }
+
+			string argument = arguments.get(index);
+			index++;
+			ArgumentReading reading = CommandLine.read(argument, spellings);
+			if (reading.matches.length > 1) {
+				self.fail(f"ambiguous option: {argument} could match {Strings.join(reading.matches, ", ")}");
+				return;
+			}
+			if (reading.matches.length == 0) {
+				unknown.push(argument);
+				continue;
+			}
+			string spelling = reading.matches.get(0);
+			OptionSpec option = self.optionFor(spelling);
+			if (option.kind == OPTION_HELP) {
+				if (!self.helpRefused(reading)) { self.printHelp(); }
+				return;
+			}
+			if (!option.takesValue()) {
+				if (reading.hasValue) {
+					self.fail(f"argument {option.label()}: ignored explicit argument {PathSpelling.quoted(reading.value)}");
+					return;
+				}
+				self.store(option, spelling, "");
+				continue;
+			}
+			string value = reading.value;
+			if (!reading.hasValue) {
+				if (index >= arguments.length || arguments.get(index) == "--" || !CommandLine.read(arguments.get(index), spellings).positional) {
+					self.fail(f"argument {option.label()}: expected one argument");
+					return;
+				}
+				value = arguments.get(index);
+				index++;
+			}
+			if (!self.store(option, spelling, value)) { return; }
+		}
+		if (!pathsRead) {
+			self.fail("the following arguments are required: PATH");
+			return;
+		}
+		if (unknown.length > 0) {
+			self.failTopLevel(f"unrecognized arguments: {Strings.join(unknown, " ")}");
+			return;
+		}
+		if (self.paths.contains("-")) {
+			if (self.paths.length != 1) {
+				self.failTopLevel("'-' cannot be combined with filesystem paths");
+			} else if (self.exclusions.length > 0) {
+				self.failTopLevel("--exclude cannot be used with standard input");
+			} else if (self.mode == "write") {
+				self.failTopLevel("write mode requires a filesystem path");
+			}
+		}
+	}
+}

@@ -1,0 +1,158 @@
+//! How indentation treats `#if` regions.
+
+import ./SourceView.btrc;
+import ./Spelling.btrc;
+
+/// What a conditional directive line does to the indentation walk.
+enum ConditionalMark {
+	MARK_NONE,
+	MARK_OPEN,
+	MARK_BRANCH,
+	MARK_CLOSE
+};
+
+/// What kind of conditional directive a line holds.
+enum ConditionalDirective {
+	DIRECTIVE_OTHER,
+	DIRECTIVE_OPENING,
+	DIRECTIVE_BRANCH,
+	DIRECTIVE_END
+};
+
+/// How indentation treats the `#if` regions of one source.
+///
+/// A region whose every group is balanced in `{}`, `()` and `[]` is indented
+/// normally, each group from the depth at its opening directive: the opening
+/// line saves that state, a branch line restores it, and the closing line
+/// drops it. Any other region, or one without `#endif`, is kept verbatim, and
+/// only its first group counts toward the depth after it.
+class ConditionalLayout {
+	private Vector<bool> verbatimLines = [];
+	private Vector<bool> skippedLines = [];
+	private Vector<int> marks = [];
+	private bool hasRegions = false;
+
+	/// Finds the conditional regions of `view`.
+	public ConditionalLayout(SourceView view) {
+		int lastLine = view.lineCount;
+		Vector<Vector<int>> regions = [];
+		Vector<int> open = [];
+		for (int number = 1; number <= lastLine; number++) {
+			int first = ConditionalLayout.firstToken(view, number);
+			if (first < 0 || view.tokenKinds.get(first) != LEXEME_PREPROCESSOR) { continue; }
+			int directive = ConditionalLayout.directive(view, first);
+			if (directive == DIRECTIVE_OPENING) {
+				Vector<int> region = [number];
+				open.push(regions.length);
+				regions.push(region);
+			} else if (directive == DIRECTIVE_BRANCH && open.length > 0) {
+				regions.get(open.get(open.length - 1)).push(number);
+			} else if (directive == DIRECTIVE_END && open.length > 0) {
+				regions.get(open.pop()).push(-number);
+			}
+		}
+		for index in open { regions.get(index).push(-(lastLine + 1)); }
+		if (regions.length == 0) { return; }
+		self.hasRegions = true;
+		for (int line = 0; line <= lastLine + 2; line++) {
+			self.verbatimLines.push(false);
+			self.skippedLines.push(false);
+			self.marks.push(MARK_NONE);
+		}
+		for region in regions {
+			int count = region.length;
+			int end = -region.get(count - 1);
+			int start = region.get(0);
+			if (self.verbatimLines.get(start)) { continue; }
+			bool balanced = end <= lastLine;
+			for (int index = 0; balanced && index + 1 < count; index++) {
+				int upper = index + 2 == count ? end : region.get(index + 1);
+				balanced = ConditionalLayout.balanced(view, region.get(index), upper);
+			}
+			if (balanced) {
+				self.marks.set(start, MARK_OPEN);
+				for (int index = 1; index + 1 < count; index++) { self.marks.set(region.get(index), MARK_BRANCH); }
+				self.marks.set(end, MARK_CLOSE);
+				continue;
+			}
+			for (int line = start; line <= end; line++) { self.verbatimLines.set(line, true); }
+			if (count > 2) {
+				for (int line = region.get(1); line <= end; line++) { self.skippedLines.set(line, true); }
+			}
+		}
+		for (int line = 0; line <= lastLine + 2; line++) {
+			if (self.verbatimLines.get(line)) { self.marks.set(line, MARK_NONE); }
+		}
+	}
+
+	/// Whether line `number`, counted from 1, is kept exactly as written.
+	public bool verbatim(int number) { return self.hasRegions && self.verbatimLines.get(number); }
+
+	/// Whether line `number` is kept as written and its brackets do not count
+	/// toward the depth after its region.
+	public bool skipped(int number) { return self.hasRegions && self.skippedLines.get(number); }
+
+	/// The `ConditionalMark` of line `number`.
+	public int mark(int number) { return self.hasRegions ? self.marks.get(number) : MARK_NONE; }
+
+	/* The first token on line `number`, or -1. */
+	private class int firstToken(SourceView view, int number) { return number < view.lineFirstTokens.length ? view.lineFirstTokens.get(number) : -1; }
+
+	/// What kind of conditional directive the directive token `token` is.
+	///
+	/// @param view the indexed source
+	/// @param token a token of kind `LEXEME_PREPROCESSOR`
+	/// @returns its `ConditionalDirective`
+	class int directive(SourceView view, int token) {
+		string source = view.source;
+		int end = view.tokenEnd(token);
+		int index = view.tokenStart(token) + 1;
+		while (index < end && (source[index] == ' ' || source[index] == '\t')) { index++; }
+		int nameEnd = index;
+		while (nameEnd < end) {
+			char value = source[nameEnd];
+			/* A character outside ASCII is taken as part of the name. */
+			bool named = value == '_' || (value >= '0' && value <= '9') || (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (int)(unsigned char)value >= 0x80;
+			if (!named) { break; }
+			nameEnd++;
+		}
+		string name = source.substring(index, nameEnd - index);
+		if (name == "if" || name == "ifdef" || name == "ifndef") { return DIRECTIVE_OPENING; }
+		if (name == "elif" || name == "else" || name == "elifdef" || name == "elifndef") { return DIRECTIVE_BRANCH; }
+		return name == "endif" ? DIRECTIVE_END : DIRECTIVE_OTHER;
+	}
+
+	/// Whether token `token` is a conditional directive.
+	class bool conditional(SourceView view, int token) { return view.tokenKinds.get(token) == LEXEME_PREPROCESSOR && ConditionalLayout.directive(view, token) != DIRECTIVE_OTHER; }
+
+	/* Whether the lines strictly between two directive lines close every
+	 * bracket they open and nothing else. */
+	private class bool balanced(SourceView view, int first, int second) {
+		int braces = 0;
+		int parens = 0;
+		int brackets = 0;
+		for (int number = first + 1; number < second; number++) {
+			int token = ConditionalLayout.firstToken(view, number);
+			if (token < 0) { continue; }
+			int last = view.lineLastTokens.get(number);
+			for (; token <= last; token++) {
+				int spelling = view.tokenSpellings.get(token);
+				if (spelling == SPELL_OPEN_BRACE) {
+					braces++;
+				} else if (spelling == SPELL_CLOSE_BRACE) {
+					braces--;
+				} else if (spelling == SPELL_OPEN_PAREN) {
+					parens++;
+				} else if (spelling == SPELL_CLOSE_PAREN) {
+					parens--;
+				} else if (spelling == SPELL_OPEN_BRACKET) {
+					brackets++;
+				} else if (spelling == SPELL_CLOSE_BRACKET) {
+					brackets--;
+				}
+				if (braces < 0 || parens < 0 || brackets < 0) { return false; }
+			}
+		}
+		return braces == 0 && parens == 0 && brackets == 0;
+	}
+}
