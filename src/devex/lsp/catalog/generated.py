@@ -998,6 +998,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("floatToHalf", "unsigned short", "method", (("float", "value"),), "IEEE-754 binary32 to binary16, rounding to nearest even."),
         BuiltinMemberSpec("halfToFloat", "float", "method", (("unsigned short", "halfBits"),), "IEEE-754 binary16 to binary32, exactly."),
     )),
+    ("WebCanvasSurface", (
+        BuiltinMemberSpec("source", "BtrcGpuSurfaceSource", "method", (("string", "selector"),), "source"),
+    )),
     ("L2CAP", (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has L2CAP channels at all."),
         BuiltinMemberSpec("deadlineAfter", "long long", "method", (("int", "timeoutMilliseconds"),), "The monotonic deadline a timeout ends at."),

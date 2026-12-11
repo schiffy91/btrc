@@ -195,6 +195,12 @@ class NativeSysroot:
             self._read("include/any-windows-any/windows.h")
             identity_file = "include/any-windows-any/_mingw_mac.h"
             content = self._read(identity_file)
+        elif kind == "emscripten":
+            # Emscripten's cache sysroot: its libc headers, and the generated
+            # header that carries the SDK's version.
+            self._read("include/emscripten.h")
+            identity_file = "include/emscripten/version.h"
+            content = self._read(identity_file)
         else:
             self._fail("this sysroot kind is validated only on its runner")
         digest = hashlib.sha256()
@@ -883,6 +889,10 @@ class NativeDeclarationImporter:
             # A zig MinGW sysroot keeps the Windows SDK headers where its
             # validation found windows.h (NativeSysroot.validate).
             arguments.extend(("-isystem", os.path.join(sysroot, "include", "any-windows-any")))
+        elif plan.target.operating_system == "web":
+            # Emscripten's cache sysroot keeps its libc headers in include,
+            # where its validation found emscripten.h.
+            arguments.extend(("-isystem", os.path.join(sysroot, "include")))
         if binding.language == "c++":
             for directory in self._cxx_toolchain_includes(binding.standard, target, sysroot):
                 arguments.extend(("-isystem", directory))

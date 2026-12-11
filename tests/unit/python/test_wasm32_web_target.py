@@ -267,9 +267,15 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
     assert toolchain.drivers == {"cc": [str(bin_dir / "emcc")], "cxx": [str(bin_dir / "em++")]}
     assert toolchain.runtime_libraries() == ["-lm"]
     assert toolchain.link_arguments(gpu_linked=False) == ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1"]
-    assert toolchain.link_arguments(gpu_linked=True) == ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1", "-sUSE_WEBGPU=1"]
+    # Emscripten 5 has no -sUSE_WEBGPU: Library.GPU binds navigator.gpu itself and waits through Asyncify.
+    assert toolchain.link_arguments(gpu_linked=True) == [
+        "-sWASM=1",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sASYNCIFY",
+        "-sASYNCIFY_STACK_SIZE=262144",
+    ]
 
-    # Non-GPU link plan build publishes both .js and .wasm sidecar without -sUSE_WEBGPU=1.
+    # Non-GPU link plan build publishes both .js and .wasm sidecar without -sASYNCIFY.
     pkg_root = tmp_path / "pkg"
     pkg_root.mkdir()
     unit_c = pkg_root / "helper.c"
@@ -300,6 +306,7 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
         assert "-sWASM=1" in report.link_command
         assert "-sALLOW_MEMORY_GROWTH=1" in report.link_command
         assert "-sUSE_WEBGPU=1" not in report.link_command
+        assert "-sASYNCIFY" not in report.link_command
         assert "-lm" in report.link_command
         assert "-pthread" not in report.link_command
 
@@ -310,7 +317,7 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
         )
         assert "-sSIDE_MODULE=1" in shared_report.link_command
 
-        # GPU-linked plan automatically adds -sUSE_WEBGPU=1.
+        # GPU-linked plan automatically adds -sASYNCIFY and never the removed -sUSE_WEBGPU=1.
         gpu_pkg = tmp_path / "gpu_pkg"
         gpu_pkg.mkdir()
         gpu_unit = gpu_pkg / "WebGPUCanvas.c"
@@ -323,7 +330,8 @@ def test_emscripten_toolchain_mocked_build_and_webgpu_flag(tmp_path: Path, monke
 
         gpu_out = tmp_path / "out/gpu_app.js"
         gpu_report = builder.build(plan_path=gpu_plan_path, generated_c=primary_c, output=gpu_out)
-        assert "-sUSE_WEBGPU=1" in gpu_report.link_command
+        assert "-sASYNCIFY" in gpu_report.link_command
+        assert "-sUSE_WEBGPU=1" not in gpu_report.link_command
         assert gpu_out.is_file() and gpu_out.with_suffix(".wasm").is_file()
 
     # pkg-config is refused for web-wasm32.

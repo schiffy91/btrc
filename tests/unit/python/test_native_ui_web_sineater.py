@@ -70,12 +70,19 @@ def test_native_plan_wires_asyncify_for_web_dom_and_skips_side_modules(
         "-sWASM=1",
         "-sALLOW_MEMORY_GROWTH=1",
         "-sASYNCIFY",
+        "-sASYNCIFY_STACK_SIZE=262144",
     ]
     assert toolchain.link_arguments(gpu_linked=True, asyncify=True) == [
         "-sWASM=1",
         "-sALLOW_MEMORY_GROWTH=1",
-        "-sUSE_WEBGPU=1",
         "-sASYNCIFY",
+        "-sASYNCIFY_STACK_SIZE=262144",
+    ]
+    assert toolchain.link_arguments(gpu_linked=True, asyncify=False) == [
+        "-sWASM=1",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sASYNCIFY",
+        "-sASYNCIFY_STACK_SIZE=262144",
     ]
 
     pkg_root = tmp_path / "ui_pkg"
@@ -98,7 +105,7 @@ def test_native_plan_wires_asyncify_for_web_dom_and_skips_side_modules(
     ui_plan_path = tmp_path / "ui_plan.json"
     ui_plan_path.write_text(_canonical_json(ui_plan), encoding="utf-8")
 
-    # Combined Web UI + GPU plan gets both -sUSE_WEBGPU=1 and -sASYNCIFY.
+    # Combined Web UI + GPU plan gets -sASYNCIFY once and never the removed -sUSE_WEBGPU=1.
     combo_plan = NativeLinkPlan.empty(PackageTarget.parse("web-wasm32")).as_dict()
     combo_plan["packages"] = [
         {"dependencies": {}, "name": "btrc_stdlib_gpu", "root": str(gpu_pkg)},
@@ -124,8 +131,8 @@ def test_native_plan_wires_asyncify_for_web_dom_and_skips_side_modules(
         assert "-sUSE_WEBGPU=1" not in ui_report.link_command
 
         combo_report = builder.build(plan_path=combo_plan_path, generated_c=primary_c, output=out_dir / "combo.js")
-        assert "-sASYNCIFY" in combo_report.link_command
-        assert "-sUSE_WEBGPU=1" in combo_report.link_command
+        assert combo_report.link_command.count("-sASYNCIFY") == 1
+        assert "-sUSE_WEBGPU=1" not in combo_report.link_command
 
         # Side modules keep -sSIDE_MODULE=1 and omit -sASYNCIFY.
         side_report = builder.build_library(

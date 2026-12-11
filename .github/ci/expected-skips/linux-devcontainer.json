@@ -48,6 +48,7 @@
         "tests/unit/python/test_image_codec_and_raw.py",
         "tests/unit/python/test_image_grid.py",
         "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_shim_painter_color_spaces.py",
         "tests/unit/python/test_ui_telemetry_and_driver.py"
       ],
       "reason": "^requires macOS and the explicitly built native header reader$",
@@ -789,6 +790,30 @@
       "category": "platform",
       "covered_by": [],
       "note": "Cross-target native-binding transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which x86_64-linux dev shells do not carry."
+    },
+    {
+      "id": "webgpu-browser-bound",
+      "files": [
+        "tests/unit/python/test_gpu_webgpu_driver.py",
+        "tests/unit/python/test_media_dsp_parity.py"
+      ],
+      "nodes": [
+        "tests/unit/python/test_gpu_webgpu_driver.py::*",
+        "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32"
+      ],
+      "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
+      "category": "missing-sdk",
+      "gating": {
+        "env": [
+          "EM_CACHE",
+          "BTRC_CHROME"
+        ],
+        "tools": [
+          "emcc"
+        ]
+      },
+      "covered_by": [],
+      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

@@ -2,18 +2,15 @@
 
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
-#if !defined(BTRC_PLATFORM_WEB)
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
-#endif
 import Library.Media.DSP.DspHelpers;
 import Library.Media.DSP.DspKernelMath;
 import Library.Media.DSP.DspKernels;
 import Library.Media.DSP.IDSP;
 import Library.Media.DSP.Signal;
 
-#if !defined(BTRC_PLATFORM_WEB)
 /// Concrete `GPUBuffer<float>` residency handle owned by a `SignalBuffer` and indexed by `GPUDSP`.
 class SignalGpuBufferSlot implements ISignalGpuBuffer {
 	private GPUBuffer<float>? _buffer;
@@ -78,7 +75,6 @@ class SignalGpuBufferSlot implements ISignalGpuBuffer {
 
 	public void __del__() { self.close(); }
 }
-#endif
 
 /// Portable `Library.GPU` compute backend implementing every `IDSP` operation in parallel on Metal, Vulkan, CUDA, or WebGPU.
 ///
@@ -87,7 +83,6 @@ class SignalGpuBufferSlot implements ISignalGpuBuffer {
 /// minimal dispatch overhead.
 class GPUDSP implements IDSP {
 	private class long _nextOwnerToken = 1L;
-#if !defined(BTRC_PLATFORM_WEB)
 	private GPUDevice? _device = null;
 	private long _ownerToken = 0L;
 	private Vector<GPUBuffer<float>?> _signalTable = [];
@@ -125,7 +120,6 @@ class GPUDSP implements IDSP {
 	private int _batchSampleCursor = 0;
 	private Vector<GPUBuffer<float>> _recycledSignals = [];
 	private Array<int> _batchActiveFlag = Array(1);
-#endif
 	private string _backendName = "GPUDSP (unavailable)";
 	private bool _hardwareAccelerated = false;
 	private long _dispatches = 0L;
@@ -133,17 +127,10 @@ class GPUDSP implements IDSP {
 	private bool _closed = false;
 
 	/// Reports whether a hardware GPU compute device can be opened on this host. Never throws.
-	class bool isAvailable() {
-#if !defined(BTRC_PLATFORM_WEB)
-		return GPUDevice.isAvailable();
-#else
-		return false;
-#endif
-	}
+	class bool isAvailable() { return GPUDevice.isAvailable(); }
 
 	/// Opens a persistent `GPUDevice` and pre-warms all 44 DSP compute pipelines.
 	public GPUDSP() {
-#if !defined(BTRC_PLATFORM_WEB)
 		if (!GPUDevice.isAvailable()) { throw "GPUDSP: no hardware GPU device is available"; }
 		GPUDevice device = GPUDevice.openForCompute();
 		self._device = device;
@@ -158,14 +145,11 @@ class GPUDSP implements IDSP {
 			driverLabel = "Vulkan";
 		} else if (kind == GPU_BACKEND_CUDA) {
 			driverLabel = "CUDA";
+		} else if (kind == GPU_BACKEND_WEBGPU) {
+			driverLabel = "WebGPU";
 		}
 		self._backendName = f"GPUDSP ({device.name()}, {driverLabel})";
 		self.preparePipelines(device);
-#else
-		self._backendName = "GPUDSP (WebGPU pending)";
-		self._hardwareAccelerated = false;
-		throw "GPUDSP: WebGPU host driver is not available in this build";
-#endif
 	}
 
 	/// References every compute shader entry so ahead-of-time shader emitters retain all 57 DSP kernels.
@@ -232,7 +216,6 @@ class GPUDSP implements IDSP {
 		return shaders.length;
 	}
 
-#if !defined(BTRC_PLATFORM_WEB)
 	private void preparePipelines(GPUDevice device) {
 		device.prepare(dspAggregateInit);
 		device.prepare(dspAggregateAdd);
@@ -599,7 +582,6 @@ class GPUDSP implements IDSP {
 		for (int i = 0; i < count; i++) { out.push(arr[i]); }
 		return out;
 	}
-#endif
 
 	/// Returns `DSP_BACKEND_GPU`.
 	public DspBackendKind backendKind() { return DSP_BACKEND_GPU; }
@@ -616,12 +598,9 @@ class GPUDSP implements IDSP {
 	/// Releases all pooled GPU buffers and closes the persistent device. Idempotent.
 	public void close() {
 		if (self._closed) { return; }
-#if !defined(BTRC_PLATFORM_WEB)
 		self.flushActiveBatch();
 		self._batchDepth = 0;
-#endif
 		self._closed = true;
-#if !defined(BTRC_PLATFORM_WEB)
 		if (self._scratchA != null) { self._scratchA.close(); self._scratchA = null; }
 		if (self._scratchB != null) { self._scratchB.close(); self._scratchB = null; }
 		if (self._scratchC != null) { self._scratchC.close(); self._scratchC = null; }
@@ -669,25 +648,20 @@ class GPUDSP implements IDSP {
 			self._device.close();
 			self._device = null;
 		}
-#endif
 	}
 
 	public void __del__() { self.close(); }
 
 	/// Begins a single-submit GPU command recording batch (nestable).
 	public void beginBatch() {
-#if !defined(BTRC_PLATFORM_WEB)
 		self.requireDevice();
 		self._batchDepth = self._batchDepth + 1;
-#endif
 	}
 
 	/// Ends a GPU command recording batch and submits all accumulated commands with one barrier when depth reaches zero.
 	public void endBatch() {
-#if !defined(BTRC_PLATFORM_WEB)
 		if (self._batchDepth > 0) { self._batchDepth = self._batchDepth - 1; }
 		if (self._batchDepth == 0) { self.flushActiveBatch(); }
-#endif
 	}
 
 	/// Allocates a new signal buffer (GPU storage attaches lazily on first dispatch).
@@ -695,7 +669,6 @@ class GPUDSP implements IDSP {
 
 	/// Combines arbitrary `in-degree = N` aligned signals in parallel on the GPU in one command batch.
 	public SignalBuffer aggregate(Vector<SignalBuffer> inputs, Vector<float> weights, DspAggregationMode mode, float softClipCeiling = 0.98f) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		if (inputs.isEmpty()) { throw "GPUDSP.aggregate: inputs must not be empty"; }
 		SignalSpec spec = inputs[0].spec;
@@ -744,14 +717,10 @@ class GPUDSP implements IDSP {
 		out.markGpuModified();
 		self.recordGpuDispatch();
 		return out;
-#else
-		throw "GPUDSP.aggregate: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Applies per-sample linearly smoothed stereo gain/pan ramps across all tracks in parallel on GPU.
 	public void applyGainPanRamp(SignalBuffer signal, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		int tracks = signal.spec.tracks;
 		int total = signal.spec.totalSamples();
@@ -775,14 +744,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		signal.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.applyGainPanRamp: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Applies parallel integer per-track delay shifts on GPU. Safe for in-place `input == output`.
 	public void delayShift(SignalBuffer input, SignalBuffer output, Vector<int> delaySamplesPerTrack) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "delayShift");
 		int tracks = input.spec.tracks;
@@ -805,14 +770,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.delayShift: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Applies a sample-accurate equal-power or linear crossfade from `a` to `b` on GPU.
 	public void crossfade(SignalBuffer a, SignalBuffer b, SignalBuffer output, int startFrame, int fadeFrames, bool equalPower = true) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(a.spec, b.spec, "crossfade");
 		self.requireSameSpec(a.spec, output.spec, "crossfade");
@@ -832,14 +793,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.crossfade: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Applies parallel tanh saturation (1x or 4x oversampled) + 5 Hz DC removal on GPU in one batch.
 	public void waveshapeTanhDrive(SignalBuffer input, SignalBuffer output, float drive, float outputGain, float mix, bool oversample4x = true) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "waveshapeTanhDrive");
 		int total = input.spec.totalSamples();
@@ -869,14 +826,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.waveshapeTanhDrive: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels on GPU.
 	public void filterTptSvfBatch(SignalBuffer input, SignalBuffer output, Vector<DspSvfBandParams> bands) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "filterTptSvfBatch");
 		int total = input.spec.totalSamples();
@@ -922,14 +875,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.filterTptSvfBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs parallel causal FIR convolution across all tracks, channels, and frames on GPU.
 	public void firConvolveBatch(SignalBuffer input, SignalBuffer output, Vector<float> taps) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "firConvolveBatch");
 		if (taps.isEmpty()) {
@@ -956,14 +905,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.firConvolveBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Computes parallel batched Radix-2 FFT magnitude spectra on GPU in a single command batch.
 	public void fftMagnitudeSpectrum(SignalBuffer input, int fftSize, Vector<float> outMagnitudes) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		int log2N = DspHelpers.powerOfTwoLog2(fftSize, "GPUDSP.fftMagnitudeSpectrum");
 		var inBuf = self.syncInputToGpu(device, input);
@@ -994,14 +939,10 @@ class GPUDSP implements IDSP {
 		outMagnitudes.clear();
 		outMagnitudes.reserve(magTotal);
 		for (int i = 0; i < magTotal; i++) { outMagnitudes.push(mags[i]); }
-#else
-		throw "GPUDSP.fftMagnitudeSpectrum: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time in parallel on GPU.
 	public Vector<float> computeChromagram(SignalBuffer input, int hopFrames, int windowFrames) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		var inBuf = self.syncInputToGpu(device, input);
 		int hop = hopFrames < 1 ? 1 : hopFrames;
@@ -1021,14 +962,10 @@ class GPUDSP implements IDSP {
 		self.commitForReadback(batch);
 		self.recordGpuDispatch();
 		return self.readFloatVector(chromaBuf, totalBins);
-#else
-		throw "GPUDSP.computeChromagram: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Computes the YIN CMNDF difference function across `minLag..maxLag` in parallel on GPU.
 	public Vector<float> computeYinCmndf(SignalBuffer input, int trackIndex, int startFrame, int windowFrames, int minLag, int maxLag) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		if (trackIndex < 0 || trackIndex >= input.spec.tracks) { throw f"GPUDSP.computeYinCmndf: trackIndex {trackIndex} out of range"; }
 		if (windowFrames < 1) { throw f"GPUDSP.computeYinCmndf: windowFrames must be >= 1, got {windowFrames}"; }
@@ -1046,14 +983,10 @@ class GPUDSP implements IDSP {
 		self.commitForReadback(batch);
 		self.recordGpuDispatch();
 		return self.readFloatVector(cmndfBuf, lagCount);
-#else
-		throw "GPUDSP.computeYinCmndf: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid on GPU in one batch.
 	public SignalPeakLod computePeakLodPyramid(SignalBuffer input, int baseBucketFrames = 64, int levels = 4) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		if (baseBucketFrames < 1) { throw f"GPUDSP.computePeakLodPyramid: baseBucketFrames must be >= 1, got {baseBucketFrames}"; }
 		if (levels < 1) { throw f"GPUDSP.computePeakLodPyramid: levels must be >= 1, got {levels}"; }
@@ -1104,14 +1037,10 @@ class GPUDSP implements IDSP {
 			lod.addLevel(SignalPeakLodLevel(lvl, levelBucketFrames[lvl], tracks, levelBuckets[lvl], minVals, maxVals, rmsVals));
 		}
 		return lod;
-#else
-		throw "GPUDSP.computePeakLodPyramid: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Measures per-track RMS and absolute peak in parallel on GPU via two-pass chunked reduction.
 	public Vector<float> measureTrackRmsAndPeak(SignalBuffer input) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		var inBuf = self.syncInputToGpu(device, input);
 		int tracks = input.spec.tracks;
@@ -1130,14 +1059,10 @@ class GPUDSP implements IDSP {
 		self.commitForReadback(batch);
 		self.recordGpuDispatch();
 		return self.readFloatVector(outBuf, tracks * 2);
-#else
-		throw "GPUDSP.measureTrackRmsAndPeak: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place on GPU.
 	public void sanitize(SignalBuffer signal) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		int total = signal.spec.totalSamples();
 		var sigBuf = self.syncInputToGpu(device, signal);
@@ -1146,14 +1071,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		signal.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.sanitize: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs parallel dynamics processing (Compressor, Limiter, Gate, De-Esser) on GPU and returns per-track peak GR in dB.
 	public Vector<float> dynamicsProcessBatch(SignalBuffer input, SignalBuffer output, DspDynamicsParams params, SignalBuffer? sidechain = null) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "dynamicsProcessBatch");
 		SignalBuffer sc = sidechain != null ? sidechain : input;
@@ -1178,14 +1099,10 @@ class GPUDSP implements IDSP {
 		output.markGpuModified();
 		self.recordGpuDispatch();
 		return self.readFloatVector(grBuf, tracks);
-#else
-		throw "GPUDSP.dynamicsProcessBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs a fused single-pass register-resident channel strip (`4-band SVF -> Dynamics -> 4x Tape Drive -> Gain/Pan`) on GPU.
 	public void processChannelStripBatch(SignalBuffer input, SignalBuffer output, DspChannelStripParams params, DspChannelStripState? state = null) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "processChannelStripBatch");
 		if (state != null) { state.requireMatches(input.spec, "GPUDSP.processChannelStripBatch"); }
@@ -1343,14 +1260,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.processChannelStripBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs block-exact parallel 1..4 voice modulated Catmull-Rom cubic fractional delay across all tracks on GPU.
 	public void modulatedDelayBatch(SignalBuffer input, SignalBuffer output, DspModDelayParams params, DspChannelStripState? state = null) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "modulatedDelayBatch");
 		if (state != null) { state.requireMatches(input.spec, "GPUDSP.modulatedDelayBatch"); }
@@ -1432,14 +1345,10 @@ class GPUDSP implements IDSP {
 		if (state != null) { DspHelpers.advanceModDelayState(state, gpuParams, frames); }
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.modulatedDelayBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs block-exact 8-line parallel modulated Hadamard FDN reverb on GPU (zero per-block clearing with `state`).
 	public void fdnReverbBatch(SignalBuffer input, SignalBuffer output, DspReverbParams params, DspChannelStripState? state = null) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "fdnReverbBatch");
 		if (state != null) { state.requireMatches(input.spec, "GPUDSP.fdnReverbBatch"); }
@@ -1532,14 +1441,10 @@ class GPUDSP implements IDSP {
 		if (state != null) { DspHelpers.advanceReverbState(state, gpuParams, frames); }
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.fdnReverbBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse` on GPU in one batch.
 	public void fftConvolveBatch(SignalBuffer input, SignalBuffer impulseResponse, SignalBuffer output) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "fftConvolveBatch");
 		DspPartConvParams p = DspHelpers.buildPartConvParams(input.spec, impulseResponse.spec);
@@ -1594,14 +1499,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.fftConvolveBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Measures ITU-R BS.1770-4 K-weighted LUFS and 4x 48-tap polyphase FIR true peak per track on GPU in one batch.
 	public Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		var inBuf = self.syncInputToGpu(device, input);
 		DspLufsGpuParams p = DspHelpers.buildLufsParams(input.spec);
@@ -1632,14 +1533,10 @@ class GPUDSP implements IDSP {
 			out.push(DspLoudnessMetrics(raw[b + 0], raw[b + 1], raw[b + 2], raw[b + 3], raw[b + 4], raw[b + 5]));
 		}
 		return out;
-#else
-		throw "GPUDSP.measureLufsAndTruePeak: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis on GPU.
 	public void tdPsolaShiftBatch(SignalBuffer input, SignalBuffer output, DspPitchShiftParams params) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		self.requireSameSpec(input.spec, output.spec, "tdPsolaShiftBatch");
 		int tracks = input.spec.tracks;
@@ -1709,14 +1606,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.tdPsolaShiftBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices in parallel on GPU.
 	public void renderPolyBlepBatch(SignalBuffer output, Vector<DspOscVoiceParams> voices, bool additive = false) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		int total = output.spec.totalSamples();
 		var outBuf = additive ? self.syncInputToGpu(device, output) : self.prepareOutputOnGpu(device, output);
@@ -1730,14 +1623,10 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.renderPolyBlepBatch: WebGPU host driver is not available";
-#endif
 	}
 
 	/// Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation on GPU.
 	public void resampleHermiteBatch(SignalBuffer sourceBank, SignalBuffer output, Vector<DspSampleVoiceParams> voices, bool additive = false) {
-#if !defined(BTRC_PLATFORM_WEB)
 		var device = self.requireDevice();
 		int total = output.spec.totalSamples();
 		var srcBuf = self.syncInputToGpu(device, sourceBank);
@@ -1768,8 +1657,5 @@ class GPUDSP implements IDSP {
 		self.commitBatch(batch);
 		output.markGpuModified();
 		self.recordGpuDispatch();
-#else
-		throw "GPUDSP.resampleHermiteBatch: WebGPU host driver is not available";
-#endif
 	}
 }
