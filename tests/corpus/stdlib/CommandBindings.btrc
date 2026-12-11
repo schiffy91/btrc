@@ -177,6 +177,9 @@ void shortcuts() {
 	bool redo = Platform.isWindows() ? keys.key(primaryKey(APP_KEY_Y)) : keys.key(primaryKey(APP_KEY_Z, true));
 	Expect.isTrue(redo && canvas.shapes.length == 1, "the platform's redo chord redoes");
 	Expect.isFalse(keys.key(primaryKey(APP_KEY_Q)), "unbound chords pass through");
+	Expect.isTrue(keys.shortcut("view.grid") == "Primary+K" && keys.shortcut("history.undo") == "Primary+Z", "a command's chord, for menus and tooltips");
+	keys.bind("Primary+K", "shape.add", JSONValue.parse("{\"shape\": \"square\"}"));
+	Expect.isTrue(keys.shortcut("view.grid") == "", "a rebound chord no longer shows on its old command");
 	bool threw = false;
 	try {
 		keys.bind("Primary+J", "no.such");
