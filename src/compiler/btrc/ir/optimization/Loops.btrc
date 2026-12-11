@@ -51,9 +51,7 @@ class LoopIR {
 
 	class string callee(IRNode node) { return node.kind == IRK_CALL ? ((IRCallPayload)node.payload).callee : ""; }
 
-	class bool isNative(int kind) {
-		return kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || kind == IRK_OBJECTIVE_C_BLOCK || kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_DELETE || kind == IRK_CXX_EXCEPTION_BOUNDARY || kind == IRK_CXX_NEW;
-	}
+	class bool isNative(int kind) { return kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || kind == IRK_OBJECTIVE_C_BLOCK || kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_DELETE || kind == IRK_CXX_EXCEPTION_BOUNDARY || kind == IRK_CXX_NEW; }
 
 	class bool isLoop(int kind) { return kind == IRK_FOR || kind == IRK_WHILE || kind == IRK_DO_WHILE; }
 
@@ -552,9 +550,7 @@ class LoopInvariance {
 
 	/* A parameter or local of the function (a call may change a global) that
 	 * the loop neither assigns, declares again, nor lets anything address. */
-	public bool holds(string name) {
-		return self.facts.types.has(name) && !self.assigned.has(name) && !self.declared.has(name) && !self.facts.escaped.has(name);
-	}
+	public bool holds(string name) { return self.facts.types.has(name) && !self.assigned.has(name) && !self.declared.has(name) && !self.facts.escaped.has(name); }
 }
 
 /* Version counted innermost loops whose element accesses provably stay in range. */

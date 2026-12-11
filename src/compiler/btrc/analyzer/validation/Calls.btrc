@@ -318,9 +318,7 @@ class CallValidator {
 	}
 
 	/* A reference to a class object, which is not a pointer to its elements. */
-	private bool classObject(Node typeExpr) {
-		return typeExpr.pointerDepth <= 1 && !typeExpr.isArray && (self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base));
-	}
+	private bool classObject(Node typeExpr) { return typeExpr.pointerDepth <= 1 && !typeExpr.isArray && (self.state.analyzed.isClass(typeExpr.base) || self.state.analyzed.isGenericClass(typeExpr.base)); }
 
 	public void validateCall(Node call, Map<string, Node> vars) {
 		self.borrows.validateConditionalRawProjectionCall(call,  vars);
