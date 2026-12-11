@@ -152,9 +152,14 @@ class ArcElisionPass {
 	private Map<string, bool> closedOpaque;
 	private Map<string, bool> destructorReachable;
 	private Map<string, bool> uiDestroyFns;
+	/* Checked element accessors (Loops.btrc): they change no field. */
+	private Map<string, bool> accessorNames;
+	private bool summaryBuilt;
 
-	public ArcElisionPass(IRModule module) {
+	public ArcElisionPass(IRModule module, Map<string, bool> accessorNames) {
 		self.module = module;
+		self.accessorNames = accessorNames;
+		self.summaryBuilt = false;
 		self.directFields = {};
 		self.closedFields = {};
 		self.callees = {};
@@ -569,6 +574,13 @@ class ArcElisionPass {
 			if (fn.body == null) { continue; }
 			Map<string, bool> fields = {};
 			Map<string, bool> fnCalls = {};
+			if (self.accessorNames.has(fn.name)) {
+				/* A checked element accessor stores at most one element of its
+				 * collection's data and changes no field. */
+				self.directFields.put(fn.name, fields);
+				self.callees.put(fn.name, fnCalls);
+				continue;
+			}
 			bool opaque = self.scanFieldModNode(fn.body, fn.name, defined, reverseCallees, fields, fnCalls);
 			self.directFields.put(fn.name, fields);
 			self.callees.put(fn.name, fnCalls);
@@ -698,6 +710,31 @@ class ArcElisionPass {
 			cur.appendChildren(stack);
 		}
 		return summary;
+	}
+
+	/* Whether `nodes` may change `fieldName` of any object, by the summary `run` built. */
+	public bool nodesModifyField(Vector<IRNode> nodes, string fieldName) {
+		if (!self.summaryBuilt) {
+			fprintf(stderr, "internal compiler error: ARC field summary read before the pass ran\n");
+			exit(1);
+		}
+		for node in nodes {
+			ArcStmtModSummary summary = self.summarizeStmtMod(node);
+			if (summary.opaque || summary.fields.has(fieldName)) { return true; }
+		}
+		return false;
+	}
+
+	/* The fields of `base->f1->...->fn` from a stable base variable, or null. */
+	class Vector<string>? stableFieldChain(IRNode src, ArcFunctionFacts facts) {
+		Vector<string> fields = [];
+		IRNode? node = src;
+		while (node != null && node.kind == IRK_FIELD_ACCESS && ((IRProjectionPayload)node.payload).arrow) {
+			fields.push(((IRProjectionPayload)node.payload).field);
+			node = ArcElisionPass.unwrapCast(((IRProjectionPayload)node.payload).obj);
+		}
+		if (node != null && node.kind == IRK_VAR && facts.isStableVar(node.name)) { return fields; }
+		return null;
 	}
 
 	private bool rangeModifiesFieldCached(Vector<IRNode> nodes, Map<int, ArcStmtModSummary> cache, int startIdx, int endIdx, string fieldName) {
@@ -995,11 +1032,14 @@ class ArcElisionPass {
 			if (src.kind == IRK_VAR) {
 				if (facts.isStableVar(src.name)) { eligible = true; }
 			} else if (src.kind == IRK_FIELD_ACCESS) {
-				IRProjectionPayload pp = (IRProjectionPayload)src.payload;
-				IRNode? baseObj = ArcElisionPass.unwrapCast(pp.obj);
-				if (pp.arrow && baseObj != null && baseObj.kind == IRK_VAR && facts.isStableVar(baseObj.name)) {
-					if (!self.rangeModifiesFieldCached(stmts, modCache, srcIdx + 1, idx, pp.field) && !self.rangeModifiesFieldCached(stmts, modCache, idx + 2, relIndices.get(0), pp.field)) {
-						eligible = true;
+				Vector<string>? chain = ((IRProjectionPayload)src.payload).arrow ? ArcElisionPass.stableFieldChain(src, facts) : null;
+				if (chain != null) {
+					eligible = true;
+					for field in chain {
+						if (self.rangeModifiesFieldCached(stmts, modCache, srcIdx + 1, idx, field) || self.rangeModifiesFieldCached(stmts, modCache, idx + 2, relIndices.get(0), field)) {
+							eligible = false;
+							break;
+						}
 					}
 				}
 			}
@@ -1095,11 +1135,14 @@ class ArcElisionPass {
 			if (src.kind == IRK_VAR) {
 				if (facts.isStableVar(src.name)) { eligible = true; }
 			} else if (src.kind == IRK_FIELD_ACCESS) {
-				IRProjectionPayload pp = (IRProjectionPayload)src.payload;
-				IRNode? baseObj = ArcElisionPass.unwrapCast(pp.obj);
-				if (pp.arrow && baseObj != null && baseObj.kind == IRK_VAR && facts.isStableVar(baseObj.name)) {
-					if (!self.rangeModifiesFieldCached(exprs, modCache, srcIdx + 1, idx, pp.field) && !self.rangeModifiesFieldCached(exprs, modCache, idx + 2, relIndices.get(0), pp.field)) {
-						eligible = true;
+				Vector<string>? chain = ((IRProjectionPayload)src.payload).arrow ? ArcElisionPass.stableFieldChain(src, facts) : null;
+				if (chain != null) {
+					eligible = true;
+					for field in chain {
+						if (self.rangeModifiesFieldCached(exprs, modCache, srcIdx + 1, idx, field) || self.rangeModifiesFieldCached(exprs, modCache, idx + 2, relIndices.get(0), field)) {
+							eligible = false;
+							break;
+						}
 					}
 				}
 			}
@@ -1570,6 +1613,7 @@ class ArcElisionPass {
 
 	public void run() {
 		self.buildFieldModSummary();
+		self.summaryBuilt = true;
 		for fn in self.module.functions {
 			if (fn.body == null) { continue; }
 			if (fn.role == "native_adapter") {

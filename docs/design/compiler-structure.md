@@ -200,6 +200,7 @@ src/compiler/python/
     optimization/
       __init__.py
       arc_elision.py             # ArcElisionPass
+      loops.py                   # ElementAccessors, BoundsCheckVersioning
       optimizer.py               # IROptimizer: the normative Stage 5 order
       exceptions/
         __init__.py
@@ -453,6 +454,7 @@ src/compiler/btrc/
       ArcElision.btrc              # ArcElisionPass
       Optimizer.btrc               # IROptimizer and reachability
       JavaAdapters.btrc            # JavaAdapterValidator: JNI adapter rule 2
+      Loops.btrc                   # ElementAccessors, BoundsCheckVersioning
       Realtime.btrc                # structured-IR realtime backstop
       exceptions/
         Effects.btrc               # ErrorEffectAnalysis: clauses and their least solution

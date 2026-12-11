@@ -10,6 +10,7 @@ import ../runtime/Catalog.btrc;
 import ../runtime/References.btrc;
 import ./JavaAdapters.btrc;
 import ./ArcElision.btrc;
+import ./Loops.btrc;
 import ./exceptions/Effects.btrc;
 import ./exceptions/Guards.btrc;
 import ./Realtime.btrc;
@@ -153,7 +154,10 @@ class IROptimizer {
 		}
 		GpuModuleVerifier.validate(module.gpuModule);
 		self.applyErrorEffects(module);
-		ArcElisionPass(module).run();
+		Map<string, ElementAccessor> accessors = ElementAccessors.collect(module);
+		ArcElisionPass arc = ArcElisionPass(module, ElementAccessors.names(accessors));
+		arc.run();
+		BoundsCheckVersioning(module, accessors, arc, !self.forArchive).run();
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
@@ -214,7 +218,10 @@ class IROptimizer {
 		GpuModuleVerifier.validate(module.gpuModule);
 		/* Inert here until module units are lowered with error returns. */
 		self.applyErrorEffects(module);
-		ArcElisionPass(module).run();
+		Map<string, ElementAccessor> accessors = ElementAccessors.collect(module);
+		ArcElisionPass arc = ArcElisionPass(module, ElementAccessors.names(accessors));
+		arc.run();
+		BoundsCheckVersioning(module, accessors, arc, false).run();
 		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);

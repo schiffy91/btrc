@@ -90,6 +90,60 @@ metadata sits in front of the characters. The registry is sharded so threads
 can retain and release different strings in parallel
 ([string lifetime](../design/string-lifetime.md)).
 
+### Element access in loops
+
+Stage 5 removes counting and bounds checks that a loop provably does not
+need. Both compilers run the same two owners after ARC elision
+(`ir/optimization/loops.py`, `ir/optimization/Loops.btrc`).
+
+Checked element accessors. A collection method shaped like `Array.get`,
+`Array.set`, `Vector.get` or `Vector.set` (test the index against a length
+field, raise and jump to the error exit on failure, otherwise read or store
+one element of a data field) is recognized by that shape and treated as
+changing no field. The ARC pass can then keep a borrowed field such as
+`ring.data` pinned across `ring.data[i] = v` without a retain and release,
+also through a chain of field loads (`self.ring.data[i]`) when the base
+variable is stable and no statement between the load and the release can
+change any field of the chain.
+
+Bounds-check versioning. A counted innermost loop
+`for (I = ...; I < BOUND; I++)` whose accessor calls have a receiver that is
+an invariant local or parameter followed by invariant field loads, and an
+index `I + C` where `C` sums invariant `int` locals and literals, gets a copy
+in which those calls are direct element accesses through data pointers
+loaded once before the loop. One test selects the copy: every receiver on
+the path is non-null, `I + C >= 0` at entry, and `BOUND + C <= length` for
+every access, computed in `long long`. When the test fails the original loop
+runs unchanged, so an index out of range raises the same error at the same
+iteration, after the same side effects. The pass refuses a loop when any of
+these holds:
+
+- the induction variable is not an `int` local, is addressed, or is changed
+  in the body;
+- the bound is not an `int` literal, an invariant `int` local, or an `int`
+  field of an invariant local that nothing in the loop can change;
+- the body or header calls anything that may change the receiver path, the
+  data field or the length field (field-change summaries over the call graph;
+  a call to code outside the program, a store through a pointer or index, or
+  an indirect call may change anything);
+- the body retains, releases a receiver, contains a `try` handler, a
+  `finally`, a source label, a native block, a nested loop, or a label that
+  code outside the body jumps to;
+- the index is not the induction variable plus invariants (`xs[i * 2]`), or
+  the receiver or bound is a global.
+
+Proven `restrict`. The hoisted data pointers are declared `restrict` only
+when the copy touches memory through nothing else (no call but a pure libm
+function, no index or dereference but through those pointers, no field
+access but on a managed object), when every receiver's class provably owns
+its data buffer alone (every store to the field stores null, a fresh
+allocation or a reallocation of the same object's field, nothing takes its
+address or copies the object, and no code outside the program receives the
+object), and when the selecting test also proves each written receiver is a
+different object from every other receiver. Module units and archives never
+get `restrict`, because they do not see every method of a receiver class.
+No alignment hint is emitted: strict C11 has no way to state one.
+
 ## The cycle collector
 
 Counting alone never frees a cycle. The collector uses the two counters to

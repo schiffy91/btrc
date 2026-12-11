@@ -1,0 +1,1354 @@
+/* Stage 5 loop optimizations: element accessors and bounds-check versioning.
+ *
+ * `ElementAccessors` recognizes a collection's checked element accessors: a
+ * `get` or `set` that tests its index against a length field, raises on
+ * failure, and otherwise reads or stores one element of a data field with no
+ * ownership work. Such an accessor changes no field of any object, which the
+ * ARC pass relies on to keep a borrowed field pinned across it.
+ *
+ * `BoundsCheckVersioning` gives a counted innermost loop whose accessor calls
+ * provably stay inside their collections a second copy with those calls
+ * replaced by direct element accesses, and selects between the copies with
+ * one test before the loop. The test is a sufficient condition for every
+ * replaced access being in range; when it fails, the original loop runs
+ * unchanged, so an out-of-range access raises the same error at the same
+ * iteration.
+ *
+ * Mirrors src/compiler/python/ir/optimization/loops.py; both compilers must
+ * produce the same IR. Traversals that decide an order walk the reference
+ * IR's field order (`LoopIR.walk`). */
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+
+import ../Model.btrc;
+import ./ArcElision.btrc;
+import ./exceptions/Guards.btrc;
+
+/* One recognized checked element accessor. */
+class ElementAccessor {
+	public string name;
+	public bool writes;
+	public string dataField;
+	public string lengthField;
+
+	public ElementAccessor(string name, bool writes, string dataField, string lengthField) {
+		self.name = name;
+		self.writes = writes;
+		self.dataField = dataField;
+		self.lengthField = lengthField;
+	}
+}
+
+/* Shared IR queries of the loop owners. */
+class LoopIR {
+	class IRNode? unwrap(IRNode? node) { return ArcElisionPass.unwrapCast(node); }
+
+	class bool isVar(IRNode? node, string name) { return node != null && node.kind == IRK_VAR && node.name == name; }
+
+	class bool isLiteral(IRNode? node, string text) { return node != null && node.kind == IRK_LITERAL && node.text == text; }
+
+	class string callee(IRNode node) { return node.kind == IRK_CALL ? ((IRCallPayload)node.payload).callee : ""; }
+
+	class bool isNative(int kind) {
+		return kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || kind == IRK_OBJECTIVE_C_BLOCK || kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || kind == IRK_OBJECTIVE_C_MESSAGE || kind == IRK_CXX_DELETE || kind == IRK_CXX_EXCEPTION_BOUNDARY || kind == IRK_CXX_NEW;
+	}
+
+	class bool isLoop(int kind) { return kind == IRK_FOR || kind == IRK_WHILE || kind == IRK_DO_WHILE; }
+
+	class bool isRetainHelper(string name) { return ArcElisionPass.isArcRetainHelper(name) || ArcElisionPass.isStringRetainHelper(name); }
+
+	class bool isReleaseHelper(string name) { return ArcElisionPass.isArcReleaseHelper(name) || ArcElisionPass.isStringReleaseHelper(name); }
+
+	class bool isRaisePathCallee(string name) { return name == "snprintf" || name == "__btrc_string_alloc" || name == "__btrc_error_raise" || name == "__btrc_string_release"; }
+
+	class bool isAllocator(string name) { return name == "__btrc_safe_calloc" || name == "__btrc_safe_malloc" || name == "calloc" || name == "malloc"; }
+
+	class bool isReallocator(string name) { return name == "__btrc_safe_realloc" || name == "realloc"; }
+
+	/* Math functions that read only their scalar arguments and write nothing. */
+	class bool isPureMath(string name) {
+		return name == "atan2" || name == "atan2f" || name == "ceil" || name == "ceilf" || name == "cos" || name == "cosf" || name == "exp" || name == "expf" || name == "fabs" || name == "fabsf" || name == "floor" || name == "floorf" || name == "fmax" || name == "fmaxf" || name == "fmin" || name == "fminf" || name == "fmod" || name == "fmodf" || name == "log" || name == "log10" || name == "log10f" || name == "logf" || name == "pow" || name == "powf" || name == "round" || name == "roundf" || name == "sin" || name == "sinf" || name == "sqrt" || name == "sqrtf" || name == "tan" || name == "tanf" || name == "tanh" || name == "tanhf" || name == "trunc" || name == "truncf";
+	}
+
+	class IRNode declarationInit(IRNode node) { return ((IRDeclarationPayload)node.payload).init; }
+
+	class string declarationType(IRNode node) { return ((IRDeclarationPayload)node.payload).cType; }
+
+	class IRNode control(IRNode node, string part) {
+		var ctrl = (IRControlPayload)node.payload;
+		if (part == "condition") { return ctrl.condition; }
+		if (part == "then") { return ctrl.thenBlock; }
+		if (part == "else") { return ctrl.elseBlock; }
+		if (part == "init") { return ctrl.init; }
+		if (part == "update") { return ctrl.update; }
+		if (part == "body") { return ctrl.body; }
+		return ctrl.result;
+	}
+
+	class IRNode? projectionObject(IRNode? node) {
+		if (node == null) { return null; }
+		return ((IRProjectionPayload)node.payload).obj;
+	}
+
+	class string projectionField(IRNode? node) {
+		if (node == null) { return ""; }
+		return ((IRProjectionPayload)node.payload).field;
+	}
+
+	class bool isArrowField(IRNode? node) { return node != null && node.kind == IRK_FIELD_ACCESS && ((IRProjectionPayload)node.payload).arrow; }
+
+	class string removePointer(string cType) { return cType.endsWith("*") ? cType.substring(0, cType.length - 1) : cType; }
+
+	/* The variable a store, compound store or increment assigns, or "". */
+	class string assignedVar(IRNode node) {
+		IRNode? target = null;
+		if (node.kind == IRK_ASSIGN) { target = ((IRValuePayload)node.payload).target; }
+		else if (node.kind == IRK_BINOP && ArcElisionPass.isAssignmentOp(node.op)) { target = node.left; }
+		else if (node.kind == IRK_UNARYOP && ArcElisionPass.isIncDecOp(node.op)) { target = ((IRUnaryPayload)node.payload).operand; }
+		else { return ""; }
+		IRNode? inner = LoopIR.unwrap(target);
+		return inner != null && inner.kind == IRK_VAR ? inner.name : "";
+	}
+
+	/* The children of `node` in the reference IR's declared field order. */
+	class void referenceChildren(IRNode node, Vector<IRNode> out) {
+		int kind = node.kind;
+		if (kind == IRK_ASSIGN) {
+			var flow = (IRValuePayload)node.payload;
+			if (flow.target != null) { out.push(flow.target); }
+			if (flow.value != null) { out.push(flow.value); }
+			return;
+		}
+		if (kind == IRK_STMT_EXPR) {
+			var ctrl = (IRControlPayload)node.payload;
+			for statement in node.stmts() { out.push(statement); }
+			if (ctrl.result != null) { out.push(ctrl.result); }
+			return;
+		}
+		if (kind == IRK_FOR) {
+			var ctrl = (IRControlPayload)node.payload;
+			if (ctrl.init != null) { out.push(ctrl.init); }
+			if (ctrl.condition != null) { out.push(ctrl.condition); }
+			if (ctrl.update != null) { out.push(ctrl.update); }
+			if (ctrl.body != null) { out.push(ctrl.body); }
+			return;
+		}
+		if (kind == IRK_DO_WHILE) {
+			var ctrl = (IRControlPayload)node.payload;
+			if (ctrl.body != null) { out.push(ctrl.body); }
+			if (ctrl.condition != null) { out.push(ctrl.condition); }
+			return;
+		}
+		if (kind == IRK_VAR_DECL) {
+			var decl = (IRDeclarationPayload)node.payload;
+			if (decl.init != null) { out.push(decl.init); }
+			if (decl.arraySize != null) { out.push(decl.arraySize); }
+			return;
+		}
+		node.appendChildren(out);
+	}
+
+	/* Every node under `root`, preorder, in the reference IR's field order. */
+	class Vector<IRNode> walk(IRNode? root) {
+		Vector<IRNode> order = [];
+		if (root == null) { return order; }
+		Vector<IRNode> pending = [root];
+		Vector<IRNode> children = [];
+		while (pending.length > 0) {
+			IRNode node = pending.pop();
+			order.push(node);
+			children.clear();
+			LoopIR.referenceChildren(node, children);
+			for (int i = children.length - 1; i >= 0; i--) { pending.push(children.get(i)); }
+		}
+		return order;
+	}
+
+	class Vector<IRNode> walkAll(Vector<IRNode> roots) {
+		Vector<IRNode> order = [];
+		for root in roots {
+			for node in LoopIR.walk(root) { order.push(node); }
+		}
+		return order;
+	}
+
+	class IRNode copy(IRNode node) {
+		Map<IRNode, IRNode> origins = {};
+		return node.copyForEvaluation(origins);
+	}
+
+	/* Put `replacement` in the one place under `root` that holds `old`. */
+	class bool replace(IRNode root, IRNode old, IRNode replacement) {
+		if (root.left != null) {
+			if (root.left == old) { root.left = replacement; return true; }
+			if (LoopIR.replace(root.left, old, replacement)) { return true; }
+		}
+		if (root.right != null) {
+			if (root.right == old) { root.right = replacement; return true; }
+			if (LoopIR.replace(root.right, old, replacement)) { return true; }
+		}
+		if (root.expr != null) {
+			if (root.expr == old) { root.expr = replacement; return true; }
+			if (LoopIR.replace(root.expr, old, replacement)) { return true; }
+		}
+		int domain = root.payloadDomain();
+		if (domain == IR_PAYLOAD_UNARY) {
+			var unary = (IRUnaryPayload)root.payload;
+			if (unary.operand != null) {
+				if (unary.operand == old) { unary.operand = replacement; return true; }
+				if (LoopIR.replace(unary.operand, old, replacement)) { return true; }
+			}
+		} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+			var conversion = (IRConversionPayload)root.payload;
+			if (conversion.operand != null) {
+				if (conversion.operand == old) { conversion.operand = replacement; return true; }
+				if (LoopIR.replace(conversion.operand, old, replacement)) { return true; }
+			}
+		} else if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+			var proj = (IRProjectionPayload)root.payload;
+			if (proj.obj != null) {
+				if (proj.obj == old) { proj.obj = replacement; return true; }
+				if (LoopIR.replace(proj.obj, old, replacement)) { return true; }
+			}
+			if (proj.index != null) {
+				if (proj.index == old) { proj.index = replacement; return true; }
+				if (LoopIR.replace(proj.index, old, replacement)) { return true; }
+			}
+			if (proj.value != null) {
+				if (proj.value == old) { proj.value = replacement; return true; }
+				if (LoopIR.replace(proj.value, old, replacement)) { return true; }
+			}
+		} else if (domain == IR_PAYLOAD_DECLARATION) {
+			var decl = (IRDeclarationPayload)root.payload;
+			if (decl.init != null) {
+				if (decl.init == old) { decl.init = replacement; return true; }
+				if (LoopIR.replace(decl.init, old, replacement)) { return true; }
+			}
+			if (decl.arraySize != null) {
+				if (decl.arraySize == old) { decl.arraySize = replacement; return true; }
+				if (LoopIR.replace(decl.arraySize, old, replacement)) { return true; }
+			}
+		} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+			var flow = (IRValuePayload)root.payload;
+			if (flow.target != null) {
+				if (flow.target == old) { flow.target = replacement; return true; }
+				if (LoopIR.replace(flow.target, old, replacement)) { return true; }
+			}
+			if (flow.value != null) {
+				if (flow.value == old) { flow.value = replacement; return true; }
+				if (LoopIR.replace(flow.value, old, replacement)) { return true; }
+			}
+		} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+			var ctrl = (IRControlPayload)root.payload;
+			if (ctrl.condition != null) {
+				if (ctrl.condition == old) { ctrl.condition = replacement; return true; }
+				if (LoopIR.replace(ctrl.condition, old, replacement)) { return true; }
+			}
+			if (ctrl.trueExpr != null) {
+				if (ctrl.trueExpr == old) { ctrl.trueExpr = replacement; return true; }
+				if (LoopIR.replace(ctrl.trueExpr, old, replacement)) { return true; }
+			}
+			if (ctrl.falseExpr != null) {
+				if (ctrl.falseExpr == old) { ctrl.falseExpr = replacement; return true; }
+				if (LoopIR.replace(ctrl.falseExpr, old, replacement)) { return true; }
+			}
+			if (ctrl.init != null) {
+				if (ctrl.init == old) { ctrl.init = replacement; return true; }
+				if (LoopIR.replace(ctrl.init, old, replacement)) { return true; }
+			}
+			if (ctrl.value != null) {
+				if (ctrl.value == old) { ctrl.value = replacement; return true; }
+				if (LoopIR.replace(ctrl.value, old, replacement)) { return true; }
+			}
+			if (ctrl.target != null) {
+				if (ctrl.target == old) { ctrl.target = replacement; return true; }
+				if (LoopIR.replace(ctrl.target, old, replacement)) { return true; }
+			}
+			if (ctrl.thenBlock != null) {
+				if (ctrl.thenBlock == old) { ctrl.thenBlock = replacement; return true; }
+				if (LoopIR.replace(ctrl.thenBlock, old, replacement)) { return true; }
+			}
+			if (ctrl.elseBlock != null) {
+				if (ctrl.elseBlock == old) { ctrl.elseBlock = replacement; return true; }
+				if (LoopIR.replace(ctrl.elseBlock, old, replacement)) { return true; }
+			}
+			if (ctrl.body != null) {
+				if (ctrl.body == old) { ctrl.body = replacement; return true; }
+				if (LoopIR.replace(ctrl.body, old, replacement)) { return true; }
+			}
+			if (ctrl.update != null) {
+				if (ctrl.update == old) { ctrl.update = replacement; return true; }
+				if (LoopIR.replace(ctrl.update, old, replacement)) { return true; }
+			}
+			if (ctrl.result != null) {
+				if (ctrl.result == old) { ctrl.result = replacement; return true; }
+				if (LoopIR.replace(ctrl.result, old, replacement)) { return true; }
+			}
+			Vector<IRNode>? stmts = ctrl.stmtsStorage;
+			if (stmts != null) {
+				for (int i = 0; i < stmts.length; i++) {
+					if (stmts.get(i) == old) { stmts.set(i, replacement); return true; }
+					if (LoopIR.replace(stmts.get(i), old, replacement)) { return true; }
+				}
+			}
+		} else if (domain == IR_PAYLOAD_NATIVE) {
+			var nat = (IRNativePayload)root.payload;
+			if (nat.obj != null) {
+				if (nat.obj == old) { nat.obj = replacement; return true; }
+				if (LoopIR.replace(nat.obj, old, replacement)) { return true; }
+			}
+			if (nat.value != null) {
+				if (nat.value == old) { nat.value = replacement; return true; }
+				if (LoopIR.replace(nat.value, old, replacement)) { return true; }
+			}
+			if (nat.thenBlock != null) {
+				if (nat.thenBlock == old) { nat.thenBlock = replacement; return true; }
+				if (LoopIR.replace(nat.thenBlock, old, replacement)) { return true; }
+			}
+			if (nat.elseBlock != null) {
+				if (nat.elseBlock == old) { nat.elseBlock = replacement; return true; }
+				if (LoopIR.replace(nat.elseBlock, old, replacement)) { return true; }
+			}
+			if (nat.body != null) {
+				if (nat.body == old) { nat.body = replacement; return true; }
+				if (LoopIR.replace(nat.body, old, replacement)) { return true; }
+			}
+		}
+		Vector<IRNode>? args = root.argsStorage;
+		if (args != null) {
+			for (int i = 0; i < args.length; i++) {
+				if (args.get(i) == old) { args.set(i, replacement); return true; }
+				if (LoopIR.replace(args.get(i), old, replacement)) { return true; }
+			}
+		}
+		return false;
+	}
+
+	/* A decimal `int` literal: no suffix, no leading zero (octal), at most INT_MAX. */
+	class bool intLiteral(IRNode? node) {
+		if (node == null || node.kind != IRK_LITERAL) { return false; }
+		string text = node.text;
+		if (text.length == 0 || (text.length > 1 && text[0] == '0')) { return false; }
+		for (int i = 0; i < text.length; i++) {
+			if (text[i] < '0' || text[i] > '9') { return false; }
+		}
+		if (text.length < 10) { return true; }
+		if (text.length > 10) { return false; }
+		string limit = "2147483647";
+		for (int i = 0; i < 10; i++) {
+			if (text[i] != limit[i]) { return text[i] < limit[i]; }
+		}
+		return true;
+	}
+
+	/* The number after a name's last `_`, or -1. */
+	class int suffixNumber(string name) {
+		int split = name.lastIndexOf("_");
+		if (split <= 0 || split == name.length - 1) { return -1; }
+		for (int i = split + 1; i < name.length; i++) {
+			if (name[i] < '0' || name[i] > '9') { return -1; }
+		}
+		return Strings.toInt(name.substring(split + 1, name.length - split - 1));
+	}
+}
+
+/* Recognize the checked element accessors of a module by their shape. */
+class ElementAccessors {
+	class Map<string, ElementAccessor> collect(IRModule module) {
+		Map<string, ElementAccessor> accessors = {};
+		for fn in module.functions {
+			ElementAccessor? accessor = ElementAccessors.recognize(fn);
+			if (accessor != null) { accessors.put(fn.name, accessor); }
+		}
+		return accessors;
+	}
+
+	class Map<string, bool> names(Map<string, ElementAccessor> accessors) {
+		Map<string, bool> result = {};
+		for name in accessors.keys() { result.put(name, true); }
+		return result;
+	}
+
+	/* The accessor `fn` is, or null.
+	 *
+	 * A get is `if (i < 0 || i >= self->LEN) { raise; goto exit; }
+	 * return self->DATA[i]; exit: return 0;`. A set stores
+	 * `self->DATA[i] = value` in place of the return, directly or through
+	 * two storage temporaries, then returns. */
+	class ElementAccessor? recognize(IRFunction fn) {
+		if (fn.body == null || fn.errorExit.isEmpty() || (fn.params.length != 2 && fn.params.length != 3)) { return null; }
+		if (fn.params.get(1).cType != "int" || !fn.params.get(0).cType.endsWith("*")) { return null; }
+		string receiver = fn.params.get(0).name;
+		string index = fn.params.get(1).name;
+		bool writes = fn.params.length == 3;
+		Vector<IRNode> stmts = fn.body.stmts();
+		if (stmts.length != (writes ? 5 : 4)) { return null; }
+		string lengthField = ElementAccessors.boundsCheck(stmts.get(0), receiver, index, fn.errorExit);
+		if (lengthField.isEmpty()) { return null; }
+		IRNode exitLabel = stmts.get(stmts.length - 2);
+		if (exitLabel.kind != IRK_LABEL || exitLabel.name != fn.errorExit) { return null; }
+		IRNode last = stmts.last();
+		if (last.kind != IRK_RETURN) { return null; }
+		string dataField = "";
+		if (writes) {
+			dataField = ElementAccessors.store(stmts.get(1), receiver, index, fn.params.get(2).name);
+			IRNode tail = stmts.get(2);
+			if (tail.kind != IRK_RETURN || ((IRValuePayload)tail.payload).value != null || ((IRValuePayload)last.payload).value != null) { return null; }
+		} else {
+			IRNode read = stmts.get(1);
+			dataField = read.kind == IRK_RETURN ? ElementAccessors.element(((IRValuePayload)read.payload).value, receiver, index) : "";
+		}
+		if (dataField.isEmpty() || dataField == lengthField) { return null; }
+		return ElementAccessor(fn.name, writes, dataField, lengthField);
+	}
+
+	/* The length field of `if (index < 0 || index >= receiver->LEN) { raise }`, or "". */
+	class string boundsCheck(IRNode statement, string receiver, string index, string exitLabel) {
+		if (statement.kind != IRK_IF) { return ""; }
+		IRNode? thenBlock = LoopIR.control(statement, "then");
+		if (LoopIR.control(statement, "else") != null || thenBlock == null) { return ""; }
+		IRNode? condition = LoopIR.control(statement, "condition");
+		if (condition == null || condition.kind != IRK_BINOP || condition.op != "||") { return ""; }
+		IRNode? low = condition.left;
+		IRNode? high = condition.right;
+		if (low == null || low.kind != IRK_BINOP || low.op != "<" || !LoopIR.isVar(low.left, index) || !LoopIR.isLiteral(low.right, "0")) { return ""; }
+		if (high == null || high.kind != IRK_BINOP || high.op != ">=" || !LoopIR.isVar(high.left, index)) { return ""; }
+		IRNode? length = high.right;
+		if (!LoopIR.isArrowField(length) || !LoopIR.isVar(LoopIR.projectionObject(length), receiver)) { return ""; }
+		Vector<IRNode> raisePath = thenBlock.stmts();
+		if (raisePath.length == 0 || raisePath.last().kind != IRK_GOTO || raisePath.last().name != exitLabel) { return ""; }
+		bool raises = false;
+		for node in LoopIR.walk(thenBlock) {
+			int kind = node.kind;
+			if (kind == IRK_CALL) {
+				string callee = LoopIR.callee(node);
+				if (callee.isEmpty() || !LoopIR.isRaisePathCallee(callee)) { return ""; }
+				raises = raises || callee == "__btrc_error_raise";
+			} else if (kind == IRK_GOTO) {
+				if (node.name != exitLabel) { return ""; }
+			} else if (kind == IRK_LABEL || LoopIR.isNative(kind) || LoopIR.isLoop(kind) || !ElementAccessors.storesOnlyLocals(node)) {
+				return "";
+			}
+		}
+		return raises ? LoopIR.projectionField(length) : "";
+	}
+
+	class bool storesOnlyLocals(IRNode node) {
+		IRNode? target = null;
+		if (node.kind == IRK_ASSIGN) { target = ((IRValuePayload)node.payload).target; }
+		else if (node.kind == IRK_BINOP && ArcElisionPass.isAssignmentOp(node.op)) { target = node.left; }
+		else if (node.kind == IRK_UNARYOP && ArcElisionPass.isIncDecOp(node.op)) { target = ((IRUnaryPayload)node.payload).operand; }
+		else if (node.kind == IRK_ADDRESS_OF) { target = node.expr; }
+		else { return true; }
+		IRNode? inner = LoopIR.unwrap(target);
+		return inner != null && inner.kind == IRK_VAR;
+	}
+
+	/* The data field of `receiver->DATA[index]`, or "". */
+	class string element(IRNode? node, string receiver, string index) {
+		if (node == null || node.kind != IRK_INDEX || !LoopIR.isVar(((IRProjectionPayload)node.payload).index, index)) { return ""; }
+		IRNode? data = LoopIR.projectionObject(node);
+		if (LoopIR.isArrowField(data) && LoopIR.isVar(LoopIR.projectionObject(data), receiver)) { return LoopIR.projectionField(data); }
+		return "";
+	}
+
+	/* The data field a set's store writes, or "". */
+	class string store(IRNode statement, string receiver, string index, string value) {
+		if (statement.kind != IRK_EXPR_STMT) { return ""; }
+		IRNode? expression = statement.expr;
+		if (expression == null) { return ""; }
+		if (expression.kind == IRK_BINOP) {
+			if (expression.op == "=" && LoopIR.isVar(expression.right, value)) { return ElementAccessors.element(expression.left, receiver, index); }
+			return "";
+		}
+		if (expression.kind != IRK_STMT_EXPR) { return ""; }
+		IRNode? result = LoopIR.control(expression, "result");
+		if (result == null || result.kind != IRK_COMMA_EXPR) { return ""; }
+		Vector<IRNode> decls = expression.stmts();
+		Vector<IRNode> steps = result.args();
+		if (decls.length != 2 || steps.length != 3) { return ""; }
+		for decl in decls {
+			if (decl.kind != IRK_VAR_DECL || LoopIR.declarationInit(decl) != null) { return ""; }
+		}
+		string pointer = decls.get(0).name;
+		string offset = decls.get(1).name;
+		if (LoopIR.declarationType(decls.get(1)) != "int") { return ""; }
+		for step in steps {
+			if (step.kind != IRK_BINOP || step.op != "=") { return ""; }
+		}
+		IRNode load = steps.get(0);
+		IRNode position = steps.get(1);
+		IRNode write = steps.get(2);
+		if (!LoopIR.isVar(load.left, pointer) || !LoopIR.isVar(position.left, offset)) { return ""; }
+		if (!LoopIR.isVar(position.right, index) || !LoopIR.isVar(write.right, value)) { return ""; }
+		IRNode? data = load.right;
+		if (!LoopIR.isArrowField(data) || !LoopIR.isVar(LoopIR.projectionObject(data), receiver)) { return ""; }
+		IRNode? target = write.left;
+		if (target == null || target.kind != IRK_INDEX || !LoopIR.isVar(LoopIR.projectionObject(target), pointer) || !LoopIR.isVar(((IRProjectionPayload)target.payload).index, offset)) { return ""; }
+		return LoopIR.projectionField(data);
+	}
+}
+
+/* One accessor call the versioned loop replaces. */
+class LoopAccess {
+	public IRNode call;
+	public ElementAccessor accessor;
+	public Vector<IRNode> path;
+	public Vector<string> fields;
+	public Vector<string> signs;
+	public Vector<IRNode> terms;
+	public IRNode? guard;
+	public IRNode? guardHolder;
+
+	public LoopAccess(IRNode call, ElementAccessor accessor, Vector<IRNode> path, Vector<string> signs, Vector<IRNode> terms) {
+		self.call = call;
+		self.accessor = accessor;
+		self.path = path;
+		self.fields = [];
+		self.signs = signs;
+		self.terms = terms;
+		self.guard = null;
+		self.guardHolder = null;
+	}
+}
+
+/* Name facts of one function that every loop in it reads. */
+class LoopFunctionFacts {
+	public Map<string, bool> escaped = {};
+	public Map<string, Vector<string>> types = {};
+	public Map<string, int> assignments = {};
+	public Map<string, int> gotos = {};
+	public int nextNumber = 1;
+
+	class void addType(Map<string, Vector<string>> types, string name, string cType) {
+		if (!types.has(name)) { Vector<string> fresh = []; types.put(name, fresh); }
+		Vector<string> found = types.get(name);
+		if (!found.contains(cType)) { found.push(cType); }
+	}
+
+	class string onlyType(Map<string, Vector<string>> types, string name) {
+		if (!types.has(name)) { return ""; }
+		Vector<string> found = types.get(name);
+		return found.length == 1 ? found.get(0) : "";
+	}
+
+	class int count(Map<string, int> counts, string name) { return counts.has(name) ? counts.get(name) : 0; }
+
+	class void increment(Map<string, int> counts, string name) { counts.put(name, LoopFunctionFacts.count(counts, name) + 1); }
+
+	public bool isInt(string name) { return self.types.has(name) && self.types.get(name).length == 1 && self.types.get(name).get(0) == "int"; }
+
+	public string typeOf(string name) { return LoopFunctionFacts.onlyType(self.types, name); }
+}
+
+/* Whether a name keeps its value across every iteration of one loop. */
+class LoopInvariance {
+	public LoopFunctionFacts facts;
+	public Map<string, bool> assigned;
+	public Map<string, bool> declared;
+
+	public LoopInvariance(LoopFunctionFacts facts, Map<string, bool> assigned, Map<string, bool> declared) {
+		self.facts = facts;
+		self.assigned = assigned;
+		self.declared = declared;
+	}
+
+	/* A parameter or local of the function (a call may change a global) that
+	 * the loop neither assigns, declares again, nor lets anything address. */
+	public bool holds(string name) {
+		return self.facts.types.has(name) && !self.assigned.has(name) && !self.declared.has(name) && !self.facts.escaped.has(name);
+	}
+}
+
+/* Version counted innermost loops whose element accesses provably stay in range. */
+class BoundsCheckVersioning {
+	private IRModule module;
+	private Map<string, ElementAccessor> accessors;
+	private ArcElisionPass arc;
+	/* `restrict` needs every method of a receiver class in view, which a
+	 * module unit or an archive does not give. */
+	private bool restrictAllowed;
+	private Map<string, Map<string, string>> structFields;
+	private Map<string, bool> defined;
+	private Map<string, bool> owned;
+	public int versioned;
+	public int restricted;
+
+	public BoundsCheckVersioning(IRModule module, Map<string, ElementAccessor> accessors, ArcElisionPass arc, bool restrictAllowed) {
+		self.module = module;
+		self.accessors = accessors;
+		self.arc = arc;
+		self.restrictAllowed = restrictAllowed;
+		self.structFields = {};
+		self.defined = {};
+		self.owned = {};
+		self.versioned = 0;
+		self.restricted = 0;
+	}
+
+	public void run() {
+		if (self.accessors.length == 0) { return; }
+		for structDef in self.module.structDefs {
+			if (self.structFields.has(structDef.name)) { continue; }
+			Map<string, string> fields = {};
+			for field in structDef.fields { fields.put(field.name, field.cType); }
+			self.structFields.put(structDef.name, fields);
+		}
+		for fn in self.module.functions {
+			if (fn.body != null) { self.defined.put(fn.name, true); }
+		}
+		for fn in self.module.functions {
+			if (fn.body != null && !fn.errorState.isEmpty()) { self.versionFunction(fn); }
+		}
+	}
+
+	private string fieldType(string structName, string field) {
+		if (!self.structFields.has(structName)) { return ""; }
+		Map<string, string> fields = self.structFields.get(structName);
+		return fields.has(field) ? fields.get(field) : "";
+	}
+
+	/* -- discovery ------------------------------------------------------- */
+
+	private void versionFunction(IRFunction fn) {
+		Vector<IRNode> holders = [];
+		Vector<IRNode> loops = [];
+		for container in ArcElisionPass.collectStmtContainers(fn.body) {
+			for statement in container.stmts() {
+				if (statement.kind == IRK_FOR && self.isCandidate(statement)) {
+					holders.push(container);
+					loops.push(statement);
+				}
+			}
+		}
+		if (loops.length == 0) { return; }
+		LoopFunctionFacts facts = self.functionFacts(fn);
+		for (int i = 0; i < loops.length; i++) {
+			Vector<LoopAccess> accesses = self.plan(fn, facts, loops.get(i));
+			if (accesses.length > 0) { self.apply(fn, facts, holders.get(i), loops.get(i), accesses); }
+		}
+	}
+
+	private bool isCandidate(IRNode loop) {
+		IRNode? body = LoopIR.control(loop, "body");
+		if (LoopIR.control(loop, "init") != null || body == null || body.kind != IRK_BLOCK) { return false; }
+		bool namesAccessor = false;
+		for node in LoopIR.walk(body) {
+			if (LoopIR.isLoop(node.kind)) { return false; }
+			if (node.kind == IRK_CALL && self.accessors.has(LoopIR.callee(node))) { namesAccessor = true; }
+		}
+		return namesAccessor;
+	}
+
+	private LoopFunctionFacts functionFacts(IRFunction fn) {
+		LoopFunctionFacts facts = LoopFunctionFacts();
+		Map<string, bool> generated = self.module.temporaryNames.generated;
+		int highest = 0;
+		Vector<string> noted = [fn.errorExit, fn.errorState];
+		for param in fn.params { LoopFunctionFacts.addType(facts.types, param.name, param.cType); }
+		for node in LoopIR.walk(fn.body) {
+			int kind = node.kind;
+			if (kind == IRK_VAR_DECL) {
+				LoopFunctionFacts.addType(facts.types, node.name, LoopIR.declarationType(node));
+				if (LoopIR.declarationInit(node) != null) { LoopFunctionFacts.increment(facts.assignments, node.name); }
+				noted.push(node.name);
+			} else if (kind == IRK_ADDRESS_OF) {
+				IRNode? addressed = LoopIR.unwrap(node.expr);
+				if (addressed != null && addressed.kind == IRK_VAR) { facts.escaped.put(addressed.name, true); }
+			} else if (kind == IRK_VAR || kind == IRK_LABEL) {
+				noted.push(node.name);
+			} else if (kind == IRK_GOTO) {
+				LoopFunctionFacts.increment(facts.gotos, node.name);
+				noted.push(node.name);
+			} else if (kind == IRK_CALL) {
+				noted.push(((IRCallPayload)node.payload).unwind);
+			}
+			string target = LoopIR.assignedVar(node);
+			if (!target.isEmpty()) { LoopFunctionFacts.increment(facts.assignments, target); }
+		}
+		for name in noted {
+			if (generated.has(name)) {
+				int number = LoopIR.suffixNumber(name);
+				if (number > highest) { highest = number; }
+			}
+		}
+		facts.nextNumber = highest + 1;
+		return facts;
+	}
+
+	/* -- planning -------------------------------------------------------- */
+
+	private Vector<LoopAccess> plan(IRFunction fn, LoopFunctionFacts facts, IRNode loop) {
+		Vector<LoopAccess> none = [];
+		string induction = BoundsCheckVersioning.inductionOf(loop);
+		if (induction.isEmpty() || facts.escaped.has(induction) || !facts.isInt(induction)) { return none; }
+		IRNode body = LoopIR.control(loop, "body");
+		IRNode condition = LoopIR.control(loop, "condition");
+		IRNode? update = LoopIR.control(loop, "update");
+		Map<string, bool> assigned = {};
+		Map<string, bool> declared = {};
+		Map<string, int> bodyGotos = {};
+		Vector<string> labels = [];
+		for node in LoopIR.walkAll([condition, body]) {
+			string target = LoopIR.assignedVar(node);
+			if (!target.isEmpty()) { assigned.put(target, true); }
+			int kind = node.kind;
+			if (kind == IRK_VAR_DECL) {
+				declared.put(node.name, true);
+				if (node.name.startsWith("__btrc_finally_")) { return none; }
+			} else if (kind == IRK_LABEL) {
+				if (!node.name.startsWith("__btrc_") || node.name.startsWith("__btrc_catch_") || node.name.startsWith("__btrc_finally_entry_")) { return none; }
+				labels.push(node.name);
+			} else if (kind == IRK_GOTO) {
+				LoopFunctionFacts.increment(bodyGotos, node.name);
+			} else if (LoopIR.isNative(kind) || (kind == IRK_CALL && LoopIR.isRetainHelper(LoopIR.callee(node)))) {
+				return none;
+			}
+		}
+		if (assigned.has(induction) || declared.has(induction)) { return none; }
+		/* A label in the body that code outside it jumps to cannot be copied. */
+		for label in labels {
+			if (LoopFunctionFacts.count(facts.gotos, label) != LoopFunctionFacts.count(bodyGotos, label)) { return none; }
+		}
+		Vector<IRNode> header = [condition];
+		if (update != null) { header.push(update); }
+		for node in LoopIR.walkAll(header) {
+			if (node.kind == IRK_CALL) { return none; }
+		}
+		LoopInvariance invariant = LoopInvariance(facts, assigned, declared);
+		if (!self.invariantBound(condition.right, invariant, loop)) { return none; }
+		Map<string, IRNode> temps = BoundsCheckVersioning.singleAssignments(body, facts);
+		Map<IRNode, IRNode> guardOf = {};
+		Map<IRNode, IRNode> holderOf = {};
+		BoundsCheckVersioning.collectGuards(fn, body, guardOf, holderOf);
+		Vector<LoopAccess> accesses = [];
+		Map<string, bool> roots = {};
+		for node in LoopIR.walk(body) {
+			if (node.kind != IRK_CALL || !self.accessors.has(LoopIR.callee(node))) { continue; }
+			ElementAccessor accessor = self.accessors.get(LoopIR.callee(node));
+			Vector<IRNode> args = node.args();
+			if (args.length != (accessor.writes ? 3 : 2)) { continue; }
+			bool guarded = guardOf.has(node);
+			if (!((IRCallPayload)node.payload).unwind.isEmpty() && !guarded) { continue; }
+			Vector<IRNode>? path = BoundsCheckVersioning.receiverPath(args.get(0), temps, invariant);
+			Vector<string> signs = [];
+			Vector<IRNode> terms = [];
+			bool affine = BoundsCheckVersioning.offset(args.get(1), temps, invariant, induction, signs, terms);
+			if (path == null || !affine) { continue; }
+			LoopAccess access = LoopAccess(node, accessor, path, signs, terms);
+			for step in path {
+				if (step.kind == IRK_FIELD_ACCESS) { access.fields.push(LoopIR.projectionField(step)); }
+			}
+			access.fields.push(accessor.dataField);
+			access.fields.push(accessor.lengthField);
+			if (guarded) {
+				access.guard = guardOf.get(node);
+				access.guardHolder = holderOf.get(node);
+			}
+			roots.put(path.get(0).name, true);
+			accesses.push(access);
+		}
+		if (accesses.length == 0) { return none; }
+		Vector<IRNode> region = BoundsCheckVersioning.region(loop);
+		Map<string, bool> checked = {};
+		for access in accesses {
+			for name in access.fields {
+				if (!checked.has(name)) {
+					checked.put(name, true);
+					if (self.arc.nodesModifyField(region, name)) { return none; }
+				}
+			}
+		}
+		for node in LoopIR.walkAll(region) {
+			if (node.kind == IRK_CALL && LoopIR.isReleaseHelper(LoopIR.callee(node))) {
+				IRNode? released = node.args().length > 0 ? LoopIR.unwrap(node.args().get(0)) : null;
+				if (released != null && released.kind == IRK_VAR && roots.has(released.name)) { return none; }
+			}
+		}
+		return accesses;
+	}
+
+	class Vector<IRNode> region(IRNode loop) {
+		Vector<IRNode> region = [LoopIR.control(loop, "condition")];
+		IRNode? update = LoopIR.control(loop, "update");
+		if (update != null) { region.push(update); }
+		region.push(LoopIR.control(loop, "body"));
+		return region;
+	}
+
+	/* `I` of `for (; I < BOUND; I++)`, or "". */
+	class string inductionOf(IRNode loop) {
+		IRNode? condition = LoopIR.control(loop, "condition");
+		if (condition == null || condition.kind != IRK_BINOP || condition.op != "<" || condition.left == null || condition.left.kind != IRK_VAR) { return ""; }
+		string name = condition.left.name;
+		IRNode? update = LoopIR.unwrap(LoopIR.control(loop, "update"));
+		if (update != null && update.kind == IRK_UNARYOP && update.op == "++" && LoopIR.isVar(((IRUnaryPayload)update.payload).operand, name)) { return name; }
+		if (update != null && update.kind == IRK_BINOP && update.op == "+=" && LoopIR.isVar(update.left, name) && LoopIR.isLiteral(update.right, "1")) { return name; }
+		return "";
+	}
+
+	private bool invariantBound(IRNode? bound, LoopInvariance invariant, IRNode loop) {
+		if (LoopIR.intLiteral(bound)) { return true; }
+		if (bound == null) { return false; }
+		if (bound.kind == IRK_VAR) { return invariant.holds(bound.name) && invariant.facts.isInt(bound.name); }
+		IRNode? owner = LoopIR.isArrowField(bound) ? LoopIR.projectionObject(bound) : null;
+		if (owner != null && owner.kind == IRK_VAR) {
+			if (!invariant.holds(owner.name)) { return false; }
+			string structName = LoopIR.removePointer(invariant.facts.typeOf(owner.name));
+			if (self.fieldType(structName, LoopIR.projectionField(bound)) != "int") { return false; }
+			return !self.arc.nodesModifyField(BoundsCheckVersioning.region(loop), LoopIR.projectionField(bound));
+		}
+		return false;
+	}
+
+	/* Each compiler temporary the body declares and assigns exactly once, to its value. */
+	class Map<string, IRNode> singleAssignments(IRNode body, LoopFunctionFacts facts) {
+		Vector<IRNode> nodes = LoopIR.walk(body);
+		Map<string, bool> declared = {};
+		for node in nodes {
+			if (node.kind == IRK_VAR_DECL && node.name.startsWith("__btrc_") && ((IRDeclarationPayload)node.payload).arraySize == null) { declared.put(node.name, true); }
+		}
+		Map<string, IRNode> values = {};
+		for node in nodes {
+			string name = "";
+			IRNode? value = null;
+			if (node.kind == IRK_VAR_DECL && LoopIR.declarationInit(node) != null) {
+				name = node.name;
+				value = LoopIR.declarationInit(node);
+			} else if (node.kind == IRK_ASSIGN) {
+				var flow = (IRValuePayload)node.payload;
+				if (flow.target == null || flow.target.kind != IRK_VAR) { continue; }
+				name = flow.target.name;
+				value = flow.value;
+			} else if (node.kind == IRK_BINOP && node.op == "=" && node.left != null && node.left.kind == IRK_VAR) {
+				name = node.left.name;
+				value = node.right;
+			} else {
+				continue;
+			}
+			if (value != null && declared.has(name) && LoopFunctionFacts.count(facts.assignments, name) == 1) { values.put(name, value); }
+		}
+		return values;
+	}
+
+	/* Each guarded call in `body` to its guard and the statement holder of the guard.
+	 *
+	 * Stage 4 places a call's guard right after the statement that holds the
+	 * call; the guard reads the function's error state and jumps to the
+	 * call's unwind label. */
+	class void collectGuards(IRFunction fn, IRNode body, Map<IRNode, IRNode> guardOf, Map<IRNode, IRNode> holderOf) {
+		for container in ArcElisionPass.collectStmtContainers(body) {
+			Vector<IRNode> stmts = container.stmts();
+			for (int index = 1; index < stmts.length; index++) {
+				IRNode statement = stmts.get(index);
+				string label = BoundsCheckVersioning.guardLabel(fn, statement);
+				if (label.isEmpty()) { continue; }
+				Vector<IRNode> calls = [];
+				for node in LoopIR.walk(stmts.get(index - 1)) {
+					if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == label) { calls.push(node); }
+				}
+				if (calls.length == 1) {
+					guardOf.put(calls.get(0), statement);
+					holderOf.put(calls.get(0), container);
+				}
+			}
+		}
+	}
+
+	class string guardLabel(IRFunction fn, IRNode statement) {
+		if (statement.kind != IRK_IF || LoopIR.control(statement, "else") != null) { return ""; }
+		IRNode? thenBlock = LoopIR.control(statement, "then");
+		if (thenBlock == null || thenBlock.stmts().length != 1 || thenBlock.stmts().get(0).kind != IRK_GOTO) { return ""; }
+		IRNode? condition = LoopIR.control(statement, "condition");
+		if (!LoopIR.isArrowField(condition) || LoopIR.projectionField(condition) != "error_pending") { return ""; }
+		if (!LoopIR.isVar(LoopIR.projectionObject(condition), fn.errorState)) { return ""; }
+		return thenBlock.stmts().get(0).name;
+	}
+
+	/* The receiver as an invariant variable followed by invariant field loads, or null. */
+	class Vector<IRNode>? receiverPath(IRNode node, Map<string, IRNode> temps, LoopInvariance invariant) {
+		IRNode? value = BoundsCheckVersioning.resolve(node, temps);
+		Vector<IRNode> steps = [];
+		while (LoopIR.isArrowField(value)) {
+			steps.push(value);
+			value = BoundsCheckVersioning.resolve(LoopIR.projectionObject(value), temps);
+		}
+		if (value == null || value.kind != IRK_VAR || !invariant.holds(value.name)) { return null; }
+		Vector<IRNode> path = [IRNode.variable(value.name)];
+		for (int i = steps.length - 1; i >= 0; i--) {
+			path.push(IRNode.fieldAccess(path.last(), LoopIR.projectionField(steps.get(i)), true));
+		}
+		return path;
+	}
+
+	/* The invariant terms `C` of an index `induction + C`, into `signs` and `terms`. */
+	class bool offset(IRNode node, Map<string, IRNode> temps, LoopInvariance invariant, string induction, Vector<string> signs, Vector<IRNode> terms) {
+		int count = BoundsCheckVersioning.affine(BoundsCheckVersioning.resolve(node, temps), temps, invariant, induction, "+", signs, terms, 0);
+		return count == 1;
+	}
+
+	/* How many times `induction` occurs with sign `+`; -1 when `node` is not affine. */
+	class int affine(IRNode? node, Map<string, IRNode> temps, LoopInvariance invariant, string induction, string sign, Vector<string> signs, Vector<IRNode> terms, int depth) {
+		if (depth > 8) { return -1; }
+		if (node != null && node.kind == IRK_VAR) {
+			if (node.name == induction) { return sign == "+" ? 1 : -1; }
+			if (invariant.holds(node.name) && invariant.facts.isInt(node.name)) {
+				signs.push(sign);
+				terms.push(IRNode.variable(node.name));
+				return 0;
+			}
+			return -1;
+		}
+		if (LoopIR.intLiteral(node)) {
+			signs.push(sign);
+			terms.push(IRNode.literal(node.text));
+			return 0;
+		}
+		if (node != null && node.kind == IRK_BINOP && (node.op == "+" || node.op == "-")) {
+			int left = BoundsCheckVersioning.affine(BoundsCheckVersioning.resolve(node.left, temps), temps, invariant, induction, sign, signs, terms, depth + 1);
+			string rightSign = node.op == "+" ? sign : (sign == "+" ? "-" : "+");
+			int right = BoundsCheckVersioning.affine(BoundsCheckVersioning.resolve(node.right, temps), temps, invariant, induction, rightSign, signs, terms, depth + 1);
+			if (left < 0 || right < 0) { return -1; }
+			return left + right;
+		}
+		return -1;
+	}
+
+	/* Follow single-assignment temporaries to the value they copy. */
+	class IRNode? resolve(IRNode? node, Map<string, IRNode> temps) {
+		IRNode? current = node;
+		int steps = 0;
+		while (current != null && current.kind == IRK_VAR && temps.has(current.name) && steps < 16) {
+			current = temps.get(current.name);
+			steps++;
+		}
+		return current;
+	}
+
+	/* -- rewriting ------------------------------------------------------- */
+
+	private void apply(IRFunction fn, LoopFunctionFacts facts, IRNode holder, IRNode loop, Vector<LoopAccess> accesses) {
+		Map<IRNode, IRNode> origins = {};
+		IRNode fast = loop.copyForEvaluation(origins);
+		Map<IRNode, IRNode> copies = {};
+		for copied in origins.keys() { copies.put(origins.get(copied), copied); }
+		IRNode fastBody = LoopIR.control(fast, "body");
+		self.renameLabels(fastBody, facts);
+		Vector<string> pointerKeys = [];
+		Map<string, IRNode> pointers = {};
+		self.hoistedPointers(accesses, facts, pointerKeys, pointers);
+		for access in accesses {
+			IRNode call = copies.get(access.call);
+			string key = BoundsCheckVersioning.pathKey(access.path, access.path.length);
+			IRNode data = pointers.has(key) ? IRNode.variable(pointers.get(key).name) : IRNode.fieldAccess(call.args().get(0), access.accessor.dataField, true);
+			IRNode element = IRNode.indexAccess(data, call.args().get(1));
+			IRNode replacement = access.accessor.writes ? IRNode.binary(element, "=", call.args().get(2)) : element;
+			LoopIR.replace(fastBody, call, replacement);
+			IRNode? guard = access.guard;
+			IRNode? guardHolder = access.guardHolder;
+			if (guard != null && guardHolder != null) {
+				IRNode copiedGuard = copies.get(guard);
+				IRNode copiedHolder = copies.get(guardHolder);
+				Vector<IRNode> kept = [];
+				for statement in copiedHolder.stmts() {
+					if (statement != copiedGuard) { kept.push(statement); }
+				}
+				((IRControlPayload)copiedHolder.payload).stmtsStorage = kept;
+			}
+		}
+		if (pointers.length > 0) { BoundsCheckVersioning.dropDeadTemporaries(fastBody); }
+		Vector<IRNode>? distinct = self.restrictTests(fast, accesses, pointerKeys, pointers, facts);
+		if (distinct != null) {
+			for key in pointerKeys {
+				var decl = (IRDeclarationPayload)pointers.get(key).payload;
+				decl.cType = decl.cType + " restrict";
+			}
+		}
+		Vector<IRNode> noTests = [];
+		IRNode condition = self.precheck(loop, accesses, distinct != null ? distinct : noTests);
+		Vector<IRNode> stmts = holder.stmts();
+		int position = 0;
+		while (stmts.get(position) != loop) { position++; }
+		Vector<IRNode> thenStmts = [];
+		for key in pointerKeys { thenStmts.push(pointers.get(key)); }
+		thenStmts.push(fast);
+		Vector<IRNode> elseStmts = [loop];
+		stmts.set(position, IRNode.ifStatement(condition, IRNode.block(thenStmts), IRNode.block(elseStmts)));
+		/* The copy's pads that only the replaced calls' guards reached go now. */
+		ErrorGuardPruner.sweepStatements(fn, fastBody);
+		self.versioned++;
+		if (distinct != null) { self.restricted++; }
+	}
+
+	/* One local per receiver holding its data pointer, loaded once before the loop.
+	 *
+	 * The receiver and its data field are invariant across the loop, so the
+	 * local equals the field at every access. A receiver whose data field
+	 * type is unknown keeps its field load. */
+	private void hoistedPointers(Vector<LoopAccess> accesses, LoopFunctionFacts facts, Vector<string> keys, Map<string, IRNode> pointers) {
+		for access in accesses {
+			string key = BoundsCheckVersioning.pathKey(access.path, access.path.length);
+			if (pointers.has(key)) { continue; }
+			string dataType = self.fieldType(self.pathStruct(access.path, facts), access.accessor.dataField);
+			if (!dataType.endsWith("*")) { continue; }
+			string name = "__btrc_loop_data_" + Strings.fromInt(facts.nextNumber);
+			facts.nextNumber++;
+			self.module.temporaryNames.generated.put(name, true);
+			IRNode source = IRNode.fieldAccess(LoopIR.copy(access.path.last()), access.accessor.dataField, true);
+			keys.push(key);
+			pointers.put(key, IRNode.variableDeclaration(dataType, name, source));
+		}
+	}
+
+	/* The struct a receiver path points to, or "". */
+	private string pathStruct(Vector<IRNode> path, LoopFunctionFacts facts) {
+		string current = facts.typeOf(path.get(0).name);
+		for (int i = 1; i < path.length; i++) {
+			current = self.fieldType(LoopIR.removePointer(current), LoopIR.projectionField(path.get(i)));
+		}
+		return current.endsWith("*") ? LoopIR.removePointer(current) : "";
+	}
+
+	/* Remove the copy's temporaries that only fed a replaced receiver.
+	 *
+	 * Only a temporary the body declares, so no code after the loop reads it. */
+	class void dropDeadTemporaries(IRNode body) {
+		while (true) {
+			Map<string, int> uses = {};
+			Map<string, bool> declared = {};
+			Vector<IRNode> lists = [];
+			for node in LoopIR.walk(body) {
+				if (node.kind == IRK_VAR) { LoopFunctionFacts.increment(uses, node.name); }
+				else if (node.kind == IRK_VAR_DECL) { declared.put(node.name, true); }
+				if (node.kind == IRK_BLOCK || node.kind == IRK_STMT_EXPR) { lists.push(node); }
+			}
+			Map<IRNode, bool> dead = {};
+			for container in lists {
+				for statement in container.stmts() {
+					IRNode? expression = statement.kind == IRK_EXPR_STMT ? statement.expr : null;
+					if (expression != null && expression.kind == IRK_BINOP && expression.op == "=" && expression.left != null && expression.left.kind == IRK_VAR) {
+						string name = expression.left.name;
+						if (name.startsWith("__btrc_") && declared.has(name) && LoopFunctionFacts.count(uses, name) == 1 && BoundsCheckVersioning.pureLoad(expression.right)) { dead.put(statement, true); }
+					} else if (statement.kind == IRK_VAR_DECL && statement.name.startsWith("__btrc_") && LoopIR.declarationInit(statement) == null && ((IRDeclarationPayload)statement.payload).arraySize == null && LoopFunctionFacts.count(uses, statement.name) == 0) {
+						dead.put(statement, true);
+					}
+				}
+			}
+			if (dead.length == 0) { return; }
+			for container in lists {
+				Vector<IRNode> kept = [];
+				for statement in container.stmts() {
+					if (!dead.has(statement)) { kept.push(statement); }
+				}
+				((IRControlPayload)container.payload).stmtsStorage = kept;
+			}
+		}
+	}
+
+	class bool pureLoad(IRNode? node) {
+		IRNode? current = LoopIR.unwrap(node);
+		while (LoopIR.isArrowField(current)) { current = LoopIR.unwrap(LoopIR.projectionObject(current)); }
+		return current != null && (current.kind == IRK_VAR || current.kind == IRK_LITERAL);
+	}
+
+	/* -- restrict -------------------------------------------------------- */
+
+	/* Tests that the receiver pairs are distinct objects, which makes every
+	 * hoisted pointer `restrict`, or null when that cannot be proven.
+	 *
+	 * Within the loop every access to a receiver's elements must go through
+	 * its pointer: the copy holds no call but a pure math function, no index
+	 * or dereference but through those pointers, and no field access but on
+	 * a managed object. Each receiver class must own its data buffer alone,
+	 * so distinct objects have disjoint buffers; the precheck tests that each
+	 * written receiver differs from every other receiver. */
+	private Vector<IRNode>? restrictTests(IRNode fast, Vector<LoopAccess> accesses, Vector<string> pointerKeys, Map<string, IRNode> pointers, LoopFunctionFacts facts) {
+		if (!self.restrictAllowed || pointers.length == 0) { return null; }
+		for access in accesses {
+			if (!pointers.has(BoundsCheckVersioning.pathKey(access.path, access.path.length))) { return null; }
+		}
+		Map<string, bool> names = {};
+		for key in pointerKeys { names.put(pointers.get(key).name, true); }
+		Map<string, Vector<string>> types = {};
+		for name in facts.types.keys() {
+			for cType in facts.types.get(name) { LoopFunctionFacts.addType(types, name, cType); }
+		}
+		for node in LoopIR.walk(LoopIR.control(fast, "body")) {
+			if (node.kind == IRK_VAR_DECL) { LoopFunctionFacts.addType(types, node.name, LoopIR.declarationType(node)); }
+		}
+		for node in LoopIR.walk(fast) {
+			int kind = node.kind;
+			if (kind == IRK_CALL) {
+				string callee = LoopIR.callee(node);
+				if (callee.isEmpty() || !LoopIR.isPureMath(callee)) { return null; }
+			} else if (kind == IRK_INDEX) {
+				IRNode? data = LoopIR.projectionObject(node);
+				if (data == null || data.kind != IRK_VAR || !names.has(data.name)) { return null; }
+			} else if (kind == IRK_DEREF || (kind == IRK_UNARYOP && node.op == "*")) {
+				return null;
+			} else if (LoopIR.isArrowField(node)) {
+				string structName = LoopIR.removePointer(self.expressionType(LoopIR.projectionObject(node), types));
+				if (!self.structFields.has(structName) || !self.structFields.get(structName).has("__arc")) { return null; }
+			}
+		}
+		Vector<string> ordered = [];
+		Map<string, LoopAccess> receivers = {};
+		Map<string, bool> written = {};
+		for access in accesses {
+			string key = BoundsCheckVersioning.pathKey(access.path, access.path.length);
+			if (!receivers.has(key)) {
+				receivers.put(key, access);
+				ordered.push(key);
+			}
+			if (access.accessor.writes) { written.put(key, true); }
+			if (!self.ownsBuffer(self.pathStruct(access.path, facts), access.accessor.dataField)) { return null; }
+		}
+		Vector<IRNode> tests = [];
+		for (int first = 0; first < ordered.length; first++) {
+			for (int second = first + 1; second < ordered.length; second++) {
+				if (written.has(ordered.get(first)) || written.has(ordered.get(second))) {
+					tests.push(self.distinct(receivers.get(ordered.get(first)).path, receivers.get(ordered.get(second)).path, facts));
+				}
+			}
+		}
+		return tests;
+	}
+
+	/* `first != second`, compared as `const void*` when their types differ. */
+	private IRNode distinct(Vector<IRNode> first, Vector<IRNode> second, LoopFunctionFacts facts) {
+		IRNode left = LoopIR.copy(first.last());
+		IRNode right = LoopIR.copy(second.last());
+		if (self.pathStruct(first, facts) != self.pathStruct(second, facts)) {
+			left = IRNode.cast("const void*", left);
+			right = IRNode.cast("const void*", right);
+		}
+		return IRNode.binary(left, "!=", right);
+	}
+
+	private string expressionType(IRNode? node, Map<string, Vector<string>> types) {
+		IRNode? inner = LoopIR.unwrap(node);
+		if (inner == null) { return ""; }
+		if (inner.kind == IRK_VAR) { return LoopFunctionFacts.onlyType(types, inner.name); }
+		if (LoopIR.isArrowField(inner)) {
+			string owner = LoopIR.removePointer(self.expressionType(LoopIR.projectionObject(inner), types));
+			return self.fieldType(owner, LoopIR.projectionField(inner));
+		}
+		return "";
+	}
+
+	/* Whether each object of `structName` owns its `dataField` buffer alone.
+	 *
+	 * Every function whose first parameter is `structName*` is defined here,
+	 * and every store to that field through a `structName*` (or through a
+	 * pointer of unknown type) stores null or a fresh allocation, or
+	 * reallocates the same field. Nothing takes the field's address. */
+	private bool ownsBuffer(string structName, string dataField) {
+		string key = structName + "." + dataField;
+		if (self.owned.has(key)) { return self.owned.get(key); }
+		bool result = !structName.isEmpty() && self.proveOwned(structName, dataField);
+		self.owned.put(key, result);
+		return result;
+	}
+
+	private bool proveOwned(string structName, string dataField) {
+		string pointer = structName + "*";
+		for declaration in self.module.functionDecls {
+			if (self.defined.has(declaration.name)) { continue; }
+			for param in declaration.params {
+				if (param.cType == pointer || param.cType == structName) { return false; }
+			}
+		}
+		for fn in self.module.functions {
+			if (fn.body == null) { continue; }
+			Map<string, Vector<string>> types = {};
+			for param in fn.params { LoopFunctionFacts.addType(types, param.name, param.cType); }
+			Map<string, int> counts = {};
+			Map<string, IRNode> copied = {};
+			Vector<IRNode> nodes = LoopIR.walk(fn.body);
+			for node in nodes {
+				if (node.kind == IRK_VAR_DECL) {
+					LoopFunctionFacts.addType(types, node.name, LoopIR.declarationType(node));
+					IRNode? init = LoopIR.declarationInit(node);
+					if (init != null) {
+						LoopFunctionFacts.increment(counts, node.name);
+						copied.put(node.name, init);
+					}
+				} else {
+					string target = LoopIR.assignedVar(node);
+					if (!target.isEmpty()) {
+						LoopFunctionFacts.increment(counts, target);
+						if (node.kind == IRK_BINOP && node.op == "=") { copied.put(target, node.right); }
+						else if (node.kind == IRK_ASSIGN) { copied.put(target, ((IRValuePayload)node.payload).value); }
+					}
+				}
+			}
+			Map<string, IRNode> temps = {};
+			for name in copied.keys() {
+				if (name.startsWith("__btrc_") && LoopFunctionFacts.count(counts, name) == 1) { temps.put(name, copied.get(name)); }
+			}
+			if (!self.noObjectCopies(nodes, structName, types)) { return false; }
+			for node in nodes {
+				IRNode? target = null;
+				IRNode? value = null;
+				string op = "";
+				if (node.kind == IRK_ASSIGN) {
+					target = ((IRValuePayload)node.payload).target;
+					value = ((IRValuePayload)node.payload).value;
+					op = "=";
+				} else if (node.kind == IRK_BINOP && ArcElisionPass.isAssignmentOp(node.op)) {
+					target = node.left;
+					value = node.right;
+					op = node.op;
+				} else if (node.kind == IRK_UNARYOP && (ArcElisionPass.isIncDecOp(node.op) || node.op == "&")) {
+					target = ((IRUnaryPayload)node.payload).operand;
+					op = node.op;
+				} else if (node.kind == IRK_ADDRESS_OF) {
+					target = node.expr;
+					op = "&";
+				} else {
+					continue;
+				}
+				IRNode? field = LoopIR.unwrap(target);
+				if (!LoopIR.isArrowField(field) || LoopIR.projectionField(field) != dataField) { continue; }
+				string owner = self.expressionType(LoopIR.projectionObject(field), types);
+				if (!owner.isEmpty() && owner != pointer) { continue; }
+				if (op != "=" || !BoundsCheckVersioning.freshBuffer(value, field, temps)) { return false; }
+			}
+		}
+		return true;
+	}
+
+	/* Whether a function cannot give a second object the buffer of an existing one.
+	 *
+	 * That would take copying an object's bytes: reading `*p` of the struct,
+	 * storing into a struct value, or handing the object to code this module
+	 * does not define (a runtime helper names `__btrc_` and copies no object
+	 * fields; `free` ends the object). */
+	private bool noObjectCopies(Vector<IRNode> nodes, string structName, Map<string, Vector<string>> types) {
+		string pointer = structName + "*";
+		for node in nodes {
+			int kind = node.kind;
+			if (kind == IRK_DEREF || (kind == IRK_UNARYOP && node.op == "*")) {
+				IRNode? operand = kind == IRK_DEREF ? node.expr : ((IRUnaryPayload)node.payload).operand;
+				string operandType = self.expressionType(operand, types);
+				if (operandType.isEmpty() || operandType == pointer) { return false; }
+			} else if (kind == IRK_VAR_DECL && LoopIR.declarationType(node) == structName) {
+				IRNode? init = LoopIR.declarationInit(node);
+				if (init != null && init.kind != IRK_COMPOUND_LITERAL && init.kind != IRK_INITIALIZER_LIST) { return false; }
+			} else if (kind == IRK_CALL) {
+				string callee = LoopIR.callee(node);
+				if (!callee.isEmpty() && (self.defined.has(callee) || callee.startsWith("__btrc_") || callee == "free")) { continue; }
+				for argument in node.args() {
+					string argumentType = self.expressionType(argument, types);
+					if (argumentType == pointer || argumentType == structName) { return false; }
+				}
+			} else {
+				string target = LoopIR.assignedVar(node);
+				if (!target.isEmpty() && types.has(target) && types.get(target).contains(structName)) { return false; }
+			}
+		}
+		return true;
+	}
+
+	/* Null, a fresh allocation, or a reallocation of the same object's field. */
+	class bool freshBuffer(IRNode? value, IRNode target, Map<string, IRNode> temps) {
+		IRNode? stored = LoopIR.unwrap(value);
+		if (stored == null) { return false; }
+		if (stored.kind == IRK_LITERAL) { return stored.text == "NULL"; }
+		string callee = LoopIR.callee(stored);
+		if (callee.isEmpty()) { return false; }
+		if (LoopIR.isAllocator(callee)) { return true; }
+		if (!LoopIR.isReallocator(callee) || stored.args().length == 0) { return false; }
+		IRNode? moved = LoopIR.unwrap(stored.args().get(0));
+		if (!LoopIR.isArrowField(moved) || LoopIR.projectionField(moved) != LoopIR.projectionField(target)) { return false; }
+		IRNode? owner = LoopIR.unwrap(BoundsCheckVersioning.resolve(LoopIR.unwrap(LoopIR.projectionObject(target)), temps));
+		IRNode? source = LoopIR.unwrap(BoundsCheckVersioning.resolve(LoopIR.unwrap(LoopIR.projectionObject(moved)), temps));
+		return owner != null && source != null && owner.kind == IRK_VAR && source.kind == IRK_VAR && owner.name == source.name;
+	}
+
+	private void renameLabels(IRNode body, LoopFunctionFacts facts) {
+		Map<string, string> renamed = {};
+		for node in LoopIR.walk(body) {
+			if (node.kind == IRK_LABEL && !renamed.has(node.name)) {
+				int split = node.name.lastIndexOf("_");
+				string prefix = split < 0 ? "" : node.name.substring(0, split);
+				string fresh = prefix + "_" + Strings.fromInt(facts.nextNumber);
+				facts.nextNumber++;
+				renamed.put(node.name, fresh);
+				self.module.temporaryNames.generated.put(fresh, true);
+			}
+		}
+		if (renamed.length == 0) { return; }
+		for node in LoopIR.walk(body) {
+			if ((node.kind == IRK_LABEL || node.kind == IRK_GOTO) && renamed.has(node.name)) {
+				node.name = renamed.get(node.name);
+			} else if (node.kind == IRK_CALL) {
+				var call = (IRCallPayload)node.payload;
+				if (renamed.has(call.unwind)) { call.unwind = renamed.get(call.unwind); }
+			}
+		}
+	}
+
+	/* Null receivers, then for each access `I + C >= 0` and `BOUND + C <= LEN`,
+	 * then each receiver pair a `restrict` copy needs to be distinct. */
+	private IRNode precheck(IRNode loop, Vector<LoopAccess> accesses, Vector<IRNode> distinct) {
+		IRNode condition = LoopIR.control(loop, "condition");
+		string induction = condition.left.name;
+		IRNode bound = condition.right;
+		Map<string, bool> seen = {};
+		Vector<IRNode> tests = [];
+		Vector<IRNode> ranges = [];
+		for access in accesses {
+			for (int depth = 1; depth <= access.path.length; depth++) {
+				string key = "nonnull:" + BoundsCheckVersioning.pathKey(access.path, depth);
+				if (!seen.has(key)) {
+					seen.put(key, true);
+					tests.push(IRNode.binary(LoopIR.copy(access.path.get(depth - 1)), "!=", IRNode.literal("NULL")));
+				}
+			}
+			string termsKey = "";
+			for (int i = 0; i < access.terms.length; i++) {
+				IRNode term = access.terms.get(i);
+				termsKey = termsKey + access.signs.get(i) + (term.kind == IRK_VAR ? term.name : "#" + term.text);
+			}
+			string lowerKey = "lower:" + termsKey;
+			if (!seen.has(lowerKey)) {
+				seen.put(lowerKey, true);
+				if (access.terms.length > 0) {
+					ranges.push(IRNode.binary(BoundsCheckVersioning.sum(IRNode.variable(induction), access.signs, access.terms), ">=", IRNode.literal("0")));
+				} else {
+					ranges.push(IRNode.binary(IRNode.variable(induction), ">=", IRNode.literal("0")));
+				}
+			}
+			string upperKey = "upper:" + BoundsCheckVersioning.pathKey(access.path, access.path.length) + "." + access.accessor.lengthField + ":" + termsKey;
+			if (!seen.has(upperKey)) {
+				seen.put(upperKey, true);
+				IRNode length = IRNode.fieldAccess(LoopIR.copy(access.path.last()), access.accessor.lengthField, true);
+				ranges.push(IRNode.binary(BoundsCheckVersioning.sum(LoopIR.copy(bound), access.signs, access.terms), "<=", BoundsCheckVersioning.widen(length)));
+			}
+		}
+		for test in ranges { tests.push(test); }
+		for test in distinct { tests.push(test); }
+		IRNode result = tests.get(0);
+		for (int i = 1; i < tests.length; i++) { result = IRNode.binary(result, "&&", tests.get(i)); }
+		return result;
+	}
+
+	class IRNode sum(IRNode start, Vector<string> signs, Vector<IRNode> terms) {
+		IRNode total = BoundsCheckVersioning.widen(start);
+		for (int i = 0; i < terms.length; i++) {
+			total = IRNode.binary(total, signs.get(i), BoundsCheckVersioning.widen(LoopIR.copy(terms.get(i))));
+		}
+		return total;
+	}
+
+	class IRNode widen(IRNode node) { return IRNode.cast("long long", node); }
+
+	class string pathKey(Vector<IRNode> path, int depth) {
+		string key = path.get(0).name;
+		for (int i = 1; i < depth; i++) { key = key + "." + LoopIR.projectionField(path.get(i)); }
+		return key;
+	}
+}
