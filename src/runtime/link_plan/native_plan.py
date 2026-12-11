@@ -2833,7 +2833,7 @@ class NativePlanBuilder:
                     and cache is not None
                     and jobs > 1
                     and len(work) > jobs
-                    and any(probe is None for probe in prepared)
+                    and any(probe is None or probe.key is None for probe in prepared)
                 ):
                     from concurrent.futures import ProcessPoolExecutor
                     from concurrent.futures.process import BrokenProcessPool
@@ -3329,6 +3329,11 @@ class NativePlanBuilder:
 
         `prelude` names a precompiled header of the unit's own prologue; it
         joins the compile only, never the cache key."""
+        if cache is not None and prepared is not None and prepared.reason == "unrecorded":
+            observed = self._compile_observed(cache, command, source, object_path, prelude)
+            if observed is not None:
+                return observed
+            prepared = None
         result = NativeCompileResult(str(source), command, str(object_path))
         batched = prepared is not None and prepared.key is not None
         if cache is not None:
@@ -3381,6 +3386,61 @@ class NativePlanBuilder:
                 started = time.perf_counter()
                 result.publication_status = "stored" if cache.store(result.cache_key, object_path) else "failed"
                 result.publication_s = time.perf_counter() - started
+        return result
+
+    def _compile_observed(
+        self,
+        cache: _ObjectCache,
+        command: list[str],
+        source: Path,
+        object_path: Path,
+        prelude: Sequence[str],
+    ) -> NativeCompileResult | None:
+        """Compile a unit no direct record names, and store its object under
+        the files the compile itself reports reading (`observed_key`).
+
+        Without a record the cache cannot hold this unit's object under any
+        name a later build would find without preprocessing, and naming it by
+        preprocessing costs a dependency scan before the compile and another
+        after it. The compile's own dependency report lists the same files.
+        None when the command cannot report them; nothing has run then."""
+        if not cache.observable(command):
+            return None
+        result = NativeCompileResult(str(source), command, str(object_path))
+        result.preprocessing_status = "observed"
+        result.cache_status = "unrecorded"
+        started = time.perf_counter()
+        try:
+            before = cache._file_digest(source)
+        except OSError:
+            return None
+        with tempfile.TemporaryDirectory(prefix=".observe-", dir=cache.directory) as temporary:
+            reported = (Path(temporary) / "source.d", Path(temporary) / "headers.txt")
+            flags = [flag.format(depfile=reported[0], headers=reported[1]) for flag in _ObjectCache.OBSERVED_FLAGS]
+            # Every compile command ends with `-c <source> -o <object>`.
+            observing = [*command[:-4], *flags, *command[-4:]]
+            result.cache_validation_s = time.perf_counter() - started
+            started_ns = time.time_ns()
+            started = time.perf_counter()
+            try:
+                result.precompiled_prelude = self._run_with_prelude(observing, prelude)
+            except NativePlanError:
+                # A failure is reported from the unit's own command.
+                self._run(command)
+                result.compile_s = time.perf_counter() - started
+                result.publication_status = "unobserved"
+                return result
+            result.compile_s = time.perf_counter() - started
+            started = time.perf_counter()
+            result.cache_key, reason = cache.observed_key(
+                command, source, before, started_ns, reported, prelude if result.precompiled_prelude else ()
+            )
+            result.cache_validation_s += time.perf_counter() - started
+        result.publication_status = reason
+        if result.cache_key is not None:
+            started = time.perf_counter()
+            result.publication_status = "stored" if cache.store(result.cache_key, object_path) else "failed"
+            result.publication_s = time.perf_counter() - started
         return result
 
     def _publish_deferred(
@@ -4709,7 +4769,19 @@ class _DirectRecords:
         except OSError, ValueError, TypeError, KeyError, RecursionError:
             return None
 
+    def recorded(self, lookup: str) -> bool:
+        """Whether any record, current or not, was written for `lookup`."""
+        return (self.directory / f"{lookup}.json").exists()
+
     # -- recording ----------------------------------------------------------
+
+    def unrecordable(self, lookup: str) -> None:
+        """Note that `lookup`'s unit read what no record can describe. The
+        note names no object, so `find` misses; it only keeps the unit on
+        the preprocessing path, which names objects without a record."""
+        with contextlib.suppress(OSError):
+            self.directory.mkdir(exist_ok=True)
+            self._publish(f"{lookup}.json", {"schema": self.SCHEMA, "lookup": lookup, "unrecordable": True})
 
     def _search(self, runner: Callable, command: list[str], source: Path) -> dict[str, object] | None:
         """The driver's header search list for `command`, with every directory
@@ -5041,6 +5113,17 @@ class _ObjectCache:
         )
         # Each command's direct lookup, computed before it was first preprocessed.
         self._lookups: dict[tuple[str, ...], str] = {}
+        # A host without a receipt provider would preprocess a unit twice to
+        # store its first object: once to name it and once more after the
+        # compile. A unit no direct record names is instead compiled observed
+        # (observed_key). BTRC_NATIVE_OBSERVED_COMPILES=0 preprocesses it as
+        # before, for diagnosis and for proofs of the preprocessing paths.
+        self._observes = (
+            self._direct is not None
+            and self._receipts.reader is None
+            and os.name != "nt"
+            and os.environ.get("BTRC_NATIVE_OBSERVED_COMPILES", "1") != "0"
+        )
         # The digest of each object this process stored, by key.
         self.stored_digests: dict[str, str] = {}
         self._version_cache: dict[tuple[str, ...], tuple[int, str]] = {}
@@ -5224,7 +5307,8 @@ class _ObjectCache:
             return None
 
     def _direct_find(self, commands: list[tuple[list[str], Path]], jobs: int) -> list[_CacheProbe | None]:
-        """Probes for the commands whose direct records still hold."""
+        """Probes for the commands whose direct records still hold, and an
+        `unrecorded` probe for each command observed compiles may serve."""
         from concurrent.futures import ThreadPoolExecutor
 
         def find(entry: tuple[list[str], Path]) -> _CacheProbe | None:
@@ -5236,6 +5320,8 @@ class _ObjectCache:
                 self._lookups[tuple(command)] = lookup
             found = self._direct.find(lookup)
             if found is None or not self.holds(found[0]):
+                if self._observes and not self._direct.recorded(lookup):
+                    return _CacheProbe(reason="unrecorded")
                 return None
             return _CacheProbe(key=found[0], reason="validated", object_digest=found[1])
 
@@ -5256,6 +5342,7 @@ class _ObjectCache:
         if direct and self._direct is not None and commands:
             self._direct.started_ns = time.time_ns()
             found = self._direct_find(commands, jobs)
+            # An unrecorded command is compiled observed, without preprocessing.
             missing = [index for index, probe in enumerate(found) if probe is None]
             if missing:
                 rest = self.prepare([commands[index] for index in missing], jobs, capture=capture)
@@ -5400,6 +5487,95 @@ class _ObjectCache:
             pass
         return result
 
+    # A file changed this close before an observed compile began may have
+    # changed after it (coarse file system clocks, as for direct records).
+    OBSERVED_SLACK_NS = _DirectRecords.SLACK_NS
+    OBSERVED_FLAGS = ("-MD", "-MF", "{depfile}", "-MT", "btrc-object", "-Xclang", "-header-include-file")
+    OBSERVED_FLAGS += ("-Xclang", "{headers}", "-Xclang", "-fshow-skipped-includes")
+
+    def observable(self, command: list[str]) -> bool:
+        """Whether `command` can report the files it reads as it compiles:
+        a Clang driver, and no input the dependency rule cannot describe."""
+        try:
+            arguments = self._receipts._arguments(command)
+        except ValueError:
+            return False
+        if any(arg.startswith(("@", "-fmodule", "-include-pch", "-include-pth")) for arg in arguments):
+            return False
+        tool = Path(command[0])
+        driver = next((prefix for prefix in self._drivers if tuple(command[: len(prefix)]) == prefix), (str(tool),))
+        version_rc, version_stdout = self._driver_version(driver)
+        return not version_rc and "clang" in version_stdout.lower()
+
+    def observed_key(
+        self,
+        command: list[str],
+        source: Path,
+        before: str,
+        started_ns: int,
+        reported: tuple[Path, Path],
+        prelude: Sequence[str],
+    ) -> tuple[str | None, str]:
+        """The key of an object compiled by `command` while it reported the
+        files it read (OBSERVED_FLAGS into `reported`), and why there is none.
+
+        It is the ordinary key with the files' contents in place of the
+        preprocessed text, which they determine. No probe computes it, so only
+        a direct record written for it names the object. The source must
+        still have the digest `before` it had when the compile started, and
+        every other file must have been last changed before then, so the
+        contents hashed now are the ones the compile read. A precompiled
+        prelude is the unit's own leading lines: its header and the PCH built
+        from it are dropped, and the files they read stay listed."""
+        depfile, headers = reported
+        try:
+            dependencies = self._clang_dependencies(
+                depfile.read_text(encoding="utf-8", errors="surrogateescape"),
+                headers.read_text(encoding="utf-8", errors="surrogateescape"),
+                source,
+            )
+            if prelude:
+                built = Path(prelude[prelude.index("-include-pch") + 1]).absolute()
+                dependencies = [path for path in dependencies if path not in (built, built.with_suffix(".h"))]
+            if source.absolute() not in dependencies:
+                return None, "invalid-dependencies"
+            if any(self._has_gch(path) for path in dependencies):
+                return None, "unsupported-input"
+            rows = []
+            for path in dependencies:
+                if path == source.absolute():
+                    if self._cached_file_digest(path) != before:
+                        return None, "inputs-changed"
+                else:
+                    status = path.stat()
+                    if max(status.st_mtime_ns, status.st_ctime_ns) >= started_ns - self.OBSERVED_SLACK_NS:
+                        return None, "inputs-changed"
+                rows.append({"path": str(path), "sha256": self._cached_file_digest(path)})
+            tool = Path(command[0])
+            driver = next((prefix for prefix in self._drivers if tuple(command[: len(prefix)]) == prefix), (str(tool),))
+            _, version_stdout = self._driver_version(driver)
+            manifest = {
+                "schema": self.SCHEMA,
+                "target": self._target,
+                "driver": str(tool),
+                "compiler": {
+                    "path": str(tool.resolve()),
+                    "sha256": self._cached_file_digest(tool),
+                    "version": version_stdout,
+                },
+                "arguments": self._receipts._arguments(command),
+                "cwd": str(Path.cwd()),
+                "environment": self._environment_digest(command),
+                "observed": "compile",
+                "dependencies": rows,
+            }
+        except OSError, ValueError:
+            return None, "unreadable-input"
+        key = hashlib.sha256(self._encoded(manifest)).hexdigest()
+        with self._probe_lock:
+            self._manifests[key] = manifest
+        return key, "validated"
+
     def holds(self, key: str | None) -> bool:
         """Whether an object is stored under `key`, before validating it."""
         return key is not None and (self.directory / f"{key}.o").is_file()
@@ -5475,27 +5651,35 @@ class _ObjectCache:
                 or not (unit.cache_status == "hit" or unit.publication_status == "stored")
             ):
                 continue
-            manifest = self._manifests.get(key)
-            digest = self.stored_digests.get(key) or self.digests.get(unit.object_path or "")
-            if manifest is None or digest is None:
-                try:
-                    stored = json.loads((self.directory / f"{key}.json").read_bytes())
-                    manifest, digest = stored["inputs"], stored["object-sha256"]
-                except OSError, ValueError, TypeError, KeyError, RecursionError:
-                    continue
-            try:
-                if "dependencies" in manifest:
-                    files = [(row["path"], row["sha256"]) for row in manifest["dependencies"]]
-                else:
-                    files = [(row[0], row[1]) for row in manifest["observed_inputs"]["buffers"]]
-            except TypeError, KeyError, IndexError:
-                continue
-            try:
-                manifest_digest = self._file_digest(self.directory / f"{key}.json")
-            except OSError:
-                continue
-            written += self._direct.record(self._runner, command, source, lookup, key, digest, manifest_digest, files)
+            if self._record(command, source, lookup, key, unit):
+                written += 1
+            elif unit.preprocessing_status == "observed":
+                # Only a record names an observed object, so without one the
+                # unit would be compiled again by every build.
+                self._direct.unrecordable(lookup)
         return written
+
+    def _record(self, command: list[str], source: Path, lookup: str, key: str, unit: NativeCompileResult) -> bool:
+        manifest = self._manifests.get(key)
+        digest = self.stored_digests.get(key) or self.digests.get(unit.object_path or "")
+        if manifest is None or digest is None:
+            try:
+                stored = json.loads((self.directory / f"{key}.json").read_bytes())
+                manifest, digest = stored["inputs"], stored["object-sha256"]
+            except OSError, ValueError, TypeError, KeyError, RecursionError:
+                return False
+        try:
+            if "dependencies" in manifest:
+                files = [(row["path"], row["sha256"]) for row in manifest["dependencies"]]
+            else:
+                files = [(row[0], row[1]) for row in manifest["observed_inputs"]["buffers"]]
+        except TypeError, KeyError, IndexError:
+            return False
+        try:
+            manifest_digest = self._file_digest(self.directory / f"{key}.json")
+        except OSError:
+            return False
+        return self._direct.record(self._runner, command, source, lookup, key, digest, manifest_digest, files)
 
     def prune(self) -> None:
         cutoff = time.time() - self.KEEP_SECONDS

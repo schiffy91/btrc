@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -13,19 +14,35 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
-from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, _DirectRecords, _HeaderNames
+from src.runtime.link_plan.native_plan import (
+    NativePlanBuilder,
+    NativePlanError,
+    _DirectRecords,
+    _HeaderNames,
+    _ObjectCache,
+)
 from tests.harness.toolchains import RUN_TIMEOUT, host_c_compiler
 
 
-@pytest.fixture
-def program(tmp_path, monkeypatch):
+@pytest.fixture(params=["preprocessed", "observed"])
+def program(tmp_path, monkeypatch, request):
     """A one-unit program built through the real builder, its object cache and its tools.
 
     `build()` returns (program output, report); `commands` keeps every tool
     invocation of the last build, so a test can tell a preprocessing run
-    (`-E`) and a compile (`-c`) apart from a direct hit, which runs neither."""
+    (`-E`) and a compile (`-c`) apart from a direct hit, which runs neither.
+    Its first object is named either by preprocessing the unit or by the
+    files its compile reported (an observed compile); a record must answer
+    the same way after either. A test's files are written just before it
+    builds, so observed compiles here accept files changed up to the moment
+    the compile starts."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CPATH", raising=False)
+    if request.param == "preprocessed":
+        monkeypatch.setenv("BTRC_NATIVE_OBSERVED_COMPILES", "0")
+    else:
+        monkeypatch.delenv("BTRC_NATIVE_OBSERVED_COMPILES", raising=False)
+        monkeypatch.setattr(_ObjectCache, "OBSERVED_SLACK_NS", 0)
     plan = tmp_path / "program.link.json"
     plan.write_text(NativeLinkPlan(PackageTarget.parse(None)).canonical_json())
     source = tmp_path / "program.c"
@@ -54,6 +71,7 @@ def program(tmp_path, monkeypatch):
         pass
 
     state = Program()
+    state.observed = request.param == "observed"
     state.tmp, state.source, state.commands = tmp_path, source, commands
     state.build, state.preprocessed, state.compiled = build, preprocessed, compiled
     return state
@@ -63,7 +81,9 @@ def _warm(program, expected, **options):
     """Build twice; the second build must reuse the object without preprocessing."""
     first, report = program.build(**options)
     assert first == expected
-    assert report.direct_records == 1, "a preprocessed unit leaves a direct record"
+    assert report.direct_records == 1, "a compiled unit leaves a direct record"
+    # An observed compile names the object without preprocessing the unit.
+    assert program.preprocessed() == (0 if program.observed else 2)
     second, report = program.build(**options)
     assert second == expected
     assert report.direct_hits == 1
@@ -245,8 +265,13 @@ def test_clock_dependent_unit_gets_no_record(program):
     program.source.write_text('#include <stdio.h>\nint main(void) { puts(__DATE__ ? "one" : "two"); }\n')
     _, report = program.build()
     assert report.direct_records == 0
+    if program.observed:
+        # Only a record names an observed object: the unit moves to the
+        # preprocessing path, which names its object without one.
+        _, report = program.build()
+        assert report.direct_hits == 0 and program.compiled() == 1 and program.preprocessed() == 2
     _, report = program.build()
-    assert report.direct_hits == 0 and program.preprocessed() == 1
+    assert report.direct_hits == 0 and program.preprocessed() == 1 and program.compiled() == 0
 
 
 def test_header_created_while_the_unit_compiles_leaves_no_record(program):
@@ -296,7 +321,8 @@ def test_damaged_cache_entry_misses(program, damage):
     # A damaged record only costs the preprocessing it saved; a damaged entry
     # compiles again. A damaged object is found when it is restored: its
     # record still names it, but its bytes no longer match.
-    assert program.compiled() == (0 if damage == "record" else 1)
+    # An observed object has no other name than its record's.
+    assert program.compiled() == (0 if damage == "record" and not program.observed else 1)
     # Either way the next build is a direct hit again.
     output, report = program.build()
     assert output == "one\n" and report.direct_hits == 1 and program.compiled() == 0
@@ -434,3 +460,72 @@ def test_search_list_probe_keeps_the_source_language(tmp_path):
         ["cc", "-x", "c++", os.devnull, "-E", "-v", "-o", os.devnull],
         ["cc", "-xc", os.devnull, "-E", "-v", "-o", os.devnull],
     ], "a source whose language the driver would guess from its name gets no record"
+
+
+def _observed_program(program):
+    if not program.observed:
+        pytest.skip("observed compiles only")
+    header = program.tmp / "value.h"
+    header.write_text("#define VALUE 41\n")
+    program.source.write_text('#include <stdio.h>\n#include "value.h"\nint main(void) { printf("%d\\n", VALUE); }\n')
+    return header
+
+
+def _changing_during_compile(program, path: Path, text: str):
+    """A runner that rewrites `path` while the unit's compile runs."""
+
+    def run(command, **kwargs):
+        program.commands.append(command)
+        if "-c" in command:
+            path.write_text(text)
+        return subprocess.run(command, **kwargs)
+
+    return run
+
+
+def test_observed_compile_names_its_object_by_the_files_it_read(program):
+    _observed_program(program)
+    output, report = program.build()
+    assert output == "41\n" and program.preprocessed() == 0 and program.compiled() == 1
+    [unit] = report.units
+    assert (unit.preprocessing_status, unit.publication_status) == ("observed", "stored")
+    stored = json.loads((program.tmp / "objects" / f"{unit.cache_key}.json").read_bytes())["inputs"]
+    assert stored["observed"] == "compile" and "preprocessed" not in stored
+    assert {Path(row["path"]).name for row in stored["dependencies"]} >= {"program.c", "value.h", "stdio.h"}
+    # A preprocessing probe of the same unit cannot name the observed object.
+    _, report = program.build()
+    assert report.direct_hits == 1 and program.compiled() == 0
+
+
+@pytest.mark.parametrize("changed", ["source", "header"])
+def test_observed_compile_stores_nothing_when_an_input_changes_while_it_runs(program, changed):
+    header = _observed_program(program)
+    path, text = (
+        (program.source, '#include <stdio.h>\n#include "value.h"\nint main(void) { printf("%d\\n", VALUE + 1); }\n')
+        if changed == "source"
+        else (header, "#define VALUE 52\n")
+    )
+    plan = program.tmp / "program.link.json"
+    report = NativePlanBuilder(runner=_changing_during_compile(program, path, text)).build(
+        plan_path=plan, generated_c=program.source, output=program.tmp / "program", object_cache=program.tmp / "objects"
+    )
+    [unit] = report.units
+    assert unit.preprocessing_status == "observed" and unit.publication_status == "inputs-changed"
+    assert report.direct_records == 0 and not list((program.tmp / "objects").glob("*.o"))
+    output, report = program.build()
+    assert output == ("42\n" if changed == "source" else "52\n") and program.compiled() == 1
+
+
+def test_observed_compile_falls_back_when_the_compiler_cannot_report(program, monkeypatch):
+    _observed_program(program)
+    monkeypatch.setattr(_ObjectCache, "observable", lambda self, command: False)
+    output, report = program.build()
+    assert output == "41\n" and report.units[0].preprocessing_status == "ordinary" and program.preprocessed() == 2
+
+
+def test_failed_observed_compile_reports_the_units_own_command(program):
+    _observed_program(program)
+    program.source.write_text("int main(void) { return missing; }\n")
+    with pytest.raises(NativePlanError) as failure:
+        program.build()
+    assert "-MD" not in str(failure.value) and "missing" in str(failure.value)
