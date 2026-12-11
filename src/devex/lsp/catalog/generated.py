@@ -1981,6 +1981,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity."),
         BuiltinMemberSpec("setAppName", "void", "method", (("string", "name"),), "Sets the display name shown for the application in system menus and chrome. May be called before or after `GUI.initialize()`."),
+        BuiltinMemberSpec("preferToolkit", "void", "method", (("string", "name"),), "Names the native toolkit the app would rather use where the platform has several (`qt` or `gtk` on Linux, `winui` or `win32` on Windows). It applies at `GUI.initialize()`, after the `BTRC_UI_TOOLKIT` environment variable and the user's own setting; when the toolkit cannot start, the platform's automatic choice follows (`ToolkitChoice`). Ignored where the platform has one toolkit."),
+        BuiltinMemberSpec("toolkit", "string", "method", (), "The native toolkit the application runs on: `appkit`, `uikit`, `android` or `dom` where the platform has one; `qt`, `gtk` or `wayland` on Linux and `winui` or `win32` on Windows."),
+        BuiltinMemberSpec("toolkitReason", "string", "method", (), "Why the application runs on `toolkit()`, such as `automatic: XDG_CURRENT_DESKTOP=GNOME` or `BTRC_UI_TOOLKIT=qt`, followed by the toolkits that could not start."),
         BuiltinMemberSpec("createWindow", "IWindow", "method", (("string", "title"), ("double", "width"), ("double", "height"),), "Creates an application-owned native window at the requested logical content size."),
         BuiltinMemberSpec("createButton", "IButton", "method", (("string", "title"),), "Creates an application-owned button with a visible title."),
         BuiltinMemberSpec("createTextField", "ITextField", "method", (("string", "text"), ("string", "placeholder"),), "Creates an editable native text field with an initial value and placeholder."),
@@ -2034,6 +2037,16 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("rasterize", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."),
         BuiltinMemberSpec("rasterizeHandle", "IImageHandle", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol and converts it into a native image handle."),
         BuiltinMemberSpec("badge", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "background"), ("RGBA", "foreground"), ("double", "cornerRadius"),), "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."),
+    )),
+    ("ToolkitChoice", (
+        BuiltinMemberSpec("qtDesktops", "Vector<string>", "method", (), "The desktops whose own toolkit is Qt."),
+        BuiltinMemberSpec("isQtDesktop", "bool", "method", (("string", "desktop"), ("bool", "kdeSession"),), "Whether a desktop is built on Qt."),
+        BuiltinMemberSpec("automatic", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "desktop"), ("bool", "kdeSession"),), "The toolkits a platform tries when nobody chose one."),
+        BuiltinMemberSpec("only", "string", "method", (("string", "os"),), "The one toolkit of a platform that has only one."),
+        BuiltinMemberSpec("order", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "environmentChoice"), ("string", "userChoice"), ("string", "appChoice"), ("string", "desktop"), ("bool", "kdeSession"),), "The selection rule."),
+        BuiltinMemberSpec("userSettingsPath", "string", "method", (), "Where the user's toolkit choice is read from."),
+        BuiltinMemberSpec("userChoice", "string", "method", (), "The user's toolkit choice."),
+        BuiltinMemberSpec("current", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "appChoice"),), "The rule applied to this process: its environment, the user's settings and the app's preference."),
     )),
     ("TrayItemPeers", (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has a status area for applications."),

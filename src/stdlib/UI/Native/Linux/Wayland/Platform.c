@@ -1,6 +1,7 @@
 /* The desktop GUI shim owns one event loop per process. Only its wake
  * operation crosses threads, as permitted by the wire transport. */
 #define _POSIX_C_SOURCE 200809L
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "WaylandAlert.h"
 #include "Accessibility.h"

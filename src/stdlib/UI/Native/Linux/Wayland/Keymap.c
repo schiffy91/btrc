@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Keymap.h"
 #include "../../Shim/Shim.h"
 

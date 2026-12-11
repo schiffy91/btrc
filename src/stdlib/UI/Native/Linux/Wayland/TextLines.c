@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "TextLines.h"
 #include "TextLayoutBridge.h"
 #include "../../../../Core/Text/Unicode/LineBreak.h"

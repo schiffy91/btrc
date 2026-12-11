@@ -1,0 +1,304 @@
+#ifndef BTRC_SHIM_TOOLKIT_H
+#define BTRC_SHIM_TOOLKIT_H
+/* The provider table a shim toolkit implements (docs/design/native-and-themed-ui.md,
+ * section 8). Linux and Windows can each run one of several toolkits, chosen
+ * when the program starts; the dispatcher (ShimDispatch.c) defines every
+ * btrcShim* function BTRC calls by forwarding to the chosen toolkit's table.
+ *
+ * A toolkit is either linked into the program (the first-party Wayland
+ * provider on Linux, Win32 on Windows) or a toolkit module: a shared library,
+ * libbtrc-toolkit-<name>.so or btrc-toolkit-<name>.dll, that exports
+ *
+ *     const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion);
+ *
+ * and returns null when it cannot serve that version.
+ *
+ * The contract of every function is the comment on its declaration in the
+ * header each family names; this file only groups them. Every function runs
+ * on the thread that called init, except pushWake. Strings passed in are
+ * UTF-8 and borrowed for the call. A control's setter never queues an event;
+ * only a person, or the automation functions, do.
+ *
+ * Families. A table points at one record per family; each record starts
+ * with its size as the provider was built, then one function per member
+ * in the order the lists below give. The required families must be present
+ * with every member set. An optional family may be null, which makes what
+ * it provides unavailable: its creators answer null and its queries answer
+ * zero, false or an empty string, so the views built on it report that they
+ * are not available (the design's Unavailable fallback). A present optional
+ * family must set every member. Later versions only append members and
+ * families, so a provider built against an older version keeps working.
+ *
+ * Each list is an X-macro: F(return type, function, member, parameters,
+ * arguments) for a function that returns a value and V(function, member,
+ * parameters, arguments) for one that returns nothing. */
+#include <stdbool.h>
+#include "Shim.h"
+#include "ShimControls.h"
+#include "ShimSurface.h"
+#include "Canvas2D.h"
+#include "Material.h"
+#include "SharedFrame.h"
+#include "Menu.h"
+
+#define BTRC_SHIM_TOOLKIT_ABI 1u
+
+/* The window system: start-up, events and wakes, windows, text input,
+ * clipboard, dialogs, menus and test automation (Shim.h, Menu.h). Required. */
+#define BTRC_SHIM_CORE(F, V) \
+	F(bool, btrcShimInit, init, (void), ()) \
+	F(const char*, btrcShimError, error, (void), ()) \
+	V(btrcShimSetDarkAppearance, setDarkAppearance, (bool dark), (dark)) \
+	V(btrcShimSetLiveResizeCallback, setLiveResizeCallback, (BtrcShimLiveResizeFn callback), (callback)) \
+	F(bool, btrcShimIsMainThread, isMainThread, (void), ()) \
+	F(unsigned long long, btrcShimTicksNS, ticksNS, (void), ()) \
+	F(BtrcShimWindow*, btrcShimWindowCreate, windowCreate, (const char* title, int width, int height), (title, width, height)) \
+	V(btrcShimWindowDestroy, windowDestroy, (BtrcShimWindow* window), (window)) \
+	F(unsigned int, btrcShimWindowId, windowId, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowShow, windowShow, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowPresentSheet, windowPresentSheet, (BtrcShimWindow* window, BtrcShimWindow* parent), (window, parent)) \
+	F(bool, btrcShimWindowHide, windowHide, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowIsHidden, windowIsHidden, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowIsMinimized, windowIsMinimized, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowSetTitle, windowSetTitle, (BtrcShimWindow* window, const char* title), (window, title)) \
+	V(btrcShimWindowSetSize, windowSetSize, (BtrcShimWindow* window, int width, int height), (window, width, height)) \
+	V(btrcShimWindowSetMinimumSize, windowSetMinimumSize, (BtrcShimWindow* window, int width, int height), (window, width, height)) \
+	V(btrcShimWindowSetDarkAppearance, windowSetDarkAppearance, (BtrcShimWindow* window, bool dark), (window, dark)) \
+	V(btrcShimWindowInheritAppearance, windowInheritAppearance, (BtrcShimWindow* window), (window)) \
+	F(int, btrcShimWindowWidth, windowWidth, (BtrcShimWindow* window), (window)) \
+	F(int, btrcShimWindowHeight, windowHeight, (BtrcShimWindow* window), (window)) \
+	F(int, btrcShimWindowPixelWidth, windowPixelWidth, (BtrcShimWindow* window), (window)) \
+	F(int, btrcShimWindowPixelHeight, windowPixelHeight, (BtrcShimWindow* window), (window)) \
+	F(double, btrcShimWindowPixelDensity, windowPixelDensity, (BtrcShimWindow* window), (window)) \
+	F(int, btrcShimWindowRefreshRateMillihertz, windowRefreshRateMillihertz, (BtrcShimWindow* window), (window)) \
+	F(long long, btrcShimWindowDisplayId, windowDisplayId, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowSafeAreaInsets, windowSafeAreaInsets, (BtrcShimWindow* window, double* top, double* bottom, double* left, double* right), (window, top, bottom, left, right)) \
+	F(int, btrcShimInputModality, inputModality, (void), ()) \
+	V(btrcShimWindowSetDisplayFrameActive, windowSetDisplayFrameActive, (BtrcShimWindow* window, bool active), (window, active)) \
+	V(btrcShimWindowSetCursor, windowSetCursor, (BtrcShimWindow* window, int cursor), (window, cursor)) \
+	F(bool, btrcShimWindowSetPixelCursor, windowSetPixelCursor, (BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale), (window, rgba, width, height, hotX, hotY, scale)) \
+	F(bool, btrcShimWindowSupportsMode, windowSupportsMode, (BtrcShimWindow* window, int mode), (window, mode)) \
+	V(btrcShimWindowRequestMode, windowRequestMode, (BtrcShimWindow* window, int mode, bool on), (window, mode, on)) \
+	F(bool, btrcShimWindowModeActive, windowModeActive, (BtrcShimWindow* window, int mode), (window, mode)) \
+	V(btrcShimWindowShowMessage, windowShowMessage, (BtrcShimWindow* window, const char* title, const char* message), (window, title, message)) \
+	F(int, btrcShimWindowConfirm, windowConfirm, (BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count), (window, title, message, packedButtons, count)) \
+	F(char*, btrcShimWindowPrompt, windowPrompt, (BtrcShimWindow* window, const char* title, const char* message, const char* defaultValue, const char* placeholder, const char* confirmLabel, const char* cancelLabel), (window, title, message, defaultValue, placeholder, confirmLabel, cancelLabel)) \
+	V(btrcShimWindowBeginBatchUpdates, windowBeginBatchUpdates, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowEndBatchUpdates, windowEndBatchUpdates, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowSetExtendedDynamicRange, windowSetExtendedDynamicRange, (BtrcShimWindow* window, bool enabled), (window, enabled)) \
+	F(double, btrcShimWindowCurrentEdrHeadroom, windowCurrentEdrHeadroom, (BtrcShimWindow* window), (window)) \
+	F(double, btrcShimWindowPotentialEdrHeadroom, windowPotentialEdrHeadroom, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowSetColorSpace, windowSetColorSpace, (BtrcShimWindow* window, int colorSpace), (window, colorSpace)) \
+	F(bool, btrcShimWindowSupportsSoftware, windowSupportsSoftware, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowShowsPictures, windowShowsPictures, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowShowPicture, windowShowPicture, (BtrcShimWindow* window, const unsigned char* pixels, int pixelWidth, int pixelHeight), (window, pixels, pixelWidth, pixelHeight)) \
+	V(btrcShimWindowStartTextInput, windowStartTextInput, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowStopTextInput, windowStopTextInput, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowTextInputActive, windowTextInputActive, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowClearComposition, windowClearComposition, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowSetTextInputArea, windowSetTextInputArea, (BtrcShimWindow* window, int x, int y, int width, int height), (window, x, y, width, height)) \
+	F(bool, btrcShimHasMenuBar, hasMenuBar, (void), ()) \
+	F(bool, btrcShimHasContextMenus, hasContextMenus, (void), ()) \
+	F(bool, btrcShimMenuPresent, menuPresent, (BtrcShimMenu* menu, BtrcShimWindow* window, double x, double y), (menu, window, x, y)) \
+	F(unsigned int, btrcShimModState, modState, (void), ()) \
+	F(int, btrcShimTouchCapability, touchCapability, (void), ()) \
+	F(const char*, btrcShimTouchLimitation, touchLimitation, (void), ()) \
+	F(bool, btrcShimSetClipboardText, setClipboardText, (const char* text), (text)) \
+	F(bool, btrcShimHasClipboardText, hasClipboardText, (void), ()) \
+	F(unsigned char*, btrcShimRasterizeText, rasterizeText, (const char* text, double pixelSize, bool bold, int lineHeight, int* width, int* height), (text, pixelSize, bold, lineHeight, width, height)) \
+	V(btrcShimFreePixels, freePixels, (unsigned char* pixels), (pixels)) \
+	F(char*, btrcShimGetClipboardText, getClipboardText, (void), ()) \
+	V(btrcShimFree, free, (char* text), (text)) \
+	F(int, btrcShimPollEvent, pollEvent, (BtrcShimEvent* out), (out)) \
+	F(int, btrcShimWaitEvent, waitEvent, (BtrcShimEvent* out, int timeoutMilliseconds), (out, timeoutMilliseconds)) \
+	F(bool, btrcShimPushWake, pushWake, (void), ()) \
+	F(BtrcShimFolderDialog*, btrcShimFolderDialogOpen, folderDialogOpen, (BtrcShimWindow* window, const char* initialDirectory, const char* title), (window, initialDirectory, title)) \
+	F(int, btrcShimFolderDialogState, folderDialogState, (BtrcShimFolderDialog* dialog), (dialog)) \
+	F(const char*, btrcShimFolderDialogPath, folderDialogPath, (const BtrcShimFolderDialog* dialog), (dialog)) \
+	V(btrcShimFolderDialogRelease, folderDialogRelease, (BtrcShimFolderDialog* dialog), (dialog)) \
+	F(BtrcShimFileDialog*, btrcShimFileDialogOpen, fileDialogOpen, (BtrcShimWindow* window, int mode, const char* title, const char* initialDirectory, const char* defaultName, const char* filters, bool canCreateDirectories), (window, mode, title, initialDirectory, defaultName, filters, canCreateDirectories)) \
+	F(int, btrcShimFileDialogState, fileDialogState, (BtrcShimFileDialog* dialog), (dialog)) \
+	F(int, btrcShimFileDialogPathCount, fileDialogPathCount, (const BtrcShimFileDialog* dialog), (dialog)) \
+	F(const char*, btrcShimFileDialogPathAt, fileDialogPathAt, (const BtrcShimFileDialog* dialog, int index), (dialog, index)) \
+	V(btrcShimFileDialogRelease, fileDialogRelease, (BtrcShimFileDialog* dialog), (dialog)) \
+	F(int, btrcShimAutomationDisplay, automationDisplay, (void), ()) \
+	F(unsigned int, btrcShimWindowNamed, windowNamed, (const char* title), (title)) \
+	F(unsigned long, btrcShimAutomationSerial, automationSerial, (void), ()) \
+	F(int, btrcShimAutomationAwait, automationAwait, (unsigned long serial, int timeoutMilliseconds), (serial, timeoutMilliseconds)) \
+	F(int, btrcShimAutomationPointer, automationPointer, (unsigned int window, double* x, double* y), (window, x, y)) \
+	F(int, btrcShimAutomationWindows, automationWindows, (void), ()) \
+	F(int, btrcShimAutomationTextFocused, automationTextFocused, (unsigned int window), (window)) \
+	F(bool, btrcShimInjectClick, injectClick, (unsigned int windowId, double x, double y, int button, int clickCount), (windowId, x, y, button, clickCount)) \
+	F(bool, btrcShimInjectDrag, injectDrag, (unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps), (windowId, fromX, fromY, toX, toY, steps)) \
+	F(bool, btrcShimInjectScroll, injectScroll, (unsigned int windowId, double x, double y, double dx, double dy, bool momentum), (windowId, x, y, dx, dy, momentum)) \
+	F(bool, btrcShimInjectTwoFingerSwipe, injectTwoFingerSwipe, (unsigned int windowId, double x, double y, double dx, double dy, int steps), (windowId, x, y, dx, dy, steps)) \
+	F(bool, btrcShimInjectPinch, injectPinch, (unsigned int windowId, double x, double y, double magnification, int steps), (windowId, x, y, magnification, steps)) \
+	F(bool, btrcShimInjectKey, injectKey, (unsigned int windowId, const char* keyName, const char* text, unsigned int modifiers), (windowId, keyName, text, modifiers)) \
+	F(unsigned char*, btrcShimCaptureWindowRgba, captureWindowRgba, (unsigned int windowId, int* outWidth, int* outHeight), (windowId, outWidth, outHeight)) \
+	V(btrcShimMenuDismiss, menuDismiss, (BtrcShimMenu* menu), (menu))
+
+/* Native controls placed over a window's content (ShimControls.h). Required. */
+#define BTRC_SHIM_CONTROLS(F, V) \
+	V(btrcShimControlDestroy, controlDestroy, (BtrcShimControl* control), (control)) \
+	V(btrcShimControlSetEnabled, controlSetEnabled, (BtrcShimControl* control, bool enabled), (control, enabled)) \
+	V(btrcShimControlSetToolTip, controlSetToolTip, (BtrcShimControl* control, const char* text), (control, text)) \
+	V(btrcShimControlSetAccessibilityLabel, controlSetAccessibilityLabel, (BtrcShimControl* control, const char* label), (control, label)) \
+	V(btrcShimControlFocus, controlFocus, (BtrcShimControl* control), (control)) \
+	V(btrcShimControlSetFont, controlSetFont, (BtrcShimControl* control, double size, bool bold), (control, size, bold)) \
+	F(int, btrcShimControlNaturalWidth, controlNaturalWidth, (BtrcShimControl* control), (control)) \
+	F(int, btrcShimControlNaturalHeight, controlNaturalHeight, (BtrcShimControl* control), (control)) \
+	F(int, btrcShimControlNaturalHeightFor, controlNaturalHeightFor, (BtrcShimControl* control, int width), (control, width)) \
+	V(btrcShimWindowBeginPlacement, windowBeginPlacement, (BtrcShimWindow* window), (window)) \
+	V(btrcShimWindowPlace, windowPlace, (BtrcShimWindow* window, BtrcShimControl* control, double x, double y, double width, double height, double clipX, double clipY, double clipWidth, double clipHeight), (window, control, x, y, width, height, clipX, clipY, clipWidth, clipHeight)) \
+	V(btrcShimWindowPlaceHole, windowPlaceHole, (BtrcShimWindow* window, double x, double y, double width, double height, double clipX, double clipY, double clipWidth, double clipHeight), (window, x, y, width, height, clipX, clipY, clipWidth, clipHeight)) \
+	V(btrcShimWindowEndPlacement, windowEndPlacement, (BtrcShimWindow* window), (window)) \
+	F(bool, btrcShimWindowDrawControls, windowDrawControls, (BtrcShimWindow* window, unsigned char* pixels, int pixelWidth, int pixelHeight), (window, pixels, pixelWidth, pixelHeight)) \
+	F(BtrcShimControl*, btrcShimButtonCreate, buttonCreate, (unsigned int id, const char* title), (id, title)) \
+	V(btrcShimButtonSetTitle, buttonSetTitle, (BtrcShimControl* button, const char* title), (button, title)) \
+	V(btrcShimButtonSetCentered, buttonSetCentered, (BtrcShimControl* button, bool centered), (button, centered)) \
+	V(btrcShimButtonBeginSymbol, buttonBeginSymbol, (BtrcShimControl* button, double size), (button, size)) \
+	V(btrcShimButtonSymbolLine, buttonSymbolLine, (BtrcShimControl* button, double x0, double y0, double x1, double y1, double width), (button, x0, y0, x1, y1, width)) \
+	V(btrcShimButtonSymbolTriangle, buttonSymbolTriangle, (BtrcShimControl* button, double x0, double y0, double x1, double y1, double x2, double y2), (button, x0, y0, x1, y1, x2, y2)) \
+	V(btrcShimButtonSymbolRectangle, buttonSymbolRectangle, (BtrcShimControl* button, double x, double y, double width, double height, double radius, double stroke), (button, x, y, width, height, radius, stroke)) \
+	V(btrcShimButtonSymbolCircle, buttonSymbolCircle, (BtrcShimControl* button, double centerX, double centerY, double radius, double stroke), (button, centerX, centerY, radius, stroke)) \
+	V(btrcShimButtonSetBordered, buttonSetBordered, (BtrcShimControl* button, bool bordered), (button, bordered)) \
+	V(btrcShimButtonSetSelected, buttonSetSelected, (BtrcShimControl* button, bool selected), (button, selected)) \
+	V(btrcShimButtonSetTransparent, buttonSetTransparent, (BtrcShimControl* button, bool transparent), (button, transparent)) \
+	V(btrcShimButtonSetRole, buttonSetRole, (BtrcShimControl* button, int role), (button, role)) \
+	F(BtrcShimControl*, btrcShimLabelCreate, labelCreate, (unsigned int id, const char* text), (id, text)) \
+	V(btrcShimLabelSetText, labelSetText, (BtrcShimControl* label, const char* text), (label, text)) \
+	V(btrcShimLabelSetSecondary, labelSetSecondary, (BtrcShimControl* label, bool secondary), (label, secondary)) \
+	V(btrcShimLabelSetCentered, labelSetCentered, (BtrcShimControl* label, bool centered), (label, centered)) \
+	V(btrcShimLabelSetWrapping, labelSetWrapping, (BtrcShimControl* label, bool wrapping), (label, wrapping)) \
+	V(btrcShimLabelSetMonospacedDigits, labelSetMonospacedDigits, (BtrcShimControl* label, bool enabled), (label, enabled)) \
+	V(btrcShimLabelSetColor, labelSetColor, (BtrcShimControl* label, bool custom, int red, int green, int blue, int alpha), (label, custom, red, green, blue, alpha)) \
+	V(btrcShimLabelSetAlignment, labelSetAlignment, (BtrcShimControl* label, int alignment), (label, alignment)) \
+	F(BtrcShimControl*, btrcShimSpinnerCreate, spinnerCreate, (unsigned int id), (id)) \
+	V(btrcShimSpinnerSetRunning, spinnerSetRunning, (BtrcShimControl* spinner, bool running), (spinner, running)) \
+	V(btrcShimSpinnerSetColor, spinnerSetColor, (BtrcShimControl* spinner, bool custom, int red, int green, int blue, int alpha), (spinner, custom, red, green, blue, alpha)) \
+	F(BtrcShimControl*, btrcShimLevelCreate, levelCreate, (unsigned int id, double warning, double critical), (id, warning, critical)) \
+	V(btrcShimLevelSetValue, levelSetValue, (BtrcShimControl* level, double value), (level, value)) \
+	F(BtrcShimControl*, btrcShimSliderCreate, sliderCreate, (unsigned int id), (id)) \
+	V(btrcShimSliderSet, sliderSet, (BtrcShimControl* slider, double minimum, double maximum, double step, double value), (slider, minimum, maximum, step, value)) \
+	V(btrcShimSliderSetAccentColor, sliderSetAccentColor, (BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha), (slider, custom, red, green, blue, alpha)) \
+	V(btrcShimSliderSetTrackColor, sliderSetTrackColor, (BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha), (slider, custom, red, green, blue, alpha)) \
+	F(BtrcShimControl*, btrcShimSelectCreate, selectCreate, (unsigned int id), (id)) \
+	V(btrcShimSelectClear, selectClear, (BtrcShimControl* select), (select)) \
+	V(btrcShimSelectAppend, selectAppend, (BtrcShimControl* select, const char* title, bool enabled), (select, title, enabled)) \
+	V(btrcShimSelectShow, selectShow, (BtrcShimControl* select, int selected, const char* shown, bool available), (select, selected, shown, available)) \
+	V(btrcShimSelectDismiss, selectDismiss, (BtrcShimControl* select), (select)) \
+	F(int, btrcShimSelectNaturalWidth, selectNaturalWidth, (BtrcShimControl* select), (select)) \
+	F(BtrcShimControl*, btrcShimTextCreate, textCreate, (unsigned int id, const char* text, const char* placeholder), (id, text, placeholder)) \
+	V(btrcShimTextSet, textSet, (BtrcShimControl* field, const char* text), (field, text)) \
+	V(btrcShimTextSetPlaceholder, textSetPlaceholder, (BtrcShimControl* field, const char* placeholder), (field, placeholder)) \
+	V(btrcShimTextSetAlignment, textSetAlignment, (BtrcShimControl* field, int alignment), (field, alignment)) \
+	V(btrcShimTextSetBorderless, textSetBorderless, (BtrcShimControl* field, bool borderless), (field, borderless)) \
+	F(BtrcShimControl*, btrcShimPictureCreate, pictureCreate, (unsigned int id), (id)) \
+	V(btrcShimPictureSet, pictureSet, (BtrcShimControl* picture, const unsigned char* pixels, int width, int height), (picture, pixels, width, height)) \
+	F(BtrcShimControl*, btrcShimFillCreate, fillCreate, (unsigned int id), (id)) \
+	V(btrcShimFillSet, fillSet, (BtrcShimControl* fill, int red, int green, int blue, int alpha, double radius), (fill, red, green, blue, alpha, radius)) \
+	V(btrcShimFillSetBorder, fillSetBorder, (BtrcShimControl* fill, int red, int green, int blue, int alpha, double width), (fill, red, green, blue, alpha, width)) \
+	F(BtrcShimControl*, btrcShimScrollbarCreate, scrollbarCreate, (unsigned int id, bool vertical), (id, vertical)) \
+	V(btrcShimScrollbarSet, scrollbarSet, (BtrcShimControl* bar, double offset, double viewport, double content), (bar, offset, viewport, content))
+
+/* The surface a window's drawn content is presented on (ShimSurface.h).
+ * Required. */
+#define BTRC_SHIM_SURFACE(F, V) \
+	F(bool, btrcShimWindowSurfaceSource, windowSurfaceSource, (BtrcShimWindow* window, BtrcGpuSurfaceSource* source), (window, source))
+
+/* Recorded 2D drawing redrawn by the toolkit (Canvas2D.h). Optional. */
+#define BTRC_SHIM_CANVAS(F, V) \
+	F(BtrcShimControl*, btrcShimCanvasCreate, canvasCreate, (unsigned int id), (id)) \
+	V(btrcShimCanvasBegin, canvasBegin, (BtrcShimControl* canvas), (canvas)) \
+	V(btrcShimCanvasNumber, canvasNumber, (BtrcShimControl* canvas, double value), (canvas, value)) \
+	V(btrcShimCanvasImage, canvasImage, (BtrcShimControl* canvas, const unsigned char* rgba, int width, int height), (canvas, rgba, width, height)) \
+	F(bool, btrcShimCanvasEnd, canvasEnd, (BtrcShimControl* canvas), (canvas))
+
+/* Blurred material views behind content (Material.h). Optional. */
+#define BTRC_SHIM_MATERIAL(F, V) \
+	F(const char*, btrcShimMaterialLimitation, materialLimitation, (void), ()) \
+	F(BtrcShimControl*, btrcShimMaterialCreate, materialCreate, (unsigned int id, int kind), (id, kind)) \
+	F(bool, btrcShimMaterialIsGlass, materialIsGlass, (BtrcShimControl* material), (material)) \
+	F(bool, btrcShimMaterialSetTint, materialSetTint, (BtrcShimControl* material, double red, double green, double blue, double alpha), (material, red, green, blue, alpha)) \
+	V(btrcShimMaterialSetCornerRadius, materialSetCornerRadius, (BtrcShimControl* material, double radius), (material, radius))
+
+/* Frames another process renders, shown in a view (SharedFrame.h).
+ * Optional. */
+#define BTRC_SHIM_SHARED_FRAME(F, V) \
+	F(const char*, btrcShimFrameTransport, frameTransport, (void), ()) \
+	F(BtrcShimControl*, btrcShimFrameCreate, frameCreate, (unsigned int id), (id)) \
+	F(const char*, btrcShimFrameListen, frameListen, (BtrcShimControl* control, int producerPid), (control, producerPid)) \
+	V(btrcShimFrameDisconnect, frameDisconnect, (BtrcShimControl* control), (control)) \
+	F(bool, btrcShimFramePresent, framePresent, (BtrcShimControl* control), (control)) \
+	V(btrcShimFrameAnnounce, frameAnnounce, (BtrcShimControl* control, bool announcing, unsigned int window), (control, announcing, window)) \
+	F(bool, btrcShimFrameTakeAnnouncement, frameTakeAnnouncement, (BtrcShimControl* control), (control)) \
+	F(int, btrcShimFrameWidth, frameWidth, (BtrcShimControl* control), (control)) \
+	F(int, btrcShimFrameHeight, frameHeight, (BtrcShimControl* control), (control))
+
+#define BTRC_SHIM_MEMBER(type, function, member, parameters, arguments) type (*member) parameters;
+#define BTRC_SHIM_VOID_MEMBER(function, member, parameters, arguments) void (*member) parameters;
+
+typedef struct BtrcShimCoreFamily {
+	unsigned int size;
+	BTRC_SHIM_CORE(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimCoreFamily;
+
+typedef struct BtrcShimControlsFamily {
+	unsigned int size;
+	BTRC_SHIM_CONTROLS(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimControlsFamily;
+
+typedef struct BtrcShimSurfaceFamily {
+	unsigned int size;
+	BTRC_SHIM_SURFACE(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimSurfaceFamily;
+
+typedef struct BtrcShimCanvasFamily {
+	unsigned int size;
+	BTRC_SHIM_CANVAS(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimCanvasFamily;
+
+typedef struct BtrcShimMaterialFamily {
+	unsigned int size;
+	BTRC_SHIM_MATERIAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimMaterialFamily;
+
+typedef struct BtrcShimSharedFrameFamily {
+	unsigned int size;
+	BTRC_SHIM_SHARED_FRAME(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimSharedFrameFamily;
+
+/* One toolkit. */
+typedef struct BtrcShimToolkit {
+	/* sizeof(BtrcShimToolkit) as the provider was built. */
+	unsigned int size;
+	/* BTRC_SHIM_TOOLKIT_ABI. */
+	unsigned int abiVersion;
+	/* The name a program selects it by: lowercase ASCII letters and digits,
+	 * the same as in the module's file name. */
+	const char* name;
+	/* Whether the toolkit can start in this session (its libraries load, a
+	 * display it can use is reachable), without starting it. On false it
+	 * writes why into reason, at most reasonSize bytes with the terminator.
+	 * Runs before init, on the thread that will call init. */
+	bool (*probe)(char* reason, unsigned int reasonSize);
+	/* Required. */
+	const BtrcShimCoreFamily* core;
+	const BtrcShimControlsFamily* controls;
+	const BtrcShimSurfaceFamily* surface;
+	/* Optional. */
+	const BtrcShimCanvasFamily* canvas;
+	const BtrcShimMaterialFamily* material;
+	const BtrcShimSharedFrameFamily* sharedFrame;
+} BtrcShimToolkit;
+
+/* What a toolkit module exports. */
+typedef const BtrcShimToolkit* (*BtrcShimToolkitEntryFn)(unsigned int abiVersion);
+
+#if defined(_WIN32)
+#define BTRC_SHIM_TOOLKIT_EXPORT __declspec(dllexport)
+#else
+#define BTRC_SHIM_TOOLKIT_EXPORT __attribute__((visibility("default")))
+#endif
+
+#endif

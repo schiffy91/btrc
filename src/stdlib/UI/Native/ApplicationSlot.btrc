@@ -6,6 +6,7 @@ import Library.UI.Native.IApplication;
 class GUIApplicationSlot {
 	class IApplication? active = null;
 	class string appName = "";
+	class string toolkitPreference = "";
 
 	class IApplication require() {
 		var application = GUIApplicationSlot.active;

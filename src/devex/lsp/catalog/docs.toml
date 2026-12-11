@@ -12553,6 +12553,11 @@ doc = "Reports whether the resource still has its native handle."
 
 [[members]]
 type = "GPUSurfaceRenderer"
+name = "isTransparent"
+doc = "Whether frames are presented with premultiplied alpha."
+
+[[members]]
+type = "GPUSurfaceRenderer"
 name = "offscreen"
 doc = "Frames render into `target`, a texture created with GPU_TEXTURE_USE_RENDER_TARGET; present submits without a swapchain. The frame has the target's size; make a new target to resize."
 
@@ -12588,8 +12593,18 @@ doc = "Changes the drawable size in pixels. The next frame uses the updated exte
 
 [[members]]
 type = "GPUSurfaceRenderer"
+name = "setTransparent"
+doc = "Presents the frames that follow with premultiplied alpha, or opaque again. Call it between frames; the surface is configured anew."
+
+[[members]]
+type = "GPUSurfaceRenderer"
 name = "supportsColorSpace"
 doc = "Whether the surface can present `colorSpace` on the display it is on now. sRGB always can. An offscreen renderer answers for sRGB only: its compositor decides the rest."
+
+[[members]]
+type = "GPUSurfaceRenderer"
+name = "supportsTransparency"
+doc = "Whether the window system can composite this surface's frames with premultiplied alpha, so what lies beneath the surface shows where a frame is transparent. An offscreen target always keeps its alpha."
 
 [[members]]
 type = "GPUSurfaceRenderer"
@@ -13323,6 +13338,11 @@ doc = "Queues work after the requested delay in seconds and returns its cancella
 
 [[members]]
 type = "GUI"
+name = "preferToolkit"
+doc = "Names the native toolkit the app would rather use where the platform has several (`qt` or `gtk` on Linux, `winui` or `win32` on Windows). It applies at `GUI.initialize()`, after the `BTRC_UI_TOOLKIT` environment variable and the user's own setting; when the toolkit cannot start, the platform's automatic choice follows (`ToolkitChoice`). Ignored where the platform has one toolkit."
+
+[[members]]
+type = "GUI"
 name = "rasterizeText"
 doc = "Rasterizes a text run through the selected provider's text engine."
 
@@ -13370,6 +13390,16 @@ doc = "Reports whether the active GUI provider can render the named system symbo
 type = "GUI"
 name = "supportsTrayItems"
 doc = "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."
+
+[[members]]
+type = "GUI"
+name = "toolkit"
+doc = "The native toolkit the application runs on: `appkit`, `uikit`, `android` or `dom` where the platform has one; `qt`, `gtk` or `wayland` on Linux and `winui` or `win32` on Windows."
+
+[[members]]
+type = "GUI"
+name = "toolkitReason"
+doc = "Why the application runs on `toolkit()`, such as `automatic: XDG_CURRENT_DESKTOP=GNOME` or `BTRC_UI_TOOLKIT=qt`, followed by the toolkits that could not start."
 
 [[members]]
 type = "GUI"
@@ -30352,6 +30382,61 @@ name = "stop"
 doc = "Stops timing, so `elapsed` reports the time from `start` to this call."
 
 [[members]]
+type = "ToolkitCandidate"
+name = "name"
+doc = "The toolkit's name, such as `gtk` or `winui`."
+
+[[members]]
+type = "ToolkitCandidate"
+name = "reason"
+doc = "Why it is tried, such as `automatic: XDG_CURRENT_DESKTOP=KDE`."
+
+[[members]]
+type = "ToolkitCandidate"
+name = "strict"
+doc = "Whether failing to start it fails initialization instead of trying the next candidate."
+
+[[members]]
+type = "ToolkitChoice"
+name = "automatic"
+doc = "The toolkits a platform tries when nobody chose one."
+
+[[members]]
+type = "ToolkitChoice"
+name = "current"
+doc = "The rule applied to this process: its environment, the user's settings and the app's preference."
+
+[[members]]
+type = "ToolkitChoice"
+name = "isQtDesktop"
+doc = "Whether a desktop is built on Qt."
+
+[[members]]
+type = "ToolkitChoice"
+name = "only"
+doc = "The one toolkit of a platform that has only one."
+
+[[members]]
+type = "ToolkitChoice"
+name = "order"
+doc = "The selection rule."
+
+[[members]]
+type = "ToolkitChoice"
+name = "qtDesktops"
+doc = "The desktops whose own toolkit is Qt."
+
+[[members]]
+type = "ToolkitChoice"
+name = "userChoice"
+doc = "The user's toolkit choice."
+
+[[members]]
+type = "ToolkitChoice"
+name = "userSettingsPath"
+doc = "Where the user's toolkit choice is read from."
+
+[[members]]
 type = "TouchCluster"
 name = "centroidX"
 doc = "Horizontal center of the active fingers."
@@ -32402,6 +32487,36 @@ name = "size"
 doc = "Sets an explicit logical size."
 
 [[members]]
+type = "UIGPUObjects"
+name = "atlas"
+doc = "The glyph atlas, which also holds icons and small images."
+
+[[members]]
+type = "UIGPUObjects"
+name = "close"
+doc = "Closes the stream, the pipeline, the atlas and the textures."
+
+[[members]]
+type = "UIGPUObjects"
+name = "device"
+doc = "The device the objects live on."
+
+[[members]]
+type = "UIGPUObjects"
+name = "pipeline"
+doc = "The pipeline instanced draws use."
+
+[[members]]
+type = "UIGPUObjects"
+name = "stream"
+doc = "The stream each frame's instances go up in."
+
+[[members]]
+type = "UIGPUObjects"
+name = "textures"
+doc = "The textures of images too large for the atlas."
+
+[[members]]
 type = "UIGPURenderer"
 name = "addIcon"
 doc = "Registers an icon: a coverage mask in the alpha channel, drawn in the command's colour. Icons live in the atlas."
@@ -32419,7 +32534,7 @@ doc = "The glyph atlas, which also holds icons and small images."
 [[members]]
 type = "UIGPURenderer"
 name = "close"
-doc = "Releases the pipeline, the instance stream, the atlas and the image textures."
+doc = "Closes the pipeline, the instance stream, the atlas and the image textures, and lets go of them and of the view, so a renderer kept after this holds no GPU object. Later calls throw, except `close()` and `isOpen()`."
 
 [[members]]
 type = "UIGPURenderer"
@@ -32440,6 +32555,11 @@ doc = "The fonts text commands name."
 type = "UIGPURenderer"
 name = "instanceCount"
 doc = "Instances the last `render` uploaded."
+
+[[members]]
+type = "UIGPURenderer"
+name = "isOpen"
+doc = "Whether the renderer still has its GPU objects. A renderer kept past its surface's `close()` is closed."
 
 [[members]]
 type = "UIGPURenderer"
@@ -36003,8 +36123,13 @@ doc = "Routes a pointer event to the element under it; a press captures its elem
 
 [[members]]
 type = "UISurface"
+name = "present"
+doc = "Presents the frame `target` has open, unless something already ended it: a `GPUReadback` of the frame presents it when submitted."
+
+[[members]]
+type = "UISurface"
 name = "renderer"
-doc = "The renderer, once the first frame has drawn."
+doc = "The renderer. A display frame makes it before the content records, so `record` always sees it there; a frame driven by hand makes it at the `update` that is given the frame's renderer, or else at `draw`. `close()` closes it, and a closed renderer refuses further use."
 
 [[members]]
 type = "UISurface"

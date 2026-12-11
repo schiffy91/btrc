@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Label.h"
 #include "TextLines.h"
 #include <limits.h>

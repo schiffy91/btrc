@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Select.h"
 #include "Client.h"
 #include "ControlText.h"

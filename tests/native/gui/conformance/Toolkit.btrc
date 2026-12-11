@@ -1,0 +1,34 @@
+import Library.System.Platform;
+import Library.Testing;
+import Library.UI.Native;
+import Library.UI.Native.ToolkitChoice;
+
+import ./Suite.btrc;
+
+/* The toolkit the application started on: one of the platform's, on Linux
+ * and Windows the one BTRC_UI_TOOLKIT names when it names one, with a
+ * reason, and fixed once the application exists. */
+class ToolkitReport implements IConformanceCase {
+	public string name() { return "toolkit.report"; }
+
+	public void run(Turns turns) {
+		string os = Platform.osName().toLower();
+		string toolkit = GUI.toolkit();
+		Vector<string> possible = [];
+		for candidate in ToolkitChoice.automatic(os, "") { possible.push(candidate.name); }
+		Expect.isTrue(possible.contains(toolkit), f"{toolkit} is one of {os}'s toolkits");
+		string forced = Environment.get("BTRC_UI_TOOLKIT", "");
+		if (!forced.isEmpty() && (os == "linux" || os == "windows")) {
+			Expect.isTrue(toolkit == forced, f"BTRC_UI_TOOLKIT={forced} is honoured, not {toolkit}");
+			Expect.isTrue(GUI.toolkitReason() == f"BTRC_UI_TOOLKIT={forced}", GUI.toolkitReason());
+		}
+		Expect.isFalse(GUI.toolkitReason().isEmpty(), "the choice has a reason");
+		bool refused = false;
+		try {
+			GUI.preferToolkit(toolkit);
+		} catch (string error) {
+			refused = true;
+		}
+		Expect.isTrue(refused, "a preference after initialization is refused");
+	}
+}

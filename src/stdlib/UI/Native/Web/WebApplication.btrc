@@ -1436,6 +1436,10 @@ class GUIProvider {
 	/// Browser WebAssembly UI executes on the main browser thread.
 	class void requireUIThread() {}
 
+	class string toolkitName() { return "dom"; }
+
+	class string toolkitReason() { return "the DOM is the web's only native toolkit"; }
+
 	/// Initializes the browser DOM bridge and creates a `WebApplication`.
 	class IApplication createApplication(int workCapacity) {
 		if (!btrcWebDomInit()) { throw "Cannot initialize browser DOM provider"; }

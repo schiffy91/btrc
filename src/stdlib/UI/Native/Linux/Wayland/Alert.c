@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "Client.h"
 #include "Label.h"

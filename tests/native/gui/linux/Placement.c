@@ -1,3 +1,5 @@
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "Placement.h"
 #include "UI/Native/Shim/ShimControls.h"
 #include "VulkanPresent.h"

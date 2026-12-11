@@ -4,6 +4,7 @@
  * window that fills the client area and lies below every control
  * (Win32Surface.c); controls are child windows above it (Win32Controls.c).
  * Window procedures only queue events: BTRC polls them each turn. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 #include "../Shim/ShimInjectUtil.h"
 

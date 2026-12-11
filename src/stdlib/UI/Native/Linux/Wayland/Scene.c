@@ -1,6 +1,7 @@
 /* Ordered placements share the window's coordinate system with pointer
  * input, captures and GPU children. A hole clears all earlier placements
  * in that rectangle and exposes the underlying GPU scene. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "ButtonHost.h"
 #include "Accessibility.h"
 #include "Client.h"

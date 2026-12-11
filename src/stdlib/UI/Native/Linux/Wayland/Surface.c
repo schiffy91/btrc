@@ -3,6 +3,7 @@
  * surface is a subsurface on the window's libwayland connection, because
  * Vulkan's VK_KHR_wayland_surface needs a libwayland
  * wl_display and wl_surface, which the shim's own wire does not provide. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "../../Shim/ShimSurface.h"
 

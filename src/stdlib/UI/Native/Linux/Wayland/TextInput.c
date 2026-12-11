@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "../../Shim/ShimBuiltinNames.h"
 #include "TextInput.h"
 #include <stdlib.h>
 #include <string.h>

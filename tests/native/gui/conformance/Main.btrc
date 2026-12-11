@@ -14,6 +14,7 @@ import ./Modal.btrc;
 import ./Suite.btrc;
 import ./Surfaces.btrc;
 import ./Text.btrc;
+import ./Toolkit.btrc;
 import ./Views.btrc;
 import ./Web.btrc;
 import ./Windows.btrc;
@@ -67,6 +68,7 @@ int main(Vector<string> args) {
 	suite.add(WebBundleFiles());
 	suite.add(WebNavigation());
 	suite.add(MixOrder());
+	suite.add(ToolkitReport());
 	Modal.add(suite);
 	if (args.length == 1 && args.get(0) == "--list") {
 		suite.list();

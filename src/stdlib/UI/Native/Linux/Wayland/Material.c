@@ -4,6 +4,7 @@
  * (btrcWaylandWindowSetBlur), and the window presents its frame with
  * premultiplied alpha so the blur shows where the frame is transparent.
  * Nothing tints itself, so the caller draws the tint. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Client.h"
 #include "Platform.h"
 #include "../../Shim/Material.h"

@@ -1,4 +1,5 @@
 /* The driver surface of a Win32 window's drawn content; ../Shim/ShimSurface.h is the contract. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "../Shim/ShimSurface.h"
 
 /* The window's content window and its module, as Win32ShimPrivate.h has

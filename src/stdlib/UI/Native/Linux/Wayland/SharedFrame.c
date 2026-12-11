@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "Client.h"
 #include "WirePrivate.h"

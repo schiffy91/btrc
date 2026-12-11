@@ -1,4 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include <assert.h>
 #include <fcntl.h>

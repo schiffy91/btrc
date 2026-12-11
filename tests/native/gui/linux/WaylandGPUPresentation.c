@@ -1,4 +1,6 @@
 /* Native window affordances for a real Library.GPU surface-renderer test. */
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "WaylandGPUPresentation.h"
 #include "Platform.h"
 #include "../../../../src/stdlib/UI/Native/Shim/ShimSurface.h"

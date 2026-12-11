@@ -7,6 +7,7 @@
  * region. Every control's messages pass through one procedure that queues
  * what the mouse and keyboard did for the window, and what a person did to
  * the control for the control. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 
 #include <windowsx.h>
