@@ -6,6 +6,7 @@ import ../frontend/Models.btrc;
 import ../frontend/Timing.btrc;
 import ../parser/SourceMacros.btrc;
 import ./Declarations.btrc;
+import ./DSP.btrc;
 import ./Expressions.btrc;
 import ./Generics.btrc;
 import ./GPU.btrc;
@@ -20,6 +21,37 @@ import ./Types.btrc;
 import ./validation/Names.btrc;
 import ./validation/Validator.btrc;
 
+/* Runs UiEffectAnalyzer and sharded VerifiabilityAnalyzer checks across forked workers. */
+class PostAnalysisCheckTask implements IParallelCheckTask {
+	private UiEffectAnalyzer uiEffects;
+	private VerifiabilityAnalyzer verifiability;
+	private Map<string, bool> exportedPackageFiles;
+	private Map<string, string> externalBlockingEffects;
+	private int mustCloseSlices;
+
+	public PostAnalysisCheckTask(UiEffectAnalyzer uiEffects, VerifiabilityAnalyzer verifiability, Map<string, bool> exportedPackageFiles, Map<string, string> externalBlockingEffects, int mustCloseSlices) {
+		self.uiEffects = uiEffects;
+		self.verifiability = verifiability;
+		self.exportedPackageFiles = exportedPackageFiles;
+		self.externalBlockingEffects = externalBlockingEffects;
+		self.mustCloseSlices = mustCloseSlices;
+	}
+
+	public void runCheck(int index) {
+		if (index == 0) {
+			self.uiEffects.validate(false, false, false, self.exportedPackageFiles, false, self.externalBlockingEffects);
+		} else if (index == 1) {
+			self.verifiability.checkNothrowOnly();
+		} else if (index == 2) {
+			self.verifiability.checkNoallocOnly();
+		} else if (index == 3) {
+			self.verifiability.checkAllocArenaOnly();
+		} else {
+			self.verifiability.checkMustCloseSlice(index - 4, self.mustCloseSlices);
+		}
+	}
+}
+
 class SemanticAnalyzer {
 	private Analyzed analysis;
 	private SemanticTypeSystem types;
@@ -32,6 +64,7 @@ class SemanticAnalyzer {
 	private CycleSemantics cycles;
 	private SourceRuntimeSymbols sourceRuntimeSymbols;
 	private IValidationRecords? validationRecords = null;
+	private IParallelBodyRunner? parallelBodyRunner = null;
 	private Map<string, bool>? stdlibKeys = null;
 	private bool reportUiEscapes = false;
 	private bool warnUnmarkedBlocking = false;
@@ -39,6 +72,10 @@ class SemanticAnalyzer {
 	private bool collectBlockingEffects = false;
 	private Map<string, bool> exportedPackageFiles = {};
 	private Map<string, string> externalBlockingEffects = {};
+	private Map<string, string> dspOnlyRoots = {};
+	private int dspStdlibLineCount = 0;
+	private Vector<FeLine> dspUserLines = [];
+	private DspLowerer? dspLowerer = null;
 	private bool warnNullable = false;
 	/* The #define/#undef name rules conditioning shares (M1-M4). */
 	private SourceMacroRules macroRules;
@@ -66,39 +103,56 @@ class SemanticAnalyzer {
 		self.managedValues = ManagedValueSemantics(self.analysis);
 		self.cycles = CycleSemantics(self.analysis, self.managedValues);
 		self.registerAndWeave(program);
+		self.generics.useParallelRunner(self.parallelBodyRunner, program);
 		self.expressions.inferGlobals(program);
 		self.selectReachedBodies(program, true);
 		self.generics.discover(program);
 		while (true) {
 			Node expanded = self.selectReachedBodies(program, false);
 			if (expanded.declarations().length == 0) { break; }
-			self.generics.reopenInstances();
+			self.generics.reopenInstancesFor(expanded);
 			self.generics.discover(expanded);
 		}
 		BtrccPhaseTimer.mark("a-generics");
 		SemanticValidator validator = SemanticValidator(program, self.analysis, hostedAbi, self.macroRules, self.operators, self.cycles, self.sourceRuntimeSymbols, self.types, self.declarations, self.expressions, gpuAnalyzer.typedCalls);
 		validator.useRecords(self.validationRecords);
+		validator.useParallelRunner(self.parallelBodyRunner);
 		validator.validate();
 		BtrccPhaseTimer.mark("a-validate");
 		self.generics.closeExpressionGraph(program, hostedAbi);
 		while (true) {
 			Node expanded = self.selectReachedBodies(program, false);
 			if (expanded.declarations().length == 0) { break; }
-			self.generics.reopenInstances();
+			self.generics.reopenInstancesFor(expanded);
 			self.generics.discoverExpanded(expanded);
 			validator.validateExpanded(expanded);
 			self.generics.closeExpressionGraph(expanded, hostedAbi);
 		}
 		BtrccPhaseTimer.mark("a-close-generics");
 		validator.validateGenericSpecializations();
+		DspLowerer? activeDspLowerer = self.dspLowerer;
+		if (activeDspLowerer != null) {
+			DspAnalyzer(self.analysis, activeDspLowerer, self.expressions, self.dspOnlyRoots, self.dspStdlibLineCount, self.dspUserLines).validate(program);
+		}
 		RealtimeAnalyzer realtime = RealtimeAnalyzer(program, self.analysis, hostedAbi, self.sourceRuntimeSymbols, self.expressions);
 		realtime.useRecords(self.validationRecords);
 		realtime.configureExternalBlockingEffects(self.externalBlockingEffects);
 		realtime.validate();
 		UiEffectAnalyzer uiEffects = UiEffectAnalyzer(program, self.analysis, self.expressions);
-		uiEffects.validate(self.reportUiEscapes, self.warnUnmarkedBlocking, self.errorUnmarkedBlocking, self.exportedPackageFiles, self.collectBlockingEffects, self.externalBlockingEffects);
 		VerifiabilityAnalyzer verifiability = VerifiabilityAnalyzer(program, self.analysis, self.expressions);
-		verifiability.validate();
+		IParallelBodyRunner? checkRunner = self.parallelBodyRunner;
+		bool canParallelChecks = checkRunner != null && !self.reportUiEscapes && !self.warnUnmarkedBlocking && !self.errorUnmarkedBlocking && !self.collectBlockingEffects;
+		bool ranParallelChecks = false;
+		if (canParallelChecks && checkRunner != null) {
+			verifiability.prepare();
+			int mcSlices = 4;
+			PostAnalysisCheckTask checkTask = PostAnalysisCheckTask(uiEffects, verifiability, self.exportedPackageFiles, self.externalBlockingEffects, mcSlices);
+			ranParallelChecks = checkRunner.runChecks(4 + mcSlices, checkTask);
+		}
+		if (!ranParallelChecks) {
+			uiEffects.validate(self.reportUiEscapes, self.warnUnmarkedBlocking, self.errorUnmarkedBlocking, self.exportedPackageFiles, self.collectBlockingEffects, self.externalBlockingEffects);
+			verifiability.validate();
+		}
 		validator.validateCompletedGeneratedSymbols();
 		BtrccPhaseTimer.mark("a-realtime");
 		/* Entry points and the functions they reach, typed under the GPU
@@ -112,6 +166,7 @@ class SemanticAnalyzer {
 		keep validator;
 		keep realtime;
 		keep uiEffects;
+		keep verifiability;
 		return self.analysis;
 	}
 
@@ -120,6 +175,9 @@ class SemanticAnalyzer {
 		self.declarations.registerProgram(program);
 		AspectWeaver(self.analysis).weaveProgram(program);
 		StateAndLambdaLowerer(self.analysis, self.declarations).lowerProgram(program);
+		DspLowerer dspLow = DspLowerer(self.analysis, self.declarations);
+		dspLow.lowerProgram(program);
+		self.dspLowerer = dspLow;
 	}
 
 	public void configureStdlibBodies(Map<string, bool> keys) { self.stdlibKeys = keys; }
@@ -135,6 +193,12 @@ class SemanticAnalyzer {
 	}
 
 	public void configureWarnNullable(bool warn) { self.warnNullable = warn; }
+
+	public void configureDspAnalysis(Map<string, string> dspOnlyRoots, int stdlibLineCount, Vector<FeLine> userLines) {
+		self.dspOnlyRoots = dspOnlyRoots;
+		self.dspStdlibLineCount = stdlibLineCount;
+		self.dspUserLines = userLines;
+	}
 
 	/* Body selection grows monotonically as inference finds implicit owners
 	 * and specializations. The returned program contains whole declarations
@@ -197,6 +261,8 @@ class SemanticAnalyzer {
 	public DeclarationRegistry declarationRegistry() { return self.declarations; }
 
 	public void configureValidationRecords(IValidationRecords? records) { self.validationRecords = records; }
+
+	public void configureParallelBodies(IParallelBodyRunner? runner) { self.parallelBodyRunner = runner; }
 
 	public void configureNativeDeclarations(Vector<FeNativeImportedDeclaration> declarations) { self.analysis.setNativeDeclarations(declarations); }
 

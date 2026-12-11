@@ -149,6 +149,7 @@ bool btrcUIKitPush(const BtrcShimEvent* event, const char* text) {
 	if (btrcUIKitQueue.count < BTRC_UIKIT_QUEUE) {
 		unsigned int slot = (btrcUIKitQueue.head + btrcUIKitQueue.count) % BTRC_UIKIT_QUEUE;
 		btrcUIKitQueue.events[slot] = *event;
+		if (btrcUIKitQueue.events[slot].timestampNs == 0ULL) { btrcUIKitQueue.events[slot].timestampNs = btrcShimTicksNS(); }
 		btrcUIKitQueue.events[slot].text = NULL;
 		btrcUIKitQueue.texts[slot] = text == NULL ? NULL : strdup(text);
 		btrcUIKitQueue.count++;
@@ -251,6 +252,8 @@ static unsigned int btrcUIKitKey(UIKeyboardHIDUsage usage) {
 	case UIKeyboardHIDUsageKeyboardDeleteForward: return BTRC_SHIM_KEY_DELETE;
 	case UIKeyboardHIDUsageKeyboardPageUp: return BTRC_SHIM_KEY_PAGE_UP;
 	case UIKeyboardHIDUsageKeyboardPageDown: return BTRC_SHIM_KEY_PAGE_DOWN;
+	case UIKeyboardHIDUsageKeyboardF10: return BTRC_SHIM_KEY_F10;
+	case UIKeyboardHIDUsageKeyboardApplication: return BTRC_SHIM_KEY_MENU;
 	case UIKeyboardHIDUsageKeyboardHome: return BTRC_SHIM_KEY_HOME;
 	case UIKeyboardHIDUsageKeyboardEnd: return BTRC_SHIM_KEY_END;
 	case UIKeyboardHIDUsageKeyboardLeftShift: return BTRC_SHIM_KEY_LSHIFT;
@@ -318,7 +321,9 @@ static BOOL btrcUIKitAlertKeyDown(unsigned int key) {
 	return YES;
 }
 
-static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGPoint at, unsigned int button, unsigned int clicks, int down, unsigned int modifiers) {
+static BOOL btrcUIKitPointerAttached = NO;
+
+static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGPoint at, unsigned int button, unsigned int clicks, int down, unsigned int modifiers, unsigned int directTouch) {
 	BtrcShimEvent event;
 	memset(&event, 0, sizeof event);
 	event.type = type;
@@ -329,6 +334,8 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	event.clicks = clicks;
 	event.down = down;
 	event.modifiers = modifiers;
+	event.timestampNs = btrcShimTicksNS();
+	event.pointerDirectTouch = directTouch;
 	btrcUIKitPush(&event, NULL);
 }
 
@@ -409,6 +416,12 @@ static UIBezierPath* btrcUIKitResizePath(BOOL horizontal, BOOL diagonal, BOOL fl
 		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(NO, YES, NO)] constrainedAxes:UIAxisNeither];
 	case BTRC_SHIM_CURSOR_RESIZE_NESW:
 		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(NO, YES, YES)] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_COPY:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitCrosshairPath()] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_MOVE:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-10.0, -10.0, 20.0, 20.0) cornerRadius:10.0] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_NOT_ALLOWED:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-8.0, -8.0, 16.0, 16.0) cornerRadius:8.0] constrainedAxes:UIAxisNeither];
 	default:
 		return [UIPointerStyle systemPointerStyle];
 	}
@@ -488,12 +501,13 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 
 /* The UIWindow itself: what a person does reaches the program's queue before
  * any view acts on it. */
-@interface BtrcUIKitNativeWindow : UIWindow {
+@interface BtrcUIKitNativeWindow : UIWindow <UIGestureRecognizerDelegate> {
 @public
 	BtrcUIKitWindow* owner;
 	/* The finger or button a press began with; compared, never used. */
 	UITouch* primary;
 	BOOL pressed;
+	unsigned int primaryButton;
 	NSMutableSet<NSNumber*>* held;
 	/* The keys the controls took, whose release is theirs too. */
 	NSMutableSet<NSNumber*>* taken;
@@ -507,6 +521,7 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 - (BOOL)observePresses:(UIPressesEvent*)event;
 - (void)observeHover:(UIHoverGestureRecognizer*)hover;
 - (void)observeScroll:(UIPanGestureRecognizer*)scroll;
+- (void)observePinch:(UIPinchGestureRecognizer*)pinch;
 @end
 
 @implementation BtrcUIKitWindow
@@ -541,8 +556,16 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 	scroll.allowedScrollTypesMask = UIScrollTypeMaskAll;
 	scroll.allowedTouchTypes = @[];
 	scroll.cancelsTouchesInView = NO;
+	scroll.delegate = window;
 	[content addGestureRecognizer:scroll];
 	[scroll release];
+	/* Indirect trackpad pinch runs simultaneously alongside scroll without cancelling touches. */
+	UIPinchGestureRecognizer* pinch = [[UIPinchGestureRecognizer alloc] initWithTarget:window action:@selector(observePinch:)];
+	pinch.allowedTouchTypes = @[@(UITouchTypeIndirect), @(UITouchTypeIndirectPointer)];
+	pinch.cancelsTouchesInView = NO;
+	pinch.delegate = window;
+	[content addGestureRecognizer:pinch];
+	[pinch release];
 	return self;
 }
 
@@ -632,6 +655,21 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 - (void)viewSafeAreaInsetsDidChange {
 	[super viewSafeAreaInsetsDidChange];
 	[self.view setNeedsLayout];
+}
+
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+	[super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+	BtrcUIKitWindow* win = owner;
+	if (win == nil) { return; }
+	btrcUIKitPushWindow(win, BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START);
+	if (coordinator != nil) {
+		[coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+			(void)context;
+			btrcUIKitPushWindow(win, BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END);
+		}];
+	} else {
+		btrcUIKitPushWindow(win, BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END);
+	}
 }
 
 /* Command-W and menu bar shortcuts are listed here for hardware keyboards on
@@ -743,6 +781,7 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 		frame.touchId = number.longLongValue;
 		frame.touchPhase = phase;
 		bool indirect = touch.type == UITouchTypeIndirect || touch.type == UITouchTypeIndirectPointer;
+		if (indirect) { btrcUIKitPointerAttached = YES; }
 		frame.touchKind = indirect ? BTRC_SHIM_TOUCH_INDIRECT : BTRC_SHIM_TOUCH_DIRECT;
 		CGSize surface = owner->content.bounds.size;
 		frame.touchWidth = surface.width; frame.touchHeight = surface.height;
@@ -782,25 +821,35 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	for (UITouch* touch in event.allTouches) {
 		if (touch.phase == UITouchPhaseBegan && primary == nil) { primary = touch; }
 		if (touch != primary) { continue; }
+		unsigned int directTouch = (touch.type == UITouchTypeDirect) ? 1u : 0u;
+		if (!directTouch) { btrcUIKitPointerAttached = YES; }
 		CGPoint at = [touch locationInView:owner->content];
 		BOOL within = [self pointAt:at];
 		switch (touch.phase) {
 		case UITouchPhaseBegan:
 			btrcUIKitControlsTouchDown();
 			if (within) {
+				unsigned int button = 1u;
+#if defined(__IPHONE_13_4)
+				if (@available(iOS 13.4, *)) {
+					if ((event.buttonMask & UIEventButtonMaskSecondary) != 0) { button = 3u; }
+				}
+#endif
+				primaryButton = button;
 				pressed = YES;
-				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers);
-				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN, at, 1u, (unsigned int)touch.tapCount, 1, modifiers);
+				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch);
+				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN, at, button, (unsigned int)touch.tapCount, 1, modifiers, directTouch);
 			}
 			break;
 		case UITouchPhaseMoved:
-			if (within) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers); }
+			if (within) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch); }
 			break;
 		case UITouchPhaseEnded:
 		case UITouchPhaseCancelled:
 			/* A press that began in the content ends wherever the finger lifts. */
-			if (pressed) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, at, 1u, (unsigned int)touch.tapCount, 0, modifiers); }
+			if (pressed) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, at, primaryButton != 0u ? primaryButton : 1u, (unsigned int)touch.tapCount, 0, modifiers, directTouch); }
 			pressed = NO;
+			primaryButton = 0u;
 			primary = nil;
 			break;
 		default:
@@ -876,9 +925,10 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
  * the press that follows says so. */
 - (void)observeHover:(UIHoverGestureRecognizer*)hover {
 	if (owner == nil) { return; }
+	btrcUIKitPointerAttached = YES;
 	if (hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged) {
 		CGPoint at = [hover locationInView:owner->content];
-		if ([self pointAt:at]) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, btrcUIKitModifierBits(hover.modifierFlags)); }
+		if ([self pointAt:at]) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, btrcUIKitModifierBits(hover.modifierFlags), 0u); }
 		return;
 	}
 	if (hover.state == UIGestureRecognizerStateEnded || hover.state == UIGestureRecognizerStateCancelled) {
@@ -891,11 +941,18 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	}
 }
 
+- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer*)otherGestureRecognizer {
+	(void)gestureRecognizer;
+	(void)otherGestureRecognizer;
+	return YES;
+}
+
 /* A wheel's notches and a trackpad's fingers arrive as the points they would
  * move a document by: a notch is a gesture of its own, which begins with the
  * whole of it. */
 - (void)observeScroll:(UIPanGestureRecognizer*)scroll {
 	if (owner == nil || (scroll.state != UIGestureRecognizerStateBegan && scroll.state != UIGestureRecognizerStateChanged)) { return; }
+	btrcUIKitPointerAttached = YES;
 	CGPoint whole = [scroll translationInView:owner->content];
 	if (scroll.state == UIGestureRecognizerStateBegan) { turned = CGPointZero; }
 	CGPoint moved = CGPointMake(whole.x - turned.x, whole.y - turned.y);
@@ -916,6 +973,36 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	event.wheelY = (float)moved.y;
 	event.modifiers = btrcUIKitModifierBits(scroll.modifierFlags);
 	event.data1 = 1;
+	btrcUIKitPush(&event, NULL);
+}
+
+- (void)observePinch:(UIPinchGestureRecognizer*)pinch {
+	if (owner == nil) { return; }
+	unsigned int phase = 0u;
+	switch (pinch.state) {
+	case UIGestureRecognizerStateBegan: phase = 1u; break;
+	case UIGestureRecognizerStateChanged: phase = 2u; break;
+	case UIGestureRecognizerStateEnded: phase = 3u; break;
+	case UIGestureRecognizerStateCancelled: phase = 4u; break;
+	default: return;
+	}
+	btrcUIKitPointerAttached = YES;
+	CGPoint at = [pinch locationInView:owner->content];
+	CGSize surface = owner->content.bounds.size;
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_TOUCH_GESTURE;
+	event.window = owner->identifier;
+	event.x = (float)at.x;
+	event.y = (float)at.y;
+	event.gestureKind = 2u;
+	event.gesturePhase = phase;
+	event.gestureFingers = 2u;
+	event.gestureScale = (double)pinch.scale;
+	event.touchWidth = surface.width;
+	event.touchHeight = surface.height;
+	event.touchTime = CACurrentMediaTime();
+	event.modifiers = btrcUIKitModifierBits(pinch.modifierFlags);
 	btrcUIKitPush(&event, NULL);
 }
 @end
@@ -1462,6 +1549,25 @@ long long btrcShimWindowDisplayId(BtrcShimWindow* handle) {
 	return did;
 }
 
+void btrcShimWindowSafeAreaInsets(BtrcShimWindow* handle, double* top, double* bottom, double* left, double* right) {
+	__block UIEdgeInsets insets = UIEdgeInsetsZero;
+	BtrcUIKitWindow* window = handle != NULL ? btrcUIKitWindow(handle) : nil;
+	if (window != nil) {
+		btrcUIKitOnMain(^{
+			UIView* root = window->sheetController != nil ? window->sheetController.view : window->native.rootViewController.view;
+			if (root != nil) { insets = root.safeAreaInsets; }
+		});
+	}
+	if (top != NULL) { *top = (double)insets.top; }
+	if (bottom != NULL) { *bottom = (double)insets.bottom; }
+	if (left != NULL) { *left = (double)insets.left; }
+	if (right != NULL) { *right = (double)insets.right; }
+}
+
+int btrcShimInputModality(void) {
+	return btrcUIKitPointerAttached ? 2 : 1;
+}
+
 @interface BtrcUIKitDisplayLinkTarget : NSObject {
 @public
 	BtrcUIKitWindow* owner;
@@ -1608,6 +1714,61 @@ int btrcShimWindowConfirm(BtrcShimWindow* handle, const char* title, const char*
 	[body release];
 	[packed release];
 	return chosen;
+}
+
+char* btrcShimWindowPrompt(BtrcShimWindow* handle, const char* title, const char* message, const char* defaultValue, const char* placeholder, const char* confirmLabel, const char* cancelLabel) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	NSString* heading = btrcUIKitString(title);
+	NSString* body = btrcUIKitString(message);
+	NSString* defVal = btrcUIKitString(defaultValue);
+	NSString* phVal = btrcUIKitString(placeholder);
+	NSString* okTitle = (confirmLabel != NULL && confirmLabel[0] != '\0') ? btrcUIKitString(confirmLabel) : btrcUIKitString("OK");
+	NSString* cancelTitle = (cancelLabel != NULL && cancelLabel[0] != '\0') ? btrcUIKitString(cancelLabel) : btrcUIKitString("Cancel");
+	dispatch_semaphore_t dismissed = dispatch_semaphore_create(0);
+	__block BOOL presented = NO;
+	__block char* result = NULL;
+	btrcUIKitOnMain(^{
+		BtrcUIKitWindow* host = [btrcUIKitShown containsObject:window] ? window : btrcUIKitTop();
+		if (host == nil || btrcUIKitAlert != nil) { return; }
+		UIViewController* presenter = btrcUIKitPresenter(host);
+		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
+		UIAlertController* alert = [UIAlertController alertControllerWithTitle:heading message:body preferredStyle:UIAlertControllerStyleAlert];
+		[alert addTextFieldWithConfigurationHandler:^(UITextField* field) {
+			field.text = defVal;
+			if (phVal.length > 0) { field.placeholder = phVal; }
+		}];
+		UIAlertAction* cancelAct = [UIAlertAction actionWithTitle:cancelTitle style:UIAlertActionStyleCancel handler:^(UIAlertAction* action) {
+			(void)action;
+			btrcUIKitAlertFinished();
+		}];
+		UIAlertAction* okAct = [UIAlertAction actionWithTitle:okTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction* action) {
+			(void)action;
+			UITextField* field = alert.textFields.firstObject;
+			const char* utf = (field != nil && field.text != nil) ? field.text.UTF8String : "";
+			if (utf != NULL) {
+				size_t len = strlen(utf);
+				result = malloc(len + 1u);
+				if (result != NULL) { memcpy(result, utf, len + 1u); }
+			}
+			btrcUIKitAlertFinished();
+		}];
+		[alert addAction:cancelAct];
+		[alert addAction:okAct];
+		alert.preferredAction = okAct;
+		btrcUIKitAlert = [alert retain];
+		btrcUIKitAlertDismissed = dismissed;
+		[presenter presentViewController:alert animated:YES completion:nil];
+		presented = YES;
+	});
+	if (presented) { dispatch_semaphore_wait(dismissed, DISPATCH_TIME_FOREVER); }
+	dispatch_release(dismissed);
+	[heading release];
+	[body release];
+	[defVal release];
+	[phVal release];
+	[okTitle release];
+	[cancelTitle release];
+	return result;
 }
 
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* handle, bool enabled) {

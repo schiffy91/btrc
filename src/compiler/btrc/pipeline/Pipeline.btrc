@@ -499,6 +499,14 @@ class StdlibArchiveAdapter {
 		throw f"program overrides archive-provided stdlib declarations ({names}); compile without --stdlib";
 	}
 
+	/// Loads and validates a precompiled stdlib archive manifest and checks for user overrides.
+	public StdlibArchivePartition loadPartition(Vector<string> declaredNames, string archiveDir, string stdlibSource, string target) {
+		IBtrccStdlibArchive repository = self.configured();
+		JSONValue manifest = repository.load(archiveDir, stdlibSource, target);
+		self.rejectUserOverrides(declaredNames, manifest);
+		return StdlibArchivePartition(manifest, repository.headerName(), BtrccFastDigest.digest(manifest.stringify()));
+	}
+
 	/* Partition `module` against one verified precompiled stdlib archive. */
 	/// Partitions `module` against an authenticated precompiled stdlib archive in `archiveDir`.
 	public int consume(IRModule module, Vector<string> declaredNames, string archiveDir, string stdlibSource, string target, Map<string, bool> archiveHelpers) {
@@ -907,10 +915,10 @@ class CompilerPipeline {
 	}
 
 	/* The canonical relaxed stdlib source conditioned for `targetObj`. */
-	private FeResolvedSource resolveCanonicalStdlib(FePackageTarget targetObj, FeResolvedPackages resolvedPackages) {
+	private FeResolvedSource resolveCanonicalStdlib(FePackageTarget targetObj, FeResolvedPackages resolvedPackages, FeStdlibRootSnapshot? snapshot = null, bool useCache = false) {
 		FeConditionalEnvironment environment = self.conditionalEnvironment(resolvedPackages);
-		FeFrontendResolver resolver = FeFrontendResolver(self.grammar, self.stdlib, true, false, resolvedPackages, null, environment);
-		return resolver.resolve("", "<stdlib>");
+		FeFrontendResolver resolver = FeFrontendResolver(self.grammar, self.stdlib, true, false, resolvedPackages, useCache ? self.directiveCache : null, environment);
+		return resolver.resolve("", "<stdlib>", snapshot);
 	}
 
 	/* Compile and publish the canonical standard library into a linkable
@@ -1004,7 +1012,7 @@ class CompilerPipeline {
 				Map<string, FePackageNode> emptyNodes = {};
 				FeNativeLinkPlan linkPlan = FeNativeLinkPlan(packageTarget, emptyPackages, emptyDecls);
 				FeResolvedPackages resolvedPackages = FeResolvedPackages(false, "", "", emptyNodes, linkPlan);
-				string stdlibSource = self.resolveCanonicalStdlib(packageTarget, resolvedPackages).stdlibSource;
+				string stdlibSource = self.resolveCanonicalStdlib(packageTarget, resolvedPackages, resolved.stdlibSnapshot, options.useCache).stdlibSource;
 				includeIndex = StdlibArchiveAdapter(runtimeHelpers, self.stdlibArchive).consume(module, declaredNames, options.stdlibArchive, stdlibSource, target, archiveHelpers);
 			}
 			if (options.packageArchives.length > 0) {
@@ -1044,6 +1052,7 @@ class CompilerPipeline {
 		packages.linkPlan.restrictToSources(sources);
 		packages.linkPlan.includeStdlib(self.stdlib.directory(), sources, self.sourceFiles);
 		var nativeImporter = FeNativeDeclarationImporter(self.grammar, self.nativeHeaderReader, self.sourceFiles);
+		if (options.stdlibArchiveGiven) { nativeImporter.setFallbackCacheDirectory(PathTools.join(options.stdlibArchive, "cache/native-headers-v1")); }
 		nativeImporter.prepare(packages.linkPlan, options.useCache);
 		/* Imported once compileResolved runs: a stored generation needs only
 		 * the identity. */
@@ -1062,6 +1071,7 @@ class CompilerPipeline {
 		if (natives != null) {
 			self.pendingNatives = null;
 			resolved.nativeDeclarations = natives.complete();
+			resolved.nativeModuleDigests = natives.moduleNativeDigests();
 		}
 		var packages = input.packages;
 		string sourcePath = input.sourcePath;
@@ -1069,10 +1079,12 @@ class CompilerPipeline {
 		self.pendingPackage = null;
 		BtrccStdlibBuild? stdlibBuild = self.pendingStdlib;
 		self.pendingStdlib = null;
-		/* A program linked against archives keeps every archive-owned
-		 * definition until the archives take their own, so nothing is pruned
-		 * before the partition and the module is one whole program. */
-		bool usesArchive = options.stdlibArchiveGiven || options.packageArchives.length > 0;
+		/* Package archives partition one whole-program module. A prebuilt
+		 * stdlib archive (--stdlib DIR) supports both whole-program mode and
+		 * parallel --module-units mode! */
+		bool usesPackageArchive = options.packageArchives.length > 0;
+		bool usesArchive = options.stdlibArchiveGiven || usesPackageArchive;
+		bool moduleUnitsActive = options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesPackageArchive;
 
 		/* Every later stage reports at combined positions; the diagnostic
 		 * owner maps them back to their own files. */
@@ -1145,13 +1157,17 @@ class CompilerPipeline {
 		ValidationRecords? records = null;
 		IBtrccArtifactCache? store = self.moduleUnitStore;
 		ModuleUnitInterfaces? interfaces = null;
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive && resolved.strictImports) {
+		if (moduleUnitsActive && resolved.strictImports) {
 			interfaces = ModuleUnitInterfaces(program, sourceDeclarations, resolved, options, store, input.nativeIdentity, packages.linkPlan.target.label());
 		}
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive && options.useCache && store != null && resolved.strictImports) {
+		if (moduleUnitsActive && options.useCache && store != null && resolved.strictImports) {
 			records = ValidationRecords(program, sourceDeclarations, resolved, options, store, input.nativeIdentity, packages.linkPlan.target.label(), interfaces);
 			analyzer.configureValidationRecords(records);
 			BtrccPhaseTimer.mark("a-records");
+		}
+		IWorkerPoolFactory? bodyPools = self.workerPools;
+		if (bodyPools != null && options.moduleJobs != 1) {
+			analyzer.configureParallelBodies(ParallelBodyRunner(bodyPools, options.moduleJobs, records, interfaces));
 		}
 		if (options.runDce && !options.stdlibStrict && !usesArchive) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		analyzer.configureReportUiEscapes(options.reportUiEscapes);
@@ -1160,6 +1176,7 @@ class CompilerPipeline {
 			archiveBlockingEffects = PackageArchiveAdapter(self.packageArchive, runtimeHelpers).loadBlockingEffects(options.packageArchives, packages.linkPlan.target.label());
 		}
 		analyzer.configureBlockingAnalysis(options.warnUnmarkedBlocking, options.errorUnmarkedBlocking, packages.exportedModuleFiles(), packageBuild != null, archiveBlockingEffects);
+		analyzer.configureDspAnalysis(packages.dspOnlyRootMap(), resolved.stdlibLineCount, resolved.userLines);
 		analyzer.configureWarnNullable(options.warnNullable);
 		Analyzed analyzed = analyzer.analyze(program, self.hostedAbi);
 		BtrccPhaseTimer.mark("analyze");
@@ -1181,18 +1198,40 @@ class CompilerPipeline {
 			BtrccPhaseTimer.mark(f"a-records-stored(replayed={records.replayed},journaled={records.journaled})");
 			BtrccPhaseTimer.mark(f"a-instances(replayed={records.instancesReplayed})");
 		}
-		if (options.moduleUnits && !options.unitsPrefix.isEmpty() && !usesArchive) {
+		if (moduleUnitsActive) {
 			if (!resolved.strictImports) { return self.failure("error: module units require strict imports"); }
-			Map<string, bool>? stdlibKeys = options.runDce ? StdlibReachability.classify(program.declarations(), self.hostedAbi) : null;
+			StdlibArchivePartition? stdlibPartition = null;
+			if (options.stdlibArchiveGiven) {
+				Vector<string> declaredNames = [];
+				for declaration in sourceDeclarations {
+					if (declaration.name == null || declaration.name.isEmpty() || self.hostedAbi.compilerStdlibNode(declaration)) { continue; }
+					declaredNames.push(declaration.name);
+				}
+				try {
+					Vector<FePackageNode> emptyPackages = [];
+					Vector<FeNativeDeclaration> emptyDecls = [];
+					Map<string, FePackageNode> emptyNodes = {};
+					FeNativeLinkPlan stdlibPlan = FeNativeLinkPlan(packages.linkPlan.target, emptyPackages, emptyDecls);
+					FeResolvedPackages resolvedPackages = FeResolvedPackages(false, "", "", emptyNodes, stdlibPlan);
+					string stdlibSource = self.resolveCanonicalStdlib(packages.linkPlan.target, resolvedPackages, resolved.stdlibSnapshot, options.useCache).stdlibSource;
+					stdlibPartition = StdlibArchiveAdapter(runtimeHelpers, self.stdlibArchive).loadPartition(declaredNames, options.stdlibArchive, stdlibSource, packages.linkPlan.target.label());
+					packages.linkPlan.stdlibArchiveDirectory = FeCanonicalPath.absolute(options.stdlibArchive);
+				} catch (string error) {
+					return self.failure("error: " + error);
+				}
+			}
+			Map<string, bool>? stdlibKeys = (options.runDce && !options.stdlibArchiveGiven) ? StdlibReachability.classify(program.declarations(), self.hostedAbi) : null;
 			ModuleUnitProgram unitProgram = ModuleUnitProgram(program, analyzed, analyzer, self.hostedAbi, runtimeHelpers, resolved, sourcePath, stdlibKeys, packages.linkPlan.target.label());
 			unitProgram.nativeDefines = packages.linkPlan.preprocessorDefinitions();
 			unitProgram.gpuPayloads = gpuPayloads;
 			unitProgram.gpuMetallib = options.gpuMetallib;
 			unitProgram.gpuMetallibCompiler = self.gpuMetallibCompiler;
+			unitProgram.stdlibArchive = stdlibPartition;
 			if (interfaces != null) {
 				unitProgram.interfaceDigest = interfaces.digest;
 				unitProgram.scopedInterfaces = interfaces.scopedDigests;
 				unitProgram.interfaceHeaders = interfaces.groupHeaders;
+				unitProgram.reachedGroups = interfaces.reachedGroups;
 				unitProgram.knownSourceDigests = interfaces.groupSourceDigests;
 			}
 			ModuleUnitBuild build = ModuleUnitCompiler(unitProgram, options, options.useCache ? self.moduleUnitStore : null, self.workerPools).compile();
@@ -1224,6 +1263,7 @@ class CompilerPipeline {
 			moduleResult.units = build.units;
 			moduleResult.unitKeys = build.unitKeys;
 			moduleResult.unitPaths = packages.linkPlan.emittedUnits;
+			moduleResult.unitDigests = packages.linkPlan.emittedUnitDigests;
 			moduleResult.inputPaths = input.inputPaths;
 			moduleResult.moduleUnitsLowered = build.lowered;
 			moduleResult.moduleUnitsReused = build.reused;

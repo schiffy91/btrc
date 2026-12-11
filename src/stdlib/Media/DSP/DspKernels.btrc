@@ -1,0 +1,2649 @@
+//! Portable `@gpu(compute)` DSP shaders compiled uniformly to Metal MSL, Vulkan SPIR-V, CUDA PTX, and WebGPU WGSL.
+
+import Library.Media.DSP.DspKernelMath;
+
+/// Planar tensor dimensions passed to elementwise signal kernels.
+struct DspShapeParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+};
+
+/// Crossfade range and curve parameters.
+struct DspCrossfadeParams {
+	int frames;
+	int startFrame;
+	int fadeFrames;
+	int equalPower;
+};
+
+/// Waveshaper drive, makeup gain, wet/dry mix, oversampling flag, and DC blocker pole.
+struct DspWaveshapeParams {
+	int tracks;
+	int channels;
+	int frames;
+	int oversample4x;
+	float drive;
+	float outputGain;
+	float mix;
+	float dcPole;
+};
+
+/// Multi-band Cytomic TPT SVF batch parameters (up to 16 bands per register-resident chunk).
+struct DspSvfBatchParams {
+	int tracks;
+	int channels;
+	int frames;
+	int bandOffset;
+	int bandCount;
+};
+
+/// Causal FIR convolution parameters.
+struct DspFirParams {
+	int frames;
+	int tapCount;
+};
+
+/// Batched Radix-2 FFT windowing and magnitude parameters.
+struct DspFftParams {
+	int tracks;
+	int channels;
+	int frames;
+	int fftSize;
+	int log2N;
+	int bins;
+	float invFftSize;
+};
+
+/// Single Radix-2 FFT butterfly stage parameters.
+struct DspFftStageParams {
+	int fftSize;
+	int halfStep;
+	int step;
+};
+
+/// 12-pitch-class Constant-Q chromagram extraction parameters.
+struct DspChromaParams {
+	int frames;
+	int hopFrames;
+	int windowFrames;
+	int numWindows;
+	int sampleRate;
+};
+
+/// YIN difference and CMNDF parameters.
+struct DspYinParams {
+	int channels;
+	int frames;
+	int trackIndex;
+	int startFrame;
+	int windowFrames;
+	int minLag;
+	int maxLag;
+};
+
+/// Base level (L0) waveform peak and RMS pyramid parameters.
+struct DspLodParams {
+	int tracks;
+	int channels;
+	int frames;
+	int bucketFrames;
+	int bucketsPerTrack;
+};
+
+/// Mipmap level reduction parameters (L(k-1) -> L(k)).
+struct DspLodMipParams {
+	int tracks;
+	int frames;
+	int prevBucketFrames;
+	int prevBucketsPerTrack;
+	int curBucketsPerTrack;
+};
+
+/// Two-pass parallel per-track RMS and peak metering parameters.
+struct DspMeterParams {
+	int tracks;
+	int channels;
+	int frames;
+	int chunkFrames;
+	int chunksPerTrack;
+};
+
+/// Initializes accumulator buffer `acc[i] = src[i] * weight`.
+@gpu(compute) void dspAggregateInit(ElementIndex element, float weight, ReadBuffer<float> src, ReadWriteBuffer<float> acc) {
+	int i = element.index;
+	acc[i] = src[i] * weight;
+}
+
+/// Accumulates one weighted input buffer `acc[i] += src[i] * weight`.
+@gpu(compute) void dspAggregateAdd(ElementIndex element, float weight, ReadBuffer<float> src, ReadWriteBuffer<float> acc) {
+	int i = element.index;
+	acc[i] = acc[i] + src[i] * weight;
+}
+
+/// Fused 4-way weighted accumulation preserving exact left-to-right float32 sum order.
+@gpu(compute) void dspAggregateAdd4(ElementIndex element, Float4 weights, ReadBuffer<float> s0, ReadBuffer<float> s1, ReadBuffer<float> s2, ReadBuffer<float> s3, ReadWriteBuffer<float> acc) {
+	int i = element.index;
+	float v = acc[i];
+	v = v + s0[i] * weights.x;
+	v = v + s1[i] * weights.y;
+	v = v + s2[i] * weights.z;
+	v = v + s3[i] * weights.w;
+	acc[i] = v;
+}
+
+/// Multiplies accumulator buffer elementwise for ring modulation (`acc[i] *= src[i]`).
+@gpu(compute) void dspAggregateMul(ElementIndex element, ReadBuffer<float> src, ReadWriteBuffer<float> acc) {
+	int i = element.index;
+	acc[i] = acc[i] * src[i];
+}
+
+/// Scales a buffer in place (`buf[i] *= scale`).
+@gpu(compute) void dspAggregateScale(ElementIndex element, float scale, ReadWriteBuffer<float> buf) {
+	int i = element.index;
+	buf[i] = buf[i] * scale;
+}
+
+/// Applies smooth tanh soft clipping in place (`c * tanh(x / c)`).
+@gpu(compute) void dspAggregateSoftClip(ElementIndex element, float ceiling, ReadWriteBuffer<float> buf) {
+	int i = element.index;
+	buf[i] = dspSoftClip(buf[i], ceiling);
+}
+
+/// Encodes stereo channels `(0, 1)` of every track into constant-power `(Mid, Side)` in place.
+@gpu(compute) void dspAggregateMidSide(ElementIndex element, DspShapeParams params, ReadWriteBuffer<float> buf) {
+	int idx = element.index;
+	int track = idx / params.frames;
+	int frame = idx % params.frames;
+	int idxL = (track * params.channels + 0) * params.frames + frame;
+	int idxR = (track * params.channels + 1) * params.frames + frame;
+	float left = buf[idxL];
+	float right = buf[idxR];
+	buf[idxL] = DSP_SQRT_HALF * (left + right);
+	buf[idxR] = DSP_SQRT_HALF * (left - right);
+}
+
+/// Applies per-sample linearly smoothed stereo gain/pan ramps across all tracks in parallel.
+@gpu(compute) void dspGainPanRamp(ElementIndex element, DspShapeParams params, ReadBuffer<float> trackGains, ReadWriteBuffer<float> signal) {
+	int i = element.index;
+	int frame = i % params.frames;
+	int plane = i / params.frames;
+	int channel = plane % params.channels;
+	int track = plane / params.channels;
+	float alpha = params.frames > 1 ? (float)frame / (float)(params.frames - 1) : 0.0f;
+	int base = track * 4;
+	float startL = trackGains[base + 0];
+	float endL = trackGains[base + 1];
+	float startR = trackGains[base + 2];
+	float endR = trackGains[base + 3];
+	float gain = 1.0f;
+	if (channel == 0) {
+		gain = startL + (endL - startL) * alpha;
+	} else if (channel == 1) {
+		gain = startR + (endR - startR) * alpha;
+	} else {
+		float gL = startL + (endL - startL) * alpha;
+		float gR = startR + (endR - startR) * alpha;
+		gain = 0.5f * (gL + gR);
+	}
+	signal[i] = signal[i] * gain;
+}
+
+/// Applies parallel per-track integer delay alignment (PDC).
+@gpu(compute) void dspDelayShift(ElementIndex element, DspShapeParams params, ReadBuffer<int> delays, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
+	int i = element.index;
+	int frame = i % params.frames;
+	int plane = i / params.frames;
+	int track = plane / params.channels;
+	int delay = delays[track];
+	int srcFrame = frame - delay;
+	if (srcFrame >= 0 && srcFrame < params.frames) {
+		output[i] = input[plane * params.frames + srcFrame];
+	} else {
+		output[i] = 0.0f;
+	}
+}
+
+/// Applies a sample-accurate equal-power or linear crossfade from `a` to `b`.
+@gpu(compute) void dspCrossfade(ElementIndex element, DspCrossfadeParams params, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> output) {
+	int i = element.index;
+	int frame = i % params.frames;
+	if (params.fadeFrames <= 0) {
+		output[i] = frame < params.startFrame ? a[i] : b[i];
+		return;
+	}
+	if (frame < params.startFrame) {
+		output[i] = a[i];
+		return;
+	}
+	if (frame >= params.startFrame + params.fadeFrames) {
+		output[i] = b[i];
+		return;
+	}
+	float t = params.fadeFrames > 1 ? (float)(frame - params.startFrame) / (float)(params.fadeFrames - 1) : 0.5f;
+	float gainA = params.equalPower != 0 ? dspEqualPowerFadeA(t) : (1.0f - t);
+	float gainB = params.equalPower != 0 ? dspEqualPowerFadeB(t) : t;
+	output[i] = a[i] * gainA + b[i] * gainB;
+}
+
+/// Stage 1 of waveshapeTanhDrive: massively parallel 1x or 4x-oversampled tanh saturation per sample.
+@gpu(compute) void dspWaveshapeStage(ElementIndex element, DspWaveshapeParams params, ReadBuffer<float> input, ReadWriteBuffer<float> wetOut) {
+	int i = element.index;
+	if (params.oversample4x == 0) {
+		wetOut[i] = tanh(params.drive * input[i]);
+		return;
+	}
+	int frame = i % params.frames;
+	int planeBase = i - frame;
+	float xm2 = frame >= 2 ? input[planeBase + frame - 2] : 0.0f;
+	float xm1 = frame >= 1 ? input[planeBase + frame - 1] : 0.0f;
+	float x0 = input[i];
+	float xp1 = frame + 1 < params.frames ? input[planeBase + frame + 1] : 0.0f;
+	float xp2 = frame + 2 < params.frames ? input[planeBase + frame + 2] : 0.0f;
+	wetOut[i] = dspWaveshape4xLocal(xm2, xm1, x0, xp1, xp2, params.drive);
+}
+
+/// Stage 2 of waveshapeTanhDrive: per-channel 5 Hz DC blocker and dry/wet makeup mix.
+@gpu(compute) void dspDcBlockAndMix(ElementIndex plane, DspWaveshapeParams params, ReadBuffer<float> dry, ReadBuffer<float> wet, ReadWriteBuffer<float> output) {
+	int base = plane.index * params.frames;
+	float prevX = 0.0f;
+	float prevY = 0.0f;
+	float dryMix = 1.0f - params.mix;
+	float wetScale = params.outputGain * params.mix;
+	for (int f = 0; f < params.frames; f++) {
+		int idx = base + f;
+		float w = wet[idx];
+		float dcFree = w - prevX + params.dcPole * prevY;
+		dcFree = dspSanitizeSample(dcFree);
+		prevX = w;
+		prevY = dcFree;
+		output[idx] = dry[idx] * dryMix + dcFree * wetScale;
+	}
+}
+
+/// Cytomic TPT ZDF state-variable filter cascade (up to 4 bands fused strictly in registers per dispatch).
+@gpu(compute) void dspTptSvfCascade(ElementIndex plane, DspSvfBatchParams params, ReadBuffer<DspSvfCoeffs> coeffs, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
+	int base = plane.index * params.frames;
+	int nb = params.bandCount;
+	int off = params.bandOffset;
+	DspSvfCoeffs c0 = coeffs[off];
+	DspSvfCoeffs c1 = nb > 1 ? coeffs[off + 1] : c0;
+	DspSvfCoeffs c2 = nb > 2 ? coeffs[off + 2] : c0;
+	DspSvfCoeffs c3 = nb > 3 ? coeffs[off + 3] : c0;
+	float s10 = 0.0f;
+	float s20 = 0.0f;
+	float s11 = 0.0f;
+	float s21 = 0.0f;
+	float s12 = 0.0f;
+	float s22 = 0.0f;
+	float s13 = 0.0f;
+	float s23 = 0.0f;
+	for (int f = 0; f < params.frames; f++) {
+		float v0 = input[base + f];
+		float v3 = v0 - s20;
+		float v1 = c0.a1 * s10 + c0.a2 * v3;
+		float v2 = s20 + c0.a2 * s10 + c0.a3 * v3;
+		s10 = dspSanitizeSample(2.0f * v1 - s10);
+		s20 = dspSanitizeSample(2.0f * v2 - s20);
+		v0 = c0.m0 * v0 + c0.m1 * v1 + c0.m2 * v2;
+		if (nb > 1) {
+			v3 = v0 - s21;
+			v1 = c1.a1 * s11 + c1.a2 * v3;
+			v2 = s21 + c1.a2 * s11 + c1.a3 * v3;
+			s11 = dspSanitizeSample(2.0f * v1 - s11);
+			s21 = dspSanitizeSample(2.0f * v2 - s21);
+			v0 = c1.m0 * v0 + c1.m1 * v1 + c1.m2 * v2;
+		}
+		if (nb > 2) {
+			v3 = v0 - s22;
+			v1 = c2.a1 * s12 + c2.a2 * v3;
+			v2 = s22 + c2.a2 * s12 + c2.a3 * v3;
+			s12 = dspSanitizeSample(2.0f * v1 - s12);
+			s22 = dspSanitizeSample(2.0f * v2 - s22);
+			v0 = c2.m0 * v0 + c2.m1 * v1 + c2.m2 * v2;
+		}
+		if (nb > 3) {
+			v3 = v0 - s23;
+			v1 = c3.a1 * s13 + c3.a2 * v3;
+			v2 = s23 + c3.a2 * s13 + c3.a3 * v3;
+			s13 = dspSanitizeSample(2.0f * v1 - s13);
+			s23 = dspSanitizeSample(2.0f * v2 - s23);
+			v0 = c3.m0 * v0 + c3.m1 * v1 + c3.m2 * v2;
+		}
+		output[base + f] = v0;
+	}
+}
+
+/// Parallel causal FIR convolution across all tracks, channels, and frames.
+@gpu(compute) void dspFirConvolve(ElementIndex element, DspFirParams params, ReadBuffer<float> taps, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
+	int i = element.index;
+	int frame = i % params.frames;
+	int planeBase = i - frame;
+	int limit = frame + 1 < params.tapCount ? frame + 1 : params.tapCount;
+	float acc = 0.0f;
+	for (int k = 0; k < limit; k++) {
+		acc = acc + input[planeBase + frame - k] * taps[k];
+	}
+	output[i] = acc;
+}
+
+/// FFT Stage 1: mono-average track channels, apply Hann window, and scatter into bit-reversed slots.
+@gpu(compute) void dspFftWindowBitReverse(ElementIndex element, DspFftParams params, ReadBuffer<float> input, ReadWriteBuffer<float> realBuf, ReadWriteBuffer<float> imagBuf) {
+	int idx = element.index;
+	int track = idx / params.fftSize;
+	int n = idx % params.fftSize;
+	float sample = 0.0f;
+	if (n < params.frames) {
+		float sum = 0.0f;
+		for (int c = 0; c < params.channels; c++) {
+			sum = sum + input[(track * params.channels + c) * params.frames + n];
+		}
+		sample = (sum / (float)params.channels) * dspHannWindow(n, params.fftSize);
+	}
+	int rev = dspBitReverse(n, params.log2N);
+	int dst = track * params.fftSize + rev;
+	realBuf[dst] = sample;
+	imagBuf[dst] = 0.0f;
+}
+
+/// FFT Stage 2: one parallel Radix-2 Cooley-Tukey butterfly pass across all tracks.
+@gpu(compute) void dspFftButterflyStage(ElementIndex element, DspFftStageParams params, ReadWriteBuffer<float> realBuf, ReadWriteBuffer<float> imagBuf) {
+	int halfN = params.fftSize / 2;
+	int track = element.index / halfN;
+	int butterfly = element.index % halfN;
+	int group = butterfly / params.halfStep;
+	int pos = butterfly % params.halfStep;
+	int i0 = track * params.fftSize + group * params.step + pos;
+	int i1 = i0 + params.halfStep;
+	float angle = -DSP_TAU * (float)pos / (float)params.step;
+	float wr = cos(angle);
+	float wi = sin(angle);
+	float ur = realBuf[i0];
+	float ui = imagBuf[i0];
+	float vr = realBuf[i1];
+	float vi = imagBuf[i1];
+	float tr = wr * vr - wi * vi;
+	float ti = wr * vi + wi * vr;
+	realBuf[i0] = ur + tr;
+	imagBuf[i0] = ui + ti;
+	realBuf[i1] = ur - tr;
+	imagBuf[i1] = ui - ti;
+}
+
+/// FFT Stage 3: computes normalized single-sided magnitude spectrum `sqrt(re^2 + im^2) / fftSize`.
+@gpu(compute) void dspFftMagnitude(ElementIndex element, DspFftParams params, ReadBuffer<float> realBuf, ReadBuffer<float> imagBuf, ReadWriteBuffer<float> outMag) {
+	int idx = element.index;
+	int track = idx / params.bins;
+	int bin = idx % params.bins;
+	int src = track * params.fftSize + bin;
+	float re = realBuf[src];
+	float im = imagBuf[src];
+	outMag[idx] = sqrt(re * re + im * im) * params.invFftSize;
+}
+
+/// Mixes all tracks and channels down to a single mono frame buffer for spectral/chroma analysis.
+@gpu(compute) void dspMixdownMono(ElementIndex frameIdx, DspShapeParams params, ReadBuffer<float> input, ReadWriteBuffer<float> mono) {
+	int f = frameIdx.index;
+	int totalPlanes = params.tracks * params.channels;
+	DspKahan sum = {0.0f, 0.0f};
+	for (int plane = 0; plane < totalPlanes; plane++) {
+		sum = dspKahanAdd(sum, input[plane * params.frames + f]);
+	}
+	mono[f] = sum.total / (float)totalPlanes;
+}
+
+/// Computes unnormalized 5-octave (C2..B6, MIDI 36..95) 12-TET pitch-class energy per `(window, pitchClass)`.
+@gpu(compute) void dspChromagramBins(ElementIndex element, DspChromaParams params, ReadBuffer<float> mono, ReadWriteBuffer<float> chroma) {
+	int idx = element.index;
+	int winIdx = idx / 12;
+	int pitchClass = idx % 12;
+	int start = winIdx * params.hopFrames;
+	float nyquistGuard = 0.45f * (float)params.sampleRate;
+	float energy = 0.0f;
+	for (int oct = 0; oct < 5; oct++) {
+		int midi = 36 + oct * 12 + pitchClass;
+		float freq = dspMidiNoteFrequency(midi);
+		if (freq < nyquistGuard) {
+			float omega = DSP_TAU * freq / (float)params.sampleRate;
+			DspKahan re = {0.0f, 0.0f};
+			DspKahan im = {0.0f, 0.0f};
+			for (int n = 0; n < params.windowFrames; n++) {
+				int f = start + n;
+				float x = f < params.frames ? mono[f] : 0.0f;
+				float w = dspHannWindow(n, params.windowFrames);
+				float wx = w * x;
+				float phase = omega * (float)n;
+				re = dspKahanAdd(re, wx * cos(phase));
+				im = dspKahanAdd(im, -wx * sin(phase));
+			}
+			energy = energy + (re.total * re.total + im.total * im.total);
+		}
+	}
+	chroma[idx] = energy;
+}
+
+/// L2-normalizes each 12-element chromagram frame in place.
+@gpu(compute) void dspChromagramNormalize(ElementIndex winIdx, ReadWriteBuffer<float> chroma) {
+	int base = winIdx.index * 12;
+	float sumSq = 0.0f;
+	for (int p = 0; p < 12; p++) {
+		float v = chroma[base + p];
+		sumSq = sumSq + v * v;
+	}
+	float norm = sqrt(sumSq);
+	if (norm > 1.0e-12f) {
+		float invNorm = 1.0f / norm;
+		for (int p = 0; p < 12; p++) {
+			chroma[base + p] = chroma[base + p] * invNorm;
+		}
+	} else {
+		for (int p = 0; p < 12; p++) {
+			chroma[base + p] = 0.0f;
+		}
+	}
+}
+
+/// YIN Stage 1: parallel squared-difference function `d(tau)` across all lags `0..maxLag`.
+@gpu(compute) void dspYinDiff(ElementIndex lagIdx, DspYinParams params, ReadBuffer<float> input, ReadWriteBuffer<float> diff) {
+	int tau = lagIdx.index;
+	if (tau == 0) {
+		diff[0] = 0.0f;
+		return;
+	}
+	int trackBase = params.trackIndex * params.channels * params.frames;
+	float invChannels = 1.0f / (float)params.channels;
+	DspKahan sum = {0.0f, 0.0f};
+	for (int j = 0; j < params.windowFrames; j++) {
+		int f0 = params.startFrame + j;
+		int f1 = f0 + tau;
+		float x0 = 0.0f;
+		float x1 = 0.0f;
+		if (f0 >= 0 && f0 < params.frames) {
+			for (int c = 0; c < params.channels; c++) {
+				x0 = x0 + input[trackBase + c * params.frames + f0];
+			}
+			x0 = x0 * invChannels;
+		}
+		if (f1 >= 0 && f1 < params.frames) {
+			for (int c = 0; c < params.channels; c++) {
+				x1 = x1 + input[trackBase + c * params.frames + f1];
+			}
+			x1 = x1 * invChannels;
+		}
+		float delta = x0 - x1;
+		sum = dspKahanAdd(sum, delta * delta);
+	}
+	diff[tau] = sum.total;
+}
+
+/// YIN Stage 2: cumulative mean normalized difference function `d'(tau)` over `minLag..maxLag`.
+@gpu(compute) void dspYinCmndf(ElementIndex unused, DspYinParams params, ReadBuffer<float> diff, ReadWriteBuffer<float> outCmndf) {
+	DspKahan running = {0.0f, 0.0f};
+	for (int tau = 1; tau <= params.maxLag; tau++) {
+		float d = diff[tau];
+		running = dspKahanAdd(running, d);
+		if (tau >= params.minLag) {
+			float val = running.total > DSP_DENORMAL_FLOOR ? (d * (float)tau / running.total) : 1.0f;
+			outCmndf[tau - params.minLag] = val;
+		}
+	}
+}
+
+/// Waveform LOD Level 0: parallel min, max, and RMS per `(track, bucket)` across all channels.
+@gpu(compute) void dspPeakLodBase(ElementIndex element, DspLodParams params, ReadBuffer<float> input, ReadWriteBuffer<float> minOut, ReadWriteBuffer<float> maxOut, ReadWriteBuffer<float> rmsOut) {
+	int idx = element.index;
+	int track = idx / params.bucketsPerTrack;
+	int bucket = idx % params.bucketsPerTrack;
+	int fStart = bucket * params.bucketFrames;
+	int fEnd = fStart + params.bucketFrames;
+	if (fEnd > params.frames) { fEnd = params.frames; }
+	int trackBase = track * params.channels * params.frames;
+	float lo = input[trackBase + fStart];
+	float hi = lo;
+	DspKahan sumSq = {0.0f, 0.0f};
+	int count = 0;
+	for (int c = 0; c < params.channels; c++) {
+		int planeBase = trackBase + c * params.frames;
+		for (int f = fStart; f < fEnd; f++) {
+			float x = input[planeBase + f];
+			lo = min(lo, x);
+			hi = max(hi, x);
+			sumSq = dspKahanAdd(sumSq, x * x);
+			count = count + 1;
+		}
+	}
+	minOut[idx] = lo;
+	maxOut[idx] = hi;
+	rmsOut[idx] = count > 0 ? sqrt(sumSq.total / (float)count) : 0.0f;
+}
+
+/// Waveform LOD Mipmap: parallel 2x reduction from level `L-1` to level `L` with exact tail weighting.
+@gpu(compute) void dspPeakLodMip(ElementIndex element, DspLodMipParams params, ReadBuffer<float> prevMin, ReadBuffer<float> prevMax, ReadBuffer<float> prevRms, ReadWriteBuffer<float> curMin, ReadWriteBuffer<float> curMax, ReadWriteBuffer<float> curRms) {
+	int idx = element.index;
+	int track = idx / params.curBucketsPerTrack;
+	int bucket = idx % params.curBucketsPerTrack;
+	int p0 = bucket * 2;
+	int p1 = p0 + 1;
+	int i0 = track * params.prevBucketsPerTrack + p0;
+	if (p1 >= params.prevBucketsPerTrack) {
+		curMin[idx] = prevMin[i0];
+		curMax[idx] = prevMax[i0];
+		curRms[idx] = prevRms[i0];
+		return;
+	}
+	int i1 = track * params.prevBucketsPerTrack + p1;
+	int fStart0 = p0 * params.prevBucketFrames;
+	int fEnd0 = fStart0 + params.prevBucketFrames;
+	if (fEnd0 > params.frames) { fEnd0 = params.frames; }
+	int fStart1 = p1 * params.prevBucketFrames;
+	int fEnd1 = fStart1 + params.prevBucketFrames;
+	if (fEnd1 > params.frames) { fEnd1 = params.frames; }
+	float w0 = (float)(fEnd0 - fStart0);
+	float w1 = (float)(fEnd1 - fStart1);
+	curMin[idx] = min(prevMin[i0], prevMin[i1]);
+	curMax[idx] = max(prevMax[i0], prevMax[i1]);
+	float r0 = prevRms[i0];
+	float r1 = prevRms[i1];
+	float totalW = w0 + w1;
+	curRms[idx] = totalW > 0.0f ? sqrt((r0 * r0 * w0 + r1 * r1 * w1) / totalW) : 0.0f;
+}
+
+/// Track Metering Pass 1: parallel chunked sum-of-squares and absolute peak per `(track, chunk)`.
+@gpu(compute) void dspTrackRmsPeakChunks(ElementIndex element, DspMeterParams params, ReadBuffer<float> input, ReadWriteBuffer<float> chunkSumSq, ReadWriteBuffer<float> chunkPeak) {
+	int idx = element.index;
+	int track = idx / params.chunksPerTrack;
+	int chunk = idx % params.chunksPerTrack;
+	int fStart = chunk * params.chunkFrames;
+	int fEnd = fStart + params.chunkFrames;
+	if (fEnd > params.frames) { fEnd = params.frames; }
+	int trackBase = track * params.channels * params.frames;
+	DspKahan sumSq = {0.0f, 0.0f};
+	float peak = 0.0f;
+	for (int c = 0; c < params.channels; c++) {
+		int planeBase = trackBase + c * params.frames;
+		for (int f = fStart; f < fEnd; f++) {
+			float x = input[planeBase + f];
+			sumSq = dspKahanAdd(sumSq, x * x);
+			peak = max(peak, dspAbs(x));
+		}
+	}
+	chunkSumSq[idx] = sumSq.total;
+	chunkPeak[idx] = peak;
+}
+
+/// Track Metering Pass 2: finishes per-track RMS and absolute peak `[rms0, peak0, rms1, peak1, ...]`.
+@gpu(compute) void dspTrackRmsPeakFinish(ElementIndex trackIdx, DspMeterParams params, ReadBuffer<float> chunkSumSq, ReadBuffer<float> chunkPeak, ReadWriteBuffer<float> outMetrics) {
+	int t = trackIdx.index;
+	int base = t * params.chunksPerTrack;
+	DspKahan totalSq = {0.0f, 0.0f};
+	float peak = 0.0f;
+	for (int c = 0; c < params.chunksPerTrack; c++) {
+		totalSq = dspKahanAdd(totalSq, chunkSumSq[base + c]);
+		peak = max(peak, chunkPeak[base + c]);
+	}
+	float denom = (float)(params.channels * params.frames);
+	outMetrics[2 * t] = denom > 0.0f ? sqrt(totalSq.total / denom) : 0.0f;
+	outMetrics[2 * t + 1] = peak;
+}
+
+/// Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place across every sample.
+@gpu(compute) void dspSanitize(ElementIndex element, ReadWriteBuffer<float> signal) {
+	int i = element.index;
+	signal[i] = dspSanitizeSample(signal[i]);
+}
+
+/// Zeroes a float buffer on the GPU in parallel.
+@gpu(compute) void dspZeroFloats(ElementIndex element, ReadWriteBuffer<float> buf) { buf[element.index] = 0.0f; }
+
+/// Dynamics processor uniform block (Compressor / Limiter / Gate / De-Esser).
+struct DspDynamicsGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int isGate;
+	int holdSamples;
+	int lookaheadSamples;
+	int useScHpf;
+	float thresholdDb;
+	float ratio;
+	float kneeDb;
+	float attackCoeff;
+	float releaseCoeff;
+	float makeupLinear;
+	float hysteresisDb;
+	float mix;
+	float scHpPole;
+};
+
+/// Parallel per-track dynamics processor (Compressor, Lookahead Limiter, Hysteresis Gate, De-Esser).
+@gpu(compute) void dspDynamicsProcess(ElementIndex trackIdx, DspDynamicsGpuParams params, ReadBuffer<float> input, ReadBuffer<float> sidechain, ReadWriteBuffer<float> output, ReadWriteBuffer<float> outPeakGrDb) {
+	int t = trackIdx.index;
+	int trackBase = t * params.channels * params.frames;
+	float envDb = params.isGate != 0 ? -80.0f : 0.0f;
+	int gateOpen = 0;
+	int holdRemaining = 0;
+	float minGrDb = 0.0f;
+	float dryMix = 1.0f - params.mix;
+	float safeRatio = max(params.ratio, 1.0f);
+	float negInvSlope = -(1.0f - 1.0f / safeRatio);
+	float halfKnee = 0.5f * max(params.kneeDb, 0.0f);
+	float kneeQuadScale = halfKnee > 1.0e-4f ? (negInvSlope / (2.0f * max(params.kneeDb, 1.0e-4f))) : 0.0f;
+	if (params.channels <= 2) {
+		float scPrevX0 = 0.0f;
+		float scPrevY0 = 0.0f;
+		float scPrevX1 = 0.0f;
+		float scPrevY1 = 0.0f;
+		int ch1Base = trackBase + params.frames;
+		for (int f = 0; f < params.frames; f++) {
+			float sc0 = sidechain[trackBase + f];
+			if (params.useScHpf != 0) {
+				float hp0 = dspSanitizeSample(sc0 - scPrevX0 + params.scHpPole * scPrevY0);
+				scPrevX0 = sc0;
+				scPrevY0 = hp0;
+				sc0 = hp0;
+			}
+			float detectorPeak = dspAbs(sc0);
+			if (params.channels == 2) {
+				float sc1 = sidechain[ch1Base + f];
+				if (params.useScHpf != 0) {
+					float hp1 = dspSanitizeSample(sc1 - scPrevX1 + params.scHpPole * scPrevY1);
+					scPrevX1 = sc1;
+					scPrevY1 = hp1;
+					sc1 = hp1;
+				}
+				detectorPeak = max(detectorPeak, dspAbs(sc1));
+			}
+			float levelDb = dspLinearToDb(detectorPeak);
+			float targetGrDb = 0.0f;
+			if (params.isGate != 0) {
+				float closeThresh = params.thresholdDb - params.hysteresisDb;
+				if (gateOpen != 0) {
+					if (levelDb >= closeThresh) {
+						holdRemaining = params.holdSamples;
+					} else if (holdRemaining > 0) {
+						holdRemaining = holdRemaining - 1;
+					} else {
+						gateOpen = 0;
+					}
+				} else if (levelDb >= params.thresholdDb) {
+					gateOpen = 1;
+					holdRemaining = params.holdSamples;
+				}
+				targetGrDb = gateOpen != 0 ? 0.0f : dspGateGainDb(levelDb, params.thresholdDb, params.ratio, params.kneeDb);
+				float coeff = targetGrDb > envDb ? params.attackCoeff : params.releaseCoeff;
+				envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+			} else {
+				float over = levelDb - params.thresholdDb;
+				if (halfKnee > 1.0e-4f) {
+					if (over <= -halfKnee) {
+						targetGrDb = 0.0f;
+					} else if (over < halfKnee) {
+						float kx = over + halfKnee;
+						targetGrDb = kneeQuadScale * (kx * kx);
+					} else {
+						targetGrDb = negInvSlope * over;
+					}
+				} else {
+					targetGrDb = over > 0.0f ? negInvSlope * over : 0.0f;
+				}
+				float coeff = targetGrDb < envDb ? params.attackCoeff : params.releaseCoeff;
+				envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+			}
+			envDb = dspSanitizeSample(envDb);
+			if (envDb < minGrDb) { minGrDb = envDb; }
+			float gainLin = dspDbToLinear(envDb) * params.makeupLinear;
+			float totalGain = dryMix + gainLin * params.mix;
+			int mainF = f - params.lookaheadSamples;
+			float dry0 = mainF >= 0 ? input[trackBase + mainF] : 0.0f;
+			output[trackBase + f] = dry0 * totalGain;
+			if (params.channels == 2) {
+				float dry1 = mainF >= 0 ? input[ch1Base + mainF] : 0.0f;
+				output[ch1Base + f] = dry1 * totalGain;
+			}
+		}
+		outPeakGrDb[t] = minGrDb;
+		return;
+	}
+	float scPrevX[8];
+	float scPrevY[8];
+	for (int c = 0; c < 8; c++) {
+		scPrevX[c] = 0.0f;
+		scPrevY[c] = 0.0f;
+	}
+	for (int f = 0; f < params.frames; f++) {
+		float detectorPeak = 0.0f;
+		for (int c = 0; c < params.channels; c++) {
+			float scVal = sidechain[trackBase + c * params.frames + f];
+			if (params.useScHpf != 0 && c < 8) {
+				float hp = dspSanitizeSample(scVal - scPrevX[c] + params.scHpPole * scPrevY[c]);
+				scPrevX[c] = scVal;
+				scPrevY[c] = hp;
+				scVal = hp;
+			}
+			detectorPeak = max(detectorPeak, dspAbs(scVal));
+		}
+		float levelDb = dspLinearToDb(detectorPeak);
+		float targetGrDb = 0.0f;
+		if (params.isGate != 0) {
+			float closeThresh = params.thresholdDb - params.hysteresisDb;
+			if (gateOpen != 0) {
+				if (levelDb >= closeThresh) {
+					holdRemaining = params.holdSamples;
+				} else if (holdRemaining > 0) {
+					holdRemaining = holdRemaining - 1;
+				} else {
+					gateOpen = 0;
+				}
+			} else if (levelDb >= params.thresholdDb) {
+				gateOpen = 1;
+				holdRemaining = params.holdSamples;
+			}
+			targetGrDb = gateOpen != 0 ? 0.0f : dspGateGainDb(levelDb, params.thresholdDb, params.ratio, params.kneeDb);
+			float coeff = targetGrDb > envDb ? params.attackCoeff : params.releaseCoeff;
+			envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+		} else {
+			targetGrDb = dspCompressorGainDb(levelDb, params.thresholdDb, params.ratio, params.kneeDb);
+			float coeff = targetGrDb < envDb ? params.attackCoeff : params.releaseCoeff;
+			envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+		}
+		envDb = dspSanitizeSample(envDb);
+		if (envDb < minGrDb) { minGrDb = envDb; }
+		float gainLin = dspDbToLinear(envDb) * params.makeupLinear;
+		float totalGain = dryMix + gainLin * params.mix;
+		int mainF = f - params.lookaheadSamples;
+		for (int c = 0; c < params.channels; c++) {
+			int idx = trackBase + c * params.frames + f;
+			float dry = mainF >= 0 ? input[trackBase + c * params.frames + mainF] : 0.0f;
+			output[idx] = dry * totalGain;
+		}
+	}
+	outPeakGrDb[t] = minGrDb;
+}
+
+/// Fused multi-stage channel strip parameter bundle used by `CPUDSP` and decomposed into zero-spill passes on `GPUDSP`.
+struct DspChannelStripGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int bandCount;
+	int enableDynamics;
+	int enableDrive;
+	int driveOversample4x;
+	int hasGainRamp;
+	int useState;
+	DspSvfCoeffs band0;
+	DspSvfCoeffs band1;
+	DspSvfCoeffs band2;
+	DspSvfCoeffs band3;
+	DspDynamicsGpuParams dyn;
+	float drive;
+	float driveOutputGain;
+	float driveMix;
+	float dcPole;
+};
+
+/// Channel Strip Stage 1 uniform block: stateful 1..4-band Cytomic TPT SVF EQ (`tracks * channels` threads).
+struct DspStripSvfParams {
+	int tracks;
+	int channels;
+	int frames;
+	int bandCount;
+	int useState;
+	DspSvfCoeffs band0;
+	DspSvfCoeffs band1;
+	DspSvfCoeffs band2;
+	DspSvfCoeffs band3;
+};
+
+/// Channel Strip Stage 2 uniform block: stateful stereo-linked Dynamics Compressor/Gate (`tracks` threads).
+struct DspStripDynParams {
+	int tracks;
+	int channels;
+	int frames;
+	int isGate;
+	int holdSamples;
+	int useScHpf;
+	int useState;
+	float thresholdDb;
+	float ratio;
+	float kneeDb;
+	float attackCoeff;
+	float releaseCoeff;
+	float makeupLinear;
+	float hysteresisDb;
+	float mix;
+	float scHpPole;
+};
+
+/// Channel Strip Stage 3 uniform block: massively-parallel 4x/1x Tape Drive (`tracks * channels * frames` threads).
+struct DspStripDriveParams {
+	int tracks;
+	int channels;
+	int frames;
+	int oversample4x;
+	int useState;
+	float drive;
+};
+
+/// Channel Strip Stage 4 uniform block: stateful 5 Hz DC blocker + drive wet/dry mix + Gain/Pan ramp (`tracks * channels` threads).
+struct DspStripFinishParams {
+	int tracks;
+	int channels;
+	int frames;
+	int enableDrive;
+	int hasGainRamp;
+	int useState;
+	float driveOutputGain;
+	float driveMix;
+	float dcPole;
+};
+
+/// Channel Strip Stage 1 (`tracks * channels` threads): zero-spill stateful 1..4-band Cytomic TPT SVF EQ.
+@gpu(compute) void dspStripSvfStateful(ElementIndex planeIdx, DspStripSvfParams params, ReadBuffer<float> input, ReadWriteBuffer<float> planeState, ReadWriteBuffer<float> output) {
+	int p = planeIdx.index;
+	int nPlanes = params.tracks * params.channels;
+	int base = p * params.frames;
+	int nb = params.bandCount;
+	DspSvfCoeffs c0 = params.band0;
+	DspSvfCoeffs c1 = params.band1;
+	DspSvfCoeffs c2 = params.band2;
+	DspSvfCoeffs c3 = params.band3;
+
+	float s10 = params.useState != 0 ? planeState[0 * nPlanes + p] : 0.0f;
+	float s20 = params.useState != 0 ? planeState[1 * nPlanes + p] : 0.0f;
+	float s11 = params.useState != 0 ? planeState[2 * nPlanes + p] : 0.0f;
+	float s21 = params.useState != 0 ? planeState[3 * nPlanes + p] : 0.0f;
+	float s12 = params.useState != 0 ? planeState[4 * nPlanes + p] : 0.0f;
+	float s22 = params.useState != 0 ? planeState[5 * nPlanes + p] : 0.0f;
+	float s13 = params.useState != 0 ? planeState[6 * nPlanes + p] : 0.0f;
+	float s23 = params.useState != 0 ? planeState[7 * nPlanes + p] : 0.0f;
+
+	for (int f = 0; f < params.frames; f++) {
+		float v0 = input[base + f];
+		float v3 = v0 - s20;
+		float v1 = c0.a1 * s10 + c0.a2 * v3;
+		float v2 = s20 + c0.a2 * s10 + c0.a3 * v3;
+		s10 = dspSanitizeSample(2.0f * v1 - s10);
+		s20 = dspSanitizeSample(2.0f * v2 - s20);
+		v0 = c0.m0 * v0 + c0.m1 * v1 + c0.m2 * v2;
+		if (nb > 1) {
+			v3 = v0 - s21;
+			v1 = c1.a1 * s11 + c1.a2 * v3;
+			v2 = s21 + c1.a2 * s11 + c1.a3 * v3;
+			s11 = dspSanitizeSample(2.0f * v1 - s11);
+			s21 = dspSanitizeSample(2.0f * v2 - s21);
+			v0 = c1.m0 * v0 + c1.m1 * v1 + c1.m2 * v2;
+		}
+		if (nb > 2) {
+			v3 = v0 - s22;
+			v1 = c2.a1 * s12 + c2.a2 * v3;
+			v2 = s22 + c2.a2 * s12 + c2.a3 * v3;
+			s12 = dspSanitizeSample(2.0f * v1 - s12);
+			s22 = dspSanitizeSample(2.0f * v2 - s22);
+			v0 = c2.m0 * v0 + c2.m1 * v1 + c2.m2 * v2;
+		}
+		if (nb > 3) {
+			v3 = v0 - s23;
+			v1 = c3.a1 * s13 + c3.a2 * v3;
+			v2 = s23 + c3.a2 * s13 + c3.a3 * v3;
+			s13 = dspSanitizeSample(2.0f * v1 - s13);
+			s23 = dspSanitizeSample(2.0f * v2 - s23);
+			v0 = c3.m0 * v0 + c3.m1 * v1 + c3.m2 * v2;
+		}
+		output[base + f] = v0;
+	}
+
+	if (params.useState != 0) {
+		planeState[0 * nPlanes + p] = s10;
+		planeState[1 * nPlanes + p] = s20;
+		planeState[2 * nPlanes + p] = s11;
+		planeState[3 * nPlanes + p] = s21;
+		planeState[4 * nPlanes + p] = s12;
+		planeState[5 * nPlanes + p] = s22;
+		planeState[6 * nPlanes + p] = s13;
+		planeState[7 * nPlanes + p] = s23;
+	}
+}
+
+/// Channel Strip Stage 2 (`tracks` threads): zero-spill stateful stereo-linked Dynamics Compressor/Gate.
+@gpu(compute) void dspStripDynamicsStateful(ElementIndex trackIdx, DspStripDynParams params, ReadBuffer<float> input, ReadWriteBuffer<float> planeState, ReadWriteBuffer<float> trackState, ReadWriteBuffer<float> output) {
+	int t = trackIdx.index;
+	int nTracks = params.tracks;
+	int nPlanes = nTracks * params.channels;
+	int isStereo = params.channels == 2 ? 1 : 0;
+	int p0 = t * params.channels;
+	int p1 = p0 + 1;
+	int ch0Base = p0 * params.frames;
+	int ch1Base = ch0Base + params.frames;
+
+	float scXL = params.useState != 0 ? planeState[8 * nPlanes + p0] : 0.0f;
+	float scYL = params.useState != 0 ? planeState[9 * nPlanes + p0] : 0.0f;
+	float scXR = (params.useState != 0 && isStereo != 0) ? planeState[8 * nPlanes + p1] : 0.0f;
+	float scYR = (params.useState != 0 && isStereo != 0) ? planeState[9 * nPlanes + p1] : 0.0f;
+
+	float envDb = params.isGate != 0 ? -80.0f : 0.0f;
+	int gateOpen = 0;
+	int holdRemaining = 0;
+	if (params.useState != 0 && trackState[3 * nTracks + t] > 0.5f) {
+		envDb = trackState[0 * nTracks + t];
+		gateOpen = trackState[1 * nTracks + t] > 0.5f ? 1 : 0;
+		holdRemaining = (int)trackState[2 * nTracks + t];
+	}
+
+	float dryMix = 1.0f - params.mix;
+	float safeRatio = max(params.ratio, 1.0f);
+	float negInvSlope = -(1.0f - 1.0f / safeRatio);
+	float halfKnee = 0.5f * max(params.kneeDb, 0.0f);
+	float kneeQuadScale = halfKnee > 1.0e-4f ? (negInvSlope / (2.0f * max(params.kneeDb, 1.0e-4f))) : 0.0f;
+	float atkCoeff = params.attackCoeff;
+	float relCoeff = params.releaseCoeff;
+	float scPole = params.scHpPole;
+
+	for (int f = 0; f < params.frames; f++) {
+		float yL = input[ch0Base + f];
+		float sc0 = yL;
+		if (params.useScHpf != 0) {
+			float hp0 = dspSanitizeSample(sc0 - scXL + scPole * scYL);
+			scXL = sc0;
+			scYL = hp0;
+			sc0 = hp0;
+		}
+		float detectorPeak = dspAbs(sc0);
+		float yR = 0.0f;
+		if (isStereo != 0) {
+			yR = input[ch1Base + f];
+			float sc1 = yR;
+			if (params.useScHpf != 0) {
+				float hp1 = dspSanitizeSample(sc1 - scXR + scPole * scYR);
+				scXR = sc1;
+				scYR = hp1;
+				sc1 = hp1;
+			}
+			detectorPeak = max(detectorPeak, dspAbs(sc1));
+		}
+		float levelDb = dspLinearToDb(detectorPeak);
+		float targetGrDb = 0.0f;
+		if (params.isGate != 0) {
+			float closeThresh = params.thresholdDb - params.hysteresisDb;
+			if (gateOpen != 0) {
+				if (levelDb >= closeThresh) {
+					holdRemaining = params.holdSamples;
+				} else if (holdRemaining > 0) {
+					holdRemaining = holdRemaining - 1;
+				} else {
+					gateOpen = 0;
+				}
+			} else if (levelDb >= params.thresholdDb) {
+				gateOpen = 1;
+				holdRemaining = params.holdSamples;
+			}
+			targetGrDb = gateOpen != 0 ? 0.0f : dspGateGainDb(levelDb, params.thresholdDb, params.ratio, params.kneeDb);
+			float coeff = targetGrDb > envDb ? atkCoeff : relCoeff;
+			envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+		} else {
+			float over = levelDb - params.thresholdDb;
+			if (halfKnee > 1.0e-4f) {
+				if (over <= -halfKnee) {
+					targetGrDb = 0.0f;
+				} else if (over < halfKnee) {
+					float kx = over + halfKnee;
+					targetGrDb = kneeQuadScale * (kx * kx);
+				} else {
+					targetGrDb = negInvSlope * over;
+				}
+			} else {
+				targetGrDb = over > 0.0f ? negInvSlope * over : 0.0f;
+			}
+			float coeff = targetGrDb < envDb ? atkCoeff : relCoeff;
+			envDb = coeff * envDb + (1.0f - coeff) * targetGrDb;
+		}
+		envDb = dspSanitizeSample(envDb);
+		float gainLin = dspDbToLinear(envDb) * params.makeupLinear;
+		float totalGain = dryMix + gainLin * params.mix;
+		output[ch0Base + f] = yL * totalGain;
+		if (isStereo != 0) { output[ch1Base + f] = yR * totalGain; }
+	}
+
+	if (params.useState != 0) {
+		planeState[8 * nPlanes + p0] = scXL;
+		planeState[9 * nPlanes + p0] = scYL;
+		if (isStereo != 0) {
+			planeState[8 * nPlanes + p1] = scXR;
+			planeState[9 * nPlanes + p1] = scYR;
+		}
+		trackState[0 * nTracks + t] = envDb;
+		trackState[1 * nTracks + t] = (float)gateOpen;
+		trackState[2 * nTracks + t] = (float)holdRemaining;
+		trackState[3 * nTracks + t] = 1.0f;
+	}
+}
+
+/// Channel Strip Stage 3 (`tracks * channels * frames` parallel threads): 4x-oversampled or 1x tanh saturation with exact cross-block boundary history.
+@gpu(compute) void dspStripDriveParallel(ElementIndex element, DspStripDriveParams params, ReadBuffer<float> input, ReadBuffer<float> planeState, ReadWriteBuffer<float> shapedOut) {
+	int i = element.index;
+	if (params.oversample4x == 0) {
+		shapedOut[i] = tanh(params.drive * input[i]);
+		return;
+	}
+	int frames = params.frames;
+	int p = i / frames;
+	int f = i - p * frames;
+	int base = p * frames;
+	int nPlanes = params.tracks * params.channels;
+	float xm2 = 0.0f;
+	float xm1 = 0.0f;
+	if (f >= 2) {
+		xm2 = input[base + f - 2];
+		xm1 = input[base + f - 1];
+	} else if (f == 1) {
+		xm2 = params.useState != 0 ? planeState[13 * nPlanes + p] : 0.0f;
+		xm1 = input[base];
+	} else if (params.useState != 0) {
+		xm2 = planeState[12 * nPlanes + p];
+		xm1 = planeState[13 * nPlanes + p];
+	}
+	float x0 = input[base + f];
+	float xp1 = f + 1 < frames ? input[base + f + 1] : 0.0f;
+	float xp2 = f + 2 < frames ? input[base + f + 2] : 0.0f;
+	shapedOut[i] = dspWaveshape4xLocal(xm2, xm1, x0, xp1, xp2, params.drive);
+}
+
+/// Channel Strip Stage 4 (`tracks * channels` threads): stateful 5 Hz DC blocker + wet/dry mix + Gain/Pan ramp + 4x boundary save.
+@gpu(compute) void dspStripDcGainPan(ElementIndex planeIdx, DspStripFinishParams params, ReadBuffer<float> dryIn, ReadBuffer<float> shapedIn, ReadBuffer<float> gains, ReadWriteBuffer<float> planeState, ReadWriteBuffer<float> output) {
+	int p = planeIdx.index;
+	int nPlanes = params.tracks * params.channels;
+	int frames = params.frames;
+	int base = p * frames;
+	int t = p / params.channels;
+	int c = p - t * params.channels;
+	float sG = 1.0f;
+	float eG = 1.0f;
+	if (params.hasGainRamp != 0) {
+		int gOff = t * 4 + (c == 0 ? 0 : 2);
+		sG = gains[gOff];
+		eG = gains[gOff + 1];
+	}
+	float invDenom = frames > 1 ? 1.0f / (float)(frames - 1) : 0.0f;
+	float dryMix = 1.0f - params.driveMix;
+	float wetScale = params.driveOutputGain * params.driveMix;
+	float dcPole = params.dcPole;
+	float dcX = params.useState != 0 ? planeState[10 * nPlanes + p] : 0.0f;
+	float dcY = params.useState != 0 ? planeState[11 * nPlanes + p] : 0.0f;
+
+	for (int f = 0; f < frames; f++) {
+		float y = dryIn[base + f];
+		if (params.enableDrive != 0) {
+			float shaped = shapedIn[base + f];
+			float dc = dspSanitizeSample(shaped - dcX + dcPole * dcY);
+			dcX = shaped;
+			dcY = dc;
+			y = y * dryMix + dc * wetScale;
+		}
+		if (params.hasGainRamp != 0) {
+			float alpha = (float)f * invDenom;
+			y = y * (sG + (eG - sG) * alpha);
+		}
+		output[base + f] = y;
+	}
+
+	if (params.useState != 0 && params.enableDrive != 0) {
+		planeState[10 * nPlanes + p] = dcX;
+		planeState[11 * nPlanes + p] = dcY;
+		if (frames >= 2) {
+			planeState[12 * nPlanes + p] = dryIn[base + frames - 2];
+			planeState[13 * nPlanes + p] = dryIn[base + frames - 1];
+		} else if (frames == 1) {
+			planeState[12 * nPlanes + p] = planeState[13 * nPlanes + p];
+			planeState[13 * nPlanes + p] = dryIn[base];
+		}
+	}
+}
+
+/// Multi-voice modulated fractional delay uniform block (power-of-2 ring + block-exact parallel sub-blocks + persistent state).
+struct DspModDelayGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int bufLen;
+	int bufMask;
+	int writeIdx;
+	int voices;
+	int pingPong;
+	int useDamping;
+	int useState;
+	int subStart;
+	int subFrames;
+	float baseDelaySamples;
+	float modDepthSamples;
+	float lfoCos0;
+	float lfoSin0;
+	float lfoDCos;
+	float lfoDSin;
+	float chPhaseCos;
+	float chPhaseSin;
+	float lfoPhase0;
+	float lfoOmega;
+	float chPhaseStep;
+	float feedback;
+	float dampAlpha;
+	float mix;
+	float stereoSpread;
+};
+
+/// Block-exact modulated delay Stage 1 (`subFrames * tracks * channels` parallel threads): Catmull-Rom multi-voice read & mix.
+/// When `useDamping == 0 && pingPong == 0`, also commits feedback directly to `workspace` in one single dispatch.
+@gpu(compute) void dspModDelayReadParallel(ElementIndex elemIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf, ReadWriteBuffer<float> output) {
+	int idx = elemIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int cj = idx / nTracks;
+	int j = cj % params.subFrames;
+	int c = cj / params.subFrames;
+	int f = params.subStart + j;
+	int bufLen = params.bufLen;
+	int bufMask = params.bufMask;
+	int chSlotBase = c * bufLen;
+	int sigIdx = (t * params.channels + c) * params.frames + f;
+	int wIdx = (params.writeIdx + j) & bufMask;
+
+	float angle = params.lfoPhase0 + (float)j * params.lfoOmega;
+	float re0 = cos(angle);
+	float im0 = sin(angle);
+	float re = c == 0 ? re0 : (re0 * params.chPhaseCos - im0 * params.chPhaseSin);
+	float im = c == 0 ? im0 : (re0 * params.chPhaseSin + im0 * params.chPhaseCos);
+	float fWriteBase = (float)(wIdx + bufLen);
+	float maxDelay = (float)(bufLen - 4);
+	float invVoices = 1.0f / (float)params.voices;
+	float spreadScale = params.voices > 1 ? params.stereoSpread * 0.25f * params.baseDelaySamples / (float)(params.voices - 1) : 0.0f;
+	float spreadBias = params.voices > 1 ? -0.5f * params.stereoSpread * 0.25f * params.baseDelaySamples : 0.0f;
+
+	float x = input[sigIdx];
+	float voiceSum = 0.0f;
+	for (int v = 0; v < params.voices; v++) {
+		float vSin = dspModVoiceSin(re, im, v, params.voices);
+		float d = clamp(params.baseDelaySamples + spreadBias + (float)v * spreadScale + params.modDepthSamples * vSin, 1.0f, maxDelay);
+		float readPos = fWriteBase - d;
+		int rawI = (int)readPos;
+		float frac = readPos - (float)rawI;
+		int i0 = rawI & bufMask;
+		int im1 = (i0 - 1) & bufMask;
+		int ip1 = (i0 + 1) & bufMask;
+		int ip2 = (i0 + 2) & bufMask;
+		float xm1 = workspace[(chSlotBase + im1) * nTracks + t];
+		float xv0 = workspace[(chSlotBase + i0) * nTracks + t];
+		float xv1 = workspace[(chSlotBase + ip1) * nTracks + t];
+		float xv2 = workspace[(chSlotBase + ip2) * nTracks + t];
+		voiceSum = voiceSum + dspCatmullRom(xm1, xv0, xv1, xv2, frac);
+	}
+	float wet = voiceSum * invVoices;
+	output[sigIdx] = x * (1.0f - params.mix) + wet * params.mix;
+
+	if (params.useDamping == 0 && params.pingPong == 0) {
+		workspace[(chSlotBase + wIdx) * nTracks + t] = dspSanitizeSample(x + params.feedback * wet);
+	} else {
+		wetBuf[(c * params.subFrames + j) * nTracks + t] = wet;
+	}
+}
+
+/// Block-exact modulated delay Stage 2 (`tracks * channels` threads): 1-pole HF damping & delay-ring commit (non-ping-pong).
+@gpu(compute) void dspModDelayWriteFeedback(ElementIndex planeIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
+	int idx = planeIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int c = idx / nTracks;
+	int bufLen = params.bufLen;
+	int bufMask = params.bufMask;
+	int chSlotBase = c * bufLen;
+	int sigBase = (t * params.channels + c) * params.frames + params.subStart;
+	int wetBase = c * params.subFrames;
+	int wIdx = params.writeIdx;
+	float lp = (params.useState != 0 || params.subStart > 0) ? lpBuf[c * nTracks + t] : 0.0f;
+	float dampA = params.dampAlpha;
+	float fbGain = params.feedback;
+
+	for (int j = 0; j < params.subFrames; j++) {
+		float wet = wetBuf[(wetBase + j) * nTracks + t];
+		float fb = wet;
+		if (params.useDamping != 0) {
+			lp = dspSanitizeSample(lp + dampA * (wet - lp));
+			fb = lp;
+		}
+		workspace[(chSlotBase + wIdx) * nTracks + t] = dspSanitizeSample(input[sigBase + j] + fbGain * fb);
+		wIdx = (wIdx + 1) & bufMask;
+	}
+	lpBuf[c * nTracks + t] = lp;
+}
+
+/// Block-exact modulated delay Stage 2b (`tracks` threads): stereo ping-pong 1-pole HF damping & cross-feedback ring commit.
+@gpu(compute) void dspModDelayWritePingPong(ElementIndex trackIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
+	int t = trackIdx.index;
+	int nTracks = params.tracks;
+	int bufLen = params.bufLen;
+	int bufMask = params.bufMask;
+	int ch0Base = (t * params.channels) * params.frames + params.subStart;
+	int ch1Base = ch0Base + params.frames;
+	int wIdx = params.writeIdx;
+	int loadLp = (params.useState != 0 || params.subStart > 0) ? 1 : 0;
+	float lp0 = loadLp != 0 ? lpBuf[t] : 0.0f;
+	float lp1 = (loadLp != 0 && params.channels >= 2) ? lpBuf[nTracks + t] : 0.0f;
+	float dampA = params.dampAlpha;
+	float fbGain = params.feedback;
+
+	for (int j = 0; j < params.subFrames; j++) {
+		float wet0 = wetBuf[j * nTracks + t];
+		float fb0 = wet0;
+		if (params.useDamping != 0) {
+			lp0 = dspSanitizeSample(lp0 + dampA * (wet0 - lp0));
+			fb0 = lp0;
+		}
+		if (params.channels >= 2) {
+			float wet1 = wetBuf[(params.subFrames + j) * nTracks + t];
+			float fb1 = wet1;
+			if (params.useDamping != 0) {
+				lp1 = dspSanitizeSample(lp1 + dampA * (wet1 - lp1));
+				fb1 = lp1;
+			}
+			workspace[wIdx * nTracks + t] = dspSanitizeSample(input[ch0Base + j] + fbGain * fb1);
+			workspace[(bufLen + wIdx) * nTracks + t] = dspSanitizeSample(input[ch1Base + j] + fbGain * fb0);
+		} else {
+			workspace[wIdx * nTracks + t] = dspSanitizeSample(input[ch0Base + j] + fbGain * fb0);
+		}
+		wIdx = (wIdx + 1) & bufMask;
+	}
+	lpBuf[t] = lp0;
+	if (params.channels >= 2) { lpBuf[nTracks + t] = lp1; }
+}
+
+/// 2x-parallel per-`(channel, track)` non-ping-pong modulated delay (`t = idx % tracks`, `c = idx / tracks`)
+/// with coalesced SoA ring access, power-of-2 bitmask wrap, and trig-free quadrature phasor LFO.
+@gpu(compute) void dspModulatedDelayPlane(ElementIndex planeIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
+	int idx = planeIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int c = idx / nTracks;
+	int bufLen = params.bufLen;
+	int bufMask = params.bufMask;
+	int chSlotBase = c * bufLen;
+	int sigBase = (t * params.channels + c) * params.frames;
+	int writeIdx = params.writeIdx;
+	float dryMix = 1.0f - params.mix;
+	float invVoices = 1.0f / (float)params.voices;
+	float maxDelay = (float)(bufLen - 4);
+	float fBufLen = (float)bufLen;
+	float lp = params.useState != 0 ? lpBuf[c * nTracks + t] : 0.0f;
+
+	float re = params.lfoCos0;
+	float im = params.lfoSin0;
+	for (int cc = 0; cc < c; cc++) {
+		float nRe = re * params.chPhaseCos - im * params.chPhaseSin;
+		float nIm = re * params.chPhaseSin + im * params.chPhaseCos;
+		re = nRe;
+		im = nIm;
+	}
+	float spreadScale = params.voices > 1 ? params.stereoSpread * 0.25f * params.baseDelaySamples / (float)(params.voices - 1) : 0.0f;
+	float spreadBias = params.voices > 1 ? -0.5f * params.stereoSpread * 0.25f * params.baseDelaySamples : 0.0f;
+
+	for (int f = 0; f < params.frames; f++) {
+		float x = input[sigBase + f];
+		float voiceSum = 0.0f;
+		float fWriteBase = (float)(writeIdx + bufLen);
+		for (int v = 0; v < params.voices; v++) {
+			float vSin = dspModVoiceSin(re, im, v, params.voices);
+			float d = clamp(params.baseDelaySamples + spreadBias + (float)v * spreadScale + params.modDepthSamples * vSin, 1.0f, maxDelay);
+			float readPos = fWriteBase - d;
+			int rawI = (int)readPos;
+			float frac = readPos - (float)rawI;
+			int i0 = rawI & bufMask;
+			int im1 = (i0 - 1) & bufMask;
+			int ip1 = (i0 + 1) & bufMask;
+			int ip2 = (i0 + 2) & bufMask;
+			float xm1 = workspace[(chSlotBase + im1) * nTracks + t];
+			float xv0 = workspace[(chSlotBase + i0) * nTracks + t];
+			float xv1 = workspace[(chSlotBase + ip1) * nTracks + t];
+			float xv2 = workspace[(chSlotBase + ip2) * nTracks + t];
+			voiceSum = voiceSum + dspCatmullRom(xm1, xv0, xv1, xv2, frac);
+		}
+		float wet = voiceSum * invVoices;
+		float fb = wet;
+		if (params.useDamping != 0) {
+			lp = dspSanitizeSample(lp + params.dampAlpha * (wet - lp));
+			fb = lp;
+		}
+		output[sigBase + f] = x * dryMix + wet * params.mix;
+		workspace[(chSlotBase + writeIdx) * nTracks + t] = dspSanitizeSample(x + params.feedback * fb);
+		writeIdx = (writeIdx + 1) & bufMask;
+
+		float nextRe = re * params.lfoDCos - im * params.lfoDSin;
+		float nextIm = re * params.lfoDSin + im * params.lfoDCos;
+		if ((f & 255) == 255) {
+			float renorm = 0.5f * (3.0f - (nextRe * nextRe + nextIm * nextIm));
+			nextRe = nextRe * renorm;
+			nextIm = nextIm * renorm;
+		}
+		re = nextRe;
+		im = nextIm;
+	}
+	if (params.useState != 0) { lpBuf[c * nTracks + t] = lp; }
+}
+
+/// Parallel per-track modulated Catmull-Rom cubic fractional delay (Ping-Pong and multichannel).
+@gpu(compute) void dspModulatedDelay(ElementIndex trackIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
+	int t = trackIdx.index;
+	int nTracks = params.tracks;
+	int bufLen = params.bufLen;
+	int bufMask = params.bufMask;
+	int trackSigBase = t * params.channels * params.frames;
+	int writeIdx = params.writeIdx;
+	float dryMix = 1.0f - params.mix;
+	float invVoices = 1.0f / (float)params.voices;
+	float maxDelay = (float)(bufLen - 4);
+	float spreadScale = params.voices > 1 ? params.stereoSpread * 0.25f * params.baseDelaySamples / (float)(params.voices - 1) : 0.0f;
+	float spreadBias = params.voices > 1 ? -0.5f * params.stereoSpread * 0.25f * params.baseDelaySamples : 0.0f;
+
+	float re0 = params.lfoCos0;
+	float im0 = params.lfoSin0;
+	if (params.channels <= 2) {
+		float lp0 = params.useState != 0 ? lpBuf[t] : 0.0f;
+		float lp1 = (params.useState != 0 && params.channels == 2) ? lpBuf[nTracks + t] : 0.0f;
+		int ch1Base = trackSigBase + params.frames;
+		float re1 = re0 * params.chPhaseCos - im0 * params.chPhaseSin;
+		float im1 = re0 * params.chPhaseSin + im0 * params.chPhaseCos;
+		for (int f = 0; f < params.frames; f++) {
+			float fWriteBase = (float)(writeIdx + bufLen);
+			float x0 = input[trackSigBase + f];
+			float voiceSum0 = 0.0f;
+			for (int v = 0; v < params.voices; v++) {
+				float vSin = dspModVoiceSin(re0, im0, v, params.voices);
+				float d = clamp(params.baseDelaySamples + spreadBias + (float)v * spreadScale + params.modDepthSamples * vSin, 1.0f, maxDelay);
+				float readPos = fWriteBase - d;
+				int rawI = (int)readPos;
+				float frac = readPos - (float)rawI;
+				int i0 = rawI & bufMask;
+				int im1Idx = (i0 - 1) & bufMask;
+				int ip1 = (i0 + 1) & bufMask;
+				int ip2 = (i0 + 2) & bufMask;
+				float xm1 = workspace[im1Idx * nTracks + t];
+				float xv0 = workspace[i0 * nTracks + t];
+				float xv1 = workspace[ip1 * nTracks + t];
+				float xv2 = workspace[ip2 * nTracks + t];
+				voiceSum0 = voiceSum0 + dspCatmullRom(xm1, xv0, xv1, xv2, frac);
+			}
+			float wet0 = voiceSum0 * invVoices;
+			float fb0 = wet0;
+			if (params.useDamping != 0) {
+				lp0 = dspSanitizeSample(lp0 + params.dampAlpha * (wet0 - lp0));
+				fb0 = lp0;
+			}
+			output[trackSigBase + f] = x0 * dryMix + wet0 * params.mix;
+
+			if (params.channels == 2) {
+				float x1 = input[ch1Base + f];
+				float voiceSum1 = 0.0f;
+				for (int v = 0; v < params.voices; v++) {
+					float vSin = dspModVoiceSin(re1, im1, v, params.voices);
+					float d = clamp(params.baseDelaySamples + spreadBias + (float)v * spreadScale + params.modDepthSamples * vSin, 1.0f, maxDelay);
+					float readPos = fWriteBase - d;
+					int rawI = (int)readPos;
+					float frac = readPos - (float)rawI;
+					int i0 = rawI & bufMask;
+					int im1Idx = (i0 - 1) & bufMask;
+					int ip1 = (i0 + 1) & bufMask;
+					int ip2 = (i0 + 2) & bufMask;
+					float xm1 = workspace[(bufLen + im1Idx) * nTracks + t];
+					float xv0 = workspace[(bufLen + i0) * nTracks + t];
+					float xv1 = workspace[(bufLen + ip1) * nTracks + t];
+					float xv2 = workspace[(bufLen + ip2) * nTracks + t];
+					voiceSum1 = voiceSum1 + dspCatmullRom(xm1, xv0, xv1, xv2, frac);
+				}
+				float wet1 = voiceSum1 * invVoices;
+				float fb1 = wet1;
+				if (params.useDamping != 0) {
+					lp1 = dspSanitizeSample(lp1 + params.dampAlpha * (wet1 - lp1));
+					fb1 = lp1;
+				}
+				output[ch1Base + f] = x1 * dryMix + wet1 * params.mix;
+				if (params.pingPong != 0) {
+					workspace[writeIdx * nTracks + t] = dspSanitizeSample(x0 + params.feedback * fb1);
+					workspace[(bufLen + writeIdx) * nTracks + t] = dspSanitizeSample(x1 + params.feedback * fb0);
+				} else {
+					workspace[writeIdx * nTracks + t] = dspSanitizeSample(x0 + params.feedback * fb0);
+					workspace[(bufLen + writeIdx) * nTracks + t] = dspSanitizeSample(x1 + params.feedback * fb1);
+				}
+			} else {
+				workspace[writeIdx * nTracks + t] = dspSanitizeSample(x0 + params.feedback * fb0);
+			}
+			writeIdx = (writeIdx + 1) & bufMask;
+
+			float nRe0 = re0 * params.lfoDCos - im0 * params.lfoDSin;
+			float nIm0 = re0 * params.lfoDSin + im0 * params.lfoDCos;
+			if ((f & 255) == 255) {
+				float renorm = 0.5f * (3.0f - (nRe0 * nRe0 + nIm0 * nIm0));
+				nRe0 = nRe0 * renorm;
+				nIm0 = nIm0 * renorm;
+			}
+			re0 = nRe0;
+			im0 = nIm0;
+			re1 = re0 * params.chPhaseCos - im0 * params.chPhaseSin;
+			im1 = re0 * params.chPhaseSin + im0 * params.chPhaseCos;
+		}
+		if (params.useState != 0) {
+			lpBuf[t] = lp0;
+			if (params.channels == 2) { lpBuf[nTracks + t] = lp1; }
+		}
+		return;
+	}
+	float lpState[8];
+	float fbSig[8];
+	float drySig[8];
+	for (int c = 0; c < 8; c++) {
+		lpState[c] = (params.useState != 0 && c < params.channels) ? lpBuf[c * nTracks + t] : 0.0f;
+		fbSig[c] = 0.0f;
+		drySig[c] = 0.0f;
+	}
+	for (int f = 0; f < params.frames; f++) {
+		float fWriteBase = (float)(writeIdx + bufLen);
+		float cRe = re0;
+		float cIm = im0;
+		for (int c = 0; c < params.channels; c++) {
+			int sigIdx = trackSigBase + c * params.frames + f;
+			int chSlotBase = c * bufLen;
+			float x = input[sigIdx];
+			if (c < 8) { drySig[c] = x; }
+			float voiceSum = 0.0f;
+			for (int v = 0; v < params.voices; v++) {
+				float vSin = dspModVoiceSin(cRe, cIm, v, params.voices);
+				float d = clamp(params.baseDelaySamples + spreadBias + (float)v * spreadScale + params.modDepthSamples * vSin, 1.0f, maxDelay);
+				float readPos = fWriteBase - d;
+				int rawI = (int)readPos;
+				float frac = readPos - (float)rawI;
+				int i0 = rawI & bufMask;
+				int im1Idx = (i0 - 1) & bufMask;
+				int ip1 = (i0 + 1) & bufMask;
+				int ip2 = (i0 + 2) & bufMask;
+				float xm1 = workspace[(chSlotBase + im1Idx) * nTracks + t];
+				float x0 = workspace[(chSlotBase + i0) * nTracks + t];
+				float x1 = workspace[(chSlotBase + ip1) * nTracks + t];
+				float x2 = workspace[(chSlotBase + ip2) * nTracks + t];
+				voiceSum = voiceSum + dspCatmullRom(xm1, x0, x1, x2, frac);
+			}
+			float wet = voiceSum * invVoices;
+			float damped = wet;
+			if (params.useDamping != 0 && c < 8) {
+				lpState[c] = dspSanitizeSample(lpState[c] + params.dampAlpha * (wet - lpState[c]));
+				damped = lpState[c];
+			}
+			if (c < 8) { fbSig[c] = damped; }
+			output[sigIdx] = x * dryMix + wet * params.mix;
+			float nextCRe = cRe * params.chPhaseCos - cIm * params.chPhaseSin;
+			float nextCIm = cRe * params.chPhaseSin + cIm * params.chPhaseCos;
+			cRe = nextCRe;
+			cIm = nextCIm;
+		}
+		for (int c = 0; c < params.channels; c++) {
+			int chSlotBase = c * bufLen;
+			float x = c < 8 ? drySig[c] : input[trackSigBase + c * params.frames + f];
+			float fb = 0.0f;
+			if (params.pingPong != 0 && params.channels >= 2 && c < 2) {
+				fb = c == 0 ? fbSig[1] : fbSig[0];
+			} else if (c < 8) {
+				fb = fbSig[c];
+			}
+			workspace[(chSlotBase + writeIdx) * nTracks + t] = dspSanitizeSample(x + params.feedback * fb);
+		}
+		writeIdx = (writeIdx + 1) & bufMask;
+		float nRe0 = re0 * params.lfoDCos - im0 * params.lfoDSin;
+		float nIm0 = re0 * params.lfoDSin + im0 * params.lfoDCos;
+		if ((f & 255) == 255) {
+			float renorm = 0.5f * (3.0f - (nRe0 * nRe0 + nIm0 * nIm0));
+			nRe0 = nRe0 * renorm;
+			nIm0 = nIm0 * renorm;
+		}
+		re0 = nRe0;
+		im0 = nIm0;
+	}
+	if (params.useState != 0) {
+		for (int c = 0; c < params.channels && c < 8; c++) { lpBuf[c * nTracks + t] = lpState[c]; }
+	}
+}
+
+/// 8-line modulated Walsh-Hadamard FDN reverb uniform block (16-byte-clean vector layout for WGSL/MSL/SPIR-V/PTX).
+struct DspReverbGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int preDelayLen;
+	int trackWorkspaceStride;
+	int preIdx;
+	int useState;
+	int subStart;
+	int subFrames;
+	Int4 apOffset;
+	Int4 apLen;
+	Int4 apIdx;
+	Int4 fdnOffsetLo;
+	Int4 fdnOffsetHi;
+	Int4 fdnLenLo;
+	Int4 fdnLenHi;
+	Int4 fdnIdxLo;
+	Int4 fdnIdxHi;
+	Float4 fdnGainLo;
+	Float4 fdnGainHi;
+	float diffusion;
+	float dampAlpha;
+	float modDepthSamples;
+	float lfoCos0;
+	float lfoSin0;
+	float lfoDCos;
+	float lfoDSin;
+	float mix;
+	float hpPole;
+	float lfoPhase0;
+	float lfoOmega;
+};
+
+/// Block-exact FDN Stage 1: per-track pre-delay + 4-stage series allpass diffusion into coalesced SoA `diffBuf[f * tracks + t]`.
+@gpu(compute) void dspFdnPreAllpass(ElementIndex trackIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> diffBuf) {
+	int t = trackIdx.index;
+	int nTracks = params.tracks;
+	int trackSigBase = t * params.channels * params.frames;
+	int ch1Base = trackSigBase + params.frames;
+	int isStereo = params.channels == 2 ? 1 : 0;
+	int preLen = params.preDelayLen;
+	int apOff0 = params.apOffset.x;
+	int apOff1 = params.apOffset.y;
+	int apOff2 = params.apOffset.z;
+	int apOff3 = params.apOffset.w;
+	int apLen0 = params.apLen.x;
+	int apLen1 = params.apLen.y;
+	int apLen2 = params.apLen.z;
+	int apLen3 = params.apLen.w;
+	int preIdx = params.preIdx;
+	int apIdx0 = params.apIdx.x;
+	int apIdx1 = params.apIdx.y;
+	int apIdx2 = params.apIdx.z;
+	int apIdx3 = params.apIdx.w;
+	float invChannels = 1.0f / (float)params.channels;
+	float diffG = params.diffusion;
+
+	for (int f = 0; f < params.frames; f++) {
+		float mono = 0.0f;
+		if (isStereo != 0) {
+			mono = 0.5f * (input[trackSigBase + f] + input[ch1Base + f]);
+		} else {
+			for (int c = 0; c < params.channels; c++) { mono = mono + input[trackSigBase + c * params.frames + f]; }
+			mono = mono * invChannels;
+		}
+
+		float preOut = mono;
+		if (preLen > 1) {
+			int pSlot = preIdx * nTracks + t;
+			preOut = workspace[pSlot];
+			workspace[pSlot] = mono;
+			preIdx = preIdx + 1;
+			if (preIdx >= preLen) { preIdx = 0; }
+		}
+
+		int aSlot = (apOff0 + apIdx0) * nTracks + t;
+		float delayed = workspace[aSlot];
+		float v = dspSanitizeSample(preOut + diffG * delayed);
+		workspace[aSlot] = v;
+		float diff = delayed - diffG * v;
+		apIdx0 = apIdx0 + 1;
+		if (apIdx0 >= apLen0) { apIdx0 = 0; }
+
+		aSlot = (apOff1 + apIdx1) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx1 = apIdx1 + 1;
+		if (apIdx1 >= apLen1) { apIdx1 = 0; }
+
+		aSlot = (apOff2 + apIdx2) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx2 = apIdx2 + 1;
+		if (apIdx2 >= apLen2) { apIdx2 = 0; }
+
+		aSlot = (apOff3 + apIdx3) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx3 = apIdx3 + 1;
+		if (apIdx3 >= apLen3) { apIdx3 = 0; }
+
+		diffBuf[f * nTracks + t] = diff;
+	}
+}
+
+/// Block-exact FDN Stage 2a (`subFrames * 8 * tracks` parallel threads): modulated linear-interpolated FDN delay-line reads with zero serial loop.
+@gpu(compute) void dspFdnReadRawParallel(ElementIndex elemIdx, DspReverbGpuParams params, ReadBuffer<float> workspace, ReadWriteBuffer<float> tapBuf) {
+	int idx = elemIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int kj = idx / nTracks;
+	int k = kj & 7;
+	int j = kj >> 3;
+	int fOff = k < 4 ? dspInt4At(params.fdnOffsetLo, k) : dspInt4At(params.fdnOffsetHi, k - 4);
+	int fLen = k < 4 ? dspInt4At(params.fdnLenLo, k) : dspInt4At(params.fdnLenHi, k - 4);
+	int baseW = k < 4 ? dspInt4At(params.fdnIdxLo, k) : dspInt4At(params.fdnIdxHi, k - 4);
+	int wIdx = baseW + j;
+	if (wIdx >= fLen) { wIdx = wIdx - fLen; }
+
+	float angle = params.lfoPhase0 + (float)j * params.lfoOmega + (float)k * 0.7853981633974483f;
+	float modDelay = clamp((float)(fLen - 4) + params.modDepthSamples * sin(angle), 1.0f, (float)(fLen - 2));
+	float rPos = (float)(wIdx + fLen) - modDelay;
+	int rawI = (int)rPos;
+	float frac = rPos - (float)rawI;
+	int i0 = rawI >= fLen ? rawI - fLen : rawI;
+	int i1 = i0 + 1;
+	if (i1 >= fLen) { i1 = 0; }
+	float raw = workspace[(fOff + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff + i1) * nTracks + t] * frac;
+	tapBuf[(j * 8 + k) * nTracks + t] = raw;
+}
+
+/// Block-exact FDN Stage 2b (`8 * tracks` threads): ultra-tight 3-op 1-pole HF damping LP filter & RT60 gain scale per FDN line.
+@gpu(compute) void dspFdnDampScale(ElementIndex lineTrackIdx, DspReverbGpuParams params, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> tapBuf) {
+	int idx = lineTrackIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int k = idx / nTracks;
+	float gain = k < 4 ? dspFloat4At(params.fdnGainLo, k) : dspFloat4At(params.fdnGainHi, k - 4);
+	float lp = (params.useState != 0 || params.subStart > 0) ? reverbState[k * nTracks + t] : 0.0f;
+	float dampA = params.dampAlpha;
+
+	for (int j = 0; j < params.subFrames; j++) {
+		int slot = (j * 8 + k) * nTracks + t;
+		float raw = tapBuf[slot];
+		lp = dspSanitizeSample(lp + dampA * (raw - lp));
+		tapBuf[slot] = lp * gain;
+	}
+	reverbState[k * nTracks + t] = lp;
+}
+
+/// Block-exact FDN Stage 3 (`subFrames * tracks` threads): massively parallel 8-point Walsh-Hadamard mixing,
+/// delay-line writeback, and stereo wet-tap accumulation (`t = idx % tracks, j = idx / tracks`).
+@gpu(compute) void dspFdnHadamardWrite(ElementIndex frameTrackIdx, DspReverbGpuParams params, ReadBuffer<float> diffBuf, ReadBuffer<float> tapBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf) {
+	int idx = frameTrackIdx.index;
+	int nTracks = params.tracks;
+	int t = idx % nTracks;
+	int j = idx / nTracks;
+	int f = params.subStart + j;
+	int tapBase = j * 8;
+
+	float tap0 = tapBuf[(tapBase + 0) * nTracks + t];
+	float tap1 = tapBuf[(tapBase + 1) * nTracks + t];
+	float tap2 = tapBuf[(tapBase + 2) * nTracks + t];
+	float tap3 = tapBuf[(tapBase + 3) * nTracks + t];
+	float tap4 = tapBuf[(tapBase + 4) * nTracks + t];
+	float tap5 = tapBuf[(tapBase + 5) * nTracks + t];
+	float tap6 = tapBuf[(tapBase + 6) * nTracks + t];
+	float tap7 = tapBuf[(tapBase + 7) * nTracks + t];
+
+	float a0 = tap0 + tap1;
+	float a1 = tap0 - tap1;
+	float a2 = tap2 + tap3;
+	float a3 = tap2 - tap3;
+	float a4 = tap4 + tap5;
+	float a5 = tap4 - tap5;
+	float a6 = tap6 + tap7;
+	float a7 = tap6 - tap7;
+	float b0 = a0 + a2;
+	float b1 = a1 + a3;
+	float b2 = a0 - a2;
+	float b3 = a1 - a3;
+	float b4 = a4 + a6;
+	float b5 = a5 + a7;
+	float b6 = a4 - a6;
+	float b7 = a5 - a7;
+	float inj = diffBuf[f * nTracks + t] * DSP_INV_SQRT8;
+
+	int w0 = params.fdnIdxLo.x + j;
+	if (w0 >= params.fdnLenLo.x) { w0 = w0 - params.fdnLenLo.x; }
+	workspace[(params.fdnOffsetLo.x + w0) * nTracks + t] = dspSanitizeSample(inj + (b0 + b4) * DSP_INV_SQRT8);
+
+	int w1 = params.fdnIdxLo.y + j;
+	if (w1 >= params.fdnLenLo.y) { w1 = w1 - params.fdnLenLo.y; }
+	workspace[(params.fdnOffsetLo.y + w1) * nTracks + t] = dspSanitizeSample(inj + (b1 + b5) * DSP_INV_SQRT8);
+
+	int w2 = params.fdnIdxLo.z + j;
+	if (w2 >= params.fdnLenLo.z) { w2 = w2 - params.fdnLenLo.z; }
+	workspace[(params.fdnOffsetLo.z + w2) * nTracks + t] = dspSanitizeSample(inj + (b2 + b6) * DSP_INV_SQRT8);
+
+	int w3 = params.fdnIdxLo.w + j;
+	if (w3 >= params.fdnLenLo.w) { w3 = w3 - params.fdnLenLo.w; }
+	workspace[(params.fdnOffsetLo.w + w3) * nTracks + t] = dspSanitizeSample(inj + (b3 + b7) * DSP_INV_SQRT8);
+
+	int w4 = params.fdnIdxHi.x + j;
+	if (w4 >= params.fdnLenHi.x) { w4 = w4 - params.fdnLenHi.x; }
+	workspace[(params.fdnOffsetHi.x + w4) * nTracks + t] = dspSanitizeSample(inj + (b0 - b4) * DSP_INV_SQRT8);
+
+	int w5 = params.fdnIdxHi.y + j;
+	if (w5 >= params.fdnLenHi.y) { w5 = w5 - params.fdnLenHi.y; }
+	workspace[(params.fdnOffsetHi.y + w5) * nTracks + t] = dspSanitizeSample(inj + (b1 - b5) * DSP_INV_SQRT8);
+
+	int w6 = params.fdnIdxHi.z + j;
+	if (w6 >= params.fdnLenHi.z) { w6 = w6 - params.fdnLenHi.z; }
+	workspace[(params.fdnOffsetHi.z + w6) * nTracks + t] = dspSanitizeSample(inj + (b2 - b6) * DSP_INV_SQRT8);
+
+	int w7 = params.fdnIdxHi.w + j;
+	if (w7 >= params.fdnLenHi.w) { w7 = w7 - params.fdnLenHi.w; }
+	workspace[(params.fdnOffsetHi.w + w7) * nTracks + t] = dspSanitizeSample(inj + (b3 - b7) * DSP_INV_SQRT8);
+
+	wetBuf[f * nTracks + t] = DSP_INV_SQRT8 * (tap0 + tap2 - tap4 - tap6);
+	wetBuf[(params.frames + f) * nTracks + t] = DSP_INV_SQRT8 * (tap1 - tap3 + tap5 - tap7);
+}
+
+/// Block-exact FDN Stage 4: output 1-pole HPF and dry/wet mix (`2 * tracks` parallel threads for stereo, `tracks` otherwise).
+@gpu(compute) void dspFdnOutputHpfMix(ElementIndex elemIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
+	int idx = elemIdx.index;
+	int nTracks = params.tracks;
+	float dryMix = 1.0f - params.mix;
+	float hpPole = params.hpPole;
+	if (params.channels == 2) {
+		int t = idx % nTracks;
+		int side = idx / nTracks;
+		int wetBase = side * params.frames;
+		int sigBase = (t * 2 + side) * params.frames;
+		int stateBase = 8 + side * 2;
+		float prevX = params.useState != 0 ? reverbState[stateBase * nTracks + t] : 0.0f;
+		float prevY = params.useState != 0 ? reverbState[(stateBase + 1) * nTracks + t] : 0.0f;
+		for (int f = 0; f < params.frames; f++) {
+			float rawWet = wetBuf[(wetBase + f) * nTracks + t];
+			float wet = dspSanitizeSample(rawWet - prevX + hpPole * prevY);
+			prevX = rawWet;
+			prevY = wet;
+			output[sigBase + f] = input[sigBase + f] * dryMix + wet * params.mix;
+		}
+		if (params.useState != 0) {
+			reverbState[stateBase * nTracks + t] = prevX;
+			reverbState[(stateBase + 1) * nTracks + t] = prevY;
+		}
+		return;
+	}
+	int t = idx;
+	int trackSigBase = t * params.channels * params.frames;
+	float hpPrevXL = params.useState != 0 ? reverbState[8 * nTracks + t] : 0.0f;
+	float hpPrevYL = params.useState != 0 ? reverbState[9 * nTracks + t] : 0.0f;
+	float hpPrevXR = params.useState != 0 ? reverbState[10 * nTracks + t] : 0.0f;
+	float hpPrevYR = params.useState != 0 ? reverbState[11 * nTracks + t] : 0.0f;
+	for (int f = 0; f < params.frames; f++) {
+		float rawWetL = wetBuf[f * nTracks + t];
+		float rawWetR = wetBuf[(params.frames + f) * nTracks + t];
+		float wetL = dspSanitizeSample(rawWetL - hpPrevXL + hpPole * hpPrevYL);
+		hpPrevXL = rawWetL;
+		hpPrevYL = wetL;
+		float wetR = dspSanitizeSample(rawWetR - hpPrevXR + hpPole * hpPrevYR);
+		hpPrevXR = rawWetR;
+		hpPrevYR = wetR;
+		for (int c = 0; c < params.channels; c++) {
+			int sigIdx = trackSigBase + c * params.frames + f;
+			float dry = input[sigIdx];
+			float w = c == 0 ? wetL : (c == 1 ? wetR : 0.5f * (wetL + wetR));
+			output[sigIdx] = dry * dryMix + w * params.mix;
+		}
+	}
+	if (params.useState != 0) {
+		reverbState[8 * nTracks + t] = hpPrevXL;
+		reverbState[9 * nTracks + t] = hpPrevYL;
+		reverbState[10 * nTracks + t] = hpPrevXR;
+		reverbState[11 * nTracks + t] = hpPrevYR;
+	}
+}
+
+/// Fallback single-kernel 8-line FDN reverb for tiny-delay degenerate rooms where `safeBlock < 64`.
+@gpu(compute) void dspFdnReverb(ElementIndex trackIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
+	int t = trackIdx.index;
+	int nTracks = params.tracks;
+	int trackSigBase = t * params.channels * params.frames;
+	int preLen = params.preDelayLen;
+	int apOff0 = params.apOffset.x;
+	int apOff1 = params.apOffset.y;
+	int apOff2 = params.apOffset.z;
+	int apOff3 = params.apOffset.w;
+	int apLen0 = params.apLen.x;
+	int apLen1 = params.apLen.y;
+	int apLen2 = params.apLen.z;
+	int apLen3 = params.apLen.w;
+	int fOff0 = params.fdnOffsetLo.x;
+	int fOff1 = params.fdnOffsetLo.y;
+	int fOff2 = params.fdnOffsetLo.z;
+	int fOff3 = params.fdnOffsetLo.w;
+	int fOff4 = params.fdnOffsetHi.x;
+	int fOff5 = params.fdnOffsetHi.y;
+	int fOff6 = params.fdnOffsetHi.z;
+	int fOff7 = params.fdnOffsetHi.w;
+	int fLen0 = params.fdnLenLo.x;
+	int fLen1 = params.fdnLenLo.y;
+	int fLen2 = params.fdnLenLo.z;
+	int fLen3 = params.fdnLenLo.w;
+	int fLen4 = params.fdnLenHi.x;
+	int fLen5 = params.fdnLenHi.y;
+	int fLen6 = params.fdnLenHi.z;
+	int fLen7 = params.fdnLenHi.w;
+	float fGain0 = params.fdnGainLo.x;
+	float fGain1 = params.fdnGainLo.y;
+	float fGain2 = params.fdnGainLo.z;
+	float fGain3 = params.fdnGainLo.w;
+	float fGain4 = params.fdnGainHi.x;
+	float fGain5 = params.fdnGainHi.y;
+	float fGain6 = params.fdnGainHi.z;
+	float fGain7 = params.fdnGainHi.w;
+
+	int preIdx = params.preIdx;
+	int apIdx0 = params.apIdx.x;
+	int apIdx1 = params.apIdx.y;
+	int apIdx2 = params.apIdx.z;
+	int apIdx3 = params.apIdx.w;
+	int fdnIdx0 = params.fdnIdxLo.x;
+	int fdnIdx1 = params.fdnIdxLo.y;
+	int fdnIdx2 = params.fdnIdxLo.z;
+	int fdnIdx3 = params.fdnIdxLo.w;
+	int fdnIdx4 = params.fdnIdxHi.x;
+	int fdnIdx5 = params.fdnIdxHi.y;
+	int fdnIdx6 = params.fdnIdxHi.z;
+	int fdnIdx7 = params.fdnIdxHi.w;
+
+	float lp0 = params.useState != 0 ? reverbState[0 * nTracks + t] : 0.0f;
+	float lp1 = params.useState != 0 ? reverbState[1 * nTracks + t] : 0.0f;
+	float lp2 = params.useState != 0 ? reverbState[2 * nTracks + t] : 0.0f;
+	float lp3 = params.useState != 0 ? reverbState[3 * nTracks + t] : 0.0f;
+	float lp4 = params.useState != 0 ? reverbState[4 * nTracks + t] : 0.0f;
+	float lp5 = params.useState != 0 ? reverbState[5 * nTracks + t] : 0.0f;
+	float lp6 = params.useState != 0 ? reverbState[6 * nTracks + t] : 0.0f;
+	float lp7 = params.useState != 0 ? reverbState[7 * nTracks + t] : 0.0f;
+	float hpPrevXL = params.useState != 0 ? reverbState[8 * nTracks + t] : 0.0f;
+	float hpPrevYL = params.useState != 0 ? reverbState[9 * nTracks + t] : 0.0f;
+	float hpPrevXR = params.useState != 0 ? reverbState[10 * nTracks + t] : 0.0f;
+	float hpPrevYR = params.useState != 0 ? reverbState[11 * nTracks + t] : 0.0f;
+
+	float dryMix = 1.0f - params.mix;
+	float invChannels = 1.0f / (float)params.channels;
+	float diffG = params.diffusion;
+	float dampA = params.dampAlpha;
+	float modD = params.modDepthSamples;
+	float hpPole = params.hpPole;
+	float re = params.lfoCos0;
+	float im = params.lfoSin0;
+
+	for (int f = 0; f < params.frames; f++) {
+		float mono = 0.0f;
+		for (int c = 0; c < params.channels; c++) { mono = mono + input[trackSigBase + c * params.frames + f]; }
+		mono = mono * invChannels;
+
+		float preOut = mono;
+		if (preLen > 1) {
+			int pSlot = preIdx * nTracks + t;
+			preOut = workspace[pSlot];
+			workspace[pSlot] = mono;
+			preIdx = preIdx + 1;
+			if (preIdx >= preLen) { preIdx = 0; }
+		}
+
+		int aSlot = (apOff0 + apIdx0) * nTracks + t;
+		float delayed = workspace[aSlot];
+		float v = dspSanitizeSample(preOut + diffG * delayed);
+		workspace[aSlot] = v;
+		float diff = delayed - diffG * v;
+		apIdx0 = apIdx0 + 1;
+		if (apIdx0 >= apLen0) { apIdx0 = 0; }
+
+		aSlot = (apOff1 + apIdx1) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx1 = apIdx1 + 1;
+		if (apIdx1 >= apLen1) { apIdx1 = 0; }
+
+		aSlot = (apOff2 + apIdx2) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx2 = apIdx2 + 1;
+		if (apIdx2 >= apLen2) { apIdx2 = 0; }
+
+		aSlot = (apOff3 + apIdx3) * nTracks + t;
+		delayed = workspace[aSlot];
+		v = dspSanitizeSample(diff + diffG * delayed);
+		workspace[aSlot] = v;
+		diff = delayed - diffG * v;
+		apIdx3 = apIdx3 + 1;
+		if (apIdx3 >= apLen3) { apIdx3 = 0; }
+
+		float sLfo = im;
+		float cLfo = re;
+		float pLfo = (sLfo + cLfo) * DSP_SQRT_HALF;
+		float mLfo = (cLfo - sLfo) * DSP_SQRT_HALF;
+
+		float rPos = (float)(fdnIdx0 + fLen0) - clamp((float)(fLen0 - 4) + modD * sLfo, 1.0f, (float)(fLen0 - 2));
+		int rawI = (int)rPos;
+		float frac = rPos - (float)rawI;
+		int i0 = rawI >= fLen0 ? rawI - fLen0 : rawI;
+		int i1 = i0 + 1;
+		if (i1 >= fLen0) { i1 = 0; }
+		float raw = workspace[(fOff0 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff0 + i1) * nTracks + t] * frac;
+		lp0 = dspSanitizeSample(lp0 + dampA * (raw - lp0));
+		float tap0 = lp0 * fGain0;
+
+		rPos = (float)(fdnIdx1 + fLen1) - clamp((float)(fLen1 - 4) + modD * pLfo, 1.0f, (float)(fLen1 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen1 ? rawI - fLen1 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen1) { i1 = 0; }
+		raw = workspace[(fOff1 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff1 + i1) * nTracks + t] * frac;
+		lp1 = dspSanitizeSample(lp1 + dampA * (raw - lp1));
+		float tap1 = lp1 * fGain1;
+
+		rPos = (float)(fdnIdx2 + fLen2) - clamp((float)(fLen2 - 4) + modD * cLfo, 1.0f, (float)(fLen2 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen2 ? rawI - fLen2 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen2) { i1 = 0; }
+		raw = workspace[(fOff2 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff2 + i1) * nTracks + t] * frac;
+		lp2 = dspSanitizeSample(lp2 + dampA * (raw - lp2));
+		float tap2 = lp2 * fGain2;
+
+		rPos = (float)(fdnIdx3 + fLen3) - clamp((float)(fLen3 - 4) + modD * mLfo, 1.0f, (float)(fLen3 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen3 ? rawI - fLen3 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen3) { i1 = 0; }
+		raw = workspace[(fOff3 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff3 + i1) * nTracks + t] * frac;
+		lp3 = dspSanitizeSample(lp3 + dampA * (raw - lp3));
+		float tap3 = lp3 * fGain3;
+
+		rPos = (float)(fdnIdx4 + fLen4) - clamp((float)(fLen4 - 4) - modD * sLfo, 1.0f, (float)(fLen4 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen4 ? rawI - fLen4 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen4) { i1 = 0; }
+		raw = workspace[(fOff4 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff4 + i1) * nTracks + t] * frac;
+		lp4 = dspSanitizeSample(lp4 + dampA * (raw - lp4));
+		float tap4 = lp4 * fGain4;
+
+		rPos = (float)(fdnIdx5 + fLen5) - clamp((float)(fLen5 - 4) - modD * pLfo, 1.0f, (float)(fLen5 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen5 ? rawI - fLen5 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen5) { i1 = 0; }
+		raw = workspace[(fOff5 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff5 + i1) * nTracks + t] * frac;
+		lp5 = dspSanitizeSample(lp5 + dampA * (raw - lp5));
+		float tap5 = lp5 * fGain5;
+
+		rPos = (float)(fdnIdx6 + fLen6) - clamp((float)(fLen6 - 4) - modD * cLfo, 1.0f, (float)(fLen6 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen6 ? rawI - fLen6 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen6) { i1 = 0; }
+		raw = workspace[(fOff6 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff6 + i1) * nTracks + t] * frac;
+		lp6 = dspSanitizeSample(lp6 + dampA * (raw - lp6));
+		float tap6 = lp6 * fGain6;
+
+		rPos = (float)(fdnIdx7 + fLen7) - clamp((float)(fLen7 - 4) - modD * mLfo, 1.0f, (float)(fLen7 - 2));
+		rawI = (int)rPos;
+		frac = rPos - (float)rawI;
+		i0 = rawI >= fLen7 ? rawI - fLen7 : rawI;
+		i1 = i0 + 1;
+		if (i1 >= fLen7) { i1 = 0; }
+		raw = workspace[(fOff7 + i0) * nTracks + t] * (1.0f - frac) + workspace[(fOff7 + i1) * nTracks + t] * frac;
+		lp7 = dspSanitizeSample(lp7 + dampA * (raw - lp7));
+		float tap7 = lp7 * fGain7;
+
+		float a0 = tap0 + tap1;
+		float a1 = tap0 - tap1;
+		float a2 = tap2 + tap3;
+		float a3 = tap2 - tap3;
+		float a4 = tap4 + tap5;
+		float a5 = tap4 - tap5;
+		float a6 = tap6 + tap7;
+		float a7 = tap6 - tap7;
+		float b0 = a0 + a2;
+		float b1 = a1 + a3;
+		float b2 = a0 - a2;
+		float b3 = a1 - a3;
+		float b4 = a4 + a6;
+		float b5 = a5 + a7;
+		float b6 = a4 - a6;
+		float b7 = a5 - a7;
+		float inj = diff * DSP_INV_SQRT8;
+
+		workspace[(fOff0 + fdnIdx0) * nTracks + t] = dspSanitizeSample(inj + (b0 + b4) * DSP_INV_SQRT8);
+		fdnIdx0 = fdnIdx0 + 1;
+		if (fdnIdx0 >= fLen0) { fdnIdx0 = 0; }
+
+		workspace[(fOff1 + fdnIdx1) * nTracks + t] = dspSanitizeSample(inj + (b1 + b5) * DSP_INV_SQRT8);
+		fdnIdx1 = fdnIdx1 + 1;
+		if (fdnIdx1 >= fLen1) { fdnIdx1 = 0; }
+
+		workspace[(fOff2 + fdnIdx2) * nTracks + t] = dspSanitizeSample(inj + (b2 + b6) * DSP_INV_SQRT8);
+		fdnIdx2 = fdnIdx2 + 1;
+		if (fdnIdx2 >= fLen2) { fdnIdx2 = 0; }
+
+		workspace[(fOff3 + fdnIdx3) * nTracks + t] = dspSanitizeSample(inj + (b3 + b7) * DSP_INV_SQRT8);
+		fdnIdx3 = fdnIdx3 + 1;
+		if (fdnIdx3 >= fLen3) { fdnIdx3 = 0; }
+
+		workspace[(fOff4 + fdnIdx4) * nTracks + t] = dspSanitizeSample(inj + (b0 - b4) * DSP_INV_SQRT8);
+		fdnIdx4 = fdnIdx4 + 1;
+		if (fdnIdx4 >= fLen4) { fdnIdx4 = 0; }
+
+		workspace[(fOff5 + fdnIdx5) * nTracks + t] = dspSanitizeSample(inj + (b1 - b5) * DSP_INV_SQRT8);
+		fdnIdx5 = fdnIdx5 + 1;
+		if (fdnIdx5 >= fLen5) { fdnIdx5 = 0; }
+
+		workspace[(fOff6 + fdnIdx6) * nTracks + t] = dspSanitizeSample(inj + (b2 - b6) * DSP_INV_SQRT8);
+		fdnIdx6 = fdnIdx6 + 1;
+		if (fdnIdx6 >= fLen6) { fdnIdx6 = 0; }
+
+		workspace[(fOff7 + fdnIdx7) * nTracks + t] = dspSanitizeSample(inj + (b3 - b7) * DSP_INV_SQRT8);
+		fdnIdx7 = fdnIdx7 + 1;
+		if (fdnIdx7 >= fLen7) { fdnIdx7 = 0; }
+
+		float rawWetL = DSP_INV_SQRT8 * (tap0 + tap2 - tap4 - tap6);
+		float rawWetR = DSP_INV_SQRT8 * (tap1 - tap3 + tap5 - tap7);
+		float wetL = dspSanitizeSample(rawWetL - hpPrevXL + hpPole * hpPrevYL);
+		hpPrevXL = rawWetL;
+		hpPrevYL = wetL;
+		float wetR = dspSanitizeSample(rawWetR - hpPrevXR + hpPole * hpPrevYR);
+		hpPrevXR = rawWetR;
+		hpPrevYR = wetR;
+
+		for (int c = 0; c < params.channels; c++) {
+			int sigIdx = trackSigBase + c * params.frames + f;
+			float dry = input[sigIdx];
+			float w = c == 0 ? wetL : (c == 1 ? wetR : 0.5f * (wetL + wetR));
+			output[sigIdx] = dry * dryMix + w * params.mix;
+		}
+
+		float nextRe = re * params.lfoDCos - im * params.lfoDSin;
+		float nextIm = re * params.lfoDSin + im * params.lfoDCos;
+		if ((f & 255) == 255) {
+			float renorm = 0.5f * (3.0f - (nextRe * nextRe + nextIm * nextIm));
+			nextRe = nextRe * renorm;
+			nextIm = nextIm * renorm;
+		}
+		re = nextRe;
+		im = nextIm;
+	}
+	if (params.useState != 0) {
+		reverbState[0 * nTracks + t] = lp0;
+		reverbState[1 * nTracks + t] = lp1;
+		reverbState[2 * nTracks + t] = lp2;
+		reverbState[3 * nTracks + t] = lp3;
+		reverbState[4 * nTracks + t] = lp4;
+		reverbState[5 * nTracks + t] = lp5;
+		reverbState[6 * nTracks + t] = lp6;
+		reverbState[7 * nTracks + t] = lp7;
+		reverbState[8 * nTracks + t] = hpPrevXL;
+		reverbState[9 * nTracks + t] = hpPrevYL;
+		reverbState[10 * nTracks + t] = hpPrevXR;
+		reverbState[11 * nTracks + t] = hpPrevYR;
+	}
+}
+
+/// Uniform Partitioned Overlap-Add (UPOLA) FFT convolution parameters.
+struct DspPartConvParams {
+	int tracks;
+	int channels;
+	int frames;
+	int irTracks;
+	int irChannels;
+	int irFrames;
+	int blockSize;
+	int fftSize;
+	int log2N;
+	int numInBlocks;
+	int numIrParts;
+	float invFftSize;
+};
+
+/// Directional Radix-2 butterfly stage parameters (`direction = -1.0f` forward, `+1.0f` inverse).
+struct DspFftDirStageParams {
+	int fftSize;
+	int halfStep;
+	int step;
+	float direction;
+};
+
+/// UPOLA Stage 1: zero-pads input blocks into bit-reversed FFT frames.
+@gpu(compute) void dspPartFftPackInput(ElementIndex element, DspPartConvParams params, ReadBuffer<float> input, ReadWriteBuffer<float> realBuf, ReadWriteBuffer<float> imagBuf) {
+	int idx = element.index;
+	int n = idx % params.fftSize;
+	int blockPlane = idx / params.fftSize;
+	int bIdx = blockPlane % params.numInBlocks;
+	int plane = blockPlane / params.numInBlocks;
+	float sample = 0.0f;
+	if (n < params.blockSize) {
+		int frame = bIdx * params.blockSize + n;
+		if (frame < params.frames) { sample = input[plane * params.frames + frame]; }
+	}
+	int rev = dspBitReverse(n, params.log2N);
+	int dst = blockPlane * params.fftSize + rev;
+	realBuf[dst] = sample;
+	imagBuf[dst] = 0.0f;
+}
+
+/// UPOLA Stage 2: zero-pads IR partitions into bit-reversed FFT frames.
+@gpu(compute) void dspPartFftPackIr(ElementIndex element, DspPartConvParams params, ReadBuffer<float> ir, ReadWriteBuffer<float> realBuf, ReadWriteBuffer<float> imagBuf) {
+	int idx = element.index;
+	int n = idx % params.fftSize;
+	int partPlane = idx / params.fftSize;
+	int pIdx = partPlane % params.numIrParts;
+	int irPlane = partPlane / params.numIrParts;
+	float sample = 0.0f;
+	if (n < params.blockSize) {
+		int frame = pIdx * params.blockSize + n;
+		if (frame < params.irFrames) { sample = ir[irPlane * params.irFrames + frame]; }
+	}
+	int rev = dspBitReverse(n, params.log2N);
+	int dst = partPlane * params.fftSize + rev;
+	realBuf[dst] = sample;
+	imagBuf[dst] = 0.0f;
+}
+
+/// Directional Radix-2 Cooley-Tukey butterfly pass across arbitrary batched FFT frames (`-1` forward, `+1` inverse).
+@gpu(compute) void dspFftButterflyStageDir(ElementIndex element, DspFftDirStageParams params, ReadWriteBuffer<float> realBuf, ReadWriteBuffer<float> imagBuf) {
+	int halfN = params.fftSize / 2;
+	int frameIdx = element.index / halfN;
+	int butterfly = element.index % halfN;
+	int group = butterfly / params.halfStep;
+	int pos = butterfly % params.halfStep;
+	int i0 = frameIdx * params.fftSize + group * params.step + pos;
+	int i1 = i0 + params.halfStep;
+	float angle = params.direction * DSP_TAU * (float)pos / (float)params.step;
+	float wr = cos(angle);
+	float wi = sin(angle);
+	float ur = realBuf[i0];
+	float ui = imagBuf[i0];
+	float vr = realBuf[i1];
+	float vi = imagBuf[i1];
+	float tr = wr * vr - wi * vi;
+	float ti = wr * vi + wi * vr;
+	realBuf[i0] = ur + tr;
+	imagBuf[i0] = ui + ti;
+	realBuf[i1] = ur - tr;
+	imagBuf[i1] = ui - ti;
+}
+
+/// UPOLA Stage 3: parallel frequency-domain partition multiply-accumulate with direct bit-reverse scatter for IFFT.
+@gpu(compute) void dspPartComplexMac(ElementIndex element, DspPartConvParams params, ReadBuffer<float> inReal, ReadBuffer<float> inImag, ReadBuffer<float> irReal, ReadBuffer<float> irImag, ReadWriteBuffer<float> outReal, ReadWriteBuffer<float> outImag) {
+	int idx = element.index;
+	int k = idx % params.fftSize;
+	int blockPlane = idx / params.fftSize;
+	int m = blockPlane % params.numInBlocks;
+	int plane = blockPlane / params.numInBlocks;
+	int track = plane / params.channels;
+	int channel = plane % params.channels;
+	int irTrack = params.irTracks == 1 ? 0 : track;
+	int irChan = params.irChannels == 1 ? 0 : channel;
+	int irPlane = irTrack * params.irChannels + irChan;
+	int maxP = m + 1 < params.numIrParts ? m + 1 : params.numIrParts;
+	DspKahan sumRe = {0.0f, 0.0f};
+	DspKahan sumIm = {0.0f, 0.0f};
+	for (int p = 0; p < maxP; p++) {
+		int xOff = (plane * params.numInBlocks + (m - p)) * params.fftSize + k;
+		int hOff = (irPlane * params.numIrParts + p) * params.fftSize + k;
+		float xr = inReal[xOff];
+		float xi = inImag[xOff];
+		float hr = irReal[hOff];
+		float hi = irImag[hOff];
+		sumRe = dspKahanAdd(sumRe, xr * hr - xi * hi);
+		sumIm = dspKahanAdd(sumIm, xr * hi + xi * hr);
+	}
+	int rev = dspBitReverse(k, params.log2N);
+	int dst = blockPlane * params.fftSize + rev;
+	outReal[dst] = sumRe.total;
+	outImag[dst] = sumIm.total;
+}
+
+/// UPOLA Stage 4: parallel overlap-add stitch into output planar samples.
+@gpu(compute) void dspPartOverlapAdd(ElementIndex element, DspPartConvParams params, ReadBuffer<float> ifftReal, ReadWriteBuffer<float> output) {
+	int idx = element.index;
+	int frame = idx % params.frames;
+	int plane = idx / params.frames;
+	int m = frame / params.blockSize;
+	int r = frame % params.blockSize;
+	float acc = ifftReal[(plane * params.numInBlocks + m) * params.fftSize + r];
+	if (m > 0) {
+		acc = acc + ifftReal[(plane * params.numInBlocks + (m - 1)) * params.fftSize + (params.blockSize + r)];
+	}
+	output[idx] = acc * params.invFftSize;
+}
+
+/// ITU-R BS.1770-4 loudness and 4x true-peak metering parameters.
+struct DspLufsGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int chunkFrames;
+	int chunksPerTrack;
+	int subBlockFrames;
+	int numSubBlocks;
+	DspBiquadCoeffs stage1;
+	DspBiquadCoeffs stage2;
+};
+
+/// BS.1770-4 Stage 1+2 K-weighting filter per `(track, channel)` plane.
+@gpu(compute) void dspLufsKWeight(ElementIndex planeIdx, DspLufsGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> kWeighted) {
+	int base = planeIdx.index * params.frames;
+	DspBiquadCoeffs s1 = params.stage1;
+	DspBiquadCoeffs s2 = params.stage2;
+	float z1a = 0.0f;
+	float z2a = 0.0f;
+	float z1b = 0.0f;
+	float z2b = 0.0f;
+	for (int f = 0; f < params.frames; f++) {
+		float x = input[base + f];
+		float y1 = s1.b0 * x + z1a;
+		z1a = dspSanitizeSample(s1.b1 * x - s1.a1 * y1 + z2a);
+		z2a = dspSanitizeSample(s1.b2 * x - s1.a2 * y1);
+		float y2 = s2.b0 * y1 + z1b;
+		z1b = dspSanitizeSample(s2.b1 * y1 - s2.a1 * y2 + z2b);
+		z2b = dspSanitizeSample(s2.b2 * y1 - s2.a2 * y2);
+		kWeighted[base + f] = y2;
+	}
+}
+
+/// Parallel 4x 48-tap polyphase FIR true-peak (1-load sliding shift register) and raw sum-of-squares RMS per `(track, chunk)`.
+@gpu(compute) void dspTruePeakRmsChunks(ElementIndex element, DspLufsGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> chunkSumSq, ReadWriteBuffer<float> chunkTruePeak) {
+	int idx = element.index;
+	int track = idx / params.chunksPerTrack;
+	int chunk = idx % params.chunksPerTrack;
+	int fStart = chunk * params.chunkFrames;
+	int fEnd = fStart + params.chunkFrames;
+	if (fEnd > params.frames) { fEnd = params.frames; }
+	int trackBase = track * params.channels * params.frames;
+	DspKahan sumSq = {0.0f, 0.0f};
+	float tp = 0.0f;
+	for (int c = 0; c < params.channels; c++) {
+		int planeBase = trackBase + c * params.frames;
+		float s11 = (fStart - 5 >= 0 && fStart - 5 < params.frames) ? input[planeBase + fStart - 5] : 0.0f;
+		float s10 = (fStart - 4 >= 0 && fStart - 4 < params.frames) ? input[planeBase + fStart - 4] : 0.0f;
+		float s9 = (fStart - 3 >= 0 && fStart - 3 < params.frames) ? input[planeBase + fStart - 3] : 0.0f;
+		float s8 = (fStart - 2 >= 0 && fStart - 2 < params.frames) ? input[planeBase + fStart - 2] : 0.0f;
+		float s7 = (fStart - 1 >= 0 && fStart - 1 < params.frames) ? input[planeBase + fStart - 1] : 0.0f;
+		float s6 = (fStart >= 0 && fStart < params.frames) ? input[planeBase + fStart] : 0.0f;
+		float s5 = (fStart + 1 >= 0 && fStart + 1 < params.frames) ? input[planeBase + fStart + 1] : 0.0f;
+		float s4 = (fStart + 2 >= 0 && fStart + 2 < params.frames) ? input[planeBase + fStart + 2] : 0.0f;
+		float s3 = (fStart + 3 >= 0 && fStart + 3 < params.frames) ? input[planeBase + fStart + 3] : 0.0f;
+		float s2 = (fStart + 4 >= 0 && fStart + 4 < params.frames) ? input[planeBase + fStart + 4] : 0.0f;
+		float s1 = (fStart + 5 >= 0 && fStart + 5 < params.frames) ? input[planeBase + fStart + 5] : 0.0f;
+		for (int f = fStart; f < fEnd; f++) {
+			float s0 = (f + 6 < params.frames) ? input[planeBase + f + 6] : 0.0f;
+			sumSq = dspKahanAdd(sumSq, s6 * s6);
+			tp = max(tp, max(dspAbs(s6), dspTruePeak4xLocal(s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11)));
+			s11 = s10;
+			s10 = s9;
+			s9 = s8;
+			s8 = s7;
+			s7 = s6;
+			s6 = s5;
+			s5 = s4;
+			s4 = s3;
+			s3 = s2;
+			s2 = s1;
+			s1 = s0;
+		}
+	}
+	chunkSumSq[idx] = sumSq.total;
+	chunkTruePeak[idx] = tp;
+}
+
+/// Parallel 100 ms BS.1770-4 K-weighted channel-weighted mean-square sub-blocks per `(track, subBlock)`.
+@gpu(compute) void dspLufsSubBlocks(ElementIndex element, DspLufsGpuParams params, ReadBuffer<float> kWeighted, ReadWriteBuffer<float> subBlockEnergy) {
+	int idx = element.index;
+	int track = idx / params.numSubBlocks;
+	int sb = idx % params.numSubBlocks;
+	int fStart = sb * params.subBlockFrames;
+	int fEnd = fStart + params.subBlockFrames;
+	if (fEnd > params.frames) { fEnd = params.frames; }
+	int count = fEnd - fStart;
+	if (count <= 0) {
+		subBlockEnergy[idx] = 0.0f;
+		return;
+	}
+	int trackBase = track * params.channels * params.frames;
+	float invCount = 1.0f / (float)count;
+	float weightedSum = 0.0f;
+	for (int c = 0; c < params.channels; c++) {
+		float chWeight = (c == 3 || c == 4) ? 1.41f : 1.0f;
+		int planeBase = trackBase + c * params.frames;
+		DspKahan sq = {0.0f, 0.0f};
+		for (int f = fStart; f < fEnd; f++) {
+			float v = kWeighted[planeBase + f];
+			sq = dspKahanAdd(sq, v * v);
+		}
+		weightedSum = weightedSum + chWeight * (sq.total * invCount);
+	}
+	subBlockEnergy[idx] = weightedSum;
+}
+
+/// Finishes BS.1770-4 Integrated, Short-Term (3 s), Momentary (400 ms) LUFS, True Peak, and RMS dB per track (`6` floats/track).
+@gpu(compute) void dspLufsFinalize(ElementIndex trackIdx, DspLufsGpuParams params, ReadBuffer<float> chunkSumSq, ReadBuffer<float> chunkTruePeak, ReadBuffer<float> subBlockEnergy, ReadWriteBuffer<float> outMetrics) {
+	int t = trackIdx.index;
+	int cBase = t * params.chunksPerTrack;
+	DspKahan totalSq = {0.0f, 0.0f};
+	float tp = 0.0f;
+	for (int i = 0; i < params.chunksPerTrack; i++) {
+		totalSq = dspKahanAdd(totalSq, chunkSumSq[cBase + i]);
+		tp = max(tp, chunkTruePeak[cBase + i]);
+	}
+	float denom = (float)(params.channels * params.frames);
+	float rmsLin = denom > 0.0f ? sqrt(totalSq.total / denom) : 0.0f;
+
+	int sbBase = t * params.numSubBlocks;
+	int nSb = params.numSubBlocks;
+	// Momentary (4 x 100 ms = 400 ms) and dual-stage gated integrated LUFS
+	int momWin = nSb < 4 ? nSb : 4;
+	int numMom = nSb - momWin + 1;
+	float maxMomEnergy = 0.0f;
+	DspKahan absSum = {0.0f, 0.0f};
+	int absCount = 0;
+	for (int i = 0; i < numMom; i++) {
+		float e = 0.0f;
+		for (int k = 0; k < momWin; k++) { e = e + subBlockEnergy[sbBase + i + k]; }
+		e = e / (float)momWin;
+		if (e > maxMomEnergy) { maxMomEnergy = e; }
+		if (dspLufsFromMeanSquare(e) > -70.0f) {
+			absSum = dspKahanAdd(absSum, e);
+			absCount = absCount + 1;
+		}
+	}
+	float integratedLufs = -70.0f;
+	if (absCount > 0) {
+		float relGateLufs = dspLufsFromMeanSquare(absSum.total / (float)absCount) - 10.0f;
+		DspKahan relSum = {0.0f, 0.0f};
+		int relCount = 0;
+		for (int i = 0; i < numMom; i++) {
+			float e = 0.0f;
+			for (int k = 0; k < momWin; k++) { e = e + subBlockEnergy[sbBase + i + k]; }
+			e = e / (float)momWin;
+			float l = dspLufsFromMeanSquare(e);
+			if (l > -70.0f && l > relGateLufs) {
+				relSum = dspKahanAdd(relSum, e);
+				relCount = relCount + 1;
+			}
+		}
+		if (relCount > 0) { integratedLufs = dspLufsFromMeanSquare(relSum.total / (float)relCount); }
+	}
+
+	// Short-Term (30 x 100 ms = 3.0 s)
+	int stWin = nSb < 30 ? nSb : 30;
+	int numSt = nSb - stWin + 1;
+	float maxStEnergy = 0.0f;
+	for (int i = 0; i < numSt; i++) {
+		float e = 0.0f;
+		for (int k = 0; k < stWin; k++) { e = e + subBlockEnergy[sbBase + i + k]; }
+		e = e / (float)stWin;
+		if (e > maxStEnergy) { maxStEnergy = e; }
+	}
+
+	int oBase = t * 6;
+	outMetrics[oBase + 0] = integratedLufs;
+	outMetrics[oBase + 1] = dspLufsFromMeanSquare(maxStEnergy);
+	outMetrics[oBase + 2] = dspLufsFromMeanSquare(maxMomEnergy);
+	outMetrics[oBase + 3] = tp;
+	outMetrics[oBase + 4] = dspLinearToDb(tp);
+	outMetrics[oBase + 5] = dspLinearToDb(rmsLin);
+}
+
+/// TD-PSOLA pitch/formant resynthesis uniform block.
+struct DspPsolaGpuParams {
+	int tracks;
+	int channels;
+	int frames;
+	int maxMarksPerTrack;
+	int preserveFormants;
+	float sibilantDryThreshold;
+	float mix;
+};
+
+/// Parallel local zero-crossing rate (`±64` frame window) per `(track, frame)` for sibilant/unvoiced bypass.
+@gpu(compute) void dspPsolaZeroCrossRate(ElementIndex element, DspShapeParams params, ReadBuffer<float> input, ReadWriteBuffer<float> zcrOut) {
+	int idx = element.index;
+	int track = idx / params.frames;
+	int frame = idx % params.frames;
+	int radius = 64;
+	int f0 = frame - radius;
+	if (f0 < 1) { f0 = 1; }
+	int f1 = frame + radius;
+	if (f1 >= params.frames) { f1 = params.frames - 1; }
+	int planeBase = track * params.channels * params.frames;
+	int crossings = 0;
+	int span = f1 - f0 + 1;
+	if (span <= 0) {
+		zcrOut[idx] = 0.0f;
+		return;
+	}
+	for (int f = f0; f <= f1; f++) {
+		float a = input[planeBase + f - 1];
+		float b = input[planeBase + f];
+		if ((a >= 0.0f && b < 0.0f) || (a < 0.0f && b >= 0.0f)) { crossings = crossings + 1; }
+	}
+	zcrOut[idx] = (float)crossings / (float)span;
+}
+
+/// Parallel gather-form asymmetric-COLA TD-PSOLA resynthesis (`tracks * channels * frames` threads, zero atomics).
+@gpu(compute) void dspPsolaSynth(ElementIndex element, DspPsolaGpuParams params, ReadBuffer<float> input, ReadBuffer<float> trackInfo, ReadBuffer<float> marks, ReadBuffer<float> zcrBuf, ReadWriteBuffer<float> output) {
+	int idx = element.index;
+	int frame = idx % params.frames;
+	int plane = idx / params.frames;
+	int track = plane / params.channels;
+	int planeBase = plane * params.frames;
+	float dry = input[idx];
+
+	float period = trackInfo[track * 4 + 0];
+	float peakOffset = trackInfo[track * 4 + 1];
+	int markCount = (int)trackInfo[track * 4 + 2];
+	float baseRatio = trackInfo[track * 4 + 3];
+	if (markCount < 2 || period <= 1.0f) {
+		output[idx] = dry;
+		return;
+	}
+	int markBase = track * params.maxMarksPerTrack;
+	float fPos = (float)frame;
+
+	// Binary search for largest m in [0, markCount - 2] with marks[markBase + m] <= fPos
+	int lo = 0;
+	int hi = markCount - 2;
+	while (lo < hi) {
+		int mid = (lo + hi + 1) / 2;
+		if (marks[markBase + mid] <= fPos) {
+			lo = mid;
+		} else {
+			hi = mid - 1;
+		}
+	}
+	float t0 = marks[markBase + lo];
+	float t1 = marks[markBase + lo + 1];
+	float spacing = max(t1 - t0, 1.0e-5f);
+	float dt0 = fPos - t0;
+	float dt1 = fPos - t1;
+	float grainW = params.preserveFormants != 0 ? min(spacing, period) : spacing;
+	float w0 = dspAbs(dt0) < grainW ? 0.5f * (1.0f + cos(DSP_PI * dt0 / grainW)) : 0.0f;
+	float w1 = dspAbs(dt1) < grainW ? 0.5f * (1.0f + cos(DSP_PI * dt1 / grainW)) : 0.0f;
+
+	float localRatio = clamp(period / spacing, 0.25f, 4.0f);
+	float k0 = floor((t0 - peakOffset) / period + 0.5f);
+	float k1 = floor((t1 - peakOffset) / period + 0.5f);
+	float ta0 = peakOffset + k0 * period;
+	float ta1 = peakOffset + k1 * period;
+	float sPos0 = params.preserveFormants != 0 ? (ta0 + dt0) : (ta0 + dt0 * localRatio);
+	float sPos1 = params.preserveFormants != 0 ? (ta1 + dt1) : (ta1 + dt1 * localRatio);
+
+	float val0 = 0.0f;
+	if (w0 > 0.0f) {
+		int i0 = (int)floor(sPos0);
+		float u0 = sPos0 - (float)i0;
+		float xm1 = (i0 - 1 >= 0 && i0 - 1 < params.frames) ? input[planeBase + i0 - 1] : 0.0f;
+		float x0 = (i0 >= 0 && i0 < params.frames) ? input[planeBase + i0] : 0.0f;
+		float x1 = (i0 + 1 >= 0 && i0 + 1 < params.frames) ? input[planeBase + i0 + 1] : 0.0f;
+		float x2 = (i0 + 2 >= 0 && i0 + 2 < params.frames) ? input[planeBase + i0 + 2] : 0.0f;
+		val0 = dspCatmullRom(xm1, x0, x1, x2, u0);
+	}
+	float val1 = 0.0f;
+	if (w1 > 0.0f) {
+		int i1 = (int)floor(sPos1);
+		float u1 = sPos1 - (float)i1;
+		float xm1 = (i1 - 1 >= 0 && i1 - 1 < params.frames) ? input[planeBase + i1 - 1] : 0.0f;
+		float x0 = (i1 >= 0 && i1 < params.frames) ? input[planeBase + i1] : 0.0f;
+		float x1 = (i1 + 1 >= 0 && i1 + 1 < params.frames) ? input[planeBase + i1 + 1] : 0.0f;
+		float x2 = (i1 + 2 >= 0 && i1 + 2 < params.frames) ? input[planeBase + i1 + 2] : 0.0f;
+		val1 = dspCatmullRom(xm1, x0, x1, x2, u1);
+	}
+	float shifted = w0 * val0 + w1 * val1;
+
+	// Smooth sibilant/unvoiced dry bypass when ZCR exceeds threshold
+	float sibBlend = 0.0f;
+	if (params.sibilantDryThreshold > 0.0f && params.sibilantDryThreshold < 1.0f) {
+		float zcr = zcrBuf[track * params.frames + frame];
+		float loT = params.sibilantDryThreshold * 0.8f;
+		float hiT = params.sibilantDryThreshold * 1.2f;
+		sibBlend = clamp((zcr - loT) / max(hiT - loT, 1.0e-4f), 0.0f, 1.0f);
+	}
+	float wet = shifted * (1.0f - sibBlend) + dry * sibBlend;
+	float effectiveMix = baseRatio > 0.0f ? params.mix : 0.0f;
+	output[idx] = dry * (1.0f - effectiveMix) + wet * effectiveMix;
+}
+
+/// PolyBLEP oscillator batch synthesis parameters.
+struct DspOscBatchParams {
+	int tracks;
+	int channels;
+	int frames;
+	int sampleRate;
+	int voiceCount;
+	int additive;
+};
+
+/// Parallel anti-aliased PolyBLEP/PolyBLAMP voice synthesizer (`tracks * channels * frames` threads).
+@gpu(compute) void dspRenderPolyBlep(ElementIndex element, DspOscBatchParams params, ReadBuffer<DspOscVoiceGpu> voices, ReadWriteBuffer<float> output) {
+	int idx = element.index;
+	int frame = idx % params.frames;
+	int plane = idx / params.frames;
+	int channel = plane % params.channels;
+	int track = plane / params.channels;
+	float sr = (float)params.sampleRate;
+	float invSr = 1.0f / sr;
+	float alpha = params.frames > 1 ? (float)frame / (float)(params.frames - 1) : 0.0f;
+	float fFloat = (float)frame;
+	float denom = params.frames > 1 ? (float)(params.frames - 1) : 1.0f;
+	float acc = params.additive != 0 ? output[idx] : 0.0f;
+
+	for (int v = 0; v < params.voiceCount; v++) {
+		DspOscVoiceGpu voice = voices[v];
+		if (voice.trackIndex == track) {
+			float f0 = voice.frequencyHz;
+			float f1 = voice.endFrequencyHz;
+			float instFreq = f0 + (f1 - f0) * alpha;
+			float dt = clamp(instFreq * invSr, 0.0f, 0.49f);
+			float cycles = (f0 * fFloat + 0.5f * (f1 - f0) * fFloat * fFloat / denom) * invSr;
+			float sample = dspOscSample(voice.waveform, voice.phase + cycles, dt, voice.pulseWidth);
+			float gain = voice.startGain + (voice.endGain - voice.startGain) * alpha;
+			float panGain = 1.0f;
+			if (params.channels >= 2) {
+				if (channel == 0) {
+					panGain = voice.panL;
+				} else if (channel == 1) {
+					panGain = voice.panR;
+				} else {
+					panGain = 0.5f * (voice.panL + voice.panR);
+				}
+			}
+			acc = acc + sample * gain * panGain;
+		}
+	}
+	output[idx] = acc;
+}
+
+/// Hermite sample voice playback parameters.
+struct DspSampleBatchParams {
+	int srcTracks;
+	int srcChannels;
+	int srcFrames;
+	int dstTracks;
+	int dstChannels;
+	int dstFrames;
+	int voiceCount;
+	int additive;
+};
+
+/// Parallel 4-point Catmull-Rom Hermite sample playback engine (`dstTracks * dstChannels * dstFrames` threads).
+@gpu(compute) void dspResampleHermite(ElementIndex element, DspSampleBatchParams params, ReadBuffer<float> sourceBank, ReadBuffer<DspSampleVoiceGpu> voices, ReadWriteBuffer<float> output) {
+	int idx = element.index;
+	int frame = idx % params.dstFrames;
+	int plane = idx / params.dstFrames;
+	int channel = plane % params.dstChannels;
+	int track = plane / params.dstChannels;
+	float alpha = params.dstFrames > 1 ? (float)frame / (float)(params.dstFrames - 1) : 0.0f;
+	float fFloat = (float)frame;
+	float denom = params.dstFrames > 1 ? (float)(params.dstFrames - 1) : 1.0f;
+	float acc = params.additive != 0 ? output[idx] : 0.0f;
+
+	for (int v = 0; v < params.voiceCount; v++) {
+		DspSampleVoiceGpu voice = voices[v];
+		if (voice.targetTrack == track && voice.sourceTrack >= 0 && voice.sourceTrack < params.srcTracks) {
+			float r0 = voice.playbackRate;
+			float r1 = voice.endPlaybackRate;
+			float pos = voice.startPosition + r0 * fFloat + 0.5f * (r1 - r0) * fFloat * fFloat / denom;
+			bool hasLoop = voice.loopEnd > voice.loopStart && voice.loopEnd <= params.srcFrames;
+			if (hasLoop && pos >= (float)voice.loopStart) {
+				float loopLen = (float)(voice.loopEnd - voice.loopStart);
+				float rel = pos - (float)voice.loopStart;
+				pos = (float)voice.loopStart + (rel - floor(rel / loopLen) * loopLen);
+			}
+			if (pos >= 0.0f && pos < (float)params.srcFrames) {
+				int srcChan = channel < params.srcChannels ? channel : 0;
+				int srcBase = (voice.sourceTrack * params.srcChannels + srcChan) * params.srcFrames;
+				int i0 = (int)floor(pos);
+				float u = pos - (float)i0;
+				int im1 = i0 - 1;
+				int ip1 = i0 + 1;
+				int ip2 = i0 + 2;
+				if (hasLoop) {
+					int ls = voice.loopStart;
+					int le = voice.loopEnd;
+					int ll = le - ls;
+					if (im1 < ls && i0 >= ls) { im1 = le - 1; }
+					if (ip1 >= le) { ip1 = ls + ((ip1 - ls) % ll); }
+					if (ip2 >= le) { ip2 = ls + ((ip2 - ls) % ll); }
+				}
+				float xm1 = (im1 >= 0 && im1 < params.srcFrames) ? sourceBank[srcBase + im1] : 0.0f;
+				float x0 = (i0 >= 0 && i0 < params.srcFrames) ? sourceBank[srcBase + i0] : 0.0f;
+				float x1 = (ip1 >= 0 && ip1 < params.srcFrames) ? sourceBank[srcBase + ip1] : 0.0f;
+				float x2 = (ip2 >= 0 && ip2 < params.srcFrames) ? sourceBank[srcBase + ip2] : 0.0f;
+				float sample = dspCatmullRom(xm1, x0, x1, x2, u);
+				float gain = voice.startGain + (voice.endGain - voice.startGain) * alpha;
+				float panGain = 1.0f;
+				if (params.dstChannels >= 2) {
+					if (channel == 0) {
+						panGain = voice.panL;
+					} else if (channel == 1) {
+						panGain = voice.panR;
+					} else {
+						panGain = 0.5f * (voice.panL + voice.panR);
+					}
+				}
+				acc = acc + sample * gain * panGain;
+			}
+		}
+	}
+	output[idx] = acc;
+}

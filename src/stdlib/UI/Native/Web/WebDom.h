@@ -39,7 +39,10 @@ enum BtrcWebDomCursorKind {
 	BTRC_WEB_DOM_CURSOR_OPEN_HAND = 6,
 	BTRC_WEB_DOM_CURSOR_CLOSED_HAND = 7,
 	BTRC_WEB_DOM_CURSOR_RESIZE_NWSE = 8,
-	BTRC_WEB_DOM_CURSOR_RESIZE_NESW = 9
+	BTRC_WEB_DOM_CURSOR_RESIZE_NESW = 9,
+	BTRC_WEB_DOM_CURSOR_COPY = 10,
+	BTRC_WEB_DOM_CURSOR_MOVE = 11,
+	BTRC_WEB_DOM_CURSOR_NOT_ALLOWED = 12
 };
 
 enum BtrcWebDomEventKind {
@@ -75,7 +78,9 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_DISPLAY_FRAME = 29,
 	BTRC_WEB_DOM_EVENT_MAGNIFY = 30,
 	BTRC_WEB_DOM_EVENT_TOUCH = 31,
-	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32
+	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32,
+	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START = 33,
+	BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END = 34
 };
 
 enum BtrcWebDomModifierMask {
@@ -121,11 +126,19 @@ bool btrcWebDomIsInitialized(void);
 double btrcWebDomViewportWidth(void);
 double btrcWebDomViewportHeight(void);
 double btrcWebDomDevicePixelRatio(void);
+/* Active browser input modality: 0 = pointer, 1 = touch, 2 = hybrid (touch + fine pointer). */
+int btrcWebDomInputModality(void);
+/* Browser safe-area inset in logical CSS pixels: side 0=top, 1=bottom, 2=left, 3=right. */
+double btrcWebDomSafeAreaInset(int side);
+/* Host-test overrides for input modality and safe-area insets. */
+void btrcWebDomTestSetInputModality(int modality);
+void btrcWebDomTestSetSafeAreaInsets(double top, double bottom, double left, double right);
 void btrcWebDomSetDocumentTitle(const char* title);
 const char* btrcWebDomDocumentTitle(void);
 uint64_t btrcWebDomMonotonicNowNs(void);
 int btrcWebDomModifierState(void);
 bool btrcWebDomRequestWake(void);
+void btrcWebDomScheduleWakeAt(double delayMs);
 void btrcWebDomRequestQuit(void);
 bool btrcWebDomQuitRequested(void);
 
@@ -149,6 +162,9 @@ int btrcWebDomWindowAppearance(int elementId);
 void btrcWebDomWindowSetDisplayFrameActive(int windowId, bool active);
 bool btrcWebDomWindowIsDisplayFrameActive(int windowId);
 int btrcWebDomWindowRefreshRateMillihertz(int windowId);
+void btrcWebDomWindowBeginBatchUpdates(int windowId);
+void btrcWebDomWindowEndBatchUpdates(int windowId);
+int btrcWebDomWindowBatchDepth(int windowId);
 bool btrcWebDomPushDisplayFrame(
 	int windowId,
 	uint64_t timestampNs,
@@ -228,6 +244,16 @@ const char* btrcWebDomClipboardRead(void);
 bool btrcWebDomClipboardHasText(void);
 void btrcWebDomAlert(const char* title, const char* message);
 int btrcWebDomConfirm(const char* title, const char* message);
+int btrcWebDomConfirmButtons(const char* title, const char* message, const char* packedButtons, int count);
+char* btrcWebDomPrompt(
+	const char* title,
+	const char* message,
+	const char* defaultValue,
+	const char* placeholder,
+	const char* confirmLabel,
+	const char* cancelLabel
+);
+void btrcWebDomFreeString(char* text);
 
 /* DOM MenuBar, ContextMenu, shortcut dispatch and standard edit responder. */
 int btrcWebDomMenuCreate(int token, bool isBar);
@@ -307,6 +333,14 @@ const char* btrcWebDomTestLastPickerFilters(void);
 bool btrcWebDomTestLastPickerCanCreateDirs(void);
 const char* btrcWebDomTestLastDownloadedPath(void);
 int btrcWebDomTestLastStandardEditAction(void);
+int btrcWebDomTestWakeCount(void);
+double btrcWebDomTestScheduledWakeDelayMs(void);
+void btrcWebDomTestResetWakeMetrics(void);
+void btrcWebDomTestSetDialogMock(int confirmIndex, bool promptConfirmed, const char* promptText);
+void btrcWebDomTestResetDialogMock(void);
+int btrcWebDomTestLastConfirmButtonCount(void);
+const char* btrcWebDomTestLastConfirmButtons(void);
+const char* btrcWebDomTestLastPromptDefault(void);
 
 /* Event ring (pushed by browser DOM listeners or host tests, polled on the UI thread). */
 bool btrcWebDomPushEvent(

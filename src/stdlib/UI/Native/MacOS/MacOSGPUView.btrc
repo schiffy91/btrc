@@ -98,6 +98,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._view.onContextAction(handler, owner); }
+
 	@skip(RequireGPUViewOpen)
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 

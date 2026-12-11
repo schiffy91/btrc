@@ -24,6 +24,8 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 	public bool closeRequested = false;
 	public bool interceptClose = false;
 	public bool screenChanged = false;
+	public bool inLiveResize = false;
+	public bool stateDirty = true;
 	private MacOSRunLoopSignal? _signal;
 	private MacOSViewContext? _context;
 	private IMacOSWindowResizeTarget? _resizeTarget = null;
@@ -60,9 +62,10 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 		self.closeRequested = true; self.captured(); return false;
 	}
 
-	public void windowWillClose(NSNotification notification) { self.closed = true; self._resizeTarget = null; self.captured(); }
+	public void windowWillClose(NSNotification notification) { self.closed = true; self.inLiveResize = false; self.stateDirty = true; self._resizeTarget = null; self.captured(); }
 
 	public void windowDidResize(NSNotification notification) {
+		self.stateDirty = true;
 		if (self.closed) { self.captured(); return; }
 		var target = self._resizeTarget;
 		if (target != null) {
@@ -72,19 +75,43 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 		self.captured();
 	}
 
-	public void windowDidBecomeKey(NSNotification notification) { self.captured(); }
+	public void windowWillStartLiveResize(NSNotification notification) {
+		self.inLiveResize = true;
+		self.stateDirty = true;
+		if (self.closed) { self.captured(); return; }
+		var target = self._resizeTarget;
+		if (target != null) {
+			try { if (target.handleNativeResize()) { return; } }
+			catch (string error) { self.recordFailure(error); return; }
+		}
+		self.captured();
+	}
 
-	public void windowDidResignKey(NSNotification notification) { self.captured(); }
+	public void windowDidEndLiveResize(NSNotification notification) {
+		self.inLiveResize = false;
+		self.stateDirty = true;
+		if (self.closed) { self.captured(); return; }
+		var target = self._resizeTarget;
+		if (target != null) {
+			try { if (target.handleNativeResize()) { return; } }
+			catch (string error) { self.recordFailure(error); return; }
+		}
+		self.captured();
+	}
 
-	public void windowDidMiniaturize(NSNotification notification) { self.captured(); }
+	public void windowDidBecomeKey(NSNotification notification) { self.stateDirty = true; self.captured(); }
 
-	public void windowDidDeminiaturize(NSNotification notification) { self.captured(); }
+	public void windowDidResignKey(NSNotification notification) { self.stateDirty = true; self.captured(); }
 
-	public void windowDidChangeBackingProperties(NSNotification notification) { self.captured(); }
+	public void windowDidMiniaturize(NSNotification notification) { self.stateDirty = true; self.captured(); }
 
-	public void windowDidChangeOcclusionState(NSNotification notification) { self.captured(); }
+	public void windowDidDeminiaturize(NSNotification notification) { self.stateDirty = true; self.captured(); }
 
-	public void windowDidChangeScreen(NSNotification notification) { self.screenChanged = true; self.captured(); }
+	public void windowDidChangeBackingProperties(NSNotification notification) { self.stateDirty = true; self.captured(); }
+
+	public void windowDidChangeOcclusionState(NSNotification notification) { self.stateDirty = true; self.captured(); }
+
+	public void windowDidChangeScreen(NSNotification notification) { self.screenChanged = true; self.stateDirty = true; self.captured(); }
 }
 
 class MacOSWindowKeys implements IAppKitEventMonitor {
@@ -153,6 +180,8 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 		if (code == kVK_ANSI_Backslash) { return APP_KEY_BACKSLASH; }
 		if (code == kVK_PageUp) { return APP_KEY_PAGE_UP; }
 		if (code == kVK_PageDown) { return APP_KEY_PAGE_DOWN; }
+		if (code == kVK_F10) { return APP_KEY_F10; }
+		if (code == (unsigned short)110) { return APP_KEY_MENU; }
 		if (code == kVK_Option) { return APP_KEY_LEFT_ALT; }
 		if (code == kVK_RightOption) { return APP_KEY_RIGHT_ALT; }
 		if (code == kVK_Shift) { return APP_KEY_LEFT_SHIFT; }
@@ -248,6 +277,7 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	private CallbackScope? _ownedScope = null;
 	private Vector<DisplayFrameRegistration> _displayFrameHandlers = [];
 	private bool _displayFrameActive = false;
+	private int _batchDepth = 0;
 
 	public MacOSWindow(string title, double width, double height, MacOSRunLoopSignal? signal = null, MacOSViewContext? context = null, IScopeRetirer? scopeRetirer = null) {
 		self._window = null;
@@ -313,7 +343,11 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.requestedVisible = current.requestedVisible; state.nativeVisible = current.nativeVisible; state.minimized = current.minimized;
 		state.windowActive = current.windowActive; state.applicationActivity = current.applicationActivity; state.exposure = current.exposure;
-		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision; return state;
+		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision;
+		state.liveResizing = current.liveResizing;
+		state.safeAreaTop = current.safeAreaTop; state.safeAreaBottom = current.safeAreaBottom;
+		state.safeAreaLeft = current.safeAreaLeft; state.safeAreaRight = current.safeAreaRight;
+		state.inputModality = current.inputModality; return state;
 	}
 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(MacOSWindow.copyState(state)); }
@@ -350,7 +384,9 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 			else { exposure = WINDOW_EXPOSURE_NOT_EXPOSED; notExposedReason = WINDOW_EXPOSURE_REASON_OCCLUDED; }
 		}
 		bool presentable = self.isOpen() && nativeVisible && !minimized && exposure != WINDOW_EXPOSURE_NOT_EXPOSED && self._activity != APPLICATION_ACTIVITY_SUSPENDED && width > 0.0 && height > 0.0 && backingScale > 0.0;
-		if (self._stateInitialized && current.width == width && current.height == height && current.backingScale == backingScale && current.refreshRateMillihertz == refreshRateMillihertz && current.displayId == displayId && current.requestedVisible == requestedVisible && current.nativeVisible == nativeVisible && current.minimized == minimized && current.windowActive == windowActive && current.applicationActivity == applicationActivity && current.exposure == exposure && current.notExposedReason == notExposedReason && current.presentable == presentable) { return; }
+		bool liveResizing = self.isOpen() && (self._events.inLiveResize || (window != null && window.inLiveResize()));
+		self._events.stateDirty = false;
+		if (self._stateInitialized && current.width == width && current.height == height && current.backingScale == backingScale && current.refreshRateMillihertz == refreshRateMillihertz && current.displayId == displayId && current.requestedVisible == requestedVisible && current.nativeVisible == nativeVisible && current.minimized == minimized && current.windowActive == windowActive && current.applicationActivity == applicationActivity && current.exposure == exposure && current.notExposedReason == notExposedReason && current.presentable == presentable && current.liveResizing == liveResizing) { return; }
 		if (self._stateInitialized && current.stateRevision == 9223372036854775807LL) { throw "Window state revisions exhausted"; }
 		bool screenChanged = self._stateInitialized && (current.backingScale != backingScale || current.refreshRateMillihertz != refreshRateMillihertz || current.displayId != displayId);
 		current.width = width; current.height = height; current.backingScale = backingScale;
@@ -358,6 +394,9 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		current.requestedVisible = requestedVisible; current.nativeVisible = nativeVisible; current.minimized = minimized;
 		current.windowActive = windowActive; current.applicationActivity = applicationActivity;
 		current.exposure = exposure; current.notExposedReason = notExposedReason; current.presentable = presentable;
+		current.liveResizing = liveResizing;
+		current.safeAreaTop = 0.0; current.safeAreaBottom = 0.0; current.safeAreaLeft = 0.0; current.safeAreaRight = 0.0;
+		current.inputModality = INPUT_MODALITY_POINTER;
 		current.stateRevision = self._stateInitialized ? current.stateRevision + 1LL : 1LL;
 		self._stateInitialized = true; self._statePending = true; if (screenChanged) { self._screenPending = true; } self.publishState();
 	}
@@ -577,7 +616,7 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 				if (screenWindow != null && self._displayFrameActive) { screenWindow.btrcRefreshDisplayFrameScreen(); }
 			}
 			if (self._events.closeRequested) { self._events.closeRequested = false; if (self._window != null && !self._closing) { self.requestClose(WINDOW_CLOSE_NATIVE_REQUEST); } }
-			self.refreshViewState();
+			if (self._events.stateDirty || self._statePending || self._screenPending) { self.refreshViewState(); }
 			self.dispatchDisplayFrame();
 		}
 	}
@@ -894,6 +933,42 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		long response = alert.runModal();
 		int chosen = (int)(response - 1000L);
 		return chosen >= 0 && chosen < count ? chosen : -1;
+	}
+
+	@AllowUIBlocking
+	@ui(allowBlocking)
+	@blocking(threadWait)
+	public string? prompt(string title, string message, string defaultValue = "", string placeholder = "", string confirmLabel = "OK", string cancelLabel = "Cancel") {
+		var window = self.nativeWindow();
+		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }
+		NSString? entered = window.btrcPromptTitle(AppKitText.nativeValue(title), AppKitText.nativeValue(message), AppKitText.nativeValue(defaultValue == null ? "" : defaultValue), AppKitText.nativeValue(placeholder == null ? "" : placeholder), AppKitText.nativeValue(confirmLabel == null || confirmLabel.isEmpty() ? "OK" : confirmLabel), AppKitText.nativeValue(cancelLabel == null || cancelLabel.isEmpty() ? "Cancel" : cancelLabel));
+		if (entered == null) { return null; }
+		return AppKitText.ownedValue(entered);
+	}
+
+	public void beginBatchUpdates() {
+		self.nativeWindow();
+		if (self._batchDepth == 0) {
+			CATransaction.begin();
+			CATransaction.setDisableActions(true);
+		}
+		self._batchDepth++;
+	}
+
+	public void endBatchUpdates() {
+		self.requireMainThread();
+		if (self._batchDepth <= 0) { throw "Window batch updates are not active"; }
+		self._batchDepth--;
+		if (self._batchDepth == 0) {
+			CATransaction.commit();
+		}
+	}
+
+	public void batchUpdates(IWindowBatchWork work) {
+		if (work == null) { throw "Window batch work is required"; }
+		self.beginBatchUpdates();
+		try { work.run(); }
+		finally { self.endBatchUpdates(); }
 	}
 
 	public CallbackCancellation close() {

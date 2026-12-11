@@ -684,7 +684,7 @@ class FileSystemHostProvider {
 
 	class bool isStageCollision(int code) { return code == WIN_ERROR_ALREADY_EXISTS || code == WIN_ERROR_FILE_EXISTS; }
 
-	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode) {
+	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode, bool durable = true) {
 		void* descriptor = null;
 		int status = 0;
 		if ((mode & 0o077) == 0) { status = __btrc_win_fs_private_descriptor(0, &descriptor); }
@@ -702,7 +702,7 @@ class FileSystemHostProvider {
 			return NativeFileOpen.Err(created.error());
 		}
 		status = __btrc_win_fs_write_all(writer, text, text.length);
-		if (status == 0) { status = __btrc_win_fs_flush(writer); }
+		if (status == 0 && durable) { status = __btrc_win_fs_flush(writer); }
 		void* pin = null;
 		if (status == 0) { status = __btrc_win_fs_open_at(parent.handle, name, WIN_PURPOSE_INSPECT, 0, WIN_SHAPE_FILE, null, &pin); }
 		if (status != 0) {
@@ -1402,7 +1402,11 @@ class FileSystemHostProvider {
 		return PrivateFileRead.Data(content);
 	}
 
-	class DurableReplaceResult replaceRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) {
+	class DurableReplaceResult replaceRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildForLease(state, basePath, generation, lockName, childName, content, true); }
+
+	class DurableReplaceResult replaceRegularChildAtomicallyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildForLease(state, basePath, generation, lockName, childName, content, false); }
+
+	private class DurableReplaceResult replaceRegularChildForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content, bool durable) {
 		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, childName == null ? "" : childName);
 		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
 			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childPath));
@@ -1444,11 +1448,13 @@ class FileSystemHostProvider {
 			}
 			offset = offset + count;
 		}
-		int flushStatus = __btrc_win_fs_flush(tempHandle);
-		if (flushStatus != 0) {
-			__btrc_win_fs_delete(tempHandle, 0);
-			__btrc_win_fs_close(tempHandle);
-			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, flushStatus));
+		if (durable) {
+			int flushStatus = __btrc_win_fs_flush(tempHandle);
+			if (flushStatus != 0) {
+				__btrc_win_fs_delete(tempHandle, 0);
+				__btrc_win_fs_close(tempHandle);
+				return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, flushStatus));
+			}
 		}
 		int renameStatus = __btrc_win_fs_rename_at(tempHandle, state.leaseDirectory, childName, 1);
 		if (renameStatus != 0) {
@@ -1456,7 +1462,7 @@ class FileSystemHostProvider {
 			__btrc_win_fs_close(tempHandle);
 			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, renameStatus));
 		}
-		int postFlush = __btrc_win_fs_flush(tempHandle);
+		int postFlush = durable ? __btrc_win_fs_flush(tempHandle) : 0;
 		int closeStatus = __btrc_win_fs_close(tempHandle);
 		if (postFlush != 0) {
 			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync durable replacement", childPath, postFlush));
@@ -1467,7 +1473,11 @@ class FileSystemHostProvider {
 		return DurableReplaceResult.Committed();
 	}
 
-	class DurableReplaceResult removeRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) {
+	class DurableReplaceResult removeRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildForLease(state, basePath, generation, lockName, childName, true); }
+
+	class DurableReplaceResult removeRegularChildAtomicallyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildForLease(state, basePath, generation, lockName, childName, false); }
+
+	private class DurableReplaceResult removeRegularChildForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, bool durable) {
 		string childPath = FileSystemHostProvider.joinWindowsPath(basePath, childName == null ? "" : childName);
 		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
 			return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", childPath));
@@ -1487,9 +1497,11 @@ class FileSystemHostProvider {
 		} else if (opened.error().kind() != FS_NOT_FOUND) {
 			return DurableReplaceResult.Failed(opened.error());
 		}
-		int flushed = __btrc_win_fs_flush(state.leaseLock);
-		if (flushed != 0) {
-			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync removed private file", childPath, flushed));
+		if (durable) {
+			int flushed = __btrc_win_fs_flush(state.leaseLock);
+			if (flushed != 0) {
+				return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync removed private file", childPath, flushed));
+			}
 		}
 		return DurableReplaceResult.Committed();
 	}

@@ -43,7 +43,7 @@
 //! context. Opening a microphone requires the RECORD_AUDIO runtime permission.
 //! @platform android partial AAudio requires API level 26. A device can deny
 //! an exclusive stream or lack an input until a microphone is available.
-//! @platform web unsupported WebAssembly browser builds have no native audio device provider in this package.
+//! @platform web partial WebAssembly browser builds report WebAudio `AudioContext.baseLatency` and `outputLatency` metadata and provide a WebAudio provider.
 
 import Library.Media.Audio.AudioDevice;
 
@@ -90,4 +90,7 @@ class Audio {
 	/// when the session closes. To leave a device as it is, request the rate
 	/// and buffer size its `streamCapability()` reports as current.
 	class AudioDeviceProviderOpenResult createDevice() { return AudioProvider.open(); }
+
+	/// Canonical audio backend name for the target platform (for example "CoreAudio", "ALSA", "WASAPI", "AAudio", "AVAudioSession", or "WebAudio").
+	class string audioBackendName() { return AudioProvider.backendName(); }
 }

@@ -1101,11 +1101,9 @@ class OwnershipAnalyzer:
         if isinstance(expression, BinaryExpr):
             if self._string_concat_produces_owned_result(expression, result):
                 return True
-            return self._overload_produces_owned_result(expression.left, expression.op, result)
+            return self._overload_produces_owned_result(expression.left, expression.op, result, right=expression.right)
         if isinstance(expression, UnaryExpr):
-            return self._overload_produces_owned_result(
-                expression.operand, "__neg__" if expression.op == "-" else "", result, magic_is_resolved=True
-            )
+            return self._overload_produces_owned_result(expression.operand, expression.op, result, unary=True)
         if not isinstance(expression, CallExpr) or not managed:
             return False
         if result.base == "string":
@@ -1136,17 +1134,16 @@ class OwnershipAnalyzer:
         right = self.types.canonical_type(self.type_of(expression.right))
         return bool(left and right and (left.base == "string") and (right.base == "string"))
 
-    def _overload_produces_owned_result(self, operand, operator, result, *, magic_is_resolved=False) -> bool:
+    def _overload_produces_owned_result(self, operand, operator, result, *, right=None, unary=False) -> bool:
         if not self.is_managed_result_type(result) or result.base == "string":
             return False
-        magic = (
-            operator
-            if magic_is_resolved
-            else {"+": "__add__", "-": "__sub__", "*": "__mul__", "/": "__div__", "%": "__mod__"}.get(operator, "")
-        )
         operand_type = self.types.canonical_type(self.type_of(operand))
-        class_info = self.index.class_table.get(operand_type.base) if operand_type else None
-        return bool(magic and class_info and (magic in class_info.methods))
+        right_type = self.types.canonical_type(self.type_of(right)) if right is not None else None
+        if self.types.operator_method(operand_type, operator, unary=unary, right_type=right_type) is not None:
+            return True
+        if not unary and right_type is not None:
+            return self.types.reverse_operator_method(operand_type, right_type, operator) is not None
+        return False
 
     def _known_language_call(self, expression) -> bool:
         callee = expression.callee

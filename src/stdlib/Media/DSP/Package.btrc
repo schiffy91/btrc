@@ -1,0 +1,9 @@
+//! Cross-platform audio digital signal processing over planar float32 signal tensors.
+//!
+//! Write audio algorithms once against `IDSP` and `SignalBuffer`, then execute
+//! identically on `CPUDSP` (zero GPU dependency, deterministic reference and
+//! ultra-low-latency live monitoring) or `GPUDSP` (portable `Library.GPU`
+//! `@gpu(compute)` shaders running on Metal, Vulkan, CUDA, and WebGPU).
+//! `HybridDspScheduler` and `DSP.create()` route small live buffers to the CPU
+//! and multi-track wavefronts, spectral analysis, pitch tracking, and waveform
+//! LOD reductions to hardware GPU compute automatically.

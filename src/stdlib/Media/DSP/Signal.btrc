@@ -1,0 +1,1526 @@
+//! Planar audio signal tensors, DSP parameter descriptors, waveform LOD pyramids, and backend statistics.
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Media.DSP.DspKernelMath;
+
+/// Erased GPU float32 buffer residency handle attached lazily to a `SignalBuffer` by `GPUDSP`.
+///
+/// Keeps `Signal`, `IDSP`, and `CPUDSP` strictly free of GPU driver dependencies
+/// while preserving zero-roundtrip chained GPU execution and lazy CPU readback.
+interface ISignalGpuBuffer {
+	/// Reports whether the backing GPU buffer allocation is still open.
+	bool isOpen();
+
+	/// Number of float32 elements allocated on the GPU.
+	int elementCount();
+
+	/// Unique backend instance token identifying the owning `GPUDevice`.
+	long ownerToken();
+
+	/// Slot index inside the owning `GPUDSP` buffer table.
+	int slotId();
+
+	/// Reads `count` float32 samples from GPU memory into host `destination`.
+	void readInto(Array<float> destination, int count);
+
+	/// Releases the backing GPU buffer allocation. Idempotent.
+	void close();
+}
+
+/// Strategy for combining multiple aligned signals into one output signal.
+enum DspAggregationMode {
+	DSP_AGG_SUM,
+	DSP_AGG_AVERAGE,
+	DSP_AGG_SUM_SOFT_CLIP,
+	DSP_AGG_MID_SIDE,
+	DSP_AGG_RING_MOD,
+	DSP_AGG_WEIGHTED_SUM
+};
+
+/// Execution backend selection for `DSP.create()`.
+enum DspBackendKind {
+	DSP_BACKEND_CPU,
+	DSP_BACKEND_GPU,
+	DSP_BACKEND_AUTO
+};
+
+/// Filter response mode for a Cytomic TPT ZDF state-variable filter band.
+enum DspSvfMode {
+	DSP_SVF_LOWPASS,
+	DSP_SVF_HIGHPASS,
+	DSP_SVF_BANDPASS,
+	DSP_SVF_NOTCH,
+	DSP_SVF_PEAK,
+	DSP_SVF_LOW_SHELF,
+	DSP_SVF_HIGH_SHELF,
+	DSP_SVF_ALLPASS
+};
+
+/// Shape and sample rate of a planar `[track][channel][frame]` float32 signal tensor.
+class SignalSpec {
+	/// Number of independent tracks in the tensor (at least 1).
+	public int tracks;
+	/// Number of audio channels per track (at least 1).
+	public int channels;
+	/// Number of sample frames per channel plane (at least 1).
+	public int frames;
+	/// Sample rate in Hz (at least 8000).
+	public int sampleRate;
+
+	/// Creates a validated signal tensor specification.
+	public SignalSpec(int tracks, int channels, int frames, int sampleRate = 48000) {
+		if (tracks < 1) { throw f"SignalSpec tracks must be >= 1, got {tracks}"; }
+		if (channels < 1) { throw f"SignalSpec channels must be >= 1, got {channels}"; }
+		if (frames < 1) { throw f"SignalSpec frames must be >= 1, got {frames}"; }
+		if (sampleRate < 8000) { throw f"SignalSpec sampleRate must be >= 8000, got {sampleRate}"; }
+		long long total = (long long)tracks * (long long)channels * (long long)frames;
+		if (total > 2147483647LL) { throw f"SignalSpec total sample count {total} exceeds 32-bit index range"; }
+		self.tracks = tracks;
+		self.channels = channels;
+		self.frames = frames;
+		self.sampleRate = sampleRate;
+	}
+
+	/// Number of samples per channel plane.
+	public int channelStride() { return self.frames; }
+
+	/// Number of samples per track (`channels * frames`).
+	public int trackStride() { return self.channels * self.frames; }
+
+	/// Total number of float32 samples (`tracks * channels * frames`).
+	public int totalSamples() { return self.tracks * self.channels * self.frames; }
+
+	/// Reports whether two specifications have identical dimensions and sample rate.
+	public bool equals(SignalSpec other) { return self.tracks == other.tracks && self.channels == other.channels && self.frames == other.frames && self.sampleRate == other.sampleRate; }
+
+	/// Returns an independent copy of this specification.
+	public SignalSpec copy() { return SignalSpec(self.tracks, self.channels, self.frames, self.sampleRate); }
+}
+
+/// Planar `[track][channel][frame]` float32 audio signal tensor with lazy CPU/GPU residency tracking.
+class SignalBuffer {
+	/// Dimensions and sample rate of this planar signal buffer.
+	public SignalSpec spec;
+	/// Host float32 storage laid out in planar `[track][channel][frame]` order.
+	public Array<float> data;
+	/// Lazily attached GPU residency handle owned by `GPUDSP`, or `null` when CPU-only.
+	public ISignalGpuBuffer? gpuBuffer;
+	/// Whether host `data` has newer samples than `gpuBuffer` and must be uploaded before GPU reads.
+	public bool cpuDirty;
+	/// Whether `gpuBuffer` has newer samples than host `data` and must be read back before CPU reads.
+	public bool gpuDirty;
+
+	/// Allocates a zero-initialized planar signal buffer on the CPU.
+	public SignalBuffer(SignalSpec spec) {
+		self.spec = spec.copy();
+		self.data = Array(spec.totalSamples());
+		self.gpuBuffer = null;
+		self.cpuDirty = true;
+		self.gpuDirty = false;
+	}
+
+	/// Computes the checked flat planar offset for `(track, channel, frame)`.
+	public int sampleIndex(int track, int channel, int frame) {
+		if (track < 0 || track >= self.spec.tracks) { throw f"SignalBuffer track index {track} out of range [0, {self.spec.tracks})"; }
+		if (channel < 0 || channel >= self.spec.channels) { throw f"SignalBuffer channel index {channel} out of range [0, {self.spec.channels})"; }
+		if (frame < 0 || frame >= self.spec.frames) { throw f"SignalBuffer frame index {frame} out of range [0, {self.spec.frames})"; }
+		return (track * self.spec.channels + channel) * self.spec.frames + frame;
+	}
+
+	/// Synchronizes GPU-resident samples back to CPU `data` when `gpuDirty` is set.
+	public void ensureCpuResident() {
+		if (!self.gpuDirty) { return; }
+		var buffer = self.gpuBuffer;
+		if (buffer != null && buffer.isOpen()) { buffer.readInto(self.data, self.spec.totalSamples()); }
+		self.gpuDirty = false;
+	}
+
+	/// Marks CPU data as the authoritative copy after host mutation.
+	public void markCpuModified() {
+		self.cpuDirty = true;
+		self.gpuDirty = false;
+	}
+
+	/// Marks GPU buffer storage as the authoritative copy after a device write.
+	public void markGpuModified() {
+		self.cpuDirty = false;
+		self.gpuDirty = true;
+	}
+
+	/// Reads a single sample at `(track, channel, frame)`.
+	public float at(int track, int channel, int frame) {
+		self.ensureCpuResident();
+		return self.data[self.sampleIndex(track, channel, frame)];
+	}
+
+	/// Writes a single sample at `(track, channel, frame)`.
+	public void set(int track, int channel, int frame, float value) {
+		self.ensureCpuResident();
+		self.data[self.sampleIndex(track, channel, frame)] = value;
+		self.cpuDirty = true;
+	}
+
+	/// Zeroes all samples in the buffer.
+	public void zero() {
+		self.data.fill(0.0f);
+		self.cpuDirty = true;
+		self.gpuDirty = false;
+	}
+
+	/// Returns a deep copy of this signal buffer.
+	public SignalBuffer clone() {
+		self.ensureCpuResident();
+		var copy = SignalBuffer(self.spec);
+		copy.data.copyFrom(0, self.data, 0, self.spec.totalSamples());
+		copy.cpuDirty = true;
+		copy.gpuDirty = false;
+		return copy;
+	}
+
+	/// Constructs a planar signal buffer from a flat `Vector<float>` of length `spec.totalSamples()`.
+	class SignalBuffer fromFlat(SignalSpec spec, Vector<float> flat) {
+		int total = spec.totalSamples();
+		if (flat.length != total) { throw f"SignalBuffer.fromFlat expected {total} samples, got {flat.length}"; }
+		var signal = SignalBuffer(spec);
+		for (int i = 0; i < total; i++) { signal.data[i] = flat[i]; }
+		signal.cpuDirty = true;
+		signal.gpuDirty = false;
+		return signal;
+	}
+
+	/// Constructs a planar signal buffer from a flat `Array<float>` of length `spec.totalSamples()`.
+	class SignalBuffer fromArray(SignalSpec spec, Array<float> flat) {
+		int total = spec.totalSamples();
+		if (flat.length != total) { throw f"SignalBuffer.fromArray expected {total} samples, got {flat.length}"; }
+		var signal = SignalBuffer(spec);
+		signal.data.copyFrom(0, flat, 0, total);
+		signal.cpuDirty = true;
+		signal.gpuDirty = false;
+		return signal;
+	}
+
+	/// Copies all planar samples into a flat `Vector<float>`.
+	public Vector<float> toFlat() {
+		self.ensureCpuResident();
+		int total = self.spec.totalSamples();
+		Vector<float> flat = [];
+		flat.reserve(total);
+		for (int i = 0; i < total; i++) { flat.push(self.data[i]); }
+		return flat;
+	}
+
+	/// Copies all planar samples into an independent `Array<float>`.
+	public Array<float> toArray() {
+		self.ensureCpuResident();
+		int total = self.spec.totalSamples();
+		Array<float> flat = Array(total);
+		flat.copyFrom(0, self.data, 0, total);
+		return flat;
+	}
+
+	/// Releases any attached GPU buffer storage. Safe to call repeatedly.
+	public void close() {
+		var buffer = self.gpuBuffer;
+		if (buffer != null) {
+			buffer.close();
+			self.gpuBuffer = null;
+		}
+		self.gpuDirty = false;
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// One mipmap level of a waveform peak and RMS LOD pyramid.
+class SignalPeakLodLevel {
+	/// Zero-based mipmap level index (`0` is the finest resolution).
+	public int level;
+	/// Number of source frames summarized by each bucket at this level.
+	public int framesPerBucket;
+	/// Number of tracks stored in this mipmap level.
+	public int tracks;
+	/// Number of peak/RMS buckets per track at this level.
+	public int bucketsPerTrack;
+	/// Flattened `[track][bucket]` minimum sample amplitudes.
+	public Vector<float> minVals;
+	/// Flattened `[track][bucket]` maximum sample amplitudes.
+	public Vector<float> maxVals;
+	/// Flattened `[track][bucket]` root-mean-square amplitudes.
+	public Vector<float> rmsVals;
+
+	/// Creates one populated peak/RMS mipmap level.
+	public SignalPeakLodLevel(int level, int framesPerBucket, int tracks, int bucketsPerTrack, Vector<float> minVals, Vector<float> maxVals, Vector<float> rmsVals) {
+		self.level = level;
+		self.framesPerBucket = framesPerBucket;
+		self.tracks = tracks;
+		self.bucketsPerTrack = bucketsPerTrack;
+		self.minVals = minVals;
+		self.maxVals = maxVals;
+		self.rmsVals = rmsVals;
+	}
+
+	/// Minimum sample amplitude for `(track, bucket)` at this LOD level.
+	public float minAt(int track, int bucket) { return self.minVals[track * self.bucketsPerTrack + bucket]; }
+
+	/// Maximum sample amplitude for `(track, bucket)` at this LOD level.
+	public float maxAt(int track, int bucket) { return self.maxVals[track * self.bucketsPerTrack + bucket]; }
+
+	/// Root-mean-square amplitude for `(track, bucket)` at this LOD level.
+	public float rmsAt(int track, int bucket) { return self.rmsVals[track * self.bucketsPerTrack + bucket]; }
+}
+
+/// Multi-level `L0..L(N-1)` waveform peak and RMS mipmap pyramid produced identically by CPU and GPU backends.
+class SignalPeakLod {
+	/// Number of tracks in the source signal.
+	public int tracks;
+	/// Number of channels per track in the source signal.
+	public int channels;
+	/// Number of frames per channel in the source signal.
+	public int frames;
+	/// Sample rate of the source signal in Hz.
+	public int sampleRate;
+	/// Frame bucket widths for each mipmap level.
+	public Vector<int> framesPerBucket;
+	/// Per-level flattened `[track][bucket]` minimum sample amplitudes.
+	public Vector<Vector<float>> minVals;
+	/// Per-level flattened `[track][bucket]` maximum sample amplitudes.
+	public Vector<Vector<float>> maxVals;
+	/// Per-level flattened `[track][bucket]` root-mean-square amplitudes.
+	public Vector<Vector<float>> rmsVals;
+	/// Ordered mipmap level descriptors from finest (`0`) to coarsest.
+	public Vector<SignalPeakLodLevel> levels;
+
+	/// Creates an empty peak LOD pyramid container for a signal specification.
+	public SignalPeakLod(SignalSpec spec) {
+		self.tracks = spec.tracks;
+		self.channels = spec.channels;
+		self.frames = spec.frames;
+		self.sampleRate = spec.sampleRate;
+		self.framesPerBucket = [];
+		self.minVals = [];
+		self.maxVals = [];
+		self.rmsVals = [];
+		self.levels = [];
+	}
+
+	/// Appends one LOD mipmap level to the pyramid.
+	public void addLevel(SignalPeakLodLevel lodLevel) {
+		self.framesPerBucket.push(lodLevel.framesPerBucket);
+		self.minVals.push(lodLevel.minVals);
+		self.maxVals.push(lodLevel.maxVals);
+		self.rmsVals.push(lodLevel.rmsVals);
+		self.levels.push(lodLevel);
+	}
+
+	/// Number of populated mipmap levels.
+	public int levelCount() { return self.levels.length; }
+
+	/// Returns the mipmap level at index `level`.
+	public SignalPeakLodLevel levelAt(int level) { return self.levels[level]; }
+}
+
+/// Direct-form normalized biquad filter coefficients (`a0 = 1`).
+class DspBiquadParams {
+	/// Feedforward coefficient for the current input sample.
+	public float b0;
+	/// Feedforward coefficient for the one-sample-delayed input.
+	public float b1;
+	/// Feedforward coefficient for the two-sample-delayed input.
+	public float b2;
+	/// Normalized feedback coefficient for the one-sample-delayed output.
+	public float a1;
+	/// Normalized feedback coefficient for the two-sample-delayed output.
+	public float a2;
+	/// Whether this biquad stage is active (`false` bypasses it).
+	public bool enabled;
+
+	/// Creates a biquad coefficient descriptor.
+	public DspBiquadParams(float b0 = 1.0f, float b1 = 0.0f, float b2 = 0.0f, float a1 = 0.0f, float a2 = 0.0f, bool enabled = true) {
+		self.b0 = b0;
+		self.b1 = b1;
+		self.b2 = b2;
+		self.a1 = a1;
+		self.a2 = a2;
+		self.enabled = enabled;
+	}
+
+	/// Unity passthrough biquad descriptor.
+	class DspBiquadParams bypass() { return DspBiquadParams(1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false); }
+}
+
+/// One Cytomic TPT ZDF state-variable filter band configuration.
+class DspSvfBandParams {
+	/// Filter response topology for this band.
+	public DspSvfMode mode;
+	/// Corner or center frequency in Hz.
+	public float cutoffHz;
+	/// Resonance or shelf slope factor.
+	public float q;
+	/// Boost or cut in dB for peak and shelf modes.
+	public float gainDb;
+	/// Whether this EQ band is active (`false` bypasses it).
+	public bool enabled;
+
+	/// Creates a state-variable filter band parameter set.
+	public DspSvfBandParams(DspSvfMode mode = DSP_SVF_LOWPASS, float cutoffHz = 1000.0f, float q = 0.70710678f, float gainDb = 0.0f, bool enabled = true) {
+		self.mode = mode;
+		self.cutoffHz = cutoffHz;
+		self.q = q;
+		self.gainDb = gainDb;
+		self.enabled = enabled;
+	}
+
+	/// Low-pass band at `cutoffHz` with resonance `q`.
+	class DspSvfBandParams lowpass(float cutoffHz, float q = 0.70710678f) { return DspSvfBandParams(DSP_SVF_LOWPASS, cutoffHz, q, 0.0f, true); }
+
+	/// High-pass band at `cutoffHz` with resonance `q`.
+	class DspSvfBandParams highpass(float cutoffHz, float q = 0.70710678f) { return DspSvfBandParams(DSP_SVF_HIGHPASS, cutoffHz, q, 0.0f, true); }
+
+	/// Band-pass band at `cutoffHz` with resonance `q`.
+	class DspSvfBandParams bandpass(float cutoffHz, float q = 0.70710678f) { return DspSvfBandParams(DSP_SVF_BANDPASS, cutoffHz, q, 0.0f, true); }
+
+	/// Notch band at `cutoffHz` with resonance `q`.
+	class DspSvfBandParams notch(float cutoffHz, float q = 0.70710678f) { return DspSvfBandParams(DSP_SVF_NOTCH, cutoffHz, q, 0.0f, true); }
+
+	/// Bell/peaking EQ band at `cutoffHz`, resonance `q`, and `gainDb`.
+	class DspSvfBandParams peak(float cutoffHz, float q, float gainDb) { return DspSvfBandParams(DSP_SVF_PEAK, cutoffHz, q, gainDb, true); }
+
+	/// Low-shelf EQ band at `cutoffHz`, slope `q`, and `gainDb`.
+	class DspSvfBandParams lowShelf(float cutoffHz, float q, float gainDb) { return DspSvfBandParams(DSP_SVF_LOW_SHELF, cutoffHz, q, gainDb, true); }
+
+	/// High-shelf EQ band at `cutoffHz`, slope `q`, and `gainDb`.
+	class DspSvfBandParams highShelf(float cutoffHz, float q, float gainDb) { return DspSvfBandParams(DSP_SVF_HIGH_SHELF, cutoffHz, q, gainDb, true); }
+
+	/// All-pass phase rotation band at `cutoffHz` with resonance `q`.
+	class DspSvfBandParams allpass(float cutoffHz, float q = 0.70710678f) { return DspSvfBandParams(DSP_SVF_ALLPASS, cutoffHz, q, 0.0f, true); }
+}
+
+/// Per-track mixer routing slot describing smoothed stereo gains and PDC delay.
+class DspMixSlot {
+	/// Zero-based index of the source track in the batched signal.
+	public int trackIndex;
+	/// Linear left-channel gain at the start of the block.
+	public float startGainL;
+	/// Linear left-channel gain at the end of the block.
+	public float endGainL;
+	/// Linear right-channel gain at the start of the block.
+	public float startGainR;
+	/// Linear right-channel gain at the end of the block.
+	public float endGainR;
+	/// Integer plugin delay compensation offset in samples.
+	public int delaySamples;
+	/// Whether the track is muted in the mix.
+	public bool muted;
+	/// Whether the track is soloed in the mix.
+	public bool solo;
+
+	/// Creates a mixer strip slot descriptor for one track.
+	public DspMixSlot(int trackIndex, float startGainL = 1.0f, float endGainL = 1.0f, float startGainR = 1.0f, float endGainR = 1.0f, int delaySamples = 0, bool muted = false, bool solo = false) {
+		self.trackIndex = trackIndex;
+		self.startGainL = startGainL;
+		self.endGainL = endGainL;
+		self.startGainR = startGainR;
+		self.endGainR = endGainR;
+		self.delaySamples = delaySamples;
+		self.muted = muted;
+		self.solo = solo;
+	}
+}
+
+/// Telemetry counters and backend provenance for an `IDSP` instance.
+class DspStats {
+	/// Total DSP operations dispatched through this backend.
+	public long dispatches;
+	/// Number of operations executed on the GPU backend.
+	public long gpuDispatches;
+	/// Number of operations executed on the CPU backend.
+	public long cpuDispatches;
+	/// Human-readable description of the active backend and device.
+	public string backendName;
+	/// Whether this backend executes on a hardware GPU compute device.
+	public bool isHardwareGpu;
+
+	/// Creates a snapshot of DSP backend dispatch statistics.
+	public DspStats(long dispatches = 0L, long gpuDispatches = 0L, long cpuDispatches = 0L, string backendName = "", bool isHardwareGpu = false) {
+		self.dispatches = dispatches;
+		self.gpuDispatches = gpuDispatches;
+		self.cpuDispatches = cpuDispatches;
+		self.backendName = backendName;
+		self.isHardwareGpu = isHardwareGpu;
+	}
+
+	/// Returns an independent copy of these statistics.
+	public DspStats copy() { return DspStats(self.dispatches, self.gpuDispatches, self.cpuDispatches, self.backendName, self.isHardwareGpu); }
+}
+
+/// Dynamics processor configuration supporting Compressor, Limiter, Noise Gate, and Split-Band De-Esser.
+class DspDynamicsParams {
+	/// Detection threshold (or limiter ceiling) in dBFS.
+	public float thresholdDb;
+	/// Compression or gating ratio (clamped to at least `1.0`).
+	public float ratio;
+	/// Soft-knee transition width around `thresholdDb` in dB.
+	public float kneeDb;
+	/// Envelope attack time constant in milliseconds.
+	public float attackMs;
+	/// Envelope release time constant in milliseconds.
+	public float releaseMs;
+	/// Gate hold time before release begins, in milliseconds.
+	public float holdMs;
+	/// Post-gain-reduction makeup gain in dB.
+	public float makeupDb;
+	/// Gate close-threshold offset below `thresholdDb`, in dB.
+	public float hysteresisDb;
+	/// Whether to run in noise-gate mode instead of compressor/limiter mode.
+	public bool isGate;
+	/// Parallel wet/dry blend factor in `[0, 1]`.
+	public float mix;
+	/// Sidechain detector high-pass cutoff frequency in Hz (`0` disables filtering).
+	public float scHpfHz;
+	/// Lookahead buffer length in milliseconds (clamped to `[0, 20]`).
+	public float lookaheadMs;
+
+	/// Creates a dynamics processor parameter descriptor.
+	public DspDynamicsParams(float thresholdDb = -18.0f, float ratio = 4.0f, float kneeDb = 6.0f, float attackMs = 5.0f, float releaseMs = 80.0f, float holdMs = 0.0f, float makeupDb = 0.0f, float hysteresisDb = 0.0f, bool isGate = false, float mix = 1.0f, float scHpfHz = 0.0f, float lookaheadMs = 0.0f) {
+		self.thresholdDb = thresholdDb;
+		self.ratio = ratio < 1.0f ? 1.0f : ratio;
+		self.kneeDb = kneeDb < 0.0f ? 0.0f : kneeDb;
+		self.attackMs = attackMs < 0.05f ? 0.05f : attackMs;
+		self.releaseMs = releaseMs < 1.0f ? 1.0f : releaseMs;
+		self.holdMs = holdMs < 0.0f ? 0.0f : holdMs;
+		self.makeupDb = makeupDb;
+		self.hysteresisDb = hysteresisDb < 0.0f ? 0.0f : hysteresisDb;
+		self.isGate = isGate;
+		self.mix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
+		self.scHpfHz = scHpfHz < 0.0f ? 0.0f : scHpfHz;
+		self.lookaheadMs = lookaheadMs < 0.0f ? 0.0f : (lookaheadMs > 20.0f ? 20.0f : lookaheadMs);
+	}
+
+	/// Soft-knee VCA/FET style compressor preset.
+	class DspDynamicsParams compressor(float thresholdDb = -18.0f, float ratio = 4.0f, float kneeDb = 6.0f, float attackMs = 5.0f, float releaseMs = 80.0f, float makeupDb = 0.0f, float mix = 1.0f, float scHpfHz = 0.0f) { return DspDynamicsParams(thresholdDb, ratio, kneeDb, attackMs, releaseMs, 0.0f, makeupDb, 0.0f, false, mix, scHpfHz, 0.0f); }
+
+	/// Lookahead brickwall limiter preset.
+	class DspDynamicsParams limiter(float ceilingDb = -1.0f, float releaseMs = 60.0f, float lookaheadMs = 2.0f) { return DspDynamicsParams(ceilingDb, 100.0f, 0.5f, 0.1f, releaseMs, 0.0f, 0.0f, 0.0f, false, 1.0f, 0.0f, lookaheadMs); }
+
+	/// Noise gate with hysteresis and hold time.
+	class DspDynamicsParams gate(float thresholdDb = -40.0f, float ratio = 12.0f, float hysteresisDb = 4.0f, float attackMs = 1.0f, float holdMs = 30.0f, float releaseMs = 100.0f, float scHpfHz = 0.0f) { return DspDynamicsParams(thresholdDb, ratio, 2.0f, attackMs, releaseMs, holdMs, 0.0f, hysteresisDb, true, 1.0f, scHpfHz, 0.0f); }
+
+	/// Split-band or sidechain de-esser preset.
+	class DspDynamicsParams deEsser(float thresholdDb = -24.0f, float ratio = 6.0f, float scHpfHz = 5500.0f) { return DspDynamicsParams(thresholdDb, ratio, 4.0f, 1.0f, 40.0f, 0.0f, 0.0f, 0.0f, false, 1.0f, scHpfHz, 0.0f); }
+}
+
+/// Multi-voice modulated fractional delay descriptor powering Stereo/Ping-Pong Delay, Chorus, Flanger, and Phaser.
+class DspModDelayParams {
+	/// Center delay time in milliseconds (clamped to `[0.1, 2000]`).
+	public float baseDelayMs;
+	/// LFO delay-time modulation excursion in milliseconds.
+	public float modDepthMs;
+	/// LFO modulation frequency in Hz.
+	public float lfoRateHz;
+	/// Initial LFO phase offset in radians.
+	public float lfoPhaseOffset;
+	/// Feedback gain in `[-0.98, 0.98]` (negative values invert phase).
+	public float feedback;
+	/// One-pole low-pass cutoff in Hz applied inside the feedback loop (`0` disables damping).
+	public float dampingHz;
+	/// Wet/dry output blend factor in `[0, 1]`.
+	public float mix;
+	/// Number of phase-distributed modulated delay voices (`1` to `4`).
+	public int voices;
+	/// Whether stereo channels cross-feed each other in ping-pong mode.
+	public bool pingPong;
+	/// Inter-voice stereo delay spread factor in `[0, 1]`.
+	public float stereoSpread;
+
+	/// Creates a modulated fractional delay parameter set.
+	public DspModDelayParams(float baseDelayMs = 20.0f, float modDepthMs = 2.5f, float lfoRateHz = 0.5f, float lfoPhaseOffset = 0.0f, float feedback = 0.35f, float dampingHz = 8000.0f, float mix = 0.5f, int voices = 1, bool pingPong = false, float stereoSpread = 0.5f) {
+		self.baseDelayMs = baseDelayMs < 0.1f ? 0.1f : (baseDelayMs > 2000.0f ? 2000.0f : baseDelayMs);
+		self.modDepthMs = modDepthMs < 0.0f ? 0.0f : (modDepthMs > 50.0f ? 50.0f : modDepthMs);
+		self.lfoRateHz = lfoRateHz < 0.0f ? 0.0f : (lfoRateHz > 20.0f ? 20.0f : lfoRateHz);
+		self.lfoPhaseOffset = lfoPhaseOffset;
+		self.feedback = feedback < -0.98f ? -0.98f : (feedback > 0.98f ? 0.98f : feedback);
+		self.dampingHz = dampingHz < 0.0f ? 0.0f : dampingHz;
+		self.mix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
+		self.voices = voices < 1 ? 1 : (voices > 4 ? 4 : voices);
+		self.pingPong = pingPong;
+		self.stereoSpread = stereoSpread < 0.0f ? 0.0f : (stereoSpread > 1.0f ? 1.0f : stereoSpread);
+	}
+
+	/// Stereo or ping-pong feedback delay preset with HF damping.
+	class DspModDelayParams stereoDelay(float delayMs = 250.0f, float feedback = 0.4f, float dampingHz = 6000.0f, float mix = 0.35f, bool pingPong = false) { return DspModDelayParams(delayMs, 0.0f, 0.0f, 0.0f, feedback, dampingHz, mix, 1, pingPong, pingPong ? 1.0f : 0.25f); }
+
+	/// Multi-voice stereo chorus preset.
+	class DspModDelayParams chorus(float rateHz = 0.65f, float depthMs = 3.2f, int voices = 3, float mix = 0.45f) { return DspModDelayParams(14.0f, depthMs, rateHz, 0.0f, 0.12f, 10000.0f, mix, voices, false, 0.8f); }
+
+	/// Metallic sweeping flanger preset.
+	class DspModDelayParams flanger(float rateHz = 0.35f, float depthMs = 2.0f, float feedback = 0.65f, float mix = 0.5f) { return DspModDelayParams(2.8f, depthMs, rateHz, 0.0f, feedback, 12000.0f, mix, 1, false, 0.5f); }
+
+	/// Short comb/phaser sweep preset.
+	class DspModDelayParams phaser(float rateHz = 0.5f, float depthMs = 0.7f, float feedback = 0.55f, float mix = 0.5f) { return DspModDelayParams(1.2f, depthMs, rateHz, 0.0f, -feedback, 14000.0f, mix, 2, false, 0.6f); }
+}
+
+/// Sample-rate-invariant 8-line modulated Hadamard FDN reverb configuration.
+class DspReverbParams {
+	/// RT60 reverb tail decay time in seconds (clamped to `[0.1, 30]`).
+	public float decaySeconds;
+	/// Pre-delay before early diffusion in milliseconds.
+	public float preDelayMs;
+	/// High-frequency low-pass damping cutoff inside the FDN feedback loop, in Hz.
+	public float dampingHz;
+	/// All-pass diffuser feedback coefficient controlling echo density (`[0, 0.95]`).
+	public float diffusion;
+	/// Delay-line LFO modulation rate in Hz.
+	public float modRateHz;
+	/// Delay-line LFO modulation depth in milliseconds.
+	public float modDepthMs;
+	/// Delay-line length scaling factor (`[0.25, 2.5]`).
+	public float roomSize;
+	/// Wet/dry output blend factor in `[0, 1]`.
+	public float mix;
+	/// Output wet-signal high-pass cutoff frequency in Hz.
+	public float highPassHz;
+
+	/// Creates an 8-line FDN reverb parameter set.
+	public DspReverbParams(float decaySeconds = 2.0f, float preDelayMs = 12.0f, float dampingHz = 6500.0f, float diffusion = 0.7f, float modRateHz = 0.35f, float modDepthMs = 0.35f, float roomSize = 1.0f, float mix = 0.3f, float highPassHz = 60.0f) {
+		self.decaySeconds = decaySeconds < 0.1f ? 0.1f : (decaySeconds > 30.0f ? 30.0f : decaySeconds);
+		self.preDelayMs = preDelayMs < 0.0f ? 0.0f : (preDelayMs > 200.0f ? 200.0f : preDelayMs);
+		self.dampingHz = dampingHz < 200.0f ? 200.0f : dampingHz;
+		self.diffusion = diffusion < 0.0f ? 0.0f : (diffusion > 0.95f ? 0.95f : diffusion);
+		self.modRateHz = modRateHz < 0.0f ? 0.0f : (modRateHz > 5.0f ? 5.0f : modRateHz);
+		self.modDepthMs = modDepthMs < 0.0f ? 0.0f : (modDepthMs > 2.5f ? 2.5f : modDepthMs);
+		self.roomSize = roomSize < 0.25f ? 0.25f : (roomSize > 2.5f ? 2.5f : roomSize);
+		self.mix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
+		self.highPassHz = highPassHz < 5.0f ? 5.0f : highPassHz;
+	}
+
+	/// Lush concert hall preset.
+	class DspReverbParams hall(float decaySeconds = 2.6f, float mix = 0.32f) { return DspReverbParams(decaySeconds, 18.0f, 5800.0f, 0.75f, 0.3f, 0.45f, 1.2f, mix, 55.0f); }
+
+	/// Dense studio plate preset.
+	class DspReverbParams plate(float decaySeconds = 1.6f, float mix = 0.28f) { return DspReverbParams(decaySeconds, 4.0f, 8200.0f, 0.85f, 0.55f, 0.25f, 0.85f, mix, 80.0f); }
+
+	/// Tight natural room preset.
+	class DspReverbParams room(float decaySeconds = 0.75f, float mix = 0.22f) { return DspReverbParams(decaySeconds, 6.0f, 7000.0f, 0.65f, 0.2f, 0.15f, 0.55f, mix, 70.0f); }
+}
+
+/// ITU-R BS.1770-4 K-weighted loudness and 4x oversampled true-peak metrics for one track.
+class DspLoudnessMetrics {
+	/// ITU-R BS.1770-4 gated integrated loudness in LUFS.
+	public float integratedLufs;
+	/// Maximum 3-second sliding-window short-term loudness in LUFS.
+	public float shortTermLufs;
+	/// Maximum 400-ms sliding-window momentary loudness in LUFS.
+	public float momentaryLufs;
+	/// Maximum 4x oversampled linear true-peak amplitude.
+	public float truePeakLinear;
+	/// Maximum 4x oversampled true-peak level in dBTP.
+	public float truePeakDb;
+	/// Track root-mean-square level in dBFS.
+	public float rmsDb;
+
+	/// Creates a loudness and true-peak measurement snapshot.
+	public DspLoudnessMetrics(float integratedLufs = -70.0f, float shortTermLufs = -70.0f, float momentaryLufs = -70.0f, float truePeakLinear = 0.0f, float truePeakDb = -200.0f, float rmsDb = -200.0f) {
+		self.integratedLufs = integratedLufs;
+		self.shortTermLufs = shortTermLufs;
+		self.momentaryLufs = momentaryLufs;
+		self.truePeakLinear = truePeakLinear;
+		self.truePeakDb = truePeakDb;
+		self.rmsDb = rmsDb;
+	}
+}
+
+/// TD-PSOLA pitch/formant resynthesis descriptor powering PitchCorrection, VocalAlign, Melodyne, and BetterTune.
+class DspPitchShiftParams {
+	/// Fixed pitch multiplier in `[0.25, 4.0]` (`2.0` shifts up one octave).
+	public float shiftRatio;
+	/// Optional known source fundamental frequency in Hz (`0` uses pitch detection).
+	public float sourceHz;
+	/// Optional target fundamental frequency in Hz (`0` uses `shiftRatio`).
+	public float targetHz;
+	/// Whether to keep the vocal formant envelope invariant during pitch shifting.
+	public bool preserveFormants;
+	/// Zero-crossing-rate threshold in `[0, 1]` above which unvoiced sibilants blend dry.
+	public float sibilantDryThreshold;
+	/// Wet/dry output blend factor in `[0, 1]`.
+	public float mix;
+	/// Optional time-varying pitch-ratio contour sampled across the buffer.
+	public Vector<float> ratioContour;
+
+	/// Creates a TD-PSOLA pitch shifting parameter set.
+	public DspPitchShiftParams(float shiftRatio = 1.0f, float sourceHz = 0.0f, float targetHz = 0.0f, bool preserveFormants = true, float sibilantDryThreshold = 0.35f, float mix = 1.0f, Vector<float>? ratioContour = null) {
+		self.shiftRatio = shiftRatio < 0.25f ? 0.25f : (shiftRatio > 4.0f ? 4.0f : shiftRatio);
+		self.sourceHz = sourceHz < 0.0f ? 0.0f : sourceHz;
+		self.targetHz = targetHz < 0.0f ? 0.0f : targetHz;
+		self.preserveFormants = preserveFormants;
+		self.sibilantDryThreshold = sibilantDryThreshold < 0.0f ? 0.0f : (sibilantDryThreshold > 1.0f ? 1.0f : sibilantDryThreshold);
+		self.mix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
+		self.ratioContour = ratioContour != null ? ratioContour.copy() : [];
+	}
+
+	/// Creates a fixed-ratio pitch shifter with formant preservation enabled by default.
+	class DspPitchShiftParams byRatio(float ratio, bool preserveFormants = true, float sourceHz = 0.0f) { return DspPitchShiftParams(ratio, sourceHz, 0.0f, preserveFormants, 0.35f, 1.0f, null); }
+
+	/// Creates a target-frequency tuner (`targetHz` derived against detected or supplied `sourceHz`).
+	class DspPitchShiftParams toFrequency(float targetHz, float sourceHz = 0.0f, bool preserveFormants = true) { return DspPitchShiftParams(1.0f, sourceHz, targetHz, preserveFormants, 0.35f, 1.0f, null); }
+}
+
+/// Anti-aliased oscillator waveform shape for `renderPolyBlepBatch`.
+enum DspOscWaveform {
+	DSP_OSC_SINE,
+	DSP_OSC_SAW,
+	DSP_OSC_SQUARE,
+	DSP_OSC_TRIANGLE
+};
+
+/// Single PolyBLEP/PolyBLAMP synthesizer voice configuration.
+class DspOscVoiceParams {
+	/// Zero-based destination track index in the output signal.
+	public int trackIndex;
+	/// Band-limited oscillator waveform shape.
+	public DspOscWaveform waveform;
+	/// Starting oscillator frequency in Hz.
+	public float frequencyHz;
+	/// Ending oscillator frequency in Hz for linear pitch glide across the block.
+	public float endFrequencyHz;
+	/// Initial normalized phase in `[0, 1)`.
+	public float phase;
+	/// Duty cycle for square waves in `[0.05, 0.95]`.
+	public float pulseWidth;
+	/// Linear amplitude gain at the start of the block.
+	public float startGain;
+	/// Linear amplitude gain at the end of the block.
+	public float endGain;
+	/// Stereo pan position from `-1.0` (left) to `1.0` (right).
+	public float pan;
+	/// Fine pitch detune offset in cents.
+	public float detuneCents;
+
+	/// Creates one band-limited oscillator voice descriptor.
+	public DspOscVoiceParams(int trackIndex = 0, DspOscWaveform waveform = DSP_OSC_SAW, float frequencyHz = 440.0f, float endFrequencyHz = 0.0f, float phase = 0.0f, float pulseWidth = 0.5f, float startGain = 0.5f, float endGain = 0.5f, float pan = 0.0f, float detuneCents = 0.0f) {
+		self.trackIndex = trackIndex < 0 ? 0 : trackIndex;
+		self.waveform = waveform;
+		self.frequencyHz = frequencyHz < 0.0f ? 0.0f : frequencyHz;
+		self.endFrequencyHz = endFrequencyHz <= 0.0f ? self.frequencyHz : endFrequencyHz;
+		self.phase = phase;
+		self.pulseWidth = pulseWidth < 0.05f ? 0.05f : (pulseWidth > 0.95f ? 0.95f : pulseWidth);
+		self.startGain = startGain;
+		self.endGain = endGain;
+		self.pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+		self.detuneCents = detuneCents;
+	}
+}
+
+/// Single 4-point Hermite sample playback voice configuration for samplers, drum machines, and resamplers.
+class DspSampleVoiceParams {
+	/// Zero-based track index to read samples from in the source bank.
+	public int sourceTrack;
+	/// Zero-based track index to mix rendered audio into in the output signal.
+	public int targetTrack;
+	/// Fractional starting frame offset in the source track.
+	public float startPosition;
+	/// Starting playback speed ratio (`1.0` plays at original pitch).
+	public float playbackRate;
+	/// Ending playback speed ratio for linear pitch-ramp interpolation.
+	public float endPlaybackRate;
+	/// Linear amplitude gain at the start of the block.
+	public float startGain;
+	/// Linear amplitude gain at the end of the block.
+	public float endGain;
+	/// Stereo pan position from `-1.0` (left) to `1.0` (right).
+	public float pan;
+	/// Inclusive loop start frame index.
+	public int loopStart;
+	/// Exclusive loop end frame index (`<= loopStart` disables looping).
+	public int loopEnd;
+
+	/// Creates one Hermite sample playback voice descriptor.
+	public DspSampleVoiceParams(int sourceTrack = 0, int targetTrack = 0, float startPosition = 0.0f, float playbackRate = 1.0f, float endPlaybackRate = 0.0f, float startGain = 1.0f, float endGain = 1.0f, float pan = 0.0f, int loopStart = 0, int loopEnd = 0) {
+		self.sourceTrack = sourceTrack < 0 ? 0 : sourceTrack;
+		self.targetTrack = targetTrack < 0 ? 0 : targetTrack;
+		self.startPosition = startPosition < 0.0f ? 0.0f : startPosition;
+		self.playbackRate = playbackRate < 0.0f ? 0.0f : playbackRate;
+		self.endPlaybackRate = endPlaybackRate <= 0.0f ? self.playbackRate : endPlaybackRate;
+		self.startGain = startGain;
+		self.endGain = endGain;
+		self.pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+		self.loopStart = loopStart < 0 ? 0 : loopStart;
+		self.loopEnd = loopEnd < 0 ? 0 : loopEnd;
+	}
+}
+
+/// Fused multi-stage channel strip configuration (`4-band Cytomic SVF EQ -> Dynamics -> 4x Tape Drive -> Gain/Pan`).
+class DspChannelStripParams {
+	/// Up to 4 Cytomic TPT state-variable EQ bands applied in series.
+	public Vector<DspSvfBandParams> eqBands;
+	/// Whether the EQ stage is enabled.
+	public bool enableEq;
+	/// Dynamics stage configuration (compressor, limiter, gate, or de-esser).
+	public DspDynamicsParams dynamics;
+	/// Whether the dynamics stage is enabled.
+	public bool enableDynamics;
+	/// Input saturation drive multiplier for the waveshaper stage.
+	public float drive;
+	/// Post-waveshaper linear output trim gain.
+	public float driveOutputGain;
+	/// Wet/dry saturation blend factor in `[0, 1]`.
+	public float driveMix;
+	/// Whether the saturation stage runs at 4x oversampling to suppress aliasing.
+	public bool driveOversample4x;
+	/// Whether the tape-drive saturation stage is active.
+	public bool enableDrive;
+	/// Per-track starting left-channel linear gain (empty defaults to `1.0`).
+	public Vector<float> startGainL;
+	/// Per-track ending left-channel linear gain (empty defaults to `1.0`).
+	public Vector<float> endGainL;
+	/// Per-track starting right-channel linear gain (empty defaults to `1.0`).
+	public Vector<float> startGainR;
+	/// Per-track ending right-channel linear gain (empty defaults to `1.0`).
+	public Vector<float> endGainR;
+
+	/// Creates a fused channel strip parameter set. Empty gain vectors default to unity (`1.0f`).
+	public DspChannelStripParams(Vector<DspSvfBandParams> eqBands, DspDynamicsParams dynamics, float drive = 1.0f, float driveOutputGain = 1.0f, float driveMix = 0.0f, bool driveOversample4x = true, bool enableEq = true, bool enableDynamics = true, bool enableDrive = true) {
+		self.eqBands = eqBands;
+		self.enableEq = enableEq;
+		self.dynamics = dynamics;
+		self.enableDynamics = enableDynamics;
+		self.drive = drive < 1.0e-4f ? 1.0e-4f : drive;
+		self.driveOutputGain = driveOutputGain;
+		self.driveMix = driveMix < 0.0f ? 0.0f : (driveMix > 1.0f ? 1.0f : driveMix);
+		self.driveOversample4x = driveOversample4x;
+		self.enableDrive = enableDrive && self.driveMix > 0.0f;
+		self.startGainL = [];
+		self.endGainL = [];
+		self.startGainR = [];
+		self.endGainR = [];
+	}
+
+	/// Sets per-track stereo gain/pan ramp vectors applied at the output of the fused strip.
+	public void setGainPanRamp(Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
+		self.startGainL = startGainL;
+		self.endGainL = endGainL;
+		self.startGainR = startGainR;
+		self.endGainR = endGainR;
+	}
+}
+
+/// Scalar parameter bundle passed to `DspCpuDelayRing.processTrack` for zero-ARC inline CPU delay execution.
+struct DspCpuModDelayArgs {
+	int channels;
+	int frames;
+	int bufLen;
+	int bufMask;
+	int writeIdx;
+	int voices;
+	int pingPong;
+	int useDamping;
+	int useState;
+	float baseDelaySamples;
+	float modDepthSamples;
+	float lfoCos0;
+	float lfoSin0;
+	float lfoDCos;
+	float lfoDSin;
+	float chPhaseCos;
+	float chPhaseSin;
+	float lfoPhase0;
+	float lfoOmega;
+	float feedback;
+	float dampAlpha;
+	float mix;
+	float stereoSpread;
+};
+
+/// Per-track inline delay ring buffer for zero-ARC, zero-contention multi-core CPU delay processing (`<= 8192` floats).
+class DspCpuDelayRing {
+	/// Inline per-track delay ring storage (`<= 8192` floats) avoiding ARC traffic on worker threads.
+	public float data[8192];
+
+	/// Creates a zero-initialized inline CPU delay ring.
+	public DspCpuDelayRing() {}
+
+	/// Zeroes the first `count` floats (capped at 8192) of the inline delay ring.
+	public void zero(int count) {
+		int limit = count < 8192 ? count : 8192;
+		for (int i = 0; i < limit; i++) { self.data[i] = 0.0f; }
+	}
+
+	/// Runs 1..4 voice modulated Catmull-Rom cubic fractional delay directly against `self.data` with zero ARC retain/release.
+	public void processTrack(Array<float> localIn, Array<float> localOut, Array<float> localLp, DspCpuModDelayArgs a) {
+		int bufLen = a.bufLen;
+		int bufMask = a.bufMask;
+		int frames = a.frames;
+		int channels = a.channels;
+		float dryMix = 1.0f - a.mix;
+		float invVoices = 1.0f / (float)a.voices;
+		float maxDelay = (float)(bufLen - 4);
+		float spreadScale = a.voices > 1 ? a.stereoSpread * 0.25f * a.baseDelaySamples / (float)(a.voices - 1) : 0.0f;
+		float spreadBias = a.voices > 1 ? -0.5f * a.stereoSpread * 0.25f * a.baseDelaySamples : 0.0f;
+
+		float lp0 = 0.0f;
+		float lp1 = 0.0f;
+		if (a.useState != 0) {
+			lp0 = localLp[0];
+			if (channels == 2) { lp1 = localLp[1]; }
+		}
+		int writeIdx = a.writeIdx;
+		float re0 = a.lfoCos0;
+		float im0 = a.lfoSin0;
+		float re1 = re0 * a.chPhaseCos - im0 * a.chPhaseSin;
+		float im1 = re0 * a.chPhaseSin + im0 * a.chPhaseCos;
+
+		for (int f = 0; f < frames; f++) {
+			float fWriteBase = (float)(writeIdx + bufLen);
+			float x0 = localIn[f];
+			float voiceSum0 = 0.0f;
+			for (int v = 0; v < a.voices; v++) {
+				float vSin = dspModVoiceSin(re0, im0, v, a.voices);
+				float d = clamp(a.baseDelaySamples + spreadBias + (float)v * spreadScale + a.modDepthSamples * vSin, 1.0f, maxDelay);
+				float readPos = fWriteBase - d;
+				int rawI = (int)readPos;
+				float frac = readPos - (float)rawI;
+				int i0 = rawI & bufMask;
+				int im1Idx = (i0 - 1) & bufMask;
+				int ip1 = (i0 + 1) & bufMask;
+				int ip2 = (i0 + 2) & bufMask;
+				voiceSum0 = voiceSum0 + dspCatmullRom(self.data[im1Idx], self.data[i0], self.data[ip1], self.data[ip2], frac);
+			}
+			float wet0 = voiceSum0 * invVoices;
+			float fb0 = wet0;
+			if (a.useDamping != 0) {
+				lp0 = dspSanitizeSample(lp0 + a.dampAlpha * (wet0 - lp0));
+				fb0 = lp0;
+			}
+			localOut[f] = x0 * dryMix + wet0 * a.mix;
+
+			if (channels == 2) {
+				float x1 = localIn[frames + f];
+				float voiceSum1 = 0.0f;
+				for (int v = 0; v < a.voices; v++) {
+					float vSin = dspModVoiceSin(re1, im1, v, a.voices);
+					float d = clamp(a.baseDelaySamples + spreadBias + (float)v * spreadScale + a.modDepthSamples * vSin, 1.0f, maxDelay);
+					float readPos = fWriteBase - d;
+					int rawI = (int)readPos;
+					float frac = readPos - (float)rawI;
+					int i0 = rawI & bufMask;
+					int im1Idx = (i0 - 1) & bufMask;
+					int ip1 = (i0 + 1) & bufMask;
+					int ip2 = (i0 + 2) & bufMask;
+					voiceSum1 = voiceSum1 + dspCatmullRom(self.data[bufLen + im1Idx], self.data[bufLen + i0], self.data[bufLen + ip1], self.data[bufLen + ip2], frac);
+				}
+				float wet1 = voiceSum1 * invVoices;
+				float fb1 = wet1;
+				if (a.useDamping != 0) {
+					lp1 = dspSanitizeSample(lp1 + a.dampAlpha * (wet1 - lp1));
+					fb1 = lp1;
+				}
+				localOut[frames + f] = x1 * dryMix + wet1 * a.mix;
+				if (a.pingPong != 0) {
+					self.data[writeIdx] = dspSanitizeSample(x0 + a.feedback * fb1);
+					self.data[bufLen + writeIdx] = dspSanitizeSample(x1 + a.feedback * fb0);
+				} else {
+					self.data[writeIdx] = dspSanitizeSample(x0 + a.feedback * fb0);
+					self.data[bufLen + writeIdx] = dspSanitizeSample(x1 + a.feedback * fb1);
+				}
+			} else {
+				self.data[writeIdx] = dspSanitizeSample(x0 + a.feedback * fb0);
+			}
+			writeIdx = (writeIdx + 1) & bufMask;
+
+			if ((f & 63) == 63) {
+				float nextAngle = a.lfoPhase0 + (float)(f + 1) * a.lfoOmega;
+				re0 = cos(nextAngle);
+				im0 = sin(nextAngle);
+			} else {
+				float nRe0 = re0 * a.lfoDCos - im0 * a.lfoDSin;
+				float nIm0 = re0 * a.lfoDSin + im0 * a.lfoDCos;
+				re0 = nRe0;
+				im0 = nIm0;
+			}
+			re1 = re0 * a.chPhaseCos - im0 * a.chPhaseSin;
+			im1 = re0 * a.chPhaseSin + im0 * a.chPhaseCos;
+		}
+		if (a.useState != 0) {
+			localLp[0] = lp0;
+			if (channels == 2) { localLp[1] = lp1; }
+		}
+	}
+}
+
+/// Scalar parameter bundle passed to `DspCpuReverbRing.processTrack` for zero-ARC inline CPU FDN reverb execution.
+struct DspCpuReverbArgs {
+	int channels;
+	int frames;
+	int preLen;
+	int preIdx;
+	int useState;
+	int apOff0;
+	int apOff1;
+	int apOff2;
+	int apOff3;
+	int apLen0;
+	int apLen1;
+	int apLen2;
+	int apLen3;
+	int apIdx0;
+	int apIdx1;
+	int apIdx2;
+	int apIdx3;
+	int fOff0;
+	int fOff1;
+	int fOff2;
+	int fOff3;
+	int fOff4;
+	int fOff5;
+	int fOff6;
+	int fOff7;
+	int fLen0;
+	int fLen1;
+	int fLen2;
+	int fLen3;
+	int fLen4;
+	int fLen5;
+	int fLen6;
+	int fLen7;
+	int fdnIdx0;
+	int fdnIdx1;
+	int fdnIdx2;
+	int fdnIdx3;
+	int fdnIdx4;
+	int fdnIdx5;
+	int fdnIdx6;
+	int fdnIdx7;
+	float fGain0;
+	float fGain1;
+	float fGain2;
+	float fGain3;
+	float fGain4;
+	float fGain5;
+	float fGain6;
+	float fGain7;
+	float diffG;
+	float dampA;
+	float modD;
+	float lfoCos0;
+	float lfoSin0;
+	float lfoDCos;
+	float lfoDSin;
+	float lfoPhase0;
+	float lfoOmega;
+	float mix;
+	float hpPole;
+};
+
+/// Per-track inline FDN reverb ring buffer for zero-ARC, zero-contention multi-core CPU reverb processing (`<= 24576` floats).
+class DspCpuReverbRing {
+	/// Inline per-track FDN reverb ring storage (`<= 24576` floats) avoiding ARC traffic on worker threads.
+	public float data[24576];
+
+	/// Creates a zero-initialized inline CPU reverb ring.
+	public DspCpuReverbRing() {}
+
+	/// Zeroes the first `count` floats (capped at 24576) of the inline reverb ring.
+	public void zero(int count) {
+		int limit = count < 24576 ? count : 24576;
+		for (int i = 0; i < limit; i++) { self.data[i] = 0.0f; }
+	}
+
+	/// Runs 8-line modulated Walsh-Hadamard FDN reverb directly against `self.data` with zero ARC retain/release.
+	public void processTrack(Array<float> localIn, Array<float> localOut, Array<float> localSt, DspCpuReverbArgs a) {
+		int channels = a.channels;
+		int frames = a.frames;
+		int preLen = a.preLen;
+		int preIdx = a.preIdx;
+		int apOff0 = a.apOff0;
+		int apOff1 = a.apOff1;
+		int apOff2 = a.apOff2;
+		int apOff3 = a.apOff3;
+		int apLen0 = a.apLen0;
+		int apLen1 = a.apLen1;
+		int apLen2 = a.apLen2;
+		int apLen3 = a.apLen3;
+		int apIdx0 = a.apIdx0;
+		int apIdx1 = a.apIdx1;
+		int apIdx2 = a.apIdx2;
+		int apIdx3 = a.apIdx3;
+		int fOff0 = a.fOff0;
+		int fOff1 = a.fOff1;
+		int fOff2 = a.fOff2;
+		int fOff3 = a.fOff3;
+		int fOff4 = a.fOff4;
+		int fOff5 = a.fOff5;
+		int fOff6 = a.fOff6;
+		int fOff7 = a.fOff7;
+		int fLen0 = a.fLen0;
+		int fLen1 = a.fLen1;
+		int fLen2 = a.fLen2;
+		int fLen3 = a.fLen3;
+		int fLen4 = a.fLen4;
+		int fLen5 = a.fLen5;
+		int fLen6 = a.fLen6;
+		int fLen7 = a.fLen7;
+		int fdnIdx0 = a.fdnIdx0;
+		int fdnIdx1 = a.fdnIdx1;
+		int fdnIdx2 = a.fdnIdx2;
+		int fdnIdx3 = a.fdnIdx3;
+		int fdnIdx4 = a.fdnIdx4;
+		int fdnIdx5 = a.fdnIdx5;
+		int fdnIdx6 = a.fdnIdx6;
+		int fdnIdx7 = a.fdnIdx7;
+		float fGain0 = a.fGain0;
+		float fGain1 = a.fGain1;
+		float fGain2 = a.fGain2;
+		float fGain3 = a.fGain3;
+		float fGain4 = a.fGain4;
+		float fGain5 = a.fGain5;
+		float fGain6 = a.fGain6;
+		float fGain7 = a.fGain7;
+		float diffG = a.diffG;
+		float dampA = a.dampA;
+		float modD = a.modD;
+		float hpPole = a.hpPole;
+		float mix = a.mix;
+		float dryMix = 1.0f - mix;
+		float invChannels = 1.0f / (float)channels;
+		float lfoDCos = a.lfoDCos;
+		float lfoDSin = a.lfoDSin;
+		bool isStereo = channels == 2;
+
+		float lp0 = 0.0f;
+		float lp1 = 0.0f;
+		float lp2 = 0.0f;
+		float lp3 = 0.0f;
+		float lp4 = 0.0f;
+		float lp5 = 0.0f;
+		float lp6 = 0.0f;
+		float lp7 = 0.0f;
+		float hpPrevXL = 0.0f;
+		float hpPrevYL = 0.0f;
+		float hpPrevXR = 0.0f;
+		float hpPrevYR = 0.0f;
+		if (a.useState != 0) {
+			lp0 = localSt[0];
+			lp1 = localSt[1];
+			lp2 = localSt[2];
+			lp3 = localSt[3];
+			lp4 = localSt[4];
+			lp5 = localSt[5];
+			lp6 = localSt[6];
+			lp7 = localSt[7];
+			hpPrevXL = localSt[8];
+			hpPrevYL = localSt[9];
+			hpPrevXR = localSt[10];
+			hpPrevYR = localSt[11];
+		}
+		float re = a.lfoCos0;
+		float im = a.lfoSin0;
+
+		for (int f = 0; f < frames; f++) {
+			float dry0 = 0.0f;
+			float dry1 = 0.0f;
+			float mono = 0.0f;
+			if (isStereo) {
+				dry0 = localIn[f];
+				dry1 = localIn[frames + f];
+				mono = 0.5f * (dry0 + dry1);
+			} else {
+				for (int c = 0; c < channels; c++) { mono = mono + localIn[c * frames + f]; }
+				mono = mono * invChannels;
+			}
+
+			float preOut = mono;
+			if (preLen > 1) {
+				preOut = self.data[preIdx];
+				self.data[preIdx] = mono;
+				preIdx = preIdx + 1;
+				if (preIdx >= preLen) { preIdx = 0; }
+			}
+
+			int aSlot = apOff0 + apIdx0;
+			float delayed = self.data[aSlot];
+			float v = dspSanitizeSample(preOut + diffG * delayed);
+			self.data[aSlot] = v;
+			float diff = delayed - diffG * v;
+			apIdx0 = apIdx0 + 1;
+			if (apIdx0 >= apLen0) { apIdx0 = 0; }
+
+			aSlot = apOff1 + apIdx1;
+			delayed = self.data[aSlot];
+			v = dspSanitizeSample(diff + diffG * delayed);
+			self.data[aSlot] = v;
+			diff = delayed - diffG * v;
+			apIdx1 = apIdx1 + 1;
+			if (apIdx1 >= apLen1) { apIdx1 = 0; }
+
+			aSlot = apOff2 + apIdx2;
+			delayed = self.data[aSlot];
+			v = dspSanitizeSample(diff + diffG * delayed);
+			self.data[aSlot] = v;
+			diff = delayed - diffG * v;
+			apIdx2 = apIdx2 + 1;
+			if (apIdx2 >= apLen2) { apIdx2 = 0; }
+
+			aSlot = apOff3 + apIdx3;
+			delayed = self.data[aSlot];
+			v = dspSanitizeSample(diff + diffG * delayed);
+			self.data[aSlot] = v;
+			diff = delayed - diffG * v;
+			apIdx3 = apIdx3 + 1;
+			if (apIdx3 >= apLen3) { apIdx3 = 0; }
+
+			float sLfo = im;
+			float cLfo = re;
+			float pLfo = (sLfo + cLfo) * DSP_SQRT_HALF;
+			float mLfo = (cLfo - sLfo) * DSP_SQRT_HALF;
+
+			float rPos = (float)(fdnIdx0 + fLen0) - clamp((float)(fLen0 - 4) + modD * sLfo, 1.0f, (float)(fLen0 - 2));
+			int rawI = (int)rPos;
+			float frac = rPos - (float)rawI;
+			int i0 = rawI >= fLen0 ? rawI - fLen0 : rawI;
+			int i1 = i0 + 1;
+			if (i1 >= fLen0) { i1 = 0; }
+			float raw = self.data[fOff0 + i0] * (1.0f - frac) + self.data[fOff0 + i1] * frac;
+			lp0 = dspSanitizeSample(lp0 + dampA * (raw - lp0));
+			float tap0 = lp0 * fGain0;
+
+			rPos = (float)(fdnIdx1 + fLen1) - clamp((float)(fLen1 - 4) + modD * pLfo, 1.0f, (float)(fLen1 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen1 ? rawI - fLen1 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen1) { i1 = 0; }
+			raw = self.data[fOff1 + i0] * (1.0f - frac) + self.data[fOff1 + i1] * frac;
+			lp1 = dspSanitizeSample(lp1 + dampA * (raw - lp1));
+			float tap1 = lp1 * fGain1;
+
+			rPos = (float)(fdnIdx2 + fLen2) - clamp((float)(fLen2 - 4) + modD * cLfo, 1.0f, (float)(fLen2 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen2 ? rawI - fLen2 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen2) { i1 = 0; }
+			raw = self.data[fOff2 + i0] * (1.0f - frac) + self.data[fOff2 + i1] * frac;
+			lp2 = dspSanitizeSample(lp2 + dampA * (raw - lp2));
+			float tap2 = lp2 * fGain2;
+
+			rPos = (float)(fdnIdx3 + fLen3) - clamp((float)(fLen3 - 4) + modD * mLfo, 1.0f, (float)(fLen3 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen3 ? rawI - fLen3 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen3) { i1 = 0; }
+			raw = self.data[fOff3 + i0] * (1.0f - frac) + self.data[fOff3 + i1] * frac;
+			lp3 = dspSanitizeSample(lp3 + dampA * (raw - lp3));
+			float tap3 = lp3 * fGain3;
+
+			rPos = (float)(fdnIdx4 + fLen4) - clamp((float)(fLen4 - 4) - modD * sLfo, 1.0f, (float)(fLen4 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen4 ? rawI - fLen4 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen4) { i1 = 0; }
+			raw = self.data[fOff4 + i0] * (1.0f - frac) + self.data[fOff4 + i1] * frac;
+			lp4 = dspSanitizeSample(lp4 + dampA * (raw - lp4));
+			float tap4 = lp4 * fGain4;
+
+			rPos = (float)(fdnIdx5 + fLen5) - clamp((float)(fLen5 - 4) - modD * pLfo, 1.0f, (float)(fLen5 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen5 ? rawI - fLen5 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen5) { i1 = 0; }
+			raw = self.data[fOff5 + i0] * (1.0f - frac) + self.data[fOff5 + i1] * frac;
+			lp5 = dspSanitizeSample(lp5 + dampA * (raw - lp5));
+			float tap5 = lp5 * fGain5;
+
+			rPos = (float)(fdnIdx6 + fLen6) - clamp((float)(fLen6 - 4) - modD * cLfo, 1.0f, (float)(fLen6 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen6 ? rawI - fLen6 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen6) { i1 = 0; }
+			raw = self.data[fOff6 + i0] * (1.0f - frac) + self.data[fOff6 + i1] * frac;
+			lp6 = dspSanitizeSample(lp6 + dampA * (raw - lp6));
+			float tap6 = lp6 * fGain6;
+
+			rPos = (float)(fdnIdx7 + fLen7) - clamp((float)(fLen7 - 4) - modD * mLfo, 1.0f, (float)(fLen7 - 2));
+			rawI = (int)rPos;
+			frac = rPos - (float)rawI;
+			i0 = rawI >= fLen7 ? rawI - fLen7 : rawI;
+			i1 = i0 + 1;
+			if (i1 >= fLen7) { i1 = 0; }
+			raw = self.data[fOff7 + i0] * (1.0f - frac) + self.data[fOff7 + i1] * frac;
+			lp7 = dspSanitizeSample(lp7 + dampA * (raw - lp7));
+			float tap7 = lp7 * fGain7;
+
+			float a0 = tap0 + tap1;
+			float a1 = tap0 - tap1;
+			float a2 = tap2 + tap3;
+			float a3 = tap2 - tap3;
+			float a4 = tap4 + tap5;
+			float a5 = tap4 - tap5;
+			float a6 = tap6 + tap7;
+			float a7 = tap6 - tap7;
+			float b0 = a0 + a2;
+			float b1 = a1 + a3;
+			float b2 = a0 - a2;
+			float b3 = a1 - a3;
+			float b4 = a4 + a6;
+			float b5 = a5 + a7;
+			float b6 = a4 - a6;
+			float b7 = a5 - a7;
+			float inj = diff * DSP_INV_SQRT8;
+
+			self.data[fOff0 + fdnIdx0] = dspSanitizeSample(inj + (b0 + b4) * DSP_INV_SQRT8);
+			fdnIdx0 = fdnIdx0 + 1;
+			if (fdnIdx0 >= fLen0) { fdnIdx0 = 0; }
+
+			self.data[fOff1 + fdnIdx1] = dspSanitizeSample(inj + (b1 + b5) * DSP_INV_SQRT8);
+			fdnIdx1 = fdnIdx1 + 1;
+			if (fdnIdx1 >= fLen1) { fdnIdx1 = 0; }
+
+			self.data[fOff2 + fdnIdx2] = dspSanitizeSample(inj + (b2 + b6) * DSP_INV_SQRT8);
+			fdnIdx2 = fdnIdx2 + 1;
+			if (fdnIdx2 >= fLen2) { fdnIdx2 = 0; }
+
+			self.data[fOff3 + fdnIdx3] = dspSanitizeSample(inj + (b3 + b7) * DSP_INV_SQRT8);
+			fdnIdx3 = fdnIdx3 + 1;
+			if (fdnIdx3 >= fLen3) { fdnIdx3 = 0; }
+
+			self.data[fOff4 + fdnIdx4] = dspSanitizeSample(inj + (b0 - b4) * DSP_INV_SQRT8);
+			fdnIdx4 = fdnIdx4 + 1;
+			if (fdnIdx4 >= fLen4) { fdnIdx4 = 0; }
+
+			self.data[fOff5 + fdnIdx5] = dspSanitizeSample(inj + (b1 - b5) * DSP_INV_SQRT8);
+			fdnIdx5 = fdnIdx5 + 1;
+			if (fdnIdx5 >= fLen5) { fdnIdx5 = 0; }
+
+			self.data[fOff6 + fdnIdx6] = dspSanitizeSample(inj + (b2 - b6) * DSP_INV_SQRT8);
+			fdnIdx6 = fdnIdx6 + 1;
+			if (fdnIdx6 >= fLen6) { fdnIdx6 = 0; }
+
+			self.data[fOff7 + fdnIdx7] = dspSanitizeSample(inj + (b3 - b7) * DSP_INV_SQRT8);
+			fdnIdx7 = fdnIdx7 + 1;
+			if (fdnIdx7 >= fLen7) { fdnIdx7 = 0; }
+
+			float rawWetL = DSP_INV_SQRT8 * (tap0 + tap2 - tap4 - tap6);
+			float rawWetR = DSP_INV_SQRT8 * (tap1 - tap3 + tap5 - tap7);
+			float wetL = dspSanitizeSample(rawWetL - hpPrevXL + hpPole * hpPrevYL);
+			hpPrevXL = rawWetL;
+			hpPrevYL = wetL;
+			float wetR = dspSanitizeSample(rawWetR - hpPrevXR + hpPole * hpPrevYR);
+			hpPrevXR = rawWetR;
+			hpPrevYR = wetR;
+
+			if (isStereo) {
+				localOut[f] = dry0 * dryMix + wetL * mix;
+				localOut[frames + f] = dry1 * dryMix + wetR * mix;
+			} else {
+				for (int c = 0; c < channels; c++) {
+					int sigIdx = c * frames + f;
+					float dry = localIn[sigIdx];
+					float w = c == 0 ? wetL : (c == 1 ? wetR : 0.5f * (wetL + wetR));
+					localOut[sigIdx] = dry * dryMix + w * mix;
+				}
+			}
+
+			if ((f & 255) == 255) {
+				float nextAngle = a.lfoPhase0 + (float)(f + 1) * a.lfoOmega;
+				re = cos(nextAngle);
+				im = sin(nextAngle);
+			} else {
+				float nextRe = re * lfoDCos - im * lfoDSin;
+				float nextIm = re * lfoDSin + im * lfoDCos;
+				re = nextRe;
+				im = nextIm;
+			}
+		}
+		if (a.useState != 0) {
+			localSt[0] = lp0;
+			localSt[1] = lp1;
+			localSt[2] = lp2;
+			localSt[3] = lp3;
+			localSt[4] = lp4;
+			localSt[5] = lp5;
+			localSt[6] = lp6;
+			localSt[7] = lp7;
+			localSt[8] = hpPrevXL;
+			localSt[9] = hpPrevYL;
+			localSt[10] = hpPrevXR;
+			localSt[11] = hpPrevYR;
+		}
+	}
+}
+
+/// Persistent per-track streaming state for fused channel strip, modulated delay, and 8-line FDN reverb rings.
+///
+/// Eliminates per-block workspace allocations and GPU zeroing while preserving continuous
+/// filter states, compressor envelopes, delay echoes, LFO phases, and reverb tails across
+/// consecutive `128`, `512`, or `4096`-frame real-time audio blocks.
+class DspChannelStripState {
+	/// Number of tracks this streaming state is sized for.
+	public int tracks;
+	/// Number of channels per track this streaming state is sized for.
+	public int channels;
+	/// Sample rate in Hz matching the bound signal stream.
+	public int sampleRate;
+	/// CPU per-plane channel strip filter and DC-blocker state (`tracks * channels * 16` floats).
+	public Array<float> stripPlaneCpu;
+	/// CPU per-track dynamics envelope and hold state (`tracks * 4` floats).
+	public Array<float> stripTrackCpu;
+	/// Persistent GPU buffer mirroring `stripPlaneCpu`, or `null` until allocated.
+	public ISignalGpuBuffer? stripPlaneGpu = null;
+	/// Persistent GPU buffer mirroring `stripTrackCpu`, or `null` until allocated.
+	public ISignalGpuBuffer? stripTrackGpu = null;
+	/// Whether CPU channel-strip state arrays have been initialized for the current stream.
+	public bool stripCpuInitialized = false;
+	/// Whether GPU channel-strip state buffers have been zero-initialized.
+	public bool stripGpuInitialized = false;
+	/// Active power-of-two delay ring length in frames per channel.
+	public int delayBufLen = 0;
+	/// Current circular write index within the modulated delay ring.
+	public int delayWriteIdx = 0;
+	/// Monotonic sample counter keeping modulated delay LFO phases continuous across blocks.
+	public long delaySampleCursor = 0L;
+	/// Per-track inline CPU delay rings used when track storage fits within 8192 floats.
+	public Vector<DspCpuDelayRing> delayInlineRingsCpu;
+	/// Per-track heap CPU delay rings used when track storage exceeds the inline capacity.
+	public Vector<Array<float>> delayFallbackRingsCpu;
+	/// CPU per-plane one-pole feedback damping filter memory (`tracks * channels` floats).
+	public Array<float> delayLpCpu;
+	/// Persistent GPU buffer holding batched modulated delay rings, or `null` until allocated.
+	public ISignalGpuBuffer? delayRingGpu = null;
+	/// Persistent GPU buffer holding per-plane feedback damping filter states, or `null` until allocated.
+	public ISignalGpuBuffer? delayLpGpu = null;
+	/// Whether CPU modulated-delay state has been initialized.
+	public bool delayCpuInitialized = false;
+	/// Whether GPU modulated-delay state buffers have been zero-initialized.
+	public bool delayGpuInitialized = false;
+	/// Floats allocated per track in the FDN reverb workspace.
+	public int reverbStride = 0;
+	/// Current write cursor in the reverb pre-delay ring.
+	public int reverbPreIdx = 0;
+	/// Current write cursor in all-pass diffuser stage 0.
+	public int reverbApIdx0 = 0;
+	/// Current write cursor in all-pass diffuser stage 1.
+	public int reverbApIdx1 = 0;
+	/// Current write cursor in all-pass diffuser stage 2.
+	public int reverbApIdx2 = 0;
+	/// Current write cursor in all-pass diffuser stage 3.
+	public int reverbApIdx3 = 0;
+	/// Current write cursor in FDN delay line 0.
+	public int reverbFdnIdx0 = 0;
+	/// Current write cursor in FDN delay line 1.
+	public int reverbFdnIdx1 = 0;
+	/// Current write cursor in FDN delay line 2.
+	public int reverbFdnIdx2 = 0;
+	/// Current write cursor in FDN delay line 3.
+	public int reverbFdnIdx3 = 0;
+	/// Current write cursor in FDN delay line 4.
+	public int reverbFdnIdx4 = 0;
+	/// Current write cursor in FDN delay line 5.
+	public int reverbFdnIdx5 = 0;
+	/// Current write cursor in FDN delay line 6.
+	public int reverbFdnIdx6 = 0;
+	/// Current write cursor in FDN delay line 7.
+	public int reverbFdnIdx7 = 0;
+	/// Monotonic sample counter keeping reverb LFO modulation continuous across blocks.
+	public long reverbSampleCursor = 0L;
+	/// Per-track inline CPU reverb workspaces used when `reverbStride <= 24576`.
+	public Vector<DspCpuReverbRing> reverbInlineRingsCpu;
+	/// Per-track heap CPU reverb workspaces used when `reverbStride > 24576`.
+	public Vector<Array<float>> reverbFallbackRingsCpu;
+	/// CPU per-track FDN damping and output high-pass state (`tracks * 12` floats).
+	public Array<float> reverbStateCpu;
+	/// Persistent GPU buffer holding batched reverb workspaces, or `null` until allocated.
+	public ISignalGpuBuffer? reverbRingGpu = null;
+	/// Persistent GPU buffer holding per-track FDN filter states, or `null` until allocated.
+	public ISignalGpuBuffer? reverbStateGpu = null;
+	/// Whether CPU reverb state has been initialized.
+	public bool reverbCpuInitialized = false;
+	/// Whether GPU reverb state buffers have been zero-initialized.
+	public bool reverbGpuInitialized = false;
+
+	/// Creates persistent streaming DSP state for `tracks` x `channels` at `sampleRate`.
+	public DspChannelStripState(int tracks, int channels, int sampleRate) {
+		if (tracks < 1) { throw f"DspChannelStripState: tracks must be >= 1, got {tracks}"; }
+		if (channels < 1) { throw f"DspChannelStripState: channels must be >= 1, got {channels}"; }
+		if (sampleRate < 8000) { throw f"DspChannelStripState: sampleRate must be >= 8000, got {sampleRate}"; }
+		self.tracks = tracks;
+		self.channels = channels;
+		self.sampleRate = sampleRate;
+		self.stripPlaneCpu = Array(0);
+		self.stripTrackCpu = Array(0);
+		self.delayInlineRingsCpu = [];
+		self.delayFallbackRingsCpu = [];
+		self.delayLpCpu = Array(0);
+		self.reverbInlineRingsCpu = [];
+		self.reverbFallbackRingsCpu = [];
+		self.reverbStateCpu = Array(0);
+	}
+
+	/// Verifies this state matches `spec`'s `(tracks, channels, sampleRate)`.
+	public void requireMatches(SignalSpec spec, string op) {
+		if (self.tracks != spec.tracks || self.channels != spec.channels || self.sampleRate != spec.sampleRate) {
+			throw f"{op}: DspChannelStripState ({self.tracks}x{self.channels}@{self.sampleRate}) does not match signal ({spec.tracks}x{spec.channels}@{spec.sampleRate})";
+		}
+	}
+
+	/// Resets all filter memories, envelopes, delay lines, reverb rings, and LFO cursors to silence.
+	public void reset() {
+		for (int i = 0; i < self.stripPlaneCpu.length; i++) { self.stripPlaneCpu[i] = 0.0f; }
+		for (int i = 0; i < self.stripTrackCpu.length; i++) { self.stripTrackCpu[i] = 0.0f; }
+		self.stripCpuInitialized = false;
+		self.stripGpuInitialized = false;
+
+		self.delayWriteIdx = 0;
+		self.delaySampleCursor = 0L;
+		int delaySpan = self.channels * self.delayBufLen;
+		for (int t = 0; t < self.delayInlineRingsCpu.length; t++) { self.delayInlineRingsCpu[t].zero(delaySpan); }
+		for (int t = 0; t < self.delayFallbackRingsCpu.length; t++) {
+			Array<float> arr = self.delayFallbackRingsCpu[t];
+			for (int i = 0; i < arr.length; i++) { arr[i] = 0.0f; }
+		}
+		for (int i = 0; i < self.delayLpCpu.length; i++) { self.delayLpCpu[i] = 0.0f; }
+		self.delayCpuInitialized = false;
+		self.delayGpuInitialized = false;
+
+		self.reverbPreIdx = 0;
+		self.reverbApIdx0 = 0;
+		self.reverbApIdx1 = 0;
+		self.reverbApIdx2 = 0;
+		self.reverbApIdx3 = 0;
+		self.reverbFdnIdx0 = 0;
+		self.reverbFdnIdx1 = 0;
+		self.reverbFdnIdx2 = 0;
+		self.reverbFdnIdx3 = 0;
+		self.reverbFdnIdx4 = 0;
+		self.reverbFdnIdx5 = 0;
+		self.reverbFdnIdx6 = 0;
+		self.reverbFdnIdx7 = 0;
+		self.reverbSampleCursor = 0L;
+		for (int t = 0; t < self.reverbInlineRingsCpu.length; t++) { self.reverbInlineRingsCpu[t].zero(self.reverbStride); }
+		for (int t = 0; t < self.reverbFallbackRingsCpu.length; t++) {
+			Array<float> arr = self.reverbFallbackRingsCpu[t];
+			for (int i = 0; i < arr.length; i++) { arr[i] = 0.0f; }
+		}
+		for (int i = 0; i < self.reverbStateCpu.length; i++) { self.reverbStateCpu[i] = 0.0f; }
+		self.reverbCpuInitialized = false;
+		self.reverbGpuInitialized = false;
+	}
+
+	/// Releases any attached GPU ring/state buffers. Idempotent.
+	public void close() {
+		if (self.stripPlaneGpu != null) { self.stripPlaneGpu.close(); self.stripPlaneGpu = null; }
+		if (self.stripTrackGpu != null) { self.stripTrackGpu.close(); self.stripTrackGpu = null; }
+		if (self.delayRingGpu != null) { self.delayRingGpu.close(); self.delayRingGpu = null; }
+		if (self.delayLpGpu != null) { self.delayLpGpu.close(); self.delayLpGpu = null; }
+		if (self.reverbRingGpu != null) { self.reverbRingGpu.close(); self.reverbRingGpu = null; }
+		if (self.reverbStateGpu != null) { self.reverbStateGpu.close(); self.reverbStateGpu = null; }
+		self.stripGpuInitialized = false;
+		self.delayGpuInitialized = false;
+		self.reverbGpuInitialized = false;
+	}
+
+	public void __del__() { self.close(); }
+}

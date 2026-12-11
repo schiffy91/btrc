@@ -92,6 +92,15 @@ int btrcAudioFault(BtrcAudioSession stream) {
     return stream ? atomic_load_explicit(&stream->fault, memory_order_acquire) : AudioInvalid;
 }
 unsigned long long btrcAudioEpoch(BtrcAudioSession stream) { return stream->epoch; }
+int btrcAudioInputLatencyFrames(BtrcAudioSession stream) {
+    return stream && stream->inputLatencyFrames > 0 ? stream->inputLatencyFrames : 0;
+}
+int btrcAudioOutputLatencyFrames(BtrcAudioSession stream) {
+    return stream && stream->outputLatencyFrames > 0 ? stream->outputLatencyFrames : 0;
+}
+int btrcAudioSafetyOffsetFrames(BtrcAudioSession stream) {
+    return stream && stream->safetyOffsetFrames > 0 ? stream->safetyOffsetFrames : 0;
+}
 int btrcAudioClose(BtrcAudioSession stream) {
     if (!stream)
         return AudioOK;

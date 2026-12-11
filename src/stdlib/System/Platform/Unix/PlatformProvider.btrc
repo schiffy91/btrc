@@ -3,6 +3,10 @@
 import Library.Core.Text.Strings;
 
 class PlatformProvider {
+	class bool isWeb() { return false; }
+
+	class bool primaryModifierIsCommand() { return __btrc_target_platform() == 1 || __btrc_target_platform() == 4; }
+
 	class int pid() { return __btrc_os_pid(); }
 
 	class int uid() { return __btrc_posix_uid(); }

@@ -35,8 +35,14 @@ class MacOSApplicationExecutor implements IControlEventWake {
 
 	public ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey) {
 		if (self._failure.failed()) { throw "Application is closed"; }
-		var result = self._scheduler.schedule(work, MacOSApplicationExecutor.now(), delaySeconds, policy, replacementKey);
-		if (result != null) { self.updateDeadline(); if (!self.requestTurn()) { throw "Application wake failed"; } }
+		unsigned long long now = MacOSApplicationExecutor.now();
+		var result = self._scheduler.schedule(work, now, delaySeconds, policy, replacementKey);
+		if (result != null) {
+			self.updateDeadline();
+			if ((delaySeconds <= 0.0 || self._scheduler.runnable(now)) && !self.requestTurn()) {
+				throw "Application wake failed";
+			}
+		}
 		return result;
 	}
 

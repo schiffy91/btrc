@@ -361,6 +361,8 @@ class SelfhostCompilerCache:
                 "-Wall",
                 "-Wextra",
                 "-Werror",
+                "-DBTRC_SINGLE_THREADED=1",
+                "-DBTRC_BATCH_FAST_RUNTIME=1",
                 "-O2",
                 str(generated),
                 *runtime_objects,

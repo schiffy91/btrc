@@ -1,0 +1,187 @@
+//! The `btrc-build` command: declarative workspace build, test, and check runner
+//! driven by `btrc.toml`.
+
+import Library.System.CLI;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Terminal.Console;
+
+import ./BuildPlanner.btrc;
+import ./BuildRunner.btrc;
+import ./WorkspaceManifest.btrc;
+
+/// Parses command-line arguments and dispatches `btrc-build` subcommands.
+class BtrcBuildCLI {
+	private CLISpec spec;
+
+	public BtrcBuildCLI() {
+		self.spec = CLISpec("btrc-build", "Declarative workspace build, test, and quality runner for btrc.toml");
+		self.spec.option("--manifest", "PATH", "Path to workspace btrc.toml (default: discover upward)", "-m");
+		self.spec.option("--dir", "DIR", "Workspace directory to run in", "-C");
+
+		CLISpec buildCmd = CLISpec("build", "Compile and link one or more declared [bin.*] targets");
+		buildCmd.flag("--release", "Build with release optimization (-O2, no debug info)");
+		buildCmd.flag("--sanitize", "Enable ASan + UBSan instrumentation");
+		buildCmd.flag("--bundle", "Assemble desktop .app bundle for targets with bundle metadata");
+		buildCmd.option("--target", "TRIPLE", "Compilation target triple (e.g. macos-arm64, linux-x86_64)");
+		buildCmd.option("--jobs", "N", "Maximum parallel build jobs", "-j");
+		buildCmd.flag("--dry-run", "Print planned build commands without executing them");
+		buildCmd.flag("--verbose", "Print commands as they execute", "-v");
+		buildCmd.positional("bin_name", "Optional binary target name(s); omit to build all", false);
+		buildCmd.allowExtraPositionals();
+
+		CLISpec testCmd = CLISpec("test", "Build and run declared [tests.*] suites");
+		testCmd.option("--filter", "SUBSTR", "Run only tests whose name or path contains SUBSTR", "-f");
+		testCmd.flag("--sanitize", "Force ASan + UBSan instrumentation on all selected suites");
+		testCmd.flag("--no-sanitize", "Disable manifest-configured sanitizers for fast iteration");
+		testCmd.option("--target", "TRIPLE", "Compilation target triple");
+		testCmd.option("--jobs", "N", "Maximum parallel test compile/run jobs", "-j");
+		testCmd.flag("--dry-run", "Print planned test commands without executing them");
+		testCmd.flag("--verbose", "Print commands and passing test output", "-v");
+		testCmd.positional("suite_name", "Optional test suite name(s); omit to run all", false);
+		testCmd.allowExtraPositionals();
+
+		CLISpec checkCmd = CLISpec("check", "Run pure-BTRC hygiene, package-layering, class-LOC, and format checks");
+		checkCmd.flag("--format", "Run btrc-format check only");
+		checkCmd.flag("--pure", "Run built-in pure-BTRC C-leakage audit only");
+		checkCmd.flag("--layers", "Run built-in [checks].layers boundary audit only");
+		checkCmd.flag("--class-loc", "Run built-in class LOC size governance audit only");
+		checkCmd.flag("--strict-warnings", "Fail check when any class LOC review flag is emitted");
+		checkCmd.flag("--dry-run", "Print planned checks without executing them");
+		checkCmd.flag("--verbose", "Print invoked check commands", "-v");
+
+		CLISpec runCmd = CLISpec("run", "Build and run a declared [bin.*] target");
+		runCmd.flag("--release", "Build in release mode before running");
+		runCmd.flag("--sanitize", "Build with ASan + UBSan before running");
+		runCmd.flag("--no-build", "Run an already-built binary without recompiling");
+		runCmd.option("--target", "TRIPLE", "Compilation target triple");
+		runCmd.option("--jobs", "N", "Maximum parallel build jobs", "-j");
+		runCmd.flag("--dry-run", "Print planned build and run commands without executing them");
+		runCmd.flag("--verbose", "Print commands as they execute", "-v");
+		runCmd.positional("bin_name", "Declared binary target name", true);
+		runCmd.allowExtraPositionals();
+
+		CLISpec taskCmd = CLISpec("task", "Execute a declared [task.*] command");
+		taskCmd.flag("--dry-run", "Print task command without executing it");
+		taskCmd.flag("--verbose", "Print task command before executing it", "-v");
+		taskCmd.positional("task_name", "Declared task name", true);
+
+		CLISpec cleanCmd = CLISpec("clean", "Remove build artifacts under [workspace].build_dir");
+		cleanCmd.flag("--all", "Also remove .btrc-cache directories across workspace members");
+		cleanCmd.flag("--dry-run", "Print paths that would be removed without deleting them");
+		cleanCmd.flag("--verbose", "Print each removed path", "-v");
+
+		CLISpec listCmd = CLISpec("list", "List discovered binaries, test suites, checks, and tasks");
+
+		self.spec.subcommand(buildCmd);
+		self.spec.subcommand(testCmd);
+		self.spec.subcommand(checkCmd);
+		self.spec.subcommand(runCmd);
+		self.spec.subcommand(taskCmd);
+		self.spec.subcommand(cleanCmd);
+		self.spec.subcommand(listCmd);
+	}
+
+	class int parseJobsFlag(CLIParsed command) {
+		if (!command.has("jobs")) { return 0; }
+		string raw = command.option("jobs").trim();
+		if (raw.isEmpty()) { throw "--jobs requires a positive integer"; }
+		long long val = 0LL;
+		for (int i = 0; i < raw.length; i++) {
+			char c = raw[i];
+			if (!Strings.isDigit(c)) { throw f"--jobs must be a positive integer, found '{raw}'"; }
+			val = val * 10LL + (long long)(c - '0');
+			if (val > 64LL) { throw f"--jobs must be between 1 and 64, found '{raw}'"; }
+		}
+		if (val < 1LL) { throw f"--jobs must be at least 1, found '{raw}'"; }
+		return (int)val;
+	}
+
+	private WorkspaceManifest loadManifest(CLIParsed rootParsed) {
+		string explicitManifest = rootParsed.option("manifest");
+		string dir = rootParsed.option("dir");
+		if (!explicitManifest.isEmpty()) {
+			return WorkspaceManifest.load(explicitManifest, dir);
+		}
+		string startDir = dir.isEmpty() ? Platform.currentDirectory() : dir;
+		string found = WorkspaceManifest.findManifest(startDir);
+		return WorkspaceManifest.load(found);
+	}
+
+	public int run(Vector<string> arguments) {
+		CLIArgs cliArgs = CLIArgs.from(arguments);
+		CLIParsed parsed = self.spec.parseArgs(cliArgs);
+		CLIParsed? sub = parsed.subcommand;
+		if (parsed.helpRequested || (sub != null && sub.helpRequested)) {
+			Console.log(sub != null && sub.helpRequested ? sub.help : parsed.help);
+			return 0;
+		}
+		if (!parsed.ok() || sub == null) {
+			Console.error(parsed.ok() ? "btrc-build: expected a command: build, test, check, run, task, clean, or list\nRun 'btrc-build --help' for usage." : f"btrc-build: {parsed.errorMessage()}");
+			return 2;
+		}
+		if (!sub.ok()) {
+			Console.error(f"btrc-build: {sub.errorMessage()}");
+			return 2;
+		}
+
+		try {
+			WorkspaceManifest manifest = self.loadManifest(parsed);
+			Toolchain toolchain = Toolchain.discover();
+			BuildRunner runner = BuildRunner(manifest, toolchain);
+
+			if (parsed.command == "list") {
+				return runner.cmdList();
+			}
+			if (parsed.command == "clean") {
+				return runner.cmdClean(sub.flag("all"), sub.flag("dry-run"), sub.flag("verbose"));
+			}
+			if (parsed.command == "task") {
+				return runner.cmdTask(sub.positional(0), sub.flag("dry-run"), sub.flag("verbose"));
+			}
+			if (parsed.command == "check") {
+				return runner.cmdCheck(sub.flag("format"), sub.flag("pure"), sub.flag("layers"), sub.flag("class-loc"), sub.flag("strict-warnings"), sub.flag("dry-run"), sub.flag("verbose"));
+			}
+			if (parsed.command == "build") {
+				BuildOptions opts = BuildOptions();
+				opts.releaseMode = sub.flag("release");
+				opts.sanitize = sub.flag("sanitize");
+				opts.bundle = sub.flag("bundle");
+				opts.target = sub.option("target");
+				opts.jobs = BtrcBuildCLI.parseJobsFlag(sub);
+				opts.dryRun = sub.flag("dry-run");
+				opts.verbose = sub.flag("verbose");
+				return runner.cmdBuild(sub.positionals, opts);
+			}
+			if (parsed.command == "test") {
+				BuildOptions opts = BuildOptions();
+				opts.sanitize = sub.flag("sanitize");
+				opts.noSanitize = sub.flag("no-sanitize");
+				opts.target = sub.option("target");
+				opts.jobs = BtrcBuildCLI.parseJobsFlag(sub);
+				opts.dryRun = sub.flag("dry-run");
+				opts.verbose = sub.flag("verbose");
+				return runner.cmdTest(sub.positionals, sub.option("filter"), opts);
+			}
+			if (parsed.command == "run") {
+				BuildOptions opts = BuildOptions();
+				opts.releaseMode = sub.flag("release");
+				opts.sanitize = sub.flag("sanitize");
+				opts.target = sub.option("target");
+				opts.jobs = BtrcBuildCLI.parseJobsFlag(sub);
+				opts.dryRun = sub.flag("dry-run");
+				opts.verbose = sub.flag("verbose");
+				string binName = sub.positional(0);
+				Vector<string> extraArgs = sub.positionals.length > 1 ? sub.positionals.slice(1, sub.positionals.length) : [];
+				return runner.cmdRun(binName, extraArgs, opts, sub.flag("no-build"));
+			}
+			Console.error(f"btrc-build: unknown command '{parsed.command}'");
+			return 2;
+		} catch (string error) {
+			Console.error(f"btrc-build: {error}");
+			return 1;
+		}
+	}
+}
+
+int main(Vector<string> arguments) { return BtrcBuildCLI().run(arguments); }

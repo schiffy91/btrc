@@ -226,9 +226,225 @@ class FeDirectiveScanner {
 		return canonical;
 	}
 
+	private class bool isFastIdentChar(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
+
+	private class bool isFastCodeChar(char c) { return (c >= 33 && c <= 126) && c != '`' && c != '$'; }
+
+	/* Comment- and string-aware byte scan that isolates only lines starting
+	 * with `import` or `#include ... .btrc` for the full grammar lexer. Falls
+	 * back to full-file lexing on any complex or potentially erroneous input. */
+	private Vector<FeDirective>? fastScanSource(string source) {
+		Vector<FeDirective> directives = [];
+		int len = source.length;
+		int pos = 0;
+		int line = 1;
+		int lineStart = 0;
+		bool sawToken = false;
+		bool multiLineCommentEndedHere = false;
+		while (pos < len) {
+			char c = source[pos];
+			if (c == ' ' || c == '\t' || c == '\r') { pos++; continue; }
+			if (c == '\n') {
+				line++;
+				pos++;
+				lineStart = pos;
+				sawToken = false;
+				multiLineCommentEndedHere = false;
+				continue;
+			}
+			if (c == '/' && pos + 1 < len) {
+				char next = source[pos + 1];
+				if (next == '/') {
+					pos = pos + 2;
+					while (pos < len && source[pos] != '\n') { pos++; }
+					continue;
+				}
+				if (next == '*') {
+					pos = pos + 2;
+					bool closed = false;
+					bool spanned = false;
+					while (pos + 1 < len) {
+						if (source[pos] == '*' && source[pos + 1] == '/') {
+							pos = pos + 2;
+							closed = true;
+							break;
+						}
+						if (source[pos] == '\n') {
+							line++;
+							lineStart = pos + 1;
+							sawToken = false;
+							spanned = true;
+						}
+						pos++;
+					}
+					if (!closed) { return null; }
+					if (spanned) { multiLineCommentEndedHere = true; }
+					continue;
+				}
+			}
+			if (!sawToken && c == '#') {
+				if (multiLineCommentEndedHere) { return null; }
+				int eol = pos + 1;
+				while (eol < len && source[eol] != '\n') { eol++; }
+				int checkEnd = eol;
+				if (checkEnd > pos && source[checkEnd - 1] == '\r') { checkEnd--; }
+				if (checkEnd > pos && source[checkEnd - 1] == '\\') { return null; }
+				string lineText = source.substring(lineStart, eol - lineStart);
+				if (lineText.contains("include") && lineText.contains(".btrc")) {
+					var found = self.lexDirectives(lineText, false, line - 1);
+					if (found == null) { return null; }
+					for item in found { directives.push(item); }
+				}
+				pos = eol;
+				sawToken = true;
+				continue;
+			}
+			if (!sawToken && c == 'i' && pos + 6 <= len && source[pos + 1] == 'm' && source[pos + 2] == 'p' && source[pos + 3] == 'o' && source[pos + 4] == 'r' && source[pos + 5] == 't' && (pos + 6 == len || !FeDirectiveScanner.isFastIdentChar(source[pos + 6]))) {
+				if (multiLineCommentEndedHere) { return null; }
+				int startLine = line;
+				int spanStart = lineStart;
+				int cur = pos + 6;
+				int braceDepth = 0;
+				bool sawSpecToken = false;
+				while (cur < len) {
+					char ch = source[cur];
+					if (ch == ' ' || ch == '\t' || ch == '\r') { cur++; continue; }
+					if (ch == '\n') {
+						if (braceDepth == 0 && sawSpecToken) { break; }
+						line++;
+						cur++;
+						lineStart = cur;
+						continue;
+					}
+					if (ch == '/' && cur + 1 < len && source[cur + 1] == '/') {
+						cur = cur + 2;
+						while (cur < len && source[cur] != '\n') { cur++; }
+						continue;
+					}
+					if (ch == '/' && cur + 1 < len && source[cur + 1] == '*') {
+						cur = cur + 2;
+						bool closed = false;
+						while (cur + 1 < len) {
+							if (source[cur] == '*' && source[cur + 1] == '/') { cur = cur + 2; closed = true; break; }
+							if (source[cur] == '\n') { line++; lineStart = cur + 1; }
+							cur++;
+						}
+						if (!closed) { return null; }
+						continue;
+					}
+					if (ch == '"') {
+						if (cur + 2 < len && source[cur + 1] == '"' && source[cur + 2] == '"') { return null; }
+						cur++;
+						bool closed = false;
+						while (cur < len && source[cur] != '\n') {
+							if (source[cur] == '\\') { cur = cur + 2; continue; }
+							if (source[cur] == '"') { cur++; closed = true; break; }
+							cur++;
+						}
+						if (!closed) { return null; }
+						sawSpecToken = true;
+						continue;
+					}
+					if (ch == '{') { braceDepth++; sawSpecToken = true; cur++; continue; }
+					if (ch == '}') {
+						braceDepth--;
+						if (braceDepth < 0) { return null; }
+						sawSpecToken = true;
+						cur++;
+						continue;
+					}
+					if (ch == ';' && braceDepth == 0) {
+						cur++;
+						while (cur < len && source[cur] != '\n') { cur++; }
+						break;
+					}
+					sawSpecToken = true;
+					cur++;
+				}
+				if (braceDepth != 0) { return null; }
+				string fragment = source.substring(spanStart, cur - spanStart);
+				var found = self.lexDirectives(fragment, false, startLine - 1);
+				if (found == null) { return null; }
+				for item in found { directives.push(item); }
+				pos = cur;
+				sawToken = true;
+				continue;
+			}
+			if (c == '"' || c == '\'') {
+				if (c == '"' && pos + 2 < len && source[pos + 1] == '"' && source[pos + 2] == '"') { return null; }
+				char quote = c;
+				pos++;
+				bool closed = false;
+				while (pos < len && source[pos] != '\n') {
+					char sc = source[pos];
+					if (sc == '\\') {
+						if (pos + 1 >= len || source[pos + 1] == '\n') { return null; }
+						pos = pos + 2;
+						continue;
+					}
+					if (sc == quote) { pos++; closed = true; break; }
+					pos++;
+				}
+				if (!closed) { return null; }
+				sawToken = true;
+				continue;
+			}
+			if ((c == 'f' || c == 'r') && pos + 1 < len && source[pos + 1] == '"') {
+				if (c == 'r') { return null; }
+				if (pos + 3 < len && source[pos + 2] == '"' && source[pos + 3] == '"') { return null; }
+				pos = pos + 2;
+				int fBrace = 0;
+				bool closed = false;
+				while (pos < len && source[pos] != '\n') {
+					char sc = source[pos];
+					if (fBrace == 0) {
+						if (sc == '\\') {
+							if (pos + 1 >= len || source[pos + 1] == '\n') { return null; }
+							pos = pos + 2;
+							continue;
+						}
+						if (sc == '"') { pos++; closed = true; break; }
+						if (sc == '{') {
+							if (pos + 1 < len && source[pos + 1] == '{') { pos = pos + 2; continue; }
+							fBrace = 1;
+							pos++;
+							continue;
+						}
+						pos++;
+					} else {
+						if (sc == '"' || sc == '\'') { return null; }
+						if (sc == '{') { fBrace++; }
+						else if (sc == '}') { fBrace--; }
+						pos++;
+					}
+				}
+				if (!closed || fBrace != 0) { return null; }
+				sawToken = true;
+				continue;
+			}
+			if (!FeDirectiveScanner.isFastCodeChar(c)) { return null; }
+			if (FeDirectiveScanner.isFastIdentChar(c)) {
+				pos++;
+				while (pos < len && FeDirectiveScanner.isFastIdentChar(source[pos])) { pos++; }
+			} else {
+				pos++;
+			}
+			sawToken = true;
+		}
+		return directives;
+	}
+
 	/* Locate whole-line import and btrc-include directives. The lexer makes
      * the scan comment- and string-aware using the pipeline grammar. */
 	private Vector<FeDirective>? scanSource(string source, bool speculative) {
+		if (!speculative && source.length > 512) {
+			var fast = self.fastScanSource(source);
+			if (fast != null) { return fast; }
+		}
+		return self.lexDirectives(source, speculative, 0);
+	}
+
+	private Vector<FeDirective>? lexDirectives(string source, bool speculative, int lineOffset) {
 		Vector<FeDirective> directives = [];
 		Lexer lexer = Lexer(source, self.grammar);
 		Vector<Token> tokens = lexer.tokenize();
@@ -257,7 +473,7 @@ class FeDirectiveScanner {
 				int specEnd = self.importTokenEnd(tokens, index + 1);
 				if (specEnd < 0) {
 					if (speculative) { return null; }
-					fprintf(stderr, "error: invalid import specification at line %d\n", token.line);
+					fprintf(stderr, "error: invalid import specification at line %d\n", token.line + lineOffset);
 					exit(1);
 				}
 				int afterDirective = specEnd;
@@ -268,7 +484,7 @@ class FeDirectiveScanner {
 				bool ownsLine = lastCol.has(endToken.line) && lastCol.get(endToken.line) == endToken.col;
 				if (ownsLine) {
 					string canonical = self.canonicalImportSpec(tokens, index + 1, specEnd);
-					directives.push(FeDirective("import", canonical, token.line, endToken.line));
+					directives.push(FeDirective("import", canonical, token.line + lineOffset, endToken.line + lineOffset));
 				}
 				index = afterDirective;
 				continue;
@@ -277,7 +493,7 @@ class FeDirectiveScanner {
 				string path = self.cIncludeBtrcPath(token.value);
 				bool isLast = lastCol.has(token.line) && lastCol.get(token.line) == token.col;
 				if (path.length > 0 && isLast) {
-					directives.push(FeDirective("btrc_include", path, token.line, token.line));
+					directives.push(FeDirective("btrc_include", path, token.line + lineOffset, token.line + lineOffset));
 				}
 			}
 			index++;
@@ -2220,10 +2436,38 @@ class FeFrontendResolver {
 		return built;
 	}
 
+	private Map<string, FeConditionedSource> conditionedCache = {};
+	private Map<string, Vector<FeDirective>> directivesCache = {};
+	private Map<string, Map<string, bool>> definedTypesCache = {};
+
+	private FeConditionedSource conditionedResult(string source, string absPath) {
+		string id = self.sourcePaths.identity(absPath);
+		if (self.conditionedCache.has(id)) { return self.conditionedCache.get(id); }
+		FeConditionedSource result = self.conditionals().condition(source, absPath);
+		self.conditionedCache.put(id, result);
+		return result;
+	}
+
+	private Vector<FeDirective> cachedDirectives(string conditionedText, string absPath) {
+		string id = self.sourcePaths.identity(absPath);
+		if (self.directivesCache.has(id)) { return self.directivesCache.get(id); }
+		Vector<FeDirective> found = self.directiveScanner.scan(conditionedText);
+		self.directivesCache.put(id, found);
+		return found;
+	}
+
+	private Map<string, bool> cachedDefinedTypeNames(string conditionedText, string absPath) {
+		string id = self.sourcePaths.identity(absPath);
+		if (self.definedTypesCache.has(id)) { return self.definedTypesCache.get(id); }
+		Map<string, bool> names = self.definedTypeNames(conditionedText);
+		self.definedTypesCache.put(id, names);
+		return names;
+	}
+
 	/* Condition one file; a conditioning error ends the compile, rendered at
 	 * its file-local position. */
 	private string conditioned(string source, string absPath, bool record = true) {
-		FeConditionedSource result = self.conditionals().condition(source, absPath);
+		FeConditionedSource result = self.conditionedResult(source, absPath);
 		FeConditionalFailure? failure = result.failure;
 		if (failure != null) {
 			fprintf(stderr, "%s\n", failure.render());
@@ -2237,7 +2481,7 @@ class FeFrontendResolver {
 
 	private FeResolutionFrame openFrame(string rawSource, string absPath) {
 		string source = self.conditioned(rawSource, absPath);
-		Vector<FeDirective> directives = self.directiveScanner.scan(source);
+		Vector<FeDirective> directives = self.cachedDirectives(source, absPath);
 		Map<int, int> byStart = {};
 		Map<int, bool> covered = {};
 		int directiveIndex = 0;
@@ -2268,6 +2512,17 @@ class FeFrontendResolver {
 			frame.queue(FePendingSource(resolved, lineNumber, true), true);
 			return;
 		}
+		FeResolvedPackages? pkgs = self.packages;
+		if (pkgs != null) {
+			string dspPkg = pkgs.dspOnlyPackageFor(frame.absPath);
+			if (!dspPkg.isEmpty()) {
+				string payload = directive.payload.trim();
+				if (payload == "Library.UI" || payload.startsWith("Library.UI.") || payload == "Library.System.FileSystem" || payload.startsWith("Library.System.FileSystem.") || payload == "Library.System.Process" || payload.startsWith("Library.System.Process.") || payload == "Library.Net" || payload.startsWith("Library.Net.") || payload == "Library.Hardware" || payload.startsWith("Library.Hardware.")) {
+					fprintf(stderr, "error: E_DSP_PACKAGE_IMPORT: dsp_only package '%s' cannot import forbidden module '%s'\n", dspPkg, payload);
+					exit(1);
+				}
+			}
+		}
 		Vector<string> paths = self.importResolver.resolveSpec(directive.payload, frame.sourceDir);
 		int index = 0;
 		while (index < paths.length) {
@@ -2276,11 +2531,34 @@ class FeFrontendResolver {
 		}
 	}
 
+	private void checkDspOnlyDependency(string importerPath, string targetPath) {
+		FeResolvedPackages? packages = self.packages;
+		if (packages == null) { return; }
+		string dspPkg = packages.dspOnlyPackageFor(importerPath);
+		if (dspPkg.isEmpty()) { return; }
+		if (targetPath.endsWith(".c")) {
+			fprintf(stderr, "error: E_DSP_PACKAGE_NATIVE: dsp_only package '%s' cannot import raw C source '%s'\n", dspPkg, targetPath);
+			exit(1);
+		}
+		string stdlibRoot = FeCanonicalPath.absolute(self.stdlib.directory());
+		string targetReal = FeCanonicalPath.absolute(targetPath);
+		string stdlibPrefix = stdlibRoot.endsWith("/") ? stdlibRoot : stdlibRoot + "/";
+		if (targetReal.startsWith(stdlibPrefix)) {
+			string rel = targetReal.substring(stdlibPrefix.length, targetReal.length - stdlibPrefix.length).replace("\\", "/");
+			if (rel.startsWith("UI/") || rel.startsWith("System/FileSystem/") || rel == "System/FileSystem.btrc" || rel.startsWith("System/Process/") || rel == "System/Process.btrc" || rel.startsWith("Net/") || rel.startsWith("Hardware/")) {
+				string moduleName = rel.endsWith(".btrc") ? "Library." + rel.substring(0, rel.length - 5).replace("/", ".") : rel;
+				fprintf(stderr, "error: E_DSP_PACKAGE_IMPORT: dsp_only package '%s' cannot import forbidden module '%s'\n", dspPkg, moduleName);
+				exit(1);
+			}
+		}
+	}
+
 	/* Splice one queued dependency into the traversal.  C sources become native
      * include lines; btrc sources push a child frame. */
 	private void enter(FeResolutionFrame frame, FePendingSource dependency, Vector<FeLine> out, Vector<FeResolutionFrame> stack) {
 		string absolute = self.sourcePaths.absolute(dependency.path);
 		self.importPolicy.check(frame.absPath, dependency.path);
+		self.checkDspOnlyDependency(frame.absPath, absolute);
 		if (!dependency.viaInclude) {
 			self.dependencies.addImport(frame.absPath, absolute);
 		}
@@ -2292,10 +2570,9 @@ class FeFrontendResolver {
 			}
 			return;
 		}
+		if (!self.beginSource(absolute)) { return; }
 		string content = self.stdlib.readSourceForCompilation(dependency.path, self.stdlibSnapshot);
-		if (self.beginSource(absolute)) {
-			stack.push(self.openFrame(content, absolute));
-		}
+		stack.push(self.openFrame(content, absolute));
 	}
 
 	/* Compose one source graph depth-first with an explicit frame stack, so
@@ -2323,15 +2600,18 @@ class FeFrontendResolver {
 		}
 	}
 
-	public FeResolvedSource resolve(string source, string sourcePath) {
+	public FeResolvedSource resolve(string source, string sourcePath, FeStdlibRootSnapshot? existingSnapshot = null) {
 		/* Each result owns a stable dependency graph. Resolver reuse must not
          * retain a prior call's include guards or dependency edges. */
 		self.included = {};
 		self.conditionalTests = [];
+		self.conditionedCache = {};
+		self.directivesCache = {};
+		self.definedTypesCache = {};
 		FeResolvedPackages? packages = self.packages;
 		self.importPolicy = FePackageImportPolicy(packages == null ? null : packages.linkPlan.target);
 		self.dependencies = FeDependencyGraphBuilder(self.sourcePaths);
-		FeStdlibRootSnapshot currentSnapshot = self.stdlib.rootSnapshot();
+		FeStdlibRootSnapshot currentSnapshot = existingSnapshot != null ? existingSnapshot : self.stdlib.rootSnapshot();
 		BtrccPhaseTimer.mark("r-snapshot");
 		self.stdlibSnapshot = currentSnapshot;
 		self.importResolver = FeImportResolver(self.stdlib, currentSnapshot, self.sourceDirectories, self.packages);
@@ -2533,12 +2813,12 @@ class FeFrontendResolver {
 			userFiles.push(path);
 			string raw = hasText ? explicitText : (FileSystem.isFile(path) ? self.stdlib.readSourceForCompilation(path, self.stdlibSnapshot) : "");
 			if (raw.isEmpty() && !hasText && !FileSystem.isFile(path)) { continue; }
-			FeConditionedSource conditioned = self.conditionals().condition(raw, path);
+			FeConditionedSource conditioned = self.conditionedResult(raw, path);
 			if (conditioned.failure != null) { continue; }
-			Map<string, bool> defined = self.definedTypeNames(conditioned.text);
+			Map<string, bool> defined = self.cachedDefinedTypeNames(conditioned.text, path);
 			for name in defined.keys() { userNames.put(name, true); }
 			string dir = self.sourcePaths.directoryName(path);
-			for directive in self.directiveScanner.scan(conditioned.text) {
+			for directive in self.cachedDirectives(conditioned.text, path) {
 				if (directive.kind == "btrc_include") {
 					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
 					if (!target.isEmpty() && !target.endsWith(".c") && !self.isStdlibPath(target)) {
@@ -2569,12 +2849,12 @@ class FeFrontendResolver {
 			if (seen.has(identity) || self.included.has(identity) || path.endsWith(".c")) { continue; }
 			seen.put(identity, true);
 			if (!FileSystem.isFile(path)) { continue; }
-			string raw = self.stdlib.readSourceForCompilation(path, self.stdlibSnapshot);
+			string raw = self.conditionedCache.has(identity) ? "" : self.stdlib.readSourceForCompilation(path, self.stdlibSnapshot);
 			string content = self.conditioned(raw, path, false);
-			if (self.namesIntersect(self.definedTypeNames(content), userNames)) { return true; }
+			if (self.namesIntersect(self.cachedDefinedTypeNames(content, path), userNames)) { return true; }
 			for implementation in self.importPolicy.providersFor(path) { pending.push(implementation); }
 			string dir = self.sourcePaths.directoryName(path);
-			for directive in self.directiveScanner.scan(content) {
+			for directive in self.cachedDirectives(content, path) {
 				if (directive.kind == "btrc_include") {
 					string target = self.importResolver.resolveIncludePath(directive.payload, dir);
 					if (!target.isEmpty()) { pending.push(target); }

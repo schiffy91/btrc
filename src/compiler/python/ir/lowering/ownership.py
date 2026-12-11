@@ -2121,7 +2121,7 @@ class OwnershipLowerer:
             result_type = self._session.type_of(expression)
             if self._is_string_concat(expression, result_type):
                 return True
-            return self._overloaded_result_is_owned(expression, expression.left, expression.op)
+            return self._overloaded_result_is_owned(expression, expression.left, expression.op, right=expression.right)
         if isinstance(expression, UnaryExpr):
             return self._overloaded_result_is_owned(expression, expression.operand, expression.op, unary=True)
         if not isinstance(expression, CallExpr):
@@ -2392,21 +2392,58 @@ class OwnershipLowerer:
             self._analyzed.class_table, self._session.type_of(expression.obj), expression.field
         )
 
-    def _overloaded_result_is_owned(self, expression, operand, operator: str, *, unary: bool = False) -> bool:
+    def _overloaded_result_is_owned(
+        self, expression, operand, operator: str, *, unary: bool = False, right=None
+    ) -> bool:
         result_type = self._session.type_of(expression)
-        expression_type = self._session.type_of(operand)
-        if expression_type is None:
+        if result_type is None or result_type.base not in self._analyzed.class_table:
             return False
-        class_info = self._analyzed.class_table.get(expression_type.base)
-        magic = {"+": "__add__", "-": "__sub__", "*": "__mul__", "/": "__div__", "%": "__mod__"}.get(operator)
-        if unary:
-            magic = "__neg__" if operator == "-" else None
-        return bool(
-            result_type is not None
-            and result_type.base in self._analyzed.class_table
-            and (class_info is not None)
-            and (magic in class_info.methods)
-        )
+        expression_type = self._session.type_of(operand)
+        if expression_type is not None:
+            class_info = self._analyzed.class_table.get(expression_type.base)
+            if class_info is not None:
+                if unary:
+                    if operator == "-" and ("op_neg" in class_info.methods or "__neg__" in class_info.methods):
+                        return True
+                else:
+                    alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(operator)
+                    if alg_base is not None and any(
+                        m.access != "class"
+                        and (
+                            m.name == alg_base
+                            or (m.name.startswith(f"{alg_base}__") and not m.name.startswith(f"{alg_base}__static__"))
+                        )
+                        for m in class_info.methods.values()
+                    ):
+                        return True
+                    magic = {"+": "__add__", "-": "__sub__", "*": "__mul__", "/": "__div__", "%": "__mod__"}.get(
+                        operator
+                    )
+                    if magic and magic in class_info.methods:
+                        return True
+        if not unary and right is not None:
+            right_type = self._session.type_of(right)
+            alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(operator)
+            if right_type is not None and alg_base is not None:
+                rinfo = self._analyzed.class_table.get(right_type.base)
+                if rinfo is not None:
+                    if any(
+                        (m.access == "class" and m.name.startswith(f"{alg_base}__static__"))
+                        or (
+                            operator in {"+", "*"}
+                            and m.access != "class"
+                            and (
+                                m.name == alg_base
+                                or (
+                                    m.name.startswith(f"{alg_base}__")
+                                    and not m.name.startswith(f"{alg_base}__static__")
+                                )
+                            )
+                        )
+                        for m in rinfo.methods.values()
+                    ):
+                        return True
+        return False
 
     def _init_ownership_state(self) -> None:
         self._managed_vars_stack: list[list[ManagedLocal]] = []

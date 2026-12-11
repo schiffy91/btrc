@@ -116,6 +116,7 @@ typedef struct BtrcWebDomNode {
 	char symbolName[64];
 	char symbolSvg[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char allowedOrigins[BTRC_WEB_DOM_TEXT_CAPACITY];
+	int batchDepth;
 } BtrcWebDomNode;
 
 typedef struct BtrcWebDomEventRecord {
@@ -194,6 +195,13 @@ typedef struct BtrcWebDomPickerMock {
 	bool lastCanCreateDirs;
 	char lastDownloadedPath[BTRC_WEB_DOM_TEXT_CAPACITY];
 	int lastStandardEditAction;
+	bool dialogConfigured;
+	int confirmIndex;
+	bool promptConfirmed;
+	char promptText[BTRC_WEB_DOM_TEXT_CAPACITY];
+	int lastConfirmButtonCount;
+	char lastConfirmButtons[BTRC_WEB_DOM_TEXT_CAPACITY];
+	char lastPromptDefault[BTRC_WEB_DOM_TEXT_CAPACITY];
 } BtrcWebDomPickerMock;
 
 typedef struct BtrcWebDomState {
@@ -209,6 +217,11 @@ typedef struct BtrcWebDomState {
 	double viewportWidth;
 	double viewportHeight;
 	double devicePixelRatio;
+	int inputModality;
+	double safeAreaTop;
+	double safeAreaBottom;
+	double safeAreaLeft;
+	double safeAreaRight;
 	char documentTitle[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char clipboard[BTRC_WEB_DOM_TEXT_CAPACITY];
 	bool clipboardHasText;
@@ -222,6 +235,10 @@ typedef struct BtrcWebDomState {
 	int eventHead;
 	int eventCount;
 	BtrcWebDomEventRecord lastEvent;
+	int wakeCount;
+	bool wakeTimerScheduled;
+	double wakeTimerDelayMs;
+	uint64_t wakeTimerDeadlineNs;
 } BtrcWebDomState;
 
 static BtrcWebDomState gWebDomState;
@@ -471,6 +488,12 @@ static const char* btrcWebDomCursorCss(int cursorKind) {
 		return "nwse-resize";
 	case BTRC_WEB_DOM_CURSOR_RESIZE_NESW:
 		return "nesw-resize";
+	case BTRC_WEB_DOM_CURSOR_COPY:
+		return "copy";
+	case BTRC_WEB_DOM_CURSOR_MOVE:
+		return "move";
+	case BTRC_WEB_DOM_CURSOR_NOT_ALLOWED:
+		return "not-allowed";
 	default:
 		return "default";
 	}
@@ -679,6 +702,11 @@ EM_JS(void, btrcJsDomInitState, (void), {
 		modifiers: 0,
 		uploadSeq: 0,
 		downloadSeq: 0,
+		wakeTimerId: 0,
+		wakeDeadlineMs: 0,
+		liveResizing: false,
+		liveResizeTimerId: 0,
+		batchDepthByWindow: Object.create(null),
 		writeScratch: function(str, isErr) {
 			if (typeof Module === "undefined") return 0;
 			var ptr = isErr ? Module._btrcWebDomJsScratchErrPtr() : Module._btrcWebDomJsScratchPtr();
@@ -760,6 +788,20 @@ EM_JS(void, btrcJsDomInitListeners, (void), {
 		return ev.keyCode | 0;
 	};
 	window.addEventListener("resize", function() {
+		if (!w.liveResizing) {
+			w.liveResizing = true;
+			w.pushEvent(33, 0, window.innerWidth || 0, window.innerHeight || 0, 0, 0, 0, 0, w.modifiers || 0, 0, 0, "");
+		}
+		if (w.liveResizeTimerId) {
+			window.clearTimeout(w.liveResizeTimerId);
+		}
+		w.liveResizeTimerId = window.setTimeout(function() {
+			w.liveResizeTimerId = 0;
+			if (w.liveResizing) {
+				w.liveResizing = false;
+				w.pushEvent(34, 0, window.innerWidth || 0, window.innerHeight || 0, 0, 0, 0, 0, w.modifiers || 0, 0, 0, "");
+			}
+		}, 120);
 		if (typeof Module !== "undefined" && Module._btrcWebDomNotifyResize) {
 			Module._btrcWebDomNotifyResize(window.innerWidth || 0, window.innerHeight || 0, window.devicePixelRatio || 1.0);
 		}
@@ -1224,7 +1266,8 @@ EM_JS(void, btrcJsInstallElementBindings, (void), {
 		}
 		function ptr(kindCode, ev) {
 			var r = el.getBoundingClientRect();
-			w.pushEvent(kindCode, id, ev.clientX - r.left, ev.clientY - r.top, 0, 0, ev.button | 0, 0, w.modifiers, 0, 0, "");
+			var isDirect = (ev.pointerType === "touch") ? 1 : 0;
+			w.pushEvent(kindCode, id, ev.clientX - r.left, ev.clientY - r.top, 0, 0, ev.button | 0, 0, w.modifiers, 0, isDirect, "");
 		}
 		el.addEventListener("pointermove", function(ev) { ptr(4, ev); });
 		el.addEventListener("pointerdown", function(ev) { ptr(5, ev); });
@@ -1239,6 +1282,10 @@ EM_JS(void, btrcJsInstallElementBindings, (void), {
 				ev.preventDefault();
 				var mag = Math.max(-0.5, Math.min(0.5, -ev.deltaY * 0.01));
 				w.pushEvent(30, id, lx, ly, 0, 0, 0, 0, w.modifiers, mag, 2, "");
+				if (Math.abs(ev.deltaX) > 0.01) {
+					var preciseX = ev.deltaMode === 0 ? 1 : 0;
+					w.pushEvent(9, id, lx, ly, ev.deltaX, 0, 0, 0, w.modifiers, 0, preciseX, "");
+				}
 				return;
 			}
 			var precise = ev.deltaMode === 0 ? 1 : 0;
@@ -1473,6 +1520,36 @@ EM_JS(double, btrcJsViewportHeight, (void), {
 
 EM_JS(double, btrcJsDevicePixelRatio, (void), {
 	return (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : 1.0;
+});
+
+EM_JS(int, btrcJsInputModality, (void), {
+	if (typeof window === "undefined") return 0;
+	var hasTouch = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) || ("ontouchstart" in window);
+	var hasFine = typeof window.matchMedia === "function" ? window.matchMedia("(any-pointer: fine)").matches : !hasTouch;
+	if (hasTouch && hasFine) return 2;
+	if (hasTouch) return 1;
+	return 0;
+});
+
+EM_JS(double, btrcJsSafeAreaInset, (int side), {
+	if (typeof document === "undefined" || typeof window === "undefined" || !window.getComputedStyle) return 0.0;
+	var probe = window.__btrcSafeAreaProbe;
+	if (!probe) {
+		probe = document.createElement("div");
+		probe.style.position = "fixed";
+		probe.style.visibility = "hidden";
+		probe.style.pointerEvents = "none";
+		probe.style.paddingTop = "env(safe-area-inset-top, 0px)";
+		probe.style.paddingBottom = "env(safe-area-inset-bottom, 0px)";
+		probe.style.paddingLeft = "env(safe-area-inset-left, 0px)";
+		probe.style.paddingRight = "env(safe-area-inset-right, 0px)";
+		(document.body || document.documentElement).appendChild(probe);
+		window.__btrcSafeAreaProbe = probe;
+	}
+	var cs = window.getComputedStyle(probe);
+	var raw = side === 0 ? cs.paddingTop : (side === 1 ? cs.paddingBottom : (side === 2 ? cs.paddingLeft : cs.paddingRight));
+	var val = parseFloat(raw || "0");
+	return isFinite(val) && val > 0 ? val : 0.0;
 });
 
 EM_JS(void, btrcJsSetDocumentTitle, (const char* titlePtr), {
@@ -2227,6 +2304,35 @@ EM_JS(void, btrcJsElementPostIframeMessage, (int elementId, const char* jsonPtr)
 	}
 });
 
+EM_JS(void, btrcJsScheduleWakeAt, (double delayMs), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (delayMs < 0) {
+		if (w.wakeTimerId) {
+			window.clearTimeout(w.wakeTimerId);
+			w.wakeTimerId = 0;
+			w.wakeDeadlineMs = 0;
+		}
+		return;
+	}
+	var clamped = delayMs > 0 ? delayMs : 0;
+	var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+	var targetMs = nowMs + clamped;
+	if (w.wakeTimerId && w.wakeDeadlineMs > 0 && w.wakeDeadlineMs <= targetMs + 0.5) {
+		return;
+	}
+	if (w.wakeTimerId) {
+		window.clearTimeout(w.wakeTimerId);
+		w.wakeTimerId = 0;
+	}
+	w.wakeDeadlineMs = targetMs;
+	w.wakeTimerId = window.setTimeout(function() {
+		w.wakeTimerId = 0;
+		w.wakeDeadlineMs = 0;
+		w.pushEvent(2, 0, 0, 0, 0, 0, 0, 0, w.modifiers || 0, 0, 0, "");
+	}, Math.ceil(clamped));
+});
+
 EM_JS(void, btrcJsClipboardWrite, (const char* textPtr), {
 	var text = UTF8ToString(textPtr);
 	if (typeof window !== "undefined" && window.__btrcWebDom) {
@@ -2243,6 +2349,181 @@ EM_JS(void, btrcJsAlert, (const char* titlePtr, const char* msgPtr), {
 		var message = UTF8ToString(msgPtr);
 		window.alert(title ? (title + "\n\n" + message) : message);
 	}
+});
+
+EM_JS(void, btrcJsWindowSetBatchActive, (int windowId, int active), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	var el = w.nodes[windowId];
+	if (!el) return;
+	el.style.contain = active ? "layout style" : "";
+});
+
+EM_ASYNC_JS(int, btrcJsConfirmButtons, (const char* titlePtr, const char* msgPtr, const char* packedPtr, int count), {
+	var title = UTF8ToString(titlePtr);
+	var message = UTF8ToString(msgPtr);
+	var packed = UTF8ToString(packedPtr);
+	var labels = (count > 0 && packed) ? packed.split("\x1f").slice(0, count) : ["OK"];
+	if (typeof document === "undefined" || !document.body) {
+		if (typeof window !== "undefined" && typeof window.confirm === "function") {
+			return window.confirm(title ? (title + "\n\n" + message) : message) ? 0 : (labels.length > 1 ? 1 : -1);
+		}
+		return -1;
+	}
+	return await new Promise(function(resolve) {
+		var resolved = false;
+		var finish = function(idx) {
+			if (resolved) return;
+			resolved = true;
+			if (dlg.open) dlg.close();
+			if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+			resolve(idx);
+		};
+		var dlg = document.createElement("dialog");
+		dlg.className = "btrc-sheet";
+		dlg.style.padding = "18px 20px";
+		dlg.style.minWidth = "300px";
+		dlg.style.maxWidth = "460px";
+		dlg.style.fontFamily = "system-ui,-apple-system,sans-serif";
+		if (title) {
+			var h = document.createElement("div");
+			h.textContent = title;
+			h.style.fontWeight = "600";
+			h.style.fontSize = "15px";
+			h.style.marginBottom = "8px";
+			dlg.appendChild(h);
+		}
+		if (message) {
+			var p = document.createElement("div");
+			p.textContent = message;
+			p.style.fontSize = "13px";
+			p.style.marginBottom = "16px";
+			p.style.whiteSpace = "pre-wrap";
+			dlg.appendChild(p);
+		}
+		var row = document.createElement("div");
+		row.style.display = "flex";
+		row.style.justifyContent = "flex-end";
+		row.style.gap = "8px";
+		for (var i = labels.length - 1; i >= 0; i--) {
+			(function(idx) {
+				var btn = document.createElement("button");
+				btn.type = "button";
+				btn.textContent = labels[idx];
+				btn.style.padding = "6px 14px";
+				btn.style.borderRadius = "6px";
+				btn.style.border = "1px solid var(--btrc-border,#c8c8cc)";
+				btn.style.cursor = "pointer";
+				if (idx === 0) {
+					btn.style.background = "var(--btrc-accent,#0a84ff)";
+					btn.style.color = "#fff";
+					btn.style.borderColor = "transparent";
+				}
+				btn.addEventListener("click", function() { finish(idx); });
+				row.appendChild(btn);
+			})(i);
+		}
+		dlg.appendChild(row);
+		dlg.addEventListener("cancel", function(ev) { ev.preventDefault(); finish(-1); });
+		document.body.appendChild(dlg);
+		if (typeof dlg.showModal === "function") dlg.showModal();
+		else dlg.setAttribute("open", "");
+	});
+});
+
+EM_ASYNC_JS(int, btrcJsPrompt, (const char* titlePtr, const char* msgPtr, const char* defPtr, const char* phPtr, const char* okPtr, const char* cancelPtr), {
+	var title = UTF8ToString(titlePtr);
+	var message = UTF8ToString(msgPtr);
+	var defVal = UTF8ToString(defPtr);
+	var phVal = UTF8ToString(phPtr);
+	var okLabel = UTF8ToString(okPtr) || "OK";
+	var cancelLabel = UTF8ToString(cancelPtr) || "Cancel";
+	var w = (typeof window !== "undefined") ? window.__btrcWebDom : null;
+	if (typeof document === "undefined" || !document.body) {
+		if (typeof window !== "undefined" && typeof window.prompt === "function") {
+			var entered = window.prompt(title ? (title + "\n\n" + message) : message, defVal);
+			if (entered === null) return 0;
+			if (w && w.writeScratch) w.writeScratch(entered, false);
+			return 1;
+		}
+		return 0;
+	}
+	return await new Promise(function(resolve) {
+		var resolved = false;
+		var finish = function(ok, text) {
+			if (resolved) return;
+			resolved = true;
+			if (dlg.open) dlg.close();
+			if (dlg.parentNode) dlg.parentNode.removeChild(dlg);
+			if (ok && w && w.writeScratch) w.writeScratch(text || "", false);
+			resolve(ok ? 1 : 0);
+		};
+		var dlg = document.createElement("dialog");
+		dlg.className = "btrc-sheet";
+		dlg.style.padding = "18px 20px";
+		dlg.style.minWidth = "320px";
+		dlg.style.maxWidth = "460px";
+		dlg.style.fontFamily = "system-ui,-apple-system,sans-serif";
+		if (title) {
+			var h = document.createElement("div");
+			h.textContent = title;
+			h.style.fontWeight = "600";
+			h.style.fontSize = "15px";
+			h.style.marginBottom = "8px";
+			dlg.appendChild(h);
+		}
+		if (message) {
+			var p = document.createElement("div");
+			p.textContent = message;
+			p.style.fontSize = "13px";
+			p.style.marginBottom = "12px";
+			p.style.whiteSpace = "pre-wrap";
+			dlg.appendChild(p);
+		}
+		var input = document.createElement("input");
+		input.type = "text";
+		input.value = defVal;
+		if (phVal) input.placeholder = phVal;
+		input.style.width = "100%";
+		input.style.boxSizing = "border-box";
+		input.style.padding = "6px 10px";
+		input.style.marginBottom = "16px";
+		input.style.borderRadius = "6px";
+		input.style.border = "1px solid var(--btrc-border,#c8c8cc)";
+		input.addEventListener("keydown", function(ev) {
+			if (ev.key === "Enter") { ev.preventDefault(); finish(true, input.value); }
+		});
+		dlg.appendChild(input);
+		var row = document.createElement("div");
+		row.style.display = "flex";
+		row.style.justifyContent = "flex-end";
+		row.style.gap = "8px";
+		var cancelBtn = document.createElement("button");
+		cancelBtn.type = "button";
+		cancelBtn.textContent = cancelLabel;
+		cancelBtn.style.padding = "6px 14px";
+		cancelBtn.style.borderRadius = "6px";
+		cancelBtn.style.border = "1px solid var(--btrc-border,#c8c8cc)";
+		cancelBtn.addEventListener("click", function() { finish(false, ""); });
+		var okBtn = document.createElement("button");
+		okBtn.type = "button";
+		okBtn.textContent = okLabel;
+		okBtn.style.padding = "6px 14px";
+		okBtn.style.borderRadius = "6px";
+		okBtn.style.border = "none";
+		okBtn.style.background = "var(--btrc-accent,#0a84ff)";
+		okBtn.style.color = "#fff";
+		okBtn.addEventListener("click", function() { finish(true, input.value); });
+		row.appendChild(cancelBtn);
+		row.appendChild(okBtn);
+		dlg.appendChild(row);
+		dlg.addEventListener("cancel", function(ev) { ev.preventDefault(); finish(false, ""); });
+		document.body.appendChild(dlg);
+		if (typeof dlg.showModal === "function") dlg.showModal();
+		else dlg.setAttribute("open", "");
+		input.focus();
+		input.select();
+	});
 });
 
 EM_JS(int, btrcJsConfirm, (const char* titlePtr, const char* msgPtr), {
@@ -3144,6 +3425,7 @@ bool btrcWebDomInit(void) {
 		gWebDomState.viewportWidth = 1280.0;
 		gWebDomState.viewportHeight = 720.0;
 		gWebDomState.devicePixelRatio = 1.0;
+		gWebDomState.wakeTimerDelayMs = -1.0;
 #ifdef __EMSCRIPTEN__
 		btrcJsDomInit();
 		gWebDomState.viewportWidth = btrcJsViewportWidth();
@@ -3156,6 +3438,9 @@ bool btrcWebDomInit(void) {
 
 void btrcWebDomShutdown(void) {
 	btrcWebDriverStop();
+#ifdef __EMSCRIPTEN__
+	btrcJsScheduleWakeAt(-1.0);
+#endif
 	(void)btrcWebUiDrainDestructors(1024);
 	btrcWebDomCaptureClearLayers();
 	for (int id = 1; id < BTRC_WEB_DOM_MAX_MENUS; id++) {
@@ -3211,6 +3496,40 @@ double btrcWebDomDevicePixelRatio(void) {
 	return gWebDomState.devicePixelRatio > 0.0 ? gWebDomState.devicePixelRatio : 1.0;
 }
 
+int btrcWebDomInputModality(void) {
+#ifdef __EMSCRIPTEN__
+	if (gWebDomState.initialized) {
+		gWebDomState.inputModality = btrcJsInputModality();
+	}
+#endif
+	return gWebDomState.inputModality;
+}
+
+double btrcWebDomSafeAreaInset(int side) {
+#ifdef __EMSCRIPTEN__
+	if (gWebDomState.initialized) {
+		return btrcJsSafeAreaInset(side);
+	}
+#endif
+	if (side == 0) { return gWebDomState.safeAreaTop; }
+	if (side == 1) { return gWebDomState.safeAreaBottom; }
+	if (side == 2) { return gWebDomState.safeAreaLeft; }
+	if (side == 3) { return gWebDomState.safeAreaRight; }
+	return 0.0;
+}
+
+void btrcWebDomTestSetInputModality(int modality) {
+	if (modality < 0 || modality > 2) { modality = 0; }
+	gWebDomState.inputModality = modality;
+}
+
+void btrcWebDomTestSetSafeAreaInsets(double top, double bottom, double left, double right) {
+	gWebDomState.safeAreaTop = top > 0.0 ? top : 0.0;
+	gWebDomState.safeAreaBottom = bottom > 0.0 ? bottom : 0.0;
+	gWebDomState.safeAreaLeft = left > 0.0 ? left : 0.0;
+	gWebDomState.safeAreaRight = right > 0.0 ? right : 0.0;
+}
+
 void btrcWebDomSetDocumentTitle(const char* title) {
 	btrcWebDomCopyString(gWebDomState.documentTitle, sizeof(gWebDomState.documentTitle), title);
 #ifdef __EMSCRIPTEN__
@@ -3248,7 +3567,50 @@ bool btrcWebDomRequestWake(void) {
 	if (!gWebDomState.initialized) {
 		return false;
 	}
+	gWebDomState.wakeCount++;
 	return btrcWebDomPushEvent(BTRC_WEB_DOM_EVENT_WAKE, 0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0.0, 0, "");
+}
+
+void btrcWebDomScheduleWakeAt(double delayMs) {
+	if (!gWebDomState.initialized) {
+		return;
+	}
+	if (delayMs < 0.0) {
+		gWebDomState.wakeTimerScheduled = false;
+		gWebDomState.wakeTimerDelayMs = -1.0;
+		gWebDomState.wakeTimerDeadlineNs = 0ULL;
+#ifdef __EMSCRIPTEN__
+		btrcJsScheduleWakeAt(-1.0);
+#endif
+		return;
+	}
+	double clamped = delayMs > 0.0 ? delayMs : 0.0;
+	uint64_t now = btrcWebDomMonotonicNowNs();
+	uint64_t targetNs = now + (uint64_t)(clamped * 1000000.0);
+	if (gWebDomState.wakeTimerScheduled && gWebDomState.wakeTimerDeadlineNs > now && gWebDomState.wakeTimerDeadlineNs <= targetNs) {
+		return;
+	}
+	gWebDomState.wakeTimerScheduled = true;
+	gWebDomState.wakeTimerDelayMs = clamped;
+	gWebDomState.wakeTimerDeadlineNs = targetNs;
+#ifdef __EMSCRIPTEN__
+	btrcJsScheduleWakeAt(clamped);
+#endif
+}
+
+int btrcWebDomTestWakeCount(void) {
+	return gWebDomState.wakeCount;
+}
+
+double btrcWebDomTestScheduledWakeDelayMs(void) {
+	return gWebDomState.wakeTimerScheduled ? gWebDomState.wakeTimerDelayMs : -1.0;
+}
+
+void btrcWebDomTestResetWakeMetrics(void) {
+	gWebDomState.wakeCount = 0;
+	gWebDomState.wakeTimerScheduled = false;
+	gWebDomState.wakeTimerDelayMs = -1.0;
+	gWebDomState.wakeTimerDeadlineNs = 0ULL;
 }
 
 void btrcWebDomRequestQuit(void) {
@@ -3425,6 +3787,37 @@ int btrcWebDomWindowRefreshRateMillihertz(int windowId) {
 		return node->refreshRateMillihertz;
 	}
 	return 60000;
+}
+
+void btrcWebDomWindowBeginBatchUpdates(int windowId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL) {
+		return;
+	}
+	if (node->batchDepth == 0) {
+#ifdef __EMSCRIPTEN__
+		btrcJsWindowSetBatchActive(windowId, 1);
+#endif
+	}
+	node->batchDepth++;
+}
+
+void btrcWebDomWindowEndBatchUpdates(int windowId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL || node->batchDepth <= 0) {
+		return;
+	}
+	node->batchDepth--;
+	if (node->batchDepth == 0) {
+#ifdef __EMSCRIPTEN__
+		btrcJsWindowSetBatchActive(windowId, 0);
+#endif
+	}
+}
+
+int btrcWebDomWindowBatchDepth(int windowId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	return node != NULL ? node->batchDepth : 0;
 }
 
 bool btrcWebDomPushDisplayFrame(
@@ -4227,14 +4620,93 @@ void btrcWebDomAlert(const char* title, const char* message) {
 }
 
 int btrcWebDomConfirm(const char* title, const char* message) {
+	return btrcWebDomConfirmButtons(title, message, "OK\x1f" "Cancel", 2);
+}
+
+int btrcWebDomConfirmButtons(const char* title, const char* message, const char* packedButtons, int count) {
+	gWebDomState.mock.lastConfirmButtonCount = count;
+	btrcWebDomCopyString(gWebDomState.mock.lastConfirmButtons, sizeof(gWebDomState.mock.lastConfirmButtons), packedButtons != NULL ? packedButtons : "");
 #ifdef __EMSCRIPTEN__
-	return btrcJsConfirm(title != NULL ? title : "", message != NULL ? message : "");
+	return btrcJsConfirmButtons(
+		title != NULL ? title : "",
+		message != NULL ? message : "",
+		packedButtons != NULL ? packedButtons : "OK",
+		count > 0 ? count : 1
+	);
 #else
 	(void)title;
 	(void)message;
-	return 0;
+	if (gWebDomState.mock.dialogConfigured) {
+		int idx = gWebDomState.mock.confirmIndex;
+		return (idx >= 0 && idx < count) ? idx : -1;
+	}
+	return count > 0 ? 0 : -1;
 #endif
 }
+
+char* btrcWebDomPrompt(
+	const char* title,
+	const char* message,
+	const char* defaultValue,
+	const char* placeholder,
+	const char* confirmLabel,
+	const char* cancelLabel
+) {
+	btrcWebDomCopyString(gWebDomState.mock.lastPromptDefault, sizeof(gWebDomState.mock.lastPromptDefault), defaultValue != NULL ? defaultValue : "");
+#ifdef __EMSCRIPTEN__
+	int ok = btrcJsPrompt(
+		title != NULL ? title : "",
+		message != NULL ? message : "",
+		defaultValue != NULL ? defaultValue : "",
+		placeholder != NULL ? placeholder : "",
+		(confirmLabel != NULL && confirmLabel[0] != '\0') ? confirmLabel : "OK",
+		(cancelLabel != NULL && cancelLabel[0] != '\0') ? cancelLabel : "Cancel"
+	);
+	if (ok == 0) {
+		return NULL;
+	}
+	return btrcWebDomDupString(gWebDomJsScratch, strlen(gWebDomJsScratch));
+#else
+	(void)title;
+	(void)message;
+	(void)placeholder;
+	(void)confirmLabel;
+	(void)cancelLabel;
+	if (gWebDomState.mock.dialogConfigured) {
+		if (!gWebDomState.mock.promptConfirmed) {
+			return NULL;
+		}
+		return btrcWebDomDupString(gWebDomState.mock.promptText, strlen(gWebDomState.mock.promptText));
+	}
+	const char* fallback = defaultValue != NULL ? defaultValue : "";
+	return btrcWebDomDupString(fallback, strlen(fallback));
+#endif
+}
+
+void btrcWebDomFreeString(char* text) {
+	free(text);
+}
+
+void btrcWebDomTestSetDialogMock(int confirmIndex, bool promptConfirmed, const char* promptText) {
+	gWebDomState.mock.dialogConfigured = true;
+	gWebDomState.mock.confirmIndex = confirmIndex;
+	gWebDomState.mock.promptConfirmed = promptConfirmed;
+	btrcWebDomCopyString(gWebDomState.mock.promptText, sizeof(gWebDomState.mock.promptText), promptText != NULL ? promptText : "");
+}
+
+void btrcWebDomTestResetDialogMock(void) {
+	gWebDomState.mock.dialogConfigured = false;
+	gWebDomState.mock.confirmIndex = 0;
+	gWebDomState.mock.promptConfirmed = true;
+	gWebDomState.mock.promptText[0] = '\0';
+	gWebDomState.mock.lastConfirmButtonCount = 0;
+	gWebDomState.mock.lastConfirmButtons[0] = '\0';
+	gWebDomState.mock.lastPromptDefault[0] = '\0';
+}
+
+int btrcWebDomTestLastConfirmButtonCount(void) { return gWebDomState.mock.lastConfirmButtonCount; }
+const char* btrcWebDomTestLastConfirmButtons(void) { return gWebDomState.mock.lastConfirmButtons; }
+const char* btrcWebDomTestLastPromptDefault(void) { return gWebDomState.mock.lastPromptDefault; }
 
 /* DOM MenuBar, ContextMenu, shortcut dispatch and standard edit responder. */
 
@@ -4937,7 +5409,7 @@ bool btrcWebDomPushEvent(
 	record->modifiers = modifiers;
 	record->value = value;
 	record->intData = intData;
-	record->timestampNs = 0ULL;
+	record->timestampNs = btrcWebDomMonotonicNowNs();
 	record->targetTimestampNs = 0ULL;
 	record->sequence = 0ULL;
 	btrcWebDomCopyString(record->text, sizeof(record->text), text);

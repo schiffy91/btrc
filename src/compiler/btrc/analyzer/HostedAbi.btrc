@@ -219,12 +219,21 @@ class HostedAbiRepository {
 		return row == null ? "unknown" : row.returnEffect;
 	}
 
+	private class bool isRealtimeSafeMath(string name) { return name == "tanhf" || name == "sinf" || name == "cosf" || name == "tanf" || name == "asinf" || name == "acosf" || name == "atanf" || name == "atan2f" || name == "sinhf" || name == "coshf" || name == "expf" || name == "exp2f" || name == "logf" || name == "log2f" || name == "log10f" || name == "sqrtf" || name == "fabsf" || name == "fmaxf" || name == "fminf" || name == "floorf" || name == "ceilf" || name == "truncf" || name == "roundf" || name == "powf" || name == "fmaf" || name == "copysignf" || name == "hypotf" || name == "cbrtf" || name == "tanh" || name == "sin" || name == "cos" || name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "atan2" || name == "sinh" || name == "cosh" || name == "exp" || name == "exp2" || name == "log" || name == "log2" || name == "log10" || name == "sqrt" || name == "fabs" || name == "fmax" || name == "fmin" || name == "floor" || name == "ceil" || name == "trunc" || name == "round" || name == "pow" || name == "fma" || name == "copysign" || name == "hypot" || name == "cbrt"; }
+
 	public string realtimeEffect(string name) {
+		if (HostedAbiRepository.isRealtimeSafeMath(name)) { return "safe"; }
 		GeneratedHostedFunctionRow? row = self.exactSpec(name);
 		return row == null ? "unknown" : row.realtimeEffect;
 	}
 
-	public Map<string, bool> realtimeSafeFunctions() { return self.indexNames(self.data.realtimeSafeFunctionNames()); }
+	public Map<string, bool> realtimeSafeFunctions() {
+		Map<string, bool> safe = self.indexNames(self.data.realtimeSafeFunctionNames());
+		for name in ["tanhf", "sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "atan2f", "sinhf", "coshf", "expf", "exp2f", "logf", "log2f", "log10f", "sqrtf", "fabsf", "fmaxf", "fminf", "floorf", "ceilf", "truncf", "roundf", "powf", "fmaf", "copysignf", "hypotf", "cbrtf", "tanh", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "exp", "exp2", "log", "log2", "log10", "sqrt", "fabs", "fmax", "fmin", "floor", "ceil", "trunc", "round", "pow", "fma", "copysign", "hypot", "cbrt"] {
+			safe.put(name, true);
+		}
+		return safe;
+	}
 
 	/* Whether hosted function `name` can run btrc code before it returns. A
 	 * call to one can come back with the thread's error pending, so lowering

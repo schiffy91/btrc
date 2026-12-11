@@ -480,7 +480,8 @@ class ExpressionLowerer {
 		Node? leftType = self.resolvedExpressionType(expression.left, varTypes);
 		Node? rightType = self.resolvedExpressionType(expression.right, varTypes);
 		bool isNullEquality = (expression.op == "==" || expression.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"));
-		Node? overload = isNullEquality ? null : self.ownershipSemantics.binaryMethod(leftType, expression.op);
+		Node? overload = isNullEquality ? null : self.ownershipSemantics.binaryMethod(leftType, expression.op, rightType);
+		Node? reverseOverload = (isNullEquality || overload != null) ? null : self.operators.reverseOperatorMethod(leftType, rightType, expression.op);
 		Node? rightTargetType = rightType;
 		if (overload != null && overload.params().length > 0) {
 			rightTargetType = self.cTypes.resolveBodyType(overload.params().get(0).type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
@@ -491,8 +492,9 @@ class ExpressionLowerer {
 		bool rightOwned = self.ownershipSemantics.contextualUnconsumedOwnedResult(expression.right, rightTargetType, environment, callableFlow);
 		bool rightConverted = self.strings.requiresTargetStringConversion(rightTargetType, rightType);
 		bool leftPinned = !leftOwned && expression.left.kind != NK_SELF_EXPR && expression.left.kind != NK_SUPER_EXPR && expression.left.kind != NK_STRING_LITERAL && expression.left.kind != NK_NULL_LITERAL && self.managedValues.isManaged(self.cTypes.resolveBodyType(leftType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && (overload != null || self.operandPlanner.hasEffect(expression.right, environment));
-		bool rightKeep = leftType != null && rightType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(rightType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && self.ownershipSemantics.managedCompoundKeepsRhs(leftType, expression.op);
-		bool lifetimeRequired = leftOwned || rightOwned || rightConverted || leftPinned || rightKeep;
+		bool rightPinned = !rightOwned && reverseOverload != null && expression.right.kind != NK_SELF_EXPR && expression.right.kind != NK_SUPER_EXPR && expression.right.kind != NK_STRING_LITERAL && expression.right.kind != NK_NULL_LITERAL && self.managedValues.isManaged(self.cTypes.resolveBodyType(rightType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		bool rightKeep = leftType != null && rightType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(rightType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && self.ownershipSemantics.managedCompoundKeepsRhs(leftType, expression.op, rightType);
+		bool lifetimeRequired = leftOwned || rightOwned || rightConverted || leftPinned || rightPinned || rightKeep;
 		bool leftEffect = self.operandPlanner.hasEffect(expression.left, environment);
 		bool rightEffect = self.operandPlanner.hasEffect(expression.right, environment);
 		bool orderingRequired = (leftEffect
@@ -517,7 +519,7 @@ class ExpressionLowerer {
 			Node? stagedTarget = (!rightConverted && rightType != null) ? rightType : rightTargetType;
 			PreparedValue prepared = self.prepareCallTargetValue(expression.right, stagedTarget, varTypes, callableFlow);
 			Node preparedType = self.operandPlanner.requireType(prepared.effectiveType, expression.right);
-			boundary.addLoweredOperand(expression.right, preparedType, prepared.value, prepared.owned, rightKeep);
+			boundary.addLoweredOperand(expression.right, preparedType, prepared.value, prepared.owned, rightKeep || rightPinned);
 		}
 		IRNode lowered = self.lowerBinaryCore(expression, varTypes, callableFlow);
 		boundary.resultOwned = self.ownershipSemantics.expressionOwnsResult(expression, environment, callableFlow);
@@ -1800,13 +1802,16 @@ class ExpressionLowerer {
 		}
 		string resultC = self.cTypes.lower(resultType);
 		if (op == "/" || op == "%") {
-			string helper = "__btrc_div";
-			if (op == "%") { helper = "__btrc_mod"; }
-			self.context.referenceHelper(helper);
-			Vector<IRNode> args = [];
-			args.push(IRNode.cast(resultC, loweredLeft));
-			args.push(IRNode.cast(resultC, loweredRight));
-			return IRNode.cast(resultC, IRNode.call(helper, args));
+			bool dspFloatDiv = self.context.dspKernelBody && op == "/" && (NumericSemantics.isFloating(leftType) || NumericSemantics.isFloating(rightType));
+			if (!dspFloatDiv) {
+				string helper = "__btrc_div";
+				if (op == "%") { helper = "__btrc_mod"; }
+				self.context.referenceHelper(helper);
+				Vector<IRNode> args = [];
+				args.push(IRNode.cast(resultC, loweredLeft));
+				args.push(IRNode.cast(resultC, loweredRight));
+				return IRNode.cast(resultC, IRNode.call(helper, args));
+			}
 		}
 		if (NumericSemantics.operandsNeedCast(leftType, rightType, self.analyzed)) {
 			loweredLeft = IRNode.cast(resultC, loweredLeft);
@@ -1872,31 +1877,45 @@ class ExpressionLowerer {
 	public IRNode? lowerOverloadedValues(string op, IRNode left, IRNode right, Node? leftType, Node? rightType) {
 		if (leftType == null) { return null; }
 		if ((op == "==" || op == "!=") && (leftType.base == "null" || (rightType != null && rightType.base == "null"))) { return null; }
-		string magic = self.operators.binaryMethodName(op);
-		if (magic == "") { return null; }
-		if (self.analyzed.isClass(leftType.base)) {
-			Node? method = self.analyzed.classMethod(leftType.base, magic);
-			if (method == null || method.kind != NK_METHOD_DECL) { return null; }
-			IRNode loweredRight = right;
-			if (method.params().length > 0) {
-				loweredRight = self.strings.upcastClassPointer(method.params().get(0).type, rightType, loweredRight);
+		Node? method = self.operators.operatorMethod(leftType, op, false, rightType);
+		if (method != null && method.kind == NK_METHOD_DECL) {
+			if (self.analyzed.isClass(leftType.base)) {
+				IRNode loweredRight = right;
+				if (method.params().length > 0) {
+					loweredRight = self.strings.upcastClassPointer(method.params().get(0).type, rightType, loweredRight);
+				}
+				Vector<IRNode> args = [];
+				args.push(left);
+				args.push(loweredRight);
+				IRNode call = IRNode.call(leftType.base + "_" + method.name, args);
+				self.recordOverloadedReturnType(call, method.returnType, leftType);
+				return call;
 			}
-			Vector<IRNode> args = [];
-			args.push(left);
-			args.push(loweredRight);
-			IRNode call = IRNode.call(leftType.base + "_" + magic, args);
-			self.recordOverloadedReturnType(call, method.returnType, leftType);
-			return call;
+			if (leftType.genericArgs().length > 0 && self.analyzed.isGenericClass(leftType.base)) {
+				Vector<IRNode> args = [];
+				args.push(left);
+				args.push(right);
+				IRNode call = IRNode.call(TypeIdentity.mangleGenericType(leftType.base, leftType.genericArgs()) + "_" + method.name, args);
+				self.recordOverloadedReturnType(call, method.returnType, leftType);
+				return call;
+			}
 		}
-		if (leftType.genericArgs().length > 0 && self.analyzed.isGenericClass(leftType.base)) {
-			Node? method = self.analyzed.genericClassMethod(leftType.base, magic);
-			if (method == null) { return null; }
-			Vector<IRNode> args = [];
-			args.push(left);
-			args.push(right);
-			IRNode call = IRNode.call(TypeIdentity.mangleGenericType(leftType.base, leftType.genericArgs()) + "_" + magic, args);
-			self.recordOverloadedReturnType(call, method.returnType, leftType);
-			return call;
+		if (rightType != null) {
+			Node? rev = self.operators.reverseOperatorMethod(leftType, rightType, op);
+			if (rev != null && rev.kind == NK_METHOD_DECL) {
+				string clsName = rightType.genericArgs().length > 0 && self.analyzed.isGenericClass(rightType.base) ? TypeIdentity.mangleGenericType(rightType.base, rightType.genericArgs()) : rightType.base;
+				Vector<IRNode> args = [];
+				if (rev.access == "class") {
+					args.push(left);
+					args.push(right);
+				} else {
+					args.push(right);
+					args.push(left);
+				}
+				IRNode call = IRNode.call(clsName + "_" + rev.name, args);
+				self.recordOverloadedReturnType(call, rev.returnType, rightType);
+				return call;
+			}
 		}
 		return null;
 	}
@@ -2389,7 +2408,7 @@ class ExpressionLowerer {
 			 * releases it after the call, as any other call boundary does. */
 			Node? negated = self.resolvedExpressionType(node.operand, varTypes);
 			if (negated != null && self.analyzed.isClass(negated.base)) {
-				Node? negate = self.analyzed.classMethod(negated.base, "__neg__");
+				Node? negate = self.operators.operatorMethod(negated, "-", true);
 				OwnershipOperandEnvironment negateEnvironment = self.context.ownershipEnvironment(varTypes);
 				if (negate != null && negate.kind == NK_METHOD_DECL && self.ownershipSemantics.unconsumedOwnedResult(node.operand, negateEnvironment, callableFlow)) {
 					OwnershipBoundary boundary = self.callOwnership.boundary(varTypes);
@@ -2454,24 +2473,23 @@ class ExpressionLowerer {
 		if (op == "-" && node.prefix) {
 			Node? ot = self.resolvedExpressionType(node.operand, varTypes);
 			if (!self.context.genericBody && ot != null && self.analyzed.isClass(ot.base)) {
-				Node? mm = self.analyzed.classMethod(ot.base, "__neg__");
+				Node? mm = self.operators.operatorMethod(ot, "-", true);
 				if (mm != null && mm.kind == NK_METHOD_DECL) {
 					Vector<IRNode> nargs = [];
 					nargs.push(operand);
-					IRNode call = IRNode.call(ot.base + "___neg__", nargs);
+					IRNode call = IRNode.call(ot.base + "_" + mm.name, nargs);
 					self.recordOverloadedReturnType(call, mm.returnType, ot);
 					return call;
 				}
 			}
-			/* Monomorphized generic-instance __neg__: -box -> <mangled>___neg__(box).
-             * Mirrors operators._lower_unary's generic_args branch. */
+			/* Monomorphized generic-instance negation: -box -> <mangled>_<op_neg|__neg__>(box). */
 			if (!self.context.genericBody && ot != null && ot.genericArgs().length > 0 && self.analyzed.isGenericClass(ot.base)) {
-				Node? gmm = self.analyzed.genericClassMethod(ot.base, "__neg__");
+				Node? gmm = self.operators.operatorMethod(ot, "-", true);
 				if (gmm != null) {
 					string gmangled = TypeIdentity.mangleGenericType(ot.base, ot.genericArgs());
 					Vector<IRNode> gnargs = [];
 					gnargs.push(operand);
-					IRNode call = IRNode.call(gmangled + "___neg__", gnargs);
+					IRNode call = IRNode.call(gmangled + "_" + gmm.name, gnargs);
 					self.recordOverloadedReturnType(call, gmm.returnType, ot);
 					return call;
 				}
@@ -4541,7 +4559,7 @@ class ExpressionLowerer {
 		if (compoundStore != null) {
 			ManagedCompoundStorePlan concreteStore = compoundStore;
 			string baseOp = assignment.op.substring(0, assignment.op.length - 1);
-			Node? overload = self.ownershipSemantics.binaryMethod(concreteStore.valueType, baseOp);
+			Node? overload = self.ownershipSemantics.binaryMethod(concreteStore.valueType, baseOp, plan.valueType);
 			Node? overloadResultType = null;
 			if (overload != null) {
 				Node overloadResult = self.resolvedCompoundOverloadType(overload.returnType, concreteStore.valueType);

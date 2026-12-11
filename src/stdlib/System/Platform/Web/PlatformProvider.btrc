@@ -1,0 +1,40 @@
+/* Browser WebAssembly host provider for System.Platform. */
+
+import Library.Core.Text.Strings;
+
+class PlatformProvider {
+	class bool isWeb() { return true; }
+
+	class bool primaryModifierIsCommand() { return btrcWebPlatformIsAppleUserAgent(); }
+
+	class int pid() { return 1; }
+
+	class int uid() { return 0; }
+
+	class int euid() { return 0; }
+
+	class string hostname() { return "browser"; }
+
+	class int cpuCount() {
+		int n = btrcWebPlatformCpuCount();
+		return n > 0 ? n : 1;
+	}
+
+	class unsigned long long totalMemoryBytes() { return 0ULL; }
+
+	class bool openPath(string path) { return false; }
+
+	class bool revealPath(string path) { return false; }
+
+	class int setUmask(int mask) { return 0; }
+
+	class bool disableCoreDumps() { return true; }
+
+	class string currentDirectory() { return "/"; }
+
+	class string programName() { return "btrc-web"; }
+
+	class bool setEnv(string name, string value, bool overwrite) { return __btrc_os_set_env(name, value, overwrite ? 1 : 0) != 0; }
+
+	class bool unsetEnv(string name) { return __btrc_os_unset_env(name) != 0; }
+}

@@ -13,6 +13,7 @@ import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimApplication;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimImageView;
+import Library.UI.Native.Shim.ShimSymbols;
 import Library.UI.Native.Shim.DialogPump;
 import Library.UI.Fonts.TextRun;
 
@@ -40,6 +41,8 @@ class GUIProvider {
 		int bits = btrcShimTouchCapability();
 		return AppTouchCapability((bits & (int)BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT) != 0, (bits & (int)BTRC_SHIM_TOUCH_SUPPORTS_DIRECT) != 0, Strings.copy((char*)btrcShimTouchLimitation()));
 	}
+
+	class bool supportsSystemSymbol(string name) { return ShimSymbols.symbol(name) >= 0; }
 
 	class IShimApplication shimApplication(IApplication? application) {
 		var shim = (IShimApplication?)application;

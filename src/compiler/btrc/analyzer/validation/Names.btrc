@@ -514,6 +514,7 @@ class NameValidator {
 							declarations.put(name, declaration);
 							if (declaration.type != null) {
 								self.state.analyzed.globalVarTypes.put(name, declaration.type);
+								self.state.scopedVars = null;
 							}
 						}
 						index = index + 1;

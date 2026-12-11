@@ -298,7 +298,7 @@ class FunctionLowerer {
 
 		/* var-type map: self -> the receiver/defining instance type, each param -> its
          * declared type. */
-		Map<string, Node> vt = self.bodyVarTypes();
+		Map<string, Node> vt = self.acquireBodyVarTypes();
 		self.bindValueGenericVarTypes(defDecl != null ? defDecl : decl, vt);
 		self.bindValueGenericVarTypes(method, vt);
 		Node selfT = Node();
@@ -314,11 +314,11 @@ class FunctionLowerer {
 			selfT.genericArgsStorage = inst.classArgs;
 		}
 		selfT.pointerDepth = 1;
-		if (instanceMethod) { vt.put("self", selfT); }
+		if (instanceMethod) { self.context.bindVar(vt, "self", selfT); }
 		int vp = 0;
 		while (vp < method.params().length) {
 			Node pp = method.params().get(vp);
-			vt.put(pp.name, pp.type);
+			self.context.bindVar(vt, pp.name, pp.type);
 			vp = vp + 1;
 		}
 
@@ -336,6 +336,7 @@ class FunctionLowerer {
 			while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 			self.context.restoreSourceBindings(methodSourceBindings);
 		}
+		self.context.releaseVarTypes(vt);
 		if (mbody.length == 0 && instanceMethod) {
 			mbody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
 		}
@@ -367,7 +368,7 @@ class FunctionLowerer {
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
-				vt.put(gp.name, ct);
+				self.context.bindVar(vt, gp.name, ct);
 			}
 			i = i + 1;
 		}
@@ -377,7 +378,7 @@ class FunctionLowerer {
      * active map for semantic queries while C lowering can still distinguish
      * `T*` with `T = int?` from direct `int*?`. */
 	public Map<string, Node> genericMethodVarTypes(GenInstance inst, Node method) {
-		Map<string, Node> vt = self.bodyVarTypes();
+		Map<string, Node> vt = self.acquireBodyVarTypes();
 		if (self.analyzed.genericClassTable.has(inst.base)) {
 			self.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(inst.base), vt);
 		}
@@ -388,12 +389,12 @@ class FunctionLowerer {
 			selfT.base = inst.base;
 			selfT.genericArgsStorage = inst.args;
 			selfT.pointerDepth = 1;
-			vt.put("self", selfT);
+			self.context.bindVar(vt, "self", selfT);
 		}
 		int i = 0;
 		while (i < method.params().length) {
 			Node p = method.params().get(i);
-			vt.put(p.name, p.type);
+			self.context.bindVar(vt, p.name, p.type);
 			i = i + 1;
 		}
 		return vt;
@@ -490,6 +491,11 @@ class FunctionLowerer {
 		return self.seededVarTypes();
 	}
 
+	public Map<string, Node> acquireBodyVarTypes() {
+		if (self.context.foreignBody) { return {}; }
+		return self.context.acquireVarTypes(self.analyzed.globalVarTypes);
+	}
+
 	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType, Vector<string>? arrayLengthCaptures = null, Map<string, int>? captureAbis = null) {
 		ScopeSnapshot scope = self.enterIsolatedScope(returnCType, returnType);
 		int parameterIndex = 0;
@@ -558,9 +564,9 @@ class FunctionLowerer {
 		self.context.defaultDeclarationDepth = savedDeclarationDepth + 1;
 		self.context.defaultFunctionName = plan.target.defaultCName;
 
-		Map<string, Node> variableTypes = self.seededVarTypes();
+		Map<string, Node> variableTypes = self.context.acquireVarTypes(self.analyzed.globalVarTypes);
 		if (plan.target.selfType != null) {
-			variableTypes.put("self", plan.target.selfType);
+			self.context.bindVar(variableTypes, "self", plan.target.selfType);
 			self.context.borrowedLocalBindings.put("self", true);
 			self.context.activateSourceName("self", "self");
 		}
@@ -569,7 +575,7 @@ class FunctionLowerer {
 		while (prior < plan.parameterIndex) {
 			Node priorParameter = plan.parameters.get(prior);
 			priorParameters.push(priorParameter);
-			variableTypes.put(priorParameter.name, priorParameter.type);
+			self.context.bindVar(variableTypes, priorParameter.name, priorParameter.type);
 			self.context.borrowedLocalBindings.put(priorParameter.name, true);
 			prior = prior + 1;
 		}
@@ -587,6 +593,7 @@ class FunctionLowerer {
 		helperBlock.statementsMut().push(returnStatement);
 		CallableFlowState callableFlow = CallableFlowState();
 		IRNode body = self.statements.lowerBlock(helperBlock, variableTypes, callableFlow);
+		self.context.releaseVarTypes(variableTypes);
 
 		self.context.defaultFunctionName = savedFunctionName;
 		self.context.defaultDeclarationDepth = savedDeclarationDepth;
@@ -692,7 +699,8 @@ class FunctionLowerer {
 		self.statements.resetArrayCapacities();
 		IRFunction fn = IRFunction();
 		fn.name = self.declarations.sourceFunctionSymbol(d.name);
-		fn.isRealtime = d.isRealtime;
+		bool isRealtime = d.isRealtime || d.dspMode == "elementwise";
+		fn.isRealtime = isRealtime;
 		/* A source `static` lives on the return type, as functions.py reads it. */
 		fn.isStatic = d.returnType != null && d.returnType.isStatic;
 		string ret = self.cTypes.lower(d.returnType);
@@ -725,12 +733,12 @@ class FunctionLowerer {
 		/* Seed the global scope: module-level vars are visible inside every
          * function. Params (added next) shadow a same-named global, matching
          * scope resolution order. */
-		Map<string, Node> varTypes = self.bodyVarTypes();
+		Map<string, Node> varTypes = self.acquireBodyVarTypes();
 		if (!isVectorMain) {
 			int j = 0;
 			while (j < d.params().length) {
 				Node p = d.params().get(j);
-				varTypes.put(p.name, p.type);
+				self.context.bindVar(varTypes, p.name, p.type);
 				j = j + 1;
 			}
 		}
@@ -740,7 +748,9 @@ class FunctionLowerer {
 		self.context.currentClass = "";
 		self.resetFuncVarDecls();
 		bool previousRealtime = self.managedLifetime.realtimeBody;
-		self.managedLifetime.realtimeBody = d.isRealtime;
+		bool previousDspKernel = self.context.dspKernelBody;
+		self.managedLifetime.realtimeBody = isRealtime;
+		self.context.dspKernelBody = d.dspMode == "elementwise" || d.dspMode == "per_track";
 		if (d.bodyNode != null) {
 			if (isVectorMain && vecParamType != null) {
 				Vector<Node> noParams = [];
@@ -758,7 +768,9 @@ class FunctionLowerer {
 				self.context.restoreSourceBindings(sourceBindings);
 			}
 		}
+		self.context.releaseVarTypes(varTypes);
 		self.managedLifetime.realtimeBody = previousRealtime;
+		self.context.dspKernelBody = previousDspKernel;
 		if (self.cycleReturns.isProgramEntry(fn.name)) {
 			self.cycleReturns.installProgramBoundary(fn);
 			/* An error that reaches it is reported there (section 3.3). */

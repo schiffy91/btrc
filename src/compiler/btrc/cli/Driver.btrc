@@ -518,13 +518,25 @@ class BtrccPathIdentity {
 		string name = PathTools.basename(requested);
 		if (Platform.isWindows() || name.isEmpty() || name == "." || name == "..") { return false; }
 		string parent = PathTools.dirname(requested);
-		if (!directories.has(parent)) { directories.put(parent, PathTools.absolute(parent)); }
-		string resolved = PathTools.join(directories.get(parent), name);
+		if (!directories.has(parent)) {
+			string resolvedParent = PathTools.absolute(parent);
+			directories.put(parent, FileSystem.isDir(resolvedParent) ? resolvedParent : "");
+		}
+		string resolvedParent = directories.get(parent);
+		if (resolvedParent.isEmpty()) { return false; }
+		string resolved = PathTools.join(resolvedParent, name);
 		var inspected = FileSystem.inspectExact(resolved);
-		if (!inspected.ok() || inspected.value().kind() == FILE_SYMLINK) { return false; }
-		self.path = resolved;
-		self.snapshot = inspected.value();
-		return true;
+		if (inspected.ok()) {
+			if (inspected.value().kind() == FILE_SYMLINK) { return false; }
+			self.path = resolved;
+			self.snapshot = inspected.value();
+			return true;
+		}
+		if (inspected.error().kind() == FS_NOT_FOUND) {
+			self.path = resolved;
+			return true;
+		}
+		return false;
 	}
 
 	/// Reports whether this path and `other` resolve to the same destination or file.
@@ -543,24 +555,30 @@ class BtrccOutputPaths {
 	/// Checks `requested` output paths against each other and `inputs`, returning a diagnostic or `""`.
 	public string validate(Vector<string> requested, Vector<string> inputs) {
 		if (requested.length == 0) { return ""; }
-		Vector<BtrccPathIdentity> protected = [];
+		Vector<FileSnapshot> protectedSnapshots = [];
+		Map<string, bool> protectedPaths = {};
 		Map<string, bool> seenInputs = {};
 		Map<string, string> directories = {};
+		bool windows = Platform.isWindows();
 		for path in inputs {
 			if (path.isEmpty() || seenInputs.has(path)) { continue; }
 			seenInputs.put(path, true);
 			var identity = BtrccPathIdentity(path, directories);
 			if (!identity.diagnostic.isEmpty()) { return identity.diagnostic; }
-			protected.push(identity);
+			protectedPaths.put(windows ? identity.path.toLower() : identity.path, true);
+			FileSnapshot? snap = identity.snapshot;
+			if (snap != null) { protectedSnapshots.push(snap); }
 		}
-		Vector<BtrccPathIdentity> outputs = [];
+		Vector<FileSnapshot> outputSnapshots = [];
+		Map<string, bool> outputPaths = {};
 		for path in requested {
-			if (path.isEmpty() || path.endsWith("/") || (Platform.isWindows() && path.endsWith("\\"))) {
+			if (path.isEmpty() || path.endsWith("/") || (windows && path.endsWith("\\"))) {
 				return "output path must name a regular file: " + path;
 			}
 			var identity = BtrccPathIdentity(path, directories);
 			if (!identity.diagnostic.isEmpty()) { return identity.diagnostic; }
-			if (identity.snapshot != null && identity.snapshot.kind() != FILE_REGULAR) {
+			FileSnapshot? snap = identity.snapshot;
+			if (snap != null && snap.kind() != FILE_REGULAR) {
 				return "output path must name a regular file: " + path;
 			}
 			string name = PathTools.basename(path);
@@ -568,13 +586,19 @@ class BtrccOutputPaths {
 			if (name == ".btrc-publications.lock" || resolvedName == ".btrc-publications.lock" || (name.startsWith(".") && name.contains(".publish.")) || (resolvedName.startsWith(".") && resolvedName.contains(".publish."))) {
 				return "output path must not replace publication control files: " + path;
 			}
-			for source in protected {
-				if (identity.aliases(source)) { return "output path is the same file as a source input: " + path; }
+			string key = windows ? identity.path.toLower() : identity.path;
+			if (protectedPaths.has(key)) { return "output path is the same file as a source input: " + path; }
+			if (outputPaths.has(key)) { return "output paths must name different files: " + path; }
+			if (snap != null) {
+				for source in protectedSnapshots {
+					if (snap.sameObject(source)) { return "output path is the same file as a source input: " + path; }
+				}
+				for previous in outputSnapshots {
+					if (snap.sameObject(previous)) { return "output paths must name different files: " + path; }
+				}
+				outputSnapshots.push(snap);
 			}
-			for previous in outputs {
-				if (identity.aliases(previous)) { return "output paths must name different files: " + path; }
-			}
-			outputs.push(identity);
+			outputPaths.put(key, true);
 		}
 		return "";
 	}
@@ -751,18 +775,22 @@ class BtrccFilePublication {
 		self.validateInventory(self.prior);
 		self.directory = PathTools.dirname(targets.get(0).path);
 		if (self.prior.get(0).path != targets.get(0).path) { throw "recovery inventory changed the publication anchor"; }
-		Vector<string> resolved = [];
-		for path in requested { self.paths.push(path); resolved.push(BtrccPathIdentity(path).path); }
-		for target in self.targets { if (!resolved.contains(target.path)) { self.paths.push(target.path); resolved.push(target.path); } }
-		for target in self.prior { if (!resolved.contains(target.path)) { self.paths.push(target.path); resolved.push(target.path); } }
+		Map<string, bool> resolved = {};
+		Map<string, string> directories = {};
+		for path in requested { self.paths.push(path); resolved.put(BtrccPathIdentity(path, directories).path, true); }
+		for target in self.targets { if (!resolved.has(target.path)) { self.paths.push(target.path); resolved.put(target.path, true); } }
+		for target in self.prior { if (!resolved.has(target.path)) { self.paths.push(target.path); resolved.put(target.path, true); } }
 	}
 
 	private void validateInventory(Vector<BtrccPublicationTarget> inventory) {
 		if (inventory.length == 0 || inventory.get(0).absent || inventory.get(inventory.length - 1).absent) { throw "invalid publication boundaries"; }
 		Map<string, bool> seen = {};
+		Map<string, string> parents = {};
 		for target in inventory {
 			string path = target.path;
-			if (!PathTools.isAbsolute(path) || path.endsWith("/") || path != PathTools.join(PathTools.absolute(PathTools.dirname(path)), PathTools.basename(path)) || seen.has(path)) { throw "invalid publication target: " + path; }
+			string parent = PathTools.dirname(path);
+			if (!parents.has(parent)) { parents.put(parent, PathTools.absolute(parent)); }
+			if (!PathTools.isAbsolute(path) || path.endsWith("/") || path != PathTools.join(parents.get(parent), PathTools.basename(path)) || seen.has(path)) { throw "invalid publication target: " + path; }
 			seen.put(path, true);
 		}
 	}
@@ -813,15 +841,40 @@ class BtrccFilePublication {
 		if (!flushed.ok()) { throw "cannot flush publication path: " + path + ": " + flushed.error().message(); }
 	}
 
-	private void remove(string path) {
-		if (self.exists(path) && FileSystem.removeFile(path) != 0) { throw "cannot remove publication file: " + path; }
+	private bool remove(string path) {
+		if (!self.exists(path)) { return false; }
+		if (FileSystem.removeFile(path) != 0) { throw "cannot remove publication file: " + path; }
+		return true;
 	}
 
-	private void move(string source, string destination) {
+	private void moveNoSync(string source, string destination) {
 		if (!self.exists(source)) { throw "publication source disappeared: " + source; }
 		self.exists(destination);
 		if (FileSystem.rename(source, destination) != 0) { throw "cannot replace publication file: " + destination; }
+	}
+
+	private void move(string source, string destination) {
+		self.moveNoSync(source, destination);
 		self.sync(PathTools.dirname(destination), true);
+	}
+
+	private void syncDirectories(Vector<BtrccPublicationTarget> inventory) {
+		for parent in self.directories(inventory) { self.sync(parent, true); }
+	}
+
+	private void finishCommittedLocked(Vector<BtrccPublicationTarget> inventory) {
+		bool removed = false;
+		for (int index = 0; index < inventory.length; index++) {
+			if (self.remove(self.stage(inventory, index))) { removed = true; }
+			if (self.remove(self.backup(inventory, index))) { removed = true; }
+		}
+		if (removed) { self.syncDirectories(inventory); }
+		/* Coordinator first: a surviving participant cannot replay rollback. */
+		for journal in self.journals(inventory) {
+			bool removedJournal = self.remove(journal);
+			if (self.remove(journal + ".tmp")) { removedJournal = true; }
+			if (removedJournal) { self.sync(PathTools.dirname(journal), true); }
+		}
 	}
 
 	/* Closing consumes the snapshot even on failure. Retain both diagnostics
@@ -945,7 +998,9 @@ class BtrccFilePublication {
 		var candidate = FePackageFileStore().stage(path + ".tmp", record.stringify(), 0o600);
 		if (candidate == null) { throw "cannot stage publication journal: " + path; }
 		try {
-			if (!candidate.publish().ok()) { throw "cannot durably stage journal: " + path; }
+			/* File contents are already flushed during stage(); self.move()
+			 * flushes the parent directory right after renaming `.tmp` into place. */
+			if (!candidate.publish(false).ok()) { throw "cannot durably stage journal: " + path; }
 			self.move(path + ".tmp", path);
 		} finally { candidate.discard(); }
 	}
@@ -989,10 +1044,18 @@ class BtrccFilePublication {
 				}
 			}
 		}
-		for (int index = 0; index < inventory.length; index++) { self.remove(self.stage(inventory, index)); self.remove(self.backup(inventory, index)); }
-		for parent in self.directories(inventory) { self.sync(parent, true); }
+		bool mutated = !record.isNull();
+		for (int index = 0; index < inventory.length; index++) {
+			if (self.remove(self.stage(inventory, index))) { mutated = true; }
+			if (self.remove(self.backup(inventory, index))) { mutated = true; }
+		}
+		if (mutated) { for parent in self.directories(inventory) { self.sync(parent, true); } }
 		/* Coordinator first: a surviving participant cannot replay rollback. */
-		for journal in journals { self.remove(journal); self.remove(journal + ".tmp"); self.sync(PathTools.dirname(journal), true); }
+		for journal in journals {
+			bool removedJournal = self.remove(journal);
+			if (self.remove(journal + ".tmp")) { removedJournal = true; }
+			if (removedJournal) { self.sync(PathTools.dirname(journal), true); }
+		}
 	}
 
 	private bool matches(Vector<BtrccPublicationTarget> inventory) {
@@ -1051,8 +1114,9 @@ class BtrccFilePublication {
 	public void replaceInventory(Vector<BtrccPublicationTarget> targets) {
 		self.validateInventory(targets);
 		if (targets.get(0).path != self.targets.get(0).path) { throw "publication anchor changed"; }
-		var locked = self.locks.destinations();
-		for target in targets { if (!locked.contains(target.path)) { throw "new publication target is outside the locked inventory"; } }
+		Map<string, bool> locked = {};
+		for path in self.locks.destinations() { locked.put(path, true); }
+		for target in targets { if (!locked.has(target.path)) { throw "new publication target is outside the locked inventory"; } }
 		self.targets = targets;
 		self.validate();
 		self.recoverLocked(self.targets);
@@ -1065,7 +1129,7 @@ class BtrccFilePublication {
 		/* An empty read also validates the open snapshot's current identity. */
 		do {
 			int count = length - offset;
-			if (count > 65536) { count = 65536; }
+			if (count > 1048576) { count = 1048576; }
 			var read = file.readExactAt((long long)offset, count);
 			if (!read.ok()) { return false; }
 			var bytes = read.value();
@@ -1196,11 +1260,12 @@ class BtrccFilePublication {
 				for (int index = 0; index < self.targets.length; index++) {
 					var target = self.targets.get(index);
 					if (target.absent || kept.get(index) != null) { continue; }
-					var candidate = FePackageFileStore().stage(self.stage(self.targets, index), contents.get(index), modes.get(index));
+					var candidate = FePackageFileStore().stage(self.stage(self.targets, index), contents.get(index), modes.get(index), false);
 					if (candidate == null) { throw "cannot stage publication payload: " + target.path; }
 					candidates.push(candidate);
-					if (!candidate.publish().ok()) { throw "cannot durably stage publication payload: " + target.path; }
+					if (!candidate.publish(false).ok()) { throw "cannot durably stage publication payload: " + target.path; }
 				}
+				if (candidates.length > 0) { self.syncDirectories(self.targets); }
 				self.validate();
 				self.validatePrepared(contents, modes, kept);
 				Vector<bool> previous = [];
@@ -1209,20 +1274,24 @@ class BtrccFilePublication {
 				var publishing = self.record(self.targets, "publishing", previous);
 				for (int index = 1; index < journals.length; index++) { self.writeJournal(journals.get(index), publishing); }
 				self.writeJournal(journals.get(0), publishing);
-				if (previous.get(last)) { self.move(self.targets.get(last).path, self.backup(self.targets, last)); }
-				for (int index = 0; index < last; index++) { if (previous.get(index) && kept.get(index) == null) { self.move(self.targets.get(index).path, self.backup(self.targets, index)); } }
+				bool backedUp = false;
+				if (previous.get(last)) { self.moveNoSync(self.targets.get(last).path, self.backup(self.targets, last)); backedUp = true; }
+				for (int index = 0; index < last; index++) { if (previous.get(index) && kept.get(index) == null) { self.moveNoSync(self.targets.get(index).path, self.backup(self.targets, index)); backedUp = true; } }
+				if (backedUp) { self.syncDirectories(self.targets); }
+				bool moved = false;
 				for (int index = 0; index < self.targets.length; index++) {
 					if (kept.get(index) != null) { continue; }
-					if (!self.targets.get(index).absent) { self.move(self.stage(self.targets, index), self.targets.get(index).path); }
-					else { self.sync(PathTools.dirname(self.targets.get(index).path), true); }
+					if (!self.targets.get(index).absent) { self.moveNoSync(self.stage(self.targets, index), self.targets.get(index).path); moved = true; }
+					else { moved = true; }
 				}
+				if (moved) { self.syncDirectories(self.targets); }
 				self.writeJournal(journals.get(0), self.record(self.targets, "committed", previous));
 			} catch (string error) {
 				try { self.recoverLocked(self.targets); }
 				catch (string recoveryError) { throw error + "; recovery incomplete: " + recoveryError; }
 				throw error;
 			}
-			self.recoverLocked(self.targets);
+			self.finishCommittedLocked(self.targets);
 		} catch (string error) {
 			string cleanup = self.releaseLocks();
 			throw cleanup.isEmpty() ? error : error + "; " + cleanup;
@@ -1283,10 +1352,10 @@ class BtrccArtifactDigest {
 	private string content;
 	private string digest;
 
-	/// Computes and stores the SHA-256 digest of `content` using optional `provider`.
-	public BtrccArtifactDigest(string content, ISHA256Digest? provider = null) {
+	/// Computes and stores the SHA-256 digest of `content` using optional `provider`, or stores `precomputed`.
+	public BtrccArtifactDigest(string content, ISHA256Digest? provider = null, string precomputed = "") {
 		self.content = content;
-		self.digest = provider == null ? SHA256.digest(content) : provider.digest(content);
+		self.digest = !precomputed.isEmpty() ? precomputed : (provider == null ? SHA256.digest(content) : provider.digest(content));
 	}
 
 	/// Reports whether this entry's stored content equals `content`.
@@ -1305,6 +1374,12 @@ class BtrccArtifactDigests {
 
 	/// Creates an artifact digest cache backed by an optional SHA-256 `provider`.
 	public BtrccArtifactDigests(ISHA256Digest? provider = null) { self.provider = provider; }
+
+	/// Seeds a precomputed digest for `content` at `slot` (computed by the same provider).
+	public void seed(int slot, string content, string digest) {
+		if (digest.length != 64) { return; }
+		self.entries.put(slot, BtrccArtifactDigest(content == null ? "" : content, null, digest));
+	}
 
 	/// Returns the SHA-256 digest of `content` at `slot`, recomputing if the payload changed.
 	public string digest(int slot, string content) {
@@ -1511,8 +1586,9 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 
 	private Vector<BtrccPublicationTarget> publicationTargets(Vector<string> destinations, string committed) {
 		Vector<BtrccPublicationTarget> targets = [];
-		for path in destinations { targets.push(BtrccPublicationTarget(path)); }
-		for prior in self.owned { if (!destinations.contains(prior.path)) { targets.push(BtrccPublicationTarget(prior.path, true, prior.previousDigest)); } }
+		Map<string, bool> present = {};
+		for path in destinations { targets.push(BtrccPublicationTarget(path)); present.put(path, true); }
+		for prior in self.owned { if (!present.has(prior.path)) { targets.push(BtrccPublicationTarget(prior.path, true, prior.previousDigest)); } }
 		targets.push(BtrccPublicationTarget(committed));
 		return targets;
 	}
@@ -1682,6 +1758,7 @@ class BtrccPreparedOutputs {
 /// Persists preprocessor directive scan ranges keyed by source and compiler identity.
 class BtrccDirectiveCache implements FeDirectiveCache {
 	private string directory;
+	private string fallbackDirectory = "";
 	private string compilerIdentity;
 	private string compilerDigest;
 	private string grammarText = "";
@@ -1693,7 +1770,14 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 	public BtrccDirectiveCache(string directory, string compilerIdentity) {
 		self.directory = directory;
 		self.compilerIdentity = compilerIdentity;
-		self.compilerDigest = SHA256.digest(compilerIdentity);
+		self.compilerDigest = BtrccFastDigest.digest(compilerIdentity);
+	}
+
+	/// Configures an optional read-only fallback directory (e.g. from `--stdlib DIR/cache`).
+	public void setFallbackDirectory(string cacheRoot) {
+		if (cacheRoot.isEmpty()) { return; }
+		string dir = PathTools.join(PathTools.absolute(cacheRoot), "selfhost-directives-v1");
+		if (FileSystem.isDir(dir)) { self.fallbackDirectory = dir; }
 	}
 
 	/* The root stays open between lookups: every source file is one. */
@@ -1709,9 +1793,9 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		 * compile asks with one grammar. */
 		if (self.grammarDigest.isEmpty() || self.grammarText != grammar) {
 			self.grammarText = grammar;
-			self.grammarDigest = SHA256.digest(grammar);
+			self.grammarDigest = BtrccFastDigest.digest(grammar);
 		}
-		return SHA256.digest("btrcc-directives-v1:" + self.compilerDigest + self.grammarDigest + SHA256.digest(source));
+		return BtrccFastDigest.digest("btrcc-directives-v1:" + self.compilerDigest + self.grammarDigest + BtrccFastDigest.digest(source));
 	}
 
 	/* The cache root, opened once and kept while its path still names it. */
@@ -1739,15 +1823,11 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		return root.validatePath().ok();
 	}
 
-	private Vector<FeDirectiveRange>? read(string key) {
-		var lease = self.lease;
-		if (lease == null) { return null; }
-		var record = lease.readRegularChild(key + ".json", 8388608);
-		if (!record.isRead() || !record.bytes().isNulFreeUtf8()) { return null; }
-		var manifest = JSONValue.parse(record.bytes().toString());
+	private Vector<FeDirectiveRange>? parseRecord(string key, string content) {
+		var manifest = JSONValue.parse(content);
 		if (!manifest.isObject() || manifest.length != 4 || !manifest.get("schema").isInt() || manifest.get("schema").asInt() != 1 || !manifest.get("key").isString() || manifest.get("key").asString() != key || !manifest.get("ranges").isArray() || !manifest.get("sha256").isString()) { return null; }
 		var rows = manifest.get("ranges");
-		if (SHA256.digest(rows.stringify()) != manifest.get("sha256").asString()) { return null; }
+		if (BtrccFastDigest.digest(rows.stringify()) != manifest.get("sha256").asString()) { return null; }
 		Vector<FeDirectiveRange> ranges = [];
 		int previous = 0;
 		for (int index = 0; index < rows.length; index++) {
@@ -1762,14 +1842,41 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		return ranges;
 	}
 
+	private Vector<FeDirectiveRange>? read(string key) {
+		var lease = self.lease;
+		if (lease == null) { return null; }
+		var record = lease.readRegularChild(key + ".json", 8388608);
+		if (!record.isRead() || !record.bytes().isNulFreeUtf8()) { return null; }
+		return self.parseRecord(key, record.bytes().toString());
+	}
+
+	private Vector<FeDirectiveRange>? readFallback(string key) {
+		if (self.fallbackDirectory.isEmpty()) { return null; }
+		string path = PathTools.join(self.fallbackDirectory, key + ".json");
+		if (!FileSystem.isFile(path)) { return null; }
+		var opened = RegularFileSnapshot.open(path, 8388608LL);
+		if (!opened.ok()) { return null; }
+		var file = opened.value();
+		var content = file.readExactAt(0LL, (int)file.size());
+		bool closed = file.close().ok();
+		if (!closed || !content.ok() || !content.value().isNulFreeUtf8()) { return null; }
+		return self.parseRecord(key, content.value().toString());
+	}
+
 	/// Loads cached directive ranges for `source` and `grammar`, or returns null on miss.
 	public Vector<FeDirectiveRange>? load(string source, string grammar) {
 		Vector<FeDirectiveRange>? result = null;
 		try {
 			string key = self.key(source, grammar);
-			if (self.open(key)) { result = self.read(key); }
-		} catch (string error) { result = null; }
-		if (!self.close()) { return null; }
+			if (FileSystem.isFile(PathTools.join(self.directory, key + ".json"))) {
+				if (self.open(key)) { result = self.read(key); }
+				if (!self.close()) { result = null; }
+			}
+			if (result == null && !self.fallbackDirectory.isEmpty()) { result = self.readFallback(key); }
+		} catch (string error) {
+			self.close();
+			result = null;
+		}
 		return result;
 	}
 
@@ -1788,11 +1895,11 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 			manifest.set("schema", JSONValue.makeInt(1));
 			manifest.set("key", JSONValue.makeString(key));
 			manifest.set("ranges", rows);
-			manifest.set("sha256", JSONValue.makeString(SHA256.digest(rows.stringify())));
+			manifest.set("sha256", JSONValue.makeString(BtrccFastDigest.digest(rows.stringify())));
 			string content = manifest.stringify();
 			if (content.length <= 8388608 && self.open(key)) {
 				var lease = self.lease;
-				if (lease != null) { lease.replaceRegularChildDurably(key + ".json", Bytes.fromString(content)); }
+				if (lease != null) { lease.replaceRegularChildAtomically(key + ".json", Bytes.fromString(content)); }
 			}
 		} catch (string error) { }
 		self.close();
@@ -1892,10 +1999,14 @@ class BtrccCompilerIdentity {
 
 	/// Hashes `compiler` identity and unit `identity` into a module-cache key.
 	class string moduleKey(string compiler, string identity) {
-		var digest = SHA256();
-		digest.appendText("btrc-module-cache-v1\n");
-		for value in [compiler, identity] { digest.appendText(Strings.fromInt(value.length) + ":" + value); }
-		return digest.finish();
+		StringBuilder buf = StringBuilder();
+		buf.append("btrc-module-cache-v1\n");
+		for value in [compiler, identity] {
+			buf.append(Strings.fromInt(value.length));
+			buf.append(":");
+			buf.append(value);
+		}
+		return BtrccFastDigest.digest(buf.toString());
 	}
 }
 
@@ -1906,6 +2017,7 @@ class BtrccCompilerIdentity {
 class BtrccArtifactCache implements IBtrccArtifactCache {
 	private string directory;
 	private string moduleDirectory;
+	private string fallbackModuleDirectory = "";
 	private string compilerIdentity = "";
 	private string moduleIdentity = "";
 	private FeSourceFileReader sourceFiles;
@@ -1946,7 +2058,17 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	}
 
 	/// Returns a `FeDirectiveCache` sharing this cache's parent directory and identity.
-	public FeDirectiveCache directiveCache() { return BtrccDirectiveCache(PathTools.join(PathTools.dirname(self.directory), "selfhost-directives-v1"), self.compilerIdentity); }
+	public BtrccDirectiveCache directiveCache() {
+		string id = self.moduleIdentity.isEmpty() ? self.compilerIdentity : self.moduleIdentity;
+		return BtrccDirectiveCache(PathTools.join(PathTools.dirname(self.directory), "selfhost-directives-v1"), id);
+	}
+
+	/// Configures an optional read-only fallback cache directory (e.g. from `--stdlib DIR/cache`).
+	public void setFallbackCacheDirectory(string cacheRoot) {
+		if (cacheRoot.isEmpty()) { return; }
+		string dir = PathTools.join(PathTools.absolute(cacheRoot), "modules-v1");
+		if (FileSystem.isDir(dir)) { self.fallbackModuleDirectory = dir; }
+	}
 
 	/* The root stays open between entries: every module unit and validation
 	 * record is an entry, and a build reads over a thousand of them. */
@@ -1973,11 +2095,11 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		return opened.value();
 	}
 
-	private string key(string identity, bool module = false) { return module ? BtrccCompilerIdentity.moduleKey(self.moduleIdentity, identity) : SHA256.digest(self.compilerIdentity + identity); }
+	private string key(string identity, bool module = false) { return module ? BtrccCompilerIdentity.moduleKey(self.moduleIdentity, identity) : BtrccFastDigest.digest(self.compilerIdentity + identity); }
 
 	private string payloadDigest(int slot, string content) {
 		var digests = self.artifactDigests;
-		if (digests == null) { return SHA256.digest(content); }
+		if (digests == null) { return BtrccFastDigest.digest(content); }
 		return digests.digest(slot, content);
 	}
 
@@ -2101,7 +2223,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		var references = JSONValue.makeArray();
 		/* Readers hold the same lease. A failed overwrite cannot advertise an
 		 * old manifest over a partial replacement generation. */
-		if (!lease.removeRegularChildDurably("manifest.json").ok()) { return; }
+		if (!lease.removeRegularChildAtomically("manifest.json").ok()) { return; }
 		for (int index = 0; index < payloads.length; index++) {
 			string payload = payloads.get(index);
 			hashes.push(JSONValue.makeString(self.payloadDigest(index, payload)));
@@ -2111,12 +2233,12 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 			string reference = unit >= 0 && unit < result.units.length && unit < result.unitKeys.length ? result.unitKeys.get(unit) : "";
 			references.push(JSONValue.makeString(reference));
 			if (!reference.isEmpty()) { continue; }
-			if (!lease.replaceRegularChildDurably(f"part-{index}", Bytes.fromString(payload)).ok()) { return; }
+			if (!lease.replaceRegularChildAtomically(f"part-{index}", Bytes.fromString(payload)).ok()) { return; }
 		}
 		manifest.set("hashes", hashes);
 		manifest.set("units", references);
 		if (!self.sourceFiles.validateInputs().isEmpty()) { return; }
-		lease.replaceRegularChildDurably("manifest.json", Bytes.fromString(manifest.stringify()));
+		lease.replaceRegularChildAtomically("manifest.json", Bytes.fromString(manifest.stringify()));
 	}
 
 	/// Stores a successful compilation `result` under `identity`.
@@ -2158,17 +2280,71 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		return BtrccModuleUnitPayload(record, contents.get(1));
 	}
 
+	private string? readFallbackFile(string path, int maxBytes) {
+		if (!FileSystem.isFile(path)) { return null; }
+		var opened = RegularFileSnapshot.open(path, (long long)maxBytes);
+		if (!opened.ok()) { return null; }
+		var file = opened.value();
+		var content = file.readExactAt(0LL, (int)file.size());
+		bool closed = file.close().ok();
+		if (!closed || !content.ok() || !content.value().isNulFreeUtf8()) { return null; }
+		return content.value().toString();
+	}
+
+	private BtrccModuleUnitPayload? readFallbackModuleUnit(string identity) {
+		if (self.fallbackModuleDirectory.isEmpty() || self.moduleIdentity.isEmpty()) { return null; }
+		string key = self.key(identity, true);
+		string entryDir = PathTools.join(self.fallbackModuleDirectory, key);
+		string prefix = "btrc-module-cache-entry-v2\n" + key + "\n";
+		string? raw = self.readFallbackFile(PathTools.join(entryDir, "record.txt"), 536870912 + prefix.length + 260);
+		if (raw == null) { return null; }
+		string framed = raw;
+		bool bundle = framed.startsWith(prefix);
+		if (!bundle) { prefix = "btrc-module-cache-entry-v1\n" + key + "\n"; }
+		if (!framed.startsWith(prefix)) { return null; }
+		framed = framed.substring(prefix.length, framed.length - prefix.length);
+		int newline = framed.indexOf("\n");
+		if (newline < 0 || newline == framed.length - 1) { return null; }
+		Vector<string> hashes = Strings.split(framed.substring(0, newline), " ");
+		if (hashes.length != (bundle ? 4 : 2)) { return null; }
+		string record = framed.substring(newline + 1, framed.length - newline - 1);
+		if (self.payloadDigest(-1, record) != hashes.get(0)) { return null; }
+		int remaining = 536870912 - record.length;
+		Vector<string> names = bundle ? ["unit.c", "interface.header", "link-plan.json"] : ["unit.c"];
+		Vector<string> contents = [record];
+		for (int index = 0; index < names.length; index++) {
+			string? content = self.readFallbackFile(PathTools.join(entryDir, names.get(index)), remaining);
+			if (content == null || self.payloadDigest(-2 - index, content) != hashes.get(index + 1)) { return null; }
+			remaining = remaining - content.length;
+			contents.push(content);
+		}
+		if (bundle) {
+			if (contents.get(2).isEmpty() || contents.get(3).isEmpty()) { return null; }
+			return BtrccModuleUnitPayload(record, contents.get(1), contents.get(2), contents.get(3));
+		}
+		return BtrccModuleUnitPayload(record, contents.get(1));
+	}
+
 	/// Loads a verified module-unit payload for `identity`, or returns null on miss.
 	public BtrccModuleUnitPayload? loadModuleUnit(string identity) {
 		BtrccModuleUnitPayload? payload = null;
 		try {
-			if (self.open(identity, false, true)) {
-				var lease = self.lease;
-				if (lease != null) { payload = self.readModuleUnit(identity, lease); }
+			string entryRecord = PathTools.join(PathTools.join(self.moduleDirectory, self.key(identity, true)), "record.txt");
+			if (!self.compilerIdentity.isEmpty() && FileSystem.isFile(entryRecord)) {
+				if (self.open(identity, false, true)) {
+					var lease = self.lease;
+					if (lease != null) { payload = self.readModuleUnit(identity, lease); }
+				}
+				if (!self.close()) { payload = null; }
+			}
+			if (payload == null && !self.fallbackModuleDirectory.isEmpty()) {
+				payload = self.readFallbackModuleUnit(identity);
 			}
 		}
-		catch (string error) { payload = null; }
-		if (!self.close()) { payload = null; }
+		catch (string error) {
+			self.close();
+			payload = null;
+		}
 		return payload;
 	}
 
@@ -2185,18 +2361,22 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		}
 		long long size = 0LL;
 		Vector<string> hashes = [];
+		Vector<Bytes> rawContents = [];
 		for (int index = 0; index < contents.length; index++) {
 			string content = contents.get(index);
 			size = size + (long long)content.length;
-			if (size > 536870912LL || !Bytes.fromString(content).isNulFreeUtf8()) { return; }
+			if (size > 536870912LL) { return; }
+			Bytes raw = Bytes.fromString(content);
+			if (!raw.isNulFreeUtf8()) { return; }
+			rawContents.push(raw);
 			hashes.push(self.payloadDigest(-1 - index, content));
 		}
 		for (int index = 0; index < names.length; index++) {
-			if (!lease.replaceRegularChildDurably(names.get(index), Bytes.fromString(contents.get(index + 1))).ok()) { return; }
+			if (!lease.replaceRegularChildAtomically(names.get(index), rawContents.get(index + 1)).ok()) { return; }
 		}
 		string version = bundle ? "btrc-module-cache-entry-v2\n" : "btrc-module-cache-entry-v1\n";
 		string framed = version + self.key(identity, true) + "\n" + Strings.join(hashes, " ") + "\n" + payload.record;
-		lease.replaceRegularChildDurably("record.txt", Bytes.fromString(framed));
+		lease.replaceRegularChildAtomically("record.txt", Bytes.fromString(framed));
 	}
 
 	/// Stores a module-unit `payload` under `identity`.
@@ -2234,7 +2414,10 @@ class BtrccDriver {
 		self.commandLine = BtrccCommandLine(arguments);
 		self.output = BtrccOutput(stdout);
 		self.sourceFiles = FeSourceFileReader();
-		if (artifactDigestProvider != null) { self.sourceFiles.useDigests(artifactDigestProvider); }
+		if (artifactDigestProvider != null) {
+			self.sourceFiles.useDigests(artifactDigestProvider);
+			BtrccFastDigest.configure(artifactDigestProvider);
+		}
 		self.nativeHeaderReader = nativeHeaderReader;
 		self.artifactDigestProvider = artifactDigestProvider;
 		self.workerPools = workerPools;
@@ -2258,10 +2441,12 @@ class BtrccDriver {
 
 	private BtrccCompilationResult compileProgram(GrammarInfo grammar, string stdlibDirectory, string source, string sourcePath, BtrccOptions options, IBtrccArtifactCache? cache, FeDirectiveCache? directiveCache, IBtrccPackageArchive? packageArchive, IBtrccStdlibArchive? stdlibArchive) {
 		if (options.stdlibArchiveGiven) {
-			/* A stored generation does not know the archives a compile links. */
+			/* A stored generation does not know the archives a compile links,
+			 * though module units and validation records stay reusable. */
 			CompilerPipeline pipeline = CompilerPipeline(grammar, stdlibDirectory, self.sourceFiles, self.nativeHeaderReader, directiveCache);
 			pipeline.setPackageArchive(packageArchive);
 			pipeline.setStdlibArchive(stdlibArchive);
+			pipeline.setModuleUnitStore(cache);
 			pipeline.setWorkerPools(self.workerPools);
 			pipeline.setGpuMetallibCompiler(self.gpuMetallibCompiler);
 			return pipeline.compile(source, sourcePath, options);
@@ -2354,8 +2539,16 @@ class BtrccDriver {
 		FeDirectiveCache? directiveCache = null;
 		if (options.useCache && !options.outputPath.isEmpty()) {
 			var artifacts = BtrccArtifactCache(runtimePaths.executablePath(), self.sourceFiles, options.unitsPrefix, artifactDigests, dataPaths.root, sourcePath);
+			var directives = artifacts.directiveCache();
+			if (options.stdlibArchiveGiven) {
+				string fallbackCache = PathTools.join(options.stdlibArchive, "cache");
+				if (FileSystem.isDir(fallbackCache)) {
+					artifacts.setFallbackCacheDirectory(fallbackCache);
+					directives.setFallbackDirectory(fallbackCache);
+				}
+			}
 			cache = artifacts;
-			directiveCache = artifacts.directiveCache();
+			directiveCache = directives;
 		}
 		BtrccCompilationResult result = self.compileProgram(grammar, dataPaths.stdlib, source, sourcePath, options, cache, directiveCache, packageArchive, stdlibArchive);
 		if (!result.success) {
@@ -2369,7 +2562,15 @@ class BtrccDriver {
 		Vector<string> contents = [];
 		Vector<string> roles = [];
 		if (!options.outputPath.isEmpty()) { outputPaths.push(options.outputPath); contents.push(result.output); roles.push("primary"); }
-		for (int index = 0; index < result.unitPaths.length; index++) { outputPaths.push(result.unitPaths.get(index)); contents.push(result.units.get(index)); roles.push("secondary"); }
+		for (int index = 0; index < result.unitPaths.length; index++) {
+			int slot = outputPaths.length;
+			outputPaths.push(result.unitPaths.get(index));
+			contents.push(result.units.get(index));
+			roles.push("secondary");
+			if (artifactDigests != null && index < result.unitDigests.length) {
+				artifactDigests.seed(slot, result.units.get(index), result.unitDigests.get(index));
+			}
+		}
 		if (!options.linkPlanPath.isEmpty()) { outputPaths.push(options.linkPlanPath); contents.push(result.linkPlan); roles.push("link-plan"); }
 		string sourceDiagnostic = self.sourceFiles.validateInputs();
 		if (!sourceDiagnostic.isEmpty()) { return self.fail(sourceDiagnostic); }

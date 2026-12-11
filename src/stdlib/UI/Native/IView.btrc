@@ -3,6 +3,7 @@
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.App;
+import Library.UI.Native.ContextInteraction;
 
 /// Standard pointer cursor shapes selectable per view.
 enum ViewCursorKind {
@@ -15,7 +16,10 @@ enum ViewCursorKind {
 	VIEW_CURSOR_OPEN_HAND,
 	VIEW_CURSOR_CLOSED_HAND,
 	VIEW_CURSOR_RESIZE_NWSE,
-	VIEW_CURSOR_RESIZE_NESW
+	VIEW_CURSOR_RESIZE_NESW,
+	VIEW_CURSOR_COPY,
+	VIEW_CURSOR_MOVE,
+	VIEW_CURSOR_NOT_ALLOWED
 };
 
 /// Custom RGBA pixel cursor with hotspot coordinates in image pixels.
@@ -109,6 +113,13 @@ interface IViewTouchGestureHandler {
 	@ui bool touchGesture(AppTouchEvent event);
 }
 
+/// Receives portable context-menu / context-action triggers across mouse,
+/// trackpad, direct touch long-press, and keyboard accessibility shortcuts.
+interface IViewContextActionHandler {
+	/// Handles a portable context-action event and reports whether it was consumed.
+	@ui bool contextAction(AppContextActionEvent event);
+}
+
 /// Native view contract. Layout uses logical points from the parent's top-left.
 /// Fitting sizes are native minima: an unconstrained dimension may be zero.
 /// Measure before arranging; attachment and subtree ownership belong to the
@@ -170,6 +181,8 @@ interface IView {
 	ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner);
 	/// Registers a scoped receiver for touch input.
 	ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner);
+	/// Registers a scoped handler for portable context actions (secondary click, macOS Control+Click, 500 ms touch long-press, or keyboard Menu / Shift+F10).
+	ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner);
 	/// Begins teardown of the view and its callback registrations.
 	CallbackCancellation close();
 	/// Returns the current completion state of pending native teardown.

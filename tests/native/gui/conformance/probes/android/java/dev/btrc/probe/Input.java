@@ -82,6 +82,29 @@ public final class Input {
         return send(MotionEvent.ACTION_HOVER_MOVE, mouse, MotionEvent.TOOL_TYPE_MOUSE, x, y, 0, 0, now);
     }
 
+    private static boolean dismissForeignModal(boolean allowUnknownRoot) {
+        android.app.Instrumentation inst = instrumentation();
+        android.app.UiAutomation automation = inst.getUiAutomation();
+        if (automation == null) {
+            return false;
+        }
+        android.view.accessibility.AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+        if (root != null) {
+            CharSequence activePkg = root.getPackageName();
+            String ownPkg = inst.getTargetContext().getPackageName();
+            if (activePkg == null || activePkg.toString().equals(ownPkg)) {
+                return false;
+            }
+            return automation.performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        }
+        if (allowUnknownRoot) {
+            return automation.performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        }
+        return false;
+    }
+
     /** One key, pressed and released, with Control held or not. */
     public static boolean key(int code, boolean control) {
         long now = android.os.SystemClock.uptimeMillis();
@@ -90,18 +113,21 @@ public final class Input {
         try {
             instrumentation().sendKeySync(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta, -1, scan, 0, InputDevice.SOURCE_KEYBOARD));
             instrumentation().sendKeySync(new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0, meta, -1, scan, 0, InputDevice.SOURCE_KEYBOARD));
+            /* Even when sendKeySync does not throw SecurityException, a foreign
+             * system picker (such as com.android.documentsui or
+             * com.google.android.documentsui) may ignore ESCAPE; send global
+             * Back only when a foreign package is in front so our own activity
+             * is never closed. */
+            if (code == KeyEvent.KEYCODE_ESCAPE) {
+                dismissForeignModal(false);
+            }
             return true;
         } catch (SecurityException crossApp) {
             /* Foreign system modals (such as DocumentsUI's ACTION_OPEN_DOCUMENT_TREE
              * folder picker) reject Instrumentation.sendKeySync; UiAutomation's
              * global Back action cancels the picker cleanly without closing our own activity. */
-            if (code == KeyEvent.KEYCODE_ESCAPE) {
-                android.app.UiAutomation automation = instrumentation().getUiAutomation();
-                if (automation != null
-                        && automation.performGlobalAction(
-                                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)) {
-                    return true;
-                }
+            if (code == KeyEvent.KEYCODE_ESCAPE && dismissForeignModal(true)) {
+                return true;
             }
             android.util.Log.e("btrc-probe", "input refused", crossApp);
             return false;

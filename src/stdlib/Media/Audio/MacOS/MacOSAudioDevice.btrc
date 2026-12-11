@@ -479,6 +479,40 @@ class CoreAudioHardwareDevice {
 		return AudioObjectGetPropertyDataSize(self._id, &address, 0u, null, size) == 0;
 	}
 
+	public int hardwareLatencyFrames(AudioObjectPropertyScope scope) {
+		UInt32 deviceLatency = 0u;
+		UInt32 size = (UInt32)sizeof(UInt32);
+		if (!self.read(kAudioDevicePropertyLatency, scope, &deviceLatency, &size) || size != (UInt32)sizeof(UInt32)) { deviceLatency = 0u; }
+		UInt32 streamLatency = 0u;
+		UInt32 streamsSize = 0u;
+		if (self.readSize(kAudioDevicePropertyStreams, scope, &streamsSize) && streamsSize >= (UInt32)sizeof(AudioObjectID)) {
+			int count = (int)(streamsSize / (UInt32)sizeof(AudioObjectID));
+			if (count > 16) { count = 16; }
+			AudioObjectID streams[16];
+			UInt32 received = (UInt32)((size_t)count * sizeof(AudioObjectID));
+			if (self.read(kAudioDevicePropertyStreams, scope, streams, &received)) {
+				int got = (int)(received / (UInt32)sizeof(AudioObjectID));
+				for (int idx = 0; idx < got; idx++) {
+					UInt32 sLatency = 0u;
+					UInt32 sSize = (UInt32)sizeof(UInt32);
+					AudioObjectPropertyAddress sAddr = {kAudioStreamPropertyLatency, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+					if (AudioObjectGetPropertyData(streams[idx], &sAddr, 0u, null, &sSize, &sLatency) == 0 && sSize == (UInt32)sizeof(UInt32) && sLatency > streamLatency) {
+						streamLatency = sLatency;
+					}
+				}
+			}
+		}
+		unsigned long long total = (unsigned long long)deviceLatency + (unsigned long long)streamLatency;
+		return total > 2147483647ULL ? 2147483647 : (int)total;
+	}
+
+	public int safetyOffsetFrames(AudioObjectPropertyScope scope) {
+		UInt32 offset = 0u;
+		UInt32 size = (UInt32)sizeof(UInt32);
+		if (!self.read(kAudioDevicePropertySafetyOffset, scope, &offset, &size) || size != (UInt32)sizeof(UInt32)) { return 0; }
+		return offset > 2147483647u ? 2147483647 : (int)offset;
+	}
+
 	public string text(AudioObjectPropertySelector selector) {
 		var property = self.copyTextProperty(selector);
 		if (property == null || property.status != 0 || !property.sizeValid) { return ""; }
@@ -1066,7 +1100,10 @@ class CoreAudioPlatform implements IAudioDevicePlatform {
 		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, resources); }
 		var refreshed = self._inventory.refresh();
 		if (!refreshed.succeeded()) { return AudioSessionSetup.failed(refreshed.status(), resources, refreshed.message()); }
-		return AudioSessionSetup.prepared(resources, refreshed.inventory().generation());
+		int inputLatency = input != null ? input.hardwareLatencyFrames(kAudioDevicePropertyScopeInput) : 0;
+		int outputLatency = output.hardwareLatencyFrames(kAudioDevicePropertyScopeOutput);
+		int safetyOffset = (input != null ? input.safetyOffsetFrames(kAudioDevicePropertyScopeInput) : 0) + output.safetyOffsetFrames(kAudioDevicePropertyScopeOutput);
+		return AudioSessionSetup.prepared(resources, refreshed.inventory().generation(), inputLatency, outputLatency, safetyOffset, "CoreAudio");
 	}
 }
 

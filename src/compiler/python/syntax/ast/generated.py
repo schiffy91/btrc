@@ -47,6 +47,7 @@ class ClassDecl:
     must_close_methods: str = ""
     is_aspect: bool = False
     is_ui: bool = False
+    dsp_mode: str = ""
     decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -78,6 +79,7 @@ class FunctionDecl:
     body: Optional[Block] = None
     gpu: Optional[GpuStage] = None
     is_realtime: bool = False
+    dsp_mode: str = ""
     is_ui: bool = False
     ui_blocking: bool = False
     ui_effect: str = ""
@@ -271,6 +273,7 @@ class MethodDecl:
     body: Optional[Block] = None
     gpu: Optional[GpuStage] = None
     is_realtime: bool = False
+    dsp_mode: str = ""
     is_ui: bool = False
     ui_blocking: bool = False
     ui_effect: str = ""

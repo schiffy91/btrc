@@ -27,6 +27,8 @@ struct BtrcShimWindow {
 	int capacity;
 	/* The surface's native window, held from when a driver surface source names it. */
 	void* native;
+	int batchDepth;
+	bool batchPlacementPending;
 };
 
 struct BtrcShimControl {

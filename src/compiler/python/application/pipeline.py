@@ -48,7 +48,7 @@ from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.generated import Program
-from .modules import ModuleUnitCompiler, ModuleUnitStore, ProgramInterface
+from .modules import ModuleUnitCompiler, ModuleUnitStore, ProgramInterface, StdlibArchivePartition
 from .results import (
     CompilerActionResult,
     CompilerDiagnostic,
@@ -230,6 +230,17 @@ class StdlibArchiveAdapter:
             raise
         except (OSError, ValueError) as error:
             raise StdlibArchiveError(str(error)) from error
+
+    def load_partition(self, program, archive_dir: str, stdlib_source: str, target: str) -> StdlibArchivePartition:
+        """Load and validate a precompiled stdlib archive for module-unit partitioning."""
+        try:
+            manifest = self.repository.load(archive_dir, stdlib_source, target)
+        except StdlibArchiveError:
+            raise
+        except (OSError, ValueError) as error:
+            raise StdlibArchiveError(str(error)) from error
+        self.reject_user_overrides(program, manifest)
+        return StdlibArchivePartition.from_manifest(manifest, self.repository.header_name)
 
     def consume(self, module, program, archive_dir: str, stdlib_source: str, target: str) -> None:
         """Link an archive built for ``target``, the compile's canonical row label."""
@@ -909,6 +920,7 @@ class CompilationPipeline:
         warn_unmarked_blocking: bool = False,
         error_unmarked_blocking: bool = False,
         exported_package_files: frozenset[str] = frozenset(),
+        dsp_only_roots: tuple[tuple[str, str], ...] = (),
         collect_blocking_effects: bool = False,
         external_blocking_effects: dict[str, str] | None = None,
         warn_nullable: bool = False,
@@ -922,6 +934,7 @@ class CompilationPipeline:
             warn_unmarked_blocking=warn_unmarked_blocking,
             error_unmarked_blocking=error_unmarked_blocking,
             exported_package_files=exported_package_files,
+            dsp_only_roots=dsp_only_roots,
             collect_blocking_effects=collect_blocking_effects,
             external_blocking_effects=external_blocking_effects,
             warn_nullable=warn_nullable,
@@ -966,6 +979,8 @@ class CompilationPipeline:
         program_facts=None,
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere=False,
+        shard_index=0,
+        shard_count=1,
         native_defines=(),
     ) -> IRLowerer:
         return IRLowerer(
@@ -987,6 +1002,8 @@ class CompilationPipeline:
             program_facts=program_facts,
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
+            shard_index=shard_index,
+            shard_count=shard_count,
             native_defines=native_defines,
             gpu_unchecked=options.gpu_unchecked,
             gpu_payloads=self.gpu_payloads(options),
@@ -1046,12 +1063,15 @@ class CompilationPipeline:
         self._timed(profile, "optimize", start)
         return optimized
 
-    def _finalize_optimized_ir(self, module) -> None:
+    def _finalize_optimized_ir(self, module, *, canonical: bool = False) -> None:
         """Materialize optimizer-derived state and validate the stage-5 result."""
 
-        IROptimizer.refresh_type_declarations(module)
+        IROptimizer.refresh_type_declarations(module, canonical=canonical)
         IROptimizer.materialize_runtime_dependencies(module, self.freestanding_runtime)
         IRVerifier(module).validate()
+
+    def _finalize_module_unit_ir(self, module) -> None:
+        self._finalize_optimized_ir(module, canonical=True)
 
     def emit(self, module, profile: dict[str, float] | None = None) -> str:
         start = time.perf_counter()
@@ -1073,6 +1093,8 @@ class CompilationPipeline:
             native_plan = replace(
                 native_plan, retained_runtime_helpers=tuple(helper.name for helper in module.helper_decls)
             )
+        if options.stdlib_archive is not None:
+            native_plan = replace(native_plan, stdlib_archive=os.path.abspath(options.stdlib_archive))
         if c_units:
             native_plan = native_plan.with_emitted_units(options.units_prefix, c_unit_names or len(c_units), c_units)
         if module is not None and module.native_units:
@@ -1159,17 +1181,18 @@ class CompilationPipeline:
         if options.output is CompilerOutput.AST:
             return self._result(source, options, profile, tokens=parsed.tokens, program=program)
 
-        uses_archive = options.stdlib_archive is not None or bool(options.package_archives)
+        uses_package_archive = bool(options.package_archives)
+        uses_archive = options.stdlib_archive is not None or uses_package_archive
+        module_units_active = (
+            options.module_units
+            and options.units_prefix is not None
+            and options.output is CompilerOutput.C
+            and not uses_package_archive
+        )
         interface_digest = None
         interfaces = ProgramInterface()
         try:
-            if (
-                options.module_units
-                and options.units_prefix is not None
-                and options.output is CompilerOutput.C
-                and not uses_archive
-                and source.strict_imports
-            ):
+            if module_units_active and source.strict_imports:
                 interface_digest = interfaces.capture(
                     program.declarations,
                     source,
@@ -1192,6 +1215,7 @@ class CompilationPipeline:
                 warn_unmarked_blocking=options.warn_unmarked_blocking,
                 error_unmarked_blocking=options.error_unmarked_blocking,
                 exported_package_files=source.exported_package_files,
+                dsp_only_roots=source.dsp_only_roots,
                 external_blocking_effects=archive_blocking_effects,
                 warn_nullable=options.warn_nullable,
             )
@@ -1213,19 +1237,24 @@ class CompilationPipeline:
         if analyzed.errors or any(diagnostic.severity == "error" for diagnostic in analyzed.diags):
             return self._result(source, options, profile, **common)
 
-        if (
-            options.module_units
-            and options.units_prefix is not None
-            and options.output is CompilerOutput.C
-            and not uses_archive
-        ):
+        if module_units_active:
             if not source.strict_imports:
                 failure = CompilerFailure(CompilerFailureKind.INPUT, "module units require strict imports")
                 return self._result(source, options, profile, failure=failure, **common)
             try:
+                stdlib_partition = (
+                    self.stdlib_archive.load_partition(
+                        program,
+                        options.stdlib_archive,
+                        self.frontend.stdlib.source("", ConditionalEnvironment(source.native_plan.target)),
+                        source.native_plan.target.label,
+                    )
+                    if options.stdlib_archive is not None
+                    else None
+                )
                 build = ModuleUnitCompiler(
                     self._lower_session,
-                    self._finalize_optimized_ir,
+                    self._finalize_module_unit_ir,
                     self.runtime_catalog,
                     self.freestanding_runtime,
                 ).compile(
@@ -1234,6 +1263,7 @@ class CompilationPipeline:
                     filename,
                     options,
                     split_source_spaces=split_source_spaces,
+                    stdlib_archive=stdlib_partition,
                     store=module_store,
                     input_path=input_path,
                     interface_digest=interface_digest,
@@ -1241,7 +1271,7 @@ class CompilationPipeline:
                     profile=profile,
                     timed=self._timed,
                 )
-            except (CodegenError, IncludeResolutionError, RecursionError) as error:
+            except (CodegenError, IncludeResolutionError, StdlibArchiveError, RecursionError) as error:
                 return self._result(source, options, profile, failure=self.failure_for(error), **common)
             return self._result(
                 source,
@@ -1360,6 +1390,7 @@ class CompilationPipeline:
             profile,
             resolved.native_plan.target,
             exported_package_files=resolved.exported_package_files,
+            dsp_only_roots=resolved.dsp_only_roots,
             collect_blocking_effects=True,
         )
         return FrontendResult(
@@ -1538,6 +1569,7 @@ class CompilationPipeline:
                 program,
                 target=resolved.native_plan.target,
                 exported_package_files=resolved.exported_package_files,
+                dsp_only_roots=resolved.dsp_only_roots,
                 collect_blocking_effects=True,
             )
         except RecursionError as error:

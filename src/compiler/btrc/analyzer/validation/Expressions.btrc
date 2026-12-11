@@ -824,28 +824,12 @@ class ExpressionValidator implements ICallInitializerValidator {
 
 	public bool rawPointer(Node? typeExpr, Analyzed analyzed) { return typeExpr != null && (typeExpr.pointerDepth > 0 || typeExpr.isArray) && !analyzed.isClass(typeExpr.base) && !analyzed.isGenericClass(typeExpr.base); }
 
-	public bool hasBinaryOverload(Node leftType, string op) {
-		string magic = self.operators.binaryMethodName(op);
-		if (magic == "") { return false; }
-		Node? method = null;
-		if (self.state.analyzed.isClass(leftType.base)) {
-			method = self.state.analyzed.classMethod(leftType.base, magic);
-		} else if (self.state.analyzed.isGenericClass(leftType.base)) {
-			method = self.state.analyzed.genericClassMethod(leftType.base, magic);
-		}
-		return method != null && method.kind == NK_METHOD_DECL;
+	public bool hasBinaryOverload(Node leftType, string op, Node? rightType = null) {
+		if (self.operators.operatorMethod(leftType, op, false, rightType) != null) { return true; }
+		return rightType != null && self.operators.reverseOperatorMethod(leftType, rightType, op) != null;
 	}
 
-	public bool hasUnaryOverload(Node operandType, string op) {
-		if (op != "-") { return false; }
-		Node? method = null;
-		if (self.state.analyzed.isClass(operandType.base)) {
-			method = self.state.analyzed.classMethod(operandType.base, "__neg__");
-		} else if (self.state.analyzed.isGenericClass(operandType.base)) {
-			method = self.state.analyzed.genericClassMethod(operandType.base, "__neg__");
-		}
-		return method != null && method.kind == NK_METHOD_DECL;
-	}
+	public bool hasUnaryOverload(Node operandType, string op) { return self.operators.operatorMethod(operandType, op, true) != null; }
 
 	public void operatorFailure(Node expression, Node left, Node right) { TypeValidator.fail("Operator '" + expression.op + "' is not defined for '" + self.types.formatType(left) + "' and '" + self.types.formatType(right) + "'", expression); }
 
@@ -869,7 +853,17 @@ class ExpressionValidator implements ICallInitializerValidator {
 		}
 		Node left = self.gpuValues.readValue(inferredLeft);
 		Node right = self.gpuValues.readValue(inferredRight);
-		if (self.hasBinaryOverload(left, expression.op)) { return; }
+		Node? overload = self.operators.operatorMethod(left, expression.op, false, right);
+		if (overload != null) {
+			if (overload.params().length > 0) {
+				Node expected = self.types.resolvedBinaryOverloadType(overload.params().get(0).type, left);
+				if (!self.types.assignmentCompatible(expected, right)) {
+					TypeValidator.fail("Operator '" + expression.op + "' expects '" + self.types.formatType(expected) + "' but got '" + self.types.formatType(right) + "'", expression);
+				}
+			}
+			return;
+		}
+		if (self.operators.reverseOperatorMethod(left, right, expression.op) != null) { return; }
 		self.validatePortableNumericMix(expression, left, right, "Operator '" + expression.op + "'");
 		string op = expression.op;
 		bool valid = false;

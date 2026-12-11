@@ -1,0 +1,191 @@
+//! Cross-platform viewport size classes, input modality, and adaptive layout metrics.
+//!
+//! Eliminates OS-specific screen-size and hit-target checks from applications by
+//! classifying any logical window geometry and active input modality into
+//! canonical Director breakpoints across macOS, Linux, Windows, iOS, iPadOS,
+//! Android, and Web.
+
+import Library.Core.Math;
+import Library.System.Platform;
+
+/// Canonical logical-dimension size classes for adaptive layouts.
+enum ViewportSizeClass {
+	/// Narrow viewports (`< 600 pt`), such as phones in portrait or split-view slide-over.
+	VIEWPORT_COMPACT = 0,
+	/// Medium viewports (`600 <= dim < 960 pt`), such as tablets in portrait or narrow desktop panes.
+	VIEWPORT_MEDIUM = 1,
+	/// Regular viewports (`960 <= dim < 1440 pt`), such as iPad landscape, Steam Deck, or compact laptops.
+	VIEWPORT_REGULAR = 2,
+	/// Wide desktop viewports (`1440 <= dim < 2200 pt`), such as standard 1440p or 16-inch laptops.
+	VIEWPORT_WIDE = 3,
+	/// Ultrawide and studio viewports (`>= 2200 pt`), such as 2560x1440, 4K, or studio monitors.
+	VIEWPORT_ULTRAWIDE = 4
+};
+
+/// Aspect orientation of a viewport's logical bounds.
+enum ViewportOrientation {
+	/// Height exceeds width beyond the square tolerance.
+	VIEWPORT_PORTRAIT = 0,
+	/// Width exceeds height beyond the square tolerance.
+	VIEWPORT_LANDSCAPE = 1,
+	/// Width and height are within 5% of each other.
+	VIEWPORT_SQUARE = 2
+};
+
+/// Primary user input modality available to a window.
+enum InputModality {
+	/// Fine pointer input (mouse or trackpad) without direct touch.
+	INPUT_MODALITY_POINTER = 0,
+	/// Direct finger touch input without an attached fine pointer.
+	INPUT_MODALITY_TOUCH = 1,
+	/// Both direct touch and fine pointer/trackpad input (for example iPadOS with trackpad or touchscreen laptop).
+	INPUT_MODALITY_HYBRID = 2
+};
+
+/// Deterministic responsive layout, safe-area, and hit-target snapshot for a window.
+///
+/// @example Inspect responsive layout metrics for a viewport
+/// ```btrc
+/// import Library.UI.Native.ViewportMetrics;
+///
+/// var phone = ViewportMetrics(390.0, 844.0, 3.0, INPUT_MODALITY_TOUCH);
+/// if (phone.sizeClass != VIEWPORT_COMPACT || !phone.isPhone() || !phone.isTall()) { return 1; }
+/// if (phone.minHitTargetPt() != 44.0) { return 2; }
+/// ```
+class ViewportMetrics {
+	/// Viewport width in logical points.
+	public double logicalWidth;
+	/// Viewport height in logical points.
+	public double logicalHeight;
+	/// Physical pixels per logical point (clamped to at least 1.0).
+	public double backingScale;
+	/// Width-based responsive size class.
+	public ViewportSizeClass sizeClass;
+	/// Height-based responsive size class.
+	public ViewportSizeClass heightClass;
+	/// Aspect orientation derived from `logicalWidth` and `logicalHeight`.
+	public ViewportOrientation orientation;
+	/// Active input modality for hit-target sizing and interaction affordances.
+	public InputModality modality;
+	/// Top safe-area inset in logical points (status bar, notch, or Dynamic Island).
+	public double safeAreaTop;
+	/// Bottom safe-area inset in logical points (home indicator or gesture bar).
+	public double safeAreaBottom;
+	/// Left safe-area inset in logical points (landscape cutout or rounded corner).
+	public double safeAreaLeft;
+	/// Right safe-area inset in logical points (landscape cutout or rounded corner).
+	public double safeAreaRight;
+
+	/// Builds a deterministic responsive snapshot from logical size, backing scale, input modality, and safe-area insets.
+	public ViewportMetrics(double logicalWidth, double logicalHeight, double backingScale = 1.0, InputModality modality = INPUT_MODALITY_POINTER, double safeAreaTop = 0.0, double safeAreaBottom = 0.0, double safeAreaLeft = 0.0, double safeAreaRight = 0.0) {
+		self.logicalWidth = logicalWidth > 0.0 && Math.isFinite(logicalWidth) ? logicalWidth : 0.0;
+		self.logicalHeight = logicalHeight > 0.0 && Math.isFinite(logicalHeight) ? logicalHeight : 0.0;
+		self.backingScale = backingScale >= 1.0 && Math.isFinite(backingScale) ? backingScale : 1.0;
+		self.modality = modality;
+		self.safeAreaTop = safeAreaTop > 0.0 && Math.isFinite(safeAreaTop) ? safeAreaTop : 0.0;
+		self.safeAreaBottom = safeAreaBottom > 0.0 && Math.isFinite(safeAreaBottom) ? safeAreaBottom : 0.0;
+		self.safeAreaLeft = safeAreaLeft > 0.0 && Math.isFinite(safeAreaLeft) ? safeAreaLeft : 0.0;
+		self.safeAreaRight = safeAreaRight > 0.0 && Math.isFinite(safeAreaRight) ? safeAreaRight : 0.0;
+		self.sizeClass = ViewportMetrics.classifySizeClass(self.logicalWidth);
+		self.heightClass = ViewportMetrics.classifySizeClass(self.logicalHeight);
+		self.orientation = ViewportMetrics.classifyOrientation(self.logicalWidth, self.logicalHeight);
+	}
+
+	/// Minimum interactive hit-target size in logical points: 44 pt for touch/hybrid, 24 pt for pointer-only.
+	public double minHitTargetPt() { return self.modality == INPUT_MODALITY_POINTER ? 24.0 : 44.0; }
+
+	/// Reports whether interactive controls should use touch-sized spacing and targets.
+	public bool prefersTouchTargets() { return self.modality != INPUT_MODALITY_POINTER; }
+
+	/// Reports whether the viewport represents a phone or compact touch form factor (`shortSide < 600 pt`).
+	public bool isPhone() {
+		if (self.modality == INPUT_MODALITY_POINTER) { return false; }
+		double shortSide = Math.minDouble(self.logicalWidth, self.logicalHeight);
+		return shortSide < 600.0;
+	}
+
+	/// Reports whether the viewport represents a tablet form factor (touch or tablet-width hybrid with `shortSide >= 600 pt`).
+	public bool isTablet() {
+		if (self.modality == INPUT_MODALITY_POINTER) { return false; }
+		double shortSide = Math.minDouble(self.logicalWidth, self.logicalHeight);
+		if (shortSide < 600.0) { return false; }
+		if (self.modality == INPUT_MODALITY_TOUCH) { return true; }
+		return self.logicalWidth < 1440.0;
+	}
+
+	/// Reports whether the viewport represents a desktop or wide hybrid workstation form factor.
+	public bool isDesktop() {
+		if (self.modality == INPUT_MODALITY_POINTER) { return true; }
+		double shortSide = Math.minDouble(self.logicalWidth, self.logicalHeight);
+		return self.modality == INPUT_MODALITY_HYBRID && shortSide >= 600.0 && self.logicalWidth >= 1440.0;
+	}
+
+	/// Reports whether the viewport is noticeably tall (`logicalHeight > logicalWidth * 1.2`).
+	public bool isTall() { return self.logicalHeight > self.logicalWidth * 1.2; }
+
+	/// Logical content width remaining after subtracting left and right safe-area insets.
+	public double usableWidth() { return Math.maxDouble(0.0, self.logicalWidth - self.safeAreaLeft - self.safeAreaRight); }
+
+	/// Logical content height remaining after subtracting top and bottom safe-area insets.
+	public double usableHeight() { return Math.maxDouble(0.0, self.logicalHeight - self.safeAreaTop - self.safeAreaBottom); }
+
+	/// Physical backing width in pixels.
+	public double pixelWidth() { return self.logicalWidth * self.backingScale; }
+
+	/// Physical backing height in pixels.
+	public double pixelHeight() { return self.logicalHeight * self.backingScale; }
+
+	/// Classifies a logical dimension in points into the canonical `ViewportSizeClass` bucket.
+	class ViewportSizeClass classifySizeClass(double dimensionPt) {
+		if (dimensionPt < 600.0) { return VIEWPORT_COMPACT; }
+		if (dimensionPt < 960.0) { return VIEWPORT_MEDIUM; }
+		if (dimensionPt < 1440.0) { return VIEWPORT_REGULAR; }
+		if (dimensionPt < 2200.0) { return VIEWPORT_WIDE; }
+		return VIEWPORT_ULTRAWIDE;
+	}
+
+	/// Classifies aspect orientation with a 5% square band around 1:1.
+	class ViewportOrientation classifyOrientation(double widthPt, double heightPt) {
+		double longest = Math.maxDouble(widthPt, heightPt);
+		if (longest <= 0.0 || Math.absDouble(widthPt - heightPt) <= longest * 0.05) {
+			return VIEWPORT_SQUARE;
+		}
+		return heightPt > widthPt ? VIEWPORT_PORTRAIT : VIEWPORT_LANDSCAPE;
+	}
+
+	/// Decodes the portable native modality integer (`0 = pointer`, `1 = touch`, `2 = hybrid`).
+	class InputModality modalityFromNativeCode(int code) {
+		if (code == 1) { return INPUT_MODALITY_TOUCH; }
+		if (code == 2) { return INPUT_MODALITY_HYBRID; }
+		return INPUT_MODALITY_POINTER;
+	}
+
+	/// Default input modality for the compiled target when no dynamic probe overrides it.
+	class InputModality defaultPlatformModality() {
+		if (Platform.isIOS() || Platform.isAndroid()) { return INPUT_MODALITY_TOUCH; }
+		return INPUT_MODALITY_POINTER;
+	}
+
+	/// Stable lowercase identifier for a `ViewportSizeClass` (useful for telemetry and QA logs).
+	class string sizeClassName(ViewportSizeClass sizeClass) {
+		if (sizeClass == VIEWPORT_COMPACT) { return "compact"; }
+		if (sizeClass == VIEWPORT_MEDIUM) { return "medium"; }
+		if (sizeClass == VIEWPORT_REGULAR) { return "regular"; }
+		if (sizeClass == VIEWPORT_WIDE) { return "wide"; }
+		return "ultrawide";
+	}
+
+	/// Stable lowercase identifier for a `ViewportOrientation`.
+	class string orientationName(ViewportOrientation orientation) {
+		if (orientation == VIEWPORT_PORTRAIT) { return "portrait"; }
+		if (orientation == VIEWPORT_LANDSCAPE) { return "landscape"; }
+		return "square";
+	}
+
+	/// Stable lowercase identifier for an `InputModality`.
+	class string modalityName(InputModality modality) {
+		if (modality == INPUT_MODALITY_TOUCH) { return "touch"; }
+		if (modality == INPUT_MODALITY_HYBRID) { return "hybrid"; }
+		return "pointer";
+	}
+}

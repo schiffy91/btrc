@@ -479,10 +479,28 @@ int btrcPlatformAudioOpen(BtrcAudioSession stream, const char *inputId, const ch
         if (!p->ring || !p->positions || !p->selected || !p->inputPrev)
             return AudioFailed;
         status = openStream(stream, inputId, 1, exclusive, &p->input, &p->inputI16, &p->inputRate, &p->inputChannels);
+        if (!status && p->input) {
+            int32_t buf = btrcAAudio.AAudioStream_getBufferSizeInFrames(p->input);
+            int32_t burst = btrcAAudio.AAudioStream_getFramesPerBurst(p->input);
+            if (buf > stream->frames)
+                stream->inputLatencyFrames = (int)(buf - stream->frames);
+            else if (burst > 0)
+                stream->inputLatencyFrames = (int)burst;
+        }
     }
-    return status ? status
-                  : openStream(stream, outputId, 0, exclusive, &p->output, &p->outputI16, &p->outputRate,
-                               &p->outputChannels);
+    if (!status) {
+        status = openStream(stream, outputId, 0, exclusive, &p->output, &p->outputI16, &p->outputRate,
+                            &p->outputChannels);
+        if (!status && p->output) {
+            int32_t buf = btrcAAudio.AAudioStream_getBufferSizeInFrames(p->output);
+            int32_t burst = btrcAAudio.AAudioStream_getFramesPerBurst(p->output);
+            if (buf > stream->frames)
+                stream->outputLatencyFrames = (int)(buf - stream->frames);
+            else if (burst > 0)
+                stream->outputLatencyFrames = (int)burst;
+        }
+    }
+    return status;
 }
 int btrcPlatformAudioStart(BtrcAudioSession stream) {
     struct BtrcPlatformAudio *p = stream->platform;

@@ -127,6 +127,7 @@
   @annotations {
     gpu           -- followed by a parenthesized stage (compute, vertex, pixel, stage): a GPU entry point
     realtime      -- requires a transitively realtime-safe function body
+    dsp           -- closed-world DSP function/class/method; @dsp(elementwise) / @dsp(per_track) dual-lower to CPU and GPU; @dsp(override) marks an audited backend override
     ui            -- enforces non-blocking UI-thread execution; @ui(allowBlocking) / @ui(blocking) waives enforcement
     blocking      -- declares a blocking UI effect category on a function or method
     noThrow       -- requires a transitively non-throwing function or method body
@@ -252,7 +253,7 @@
   effect_decl_annotation = "@effect" "(" effect_clause { "," effect_clause } ")" ;
   effect_clause          = ( "forbids" | "requiresCaller" ) "=" "[" custom_annotation_ref { "," custom_annotation_ref } "]" ;
   custom_annotation_name = AT_CUSTOM ;
-  custom_annotation_ref  = AT_CUSTOM | "@blocking" [ "(" IDENT ")" ] | "@ui" | "@realtime" | "@alloc" | "@noThrow" | "@nothrow" ;
+  custom_annotation_ref  = AT_CUSTOM | "@blocking" [ "(" IDENT ")" ] | "@ui" | "@realtime" | "@dsp" | "@alloc" | "@noThrow" | "@nothrow" ;
 
   decorator = AT_CUSTOM [ "(" arg_list ")" ]
             | "@skip" "(" ident_list ")" ;
@@ -261,7 +262,7 @@
   -- Class declaration
   -- ----------------------------------------------------------------
 
-  class_decl  = { must_close_annotation | "@ui" | "@aspect" | decorator }
+  class_decl  = { must_close_annotation | "@ui" | dsp_annotation | "@aspect" | decorator }
                 [ "abstract" ] "class" IDENT [ "<" generic_param_list ">" ]
                 [ "extends" IDENT [ generic_args ] ]
                 [ "implements" ident_list ]
@@ -274,7 +275,7 @@
   class_member = { leading_member_annotation } access_modifier member_body ;
 
   leading_member_annotation = ui_annotation | effect_annotation | contract_annotation
-                            | "@realtime" | "@state" | decorator ;
+                            | "@realtime" | dsp_annotation | "@state" | decorator ;
 
   access_modifier = [ "public" | "private" ] ( "class" | "static" )
                   | "public" | "private"
@@ -322,7 +323,13 @@
                           (* Marks a class as a linear resource handle whose owned locals must be
                              closed, returned, or stored in a field on all control-flow paths. *) ;
 
-  member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ]
+  dsp_annotation = "@dsp" [ "(" ( "elementwise" | "per_track" | "override" ) ")" ]
+                   (* "@dsp" marks a closed-world DSP orchestration function, method, or class.
+                      "@dsp(elementwise)" dual-lowers a scalar sample kernel to CPU and @gpu(compute).
+                      "@dsp(per_track)" dual-lowers a per-track buffer kernel to CPU and @gpu(compute).
+                      "@dsp(override)" marks an audited DSP backend override. *) ;
+
+  member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ] [ dsp_annotation ]
                 [ ui_annotation ] { effect_annotation } { contract_annotation } [ "keep" ] [ "weak" ] method_or_field_or_property
                 (* Modifier order is fixed as shown. "abstract" is only
                    accepted inside an abstract class. "override" applies only
@@ -335,8 +342,11 @@
                    a field type and name, not a reserved keyword) marking a
                    nullable class or interface field as a zeroing weak reference. *) ;
 
+  algebraic_op = "+" | "-" | "*" | "/" ;
+
   method_or_field_or_property
-              = type_expr IDENT method_rest        (* method: has ( *)
+              = type_expr "operator" algebraic_op method_rest (* restricted algebraic operator *)
+              | type_expr IDENT method_rest        (* method: has ( *)
               | type_expr IDENT property_rest       (* property: has { get/set *)
               | type_expr IDENT field_rest          (* field: has ; , or = *)
               | type_expr function_pointer_declarator [ "=" expr ]
@@ -455,7 +465,7 @@
   -- Function declaration
   -- ----------------------------------------------------------------
 
-  function_decl = [ gpu_annotation ] [ "@realtime" ] [ ui_annotation ]
+  function_decl = [ gpu_annotation ] [ "@realtime" ] [ dsp_annotation ] [ ui_annotation ]
                   { effect_annotation } { contract_annotation } [ "keep" ] type_expr IDENT
                   ( "(" param_list ")" block | "(" prototype_param_list ")" ";" ) ;
 

@@ -31,18 +31,18 @@ class IRStatementSequence {
 		return block;
 	}
 
-	private bool expressionMayComplete(IRNode? expression) {
+	class bool expressionMayCompleteStatic(IRNode? expression) {
 		if (expression == null) { return true; }
 		if (expression.kind == IRK_CALL && ((IRCallPayload)expression.payload).neverReturns) {
 			return false;
 		}
 		if (expression.kind == IRK_STMT_EXPR) {
-			return IRStatementSequence(expression.stmts()).mayFallThrough() && self.expressionMayComplete(((IRControlPayload)expression.payload).result);
+			return IRStatementSequence.listMayFallThrough(expression.stmts()) && IRStatementSequence.expressionMayCompleteStatic(((IRControlPayload)expression.payload).result);
 		}
 		if (expression.kind == IRK_COMMA_EXPR) {
 			int index = 0;
 			while (index < expression.args().length) {
-				if (!self.expressionMayComplete(expression.args().get(index))) {
+				if (!IRStatementSequence.expressionMayCompleteStatic(expression.args().get(index))) {
 					return false;
 				}
 				index = index + 1;
@@ -52,41 +52,55 @@ class IRStatementSequence {
 		return true;
 	}
 
-	private bool switchMayFallThrough(IRNode statement) { return statement.canFallThrough; }
-
-	private bool statementMayFallThrough(IRNode? statement) {
-		if (statement == null) { return true; }
-		if (statement.kind == IRK_RETURN || statement.kind == IRK_BREAK || statement.kind == IRK_CONTINUE || statement.kind == IRK_GOTO) {
-			return false;
-		}
-		if (statement.kind == IRK_EXPR_STMT) {
-			return self.expressionMayComplete(statement.expr);
-		}
-		if (statement.kind == IRK_VAR_DECL) {
-			return self.expressionMayComplete(((IRDeclarationPayload)statement.payload).init);
-		}
-		if (statement.kind == IRK_BLOCK || statement.kind == IRK_CASE) {
-			return IRStatementSequence(statement.stmts()).mayFallThrough();
-		}
-		if (statement.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL) { return self.statementMayFallThrough(((IRNativePayload)statement.payload).body); }
-		if (statement.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY) { return self.statementMayFallThrough(((IRNativePayload)statement.payload).body) || self.statementMayFallThrough(((IRNativePayload)statement.payload).elseBlock); }
-		if (statement.kind == IRK_IF && ((IRControlPayload)statement.payload).elseBlock != null) {
-			return self.statementMayFallThrough(((IRControlPayload)statement.payload).thenBlock) || self.statementMayFallThrough(((IRControlPayload)statement.payload).elseBlock);
-		}
-		if (statement.kind == IRK_SWITCH) {
-			return self.switchMayFallThrough(statement);
+	class bool nodeMayFallThrough(IRNode? statement) {
+		IRNode? cur = statement;
+		while (cur != null) {
+			int kind = cur.kind;
+			if (kind == IRK_RETURN || kind == IRK_BREAK || kind == IRK_CONTINUE || kind == IRK_GOTO) {
+				return false;
+			}
+			if (kind == IRK_EXPR_STMT) {
+				return IRStatementSequence.expressionMayCompleteStatic(cur.expr);
+			}
+			if (kind == IRK_VAR_DECL) {
+				return IRStatementSequence.expressionMayCompleteStatic(((IRDeclarationPayload)cur.payload).init);
+			}
+			if (kind == IRK_BLOCK || kind == IRK_CASE) {
+				Vector<IRNode>? stmts = ((IRControlPayload)cur.payload).stmtsStorage;
+				if (stmts == null) { return true; }
+				if (stmts.length == 1 && stmts.get(0).kind == IRK_IF) {
+					cur = stmts.get(0);
+					continue;
+				}
+				return IRStatementSequence.listMayFallThrough(stmts);
+			}
+			if (kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL) { cur = ((IRNativePayload)cur.payload).body; continue; }
+			if (kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY) { return IRStatementSequence.nodeMayFallThrough(((IRNativePayload)cur.payload).body) || IRStatementSequence.nodeMayFallThrough(((IRNativePayload)cur.payload).elseBlock); }
+			if (kind == IRK_IF) {
+				var ctrl = (IRControlPayload)cur.payload;
+				if (ctrl.elseBlock == null) { return true; }
+				if (IRStatementSequence.nodeMayFallThrough(ctrl.thenBlock)) { return true; }
+				cur = ctrl.elseBlock;
+				continue;
+			}
+			if (kind == IRK_SWITCH) {
+				return cur.canFallThrough;
+			}
+			return true;
 		}
 		return true;
 	}
 
-	public bool mayFallThrough() {
+	class bool listMayFallThrough(Vector<IRNode> statements) {
 		bool fallsThrough = true;
-		for statement in self.statements {
+		for statement in statements {
 			if (statement.kind == IRK_LABEL) { fallsThrough = true; }
-			else if (fallsThrough) { fallsThrough = self.statementMayFallThrough(statement); }
+			else if (fallsThrough) { fallsThrough = IRStatementSequence.nodeMayFallThrough(statement); }
 		}
 		return fallsThrough;
 	}
+
+	public bool mayFallThrough() { return IRStatementSequence.listMayFallThrough(self.statements); }
 
 	private bool nodeReferencesVariable(IRNode? node, string name) {
 		if (node == null) { return false; }

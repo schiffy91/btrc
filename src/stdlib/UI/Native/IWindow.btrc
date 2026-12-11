@@ -4,6 +4,7 @@ import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
 import Library.UI.Native.App;
+import Library.UI.Native.ViewportMetrics;
 
 /// Current activity state of the application as observed by its native window.
 enum ApplicationActivity {
@@ -77,6 +78,21 @@ class WindowState {
 	public bool presentable;
 	/// Monotonic revision of this state snapshot.
 	public long long stateRevision;
+	/// Whether the user is currently performing an interactive live resize of the window.
+	public bool liveResizing = false;
+	/// Top safe-area inset in logical points (status bar, notch, or Dynamic Island).
+	public double safeAreaTop = 0.0;
+	/// Bottom safe-area inset in logical points (home indicator or gesture bar).
+	public double safeAreaBottom = 0.0;
+	/// Left safe-area inset in logical points.
+	public double safeAreaLeft = 0.0;
+	/// Right safe-area inset in logical points.
+	public double safeAreaRight = 0.0;
+	/// Active input modality reported by the platform window provider.
+	public InputModality inputModality = INPUT_MODALITY_POINTER;
+
+	/// Computes deterministic responsive size-class, orientation, safe-area, and hit-target metrics for this window snapshot.
+	public ViewportMetrics viewportMetrics() { return ViewportMetrics(self.width, self.height, self.backingScale > 0.0 ? self.backingScale : 1.0, self.inputModality, self.safeAreaTop, self.safeAreaBottom, self.safeAreaLeft, self.safeAreaRight); }
 }
 
 /// Timing and display metadata delivered on each demand-driven OS display-link tick.
@@ -113,6 +129,12 @@ interface IWindowDisplayFrameHandler {
 interface IWindowKeyHandler {
 	/// Handles a keyboard event and reports whether it was consumed.
 	@ui bool key(AppKeyboardEvent event);
+}
+
+/// Executes a batch of view updates before flushing native layout or transactions.
+interface IWindowBatchWork {
+	/// Runs batched UI mutations on the window's UI thread.
+	@ui void run();
 }
 
 /// A window owns its attached root and descendants. Detach returns the same
@@ -184,6 +206,14 @@ interface IWindow {
 	void showAlert(string title, string message);
 	/// Shows a modal confirmation dialog with labeled buttons and returns the 0-based chosen button index, or -1 if dismissed.
 	int confirm(string title, string message, Vector<string> buttons);
+	/// Shows a modal text-input prompt dialog and returns the entered text on confirm, or null when cancelled.
+	string? prompt(string title, string message, string defaultValue = "", string placeholder = "", string confirmLabel = "OK", string cancelLabel = "Cancel");
+	/// Begins a nested batch of view updates, deferring implicit animations, layout commits and redraws until the matching `endBatchUpdates()`.
+	void beginBatchUpdates();
+	/// Ends a nested batch of view updates, committing deferred native updates when the outermost batch finishes.
+	void endBatchUpdates();
+	/// Executes `work` inside a balanced `beginBatchUpdates()` / `endBatchUpdates()` transaction.
+	void batchUpdates(IWindowBatchWork work);
 	/// Registers a scoped receiver for keyboard input.
 	ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner);
 	/// Returns the window-owned callback scope, created lazily and retired automatically when the window closes.

@@ -1,0 +1,1775 @@
+//! Portable hardware-accelerated `IDSP` backend powered by `Library.GPU` `@gpu(compute)` shaders.
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+#if !defined(BTRC_PLATFORM_WEB)
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+#endif
+import Library.Media.DSP.DspHelpers;
+import Library.Media.DSP.DspKernelMath;
+import Library.Media.DSP.DspKernels;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+
+#if !defined(BTRC_PLATFORM_WEB)
+/// Concrete `GPUBuffer<float>` residency handle owned by a `SignalBuffer` and indexed by `GPUDSP`.
+class SignalGpuBufferSlot implements ISignalGpuBuffer {
+	private GPUBuffer<float>? _buffer;
+	private long _ownerToken;
+	private int _slotId;
+	private Vector<GPUBuffer<float>?> _table;
+	private Vector<int> _freeSlots;
+	private Vector<GPUBuffer<float>> _recycled;
+	private Array<int> _batchFlag;
+
+	/// Creates a residency handle binding `buffer` to `slotId` under `ownerToken` and its recycling pools.
+	public SignalGpuBufferSlot(GPUBuffer<float> buffer, long ownerToken, int slotId, Vector<GPUBuffer<float>?> table, Vector<int> freeSlots, Vector<GPUBuffer<float>> recycled, Array<int> batchFlag) {
+		self._buffer = buffer;
+		self._ownerToken = ownerToken;
+		self._slotId = slotId;
+		self._table = table;
+		self._freeSlots = freeSlots;
+		self._recycled = recycled;
+		self._batchFlag = batchFlag;
+	}
+
+	/// Reports whether the backing GPU buffer allocation is still open.
+	public bool isOpen() {
+		var buf = self._buffer;
+		return buf != null && buf.isOpen();
+	}
+
+	/// Number of float32 elements allocated in the backing GPU buffer, or 0 if closed.
+	public int elementCount() {
+		var buf = self._buffer;
+		return buf != null && buf.isOpen() ? buf.elementCount() : 0;
+	}
+
+	/// Unique backend instance token identifying the owning `GPUDSP` device.
+	public long ownerToken() { return self._ownerToken; }
+
+	/// Slot index inside the owning `GPUDSP` signal table, or `-1` after closing.
+	public int slotId() { return self._slotId; }
+
+	/// Reads `count` float32 samples from the backing GPU buffer into host `destination`.
+	public void readInto(Array<float> destination, int count) {
+		var buf = self._buffer;
+		if (buf != null && buf.isOpen()) { buf.read(destination, 0, 0, count); }
+	}
+
+	/// Detaches this slot from the owning table and recycles or closes the backing GPU buffer. Idempotent.
+	public void close() {
+		var buf = self._buffer;
+		if (buf == null) { return; }
+		self._buffer = null;
+		if (self._slotId >= 0 && self._slotId < self._table.length) {
+			self._table[self._slotId] = null;
+			self._freeSlots.push(self._slotId);
+		}
+		self._slotId = -1;
+		if (buf.isOpen() && self._batchFlag[0] == 0 && self._recycled.length < 16) {
+			self._recycled.push(buf);
+		} else {
+			buf.close();
+		}
+	}
+
+	public void __del__() { self.close(); }
+}
+#endif
+
+/// Portable `Library.GPU` compute backend implementing every `IDSP` operation in parallel on Metal, Vulkan, CUDA, or WebGPU.
+///
+/// Reuses one persistent `GPUDevice`, pre-warmed compute pipelines, and pooled
+/// storage buffers across calls so chained DSP graphs stay GPU-resident with
+/// minimal dispatch overhead.
+class GPUDSP implements IDSP {
+	private class long _nextOwnerToken = 1L;
+#if !defined(BTRC_PLATFORM_WEB)
+	private GPUDevice? _device = null;
+	private long _ownerToken = 0L;
+	private Vector<GPUBuffer<float>?> _signalTable = [];
+	private Vector<int> _signalFreeSlots = [];
+	private GPUBuffer<float>? _scratchA = null;
+	private GPUBuffer<float>? _scratchB = null;
+	private GPUBuffer<float>? _scratchC = null;
+	private GPUBuffer<float>? _scratchD = null;
+	private GPUBuffer<float>? _scratchE = null;
+	private GPUBuffer<float>? _scratchF = null;
+	private GPUBuffer<float>? _workspaceBuf = null;
+	private GPUBuffer<float>? _fdnDiffBuf = null;
+	private GPUBuffer<float>? _fdnTapBuf = null;
+	private GPUBuffer<float>? _fdnWetBuf = null;
+	private GPUBuffer<float>? _fdnStateBuf = null;
+	private GPUBuffer<float>? _dummyStateBuf = null;
+	private GPUBuffer<int>? _scratchInt = null;
+	private GPUBuffer<DspSvfCoeffs>? _scratchSvf = null;
+	private GPUBuffer<DspOscVoiceGpu>? _scratchOsc = null;
+	private GPUBuffer<DspSampleVoiceGpu>? _scratchSample = null;
+	private Vector<GPUBuffer<float>> _lodMinPool = [];
+	private Vector<GPUBuffer<float>> _lodMaxPool = [];
+	private Vector<GPUBuffer<float>> _lodRmsPool = [];
+	private int _batchDepth = 0;
+	private GPUCommandBatch? _activeBatch = null;
+	private Vector<GPUBuffer<float>> _batchFloatStaging = [];
+	private int _batchFloatCursor = 0;
+	private Vector<GPUBuffer<int>> _batchIntStaging = [];
+	private int _batchIntCursor = 0;
+	private Vector<GPUBuffer<DspSvfCoeffs>> _batchSvfStaging = [];
+	private int _batchSvfCursor = 0;
+	private Vector<GPUBuffer<DspOscVoiceGpu>> _batchOscStaging = [];
+	private int _batchOscCursor = 0;
+	private Vector<GPUBuffer<DspSampleVoiceGpu>> _batchSampleStaging = [];
+	private int _batchSampleCursor = 0;
+	private Vector<GPUBuffer<float>> _recycledSignals = [];
+	private Array<int> _batchActiveFlag = Array(1);
+#endif
+	private string _backendName = "GPUDSP (unavailable)";
+	private bool _hardwareAccelerated = false;
+	private long _dispatches = 0L;
+	private long _gpuDispatches = 0L;
+	private bool _closed = false;
+
+	/// Reports whether a hardware GPU compute device can be opened on this host. Never throws.
+	class bool isAvailable() {
+#if !defined(BTRC_PLATFORM_WEB)
+		return GPUDevice.isAvailable();
+#else
+		return false;
+#endif
+	}
+
+	/// Opens a persistent `GPUDevice` and pre-warms all 44 DSP compute pipelines.
+	public GPUDSP() {
+#if !defined(BTRC_PLATFORM_WEB)
+		if (!GPUDevice.isAvailable()) { throw "GPUDSP: no hardware GPU device is available"; }
+		GPUDevice device = GPUDevice.openForCompute();
+		self._device = device;
+		self._ownerToken = GPUDSP._nextOwnerToken;
+		GPUDSP._nextOwnerToken = GPUDSP._nextOwnerToken + 1L;
+		self._hardwareAccelerated = true;
+		string driverLabel = "GPU";
+		GPUBackend kind = device.backend();
+		if (kind == GPU_BACKEND_METAL) {
+			driverLabel = "Metal";
+		} else if (kind == GPU_BACKEND_VULKAN) {
+			driverLabel = "Vulkan";
+		} else if (kind == GPU_BACKEND_CUDA) {
+			driverLabel = "CUDA";
+		}
+		self._backendName = f"GPUDSP ({device.name()}, {driverLabel})";
+		self.preparePipelines(device);
+#else
+		self._backendName = "GPUDSP (WebGPU pending)";
+		self._hardwareAccelerated = false;
+		throw "GPUDSP: WebGPU host driver is not available in this build";
+#endif
+	}
+
+	/// References every compute shader entry so ahead-of-time shader emitters retain all 57 DSP kernels.
+	class int shaderCatalogCount() {
+		Vector<GPUComputeShader> shaders = [
+			dspAggregateInit,
+			dspAggregateAdd,
+			dspAggregateAdd4,
+			dspAggregateMul,
+			dspAggregateScale,
+			dspAggregateSoftClip,
+			dspAggregateMidSide,
+			dspGainPanRamp,
+			dspDelayShift,
+			dspCrossfade,
+			dspWaveshapeStage,
+			dspDcBlockAndMix,
+			dspTptSvfCascade,
+			dspFirConvolve,
+			dspFftWindowBitReverse,
+			dspFftButterflyStage,
+			dspFftMagnitude,
+			dspMixdownMono,
+			dspChromagramBins,
+			dspChromagramNormalize,
+			dspYinDiff,
+			dspYinCmndf,
+			dspPeakLodBase,
+			dspPeakLodMip,
+			dspTrackRmsPeakChunks,
+			dspTrackRmsPeakFinish,
+			dspSanitize,
+			dspZeroFloats,
+			dspDynamicsProcess,
+			dspStripSvfStateful,
+			dspStripDynamicsStateful,
+			dspStripDriveParallel,
+			dspStripDcGainPan,
+			dspModDelayReadParallel,
+			dspModDelayWriteFeedback,
+			dspModDelayWritePingPong,
+			dspModulatedDelayPlane,
+			dspModulatedDelay,
+			dspFdnPreAllpass,
+			dspFdnReadRawParallel,
+			dspFdnDampScale,
+			dspFdnHadamardWrite,
+			dspFdnOutputHpfMix,
+			dspFdnReverb,
+			dspPartFftPackInput,
+			dspPartFftPackIr,
+			dspFftButterflyStageDir,
+			dspPartComplexMac,
+			dspPartOverlapAdd,
+			dspLufsKWeight,
+			dspTruePeakRmsChunks,
+			dspLufsSubBlocks,
+			dspLufsFinalize,
+			dspPsolaZeroCrossRate,
+			dspPsolaSynth,
+			dspRenderPolyBlep,
+			dspResampleHermite
+		];
+		return shaders.length;
+	}
+
+#if !defined(BTRC_PLATFORM_WEB)
+	private void preparePipelines(GPUDevice device) {
+		device.prepare(dspAggregateInit);
+		device.prepare(dspAggregateAdd);
+		device.prepare(dspAggregateAdd4);
+		device.prepare(dspAggregateMul);
+		device.prepare(dspAggregateScale);
+		device.prepare(dspAggregateSoftClip);
+		device.prepare(dspAggregateMidSide);
+		device.prepare(dspGainPanRamp);
+		device.prepare(dspDelayShift);
+		device.prepare(dspCrossfade);
+		device.prepare(dspWaveshapeStage);
+		device.prepare(dspDcBlockAndMix);
+		device.prepare(dspTptSvfCascade);
+		device.prepare(dspFirConvolve);
+		device.prepare(dspFftWindowBitReverse);
+		device.prepare(dspFftButterflyStage);
+		device.prepare(dspFftMagnitude);
+		device.prepare(dspMixdownMono);
+		device.prepare(dspChromagramBins);
+		device.prepare(dspChromagramNormalize);
+		device.prepare(dspYinDiff);
+		device.prepare(dspYinCmndf);
+		device.prepare(dspPeakLodBase);
+		device.prepare(dspPeakLodMip);
+		device.prepare(dspTrackRmsPeakChunks);
+		device.prepare(dspTrackRmsPeakFinish);
+		device.prepare(dspSanitize);
+		device.prepare(dspZeroFloats);
+		device.prepare(dspDynamicsProcess);
+		device.prepare(dspStripSvfStateful);
+		device.prepare(dspStripDynamicsStateful);
+		device.prepare(dspStripDriveParallel);
+		device.prepare(dspStripDcGainPan);
+		device.prepare(dspModDelayReadParallel);
+		device.prepare(dspModDelayWriteFeedback);
+		device.prepare(dspModDelayWritePingPong);
+		device.prepare(dspModulatedDelayPlane);
+		device.prepare(dspModulatedDelay);
+		device.prepare(dspFdnPreAllpass);
+		device.prepare(dspFdnReadRawParallel);
+		device.prepare(dspFdnDampScale);
+		device.prepare(dspFdnHadamardWrite);
+		device.prepare(dspFdnOutputHpfMix);
+		device.prepare(dspFdnReverb);
+		device.prepare(dspPartFftPackInput);
+		device.prepare(dspPartFftPackIr);
+		device.prepare(dspFftButterflyStageDir);
+		device.prepare(dspPartComplexMac);
+		device.prepare(dspPartOverlapAdd);
+		device.prepare(dspLufsKWeight);
+		device.prepare(dspTruePeakRmsChunks);
+		device.prepare(dspLufsSubBlocks);
+		device.prepare(dspLufsFinalize);
+		device.prepare(dspPsolaZeroCrossRate);
+		device.prepare(dspPsolaSynth);
+		device.prepare(dspRenderPolyBlep);
+		device.prepare(dspResampleHermite);
+	}
+
+	private GPUDevice requireDevice() {
+		if (self._closed) { throw "GPUDSP backend is closed"; }
+		var device = self._device;
+		if (device == null) { throw "GPUDSP device is not open"; }
+		return device;
+	}
+
+	private void requireSameSpec(SignalSpec a, SignalSpec b, string op) {
+		if (!a.equals(b)) {
+			throw f"GPUDSP.{op}: mismatched SignalSpec ({a.tracks}x{a.channels}x{a.frames}@{a.sampleRate} vs {b.tracks}x{b.channels}x{b.frames}@{b.sampleRate})";
+		}
+	}
+
+	private void recordGpuDispatch() {
+		self._dispatches = self._dispatches + 1L;
+		self._gpuDispatches = self._gpuDispatches + 1L;
+	}
+
+	private GPUBuffer<float> ensureSignalBufferAllocated(GPUDevice device, SignalBuffer signal) {
+		int total = signal.spec.totalSamples();
+		var existing = signal.gpuBuffer;
+		if (existing != null && existing.isOpen() && existing.ownerToken() == self._ownerToken && existing.elementCount() >= total) {
+			int slotId = existing.slotId();
+			if (slotId >= 0 && slotId < self._signalTable.length) {
+				var cached = self._signalTable[slotId];
+				if (cached != null && cached.isOpen()) { return cached; }
+			}
+		}
+		if (existing != null) {
+			if (signal.gpuDirty) {
+				signal.ensureCpuResident();
+				signal.cpuDirty = true;
+			}
+			existing.close();
+			signal.gpuBuffer = null;
+		}
+		GPUBuffer<float>? reused = null;
+		for (int i = self._recycledSignals.length - 1; i >= 0; i--) {
+			var cand = self._recycledSignals[i];
+			if (cand.isOpen() && cand.elementCount() >= total && cand.elementCount() <= total * 2) {
+				reused = cand;
+				int last = self._recycledSignals.length - 1;
+				if (i != last) { self._recycledSignals[i] = self._recycledSignals[last]; }
+				self._recycledSignals.pop();
+				break;
+			}
+		}
+		GPUBuffer<float> fresh = reused != null ? reused : new GPUBuffer<float>(device, total, GPU_BUFFER_SHARED);
+		int slotId = -1;
+		if (!self._signalFreeSlots.isEmpty()) {
+			slotId = self._signalFreeSlots.pop();
+			self._signalTable[slotId] = fresh;
+		} else {
+			slotId = self._signalTable.length;
+			self._signalTable.push(fresh);
+		}
+		signal.gpuBuffer = SignalGpuBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
+		return fresh;
+	}
+
+	/// Returns the underlying `GPUBuffer<float>` currently attached to `signal` on this `GPUDSP`, if any.
+	public GPUBuffer<float>? deviceBufferOf(SignalBuffer signal) {
+		var existing = signal.gpuBuffer;
+		if (existing == null || !existing.isOpen() || existing.ownerToken() != self._ownerToken) { return null; }
+		int slotId = existing.slotId();
+		if (slotId < 0 || slotId >= self._signalTable.length) { return null; }
+		return self._signalTable[slotId];
+	}
+
+	private GPUBuffer<float> syncInputToGpu(GPUDevice device, SignalBuffer signal) {
+		if (self._activeBatch != null && signal.cpuDirty && signal.gpuBuffer != null) { self.flushActiveBatch(); }
+		var buf = self.ensureSignalBufferAllocated(device, signal);
+		if (signal.cpuDirty) {
+			buf.write(signal.data, 0, 0, signal.spec.totalSamples());
+			signal.cpuDirty = false;
+		}
+		return buf;
+	}
+
+	private GPUBuffer<float> prepareOutputOnGpu(GPUDevice device, SignalBuffer signal) { return self.ensureSignalBufferAllocated(device, signal); }
+
+	private GPUCommandBatch acquireBatch(GPUDevice device) {
+		if (self._batchDepth > 0) {
+			var active = self._activeBatch;
+			if (active == null) {
+				active = GPUCommandBatch.begin(device);
+				self._activeBatch = active;
+				self._batchActiveFlag[0] = 1;
+			}
+			return active;
+		}
+		return GPUCommandBatch.begin(device);
+	}
+
+	private void resetStagingCursors() {
+		self._batchFloatCursor = 0;
+		self._batchIntCursor = 0;
+		self._batchSvfCursor = 0;
+		self._batchOscCursor = 0;
+		self._batchSampleCursor = 0;
+	}
+
+	private void commitBatch(GPUCommandBatch batch) {
+		if (self._activeBatch == null) {
+			batch.submitAndWait();
+			self.resetStagingCursors();
+		}
+	}
+
+	private void flushActiveBatch() {
+		var active = self._activeBatch;
+		if (active != null) {
+			self._activeBatch = null;
+			self._batchActiveFlag[0] = 0;
+			self.resetStagingCursors();
+			active.submitAndWait();
+		}
+	}
+
+	private void commitForReadback(GPUCommandBatch batch) {
+		if (self._activeBatch != null) {
+			self.flushActiveBatch();
+		} else {
+			batch.submitAndWait();
+			self.resetStagingCursors();
+		}
+	}
+
+	private GPUBuffer<float> acquireFloatStaging(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		int idx = self._batchFloatCursor;
+		self._batchFloatCursor = idx + 1;
+		while (self._batchFloatStaging.length <= idx) { self._batchFloatStaging.push(new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = self._batchFloatStaging[idx];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED);
+		self._batchFloatStaging[idx] = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<int> acquireIntStaging(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		int idx = self._batchIntCursor;
+		self._batchIntCursor = idx + 1;
+		while (self._batchIntStaging.length <= idx) { self._batchIntStaging.push(new GPUBuffer<int>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = self._batchIntStaging[idx];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<int>(device, needed, GPU_BUFFER_SHARED);
+		self._batchIntStaging[idx] = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspSvfCoeffs> acquireSvfStaging(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		int idx = self._batchSvfCursor;
+		self._batchSvfCursor = idx + 1;
+		while (self._batchSvfStaging.length <= idx) { self._batchSvfStaging.push(new GPUBuffer<DspSvfCoeffs>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = self._batchSvfStaging[idx];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<DspSvfCoeffs>(device, needed, GPU_BUFFER_SHARED);
+		self._batchSvfStaging[idx] = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspOscVoiceGpu> acquireOscStaging(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		int idx = self._batchOscCursor;
+		self._batchOscCursor = idx + 1;
+		while (self._batchOscStaging.length <= idx) { self._batchOscStaging.push(new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = self._batchOscStaging[idx];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		self._batchOscStaging[idx] = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspSampleVoiceGpu> acquireSampleStaging(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		int idx = self._batchSampleCursor;
+		self._batchSampleCursor = idx + 1;
+		while (self._batchSampleStaging.length <= idx) { self._batchSampleStaging.push(new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = self._batchSampleStaging[idx];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		self._batchSampleStaging[idx] = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<float>? lookupOwnedSlot(ISignalGpuBuffer? existing, int minCount) {
+		if (existing == null || !existing.isOpen() || existing.ownerToken() != self._ownerToken || existing.elementCount() < minCount) { return null; }
+		int slotId = existing.slotId();
+		if (slotId < 0 || slotId >= self._signalTable.length) { return null; }
+		var cached = self._signalTable[slotId];
+		return (cached != null && cached.isOpen()) ? cached : null;
+	}
+
+	private SignalGpuBufferSlot createOwnedSlot(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		var fresh = new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED);
+		int slotId = -1;
+		if (!self._signalFreeSlots.isEmpty()) {
+			slotId = self._signalFreeSlots.pop();
+			self._signalTable[slotId] = fresh;
+		} else {
+			slotId = self._signalTable.length;
+			self._signalTable.push(fresh);
+		}
+		return SignalGpuBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
+	}
+
+	private GPUBuffer<float> ensureFloatScratch(GPUDevice device, int slot, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		GPUBuffer<float>? cur = null;
+		if (slot == 0) { cur = self._scratchA; }
+		if (slot == 1) { cur = self._scratchB; }
+		if (slot == 2) { cur = self._scratchC; }
+		if (slot == 3) { cur = self._scratchD; }
+		if (slot == 4) { cur = self._scratchE; }
+		if (slot == 5) { cur = self._scratchF; }
+		if (slot == 6) { cur = self._workspaceBuf; }
+		if (slot == 7) { cur = self._fdnDiffBuf; }
+		if (slot == 8) { cur = self._fdnTapBuf; }
+		if (slot == 9) { cur = self._fdnWetBuf; }
+		if (slot == 10) { cur = self._fdnStateBuf; }
+		if (slot == 11) { cur = self._dummyStateBuf; }
+		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		if (cur != null) { cur.close(); }
+		var fresh = new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED);
+		if (slot == 0) { self._scratchA = fresh; }
+		if (slot == 1) { self._scratchB = fresh; }
+		if (slot == 2) { self._scratchC = fresh; }
+		if (slot == 3) { self._scratchD = fresh; }
+		if (slot == 4) { self._scratchE = fresh; }
+		if (slot == 5) { self._scratchF = fresh; }
+		if (slot == 6) { self._workspaceBuf = fresh; }
+		if (slot == 7) { self._fdnDiffBuf = fresh; }
+		if (slot == 8) { self._fdnTapBuf = fresh; }
+		if (slot == 9) { self._fdnWetBuf = fresh; }
+		if (slot == 10) { self._fdnStateBuf = fresh; }
+		if (slot == 11) { self._dummyStateBuf = fresh; }
+		return fresh;
+	}
+
+	private GPUBuffer<int> ensureIntScratch(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		var cur = self._scratchInt;
+		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		if (cur != null) { cur.close(); }
+		var fresh = new GPUBuffer<int>(device, needed, GPU_BUFFER_SHARED);
+		self._scratchInt = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspSvfCoeffs> ensureSvfScratch(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		var cur = self._scratchSvf;
+		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		if (cur != null) { cur.close(); }
+		var fresh = new GPUBuffer<DspSvfCoeffs>(device, needed, GPU_BUFFER_SHARED);
+		self._scratchSvf = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspOscVoiceGpu> ensureOscScratch(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		var cur = self._scratchOsc;
+		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		if (cur != null) { cur.close(); }
+		var fresh = new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		self._scratchOsc = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<DspSampleVoiceGpu> ensureSampleScratch(GPUDevice device, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		var cur = self._scratchSample;
+		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		if (cur != null) { cur.close(); }
+		var fresh = new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		self._scratchSample = fresh;
+		return fresh;
+	}
+
+	private GPUBuffer<float> ensureLodPoolBuffer(GPUDevice device, Vector<GPUBuffer<float>> pool, int level, int minCount) {
+		int needed = minCount < 1 ? 1 : minCount;
+		while (pool.length <= level) { pool.push(new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED)); }
+		var cur = pool[level];
+		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
+		cur.close();
+		var fresh = new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED);
+		pool[level] = fresh;
+		return fresh;
+	}
+
+	private Vector<float> readFloatVector(GPUBuffer<float> buf, int count) {
+		Array<float> arr = buf.toArray(0, count);
+		Vector<float> out = [];
+		out.reserve(count);
+		for (int i = 0; i < count; i++) { out.push(arr[i]); }
+		return out;
+	}
+#endif
+
+	/// Returns `DSP_BACKEND_GPU`.
+	public DspBackendKind backendKind() { return DSP_BACKEND_GPU; }
+
+	/// Returns the active hardware GPU backend description.
+	public string backendName() { return self._backendName; }
+
+	/// Reports whether operations execute on hardware GPU compute.
+	public bool isHardwareAccelerated() { return self._hardwareAccelerated; }
+
+	/// Returns cumulative GPU dispatch statistics.
+	public DspStats stats() { return DspStats(self._dispatches, self._gpuDispatches, 0L, self._backendName, self._hardwareAccelerated); }
+
+	/// Releases all pooled GPU buffers and closes the persistent device. Idempotent.
+	public void close() {
+		if (self._closed) { return; }
+#if !defined(BTRC_PLATFORM_WEB)
+		self.flushActiveBatch();
+		self._batchDepth = 0;
+#endif
+		self._closed = true;
+#if !defined(BTRC_PLATFORM_WEB)
+		if (self._scratchA != null) { self._scratchA.close(); self._scratchA = null; }
+		if (self._scratchB != null) { self._scratchB.close(); self._scratchB = null; }
+		if (self._scratchC != null) { self._scratchC.close(); self._scratchC = null; }
+		if (self._scratchD != null) { self._scratchD.close(); self._scratchD = null; }
+		if (self._scratchE != null) { self._scratchE.close(); self._scratchE = null; }
+		if (self._scratchF != null) { self._scratchF.close(); self._scratchF = null; }
+		if (self._workspaceBuf != null) { self._workspaceBuf.close(); self._workspaceBuf = null; }
+		if (self._fdnDiffBuf != null) { self._fdnDiffBuf.close(); self._fdnDiffBuf = null; }
+		if (self._fdnTapBuf != null) { self._fdnTapBuf.close(); self._fdnTapBuf = null; }
+		if (self._fdnWetBuf != null) { self._fdnWetBuf.close(); self._fdnWetBuf = null; }
+		if (self._fdnStateBuf != null) { self._fdnStateBuf.close(); self._fdnStateBuf = null; }
+		if (self._dummyStateBuf != null) { self._dummyStateBuf.close(); self._dummyStateBuf = null; }
+		if (self._scratchInt != null) { self._scratchInt.close(); self._scratchInt = null; }
+		if (self._scratchSvf != null) { self._scratchSvf.close(); self._scratchSvf = null; }
+		if (self._scratchOsc != null) { self._scratchOsc.close(); self._scratchOsc = null; }
+		if (self._scratchSample != null) { self._scratchSample.close(); self._scratchSample = null; }
+		for (int i = 0; i < self._batchFloatStaging.length; i++) { self._batchFloatStaging[i].close(); }
+		for (int i = 0; i < self._batchIntStaging.length; i++) { self._batchIntStaging[i].close(); }
+		for (int i = 0; i < self._batchSvfStaging.length; i++) { self._batchSvfStaging[i].close(); }
+		for (int i = 0; i < self._batchOscStaging.length; i++) { self._batchOscStaging[i].close(); }
+		for (int i = 0; i < self._batchSampleStaging.length; i++) { self._batchSampleStaging[i].close(); }
+		for (int i = 0; i < self._recycledSignals.length; i++) { self._recycledSignals[i].close(); }
+		self._batchFloatStaging.clear();
+		self._batchIntStaging.clear();
+		self._batchSvfStaging.clear();
+		self._batchOscStaging.clear();
+		self._batchSampleStaging.clear();
+		self._recycledSignals.clear();
+		for (int i = 0; i < self._lodMinPool.length; i++) { self._lodMinPool[i].close(); }
+		for (int i = 0; i < self._lodMaxPool.length; i++) { self._lodMaxPool[i].close(); }
+		for (int i = 0; i < self._lodRmsPool.length; i++) { self._lodRmsPool[i].close(); }
+		self._lodMinPool.clear();
+		self._lodMaxPool.clear();
+		self._lodRmsPool.clear();
+		for (int i = 0; i < self._signalTable.length; i++) {
+			var attached = self._signalTable[i];
+			if (attached != null) {
+				attached.close();
+				self._signalTable[i] = null;
+			}
+		}
+		self._signalTable.clear();
+		self._signalFreeSlots.clear();
+		if (self._device != null) {
+			self._device.close();
+			self._device = null;
+		}
+#endif
+	}
+
+	public void __del__() { self.close(); }
+
+	/// Begins a single-submit GPU command recording batch (nestable).
+	public void beginBatch() {
+#if !defined(BTRC_PLATFORM_WEB)
+		self.requireDevice();
+		self._batchDepth = self._batchDepth + 1;
+#endif
+	}
+
+	/// Ends a GPU command recording batch and submits all accumulated commands with one barrier when depth reaches zero.
+	public void endBatch() {
+#if !defined(BTRC_PLATFORM_WEB)
+		if (self._batchDepth > 0) { self._batchDepth = self._batchDepth - 1; }
+		if (self._batchDepth == 0) { self.flushActiveBatch(); }
+#endif
+	}
+
+	/// Allocates a new signal buffer (GPU storage attaches lazily on first dispatch).
+	public SignalBuffer createSignal(SignalSpec spec) { return SignalBuffer(spec); }
+
+	/// Combines arbitrary `in-degree = N` aligned signals in parallel on the GPU in one command batch.
+	public SignalBuffer aggregate(Vector<SignalBuffer> inputs, Vector<float> weights, DspAggregationMode mode, float softClipCeiling = 0.98f) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		if (inputs.isEmpty()) { throw "GPUDSP.aggregate: inputs must not be empty"; }
+		SignalSpec spec = inputs[0].spec;
+		int total = spec.totalSamples();
+		Vector<GPUBuffer<float>> gpuInputs = [];
+		gpuInputs.reserve(inputs.length);
+		for (int k = 0; k < inputs.length; k++) {
+			self.requireSameSpec(spec, inputs[k].spec, "aggregate");
+			gpuInputs.push(self.syncInputToGpu(device, inputs[k]));
+		}
+		var out = SignalBuffer(spec);
+		var outBuf = self.prepareOutputOnGpu(device, out);
+		int count = inputs.length;
+		var batch = self.acquireBatch(device);
+		if (mode == DSP_AGG_RING_MOD) {
+			batch.dispatch(dspAggregateInit, total, 1.0f, gpuInputs[0], outBuf);
+			for (int k = 1; k < count; k++) { batch.dispatch(dspAggregateMul, total, gpuInputs[k], outBuf); }
+		} else {
+			float w0 = (mode == DSP_AGG_WEIGHTED_SUM && weights.length > 0) ? weights[0] : 1.0f;
+			batch.dispatch(dspAggregateInit, total, w0, gpuInputs[0], outBuf);
+			int k = 1;
+			while (k + 3 < count) {
+				float wa = (mode == DSP_AGG_WEIGHTED_SUM && k < weights.length) ? weights[k] : 1.0f;
+				float wb = (mode == DSP_AGG_WEIGHTED_SUM && k + 1 < weights.length) ? weights[k + 1] : 1.0f;
+				float wc = (mode == DSP_AGG_WEIGHTED_SUM && k + 2 < weights.length) ? weights[k + 2] : 1.0f;
+				float wd = (mode == DSP_AGG_WEIGHTED_SUM && k + 3 < weights.length) ? weights[k + 3] : 1.0f;
+				Float4 w4 = Float4(wa, wb, wc, wd);
+				batch.dispatch(dspAggregateAdd4, total, w4, gpuInputs[k], gpuInputs[k + 1], gpuInputs[k + 2], gpuInputs[k + 3], outBuf);
+				k = k + 4;
+			}
+			while (k < count) {
+				float wk = (mode == DSP_AGG_WEIGHTED_SUM && k < weights.length) ? weights[k] : 1.0f;
+				batch.dispatch(dspAggregateAdd, total, wk, gpuInputs[k], outBuf);
+				k = k + 1;
+			}
+			if (mode == DSP_AGG_AVERAGE) {
+				batch.dispatch(dspAggregateScale, total, 1.0f / (float)count, outBuf);
+			} else if (mode == DSP_AGG_SUM_SOFT_CLIP) {
+				batch.dispatch(dspAggregateSoftClip, total, softClipCeiling, outBuf);
+			} else if (mode == DSP_AGG_MID_SIDE && spec.channels >= 2) {
+				DspShapeParams shape = {spec.tracks, spec.channels, spec.frames, spec.sampleRate};
+				batch.dispatch(dspAggregateMidSide, spec.tracks * spec.frames, shape, outBuf);
+			}
+		}
+		self.commitBatch(batch);
+		out.markGpuModified();
+		self.recordGpuDispatch();
+		return out;
+#else
+		throw "GPUDSP.aggregate: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Applies per-sample linearly smoothed stereo gain/pan ramps across all tracks in parallel on GPU.
+	public void applyGainPanRamp(SignalBuffer signal, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		int tracks = signal.spec.tracks;
+		int total = signal.spec.totalSamples();
+		var sigBuf = self.syncInputToGpu(device, signal);
+		Array<float> packed = Array(tracks * 4);
+		for (int t = 0; t < tracks; t++) {
+			float sL = t < startGainL.length ? startGainL[t] : 1.0f;
+			float eL = t < endGainL.length ? endGainL[t] : sL;
+			float sR = t < startGainR.length ? startGainR[t] : sL;
+			float eR = t < endGainR.length ? endGainR[t] : eL;
+			packed[t * 4 + 0] = sL;
+			packed[t * 4 + 1] = eL;
+			packed[t * 4 + 2] = sR;
+			packed[t * 4 + 3] = eR;
+		}
+		var gainBuf = self.acquireFloatStaging(device, tracks * 4);
+		gainBuf.write(packed, 0, 0, tracks * 4);
+		DspShapeParams shape = {signal.spec.tracks, signal.spec.channels, signal.spec.frames, signal.spec.sampleRate};
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspGainPanRamp, total, shape, gainBuf, sigBuf);
+		self.commitBatch(batch);
+		signal.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.applyGainPanRamp: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Applies parallel integer per-track delay shifts on GPU. Safe for in-place `input == output`.
+	public void delayShift(SignalBuffer input, SignalBuffer output, Vector<int> delaySamplesPerTrack) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "delayShift");
+		int tracks = input.spec.tracks;
+		int total = input.spec.totalSamples();
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		Array<int> delays = Array(tracks);
+		for (int t = 0; t < tracks; t++) { delays[t] = t < delaySamplesPerTrack.length ? delaySamplesPerTrack[t] : 0; }
+		var delayBuf = self.acquireIntStaging(device, tracks);
+		delayBuf.write(delays, 0, 0, tracks);
+		DspShapeParams shape = {input.spec.tracks, input.spec.channels, input.spec.frames, input.spec.sampleRate};
+		var batch = self.acquireBatch(device);
+		if (input == output) {
+			var tmp = self.ensureFloatScratch(device, 0, total);
+			batch.dispatch(dspDelayShift, total, shape, delayBuf, inBuf, tmp);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspDelayShift, total, shape, delayBuf, inBuf, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.delayShift: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Applies a sample-accurate equal-power or linear crossfade from `a` to `b` on GPU.
+	public void crossfade(SignalBuffer a, SignalBuffer b, SignalBuffer output, int startFrame, int fadeFrames, bool equalPower = true) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(a.spec, b.spec, "crossfade");
+		self.requireSameSpec(a.spec, output.spec, "crossfade");
+		int total = a.spec.totalSamples();
+		var bufA = self.syncInputToGpu(device, a);
+		var bufB = self.syncInputToGpu(device, b);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		DspCrossfadeParams params = {a.spec.frames, startFrame, fadeFrames, equalPower ? 1 : 0};
+		var batch = self.acquireBatch(device);
+		if (output == a || output == b) {
+			var tmp = self.ensureFloatScratch(device, 0, total);
+			batch.dispatch(dspCrossfade, total, params, bufA, bufB, tmp);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspCrossfade, total, params, bufA, bufB, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.crossfade: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Applies parallel tanh saturation (1x or 4x oversampled) + 5 Hz DC removal on GPU in one batch.
+	public void waveshapeTanhDrive(SignalBuffer input, SignalBuffer output, float drive, float outputGain, float mix, bool oversample4x = true) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "waveshapeTanhDrive");
+		int total = input.spec.totalSamples();
+		int planes = input.spec.tracks * input.spec.channels;
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		var wetBuf = self.ensureFloatScratch(device, 0, total);
+		DspWaveshapeParams params = {
+			input.spec.tracks,
+			input.spec.channels,
+			input.spec.frames,
+			oversample4x ? 1 : 0,
+			max(drive, 1.0e-4f),
+			outputGain,
+			clamp(mix, 0.0f, 1.0f),
+			dspDcBlockerPole(input.spec.sampleRate)
+		};
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspWaveshapeStage, total, params, inBuf, wetBuf);
+		if (input == output) {
+			var tmpOut = self.ensureFloatScratch(device, 1, total);
+			batch.dispatch(dspDcBlockAndMix, planes, params, inBuf, wetBuf, tmpOut);
+			batch.copyBufferToBuffer(tmpOut, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspDcBlockAndMix, planes, params, inBuf, wetBuf, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.waveshapeTanhDrive: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels on GPU.
+	public void filterTptSvfBatch(SignalBuffer input, SignalBuffer output, Vector<DspSvfBandParams> bands) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "filterTptSvfBatch");
+		int total = input.spec.totalSamples();
+		int planes = input.spec.tracks * input.spec.channels;
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		Vector<DspSvfCoeffs> active = [];
+		for (int b = 0; b < bands.length; b++) {
+			DspSvfBandParams band = bands[b];
+			if (band.enabled) {
+				active.push(dspComputeSvfCoeffs((int)band.mode, band.cutoffHz, band.q, band.gainDb, input.spec.sampleRate));
+			}
+		}
+		var batch = self.acquireBatch(device);
+		if (active.isEmpty()) {
+			if (input != output) { batch.copyBufferToBuffer(inBuf, 0L, outBuf, 0L, (long)total * 4L); }
+			self.commitBatch(batch);
+			output.markGpuModified();
+			self.recordGpuDispatch();
+			return;
+		}
+		Array<DspSvfCoeffs> coeffArr = Array(active.length);
+		for (int b = 0; b < active.length; b++) { coeffArr[b] = active[b]; }
+		var coeffBuf = self.acquireSvfStaging(device, active.length);
+		coeffBuf.write(coeffArr, 0, 0, active.length);
+
+		int offset = 0;
+		bool needScratch = input == output || active.length > 4;
+		GPUBuffer<float> ping = inBuf;
+		GPUBuffer<float> pong = needScratch ? self.ensureFloatScratch(device, 0, total) : outBuf;
+		GPUBuffer<float>? extraScratch = active.length > 4 ? self.ensureFloatScratch(device, 1, total) : null;
+		while (offset < active.length) {
+			int remaining = active.length - offset;
+			int chunk = remaining < 4 ? remaining : 4;
+			bool isLast = offset + chunk >= active.length;
+			GPUBuffer<float> dst = isLast ? (ping == outBuf ? pong : outBuf) : (ping == inBuf ? pong : (ping == pong && extraScratch != null ? extraScratch : pong));
+			DspSvfBatchParams params = {input.spec.tracks, input.spec.channels, input.spec.frames, offset, chunk};
+			batch.dispatch(dspTptSvfCascade, planes, params, coeffBuf, ping, dst);
+			if (isLast && dst != outBuf) { batch.copyBufferToBuffer(dst, 0L, outBuf, 0L, (long)total * 4L); }
+			ping = dst;
+			offset = offset + chunk;
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.filterTptSvfBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs parallel causal FIR convolution across all tracks, channels, and frames on GPU.
+	public void firConvolveBatch(SignalBuffer input, SignalBuffer output, Vector<float> taps) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "firConvolveBatch");
+		if (taps.isEmpty()) {
+			output.zero();
+			self.recordGpuDispatch();
+			return;
+		}
+		int total = input.spec.totalSamples();
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		Array<float> tapArr = Array(taps.length);
+		for (int k = 0; k < taps.length; k++) { tapArr[k] = taps[k]; }
+		var tapBuf = self.acquireFloatStaging(device, taps.length);
+		tapBuf.write(tapArr, 0, 0, taps.length);
+		DspFirParams params = {input.spec.frames, taps.length};
+		var batch = self.acquireBatch(device);
+		if (input == output) {
+			var tmp = self.ensureFloatScratch(device, 1, total);
+			batch.dispatch(dspFirConvolve, total, params, tapBuf, inBuf, tmp);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspFirConvolve, total, params, tapBuf, inBuf, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.firConvolveBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Computes parallel batched Radix-2 FFT magnitude spectra on GPU in a single command batch.
+	public void fftMagnitudeSpectrum(SignalBuffer input, int fftSize, Vector<float> outMagnitudes) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		int log2N = DspHelpers.powerOfTwoLog2(fftSize, "GPUDSP.fftMagnitudeSpectrum");
+		var inBuf = self.syncInputToGpu(device, input);
+		int tracks = input.spec.tracks;
+		int bins = fftSize / 2 + 1;
+		int complexTotal = tracks * fftSize;
+		int magTotal = tracks * bins;
+		var realBuf = self.ensureFloatScratch(device, 0, complexTotal);
+		var imagBuf = self.ensureFloatScratch(device, 1, complexTotal);
+		var magBuf = self.ensureFloatScratch(device, 2, magTotal);
+		DspFftParams params = {tracks, input.spec.channels, input.spec.frames, fftSize, log2N, bins, 1.0f / (float)fftSize};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspFftWindowBitReverse, complexTotal, params, inBuf, realBuf, imagBuf);
+		int halfStep = 1;
+		int butterflyTotal = tracks * (fftSize / 2);
+		for (int stage = 0; stage < log2N; stage++) {
+			int step = halfStep * 2;
+			DspFftStageParams stageParams = {fftSize, halfStep, step};
+			batch.dispatch(dspFftButterflyStage, butterflyTotal, stageParams, realBuf, imagBuf);
+			halfStep = step;
+		}
+		batch.dispatch(dspFftMagnitude, magTotal, params, realBuf, imagBuf, magBuf);
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+
+		Array<float> mags = magBuf.toArray(0, magTotal);
+		outMagnitudes.clear();
+		outMagnitudes.reserve(magTotal);
+		for (int i = 0; i < magTotal; i++) { outMagnitudes.push(mags[i]); }
+#else
+		throw "GPUDSP.fftMagnitudeSpectrum: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time in parallel on GPU.
+	public Vector<float> computeChromagram(SignalBuffer input, int hopFrames, int windowFrames) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		var inBuf = self.syncInputToGpu(device, input);
+		int hop = hopFrames < 1 ? 1 : hopFrames;
+		int win = windowFrames < 16 ? 16 : windowFrames;
+		int frames = input.spec.frames;
+		int numWindows = frames <= win ? 1 : 1 + (frames - win) / hop;
+		int totalBins = numWindows * 12;
+		var monoBuf = self.ensureFloatScratch(device, 0, frames);
+		var chromaBuf = self.ensureFloatScratch(device, 1, totalBins);
+		DspShapeParams shape = {input.spec.tracks, input.spec.channels, frames, input.spec.sampleRate};
+		DspChromaParams chromaParams = {frames, hop, win, numWindows, input.spec.sampleRate};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspMixdownMono, frames, shape, inBuf, monoBuf);
+		batch.dispatch(dspChromagramBins, totalBins, chromaParams, monoBuf, chromaBuf);
+		batch.dispatch(dspChromagramNormalize, numWindows, chromaBuf);
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+		return self.readFloatVector(chromaBuf, totalBins);
+#else
+		throw "GPUDSP.computeChromagram: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Computes the YIN CMNDF difference function across `minLag..maxLag` in parallel on GPU.
+	public Vector<float> computeYinCmndf(SignalBuffer input, int trackIndex, int startFrame, int windowFrames, int minLag, int maxLag) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		if (trackIndex < 0 || trackIndex >= input.spec.tracks) { throw f"GPUDSP.computeYinCmndf: trackIndex {trackIndex} out of range"; }
+		if (windowFrames < 1) { throw f"GPUDSP.computeYinCmndf: windowFrames must be >= 1, got {windowFrames}"; }
+		if (minLag < 1 || maxLag < minLag) { throw f"GPUDSP.computeYinCmndf: invalid lag range [{minLag}, {maxLag}]"; }
+		var inBuf = self.syncInputToGpu(device, input);
+		int safeStart = startFrame < 0 ? 0 : startFrame;
+		int lagCount = maxLag - minLag + 1;
+		var diffBuf = self.ensureFloatScratch(device, 0, maxLag + 1);
+		var cmndfBuf = self.ensureFloatScratch(device, 1, lagCount);
+		DspYinParams params = {input.spec.channels, input.spec.frames, trackIndex, safeStart, windowFrames, minLag, maxLag};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspYinDiff, maxLag + 1, params, inBuf, diffBuf);
+		batch.dispatch(dspYinCmndf, 1, params, diffBuf, cmndfBuf);
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+		return self.readFloatVector(cmndfBuf, lagCount);
+#else
+		throw "GPUDSP.computeYinCmndf: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid on GPU in one batch.
+	public SignalPeakLod computePeakLodPyramid(SignalBuffer input, int baseBucketFrames = 64, int levels = 4) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		if (baseBucketFrames < 1) { throw f"GPUDSP.computePeakLodPyramid: baseBucketFrames must be >= 1, got {baseBucketFrames}"; }
+		if (levels < 1) { throw f"GPUDSP.computePeakLodPyramid: levels must be >= 1, got {levels}"; }
+		var inBuf = self.syncInputToGpu(device, input);
+		int tracks = input.spec.tracks;
+		int channels = input.spec.channels;
+		int frames = input.spec.frames;
+
+		Vector<int> levelBucketFrames = [];
+		Vector<int> levelBuckets = [];
+		int bf = baseBucketFrames;
+		int bpt = (frames + bf - 1) / bf;
+		for (int lvl = 0; lvl < levels; lvl++) {
+			levelBucketFrames.push(bf);
+			levelBuckets.push(bpt);
+			bf = bf * 2;
+			bpt = (bpt + 1) / 2;
+		}
+
+		var batch = self.acquireBatch(device);
+		int count0 = tracks * levelBuckets[0];
+		var min0 = self.ensureLodPoolBuffer(device, self._lodMinPool, 0, count0);
+		var max0 = self.ensureLodPoolBuffer(device, self._lodMaxPool, 0, count0);
+		var rms0 = self.ensureLodPoolBuffer(device, self._lodRmsPool, 0, count0);
+		DspLodParams baseParams = {tracks, channels, frames, levelBucketFrames[0], levelBuckets[0]};
+		batch.dispatch(dspPeakLodBase, count0, baseParams, inBuf, min0, max0, rms0);
+
+		for (int lvl = 1; lvl < levels; lvl++) {
+			int curCount = tracks * levelBuckets[lvl];
+			var prevMin = self._lodMinPool[lvl - 1];
+			var prevMax = self._lodMaxPool[lvl - 1];
+			var prevRms = self._lodRmsPool[lvl - 1];
+			var curMin = self.ensureLodPoolBuffer(device, self._lodMinPool, lvl, curCount);
+			var curMax = self.ensureLodPoolBuffer(device, self._lodMaxPool, lvl, curCount);
+			var curRms = self.ensureLodPoolBuffer(device, self._lodRmsPool, lvl, curCount);
+			DspLodMipParams mipParams = {tracks, frames, levelBucketFrames[lvl - 1], levelBuckets[lvl - 1], levelBuckets[lvl]};
+			batch.dispatch(dspPeakLodMip, curCount, mipParams, prevMin, prevMax, prevRms, curMin, curMax, curRms);
+		}
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+
+		var lod = SignalPeakLod(input.spec);
+		for (int lvl = 0; lvl < levels; lvl++) {
+			int count = tracks * levelBuckets[lvl];
+			Vector<float> minVals = self.readFloatVector(self._lodMinPool[lvl], count);
+			Vector<float> maxVals = self.readFloatVector(self._lodMaxPool[lvl], count);
+			Vector<float> rmsVals = self.readFloatVector(self._lodRmsPool[lvl], count);
+			lod.addLevel(SignalPeakLodLevel(lvl, levelBucketFrames[lvl], tracks, levelBuckets[lvl], minVals, maxVals, rmsVals));
+		}
+		return lod;
+#else
+		throw "GPUDSP.computePeakLodPyramid: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Measures per-track RMS and absolute peak in parallel on GPU via two-pass chunked reduction.
+	public Vector<float> measureTrackRmsAndPeak(SignalBuffer input) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		var inBuf = self.syncInputToGpu(device, input);
+		int tracks = input.spec.tracks;
+		int frames = input.spec.frames;
+		int chunkFrames = 256;
+		int chunksPerTrack = (frames + chunkFrames - 1) / chunkFrames;
+		int totalChunks = tracks * chunksPerTrack;
+		var chunkSqBuf = self.ensureFloatScratch(device, 0, totalChunks);
+		var chunkPeakBuf = self.ensureFloatScratch(device, 1, totalChunks);
+		var outBuf = self.ensureFloatScratch(device, 2, tracks * 2);
+		DspMeterParams params = {tracks, input.spec.channels, frames, chunkFrames, chunksPerTrack};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspTrackRmsPeakChunks, totalChunks, params, inBuf, chunkSqBuf, chunkPeakBuf);
+		batch.dispatch(dspTrackRmsPeakFinish, tracks, params, chunkSqBuf, chunkPeakBuf, outBuf);
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+		return self.readFloatVector(outBuf, tracks * 2);
+#else
+		throw "GPUDSP.measureTrackRmsAndPeak: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place on GPU.
+	public void sanitize(SignalBuffer signal) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		int total = signal.spec.totalSamples();
+		var sigBuf = self.syncInputToGpu(device, signal);
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspSanitize, total, sigBuf);
+		self.commitBatch(batch);
+		signal.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.sanitize: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs parallel dynamics processing (Compressor, Limiter, Gate, De-Esser) on GPU and returns per-track peak GR in dB.
+	public Vector<float> dynamicsProcessBatch(SignalBuffer input, SignalBuffer output, DspDynamicsParams params, SignalBuffer? sidechain = null) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "dynamicsProcessBatch");
+		SignalBuffer sc = sidechain != null ? sidechain : input;
+		self.requireSameSpec(input.spec, sc.spec, "dynamicsProcessBatch(sidechain)");
+		int tracks = input.spec.tracks;
+		int total = input.spec.totalSamples();
+		var inBuf = self.syncInputToGpu(device, input);
+		var scBuf = sc == input ? inBuf : self.syncInputToGpu(device, sc);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		var grBuf = self.ensureFloatScratch(device, 0, tracks);
+		DspDynamicsGpuParams gpuParams = DspHelpers.buildDynamicsParams(input.spec, params);
+
+		var batch = self.acquireBatch(device);
+		if (input == output || sc == output) {
+			var tmp = self.ensureFloatScratch(device, 1, total);
+			batch.dispatch(dspDynamicsProcess, tracks, gpuParams, inBuf, scBuf, tmp, grBuf);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspDynamicsProcess, tracks, gpuParams, inBuf, scBuf, outBuf, grBuf);
+		}
+		self.commitForReadback(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+		return self.readFloatVector(grBuf, tracks);
+#else
+		throw "GPUDSP.dynamicsProcessBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs a fused single-pass register-resident channel strip (`4-band SVF -> Dynamics -> 4x Tape Drive -> Gain/Pan`) on GPU.
+	public void processChannelStripBatch(SignalBuffer input, SignalBuffer output, DspChannelStripParams params, DspChannelStripState? state = null) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "processChannelStripBatch");
+		if (state != null) { state.requireMatches(input.spec, "GPUDSP.processChannelStripBatch"); }
+		int activeBands = 0;
+		if (params.enableEq) {
+			for (int i = 0; i < params.eqBands.length; i++) {
+				if (params.eqBands[i].enabled) { activeBands = activeBands + 1; }
+			}
+		}
+		if (input.spec.channels > 2 || (params.enableDynamics && params.dynamics.lookaheadMs > 0.0f) || activeBands > 4) {
+			var tmp = self.createSignal(input.spec);
+			if (params.enableEq && activeBands > 0) {
+				self.filterTptSvfBatch(input, tmp, params.eqBands);
+			} else {
+				var inB = self.syncInputToGpu(device, input);
+				var tmpB = self.prepareOutputOnGpu(device, tmp);
+				var copyBatch = self.acquireBatch(device);
+				copyBatch.copyBufferToBuffer(inB, 0L, tmpB, 0L, (long)input.spec.totalSamples() * 4L);
+				self.commitBatch(copyBatch);
+				tmp.markGpuModified();
+			}
+			if (params.enableDynamics) {
+				self.dynamicsProcessBatch(tmp, output, params.dynamics);
+			} else {
+				var tmpB = self.syncInputToGpu(device, tmp);
+				var outB = self.prepareOutputOnGpu(device, output);
+				var copyBatch = self.acquireBatch(device);
+				copyBatch.copyBufferToBuffer(tmpB, 0L, outB, 0L, (long)input.spec.totalSamples() * 4L);
+				self.commitBatch(copyBatch);
+				output.markGpuModified();
+			}
+			if (params.enableDrive) {
+				self.waveshapeTanhDrive(output, output, params.drive, params.driveOutputGain, params.driveMix, params.driveOversample4x);
+			}
+			if (!params.startGainL.isEmpty() || !params.endGainL.isEmpty() || !params.startGainR.isEmpty() || !params.endGainR.isEmpty()) {
+				self.applyGainPanRamp(output, params.startGainL, params.endGainL, params.startGainR, params.endGainR);
+			}
+			tmp.close();
+			return;
+		}
+
+		int tracks = input.spec.tracks;
+		int planes = tracks * input.spec.channels;
+		int total = input.spec.totalSamples();
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		DspChannelStripGpuParams gpuParams = DspHelpers.buildChannelStripParams(input.spec, params, state);
+
+		GPUBuffer<float> gainBuf = self.acquireFloatStaging(device, gpuParams.hasGainRamp != 0 ? tracks * 4 : 4);
+		if (gpuParams.hasGainRamp != 0) {
+			Array<float> packed = DspHelpers.packGainPanRamps(tracks, params.startGainL, params.endGainL, params.startGainR, params.endGainR);
+			gainBuf.write(packed, 0, 0, tracks * 4);
+		}
+
+		var batch = self.acquireBatch(device);
+		GPUBuffer<float> planeBuf = self.ensureFloatScratch(device, 11, 1);
+		GPUBuffer<float> trackBuf = self.ensureFloatScratch(device, 10, 1);
+		if (state != null) {
+			int needPlane = planes * 16;
+			int needTrack = tracks * 4;
+			GPUBuffer<float>? curPlane = self.lookupOwnedSlot(state.stripPlaneGpu, needPlane);
+			GPUBuffer<float>? curTrack = self.lookupOwnedSlot(state.stripTrackGpu, needTrack);
+			bool needsZero = !state.stripGpuInitialized;
+			if (curPlane == null) {
+				if (state.stripPlaneGpu != null) { state.stripPlaneGpu.close(); }
+				var slot = self.createOwnedSlot(device, needPlane);
+				state.stripPlaneGpu = slot;
+				curPlane = self.lookupOwnedSlot(slot, needPlane);
+				needsZero = true;
+			}
+			if (curTrack == null) {
+				if (state.stripTrackGpu != null) { state.stripTrackGpu.close(); }
+				var slot = self.createOwnedSlot(device, needTrack);
+				state.stripTrackGpu = slot;
+				curTrack = self.lookupOwnedSlot(slot, needTrack);
+				needsZero = true;
+			}
+			planeBuf = curPlane != null ? curPlane : planeBuf;
+			trackBuf = curTrack != null ? curTrack : trackBuf;
+			if (needsZero) {
+				batch.dispatch(dspZeroFloats, needPlane, planeBuf);
+				batch.dispatch(dspZeroFloats, needTrack, trackBuf);
+				state.stripGpuInitialized = true;
+			}
+		}
+
+		bool doEq = gpuParams.bandCount > 0;
+		bool doDyn = gpuParams.enableDynamics != 0;
+		bool doDrive = gpuParams.enableDrive != 0;
+		bool doGain = gpuParams.hasGainRamp != 0;
+		GPUBuffer<float> cur = inBuf;
+		GPUBuffer<float>? scratch0 = null;
+		GPUBuffer<float>? scratch1 = null;
+
+		if (!doEq && !doDyn && !doDrive && !doGain) {
+			if (input != output) { batch.copyBufferToBuffer(inBuf, 0L, outBuf, 0L, (long)total * 4L); }
+			self.commitBatch(batch);
+			output.markGpuModified();
+			self.recordGpuDispatch();
+			return;
+		}
+
+		if (doEq) {
+			bool isLast = !doDyn && !doDrive && !doGain;
+			GPUBuffer<float> dst = outBuf;
+			if (!isLast || cur == outBuf) {
+				scratch0 = self.ensureFloatScratch(device, 0, total);
+				dst = scratch0;
+			}
+			DspStripSvfParams svfP = DspHelpers.buildStripSvfParams(gpuParams);
+			batch.dispatch(dspStripSvfStateful, planes, svfP, cur, planeBuf, dst);
+			cur = dst;
+		}
+
+		if (doDyn) {
+			bool isLast = !doDrive && !doGain;
+			GPUBuffer<float> dst = outBuf;
+			if (!isLast || cur == outBuf) {
+				if (scratch0 == null || cur != scratch0) {
+					scratch0 = self.ensureFloatScratch(device, 0, total);
+					dst = scratch0;
+				} else {
+					scratch1 = self.ensureFloatScratch(device, 1, total);
+					dst = scratch1;
+				}
+			}
+			DspStripDynParams dynP = DspHelpers.buildStripDynParams(gpuParams);
+			batch.dispatch(dspStripDynamicsStateful, tracks, dynP, cur, planeBuf, trackBuf, dst);
+			cur = dst;
+		}
+
+		if (doDrive || doGain) {
+			GPUBuffer<float> shaped = cur;
+			if (doDrive) {
+				if (scratch0 == null || cur != scratch0) {
+					scratch0 = self.ensureFloatScratch(device, 0, total);
+					shaped = scratch0;
+				} else {
+					scratch1 = self.ensureFloatScratch(device, 1, total);
+					shaped = scratch1;
+				}
+				DspStripDriveParams drvP = DspHelpers.buildStripDriveParams(gpuParams);
+				batch.dispatch(dspStripDriveParallel, total, drvP, cur, planeBuf, shaped);
+			}
+			GPUBuffer<float> dst = outBuf;
+			if (cur == outBuf || shaped == outBuf) {
+				dst = self.ensureFloatScratch(device, 2, total);
+			}
+			DspStripFinishParams finP = DspHelpers.buildStripFinishParams(gpuParams);
+			batch.dispatch(dspStripDcGainPan, planes, finP, cur, shaped, gainBuf, planeBuf, dst);
+			cur = dst;
+		}
+
+		if (cur != outBuf) { batch.copyBufferToBuffer(cur, 0L, outBuf, 0L, (long)total * 4L); }
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.processChannelStripBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs block-exact parallel 1..4 voice modulated Catmull-Rom cubic fractional delay across all tracks on GPU.
+	public void modulatedDelayBatch(SignalBuffer input, SignalBuffer output, DspModDelayParams params, DspChannelStripState? state = null) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "modulatedDelayBatch");
+		if (state != null) { state.requireMatches(input.spec, "GPUDSP.modulatedDelayBatch"); }
+		int tracks = input.spec.tracks;
+		int channels = input.spec.channels;
+		int frames = input.spec.frames;
+		int total = input.spec.totalSamples();
+		DspModDelayGpuParams gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
+		int wsTotal = tracks * channels * gpuParams.bufLen;
+		int lpTotal = tracks * channels;
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+
+		var batch = self.acquireBatch(device);
+		GPUBuffer<float> wsBuf = self.ensureFloatScratch(device, 6, wsTotal);
+		GPUBuffer<float> lpBuf = self.ensureFloatScratch(device, 11, lpTotal);
+		long baseSampleCursor = 0L;
+		if (state != null) {
+			bool needsZero = !state.delayGpuInitialized || state.delayBufLen != gpuParams.bufLen;
+			GPUBuffer<float>? curRing = self.lookupOwnedSlot(state.delayRingGpu, wsTotal);
+			GPUBuffer<float>? curLp = self.lookupOwnedSlot(state.delayLpGpu, lpTotal);
+			if (curRing == null || state.delayBufLen != gpuParams.bufLen) {
+				if (state.delayRingGpu != null) { state.delayRingGpu.close(); }
+				var slot = self.createOwnedSlot(device, wsTotal);
+				state.delayRingGpu = slot;
+				curRing = self.lookupOwnedSlot(slot, wsTotal);
+				needsZero = true;
+			}
+			if (curLp == null) {
+				if (state.delayLpGpu != null) { state.delayLpGpu.close(); }
+				var slot = self.createOwnedSlot(device, lpTotal);
+				state.delayLpGpu = slot;
+				curLp = self.lookupOwnedSlot(slot, lpTotal);
+				needsZero = true;
+			}
+			wsBuf = curRing != null ? curRing : wsBuf;
+			lpBuf = curLp != null ? curLp : lpBuf;
+			if (needsZero) {
+				state.delayBufLen = gpuParams.bufLen;
+				state.delayWriteIdx = 0;
+				state.delaySampleCursor = 0L;
+				gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
+				batch.dispatch(dspZeroFloats, wsTotal, wsBuf);
+				batch.dispatch(dspZeroFloats, lpTotal, lpBuf);
+				state.delayGpuInitialized = true;
+			}
+			baseSampleCursor = state.delaySampleCursor;
+		} else {
+			batch.dispatch(dspZeroFloats, wsTotal, wsBuf);
+		}
+
+		GPUBuffer<float> dstBuf = input == output ? self.ensureFloatScratch(device, 0, total) : outBuf;
+		int safeSub = DspHelpers.modDelaySafeSubBlockFrames(gpuParams);
+		if (safeSub >= 32 && channels <= 2) {
+			int maxSub = frames < safeSub ? frames : safeSub;
+			var wetBuf = self.ensureFloatScratch(device, 7, tracks * channels * maxSub);
+			int subStart = 0;
+			while (subStart < frames) {
+				int subFrames = frames - subStart;
+				if (subFrames > safeSub) { subFrames = safeSub; }
+				DspModDelayGpuParams subP = DspHelpers.buildModDelaySubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
+				batch.dispatch(dspModDelayReadParallel, tracks * channels * subFrames, subP, inBuf, wsBuf, wetBuf, dstBuf);
+				if (subP.useDamping != 0 || subP.pingPong != 0) {
+					if (subP.pingPong != 0) {
+						batch.dispatch(dspModDelayWritePingPong, tracks, subP, inBuf, wetBuf, wsBuf, lpBuf);
+					} else {
+						batch.dispatch(dspModDelayWriteFeedback, tracks * channels, subP, inBuf, wetBuf, wsBuf, lpBuf);
+					}
+				}
+				subStart = subStart + subFrames;
+			}
+		} else if (gpuParams.pingPong == 0) {
+			batch.dispatch(dspModulatedDelayPlane, tracks * channels, gpuParams, inBuf, wsBuf, lpBuf, dstBuf);
+		} else {
+			batch.dispatch(dspModulatedDelay, tracks, gpuParams, inBuf, wsBuf, lpBuf, dstBuf);
+		}
+		if (input == output) { batch.copyBufferToBuffer(dstBuf, 0L, outBuf, 0L, (long)total * 4L); }
+		self.commitBatch(batch);
+		if (state != null) { DspHelpers.advanceModDelayState(state, gpuParams, frames); }
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.modulatedDelayBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs block-exact 8-line parallel modulated Hadamard FDN reverb on GPU (zero per-block clearing with `state`).
+	public void fdnReverbBatch(SignalBuffer input, SignalBuffer output, DspReverbParams params, DspChannelStripState? state = null) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "fdnReverbBatch");
+		if (state != null) { state.requireMatches(input.spec, "GPUDSP.fdnReverbBatch"); }
+		int tracks = input.spec.tracks;
+		int channels = input.spec.channels;
+		int frames = input.spec.frames;
+		int total = input.spec.totalSamples();
+		DspReverbGpuParams gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
+		int wsTotal = tracks * gpuParams.trackWorkspaceStride;
+		int stateTotal = tracks * 12;
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+
+		var batch = self.acquireBatch(device);
+		GPUBuffer<float> wsBuf = self.ensureFloatScratch(device, 6, wsTotal);
+		GPUBuffer<float> revStateBuf = self.ensureFloatScratch(device, 10, stateTotal);
+		long baseSampleCursor = 0L;
+		if (state != null) {
+			bool needsZero = !state.reverbGpuInitialized || state.reverbStride != gpuParams.trackWorkspaceStride;
+			GPUBuffer<float>? curRing = self.lookupOwnedSlot(state.reverbRingGpu, wsTotal);
+			GPUBuffer<float>? curSt = self.lookupOwnedSlot(state.reverbStateGpu, stateTotal);
+			if (curRing == null || state.reverbStride != gpuParams.trackWorkspaceStride) {
+				if (state.reverbRingGpu != null) { state.reverbRingGpu.close(); }
+				var slot = self.createOwnedSlot(device, wsTotal);
+				state.reverbRingGpu = slot;
+				curRing = self.lookupOwnedSlot(slot, wsTotal);
+				needsZero = true;
+			}
+			if (curSt == null) {
+				if (state.reverbStateGpu != null) { state.reverbStateGpu.close(); }
+				var slot = self.createOwnedSlot(device, stateTotal);
+				state.reverbStateGpu = slot;
+				curSt = self.lookupOwnedSlot(slot, stateTotal);
+				needsZero = true;
+			}
+			wsBuf = curRing != null ? curRing : wsBuf;
+			revStateBuf = curSt != null ? curSt : revStateBuf;
+			if (needsZero) {
+				state.reverbStride = gpuParams.trackWorkspaceStride;
+				state.reverbPreIdx = 0;
+				state.reverbApIdx0 = 0;
+				state.reverbApIdx1 = 0;
+				state.reverbApIdx2 = 0;
+				state.reverbApIdx3 = 0;
+				state.reverbFdnIdx0 = 0;
+				state.reverbFdnIdx1 = 0;
+				state.reverbFdnIdx2 = 0;
+				state.reverbFdnIdx3 = 0;
+				state.reverbFdnIdx4 = 0;
+				state.reverbFdnIdx5 = 0;
+				state.reverbFdnIdx6 = 0;
+				state.reverbFdnIdx7 = 0;
+				state.reverbSampleCursor = 0L;
+				gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
+				batch.dispatch(dspZeroFloats, wsTotal, wsBuf);
+				batch.dispatch(dspZeroFloats, stateTotal, revStateBuf);
+				state.reverbGpuInitialized = true;
+			}
+			baseSampleCursor = state.reverbSampleCursor;
+		} else {
+			batch.dispatch(dspZeroFloats, wsTotal, wsBuf);
+		}
+
+		GPUBuffer<float> dstBuf = input == output ? self.ensureFloatScratch(device, 0, total) : outBuf;
+		int safeSub = DspHelpers.reverbSafeSubBlockFrames(gpuParams);
+		if (safeSub >= 64) {
+			int maxSub = frames < safeSub ? frames : safeSub;
+			var diffBuf = self.ensureFloatScratch(device, 7, tracks * frames);
+			var tapBuf = self.ensureFloatScratch(device, 8, tracks * maxSub * 8);
+			var wetBuf = self.ensureFloatScratch(device, 9, tracks * frames * 2);
+
+			batch.dispatch(dspFdnPreAllpass, tracks, gpuParams, inBuf, wsBuf, diffBuf);
+			int subStart = 0;
+			while (subStart < frames) {
+				int subFrames = frames - subStart;
+				if (subFrames > safeSub) { subFrames = safeSub; }
+				DspReverbGpuParams subP = DspHelpers.buildReverbSubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
+				batch.dispatch(dspFdnReadRawParallel, tracks * 8 * subFrames, subP, wsBuf, tapBuf);
+				batch.dispatch(dspFdnDampScale, tracks * 8, subP, revStateBuf, tapBuf);
+				batch.dispatch(dspFdnHadamardWrite, tracks * subFrames, subP, diffBuf, tapBuf, wsBuf, wetBuf);
+				subStart = subStart + subFrames;
+			}
+			int hpfThreads = channels == 2 ? tracks * 2 : tracks;
+			batch.dispatch(dspFdnOutputHpfMix, hpfThreads, gpuParams, inBuf, wetBuf, revStateBuf, dstBuf);
+		} else {
+			batch.dispatch(dspFdnReverb, tracks, gpuParams, inBuf, wsBuf, revStateBuf, dstBuf);
+		}
+		if (input == output) { batch.copyBufferToBuffer(dstBuf, 0L, outBuf, 0L, (long)total * 4L); }
+		self.commitBatch(batch);
+		if (state != null) { DspHelpers.advanceReverbState(state, gpuParams, frames); }
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.fdnReverbBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse` on GPU in one batch.
+	public void fftConvolveBatch(SignalBuffer input, SignalBuffer impulseResponse, SignalBuffer output) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "fftConvolveBatch");
+		DspPartConvParams p = DspHelpers.buildPartConvParams(input.spec, impulseResponse.spec);
+		int planes = p.tracks * p.channels;
+		int irPlanes = p.irTracks * p.irChannels;
+		int inComplexTotal = planes * p.numInBlocks * p.fftSize;
+		int irComplexTotal = irPlanes * p.numIrParts * p.fftSize;
+		int totalOut = input.spec.totalSamples();
+
+		var inBuf = self.syncInputToGpu(device, input);
+		var irBuf = self.syncInputToGpu(device, impulseResponse);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+
+		var inRe = self.ensureFloatScratch(device, 0, inComplexTotal);
+		var inIm = self.ensureFloatScratch(device, 1, inComplexTotal);
+		var irRe = self.ensureFloatScratch(device, 2, irComplexTotal);
+		var irIm = self.ensureFloatScratch(device, 3, irComplexTotal);
+		var outRe = self.ensureFloatScratch(device, 4, inComplexTotal);
+		var outIm = self.ensureFloatScratch(device, 5, inComplexTotal);
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspPartFftPackInput, inComplexTotal, p, inBuf, inRe, inIm);
+		int inButterflies = planes * p.numInBlocks * (p.fftSize / 2);
+		int halfStep = 1;
+		for (int stage = 0; stage < p.log2N; stage++) {
+			int step = halfStep * 2;
+			DspFftDirStageParams sp = {p.fftSize, halfStep, step, -1.0f};
+			batch.dispatch(dspFftButterflyStageDir, inButterflies, sp, inRe, inIm);
+			halfStep = step;
+		}
+
+		batch.dispatch(dspPartFftPackIr, irComplexTotal, p, irBuf, irRe, irIm);
+		int irButterflies = irPlanes * p.numIrParts * (p.fftSize / 2);
+		halfStep = 1;
+		for (int stage = 0; stage < p.log2N; stage++) {
+			int step = halfStep * 2;
+			DspFftDirStageParams sp = {p.fftSize, halfStep, step, -1.0f};
+			batch.dispatch(dspFftButterflyStageDir, irButterflies, sp, irRe, irIm);
+			halfStep = step;
+		}
+
+		batch.dispatch(dspPartComplexMac, inComplexTotal, p, inRe, inIm, irRe, irIm, outRe, outIm);
+		halfStep = 1;
+		for (int stage = 0; stage < p.log2N; stage++) {
+			int step = halfStep * 2;
+			DspFftDirStageParams sp = {p.fftSize, halfStep, step, 1.0f};
+			batch.dispatch(dspFftButterflyStageDir, inButterflies, sp, outRe, outIm);
+			halfStep = step;
+		}
+
+		batch.dispatch(dspPartOverlapAdd, totalOut, p, outRe, outBuf);
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.fftConvolveBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Measures ITU-R BS.1770-4 K-weighted LUFS and 4x 48-tap polyphase FIR true peak per track on GPU in one batch.
+	public Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		var inBuf = self.syncInputToGpu(device, input);
+		DspLufsGpuParams p = DspHelpers.buildLufsParams(input.spec);
+		int total = input.spec.totalSamples();
+		int planes = input.spec.tracks * input.spec.channels;
+		int totalChunks = input.spec.tracks * p.chunksPerTrack;
+		int totalSubBlocks = input.spec.tracks * p.numSubBlocks;
+
+		var kwBuf = self.ensureFloatScratch(device, 0, total);
+		var chunkSqBuf = self.ensureFloatScratch(device, 1, totalChunks);
+		var chunkTpBuf = self.ensureFloatScratch(device, 2, totalChunks);
+		var sbBuf = self.ensureFloatScratch(device, 3, totalSubBlocks);
+		var outBuf = self.ensureFloatScratch(device, 4, input.spec.tracks * 6);
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspLufsKWeight, planes, p, inBuf, kwBuf);
+		batch.dispatch(dspTruePeakRmsChunks, totalChunks, p, inBuf, chunkSqBuf, chunkTpBuf);
+		batch.dispatch(dspLufsSubBlocks, totalSubBlocks, p, kwBuf, sbBuf);
+		batch.dispatch(dspLufsFinalize, input.spec.tracks, p, chunkSqBuf, chunkTpBuf, sbBuf, outBuf);
+		self.commitForReadback(batch);
+		self.recordGpuDispatch();
+
+		Array<float> raw = outBuf.toArray(0, input.spec.tracks * 6);
+		Vector<DspLoudnessMetrics> out = [];
+		out.reserve(input.spec.tracks);
+		for (int t = 0; t < input.spec.tracks; t++) {
+			int b = t * 6;
+			out.push(DspLoudnessMetrics(raw[b + 0], raw[b + 1], raw[b + 2], raw[b + 3], raw[b + 4], raw[b + 5]));
+		}
+		return out;
+#else
+		throw "GPUDSP.measureLufsAndTruePeak: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis on GPU.
+	public void tdPsolaShiftBatch(SignalBuffer input, SignalBuffer output, DspPitchShiftParams params) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		self.requireSameSpec(input.spec, output.spec, "tdPsolaShiftBatch");
+		int tracks = input.spec.tracks;
+		int frames = input.spec.frames;
+		int total = input.spec.totalSamples();
+		int sr = input.spec.sampleRate;
+		float srF = (float)sr;
+
+		Vector<Vector<float>> perTrackMarks = [];
+		perTrackMarks.reserve(tracks);
+		Array<float> trackInfo = Array(tracks * 4);
+		int maxMarks = 2;
+		for (int t = 0; t < tracks; t++) {
+			float period = 0.0f;
+			if (params.sourceHz > 0.0f) {
+				period = srF / params.sourceHz;
+			} else {
+				int minLag = max(8, sr / 1000);
+				int maxLag = min(frames / 2 - 1, sr / 60);
+				if (maxLag > minLag + 2) {
+					int yinWin = min(2048, frames - maxLag - 1);
+					if (yinWin < 64) { yinWin = max(1, frames - maxLag - 1); }
+					Vector<float> cmndf = self.computeYinCmndf(input, t, 0, yinWin, minLag, maxLag);
+					period = DspHelpers.refineYinPeriod(cmndf, minLag);
+				} else {
+					period = srF / 220.0f;
+				}
+			}
+			float detectedHz = srF / max(period, 2.0f);
+			float baseRatio = params.targetHz > 0.0f ? clamp(params.targetHz / max(detectedHz, 20.0f), 0.25f, 4.0f) : params.shiftRatio;
+			float peakOffset = DspHelpers.findTrackPeakOffset(input, t, period);
+			Vector<float> marks = DspHelpers.buildTrackPsolaMarks(frames, period, peakOffset, params, baseRatio);
+			if (marks.length > maxMarks) { maxMarks = marks.length; }
+			perTrackMarks.push(marks);
+			trackInfo[t * 4 + 0] = period;
+			trackInfo[t * 4 + 1] = peakOffset;
+			trackInfo[t * 4 + 2] = (float)marks.length;
+			trackInfo[t * 4 + 3] = baseRatio;
+		}
+		Array<float> flatMarks = Array(tracks * maxMarks);
+		for (int t = 0; t < tracks; t++) {
+			Vector<float> m = perTrackMarks[t];
+			int mBase = t * maxMarks;
+			for (int k = 0; k < m.length; k++) { flatMarks[mBase + k] = m[k]; }
+		}
+
+		var inBuf = self.syncInputToGpu(device, input);
+		var outBuf = self.prepareOutputOnGpu(device, output);
+		var infoBuf = self.acquireFloatStaging(device, tracks * 4);
+		infoBuf.write(trackInfo, 0, 0, tracks * 4);
+		var marksBuf = self.acquireFloatStaging(device, tracks * maxMarks);
+		marksBuf.write(flatMarks, 0, 0, tracks * maxMarks);
+		var zcrBuf = self.ensureFloatScratch(device, 2, tracks * frames);
+
+		DspShapeParams shape = {tracks, input.spec.channels, frames, sr};
+		DspPsolaGpuParams psolaParams = {tracks, input.spec.channels, frames, maxMarks, params.preserveFormants ? 1 : 0, params.sibilantDryThreshold, params.mix};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspPsolaZeroCrossRate, tracks * frames, shape, inBuf, zcrBuf);
+		if (input == output) {
+			var tmp = self.ensureFloatScratch(device, 3, total);
+			batch.dispatch(dspPsolaSynth, total, psolaParams, inBuf, infoBuf, marksBuf, zcrBuf, tmp);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspPsolaSynth, total, psolaParams, inBuf, infoBuf, marksBuf, zcrBuf, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.tdPsolaShiftBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices in parallel on GPU.
+	public void renderPolyBlepBatch(SignalBuffer output, Vector<DspOscVoiceParams> voices, bool additive = false) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		int total = output.spec.totalSamples();
+		var outBuf = additive ? self.syncInputToGpu(device, output) : self.prepareOutputOnGpu(device, output);
+		Array<DspOscVoiceGpu> packed = DspHelpers.packOscVoices(voices);
+		var voiceBuf = self.acquireOscStaging(device, packed.length);
+		voiceBuf.write(packed, 0, 0, packed.length);
+		DspOscBatchParams p = {output.spec.tracks, output.spec.channels, output.spec.frames, output.spec.sampleRate, voices.length, additive ? 1 : 0};
+
+		var batch = self.acquireBatch(device);
+		batch.dispatch(dspRenderPolyBlep, total, p, voiceBuf, outBuf);
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.renderPolyBlepBatch: WebGPU host driver is not available";
+#endif
+	}
+
+	/// Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation on GPU.
+	public void resampleHermiteBatch(SignalBuffer sourceBank, SignalBuffer output, Vector<DspSampleVoiceParams> voices, bool additive = false) {
+#if !defined(BTRC_PLATFORM_WEB)
+		var device = self.requireDevice();
+		int total = output.spec.totalSamples();
+		var srcBuf = self.syncInputToGpu(device, sourceBank);
+		var outBuf = additive ? self.syncInputToGpu(device, output) : self.prepareOutputOnGpu(device, output);
+		Array<DspSampleVoiceGpu> packed = DspHelpers.packSampleVoices(voices);
+		var voiceBuf = self.acquireSampleStaging(device, packed.length);
+		voiceBuf.write(packed, 0, 0, packed.length);
+		DspSampleBatchParams p = {
+			sourceBank.spec.tracks,
+			sourceBank.spec.channels,
+			sourceBank.spec.frames,
+			output.spec.tracks,
+			output.spec.channels,
+			output.spec.frames,
+			voices.length,
+			additive ? 1 : 0
+		};
+
+		var batch = self.acquireBatch(device);
+		if (sourceBank == output) {
+			var tmp = self.ensureFloatScratch(device, 0, total);
+			if (additive) { batch.copyBufferToBuffer(outBuf, 0L, tmp, 0L, (long)total * 4L); }
+			batch.dispatch(dspResampleHermite, total, p, srcBuf, voiceBuf, tmp);
+			batch.copyBufferToBuffer(tmp, 0L, outBuf, 0L, (long)total * 4L);
+		} else {
+			batch.dispatch(dspResampleHermite, total, p, srcBuf, voiceBuf, outBuf);
+		}
+		self.commitBatch(batch);
+		output.markGpuModified();
+		self.recordGpuDispatch();
+#else
+		throw "GPUDSP.resampleHermiteBatch: WebGPU host driver is not available";
+#endif
+	}
+}

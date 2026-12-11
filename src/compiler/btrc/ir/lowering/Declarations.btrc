@@ -46,6 +46,10 @@ class TupleShapeScan {
 	public Map<string, Node> substitutions;
 	public Vector<string> unbound;
 	public Map<string, Node> varTypes;
+	private Vector<string> scopeKeys;
+	private Vector<Node> scopePrev;
+	private Vector<bool> scopeHadPrev;
+	private Vector<int> scopeMarks;
 
 	public TupleShapeScan() {
 		self.seen = {};
@@ -54,6 +58,32 @@ class TupleShapeScan {
 		self.substitutions = {};
 		self.unbound = [];
 		self.varTypes = {};
+		self.scopeKeys = [];
+		self.scopePrev = [];
+		self.scopeHadPrev = [];
+		self.scopeMarks = [];
+	}
+
+	public void enterScope() { self.scopeMarks.push(self.scopeKeys.length); }
+
+	public void bindVar(string name, Node type) {
+		self.scopeKeys.push(name);
+		bool hadPrev = self.varTypes.has(name);
+		self.scopeHadPrev.push(hadPrev);
+		if (hadPrev) { self.scopePrev.push(self.varTypes.get(name)); }
+		self.varTypes.put(name, type);
+	}
+
+	public void leaveScope() {
+		int mark = self.scopeMarks.pop();
+		while (self.scopeKeys.length > mark) {
+			string key = self.scopeKeys.pop();
+			if (self.scopeHadPrev.pop()) {
+				self.varTypes.put(key, self.scopePrev.pop());
+			} else {
+				self.varTypes.remove(key);
+			}
+		}
 	}
 
 	/* Mark type parameters unbound for a nested walk; returns the previous
@@ -119,6 +149,8 @@ class DeclarationLowerer {
 		self.nativeJava = nativeJava;
 		self.nativeObjc = nativeObjc;
 	}
+
+	private Vector<int> classShardLoads = [];
 
 	private string lexicalBindingCName(string name) { return self.hostedAbi.lexicalBindingCName(name, self.hostedAbi.typedefName(name) || self.analyzed.lexicalBindingConflictsType(name)); }
 
@@ -293,13 +325,27 @@ class DeclarationLowerer {
 	 * TranslationUnitLowerer._emit_enums does. In module-unit lowering an
 	 * enum's group owns its program-wide toString and rich-enum functions. */
 	public void emitEnums(Node prog, IRModule m) {
+		if (self.context.declarationsElsewhere && self.context.shardIndex != 0) { return; }
+		LoweringProgramFacts? facts = self.context.sharedFacts;
+		if (self.context.declarationsElsewhere && facts != null && facts.moduleIndexComputed) {
+			if (!facts.enumsByGroup.has(self.context.ownedGroup)) { return; }
+			for d in facts.enumsByGroup.get(self.context.ownedGroup) {
+				int stampedFrom = m.functions.length;
+				DeclarationOwnershipScope scope = self.context.beginOwnership(m, self.context.ownedGroup);
+				if (d.kind == NK_ENUM_DECL) { self.emitEnumDecl(d, m); }
+				else { self.emitRichEnumDecl(d, m); }
+				self.context.endOwnership(m, scope);
+				self.context.stampFunctionSources(m, stampedFrom, d.line);
+			}
+			return;
+		}
 		StdlibReachability? reachability = self.context.reachability;
 		for d in prog.declarations() {
 			if (d.kind != NK_ENUM_DECL && d.kind != NK_RICH_ENUM_DECL) { continue; }
 			if (self.analyzed.isNativeDeclaration(d)) { continue; }
 			if (reachability != null && (d.kind == NK_ENUM_DECL || d.kind == NK_RICH_ENUM_DECL) && !reachability.reaches(d)) { continue; }
 			string owner = self.context.groupOfLine(d.line);
-			if (self.context.declarationsElsewhere && owner != self.context.ownedGroup) { continue; }
+			if (self.context.declarationsElsewhere && (owner != self.context.ownedGroup || self.context.shardIndex != 0)) { continue; }
 			int stampedFrom = m.functions.length;
 			DeclarationOwnershipScope scope = self.context.beginOwnership(m, owner);
 			if (d.kind == NK_ENUM_DECL) {
@@ -313,6 +359,7 @@ class DeclarationLowerer {
 	}
 
 	public void emitDeclarations(Node prog, IRModule m) {
+		self.classShardLoads = [];
 		StdlibReachability? interfaceReachability = self.context.reachability;
 		/* A module unit emits the dispatchers its own IR calls once its bodies
 		 * are lowered (emitReferencedInterfaces); the tables come with the
@@ -326,33 +373,93 @@ class DeclarationLowerer {
 		}
 		Map<string, bool> nativeAdapters = {};
 		Map<string, bool> nativeConstants = {};
-		for imported in self.analyzed.nativeDeclarations {
-			if (!self.validIncludeHeader(imported.header)) { self.preprocessorFail("invalid native include header"); }
-			/* A Java class's adapters call JNI through Library.Java's JNI.h. */
-			if (imported.language == "c" || imported.language == "java") { m.appendPreprocessorDecl(IRPreprocessorDecl.include(imported.header, false)); }
+		LoweringProgramFacts? facts = self.context.sharedFacts;
+		if (facts != null && facts.moduleIndexComputed) {
+			for header in facts.nativeIncludeHeaders {
+				m.appendPreprocessorDecl(IRPreprocessorDecl.include(header, false));
+			}
+		} else {
+			for imported in self.analyzed.nativeDeclarations {
+				if (!self.validIncludeHeader(imported.header)) { self.preprocessorFail("invalid native include header"); }
+				/* A Java class's adapters call JNI through Library.Java's JNI.h. */
+				if (imported.language == "c" || imported.language == "java") { m.appendPreprocessorDecl(IRPreprocessorDecl.include(imported.header, false)); }
+			}
 		}
 		/* Imported headers precede the headers required by their adapters. */
-		for imported in self.analyzed.nativeDeclarations {
-			/* Native declarations belong to the program unit. */
-			if (self.context.declarationsElsewhere && !self.context.ownedGroup.isEmpty()) { continue; }
-			DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, "");
-			int firstAdapter = m.functions.length;
-			self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
-			for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
-			self.context.endOwnership(m, nativeScope);
-		}
-		Map<string, bool> externallyDefinedGlobals = {};
-		int globalDeclarationIndex = 0;
-		while (globalDeclarationIndex < prog.declarations().length) {
-			Node declaration = prog.declarations().get(globalDeclarationIndex);
-			if (declaration.kind == NK_VAR_DECL_STMT && declaration.type != null && declaration.type.isExtern && self.analyzed.globalHasDefinition.has(declaration.name)) {
-				externallyDefinedGlobals.put(declaration.name, true);
+		if (!self.context.declarationsElsewhere) {
+			for imported in self.analyzed.nativeDeclarations {
+				string nativeOwner = self.context.moduleUnits ? self.context.groupOfFilePath(imported.module) : "";
+				DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, nativeOwner);
+				int firstAdapter = m.functions.length;
+				self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
+				for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
+				self.context.endOwnership(m, nativeScope);
 			}
-			globalDeclarationIndex = globalDeclarationIndex + 1;
+		} else if (self.context.shardIndex == 0 && facts != null && facts.moduleIndexComputed) {
+			if (facts.nativeDeclsByGroup.has(self.context.ownedGroup)) {
+				for imported in facts.nativeDeclsByGroup.get(self.context.ownedGroup) {
+					DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, self.context.ownedGroup);
+					int firstAdapter = m.functions.length;
+					self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
+					for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
+					self.context.endOwnership(m, nativeScope);
+				}
+			}
+		} else if (self.context.ownedGroup.isEmpty()) {
+			for imported in self.analyzed.nativeDeclarations {
+				DeclarationOwnershipScope nativeScope = self.context.beginOwnership(m, "");
+				int firstAdapter = m.functions.length;
+				self.emitNativeDeclaration(imported, m, nativeAdapters, nativeConstants);
+				for (int index = firstAdapter; index < m.functions.length; index++) { m.functions.get(index).role = "native_adapter"; }
+				self.context.endOwnership(m, nativeScope);
+			}
+		}
+		if (self.context.declarationsElsewhere && facts != null && facts.moduleIndexComputed) {
+			for d in facts.preprocessorDecls {
+				DeclarationOwnershipScope preprocScope = self.context.beginOwnership(m, self.context.groupOfLine(d.line));
+				self.emitPreprocessor(d, m);
+				self.context.endOwnership(m, preprocScope);
+			}
+			if (facts.declsByGroup.has(self.context.ownedGroup)) {
+				int stampedFrom = m.functions.length;
+				int stampedLine = 0;
+				int ownedFuncOrdinal = 0;
+				for d in facts.declsByGroup.get(self.context.ownedGroup) {
+					self.context.stampFunctionSources(m, stampedFrom, stampedLine);
+					stampedFrom = m.functions.length;
+					stampedLine = d.line;
+					if (self.context.shardCount > 1) {
+						if (d.kind == NK_FUNCTION_DECL && d.bodyNode != null && d.gpu == null) {
+							bool emitFn = (ownedFuncOrdinal % self.context.shardCount) == self.context.shardIndex;
+							ownedFuncOrdinal = ownedFuncOrdinal + 1;
+							if (!emitFn) { continue; }
+						} else if (d.kind != NK_CLASS_DECL && self.context.shardIndex != 0) {
+							continue;
+						}
+					}
+					DeclarationOwnershipScope scope = self.context.beginOwnership(m, self.context.ownedGroup);
+					self.emitDeclaration(d, m, facts.externallyDefinedGlobals);
+					self.context.endOwnership(m, scope);
+				}
+				self.context.stampFunctionSources(m, stampedFrom, stampedLine);
+			}
+			return;
+		}
+		Map<string, bool> externallyDefinedGlobals = (facts != null && facts.moduleIndexComputed) ? facts.externallyDefinedGlobals : {};
+		if (facts == null || !facts.moduleIndexComputed) {
+			int globalDeclarationIndex = 0;
+			while (globalDeclarationIndex < prog.declarations().length) {
+				Node declaration = prog.declarations().get(globalDeclarationIndex);
+				if (declaration.kind == NK_VAR_DECL_STMT && declaration.type != null && declaration.type.isExtern && self.analyzed.globalHasDefinition.has(declaration.name)) {
+					externallyDefinedGlobals.put(declaration.name, true);
+				}
+				globalDeclarationIndex = globalDeclarationIndex + 1;
+			}
 		}
 		StdlibReachability? reachability = self.context.reachability;
 		int stampedFrom = m.functions.length;
 		int stampedLine = 0;
+		int ownedFuncOrdinal = 0;
 		int i = 0;
 		while (i < prog.declarations().length) {
 			Node d = prog.declarations().get(i);
@@ -373,6 +480,19 @@ class DeclarationLowerer {
 			if (self.context.declarationsElsewhere && owner != self.context.ownedGroup && d.kind != NK_PREPROCESSOR_DIRECTIVE) {
 				i++;
 				continue;
+			}
+			if (self.context.declarationsElsewhere && self.context.shardCount > 1 && owner == self.context.ownedGroup && d.kind != NK_PREPROCESSOR_DIRECTIVE) {
+				if (d.kind == NK_FUNCTION_DECL && d.bodyNode != null && d.gpu == null) {
+					bool emitFn = (ownedFuncOrdinal % self.context.shardCount) == self.context.shardIndex;
+					ownedFuncOrdinal = ownedFuncOrdinal + 1;
+					if (!emitFn) {
+						i++;
+						continue;
+					}
+				} else if (d.kind != NK_CLASS_DECL && self.context.shardIndex != 0) {
+					i++;
+					continue;
+				}
 			}
 			DeclarationOwnershipScope scope = self.context.beginOwnership(m, owner);
 			self.emitDeclaration(d, m, externallyDefinedGlobals);
@@ -904,7 +1024,6 @@ class DeclarationLowerer {
 		self.context.currentReturnType = null;
 		self.context.currentReturnOwned = true;
 		self.functions.resetFuncVarDecls();
-		Map<string, Node> genericCtorVars = foreign ? {} : self.genericInitializerVarTypes(inst, ctor);
 		Vector<string> constructorSourceBindings = self.context.snapshotSourceBindings();
 		Vector<string> noConstructorSourceBindings = [];
 		self.context.restoreSourceBindings(noConstructorSourceBindings);
@@ -915,13 +1034,16 @@ class DeclarationLowerer {
 			Node firstBlock = Node();
 			firstBlock.kind = NK_BLOCK;
 			firstBlock.statementsMut().push(ctor.bodyNode.statements().get(0));
+			Map<string, Node> genericCtorVars = self.genericInitializerVarTypes(inst, ctor);
 			IRNode firstLowered = self.functions.lowerBody(firstBlock, genericCtorVars);
+			self.context.releaseVarTypes(genericCtorVars);
 			for stmt in firstLowered.stmts() { ibody.push(stmt); }
 			self.context.restoreSourceBindings(noConstructorSourceBindings);
 			Map<string, Node> genericFieldVars = self.genericInitializerVarTypes(inst, null);
 			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, true) ? self.functions.openGeneratedBody() : null;
 			Vector<IRNode> fieldStatements = [];
 			self.appendInstanceFieldInitializers(decl, genericFieldVars, true, typeMap, fieldStatements);
+			self.context.releaseVarTypes(genericFieldVars);
 			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 			self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, true, m, ibody);
 			if (ctor.bodyNode.statements().length > 1) {
@@ -933,7 +1055,9 @@ class DeclarationLowerer {
 					restBlock.statementsMut().push(ctor.bodyNode.statements().get(si));
 					si = si + 1;
 				}
-				IRNode restLowered = self.functions.lowerBody(restBlock, genericCtorVars);
+				Map<string, Node> genericRestVars = self.genericInitializerVarTypes(inst, ctor);
+				IRNode restLowered = self.functions.lowerBody(restBlock, genericRestVars);
+				self.context.releaseVarTypes(genericRestVars);
 				for stmt in restLowered.stmts() { ibody.push(stmt); }
 			}
 			self.context.restoreSourceBindings(constructorSourceBindings);
@@ -949,6 +1073,7 @@ class DeclarationLowerer {
 					self.appendInheritedFieldInitializersFor(decl, inst.args, genericFieldVars, fieldStatements);
 				}
 				self.appendInstanceFieldInitializers(decl, genericFieldVars, true, typeMap, fieldStatements);
+				self.context.releaseVarTypes(genericFieldVars);
 				self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 				self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, hasSuperCall, m, ibody);
 			}
@@ -957,7 +1082,9 @@ class DeclarationLowerer {
 			}
 			Vector<IRNode> ctorBodyStmts = [];
 			if (!foreign && ctor != null && ctor.bodyNode != null) {
+				Map<string, Node> genericCtorVars = self.genericInitializerVarTypes(inst, ctor);
 				IRNode blk = self.functions.lowerBody(ctor.bodyNode, genericCtorVars);
+				self.context.releaseVarTypes(genericCtorVars);
 				int b = 0;
 				while (b < blk.stmts().length) { ctorBodyStmts.push(blk.stmts().get(b)); b = b + 1; }
 			}
@@ -1019,7 +1146,7 @@ class DeclarationLowerer {
 				self.context.genericBody = dtorSubs.length > 0;
 				self.context.activeTypeMap = dtorSubs;
 				self.functions.resetFuncVarDecls();
-				destructorTypes = self.functions.bodyVarTypes();
+				destructorTypes = self.functions.acquireBodyVarTypes();
 				Node? dtorDecl = self.analyzed.classDecl(dtorOwner);
 				self.functions.bindValueGenericVarTypes(dtorDecl, destructorTypes);
 				Node dtorSelf = Node();
@@ -1031,7 +1158,7 @@ class DeclarationLowerer {
 						if (dtorSubs.has(gp)) { dtorSelf.genericArgsMut().push(dtorSubs.get(gp)); }
 					}
 				}
-				destructorTypes.put("self", dtorSelf);
+				self.context.bindVar(destructorTypes, "self", dtorSelf);
 			} else {
 				self.functions.resetFuncVarDecls();
 				destructorTypes = self.functions.genericMethodVarTypes(inst, genericDestructor);
@@ -1039,6 +1166,7 @@ class DeclarationLowerer {
 			/* Its retains take the try form under error returns (section 2.8). */
 			self.managedLifetime.destructorBody = true;
 			IRNode destructorBlock = self.functions.lowerBody(genericDestructor.bodyNode, destructorTypes);
+			self.context.releaseVarTypes(destructorTypes);
 			self.managedLifetime.destructorBody = false;
 			self.context.genericBody = true;
 			self.context.activeTypeMap = typeMap;
@@ -1168,6 +1296,7 @@ class DeclarationLowerer {
 					bool previousRealtime = self.managedLifetime.realtimeBody;
 					self.managedLifetime.realtimeBody = mem.isRealtime;
 					IRNode blk = self.functions.lowerBody(mem.bodyNode, vt);
+					self.context.releaseVarTypes(vt);
 					self.managedLifetime.realtimeBody = previousRealtime;
 					int b = 0;
 					while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
@@ -1214,16 +1343,21 @@ class DeclarationLowerer {
 
 	/* Module units: the static dispatchers of every interface this unit's
 	 * lowered IR calls. Dispatchers call only the runtime method lookup. */
-	public void emitReferencedInterfaces(Node program, IRModule module) {
+	public void emitReferencedInterfaces(Node program, IRModule module, Vector<IRNode>? deferredBodies = null) {
 		Map<string, bool> callees = {};
 		for definition in module.functions { self.collectCallees(definition.body, callees); }
 		for global in module.globalDecls { self.collectCallees(global.init, callees); }
 		for objcClass in module.objectiveCClasses {
 			for method in objcClass.methods { self.collectCallees(method.body, callees); }
 		}
+		if (deferredBodies != null) {
+			for body in deferredBodies { self.collectCallees(body, callees); }
+		}
 		StdlibReachability? reachability = self.context.reachability;
 		bool programUnit = self.context.ownedGroup.isEmpty();
-		for declaration in program.declarations() {
+		LoweringProgramFacts? facts = self.context.sharedFacts;
+		Vector<Node> candidates = (facts != null && facts.moduleIndexComputed) ? facts.interfaceDecls : program.declarations();
+		for declaration in candidates {
 			if (declaration.kind != NK_INTERFACE_DECL) { continue; }
 			string name = declaration.name;
 			if (reachability != null && !reachability.reachesName(name)) { continue; }
@@ -1242,11 +1376,71 @@ class DeclarationLowerer {
 
 	private void collectCallees(IRNode? root, Map<string, bool> out) {
 		if (root == null) { return; }
-		Vector<IRNode> pending = [root];
-		while (pending.length > 0) {
-			IRNode node = IRNode.nextInPreorder(pending, true);
-			if (node.kind == IRK_CALL && !((IRCallPayload)node.payload).callee.isEmpty()) { out.put(((IRCallPayload)node.payload).callee, true); }
-			if (node.kind == IRK_FUNCTION_REF && !node.name.isEmpty()) { out.put(node.name, true); }
+		IRNode? current = root;
+		while (current != null) {
+			if (current.kind == IRK_CALL && !((IRCallPayload)current.payload).callee.isEmpty()) { out.put(((IRCallPayload)current.payload).callee, true); }
+			if (current.kind == IRK_FUNCTION_REF && !current.name.isEmpty()) { out.put(current.name, true); }
+			if (current.left != null) { self.collectCallees(current.left, out); }
+			if (current.right != null) { self.collectCallees(current.right, out); }
+			int domain = current.payloadDomain();
+			if (domain == IR_PAYLOAD_UNARY) { self.collectCallees(((IRUnaryPayload)current.payload).operand, out); }
+			else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { self.collectCallees(((IRConversionPayload)current.payload).operand, out); }
+			if (current.expr != null) { self.collectCallees(current.expr, out); }
+			IRNode? tail = null;
+			switch (domain) {
+				case IR_PAYLOAD_PROJECTION_DESIGNATION: {
+					var proj = (IRProjectionPayload)current.payload;
+					self.collectCallees(proj.obj, out);
+					self.collectCallees(proj.index, out);
+					self.collectCallees(proj.value, out);
+					break;
+				}
+				case IR_PAYLOAD_DECLARATION: {
+					var decl = (IRDeclarationPayload)current.payload;
+					self.collectCallees(decl.init, out);
+					self.collectCallees(decl.arraySize, out);
+					break;
+				}
+				case IR_PAYLOAD_VALUE_FLOW: {
+					var val = (IRValuePayload)current.payload;
+					self.collectCallees(val.value, out);
+					self.collectCallees(val.target, out);
+					break;
+				}
+				case IR_PAYLOAD_CONTROL_SEQUENCE: {
+					var ctrl = (IRControlPayload)current.payload;
+					self.collectCallees(ctrl.condition, out);
+					self.collectCallees(ctrl.trueExpr, out);
+					self.collectCallees(ctrl.falseExpr, out);
+					self.collectCallees(ctrl.init, out);
+					self.collectCallees(ctrl.value, out);
+					self.collectCallees(ctrl.target, out);
+					self.collectCallees(ctrl.thenBlock, out);
+					if (current.kind == IRK_IF && ctrl.elseBlock != null && current.argsStorage == null && ctrl.stmtsStorage == null) { tail = ctrl.elseBlock; }
+					else { self.collectCallees(ctrl.elseBlock, out); }
+					self.collectCallees(ctrl.body, out);
+					self.collectCallees(ctrl.update, out);
+					self.collectCallees(ctrl.result, out);
+					break;
+				}
+				case IR_PAYLOAD_NATIVE: {
+					var nat = (IRNativePayload)current.payload;
+					self.collectCallees(nat.obj, out);
+					self.collectCallees(nat.value, out);
+					self.collectCallees(nat.thenBlock, out);
+					self.collectCallees(nat.elseBlock, out);
+					self.collectCallees(nat.body, out);
+					break;
+				}
+				default: break;
+			}
+			Vector<IRNode>? args = current.argsStorage;
+			if (args != null) { for arg in args { self.collectCallees(arg, out); } }
+			if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				Vector<IRNode>? stmts = ((IRControlPayload)current.payload).stmtsStorage;
+				if (stmts != null) { for stmt in stmts { self.collectCallees(stmt, out); } }
+			}
+			current = tail;
 		}
 	}
 
@@ -1260,6 +1454,7 @@ class DeclarationLowerer {
 			dispatch.name = name + "_" + method.name;
 			dispatch.returnType = self.cTypes.lower(method.returnType);
 			dispatch.isStatic = true;
+			dispatch.archiveExport = true;
 			dispatch.params.push(IRParam(name + "*", "self"));
 			var signature = IRFunctionPointerTypedef(tableName + "_" + method.name + "_fn", dispatch.returnType);
 			signature.paramTypes.push("void*");
@@ -1327,20 +1522,52 @@ class DeclarationLowerer {
 		return entries.length;
 	}
 
+	public class int methodShardWeight(Node? body) {
+		if (body == null) { return 1; }
+		int weight = 0;
+		Vector<Node> stack = [body];
+		while (stack.length > 0) {
+			Node cur = stack.pop();
+			weight = weight + 1;
+			Vector<Node>? stmts = cur.statementsStorage;
+			if (stmts != null) { for s in stmts { stack.push(s); } }
+			Vector<Node>? cases = cur.casesStorage;
+			if (cases != null) { for c in cases { stack.push(c); } }
+			Vector<Node>? caseBody = cur.bodyNodeListStorage;
+			if (caseBody != null) { for s in caseBody { stack.push(s); } }
+			if (cur.thenBlock != null) { stack.push(cur.thenBlock); }
+			if (cur.elseBlock != null) { stack.push(cur.elseBlock); }
+			if (cur.ifStmt != null) { stack.push(cur.ifStmt); }
+			if (cur.bodyNode != null) { stack.push(cur.bodyNode); }
+			if (cur.tryBlock != null) { stack.push(cur.tryBlock); }
+			if (cur.catchBlock != null) { stack.push(cur.catchBlock); }
+			if (cur.finallyBlock != null) { stack.push(cur.finallyBlock); }
+		}
+		return weight;
+	}
+
 	public void emitClassDecl(Node decl, IRModule m) {
 		self.context.currentClass = decl.name;
-		self.emitClassStruct(decl, m);
-		self.emitClassStaticFields(decl, m);
-		if (self.context.declarationsElsewhere) { self.emitMethodForwardDecls(decl, m); }
-		self.emitConstructor(decl, m);
-		bool hasDestructorHook = self.emitDestructor(decl, m);
-		int interfaceCount = self.emitInterfaceBindings(decl.name, decl, m);
-		self.managedTypes.emitDescriptor(m, decl.name, self.cycles.classNeedsVisitor(decl.name), hasDestructorHook, interfaceCount);
+		bool primaryShard = !self.context.declarationsElsewhere || self.context.shardIndex == 0;
+		if (primaryShard) {
+			self.emitClassStruct(decl, m);
+			self.emitClassStaticFields(decl, m);
+		}
+		if (self.context.declarationsElsewhere && primaryShard) { self.emitMethodForwardDecls(decl, m); }
+		if (primaryShard) {
+			self.emitConstructor(decl, m);
+			bool hasDestructorHook = self.emitDestructor(decl, m);
+			int interfaceCount = self.emitInterfaceBindings(decl.name, decl, m);
+			self.managedTypes.emitDescriptor(m, decl.name, self.cycles.classNeedsVisitor(decl.name), hasDestructorHook, interfaceCount);
+		}
 
 		/* Own methods + properties (skip constructor + __del__). */
 		Map<string, bool> ownMethods = {};
 		Map<string, bool> ownProperties = {};
 		StdlibReachability? reachability = self.context.reachability;
+		bool sharded = self.context.declarationsElsewhere && self.context.shardCount > 1;
+		Vector<Node> shardedMethods = [];
+		Vector<int> shardedWeights = [];
 		int i = 0;
 		while (i < decl.members().length) {
 			Node mem = decl.members().get(i);
@@ -1349,18 +1576,66 @@ class DeclarationLowerer {
 				bool lowered = reachability == null || reachability.reachesMethod(decl, mem);
 				/* An entry point's body is never compiled to C (section 2.9). */
 				if (lowered && mem.genericParams().length == 0 && !mem.isAbstract && mem.bodyNode != null && mem.gpu == null) {
-					m.functions.push(self.lowerMethod(decl, mem));
+					if (!sharded) {
+						m.functions.push(self.lowerMethod(decl, mem));
+					} else {
+						shardedMethods.push(mem);
+						shardedWeights.push(DeclarationLowerer.methodShardWeight(mem.bodyNode));
+					}
 				}
 			} else if (mem.kind == NK_PROPERTY_DECL) {
-				self.emitProperty(decl, mem, m);
+				if (primaryShard) { self.emitProperty(decl, mem, m); }
 				ownProperties.put(mem.name, true);
 			}
 			i = i + 1;
 		}
+		if (sharded) {
+			if (self.classShardLoads.length != self.context.shardCount) {
+				self.classShardLoads = [];
+				for (int bin = 0; bin < self.context.shardCount; bin++) { self.classShardLoads.push(0); }
+			}
+			self.classShardLoads.set(0, self.classShardLoads.get(0) + 25);
+		}
+		if (sharded && shardedMethods.length > 0) {
+			int count = shardedMethods.length;
+			Vector<int> order = [];
+			Vector<int> assigned = [];
+			for (int idx = 0; idx < count; idx++) {
+				order.push(idx);
+				assigned.push(0);
+			}
+			for (int outer = 1; outer < count; outer++) {
+				int keyIdx = order.get(outer);
+				int keyWeight = shardedWeights.get(keyIdx);
+				int inner = outer - 1;
+				while (inner >= 0 && shardedWeights.get(order.get(inner)) < keyWeight) {
+					order.set(inner + 1, order.get(inner));
+					inner = inner - 1;
+				}
+				order.set(inner + 1, keyIdx);
+			}
+			for idx in order {
+				int bestBin = 0;
+				int bestLoad = self.classShardLoads.get(0);
+				for (int bin = 1; bin < self.context.shardCount; bin++) {
+					if (self.classShardLoads.get(bin) < bestLoad) {
+						bestLoad = self.classShardLoads.get(bin);
+						bestBin = bin;
+					}
+				}
+				assigned.set(idx, bestBin);
+				self.classShardLoads.set(bestBin, bestLoad + shardedWeights.get(idx));
+			}
+			for (int idx = 0; idx < count; idx++) {
+				if (assigned.get(idx) == self.context.shardIndex) {
+					m.functions.push(self.lowerMethod(decl, shardedMethods.get(idx)));
+				}
+			}
+		}
 
 		/* Inherited method wrappers for methods not overridden. */
 		string par = DeclarationRegistry.parentName(decl);
-		if (par != "" && self.analyzed.isAnyClass(par)) {
+		if (primaryShard && par != "" && self.analyzed.isAnyClass(par)) {
 			self.emitInheritedMethods(decl, ownMethods, m);
 			self.emitInheritedProperties(decl, ownProperties, m);
 		}
@@ -1535,7 +1810,6 @@ class DeclarationLowerer {
 		self.context.currentReturnType = null;
 		self.context.currentReturnOwned = true;
 		self.functions.resetFuncVarDecls();
-		Map<string, Node> ctorVars = self.ctorVarTypes(decl, ctor);
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		Vector<string> noSourceBindings = [];
 		self.context.restoreSourceBindings(noSourceBindings);
@@ -1548,13 +1822,16 @@ class DeclarationLowerer {
 			Node firstBlock = Node();
 			firstBlock.kind = NK_BLOCK;
 			firstBlock.statementsMut().push(ctor.bodyNode.statements().get(0));
+			Map<string, Node> ctorVars = self.ctorVarTypes(decl, ctor);
 			IRNode firstLowered = self.functions.lowerBody(firstBlock, ctorVars);
+			self.context.releaseVarTypes(ctorVars);
 			for stmt in firstLowered.stmts() { body.push(stmt); }
 			self.context.restoreSourceBindings(noSourceBindings);
 			Map<string, Node> fieldVars = self.ctorVarTypes(decl, null);
 			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, true) ? self.functions.openGeneratedBody() : null;
 			Vector<IRNode> fieldStatements = [];
 			self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
+			self.context.releaseVarTypes(fieldVars);
 			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 			self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, true, m, body);
 			if (ctor.bodyNode.statements().length > 1) {
@@ -1566,7 +1843,9 @@ class DeclarationLowerer {
 					restBlock.statementsMut().push(ctor.bodyNode.statements().get(si));
 					si = si + 1;
 				}
-				IRNode restLowered = self.functions.lowerBody(restBlock, ctorVars);
+				Map<string, Node> restVars = self.ctorVarTypes(decl, ctor);
+				IRNode restLowered = self.functions.lowerBody(restBlock, restVars);
+				self.context.releaseVarTypes(restVars);
 				for stmt in restLowered.stmts() { body.push(stmt); }
 			}
 		} else {
@@ -1580,6 +1859,7 @@ class DeclarationLowerer {
 				self.appendInheritedFieldInitializersFor(decl, emptyArgs, fieldVars, fieldStatements);
 			}
 			self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
+			self.context.releaseVarTypes(fieldVars);
 			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
 			self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, hasSuperCall, m, body);
 			if (ctor != null) {
@@ -1587,7 +1867,9 @@ class DeclarationLowerer {
 			}
 			/* Constructor body (user code). */
 			if (ctor != null && ctor.bodyNode != null) {
+				Map<string, Node> ctorVars = self.ctorVarTypes(decl, ctor);
 				IRNode blk = self.functions.lowerBody(ctor.bodyNode, ctorVars);
+				self.context.releaseVarTypes(ctorVars);
 				int k = 0;
 				while (k < blk.stmts().length) { body.push(blk.stmts().get(k)); k = k + 1; }
 			}
@@ -1642,13 +1924,13 @@ class DeclarationLowerer {
 	/* var-type map for lowering a constructor body: `self` -> class type, plus
      * each ctor param -> its declared type. */
 	public Map<string, Node> ctorVarTypes(Node decl, Node? ctor) {
-		Map<string, Node> vt = self.functions.seededVarTypes();
-		vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(decl.name)));
+		Map<string, Node> vt = self.functions.acquireBodyVarTypes();
+		self.context.bindVar(vt, "self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(decl.name)));
 		if (ctor != null) {
 			int i = 0;
 			while (i < ctor.params().length) {
 				Node p = ctor.params().get(i);
-				vt.put(p.name, p.type);
+				self.context.bindVar(vt, p.name, p.type);
 				i = i + 1;
 			}
 		}
@@ -1724,7 +2006,7 @@ class DeclarationLowerer {
 					self.context.activeTypeMap = dtorSubs;
 				}
 				self.functions.resetFuncVarDecls();
-				vt = self.functions.bodyVarTypes();
+				vt = self.functions.acquireBodyVarTypes();
 				Node? dtorDecl = self.analyzed.classDecl(dtorOwner);
 				self.functions.bindValueGenericVarTypes(dtorDecl, vt);
 				Node dtorSelf = Node();
@@ -1736,15 +2018,16 @@ class DeclarationLowerer {
 						if (dtorSubs.has(gp)) { dtorSelf.genericArgsMut().push(dtorSubs.get(gp)); }
 					}
 				}
-				vt.put("self", dtorSelf);
+				self.context.bindVar(vt, "self", dtorSelf);
 			} else {
 				self.functions.resetFuncVarDecls();
-				vt = self.functions.bodyVarTypes();
-				vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+				vt = self.functions.acquireBodyVarTypes();
+				self.context.bindVar(vt, "self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
 			}
 			/* Its retains take the try form under error returns (section 2.8). */
 			self.managedLifetime.destructorBody = true;
 			IRNode blk = self.functions.lowerBody(dtor.bodyNode, vt);
+			self.context.releaseVarTypes(vt);
 			self.managedLifetime.destructorBody = false;
 			self.context.genericBody = savedGeneric;
 			self.context.activeTypeMap = savedTypeMap;
@@ -1994,16 +2277,16 @@ class DeclarationLowerer {
 		fn.isRealtime = method.isRealtime;
 		string ret = self.cTypes.lower(method.returnType);
 		fn.returnType = ret;
-		Map<string, Node> vt = self.functions.bodyVarTypes();
+		Map<string, Node> vt = self.functions.acquireBodyVarTypes();
 		if (!isStatic) {
 			fn.params.push(IRParam(name + "*", "self"));
-			vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+			self.context.bindVar(vt, "self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
 		}
 		int i = 0;
 		while (i < method.params().length) {
 			Node p = method.params().get(i);
 			fn.params.push(self.cTypes.lowerParameter(p));
-			vt.put(p.name, p.type);
+			self.context.bindVar(vt, p.name, p.type);
 			i = i + 1;
 		}
 		self.context.currentReturnCType = ret;
@@ -2023,6 +2306,7 @@ class DeclarationLowerer {
 			Vector<IRNode> empty = [];
 			fn.body = IRNode.block(empty);
 		}
+		self.context.releaseVarTypes(vt);
 		return fn;
 	}
 
@@ -2103,11 +2387,12 @@ class DeclarationLowerer {
 					self.context.currentPropertyBacking = "";
 				}
 				self.functions.resetFuncVarDecls();
-				Map<string, Node> vt = self.functions.seededVarTypes();
+				Map<string, Node> vt = self.functions.acquireBodyVarTypes();
 				if (!isStaticProp) {
-					vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+					self.context.bindVar(vt, "self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
 				}
 				IRNode blk = self.functions.lowerBody(prop.getterBody, vt);
+				self.context.releaseVarTypes(vt);
 				self.context.currentPropertyBacking = savedPropertyBacking;
 				int k = 0;
 				while (k < blk.stmts().length) { gb.push(blk.stmts().get(k)); k = k + 1; }
@@ -2137,16 +2422,17 @@ class DeclarationLowerer {
 					self.context.currentPropertyBacking = "";
 				}
 				self.functions.resetFuncVarDecls();
-				Map<string, Node> vt = self.functions.seededVarTypes();
+				Map<string, Node> vt = self.functions.acquireBodyVarTypes();
 				if (!isStaticProp) {
-					vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+					self.context.bindVar(vt, "self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
 				}
-				vt.put("value", prop.type);
+				self.context.bindVar(vt, "value", prop.type);
 				Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 				Vector<string> noSourceBindings = [];
 				self.context.restoreSourceBindings(noSourceBindings);
 				self.context.activateSourceName("value", self.lexicalBindingCName("value"));
 				IRNode blk = self.functions.lowerBody(prop.setterBody, vt);
+				self.context.releaseVarTypes(vt);
 				self.context.currentPropertyBacking = savedPropertyBacking;
 				self.context.restoreSourceBindings(sourceBindings);
 				int k = 0;
@@ -2406,44 +2692,41 @@ class DeclarationLowerer {
 		return globals;
 	}
 
-	private Map<string, Node> cloneTupleScanVars(Map<string, Node> vars) {
-		Map<string, Node> copy = {};
-		for name in vars.keys() { copy.put(name, vars.get(name)); }
-		return copy;
-	}
-
 	private void bindCallableTupleParams(Node callable, TupleShapeScan scan) {
 		for parameter in callable.params() {
 			if (parameter.name != "" && parameter.type != null) {
-				scan.varTypes.put(parameter.name, parameter.type);
+				scan.bindVar(parameter.name, parameter.type);
 			}
 		}
 	}
 
 	public void emitTupleStructs(Node prog, IRModule m) {
 		TupleShapeScan scan = TupleShapeScan();
+		scan.varTypes = self.tupleScanGlobals();
 		int i = 0;
 		while (i < prog.declarations().length) {
 			Node d = prog.declarations().get(i);
 			if (d.kind == NK_FUNCTION_DECL) {
 				self.collectSignatureTupleTypes(d, scan);
-				scan.varTypes = self.tupleScanGlobals();
+				scan.enterScope();
 				self.bindCallableTupleParams(d, scan);
 				self.collectTupleTypesBody(d, scan);
-				scan.varTypes = {};
+				scan.leaveScope();
 			} else if (d.kind == NK_CLASS_DECL) {
 				if (d.genericParams().length == 0 && !d.isAspect) { self.collectClassTupleTypes(d, scan); }
 			} else if (d.kind == NK_INTERFACE_DECL) {
 				Vector<string> unbound = scan.bindUnbound(d.genericParams());
+				scan.enterScope();
 				self.collectTupleTypesBody(d, scan);
+				scan.leaveScope();
 				scan.unbound = unbound;
 			} else if (d.kind == NK_VAR_DECL_STMT || d.kind == NK_STRUCT_DECL || d.kind == NK_TYPEDEF_DECL || d.kind == NK_ENUM_DECL || d.kind == NK_RICH_ENUM_DECL) {
 				/* A global (static or not), struct field, typedef target,
                  * enum value or rich-enum payload may be the only spelling of
                  * a tuple type. */
-				scan.varTypes = self.tupleScanGlobals();
+				scan.enterScope();
 				self.collectTupleTypesBody(d, scan);
-				scan.varTypes = {};
+				scan.leaveScope();
 			}
 			i = i + 1;
 		}
@@ -2474,16 +2757,16 @@ class DeclarationLowerer {
 			for (int index = 0; index < methodPlan.method.genericParams().length; index++) { parameters.push(methodPlan.method.genericParams().get(index)); }
 			Vector<string> unbound = scan.bindUnbound(parameters);
 			string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
-			scan.varTypes = self.tupleScanGlobals();
+			scan.enterScope();
 			if (methodPlan.method.access != "class") {
 				Node selfType = Node();
 				selfType.kind = NK_TYPE_EXPR;
 				selfType.base = defOwner != "" ? defOwner : methodPlan.owner.name;
-				scan.varTypes.put("self", selfType);
+				scan.bindVar("self", selfType);
 			}
 			self.bindCallableTupleParams(methodPlan.method, scan);
 			self.collectTupleTypesBody(methodPlan.method, scan);
-			scan.varTypes = {};
+			scan.leaveScope();
 			self.analyzed.endInstance(previousInstance);
 			scan.unbound = unbound;
 		}
@@ -2546,16 +2829,16 @@ class DeclarationLowerer {
 		for (int index = 0; index < declaration.members().length; index++) {
 			Node member = declaration.members().get(index);
 			if (member.kind != NK_METHOD_DECL || member.genericParams().length == 0) {
-				scan.varTypes = self.tupleScanGlobals();
+				scan.enterScope();
 				if (member.access != "class") {
 					Node selfType = Node();
 					selfType.kind = NK_TYPE_EXPR;
 					selfType.base = declaration.name;
-					scan.varTypes.put("self", selfType);
+					scan.bindVar("self", selfType);
 				}
 				if (member.kind == NK_METHOD_DECL) { self.bindCallableTupleParams(member, scan); }
 				self.collectTupleTypesBody(member, scan);
-				scan.varTypes = {};
+				scan.leaveScope();
 			}
 		}
 	}
@@ -2602,24 +2885,56 @@ class DeclarationLowerer {
      * fields, typedef targets) and for inferred local tuple types. This stands
      * in for the Python node_types scan, which the on-demand inference design
      * of this compiler doesn't maintain. */
+	private class bool isTupleScanLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT; }
+
 	public void collectTupleTypesBody(Node? n, TupleShapeScan scan) {
 		if (n == null) { return; }
-		Vector<Node> pending = [n];
-		while (pending.length > 0) { self.collectTupleNode(pending.pop(), pending, scan); }
-	}
-
-	private void pushTupleList(Vector<Node> nodes, Vector<Node> pending) {
-		for (int i = nodes.length - 1; i >= 0; i--) { pending.push(nodes.get(i)); }
-	}
-
-	private void collectTupleNode(Node n, Vector<Node> pending, TupleShapeScan scan) {
-		if (n.kind == NK_TYPE_EXPR) {
+		int k = n.kind;
+		if (DeclarationLowerer.isTupleScanLeaf(k)) { return; }
+		if (k == NK_TYPE_EXPR) {
 			self.collectTupleTypes(n, scan);
 			self.collectTupleTypesBody(n.arraySize, scan);
 			if (n.elementsStorage != null) { self.collectTupleTypesList(n.elementsStorage, scan); }
 			return;
 		}
-		if (n.kind == NK_VAR_DECL_STMT) {
+		if (k == NK_BINARY_EXPR) {
+			self.collectTupleTypesBody(n.left, scan);
+			self.collectTupleTypesBody(n.right, scan);
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			self.collectTupleTypesBody(n.obj, scan);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.collectTupleTypesBody(n.callee, scan);
+			if (n.argsStorage != null) { self.collectTupleTypesList(n.argsStorage, scan); }
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			self.collectTupleTypesBody(n.operand, scan);
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			self.collectTupleTypesBody(n.target, scan);
+			self.collectTupleTypesBody(n.valueNode, scan);
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			self.collectTupleTypesBody(n.expr, scan);
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			self.collectTupleTypesBody(n.valueNode, scan);
+			return;
+		}
+		if (k == NK_BLOCK) {
+			scan.enterScope();
+			if (n.statementsStorage != null) { self.collectTupleTypesList(n.statementsStorage, scan); }
+			scan.leaveScope();
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
 			self.collectTupleTypesBody(n.type, scan);
 			/* `var t = (1, 2)` declares t with an inferred tuple type and a null
              * annotation, so scanning n.type alone misses the tuple. Infer the
@@ -2630,101 +2945,158 @@ class DeclarationLowerer {
 				self.collectTupleTypes(declared, scan);
 			}
 			self.collectTupleTypesBody(n.initializer, scan);
-			if (n.name != "" && declared != null) { scan.varTypes.put(n.name, declared); }
+			if (n.name != "" && declared != null) { scan.bindVar(n.name, declared); }
 			return;
 		}
-		if (n.kind == NK_TUPLE_LITERAL) {
+		if (k == NK_IF_STMT) {
+			self.collectTupleTypesBody(n.condition, scan);
+			self.collectTupleTypesBody(n.thenBlock, scan);
+			self.collectTupleTypesBody(n.elseBlock, scan);
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			self.collectTupleTypesBody(n.obj, scan);
+			self.collectTupleTypesBody(n.index, scan);
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			self.collectTupleTypesBody(n.targetType, scan);
+			self.collectTupleTypesBody(n.expr, scan);
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			self.collectTupleTypesBody(n.type, scan);
+			if (n.argsStorage != null) { self.collectTupleTypesList(n.argsStorage, scan); }
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			self.collectTupleTypesBody(n.condition, scan);
+			self.collectTupleTypesBody(n.trueExpr, scan);
+			self.collectTupleTypesBody(n.falseExpr, scan);
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			if (n.partsStorage != null) { self.collectTupleTypesList(n.partsStorage, scan); }
+			return;
+		}
+		if (k == NK_F_STRING_EXPR || k == NK_FOR_INIT_EXPR) {
+			self.collectTupleTypesBody(n.expression, scan);
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_COMMA_EXPR) {
+			if (n.elementsStorage != null) { self.collectTupleTypesList(n.elementsStorage, scan); }
+			return;
+		}
+		if (k == NK_TUPLE_LITERAL) {
 			/* A discarded or nested tuple literal such as `(j = 1, i = i + 1);`
 			 * may be the only occurrence of that tuple shape in the program. */
 			Node? tupleType = self.expressions.resolvedExpressionType(n, scan.varTypes);
 			self.collectTupleTypes(tupleType, scan);
-			if (n.elementsStorage != null) { self.pushTupleList(n.elementsStorage, pending); }
+			if (n.elementsStorage != null) { self.collectTupleTypesList(n.elementsStorage, scan); }
 			return;
 		}
-		if (n.kind == NK_BLOCK) {
-			Map<string, Node> savedVars = scan.varTypes;
-			scan.varTypes = self.cloneTupleScanVars(savedVars);
-			if (n.statementsStorage != null) { self.collectTupleTypesList(n.statementsStorage, scan); }
-			scan.varTypes = savedVars;
+		if (k == NK_ELSE_BLOCK) {
+			self.collectTupleTypesBody(n.bodyNode, scan);
 			return;
 		}
-		if (n.kind == NK_C_FOR_STMT) {
-			Map<string, Node> savedVars = scan.varTypes;
-			scan.varTypes = self.cloneTupleScanVars(savedVars);
+		if (k == NK_ELSE_IF) {
+			self.collectTupleTypesBody(n.ifStmt, scan);
+			return;
+		}
+		if (k == NK_WHILE_STMT) {
+			self.collectTupleTypesBody(n.condition, scan);
+			self.collectTupleTypesBody(n.bodyNode, scan);
+			return;
+		}
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			self.collectTupleTypesBody(n.iterable, scan);
+			self.collectTupleTypesBody(n.bodyNode, scan);
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			scan.enterScope();
 			self.collectTupleTypesBody(n.init, scan);
 			self.collectTupleTypesBody(n.condition, scan);
 			self.collectTupleTypesBody(n.update, scan);
 			self.collectTupleTypesBody(n.bodyNode, scan);
-			scan.varTypes = savedVars;
+			scan.leaveScope();
 			return;
 		}
-		if (n.kind == NK_LAMBDA_EXPR) {
-			Map<string, Node> savedVars = scan.varTypes;
-			scan.varTypes = self.cloneTupleScanVars(savedVars);
+		if (k == NK_LAMBDA_EXPR) {
+			scan.enterScope();
 			self.bindCallableTupleParams(n, scan);
 			if (n.paramsStorage != null) { self.collectTupleTypesList(n.paramsStorage, scan); }
 			self.collectTupleTypesBody(n.returnType, scan);
 			self.collectTupleTypesBody(n.bodyNode, scan);
-			scan.varTypes = savedVars;
+			scan.leaveScope();
 			return;
 		}
-		if (n.kind == NK_DO_WHILE_STMT) {
+		if (k == NK_DO_WHILE_STMT) {
 			self.collectTupleTypesBody(n.bodyNode, scan);
 			self.collectTupleTypesBody(n.condition, scan);
 			return;
 		}
-		/* Every other node: skip unset fields and unwritten lists. The order
-		 * follows the ASDL field order of each constructor, so shapes are
-		 * discovered in the order Python's scan walks the same fields. */
-		if (n.capturesStorage != null) { self.pushTupleList(n.capturesStorage, pending); }
-		if (n.setterBody != null) { pending.push(n.setterBody); }
-		if (n.getterBody != null) { pending.push(n.getterBody); }
-		if (n.finallyBlock != null) { pending.push(n.finallyBlock); }
-		if (n.catchBlock != null) { pending.push(n.catchBlock); }
-		if (n.catchType != null) { pending.push(n.catchType); }
-		if (n.tryBlock != null) { pending.push(n.tryBlock); }
-		if (n.bodyNode != null) { pending.push(n.bodyNode); }
-		if (n.ifStmt != null) { pending.push(n.ifStmt); }
-		if (n.elseBlock != null) { pending.push(n.elseBlock); }
-		if (n.thenBlock != null) { pending.push(n.thenBlock); }
-		if (n.bodyNodeListStorage != null) { self.pushTupleList(n.bodyNodeListStorage, pending); }
-		if (n.casesStorage != null) { self.pushTupleList(n.casesStorage, pending); }
-		if (n.statementsStorage != null) { self.pushTupleList(n.statementsStorage, pending); }
-		if (n.partsStorage != null) { self.pushTupleList(n.partsStorage, pending); }
-		if (n.entriesStorage != null) { self.pushTupleList(n.entriesStorage, pending); }
-		if (n.elementsStorage != null) { self.pushTupleList(n.elementsStorage, pending); }
-		if (n.argsStorage != null) { self.pushTupleList(n.argsStorage, pending); }
-		if (n.fn != null) { pending.push(n.fn); }
-		if (n.falseExpr != null) { pending.push(n.falseExpr); }
-		if (n.trueExpr != null) { pending.push(n.trueExpr); }
-		if (n.index != null) { pending.push(n.index); }
-		if (n.obj != null) { pending.push(n.obj); }
-		if (n.callee != null) { pending.push(n.callee); }
-		if (n.operand != null) { pending.push(n.operand); }
-		if (n.right != null) { pending.push(n.right); }
-		if (n.left != null) { pending.push(n.left); }
-		if (n.expr != null) { pending.push(n.expr); }
-		if (n.initializer != null) { pending.push(n.initializer); }
-		if (n.valueNode != null) { pending.push(n.valueNode); }
-		if (n.update != null) { pending.push(n.update); }
-		if (n.condition != null) { pending.push(n.condition); }
-		if (n.iterable != null) { pending.push(n.iterable); }
-		if (n.expression != null) { pending.push(n.expression); }
-		if (n.declarationsStorage != null) { self.pushTupleList(n.declarationsStorage, pending); }
-		if (n.init != null) { pending.push(n.init); }
-		if (n.target != null) { pending.push(n.target); }
-		if (n.key != null) { pending.push(n.key); }
-		if (n.default_ != null) { pending.push(n.default_); }
-		if (n.variantsStorage != null) { self.pushTupleList(n.variantsStorage, pending); }
-		if (n.valuesStorage != null) { self.pushTupleList(n.valuesStorage, pending); }
-		if (n.methodsStorage != null) { self.pushTupleList(n.methodsStorage, pending); }
-		if (n.fieldsStorage != null) { self.pushTupleList(n.fieldsStorage, pending); }
-		if (n.paramsStorage != null) { self.pushTupleList(n.paramsStorage, pending); }
-		if (n.parentGenericArgsStorage != null) { self.pushTupleList(n.parentGenericArgsStorage, pending); }
-		if (n.targetType != null) { pending.push(n.targetType); }
-		if (n.type != null) { pending.push(n.type); }
-		if (n.original != null) { pending.push(n.original); }
-		if (n.returnType != null) { pending.push(n.returnType); }
+		if (k == NK_PARAM) {
+			self.collectTupleTypesBody(n.type, scan);
+			self.collectTupleTypesBody(n.default_, scan);
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			self.collectTupleTypesBody(n.type, scan);
+			self.collectTupleTypesBody(n.initializer, scan);
+			return;
+		}
+		/* Every other node: skip unset fields and unwritten lists, following
+		 * the ASDL field order of each constructor. */
+		if (n.returnType != null) { self.collectTupleTypesBody(n.returnType, scan); }
+		if (n.original != null) { self.collectTupleTypesBody(n.original, scan); }
+		if (n.type != null) { self.collectTupleTypesBody(n.type, scan); }
+		if (n.targetType != null) { self.collectTupleTypesBody(n.targetType, scan); }
+		if (n.parentGenericArgsStorage != null) { self.collectTupleTypesList(n.parentGenericArgsStorage, scan); }
+		if (n.paramsStorage != null) { self.collectTupleTypesList(n.paramsStorage, scan); }
+		if (n.fieldsStorage != null) { self.collectTupleTypesList(n.fieldsStorage, scan); }
+		if (n.methodsStorage != null) { self.collectTupleTypesList(n.methodsStorage, scan); }
+		if (n.valuesStorage != null) { self.collectTupleTypesList(n.valuesStorage, scan); }
+		if (n.variantsStorage != null) { self.collectTupleTypesList(n.variantsStorage, scan); }
+		if (n.default_ != null) { self.collectTupleTypesBody(n.default_, scan); }
+		if (n.key != null) { self.collectTupleTypesBody(n.key, scan); }
+		if (n.target != null) { self.collectTupleTypesBody(n.target, scan); }
+		if (n.init != null) { self.collectTupleTypesBody(n.init, scan); }
+		if (n.declarationsStorage != null) { self.collectTupleTypesList(n.declarationsStorage, scan); }
+		if (n.expression != null) { self.collectTupleTypesBody(n.expression, scan); }
+		if (n.iterable != null) { self.collectTupleTypesBody(n.iterable, scan); }
+		if (n.condition != null) { self.collectTupleTypesBody(n.condition, scan); }
+		if (n.update != null) { self.collectTupleTypesBody(n.update, scan); }
+		if (n.valueNode != null) { self.collectTupleTypesBody(n.valueNode, scan); }
+		if (n.initializer != null) { self.collectTupleTypesBody(n.initializer, scan); }
+		if (n.expr != null) { self.collectTupleTypesBody(n.expr, scan); }
+		if (n.left != null) { self.collectTupleTypesBody(n.left, scan); }
+		if (n.right != null) { self.collectTupleTypesBody(n.right, scan); }
+		if (n.operand != null) { self.collectTupleTypesBody(n.operand, scan); }
+		if (n.callee != null) { self.collectTupleTypesBody(n.callee, scan); }
+		if (n.obj != null) { self.collectTupleTypesBody(n.obj, scan); }
+		if (n.index != null) { self.collectTupleTypesBody(n.index, scan); }
+		if (n.trueExpr != null) { self.collectTupleTypesBody(n.trueExpr, scan); }
+		if (n.falseExpr != null) { self.collectTupleTypesBody(n.falseExpr, scan); }
+		if (n.fn != null) { self.collectTupleTypesBody(n.fn, scan); }
+		if (n.argsStorage != null) { self.collectTupleTypesList(n.argsStorage, scan); }
+		if (n.elementsStorage != null) { self.collectTupleTypesList(n.elementsStorage, scan); }
+		if (n.entriesStorage != null) { self.collectTupleTypesList(n.entriesStorage, scan); }
+		if (n.partsStorage != null) { self.collectTupleTypesList(n.partsStorage, scan); }
+		if (n.statementsStorage != null) { self.collectTupleTypesList(n.statementsStorage, scan); }
+		if (n.casesStorage != null) { self.collectTupleTypesList(n.casesStorage, scan); }
+		if (n.bodyNodeListStorage != null) { self.collectTupleTypesList(n.bodyNodeListStorage, scan); }
+		if (n.thenBlock != null) { self.collectTupleTypesBody(n.thenBlock, scan); }
+		if (n.elseBlock != null) { self.collectTupleTypesBody(n.elseBlock, scan); }
+		if (n.ifStmt != null) { self.collectTupleTypesBody(n.ifStmt, scan); }
+		if (n.bodyNode != null) { self.collectTupleTypesBody(n.bodyNode, scan); }
+		if (n.tryBlock != null) { self.collectTupleTypesBody(n.tryBlock, scan); }
+		if (n.catchType != null) { self.collectTupleTypesBody(n.catchType, scan); }
+		if (n.catchBlock != null) { self.collectTupleTypesBody(n.catchBlock, scan); }
+		if (n.finallyBlock != null) { self.collectTupleTypesBody(n.finallyBlock, scan); }
+		if (n.getterBody != null) { self.collectTupleTypesBody(n.getterBody, scan); }
+		if (n.setterBody != null) { self.collectTupleTypesBody(n.setterBody, scan); }
+		if (n.capturesStorage != null) { self.collectTupleTypesList(n.capturesStorage, scan); }
 	}
 
 	/* A function's or method's return and parameter types. */
@@ -2825,7 +3197,7 @@ class DeclarationLowerer {
 	}
 
 	private Map<string, Node> genericPropertyVarTypes(GenInstance instance, Node property, Map<string, Node> typeMap, bool includeValue) {
-		Map<string, Node> variables = self.functions.seededVarTypes();
+		Map<string, Node> variables = self.functions.acquireBodyVarTypes();
 		if (self.analyzed.genericClassTable.has(instance.base)) {
 			self.functions.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(instance.base), variables);
 		}
@@ -2835,10 +3207,10 @@ class DeclarationLowerer {
 			selfType.base = instance.base;
 			selfType.genericArgsStorage = instance.args;
 			selfType.pointerDepth = 1;
-			variables.put("self", selfType);
+			self.context.bindVar(variables, "self", selfType);
 		}
 		if (includeValue) {
-			variables.put("value", SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed));
+			self.context.bindVar(variables, "value", SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed));
 		}
 		return variables;
 	}
@@ -2908,6 +3280,7 @@ class DeclarationLowerer {
 						self.functions.resetFuncVarDecls();
 						Map<string, Node> variables = self.genericPropertyVarTypes(instance, property, typeMap, false);
 						IRNode block = self.functions.lowerBody(property.getterBody, variables);
+						self.context.releaseVarTypes(variables);
 						self.context.currentPropertyBacking = savedPropertyBacking;
 						int statement = 0;
 						while (statement < block.stmts().length) {
@@ -2949,6 +3322,7 @@ class DeclarationLowerer {
 						self.context.restoreSourceBindings(noSourceBindings);
 						self.context.activateSourceName("value", self.lexicalBindingCName("value"));
 						IRNode block = self.functions.lowerBody(property.setterBody, variables);
+						self.context.releaseVarTypes(variables);
 						self.context.currentPropertyBacking = savedPropertyBacking;
 						self.context.restoreSourceBindings(sourceBindings);
 						int statement = 0;
@@ -2997,7 +3371,7 @@ class DeclarationLowerer {
 	/* Source-order instance field defaults shared by ordinary and generic classes. */
 
 	private Map<string, Node> genericInitializerVarTypes(GenInstance instance, Node? constructor) {
-		Map<string, Node> variables = self.functions.seededVarTypes();
+		Map<string, Node> variables = self.functions.acquireBodyVarTypes();
 		if (self.analyzed.genericClassTable.has(instance.base)) {
 			self.functions.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(instance.base), variables);
 		}
@@ -3006,12 +3380,12 @@ class DeclarationLowerer {
 		selfType.base = instance.base;
 		selfType.genericArgsStorage = instance.args;
 		selfType.pointerDepth = 1;
-		variables.put("self", selfType);
+		self.context.bindVar(variables, "self", selfType);
 		if (constructor != null) {
 			int index = 0;
 			while (index < constructor.params().length) {
 				Node parameter = constructor.params().get(index);
-				variables.put(parameter.name, parameter.type);
+				self.context.bindVar(variables, parameter.name, parameter.type);
 				index = index + 1;
 			}
 		}
@@ -3238,7 +3612,7 @@ class DeclarationLowerer {
 		return value.substring(start, end - start);
 	}
 
-	private void preprocessorFail(string message) {
+	public void preprocessorFail(string message) {
 		fprintf(stderr, "error: %s\n", message);
 		exit(1);
 	}
@@ -3257,7 +3631,7 @@ class DeclarationLowerer {
 		return true;
 	}
 
-	private bool validIncludeHeader(string header) {
+	public bool validIncludeHeader(string header) {
 		if (header.length == 0) { return false; }
 		int index = 0;
 		while (index < header.length) {
@@ -3435,8 +3809,8 @@ class DeclarationLowerer {
 		if (directive == "include") {
 			IRPreprocessorDecl include = self.parseIncludeDirective(payload, source);
 			/* An imported C source defines symbols: only its importing group's
-			 * unit includes it, and others call its declarations. */
-			if (self.context.foreignBody && include.header.endsWith(".c")) { return; }
+			 * primary shard includes it, and others call its declarations. */
+			if ((self.context.foreignBody || (self.context.declarationsElsewhere && self.context.shardIndex > 0)) && include.header.endsWith(".c")) { return; }
 			module.appendPreprocessorDecl(include);
 			return;
 		}

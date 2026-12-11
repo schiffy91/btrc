@@ -75,6 +75,8 @@ struct BtrcShimWindow {
 	HANDLE displayThread;
 	HANDLE displayStopEvent;
 	unsigned long long displayFrameSeq;
+	int batchDepth;
+	bool batchRedrawPending;
 };
 
 void btrcWinFail(const char* message);

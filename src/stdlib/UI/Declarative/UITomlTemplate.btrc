@@ -1,0 +1,1102 @@
+//! Declarative `.ui.toml` parser, validator, headless responsive solver, and native `UIWindowSpec` builder.
+//!
+//! Uses `Library.Core.Data.TOML.TOMLDocument` directly to parse schema-1 `.ui.toml` layouts
+//! supporting all 6 built-in adaptive presets (`workspace_shell`, `grid`, `flow_bar`, `gallery`,
+//! `stage_hud`, `inspector_form`), `[window]`, `[layout]`, `[slots.*]`, `[modals.*]`, inline widgets,
+//! `{key}` reactive text interpolation, and gesture wiring.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.TOML;
+import Library.Core.Math;
+import Library.Core.Reactive.StateCell;
+import Library.Core.Text.Strings;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.AdaptivePresets;
+import Library.UI.Declarative.UI;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIWindow;
+import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ContextInteraction;
+import Library.UI.Native.ViewportMetrics;
+
+/// One parsed inline widget or preset node inside a `.ui.toml` slot, toolbar, grid, or modal.
+class UITomlWidgetSpec {
+	/// Preset or widget kind (`button`, `label`, `slider`, `select`, `toggle`, `segmented`, `text_field`, `scrollable`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, or one of the 6 adaptive presets).
+	public string preset;
+	/// Stable identifier (explicit or synthesized).
+	public string id = "";
+	/// Display title for buttons, drawers, or headers.
+	public string title = "";
+	/// Label text (supports `{key}` reactive interpolation).
+	public string text = "";
+	/// Short label for form fields, sliders, or toggles.
+	public string label = "";
+	/// Portable system symbol / icon name.
+	public string icon = "";
+	/// Placeholder text for `text_field`.
+	public string placeholder = "";
+	/// Reactive state cell binding name.
+	public string bind = "";
+	/// Action callback name (`action` or `on_click`).
+	public string actionName = "";
+	/// Semantic button role (`primary`, `destructive`, `subtle`).
+	public string role = "";
+	/// Toolbar priority (`1..3`, default `1`).
+	public int priority = 1;
+	/// Explicit minimum logical width (`0.0` = auto intrinsic).
+	public double minWidth = 0.0;
+	/// Explicit height hint (`0.0` = preset default).
+	public double height = 0.0;
+	/// Slider minimum bound.
+	public double minValue = 0.0;
+	/// Slider maximum bound.
+	public double maxValue = 1.0;
+	/// Slider step increment.
+	public double step = 0.0;
+	/// Optional static initial numeric value.
+	public double initialNumber = 0.0;
+	/// Whether static numeric value was provided.
+	public bool hasInitialNumber = false;
+	/// Optional static initial boolean value.
+	public bool initialBool = false;
+	/// Optional static initial selection index.
+	public int selectedIndex = 0;
+	/// Font size in points (`0.0` = default).
+	public double fontSize = 0.0;
+	/// Bold label style flag.
+	public bool bold = false;
+	/// Monospaced digits flag (`mono_digits = true`).
+	public bool monoDigits = false;
+	/// Primary button flag.
+	public bool primary = false;
+	/// Search field flag on `scrollable`.
+	public bool search = false;
+	/// Capture flag on `gpu_canvas`.
+	public bool capture = false;
+	/// HDR swapchain flag on `gpu_canvas`.
+	public bool hdr = false;
+	/// Item preset hint for `scrollable` lists (for example `"list_row"`).
+	public string itemPreset = "";
+	/// Option titles for `segmented` or `select` or `tabbed_dock`.
+	public Vector<string> options = [];
+	/// Declared portable gestures (for example `["pan_2d", "pinch_zoom", "context_action"]`).
+	public Vector<string> gestures = [];
+	/// Optional 12-column responsive span when nested inside a `grid`.
+	public AdaptiveInt span = AdaptiveInt();
+	/// Optional single child widget.
+	public UITomlWidgetSpec? child = null;
+	/// Optional nested children widgets.
+	public Vector<UITomlWidgetSpec> children = [];
+	/// Optional nested inspector sections when inline `preset = "inspector_form"`.
+	public Vector<UITomlSectionSpec> sections = [];
+
+	/// Creates a parsed inline widget specification.
+	public UITomlWidgetSpec(string preset) { self.preset = preset; }
+}
+
+/// One parsed `[modals.*]` or `inspector_form` field specification.
+class UITomlFieldSpec {
+	/// Field identifier.
+	public string id;
+	/// Field control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`).
+	public string kind;
+	/// Human-readable field label.
+	public string label;
+	/// Reactive state cell binding name.
+	public string bind;
+	/// Optional action name for button fields.
+	public string actionName = "";
+	/// Optional option labels for `select` or `segmented`.
+	public Vector<string> options = [];
+	/// Slider minimum value.
+	public double minValue = 0.0;
+	/// Slider maximum value.
+	public double maxValue = 1.0;
+
+	/// Creates a parsed form field specification.
+	public UITomlFieldSpec(string id, string kind, string label, string bind = "") {
+		self.id = id;
+		self.kind = kind;
+		self.label = label;
+		self.bind = bind;
+	}
+}
+
+/// One parsed section inside an `inspector_form` layout or modal.
+class UITomlSectionSpec {
+	/// Section header title.
+	public string title;
+	/// Ordered fields in this section.
+	public Vector<UITomlFieldSpec> fields = [];
+
+	/// Creates a parsed form section specification.
+	public UITomlSectionSpec(string title) { self.title = title; }
+}
+
+/// One parsed `[slots.*]` specification inside `workspace_shell` or `stage_hud`.
+class UITomlSlotSpec {
+	/// Slot name (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`, `stage`, `top_hud`, `corner_hud`, `overlay_drawer`).
+	public string name;
+	/// Optional slot preset (`flow_bar`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, `inspector_form`, `gallery`, `grid`, etc.).
+	public string preset = "";
+	/// Optional slot display title.
+	public string title = "";
+	/// Optional slot label / text.
+	public string label = "";
+	/// Optional reactive binding name.
+	public string bind = "";
+	/// Optional action callback name.
+	public string actionName = "";
+	/// Whether slot is initially open (true by default for workspace slots, false for overlay drawers unless specified).
+	public bool open = true;
+	/// Whether a `stage_hud` top bar is docked rather than floating translucent HUD.
+	public bool docked = false;
+	/// Responsive width specification (for drawers and inspectors).
+	public AdaptiveDouble width = AdaptiveDouble();
+	/// Responsive numeric height specification (for toolbars).
+	public AdaptiveDouble heightNumber = AdaptiveDouble();
+	/// Responsive mixed dimension specification (`280`, `"45pct"`, `"sheet_60pct"`).
+	public AdaptiveDimension heightDim = AdaptiveDimension();
+	/// Responsive presentation mode specification (`docked`, `overlay`, `sheet`).
+	public AdaptiveString mode = AdaptiveString();
+	/// Optional gap override.
+	public double gap = 8.0;
+	/// Optional padding override.
+	public double pad = 8.0;
+	/// Optional tab names for `tabbed_dock`.
+	public Vector<string> tabs = [];
+	/// Optional portable gestures declared on this slot.
+	public Vector<string> gestures = [];
+	/// Optional inline toolbar / child items.
+	public Vector<UITomlWidgetSpec> items = [];
+	/// Optional nested single child widget.
+	public UITomlWidgetSpec? child = null;
+	/// Optional inspector form sections.
+	public Vector<UITomlSectionSpec> sections = [];
+
+	/// Creates a parsed slot specification.
+	public UITomlSlotSpec(string name) { self.name = name; }
+}
+
+/// One parsed `[modals.<name>]` definition.
+class UITomlModalSpec {
+	/// Modal registry name (for example `"settings"` or `"bounce"`).
+	public string name;
+	/// Preset used inside the modal (`inspector_form`, `grid`, `gallery`, `flow_bar`, `stage_hud`, `workspace_shell`).
+	public string preset;
+	/// Modal header title.
+	public string title;
+	/// Form padding.
+	public double pad = 16.0;
+	/// Inspector form sections.
+	public Vector<UITomlSectionSpec> sections = [];
+	/// Optional items for non-form modals.
+	public Vector<UITomlWidgetSpec> items = [];
+
+	/// Creates a parsed modal specification.
+	public UITomlModalSpec(string name, string preset, string title) {
+		self.name = name;
+		self.preset = preset;
+		self.title = title;
+	}
+}
+
+/// Parsed schema-1 `.ui.toml` layout document supporting headless multi-screen solving and live native mounting.
+class UITomlDocument {
+	private int _schema = 1;
+	private string _source = "<string>";
+	private string _windowTitle = "";
+	private double _windowWidth = 1280.0;
+	private double _windowHeight = 800.0;
+	private bool _hasMinSize = false;
+	private double _minWidth = 320.0;
+	private double _minHeight = 480.0;
+	private string _themeName = "studio-dark";
+	private string _windowGestures = "";
+	private string _windowCloseAction = "";
+	private string _preset = "";
+	private AdaptiveDouble _canvasMinShare = AdaptiveDouble();
+	private AdaptiveInt _gridCols = AdaptiveInt();
+	private double _gap = 12.0;
+	private double _pad = 16.0;
+	private double _rowHeight = 140.0;
+	private double _minCardWidth = 160.0;
+	private double _aspectRatio = 1.0;
+	private double _densityScale = 1.0;
+	private AdaptiveInt _minCols = AdaptiveInt();
+	private AdaptiveInt _maxCols = AdaptiveInt();
+	private double _stageMinShare = 0.85;
+	private bool _stageTopDocked = false;
+	private double _hudInset = 12.0;
+	private string _layoutTitle = "";
+	private string _layoutBind = "";
+	private AdaptiveDouble _barHeight = AdaptiveDouble();
+	private Vector<string> _layoutGestures = [];
+	private Vector<string> _galleryItemTitles = [];
+	private Vector<UITomlWidgetSpec> _layoutItems = [];
+	private Vector<UITomlSectionSpec> _layoutSections = [];
+	private Map<string, UITomlSlotSpec> _slots = {};
+	private Vector<string> _slotNames = [];
+	private Map<string, UITomlModalSpec> _modals = {};
+	private Vector<string> _modalNames = [];
+
+	private UITomlDocument() {}
+
+	/// Parses a `.ui.toml` document string into a validated `UITomlDocument`.
+	///
+	/// @throws with `source:line: ...` diagnostics when TOML syntax, schema version, preset name, or key types are invalid.
+	class UITomlDocument parse(string tomlText, string source = "<string>") {
+		if (tomlText == null || tomlText.trim().isEmpty()) {
+			throw f"{source}: .ui.toml template is empty";
+		}
+		TOMLTable root = TOMLDocument.parse(tomlText, source);
+		return UITomlDocument.fromTable(root, source);
+	}
+
+	/// Reads and parses a `.ui.toml` file from disk.
+	class UITomlDocument loadFile(string path) {
+		if (path == null || path.isEmpty()) {
+			throw "UITomlDocument.loadFile: path is empty";
+		}
+		TOMLTable root = TOMLDocument.load(path);
+		return UITomlDocument.fromTable(root, path);
+	}
+
+	/// Schema version declared at the top of the `.ui.toml` file (`1`).
+	public int schemaVersion() { return self._schema; }
+
+	/// Source filename or label this document was parsed from.
+	public string sourceName() { return self._source; }
+
+	/// Raw window title template (may contain `{key}` interpolations).
+	public string windowTitle() { return self._windowTitle; }
+
+	/// Default logical window width.
+	public double windowWidth() { return self._windowWidth; }
+
+	/// Default logical window height.
+	public double windowHeight() { return self._windowHeight; }
+
+	/// Resolved studio theme tokens (`studio-dark` or `studio-light`).
+	public UIThemeTokens themeTokens() { return UIThemeTokens.named(self._themeName); }
+
+	/// Window-level gesture policy (for example `"continuous_n_finger"`).
+	public string windowGestures() { return self._windowGestures; }
+
+	/// Primary layout preset name (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`).
+	public string presetName() { return self._preset; }
+
+	/// Declared `[slots.*]` names in document order.
+	public Vector<string> slotNames() { return self._slotNames; }
+
+	/// Reports whether slot `name` was declared in `[slots.*]`.
+	public bool hasSlot(string name) { return self._slots.has(name); }
+
+	/// Declared `[modals.*]` names in document order.
+	public Vector<string> modalNames() { return self._modalNames; }
+
+	/// Reports whether modal `name` was declared in `[modals.*]`.
+	public bool hasModal(string name) { return self._modals.has(name); }
+
+	/// Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optional reactive `bindings`.
+	public IAdaptiveUINode buildRootNode(IUITemplateBindingSource? bindings = null) {
+		UIThemeTokens tokens = self.themeTokens();
+		if (self._preset == "workspace_shell") {
+			return self.buildWorkspaceShell(tokens, bindings);
+		}
+		if (self._preset == "grid") {
+			return self.buildGrid(self._layoutItems, self._gridCols, self._gap, self._pad, self._rowHeight, bindings);
+		}
+		if (self._preset == "flow_bar") {
+			return self.buildFlowBar(self._layoutItems, self._barHeight, self._gap, self._pad, tokens, bindings);
+		}
+		if (self._preset == "gallery") {
+			return self.buildGallery(bindings);
+		}
+		if (self._preset == "stage_hud") {
+			return self.buildStageHud(tokens, bindings);
+		}
+		if (self._preset == "inspector_form") {
+			return self.buildInspectorForm(self._layoutTitle, self._layoutSections, self._pad, tokens, bindings);
+		}
+		throw f"{self._source}: unsupported layout preset '{self._preset}'";
+	}
+
+	/// Builds a named `[modals.<modalName>]` `IAdaptiveUINode` with optional reactive `bindings`.
+	public IAdaptiveUINode buildModalNode(string modalName, IUITemplateBindingSource? bindings = null) {
+		if (!self._modals.has(modalName)) {
+			throw f"{self._source}: modal '{modalName}' is not defined";
+		}
+		UITomlModalSpec modal = self._modals.get(modalName);
+		UIThemeTokens tokens = self.themeTokens();
+		if (modal.preset == "inspector_form") {
+			return self.buildInspectorForm(modal.title, modal.sections, modal.pad, tokens, bindings);
+		}
+		if (modal.preset == "grid") {
+			return self.buildGrid(modal.items, AdaptiveInt(), 12.0, modal.pad, 120.0, bindings);
+		}
+		if (modal.preset == "flow_bar") {
+			return self.buildFlowBar(modal.items, AdaptiveDouble(), 8.0, modal.pad, tokens, bindings);
+		}
+		return self.buildInspectorForm(modal.title, modal.sections, modal.pad, tokens, bindings);
+	}
+
+	/// Solves the root adaptive layout deterministically for `metrics` without needing an OS window.
+	public AdaptiveLayoutSnapshot solveLayout(ViewportMetrics metrics) { return self.buildRootNode(null).solve(metrics); }
+
+	/// Solves a named `[modals.<modalName>]` layout deterministically for `metrics`.
+	public AdaptiveLayoutSnapshot solveModal(string modalName, ViewportMetrics metrics) { return self.buildModalNode(modalName, null).solve(metrics); }
+
+	/// Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support.
+	public UIWindowSpec buildWindowSpec(IUITemplateBindingSource? bindings = null) {
+		string resolvedTitle = self._windowTitle;
+		if (bindings != null && resolvedTitle.indexOf("{") >= 0) {
+			resolvedTitle = bindings.evaluateTextOnce(resolvedTitle);
+		}
+		UIWindowSpec spec = UI.window(resolvedTitle, self._windowWidth, self._windowHeight).theme(self.themeTokens());
+		if (!self._windowGestures.isEmpty()) {
+			spec.gestures(self._windowGestures);
+		}
+		if (self._hasMinSize) {
+			spec.minSize(self._minWidth, self._minHeight);
+		}
+		if (bindings != null && !self._windowCloseAction.isEmpty()) {
+			IUIAction? closeAct = bindings.action(self._windowCloseAction);
+			if (closeAct != null) { spec.onClose(closeAct); }
+		}
+		spec.body(self.buildRootNode(bindings));
+		return spec;
+	}
+
+	// ------------------------------------------------------------------------
+	// Builders from parsed AST -> Typed Adaptive Presets & Native IUINodes
+	// ------------------------------------------------------------------------
+
+	private IUINode buildWidgetNode(UITomlWidgetSpec spec, IUITemplateBindingSource? bindings) {
+		string kind = spec.preset;
+		if (kind == "label") {
+			UILabel lbl = UI.text(spec.text);
+			if (bindings != null && spec.text.indexOf("{") >= 0) {
+				lbl = UI.label(bindings.makeTextProvider(spec.text));
+			} else if (bindings != null && !spec.bind.isEmpty()) {
+				lbl = UI.label(bindings.makeTextProvider(f"{{{spec.bind}}}"));
+			}
+			if (spec.fontSize > 0.0 || spec.bold || spec.monoDigits) {
+				lbl.font(spec.fontSize > 0.0 ? spec.fontSize : 13.0, spec.bold, spec.monoDigits);
+			}
+			if (!spec.id.isEmpty()) { lbl.id(spec.id); }
+			return lbl;
+		}
+		if (kind == "button") {
+			IUIAction? act = bindings != null && !spec.actionName.isEmpty() ? bindings.action(spec.actionName) : null;
+			string title = !spec.title.isEmpty() ? spec.title : (!spec.label.isEmpty() ? spec.label : spec.icon);
+			UIButton btn = UI.button(title, act);
+			if (!spec.icon.isEmpty()) { btn.symbol(spec.icon); }
+			if (spec.primary || spec.role == "primary") { btn.primary(); }
+			else if (spec.role == "destructive") { btn.destructive(); }
+			else if (spec.role == "subtle") { btn.subtle(); }
+			if (!spec.id.isEmpty()) { btn.id(spec.id); }
+			return btn;
+		}
+		if (kind == "slider") {
+			StateCell<double>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.doubleCell(spec.bind) : null;
+			UISlider sld = UISlider(spec.minValue, spec.maxValue, cell, spec.step, spec.initialNumber, spec.hasInitialNumber);
+			if (!spec.id.isEmpty()) { sld.id(spec.id); }
+			return sld;
+		}
+		if (kind == "select") {
+			StateCell<int>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.intCell(spec.bind) : null;
+			Vector<string> opts = spec.options.length > 0 ? spec.options : ["Default"];
+			UISelectNode sel = UI.select(opts, cell, spec.selectedIndex);
+			if (!spec.id.isEmpty()) { sel.id(spec.id); }
+			return sel;
+		}
+		if (kind == "segmented") {
+			StateCell<int>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.intCell(spec.bind) : null;
+			Vector<string> opts = spec.options.length > 0 ? spec.options : ["Off", "On"];
+			UISegmented seg = UI.segmented(opts, cell, spec.selectedIndex);
+			if (!spec.id.isEmpty()) { seg.id(spec.id); }
+			return seg;
+		}
+		if (kind == "toggle") {
+			StateCell<bool>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.boolCell(spec.bind) : null;
+			IUIAction? act = bindings != null && !spec.actionName.isEmpty() ? bindings.action(spec.actionName) : null;
+			string lbl = !spec.label.isEmpty() ? spec.label : spec.title;
+			UIToggle tog = UI.toggle(lbl, cell, spec.initialBool, act);
+			if (!spec.id.isEmpty()) { tog.id(spec.id); }
+			return tog;
+		}
+		if (kind == "text_field") {
+			StateCell<string>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.stringCell(spec.bind) : null;
+			UITextField tf = UI.textField(cell, spec.placeholder, spec.text);
+			if (!spec.id.isEmpty()) { tf.id(spec.id); }
+			return tf;
+		}
+		if (kind == "gpu_canvas" || kind == "shared_frame") {
+			UIGPUCanvas canvas = UI.gpuCanvas(spec.capture).hdr(spec.hdr).gestures(spec.gestures);
+			string idKey = !spec.id.isEmpty() ? spec.id : (!spec.bind.isEmpty() ? spec.bind : "primary_canvas");
+			canvas.id(idKey);
+			if (bindings != null) {
+				IContinuousTransformHandler? th = !spec.bind.isEmpty() ? bindings.transformHandler(spec.bind) : null;
+				if (th == null) { th = bindings.transformHandler("continuous_n_finger"); }
+				if (th != null) { canvas.onTransform(th); }
+				IViewContextActionHandler? ch = !spec.bind.isEmpty() ? bindings.contextActionHandler(spec.bind) : null;
+				if (ch == null) { ch = bindings.contextActionHandler("context_action"); }
+				if (ch != null) { canvas.onContextAction(ch); }
+			}
+			return canvas;
+		}
+		if (kind == "scrollable") {
+			IUINode content = UI.spacer(100.0, 100.0);
+			UITomlWidgetSpec? sub = spec.child;
+			if (sub != null) {
+				content = self.buildWidgetNode(sub, bindings);
+			} else if (bindings != null && !spec.bind.isEmpty()) {
+				StateCell<Vector<string>>? listCell = bindings.stringListCell(spec.bind);
+				if (listCell != null) {
+					content = UI.forEach(listCell, (string item, int idx) => UI.text(item), 4.0, false);
+				}
+			}
+			UIScrollView scroll = UI.scrollView(content);
+			if (spec.search) {
+				UIStack col = UI.column([UI.textField(null, "Search"), scroll], 6.0, 8.0);
+				if (!spec.id.isEmpty()) { col.id(spec.id); }
+				return col;
+			}
+			if (!spec.id.isEmpty()) { scroll.id(spec.id); }
+			return scroll;
+		}
+		if (kind == "inspector_form") {
+			return self.buildInspectorForm(spec.title, spec.sections, 12.0, self.themeTokens(), bindings);
+		}
+		if (kind == "flow_bar") {
+			return self.buildFlowBar(spec.children, AdaptiveDouble(), 8.0, 8.0, self.themeTokens(), bindings);
+		}
+		if (kind == "grid") {
+			return self.buildGrid(spec.children, AdaptiveInt(), 12.0, 12.0, 120.0, bindings);
+		}
+		if (kind == "tabbed_dock") {
+			Vector<IUINode> tabButtons = [];
+			for (int i = 0; i < spec.options.length; i++) {
+				tabButtons.push(UI.button(spec.options.get(i)));
+			}
+			UIStack dock = UI.column([UI.row(tabButtons, 6.0, 4.0)], 6.0, 8.0);
+			if (!spec.id.isEmpty()) { dock.id(spec.id); }
+			return dock;
+		}
+		return UI.panel(UI.text(spec.title.isEmpty() ? spec.id : spec.title), self.themeTokens().surfacePanel, self.themeTokens().radiusMd, 8.0).id(spec.id);
+	}
+
+	private UIFlowBar buildFlowBar(Vector<UITomlWidgetSpec> items, AdaptiveDouble heightMap, double gap, double padX, UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
+		var bar = UI.flowBar().gap(gap).padX(padX).theme(tokens);
+		if (heightMap.hasAny()) { bar.height(heightMap); }
+		for (int i = 0; i < items.length; i++) {
+			UITomlWidgetSpec spec = items.get(i);
+			string itemId = !spec.id.isEmpty() ? spec.id : f"bar_item_{i}";
+			string itemLabel = !spec.label.isEmpty() ? spec.label : (!spec.title.isEmpty() ? spec.title : spec.text);
+			bool interactive = spec.preset != "label";
+			var entry = UIFlowBarItem(itemId, spec.preset, itemLabel, spec.priority, spec.minWidth, interactive, self.buildWidgetNode(spec, bindings), spec.icon);
+			entry.monoDigits = spec.monoDigits;
+			entry.options = spec.options;
+			bar.item(entry);
+		}
+		return bar;
+	}
+
+	private UIGrid buildGrid(Vector<UITomlWidgetSpec> items, AdaptiveInt cols, double gap, double pad, double rowHeight, IUITemplateBindingSource? bindings) {
+		var grid = UI.grid().gap(gap).pad(pad).rowHeight(rowHeight);
+		if (cols.hasAny()) { grid.cols(cols); }
+		for (int i = 0; i < items.length; i++) {
+			UITomlWidgetSpec spec = items.get(i);
+			string itemId = !spec.id.isEmpty() ? spec.id : f"grid_item_{i}";
+			string title = !spec.title.isEmpty() ? spec.title : (!spec.label.isEmpty() ? spec.label : itemId);
+			double h = spec.height > 0.0 ? spec.height : rowHeight;
+			grid.item(UIGridItem(itemId, title, spec.span, h, true, self.buildWidgetNode(spec, bindings)));
+		}
+		return grid;
+	}
+
+	private UIGallery buildGallery(IUITemplateBindingSource? bindings) {
+		var gallery = UI.gallery(self._minCardWidth, self._aspectRatio).gap(self._gap).pad(self._pad).densityScale(self._densityScale);
+		if (self._minCols.hasAny()) { gallery.minColumns(self._minCols); }
+		if (self._maxCols.hasAny()) { gallery.maxColumns(self._maxCols); }
+		if (self._galleryItemTitles.length > 0) {
+			gallery.itemTitles(self._galleryItemTitles);
+		} else if (self._layoutItems.length > 0) {
+			Vector<string> titles = [];
+			Vector<IUINode> nodes = [];
+			for (int i = 0; i < self._layoutItems.length; i++) {
+				UITomlWidgetSpec spec = self._layoutItems.get(i);
+				titles.push(!spec.title.isEmpty() ? spec.title : (!spec.label.isEmpty() ? spec.label : f"Card {i + 1}"));
+				nodes.push(self.buildWidgetNode(spec, bindings));
+			}
+			gallery.itemTitles(titles).items(nodes);
+		}
+		return gallery;
+	}
+
+	private UIInspectorForm buildInspectorForm(string title, Vector<UITomlSectionSpec> sections, double pad, UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
+		var form = UI.inspectorForm(title).pad(pad).theme(tokens);
+		for (int s = 0; s < sections.length; s++) {
+			UITomlSectionSpec secSpec = sections.get(s);
+			var sec = UIFormSection(secSpec.title);
+			for (int f = 0; f < secSpec.fields.length; f++) {
+				UITomlFieldSpec fSpec = secSpec.fields.get(f);
+				var widgetSpec = UITomlWidgetSpec(fSpec.kind);
+				widgetSpec.id = fSpec.id;
+				widgetSpec.label = fSpec.label;
+				widgetSpec.title = fSpec.label;
+				widgetSpec.text = fSpec.label;
+				widgetSpec.bind = fSpec.bind;
+				widgetSpec.actionName = fSpec.actionName;
+				widgetSpec.options = fSpec.options;
+				widgetSpec.minValue = fSpec.minValue;
+				widgetSpec.maxValue = fSpec.maxValue;
+				var field = UIFormField(fSpec.id, fSpec.kind, fSpec.label, fSpec.bind, self.buildWidgetNode(widgetSpec, bindings));
+				field.actionName = fSpec.actionName;
+				field.options = fSpec.options;
+				field.minValue = fSpec.minValue;
+				field.maxValue = fSpec.maxValue;
+				sec.field(field);
+			}
+			form.section(sec);
+		}
+		return form;
+	}
+
+	private IUINode buildSlotContent(UITomlSlotSpec slot, UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
+		UITomlWidgetSpec? child = slot.child;
+		if (child != null) {
+			return self.buildWidgetNode(child, bindings);
+		}
+		if (slot.preset == "inspector_form" || slot.sections.length > 0) {
+			return self.buildInspectorForm(slot.title, slot.sections, 12.0, tokens, bindings);
+		}
+		if (slot.preset == "gpu_canvas" || slot.preset == "shared_frame") {
+			var spec = UITomlWidgetSpec(slot.preset);
+			spec.id = slot.name;
+			spec.bind = slot.bind;
+			spec.gestures = slot.gestures;
+			return self.buildWidgetNode(spec, bindings);
+		}
+		if (slot.preset == "tabbed_dock" || slot.tabs.length > 0) {
+			var spec = UITomlWidgetSpec("tabbed_dock");
+			spec.id = slot.name;
+			spec.options = slot.tabs;
+			return self.buildWidgetNode(spec, bindings);
+		}
+		if (slot.preset == "flow_bar" || slot.items.length > 0) {
+			return self.buildFlowBar(slot.items, slot.heightNumber, slot.gap, slot.pad, tokens, bindings);
+		}
+		return UI.panel(UI.text(slot.title.isEmpty() ? slot.name : slot.title), tokens.surfacePanel, tokens.radiusMd, 8.0).id(slot.name);
+	}
+
+	private UIWorkspaceShell buildWorkspaceShell(UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
+		var shell = UI.workspaceShell().theme(tokens);
+		if (self._canvasMinShare.hasAny()) {
+			shell.canvasMinShare(self._canvasMinShare);
+		}
+		if (self._slots.has("top_bar")) {
+			UITomlSlotSpec topSlot = self._slots.get("top_bar");
+			if (topSlot.preset == "flow_bar" || topSlot.items.length > 0) {
+				UIFlowBar bar = self.buildFlowBar(topSlot.items, topSlot.heightNumber, topSlot.gap, topSlot.pad, tokens, bindings);
+				shell.topBarFlow(bar);
+			} else {
+				shell.topBar(self.buildSlotContent(topSlot, tokens, bindings));
+				if (topSlot.heightNumber.hasAny()) { shell.topBarHeight(topSlot.heightNumber); }
+			}
+		}
+		if (self._slots.has("primary_canvas")) {
+			shell.primaryCanvas(self.buildSlotContent(self._slots.get("primary_canvas"), tokens, bindings));
+		}
+		if (self._slots.has("leading_drawer")) {
+			UITomlSlotSpec slot = self._slots.get("leading_drawer");
+			string title = slot.title.isEmpty() ? "Library" : slot.title;
+			shell.leadingDrawer(self.buildSlotContent(slot, tokens, bindings), title, slot.open);
+			if (slot.width.hasAny()) { shell.leadingDrawerWidth(slot.width); }
+			if (slot.mode.hasAny()) { shell.leadingDrawerMode(slot.mode); }
+		}
+		if (self._slots.has("trailing_inspector")) {
+			UITomlSlotSpec slot = self._slots.get("trailing_inspector");
+			string title = slot.title.isEmpty() ? "Inspector" : slot.title;
+			shell.trailingInspector(self.buildSlotContent(slot, tokens, bindings), title, slot.open);
+			if (slot.width.hasAny()) { shell.trailingInspectorWidth(slot.width); }
+			if (slot.mode.hasAny()) { shell.trailingInspectorMode(slot.mode); }
+		}
+		if (self._slots.has("bottom_dock")) {
+			UITomlSlotSpec slot = self._slots.get("bottom_dock");
+			string title = slot.title.isEmpty() ? "Dock" : slot.title;
+			shell.bottomDock(self.buildSlotContent(slot, tokens, bindings), title, slot.tabs, slot.open);
+			if (slot.heightDim.hasAny()) { shell.bottomDockHeight(slot.heightDim); }
+		}
+		return shell;
+	}
+
+	private UIStageHud buildStageHud(UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
+		var hud = UI.stageHud().stageMinShare(self._stageMinShare).hudInset(self._hudInset);
+		if (self._slots.has("primary_canvas")) {
+			hud.stage(self.buildSlotContent(self._slots.get("primary_canvas"), tokens, bindings));
+		} else if (self._slots.has("stage")) {
+			hud.stage(self.buildSlotContent(self._slots.get("stage"), tokens, bindings));
+		}
+		if (self._slots.has("top_hud")) {
+			UITomlSlotSpec slot = self._slots.get("top_hud");
+			bool docked = slot.docked || self._stageTopDocked;
+			if (slot.preset == "flow_bar" || slot.items.length > 0) {
+				hud.topHudFlow(self.buildFlowBar(slot.items, slot.heightNumber, slot.gap, slot.pad, tokens, bindings), docked);
+			} else {
+				hud.topHud(self.buildSlotContent(slot, tokens, bindings), docked);
+			}
+		} else if (self._slots.has("top_bar")) {
+			UITomlSlotSpec slot = self._slots.get("top_bar");
+			bool docked = slot.docked || self._stageTopDocked;
+			if (slot.preset == "flow_bar" || slot.items.length > 0) {
+				hud.topHudFlow(self.buildFlowBar(slot.items, slot.heightNumber, slot.gap, slot.pad, tokens, bindings), docked);
+			} else {
+				hud.topHud(self.buildSlotContent(slot, tokens, bindings), docked);
+			}
+		}
+		if (self._slots.has("corner_hud")) {
+			UITomlSlotSpec slot = self._slots.get("corner_hud");
+			string label = !slot.label.isEmpty() ? slot.label : (!slot.title.isEmpty() ? slot.title : "HUD");
+			double w = slot.width.hasAny() ? slot.width.resolveWithDefault(ViewportMetrics(1280.0, 800.0), 180.0) : 180.0;
+			double h = slot.heightNumber.hasAny() ? slot.heightNumber.resolveWithDefault(ViewportMetrics(1280.0, 800.0), 44.0) : 44.0;
+			hud.cornerHud(self.buildSlotContent(slot, tokens, bindings), label, w, h);
+		}
+		if (self._slots.has("overlay_drawer")) {
+			UITomlSlotSpec slot = self._slots.get("overlay_drawer");
+			string title = slot.title.isEmpty() ? "Quick Menu" : slot.title;
+			hud.overlayDrawer(self.buildSlotContent(slot, tokens, bindings), title, slot.open);
+		}
+		return hud;
+	}
+
+	// ------------------------------------------------------------------------
+	// TOML Parsing Helpers
+	// ------------------------------------------------------------------------
+
+	private class bool isKnownPreset(string preset) { return preset == "workspace_shell" || preset == "grid" || preset == "flow_bar" || preset == "gallery" || preset == "stage_hud" || preset == "inspector_form"; }
+
+	private class AdaptiveDouble parseAdaptiveDouble(TOMLValue value) {
+		var result = AdaptiveDouble();
+		TOMLKind k = value.kind();
+		if (k == TOMLKind.TOML_INTEGER || k == TOMLKind.TOML_FLOAT) {
+			return AdaptiveDouble.fixed(value.asDouble());
+		}
+		if (k != TOMLKind.TOML_TABLE) {
+			throw f"{value.location()}: expected a number or breakpoint table, found {value.describe()}";
+		}
+		TOMLTable tbl = value.asTable();
+		for key in tbl.keys() {
+			TOMLValue? entry = tbl.entry(key);
+			if (entry == null) { continue; }
+			double num = entry.asDouble();
+			string bp = key.trim().toLower();
+			if (bp == "compact") { result.compact(num); }
+			else if (bp == "medium") { result.medium(num); }
+			else if (bp == "regular") { result.regular(num); }
+			else if (bp == "wide") { result.wide(num); }
+			else if (bp == "ultrawide") { result.ultrawide(num); }
+			else if (bp == "tall") { result.tall(num); }
+			else if (bp == "touch") { result.touch(num); }
+			else if (bp == "pointer") { result.pointer(num); }
+			else if (bp == "hybrid") { result.hybrid(num); }
+			else if (bp == "default" || bp == "fallback") { result.fallback(num); }
+			else { throw f"{entry.location()}: unknown adaptive breakpoint '{key}'"; }
+		}
+		return result;
+	}
+
+	private class AdaptiveInt parseAdaptiveInt(TOMLValue value) {
+		var result = AdaptiveInt();
+		TOMLKind k = value.kind();
+		if (k == TOMLKind.TOML_INTEGER) {
+			return AdaptiveInt.fixed(value.asInt());
+		}
+		if (k != TOMLKind.TOML_TABLE) {
+			throw f"{value.location()}: expected an integer or breakpoint table, found {value.describe()}";
+		}
+		TOMLTable tbl = value.asTable();
+		for key in tbl.keys() {
+			TOMLValue? entry = tbl.entry(key);
+			if (entry == null) { continue; }
+			int num = entry.asInt();
+			string bp = key.trim().toLower();
+			if (bp == "compact") { result.compact(num); }
+			else if (bp == "medium") { result.medium(num); }
+			else if (bp == "regular") { result.regular(num); }
+			else if (bp == "wide") { result.wide(num); }
+			else if (bp == "ultrawide") { result.ultrawide(num); }
+			else if (bp == "tall") { result.tall(num); }
+			else if (bp == "touch") { result.touch(num); }
+			else if (bp == "pointer") { result.pointer(num); }
+			else if (bp == "hybrid") { result.hybrid(num); }
+			else if (bp == "default" || bp == "fallback") { result.fallback(num); }
+			else { throw f"{entry.location()}: unknown adaptive breakpoint '{key}'"; }
+		}
+		return result;
+	}
+
+	private class AdaptiveString parseAdaptiveString(TOMLValue value) {
+		var result = AdaptiveString();
+		TOMLKind k = value.kind();
+		if (k == TOMLKind.TOML_STRING) {
+			return AdaptiveString.fixed(value.asString());
+		}
+		if (k != TOMLKind.TOML_TABLE) {
+			throw f"{value.location()}: expected a string or breakpoint table, found {value.describe()}";
+		}
+		TOMLTable tbl = value.asTable();
+		for key in tbl.keys() {
+			TOMLValue? entry = tbl.entry(key);
+			if (entry == null) { continue; }
+			string text = entry.asString();
+			string bp = key.trim().toLower();
+			if (bp == "compact") { result.compact(text); }
+			else if (bp == "medium") { result.medium(text); }
+			else if (bp == "regular") { result.regular(text); }
+			else if (bp == "wide") { result.wide(text); }
+			else if (bp == "ultrawide") { result.ultrawide(text); }
+			else if (bp == "tall") { result.tall(text); }
+			else if (bp == "touch") { result.touch(text); }
+			else if (bp == "pointer") { result.pointer(text); }
+			else if (bp == "hybrid") { result.hybrid(text); }
+			else if (bp == "default" || bp == "fallback") { result.fallback(text); }
+			else { throw f"{entry.location()}: unknown adaptive breakpoint '{key}'"; }
+		}
+		return result;
+	}
+
+	private class string tomlScalarAsDimensionSpec(TOMLValue value) {
+		TOMLKind k = value.kind();
+		if (k == TOMLKind.TOML_STRING) { return value.asString(); }
+		if (k == TOMLKind.TOML_INTEGER) { return Strings.fromInt(value.asInt()); }
+		if (k == TOMLKind.TOML_FLOAT) { return f"{value.asDouble()}"; }
+		throw f"{value.location()}: expected a dimension string or number, found {value.describe()}";
+	}
+
+	private class AdaptiveDimension parseAdaptiveDimension(TOMLValue value) {
+		var result = AdaptiveDimension();
+		TOMLKind k = value.kind();
+		if (k == TOMLKind.TOML_STRING || k == TOMLKind.TOML_INTEGER || k == TOMLKind.TOML_FLOAT) {
+			return result.fallbackSpec(UITomlDocument.tomlScalarAsDimensionSpec(value));
+		}
+		if (k != TOMLKind.TOML_TABLE) {
+			throw f"{value.location()}: expected a dimension value or breakpoint table, found {value.describe()}";
+		}
+		TOMLTable tbl = value.asTable();
+		for key in tbl.keys() {
+			TOMLValue? entry = tbl.entry(key);
+			if (entry == null) { continue; }
+			string spec = UITomlDocument.tomlScalarAsDimensionSpec(entry);
+			string bp = key.trim().toLower();
+			if (bp == "compact") { result.compactSpec(spec); }
+			else if (bp == "medium") { result.mediumSpec(spec); }
+			else if (bp == "regular") { result.regularSpec(spec); }
+			else if (bp == "wide") { result.wideSpec(spec); }
+			else if (bp == "ultrawide") { result.ultrawideSpec(spec); }
+			else if (bp == "tall") { result.tallSpec(spec); }
+			else if (bp == "touch") { result.touchSpec(spec); }
+			else if (bp == "pointer") { result.pointerSpec(spec); }
+			else if (bp == "hybrid") { result.hybridSpec(spec); }
+			else if (bp == "default" || bp == "fallback") { result.fallbackSpec(spec); }
+			else { throw f"{entry.location()}: unknown adaptive breakpoint '{key}'"; }
+		}
+		return result;
+	}
+
+	private class Vector<string> parseStringArray(TOMLArray arr) {
+		Vector<string> out = [];
+		for (int i = 0; i < arr.length; i++) {
+			out.push(arr.stringAt(i));
+		}
+		return out;
+	}
+
+	private class Vector<UITomlSectionSpec> parseSections(TOMLArray arr, string prefix) {
+		Vector<UITomlSectionSpec> out = [];
+		for (int s = 0; s < arr.length; s++) {
+			TOMLTable secTbl = arr.tableAt(s);
+			string secTitle = secTbl.optionalString("title", "");
+			var sec = UITomlSectionSpec(secTitle);
+			TOMLArray? fieldsArr = secTbl.optionalArray("fields");
+			if (fieldsArr != null) {
+				for (int f = 0; f < fieldsArr.length; f++) {
+					TOMLTable fTbl = fieldsArr.tableAt(f);
+					string fKind = fTbl.optionalString("kind", fTbl.optionalString("preset", "text_field")).trim().toLower();
+					string fLabel = fTbl.optionalString("label", fTbl.optionalString("title", f"Field {f + 1}"));
+					string fBind = fTbl.optionalString("bind", "");
+					string fId = fTbl.optionalString("id", f"{prefix}_s{s}_f{f}");
+					var field = UITomlFieldSpec(fId, fKind, fLabel, fBind);
+					field.actionName = fTbl.optionalString("action", fTbl.optionalString("on_click", ""));
+					field.minValue = fTbl.optionalDouble("min", 0.0);
+					field.maxValue = fTbl.optionalDouble("max", 1.0);
+					TOMLArray? opts = fTbl.optionalArray("items");
+					if (opts != null) { field.options = UITomlDocument.parseStringArray(opts); }
+					sec.fields.push(field);
+				}
+			}
+			out.push(sec);
+		}
+		return out;
+	}
+
+	private class UITomlWidgetSpec parseWidget(TOMLTable tbl, string fallbackId) {
+		string preset = tbl.optionalString("preset", tbl.optionalString("kind", "button")).trim().toLower();
+		var spec = UITomlWidgetSpec(preset);
+		spec.id = tbl.optionalString("id", fallbackId);
+		spec.title = tbl.optionalString("title", "");
+		spec.text = tbl.optionalString("text", "");
+		spec.label = tbl.optionalString("label", "");
+		spec.icon = tbl.optionalString("icon", tbl.optionalString("symbol", ""));
+		spec.placeholder = tbl.optionalString("placeholder", "");
+		spec.bind = tbl.optionalString("bind", "");
+		spec.actionName = tbl.optionalString("action", tbl.optionalString("on_click", ""));
+		spec.role = tbl.optionalString("role", "").trim().toLower();
+		spec.priority = tbl.optionalInt("priority", 1);
+		spec.minWidth = tbl.optionalDouble("min_width", tbl.optionalDouble("minWidth", 0.0));
+		spec.height = tbl.optionalDouble("height", 0.0);
+		spec.minValue = tbl.optionalDouble("min", 0.0);
+		spec.maxValue = tbl.optionalDouble("max", 1.0);
+		spec.step = tbl.optionalDouble("step", 0.0);
+		TOMLValue? valEntry = tbl.entry("value");
+		if (valEntry != null) {
+			if (valEntry.kind() == TOMLKind.TOML_INTEGER || valEntry.kind() == TOMLKind.TOML_FLOAT) {
+				spec.initialNumber = valEntry.asDouble();
+				spec.hasInitialNumber = true;
+			} else if (valEntry.kind() == TOMLKind.TOML_BOOLEAN) {
+				spec.initialBool = valEntry.asBool();
+			}
+		}
+		spec.selectedIndex = tbl.optionalInt("selected", 0);
+		spec.fontSize = tbl.optionalDouble("font_size", tbl.optionalDouble("fontSize", 0.0));
+		spec.bold = tbl.optionalBool("bold", false);
+		spec.monoDigits = tbl.optionalBool("mono_digits", tbl.optionalBool("mono", false));
+		spec.primary = tbl.optionalBool("primary", false);
+		spec.search = tbl.optionalBool("search", false);
+		spec.capture = tbl.optionalBool("capture", false);
+		spec.hdr = tbl.optionalBool("hdr", false);
+		spec.itemPreset = tbl.optionalString("item_preset", "");
+		TOMLArray? itemsArr = tbl.optionalArray("items");
+		if (itemsArr != null) {
+			for (int i = 0; i < itemsArr.length; i++) {
+				TOMLValue elem = itemsArr.get(i);
+				if (elem.kind() == TOMLKind.TOML_STRING) {
+					spec.options.push(elem.asString());
+				} else if (elem.kind() == TOMLKind.TOML_TABLE) {
+					spec.children.push(UITomlDocument.parseWidget(elem.asTable(), f"{spec.id}_child_{i}"));
+				}
+			}
+		}
+		TOMLArray? gesturesArr = tbl.optionalArray("gestures");
+		if (gesturesArr != null) {
+			spec.gestures = UITomlDocument.parseStringArray(gesturesArr);
+		}
+		TOMLValue? spanVal = tbl.entry("span");
+		if (spanVal != null) {
+			spec.span = UITomlDocument.parseAdaptiveInt(spanVal);
+		}
+		TOMLTable? childTbl = tbl.optionalTable("child");
+		if (childTbl != null) {
+			spec.child = UITomlDocument.parseWidget(childTbl, f"{spec.id}_child");
+		}
+		TOMLArray? sectionsArr = tbl.optionalArray("sections");
+		if (sectionsArr != null) {
+			spec.sections = UITomlDocument.parseSections(sectionsArr, spec.id);
+		}
+		return spec;
+	}
+
+	private class UITomlSlotSpec parseSlot(string name, TOMLTable tbl) {
+		var slot = UITomlSlotSpec(name);
+		slot.preset = tbl.optionalString("preset", "").trim().toLower();
+		slot.title = tbl.optionalString("title", "");
+		slot.label = tbl.optionalString("label", tbl.optionalString("text", ""));
+		slot.bind = tbl.optionalString("bind", "");
+		slot.actionName = tbl.optionalString("action", "");
+		slot.open = tbl.optionalBool("open", name != "overlay_drawer");
+		slot.docked = tbl.optionalBool("docked", false);
+		slot.gap = tbl.optionalDouble("gap", 8.0);
+		slot.pad = tbl.optionalDouble("pad", 8.0);
+		TOMLValue? widthVal = tbl.entry("width");
+		if (widthVal != null) {
+			slot.width = UITomlDocument.parseAdaptiveDouble(widthVal);
+		}
+		TOMLValue? heightVal = tbl.entry("height");
+		if (heightVal != null) {
+			slot.heightDim = UITomlDocument.parseAdaptiveDimension(heightVal);
+			if (heightVal.kind() == TOMLKind.TOML_INTEGER || heightVal.kind() == TOMLKind.TOML_FLOAT) {
+				slot.heightNumber = AdaptiveDouble.fixed(heightVal.asDouble());
+			} else if (heightVal.kind() == TOMLKind.TOML_TABLE) {
+				TOMLTable ht = heightVal.asTable();
+				bool allNumeric = true;
+				for k in ht.keys() {
+					TOMLValue? hv = ht.entry(k);
+					if (hv != null && hv.kind() != TOMLKind.TOML_INTEGER && hv.kind() != TOMLKind.TOML_FLOAT) {
+						allNumeric = false;
+						break;
+					}
+				}
+				if (allNumeric) {
+					slot.heightNumber = UITomlDocument.parseAdaptiveDouble(heightVal);
+				}
+			}
+		}
+		TOMLValue? modeVal = tbl.entry("mode");
+		if (modeVal != null) {
+			slot.mode = UITomlDocument.parseAdaptiveString(modeVal);
+		}
+		TOMLArray? tabsArr = tbl.optionalArray("tabs");
+		if (tabsArr != null) {
+			slot.tabs = UITomlDocument.parseStringArray(tabsArr);
+		}
+		TOMLArray? gesturesArr = tbl.optionalArray("gestures");
+		if (gesturesArr != null) {
+			slot.gestures = UITomlDocument.parseStringArray(gesturesArr);
+		}
+		TOMLArray? itemsArr = tbl.optionalArray("items");
+		if (itemsArr != null) {
+			for (int i = 0; i < itemsArr.length; i++) {
+				slot.items.push(UITomlDocument.parseWidget(itemsArr.tableAt(i), f"{name}_item_{i}"));
+			}
+		}
+		TOMLTable? childTbl = tbl.optionalTable("child");
+		if (childTbl != null) {
+			slot.child = UITomlDocument.parseWidget(childTbl, f"{name}_child");
+		}
+		TOMLArray? sectionsArr = tbl.optionalArray("sections");
+		if (sectionsArr != null) {
+			slot.sections = UITomlDocument.parseSections(sectionsArr, name);
+		}
+		return slot;
+	}
+
+	private class UITomlDocument fromTable(TOMLTable root, string source) {
+		var doc = UITomlDocument();
+		doc._source = source;
+		int schema = root.requireInt("schema");
+		if (schema != 1) {
+			throw f"{source}: unsupported .ui.toml schema version {schema} (expected 1)";
+		}
+		doc._schema = schema;
+
+		// [window]
+		TOMLTable? winTbl = root.optionalTable("window");
+		if (winTbl != null) {
+			doc._windowTitle = winTbl.optionalString("title", "");
+			doc._windowWidth = winTbl.optionalDouble("width", 1280.0);
+			doc._windowHeight = winTbl.optionalDouble("height", 800.0);
+			if (winTbl.has("min_width") || winTbl.has("min_height")) {
+				doc._hasMinSize = true;
+				doc._minWidth = winTbl.optionalDouble("min_width", 320.0);
+				doc._minHeight = winTbl.optionalDouble("min_height", 480.0);
+			}
+			doc._themeName = winTbl.optionalString("theme", "studio-dark");
+			doc._windowCloseAction = winTbl.optionalString("on_close", winTbl.optionalString("action", ""));
+			TOMLValue? gVal = winTbl.entry("gestures");
+			if (gVal != null) {
+				if (gVal.kind() == TOMLKind.TOML_STRING) {
+					doc._windowGestures = gVal.asString();
+				} else if (gVal.kind() == TOMLKind.TOML_ARRAY) {
+					doc._windowGestures = UITomlDocument.parseStringArray(gVal.asArray()).join(",");
+				} else {
+					throw f"{gVal.location()}: window.gestures must be a string or string array";
+				}
+			}
+		}
+
+		// [layout]
+		TOMLTable layoutTbl = root.requireTable("layout");
+		string preset = layoutTbl.requireString("preset").trim().toLower();
+		if (!UITomlDocument.isKnownPreset(preset)) {
+			throw f"{layoutTbl.require("preset").location()}: unknown adaptive layout preset '{preset}'";
+		}
+		doc._preset = preset;
+		doc._layoutTitle = layoutTbl.optionalString("title", "");
+		doc._layoutBind = layoutTbl.optionalString("bind", "");
+		doc._gap = layoutTbl.optionalDouble("gap", 12.0);
+		doc._pad = layoutTbl.optionalDouble("pad", 16.0);
+		doc._rowHeight = layoutTbl.optionalDouble("row_height", 140.0);
+		doc._minCardWidth = layoutTbl.optionalDouble("min_card_width", 160.0);
+		doc._aspectRatio = layoutTbl.optionalDouble("aspect_ratio", 1.0);
+		doc._densityScale = layoutTbl.optionalDouble("density_scale", 1.0);
+		doc._stageMinShare = layoutTbl.optionalDouble("stage_min_share", 0.85);
+		doc._stageTopDocked = layoutTbl.optionalBool("top_strip_docked", false);
+		doc._hudInset = layoutTbl.optionalDouble("hud_inset", 12.0);
+		TOMLValue? cmsVal = layoutTbl.entry("canvas_min_share");
+		if (cmsVal != null) { doc._canvasMinShare = UITomlDocument.parseAdaptiveDouble(cmsVal); }
+		TOMLValue? colsVal = layoutTbl.entry("cols");
+		if (colsVal != null) { doc._gridCols = UITomlDocument.parseAdaptiveInt(colsVal); }
+		TOMLValue? minColsVal = layoutTbl.entry("min_cols");
+		if (minColsVal != null) { doc._minCols = UITomlDocument.parseAdaptiveInt(minColsVal); }
+		TOMLValue? maxColsVal = layoutTbl.entry("max_cols");
+		if (maxColsVal != null) { doc._maxCols = UITomlDocument.parseAdaptiveInt(maxColsVal); }
+		TOMLValue? barHeightVal = layoutTbl.entry("height");
+		if (barHeightVal != null) { doc._barHeight = UITomlDocument.parseAdaptiveDouble(barHeightVal); }
+
+		TOMLArray? layoutGestures = layoutTbl.optionalArray("gestures");
+		if (layoutGestures != null) { doc._layoutGestures = UITomlDocument.parseStringArray(layoutGestures); }
+
+		TOMLArray? layoutItems = layoutTbl.optionalArray("items");
+		if (layoutItems != null) {
+			for (int i = 0; i < layoutItems.length; i++) {
+				TOMLValue elem = layoutItems.get(i);
+				if (elem.kind() == TOMLKind.TOML_STRING) {
+					doc._galleryItemTitles.push(elem.asString());
+				} else if (elem.kind() == TOMLKind.TOML_TABLE) {
+					doc._layoutItems.push(UITomlDocument.parseWidget(elem.asTable(), f"item_{i}"));
+				} else {
+					throw f"{elem.location()}: layout.items[{i}] must be a string or inline table";
+				}
+			}
+		}
+
+		TOMLArray? layoutSections = layoutTbl.optionalArray("sections");
+		if (layoutSections != null) {
+			doc._layoutSections = UITomlDocument.parseSections(layoutSections, "layout");
+		}
+
+		// [slots.*]
+		TOMLTable? slotsTbl = root.optionalTable("slots");
+		if (slotsTbl != null) {
+			for slotName in slotsTbl.keys() {
+				TOMLValue? slotVal = slotsTbl.entry(slotName);
+				if (slotVal == null) { continue; }
+				UITomlSlotSpec slotSpec = UITomlDocument.parseSlot(slotName, slotVal.asTable());
+				doc._slots.put(slotName, slotSpec);
+				doc._slotNames.push(slotName);
+			}
+		}
+
+		// [modals.*]
+		TOMLTable? modalsTbl = root.optionalTable("modals");
+		if (modalsTbl != null) {
+			for modalName in modalsTbl.keys() {
+				TOMLValue? modalVal = modalsTbl.entry(modalName);
+				if (modalVal == null) { continue; }
+				TOMLTable mTbl = modalVal.asTable();
+				string mPreset = mTbl.optionalString("preset", "inspector_form").trim().toLower();
+				if (!UITomlDocument.isKnownPreset(mPreset)) {
+					throw f"{modalVal.location()}: modal '{modalName}' uses unknown preset '{mPreset}'";
+				}
+				string mTitle = mTbl.optionalString("title", modalName);
+				var modal = UITomlModalSpec(modalName, mPreset, mTitle);
+				modal.pad = mTbl.optionalDouble("pad", 16.0);
+				TOMLArray? secArr = mTbl.optionalArray("sections");
+				if (secArr != null) { modal.sections = UITomlDocument.parseSections(secArr, f"modal_{modalName}"); }
+				TOMLArray? mItems = mTbl.optionalArray("items");
+				if (mItems != null) {
+					for (int i = 0; i < mItems.length; i++) {
+						modal.items.push(UITomlDocument.parseWidget(mItems.tableAt(i), f"modal_{modalName}_item_{i}"));
+					}
+				}
+				doc._modals.put(modalName, modal);
+				doc._modalNames.push(modalName);
+			}
+		}
+		return doc;
+	}
+}

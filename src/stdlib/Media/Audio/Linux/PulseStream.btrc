@@ -26,6 +26,7 @@ struct PulseStreamState {
 	int capacity;
 	int queued;
 	int head;
+	unsigned long long latencyUsec;
 };
 
 class PulseStream {
@@ -72,7 +73,7 @@ class PulseStream {
 			PulseWire.takeSpec(&message, &actualChannels, &actualRate);
 			PulseWire.counted(&message, 'm', 1);
 			PulseWire.take32(&message); PulseWire.stringStart(&message);
-			PulseWire.takeBoolean(&message); PulseWire.usec(&message);
+			PulseWire.takeBoolean(&message); stream->latencyUsec = PulseWire.takeUsec(&message);
 			if (message.failed || message.at != message.size || stream->channel == 0xffffffffu) { error = -EPROTO; }
 			else if (actualChannels != channels || actualRate != rate) { error = -EINVAL; }
 		}

@@ -139,7 +139,10 @@ class RealtimeAnalyzer:
             self._scan_callable(callable_)
         summaries = self._fixed_point()
         for callable_ in self.callables.values():
-            if not getattr(callable_.declaration, "is_realtime", False):
+            if not (
+                getattr(callable_.declaration, "is_realtime", False)
+                or getattr(callable_.declaration, "dsp_mode", "") == "elementwise"
+            ):
                 continue
             witness = summaries.get(callable_.key)
             if witness is not None:
@@ -149,10 +152,13 @@ class RealtimeAnalyzer:
     @staticmethod
     def _has_realtime_root(program: ast.Program) -> bool:
         for declaration in program.declarations:
-            if isinstance(declaration, ast.FunctionDecl) and declaration.is_realtime:
+            if isinstance(declaration, ast.FunctionDecl) and (
+                declaration.is_realtime or declaration.dsp_mode == "elementwise"
+            ):
                 return True
             if isinstance(declaration, ast.ClassDecl) and any(
-                isinstance(member, ast.MethodDecl) and member.is_realtime for member in declaration.members
+                isinstance(member, ast.MethodDecl) and (member.is_realtime or member.dsp_mode == "elementwise")
+                for member in declaration.members
             ):
                 return True
         return False
@@ -363,7 +369,7 @@ class RealtimeAnalyzer:
                 self._visit(callable_, node.target, assignment_target=True)
             self._visit(callable_, node.value)
             if node.op != "=":
-                self._operator_event(callable_, node.target, node.op[:-1], node)
+                self._operator_event(callable_, node.target, node.op[:-1], node, right=node.value)
             if isinstance(node.target, ast.FieldAccessExpr):
                 self._property_event(callable_, node.target, "set")
             elif isinstance(node.target, ast.IndexExpr):
@@ -447,11 +453,17 @@ class RealtimeAnalyzer:
         elif isinstance(node, ast.BinaryExpr):
             self._visit(callable_, node.left)
             self._visit(callable_, node.right)
-            overloaded = self._operator_event(callable_, node.left, node.op, node)
+            overloaded = self._operator_event(callable_, node.left, node.op, node, right=node.right)
             left_type = self.session.node_types.get(id(node.left))
             right_type = self.session.node_types.get(id(node.right))
             if not overloaded and node.op in {"/", "%"}:
-                self._effect(callable_, "runtime", f"checked '{node.op}' operator", node)
+                dsp_float_div = (
+                    node.op == "/"
+                    and getattr(callable_.declaration, "dsp_mode", "") in {"elementwise", "per_track"}
+                    and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type))
+                )
+                if not dsp_float_div:
+                    self._effect(callable_, "runtime", f"checked '{node.op}' operator", node)
             elif self._string_type(left_type) or self._string_type(right_type):
                 self._effect(callable_, "strings", f"string '{node.op}' operator", node)
             elif self._collection_type(left_type) or self._collection_type(right_type):
@@ -574,30 +586,85 @@ class RealtimeAnalyzer:
             return
         self._edge(callable_, target, call)
 
-    def _operator_event(self, callable_, operand, operator, site, *, unary=False) -> bool:
+    def _operator_event(self, callable_, operand, operator, site, *, unary=False, right=None) -> bool:
         receiver = self.session.node_types.get(id(operand))
-        if receiver is None:
+        right_type = self.session.node_types.get(id(right)) if right is not None else None
+        if receiver is None and right_type is None:
             return False
-        names = (
-            {"-": "__neg__"}
-            if unary
-            else {
-                "+": "__add__",
-                "-": "__sub__",
-                "*": "__mul__",
-                "/": "__div__",
-                "%": "__mod__",
-                "==": "__eq__",
-                "!=": "__ne__",
-                "<": "__lt__",
-                ">": "__gt__",
-                "<=": "__le__",
-                ">=": "__ge__",
-            }
-        )
-        method_name = names.get(operator)
-        info = self.index.class_table.get(receiver.base)
-        declaration = info.methods.get(method_name) if info is not None and method_name else None
+        declaration = None
+        if receiver is not None:
+            info = self.index.class_table.get(receiver.base)
+            if info is not None:
+                if unary:
+                    if operator == "-":
+                        declaration = info.methods.get("op_neg") or info.methods.get("__neg__")
+                else:
+                    alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(operator)
+                    if alg_base is not None:
+                        candidates = [
+                            m
+                            for m in info.methods.values()
+                            if m.access != "class"
+                            and (
+                                m.name == alg_base
+                                or (
+                                    m.name.startswith(f"{alg_base}__")
+                                    and not m.name.startswith(f"{alg_base}__static__")
+                                )
+                            )
+                            and len(m.params) == 1
+                        ]
+                        if len(candidates) == 1:
+                            declaration = candidates[0]
+                        elif len(candidates) > 1 and right_type is not None:
+                            for m in candidates:
+                                if m.params[0].type.base == right_type.base:
+                                    declaration = m
+                                    break
+                            if declaration is None:
+                                declaration = candidates[0]
+                    if declaration is None:
+                        dunder = {
+                            "+": "__add__",
+                            "-": "__sub__",
+                            "*": "__mul__",
+                            "/": "__div__",
+                            "%": "__mod__",
+                            "==": "__eq__",
+                            "!=": "__ne__",
+                            "<": "__lt__",
+                            ">": "__gt__",
+                            "<=": "__le__",
+                            ">=": "__ge__",
+                        }.get(operator)
+                        if dunder:
+                            declaration = info.methods.get(dunder)
+        if declaration is None and not unary and right_type is not None:
+            rinfo = self.index.class_table.get(right_type.base)
+            alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(operator)
+            if rinfo is not None and alg_base is not None:
+                static_prefix = f"{alg_base}__static__"
+                for m in rinfo.methods.values():
+                    if m.access == "class" and m.name.startswith(static_prefix) and len(m.params) == 2:
+                        if receiver is not None and m.params[0].type.base == receiver.base:
+                            declaration = m
+                            break
+                if declaration is None and operator in {"+", "*"}:
+                    for m in rinfo.methods.values():
+                        if (
+                            m.access != "class"
+                            and (
+                                m.name == alg_base
+                                or (
+                                    m.name.startswith(f"{alg_base}__")
+                                    and not m.name.startswith(f"{alg_base}__static__")
+                                )
+                            )
+                            and len(m.params) == 1
+                            and (receiver is None or m.params[0].type.base == receiver.base)
+                        ):
+                            declaration = m
+                            break
         if declaration is None:
             return False
         self._source_call(callable_, declaration, site)

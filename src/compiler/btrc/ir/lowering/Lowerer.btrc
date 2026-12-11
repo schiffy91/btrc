@@ -162,7 +162,7 @@ class IRLowerer {
 	public Map<string, bool> consultedSources() { return self.context.consultedSources; }
 
 	/* Lower one compilation group's module unit (see LoweringContext). */
-	public void configureModuleUnit(string ownedGroup, Map<string, string> groupOfFile, bool declarationsElsewhere) { self.context.configureModuleUnit(ownedGroup, groupOfFile, declarationsElsewhere); }
+	public void configureModuleUnit(string ownedGroup, Map<string, string> groupOfFile, bool declarationsElsewhere, int shardIndex = 0, int shardCount = 1) { self.context.configureModuleUnit(ownedGroup, groupOfFile, declarationsElsewhere, shardIndex, shardCount); }
 
 	public IRModule lower(Node program) {
 		self.expressionTypes.disableMemo();
@@ -199,6 +199,9 @@ class IRLowerer {
 		if (facts != null && !facts.reachabilityComputed) {
 			facts.reachability = self.context.reachability;
 			facts.reachabilityComputed = true;
+		}
+		if (facts != null && self.context.moduleUnits && !facts.moduleIndexComputed) {
+			self.buildModuleIndex(program, facts);
 		}
 		IRModule module = IRModule();
 		module.realtimeIntrinsicTargets = self.runtimeHelpers.realtimeIntrinsicTargetProvenance();
@@ -237,39 +240,93 @@ class IRLowerer {
 		BtrccPhaseTimer.mark("l-types");
 
 		Vector<GenericClassLoweringPlan> classPlans = self.genericPlans.classPlans();
-		int classIndex = 0;
-		while (classIndex < classPlans.length) {
-			GenericClassLoweringPlan classPlan = classPlans.get(classIndex);
-			string classOwner = self.context.groupOfLine(classPlan.declaration.line);
-			if (!shared || classOwner == self.context.ownedGroup) {
-				int before = module.functions.length;
-				DeclarationOwnershipScope classScope = self.context.beginOwnership(module, classOwner);
-				classScope.instance = true;
-				string previousInstance = self.analyzed.beginInstance(GenericSpecializer.classInstanceContext(classPlan.instance));
-				self.declarations.emitGenericInstance(classPlan.instance, module);
-				self.analyzed.endInstance(previousInstance);
-				self.context.endOwnership(module, classScope);
-				self.context.stampFunctionSources(module, before, classPlan.declaration.line);
+		if (shared && facts != null && facts.moduleIndexComputed) {
+			if (facts.classPlanIndicesByGroup.has(self.context.ownedGroup)) {
+				Vector<int> owned = facts.classPlanIndicesByGroup.get(self.context.ownedGroup);
+				int ownedClassPlan = 0;
+				for idx in owned {
+					GenericClassLoweringPlan classPlan = classPlans.get(idx);
+					bool emitPlan = self.context.shardCount <= 1 || (ownedClassPlan % self.context.shardCount) == self.context.shardIndex;
+					ownedClassPlan = ownedClassPlan + 1;
+					if (emitPlan) {
+						int before = module.functions.length;
+						DeclarationOwnershipScope classScope = self.context.beginOwnership(module, self.context.ownedGroup);
+						classScope.instance = true;
+						string previousInstance = self.analyzed.beginInstance(GenericSpecializer.classInstanceContext(classPlan.instance));
+						self.declarations.emitGenericInstance(classPlan.instance, module);
+						self.analyzed.endInstance(previousInstance);
+						self.context.endOwnership(module, classScope);
+						self.context.stampFunctionSources(module, before, classPlan.declaration.line);
+					}
+				}
 			}
-			classIndex = classIndex + 1;
+		} else {
+			int classIndex = 0;
+			int ownedClassPlan = 0;
+			while (classIndex < classPlans.length) {
+				GenericClassLoweringPlan classPlan = classPlans.get(classIndex);
+				string classOwner = self.context.groupOfLine(classPlan.declaration.line);
+				if (!shared || classOwner == self.context.ownedGroup) {
+					bool emitPlan = !shared || self.context.shardCount <= 1 || (ownedClassPlan % self.context.shardCount) == self.context.shardIndex;
+					if (shared) { ownedClassPlan = ownedClassPlan + 1; }
+					if (emitPlan) {
+						int before = module.functions.length;
+						DeclarationOwnershipScope classScope = self.context.beginOwnership(module, classOwner);
+						classScope.instance = true;
+						string previousInstance = self.analyzed.beginInstance(GenericSpecializer.classInstanceContext(classPlan.instance));
+						self.declarations.emitGenericInstance(classPlan.instance, module);
+						self.analyzed.endInstance(previousInstance);
+						self.context.endOwnership(module, classScope);
+						self.context.stampFunctionSources(module, before, classPlan.declaration.line);
+					}
+				}
+				classIndex = classIndex + 1;
+			}
 		}
 		BtrccPhaseTimer.mark("l-generic-classes");
 		Vector<GenericMethodLoweringPlan> methodPlans = self.genericPlans.methodPlans();
-		int methodIndex = 0;
-		while (methodIndex < methodPlans.length) {
-			GenericMethodLoweringPlan methodPlan = methodPlans.get(methodIndex);
-			string methodOwner = self.context.groupOfLine(methodPlan.method.line);
-			if (!shared || methodOwner == self.context.ownedGroup) {
-				int before = module.functions.length;
-				DeclarationOwnershipScope methodScope = self.context.beginOwnership(module, methodOwner);
-				methodScope.instance = true;
-				string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
-				self.functions.emitOneMethodGenericInstance(methodPlan.instance, module);
-				self.analyzed.endInstance(previousInstance);
-				self.context.endOwnership(module, methodScope);
-				self.context.stampFunctionSources(module, before, methodPlan.method.line);
+		if (shared && facts != null && facts.moduleIndexComputed) {
+			if (facts.methodPlanIndicesByGroup.has(self.context.ownedGroup)) {
+				Vector<int> owned = facts.methodPlanIndicesByGroup.get(self.context.ownedGroup);
+				int ownedMethodPlan = 0;
+				for idx in owned {
+					GenericMethodLoweringPlan methodPlan = methodPlans.get(idx);
+					bool emitPlan = self.context.shardCount <= 1 || (ownedMethodPlan % self.context.shardCount) == self.context.shardIndex;
+					ownedMethodPlan = ownedMethodPlan + 1;
+					if (emitPlan) {
+						int before = module.functions.length;
+						DeclarationOwnershipScope methodScope = self.context.beginOwnership(module, self.context.ownedGroup);
+						methodScope.instance = true;
+						string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
+						self.functions.emitOneMethodGenericInstance(methodPlan.instance, module);
+						self.analyzed.endInstance(previousInstance);
+						self.context.endOwnership(module, methodScope);
+						self.context.stampFunctionSources(module, before, methodPlan.method.line);
+					}
+				}
 			}
-			methodIndex = methodIndex + 1;
+		} else {
+			int methodIndex = 0;
+			int ownedMethodPlan = 0;
+			while (methodIndex < methodPlans.length) {
+				GenericMethodLoweringPlan methodPlan = methodPlans.get(methodIndex);
+				string methodOwner = self.context.groupOfLine(methodPlan.method.line);
+				if (!shared || methodOwner == self.context.ownedGroup) {
+					bool emitPlan = !shared || self.context.shardCount <= 1 || (ownedMethodPlan % self.context.shardCount) == self.context.shardIndex;
+					if (shared) { ownedMethodPlan = ownedMethodPlan + 1; }
+					if (emitPlan) {
+						int before = module.functions.length;
+						DeclarationOwnershipScope methodScope = self.context.beginOwnership(module, methodOwner);
+						methodScope.instance = true;
+						string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
+						self.functions.emitOneMethodGenericInstance(methodPlan.instance, module);
+						self.analyzed.endInstance(previousInstance);
+						self.context.endOwnership(module, methodScope);
+						self.context.stampFunctionSources(module, before, methodPlan.method.line);
+					}
+				}
+				methodIndex = methodIndex + 1;
+			}
 		}
 		BtrccPhaseTimer.mark("l-generic-methods");
 
@@ -277,7 +334,7 @@ class IRLowerer {
 		self.declarations.emitDeclarations(program, module);
 		BtrccPhaseTimer.mark("l-declarations");
 		self.functions.materializeDeferredClosure();
-		if (self.context.declarationsElsewhere) { self.declarations.emitReferencedInterfaces(program, module); }
+		if (self.context.declarationsElsewhere) { self.declarations.emitReferencedInterfaces(program, module, self.exceptions.pendingNativeHandlerBodies()); }
 		self.cTypes.appendFunctionPointerTypedefs(module);
 		if (!shared) { self.cTypes.emitSpanTypeDeclarations(module, spanForwardPosition, spanLayoutPosition); }
 		self.cTypes.emitAtomicLockFreeProofs(module);
@@ -296,6 +353,72 @@ class IRLowerer {
 		self.gpu.finishModule(module, self.cTypes.usesGpuDriver);
 		BtrccPhaseTimer.mark("l-finalize");
 		return module;
+	}
+
+	private void buildModuleIndex(Node program, LoweringProgramFacts facts) {
+		Map<string, bool> seenHeaders = {};
+		Map<string, bool> seenNativeAdapters = {};
+		Map<string, bool> seenNativeConstants = {};
+		for imported in self.analyzed.nativeDeclarations {
+			if (!self.declarations.validIncludeHeader(imported.header)) { self.declarations.preprocessorFail("invalid native include header"); }
+			if ((imported.language == "c" || imported.language == "java") && !seenHeaders.has(imported.header)) {
+				seenHeaders.put(imported.header, true);
+				facts.nativeIncludeHeaders.push(imported.header);
+			}
+			bool emits = false;
+			if (imported.declaration.kind == NK_CLASS_DECL && !imported.coalesced && imported.invocation.isEmpty()) {
+				emits = true;
+			}
+			if ((imported.language == "objective-c" || imported.language == "c++" || self.analyzed.nativeGlobalReturnsOwned(imported.declaration.name)) && imported.declaration.kind == NK_VAR_DECL_STMT && !seenNativeConstants.has(imported.declaration.name)) {
+				seenNativeConstants.put(imported.declaration.name, true);
+				if (imported.declaration.initializer == null) { emits = true; }
+			}
+			if (imported.declaration.kind == NK_FUNCTION_DECL && imported.callContract != null && !seenNativeAdapters.has(imported.declaration.name)) {
+				seenNativeAdapters.put(imported.declaration.name, true);
+				emits = true;
+			}
+			if (emits) {
+				string owner = self.context.groupOfFilePath(imported.module);
+				if (!facts.nativeDeclsByGroup.has(owner)) { facts.nativeDeclsByGroup.put(owner, []); }
+				facts.nativeDeclsByGroup.get(owner).push(imported);
+			}
+		}
+		StdlibReachability? reachability = self.context.reachability;
+		for d in program.declarations() {
+			if (d.kind == NK_INTERFACE_DECL) { facts.interfaceDecls.push(d); }
+			if (d.kind == NK_VAR_DECL_STMT && d.type != null && d.type.isExtern && self.analyzed.globalHasDefinition.has(d.name)) {
+				facts.externallyDefinedGlobals.put(d.name, true);
+			}
+			if (self.analyzed.isNativeDeclaration(d)) { continue; }
+			if (d.kind == NK_PREPROCESSOR_DIRECTIVE) {
+				facts.preprocessorDecls.push(d);
+				continue;
+			}
+			if (d.kind == NK_ENUM_DECL || d.kind == NK_RICH_ENUM_DECL) {
+				if (reachability != null && !reachability.reaches(d)) { continue; }
+				string owner = self.context.groupOfLine(d.line);
+				if (!facts.enumsByGroup.has(owner)) { facts.enumsByGroup.put(owner, []); }
+				facts.enumsByGroup.get(owner).push(d);
+				continue;
+			}
+			if (reachability != null && (d.kind == NK_CLASS_DECL || d.kind == NK_FUNCTION_DECL || d.kind == NK_STRUCT_DECL || d.kind == NK_TYPEDEF_DECL) && !reachability.reaches(d)) { continue; }
+			string owner = self.context.groupOfLine(d.line);
+			if (!facts.declsByGroup.has(owner)) { facts.declsByGroup.put(owner, []); }
+			facts.declsByGroup.get(owner).push(d);
+		}
+		Vector<GenericClassLoweringPlan> classPlans = self.genericPlans.classPlans();
+		for (int idx = 0; idx < classPlans.length; idx++) {
+			string owner = self.context.groupOfLine(classPlans.get(idx).declaration.line);
+			if (!facts.classPlanIndicesByGroup.has(owner)) { facts.classPlanIndicesByGroup.put(owner, []); }
+			facts.classPlanIndicesByGroup.get(owner).push(idx);
+		}
+		Vector<GenericMethodLoweringPlan> methodPlans = self.genericPlans.methodPlans();
+		for (int idx = 0; idx < methodPlans.length; idx++) {
+			string owner = self.context.groupOfLine(methodPlans.get(idx).method.line);
+			if (!facts.methodPlanIndicesByGroup.has(owner)) { facts.methodPlanIndicesByGroup.put(owner, []); }
+			facts.methodPlanIndicesByGroup.get(owner).push(idx);
+		}
+		facts.moduleIndexComputed = true;
 	}
 
 	/* Keep this group's definitions and declare every other group's. A

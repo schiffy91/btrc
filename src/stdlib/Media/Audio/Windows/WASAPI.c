@@ -370,6 +370,17 @@ static int openEndpoint(BtrcAudioSession stream, AudioEndpoint *ep, const WCHAR 
         status = audioStatus(IAudioClient_GetBufferSize(ep->client, &ep->capacity));
     if (!status && (!ep->capacity || ep->capacity > 65536))
         status = AudioFormat;
+    if (!status) {
+        REFERENCE_TIME latency = 0;
+        int latencyFrames = 0;
+        if (SUCCEEDED(IAudioClient_GetStreamLatency(ep->client, &latency)) && latency > 0)
+            latencyFrames = (int)((latency * (long long)stream->rate + 5000000LL) / 10000000LL);
+        int extraBuffer = ep->capacity > (UINT32)stream->frames ? (int)(ep->capacity - (UINT32)stream->frames) : 0;
+        if (input)
+            stream->inputLatencyFrames = latencyFrames + extraBuffer;
+        else
+            stream->outputLatencyFrames = latencyFrames + extraBuffer;
+    }
     if (!status && !(ep->event = CreateEventW(NULL, FALSE, FALSE, NULL)))
         status = AudioFailed;
     if (!status)

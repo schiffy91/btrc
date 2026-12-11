@@ -75,6 +75,8 @@ class MacOSButton implements IButton, IMacOSView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._view.onContextAction(handler, owner); }
+
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
@@ -156,6 +158,16 @@ class MacOSButton implements IButton, IMacOSView {
 		button.setImage(image);
 		self._symbol = true;
 		self.placeSymbol();
+	}
+
+	class bool symbolSupported(string name) {
+		if (name == null || name.isEmpty()) { return false; }
+		return NSImage.imageWithSystemSymbolName(AppKitText.nativeValue(name), null) != null;
+	}
+
+	public bool supportsSystemSymbol(string name) {
+		self.control();
+		return MacOSButton.symbolSupported(name);
 	}
 
 	/* By default, a symbol without a title is centered instead of hugging an

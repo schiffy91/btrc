@@ -401,6 +401,7 @@ class ResolvedSource:
     input_identities: tuple[SourceReadIdentity, ...] = ()
     conditional_tests: tuple[ConditionalTest, ...] = ()
     exported_package_files: frozenset[str] = frozenset()
+    dsp_only_roots: tuple[tuple[str, str], ...] = ()
 
     def source_map(self, *, split_spaces: bool) -> SourceMap:
         """Return the immutable source map used by IR lowering."""
@@ -2903,6 +2904,7 @@ class SourceResolver:
             input_identities=graph.read_identities() + stdlib_identities,
             conditional_tests=graph.conditional_tests(),
             exported_package_files=packages.exported_module_files(),
+            dsp_only_roots=packages.dsp_only_roots(),
         )
 
     def resolve_includes(

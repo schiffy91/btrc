@@ -1,0 +1,556 @@
+//! Portable float32 DSP scalar math shared identically by CPUDSP and `@gpu(compute)` kernels.
+
+/// Pi in float32.
+const float DSP_PI = 3.14159265358979323846f;
+/// Half pi (`pi / 2`) in float32.
+const float DSP_HALF_PI = 1.57079632679489661923f;
+/// Tau (`2 * pi`) in float32.
+const float DSP_TAU = 6.28318530717958647692f;
+/// Constant-power mid/side scaling factor `sqrt(0.5)`.
+const float DSP_SQRT_HALF = 0.70710678118654752440f;
+/// `sqrt(3) / 2` used for exact 3-voice quadrature LFO phase rotation without trig calls.
+const float DSP_SQRT3_HALF = 0.86602540378443864676f;
+/// Denormal flush threshold (`-400 dBFS`).
+const float DSP_DENORMAL_FLOOR = 1.0e-20f;
+/// `1 / (20 * log10(2))` for native hardware `exp2`-based dB-to-linear conversion.
+const float DSP_DB_TO_EXP2 = 0.16609640474436812f;
+/// `20 * log10(2)` for native hardware `log2`-based linear-to-dB conversion.
+const float DSP_LOG2_TO_DB = 6.020599913279624f;
+/// `10 * log10(2)` for native hardware `log2`-based ITU-R BS.1770-4 LUFS conversion.
+const float DSP_LOG2_TO_LUFS = 3.010299956639812f;
+
+/// Compensated float32 Kahan running sum shared by CPU and GPU reductions.
+struct DspKahan {
+	float total;
+	float compensation;
+};
+
+/// Precomputed Cytomic TPT ZDF state-variable filter coefficients for one band.
+struct DspSvfCoeffs {
+	float a1;
+	float a2;
+	float a3;
+	float m0;
+	float m1;
+	float m2;
+};
+
+/// Adds `value` into a Kahan running sum.
+DspKahan dspKahanAdd(DspKahan sum, float value) {
+	DspKahan next = {0.0f, 0.0f};
+	float corrected = value - sum.compensation;
+	next.total = sum.total + corrected;
+	next.compensation = (next.total - sum.total) - corrected;
+	return next;
+}
+
+/// Float32 absolute value safe on both CPU (avoids C `<stdlib.h>` `int abs(int)`) and GPU.
+float dspAbs(float x) { return x < 0.0f ? -x : x; }
+
+/// Flushes NaN, +/-Inf, and subnormal/denormal values (`|x| < 1e-20`) to `+0.0f`.
+/// Uses branchless IEEE-754 unsigned magnitude comparison (`0x1E3CE508` == `1.0e-20f`, `0x7F800000` == `+Inf`).
+float dspSanitizeSample(float x) {
+	uint bits = floatBitsToUint(x);
+	uint mag = bits & 2147483647u;
+	return (mag < 507307272u || mag >= 2139095040u) ? 0.0f : x;
+}
+
+/// Smooth hyperbolic-tangent soft limiter bounded strictly inside `(-ceiling, +ceiling)`.
+float dspSoftClip(float x, float ceiling) {
+	float c = max(ceiling, 1.0e-6f);
+	return c * tanh(x / c);
+}
+
+/// Equal-power crossfade gain for signal A (`cos(t * pi / 2)`).
+float dspEqualPowerFadeA(float t) {
+	float u = clamp(t, 0.0f, 1.0f);
+	return cos(u * DSP_HALF_PI);
+}
+
+/// Equal-power crossfade gain for signal B (`sin(t * pi / 2)`).
+float dspEqualPowerFadeB(float t) {
+	float u = clamp(t, 0.0f, 1.0f);
+	return sin(u * DSP_HALF_PI);
+}
+
+/// Catmull-Rom 4-point cubic Hermite interpolation at fractional offset `u in [0, 1]`.
+float dspCatmullRom(float xm1, float x0, float x1, float x2, float u) {
+	float c0 = x0;
+	float c1 = 0.5f * (x1 - xm1);
+	float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+	float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+	return ((c3 * u + c2) * u + c1) * u + c0;
+}
+
+/// Normalized 9-tap Blackman-windowed sinc anti-aliasing decimation weight at offset `k in [-4, 4]` for 4x oversampling.
+float dspOversample4xWeight(int k) {
+	int a = k < 0 ? -k : k;
+	if (a == 0) { return 0.34895850f; }
+	if (a == 1) { return 0.24302975f; }
+	if (a == 2) { return 0.07553240f; }
+	if (a == 3) { return 0.00695860f; }
+	return 0.0f;
+}
+
+/// Computes one 4x-oversampled tanh-driven sample using a 5-point local neighborhood `(xm2, xm1, x0, xp1, xp2)`.
+/// Evaluates Catmull-Rom upsampled sub-samples at `-0.75, -0.5, -0.25, 0, +0.25, +0.5, +0.75`,
+/// shapes each with `tanh(drive * s)`, and decimates with a zero-phase Blackman-sinc low-pass FIR.
+float dspWaveshape4xLocal(float xm2, float xm1, float x0, float xp1, float xp2, float drive) {
+	float sM3 = dspCatmullRom(xm2, xm1, x0, xp1, 0.25f);
+	float sM2 = dspCatmullRom(xm2, xm1, x0, xp1, 0.50f);
+	float sM1 = dspCatmullRom(xm2, xm1, x0, xp1, 0.75f);
+	float s0 = x0;
+	float sP1 = dspCatmullRom(xm1, x0, xp1, xp2, 0.25f);
+	float sP2 = dspCatmullRom(xm1, x0, xp1, xp2, 0.50f);
+	float sP3 = dspCatmullRom(xm1, x0, xp1, xp2, 0.75f);
+
+	float w0 = dspOversample4xWeight(0);
+	float w1 = dspOversample4xWeight(1);
+	float w2 = dspOversample4xWeight(2);
+	float w3 = dspOversample4xWeight(3);
+
+	float acc = w0 * tanh(drive * s0);
+	acc = acc + w1 * (tanh(drive * sM1) + tanh(drive * sP1));
+	acc = acc + w2 * (tanh(drive * sM2) + tanh(drive * sP2));
+	acc = acc + w3 * (tanh(drive * sM3) + tanh(drive * sP3));
+	return acc;
+}
+
+/// One-pole 5 Hz high-pass DC blocker feedback coefficient `R` for `sampleRate`.
+float dspDcBlockerPole(int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float r = 1.0f - (DSP_TAU * 5.0f) / sr;
+	return clamp(r, 0.95f, 0.9999f);
+}
+
+/// Computes Cytomic TPT ZDF state-variable filter coefficients for mode index `0..7`.
+DspSvfCoeffs dspComputeSvfCoeffs(int mode, float cutoffHz, float q, float gainDb, int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float fc = clamp(cutoffHz, 10.0f, 0.49f * sr);
+	float safeQ = clamp(q, 0.1f, 30.0f);
+	float g0 = tan(DSP_PI * fc / sr);
+	float amp = pow(10.0f, clamp(gainDb, -36.0f, 36.0f) * 0.025f);
+
+	float g = g0;
+	float k = 1.0f / safeQ;
+	float m0 = 0.0f;
+	float m1 = 0.0f;
+	float m2 = 1.0f;
+
+	if (mode == 1) {
+		m0 = 1.0f;
+		m1 = -k;
+		m2 = -1.0f;
+	} else if (mode == 2) {
+		m0 = 0.0f;
+		m1 = 1.0f;
+		m2 = 0.0f;
+	} else if (mode == 3) {
+		m0 = 1.0f;
+		m1 = -k;
+		m2 = 0.0f;
+	} else if (mode == 4) {
+		k = 1.0f / max(safeQ * amp, 1.0e-5f);
+		m0 = 1.0f;
+		m1 = k * (amp * amp - 1.0f);
+		m2 = 0.0f;
+	} else if (mode == 5) {
+		g = g0 / sqrt(amp);
+		m0 = 1.0f;
+		m1 = k * (amp - 1.0f);
+		m2 = amp * amp - 1.0f;
+	} else if (mode == 6) {
+		g = g0 * sqrt(amp);
+		m0 = amp * amp;
+		m1 = k * (1.0f - amp) * amp;
+		m2 = 1.0f - amp * amp;
+	} else if (mode == 7) {
+		m0 = 1.0f;
+		m1 = -2.0f * k;
+		m2 = 0.0f;
+	}
+
+	float a1 = 1.0f / (1.0f + g * (g + k));
+	float a2 = g * a1;
+	float a3 = g * a2;
+	DspSvfCoeffs c = {a1, a2, a3, m0, m1, m2};
+	return c;
+}
+
+/// Hann window coefficient for sample `n` of a window of length `windowLength`.
+float dspHannWindow(int n, int windowLength) {
+	if (windowLength <= 1) { return 1.0f; }
+	return 0.5f * (1.0f - cos(DSP_TAU * (float)n / (float)(windowLength - 1)));
+}
+
+/// Reverses the lowest `bits` bits of non-negative integer `x`.
+int dspBitReverse(int x, int bits) {
+	int rev = 0;
+	int val = x;
+	for (int b = 0; b < bits; b++) {
+		rev = (rev << 1) | (val & 1);
+		val = val >> 1;
+	}
+	return rev;
+}
+
+/// Equal-temperament MIDI note frequency in Hz (`A4 = MIDI 69 = 440 Hz`).
+float dspMidiNoteFrequency(int midiNote) { return 440.0f * exp2(((float)midiNote - 69.0f) / 12.0f); }
+
+/// Natural log of 10 (`ln(10)`).
+const float DSP_LN10 = 2.30258509299404568402f;
+/// `1 / sqrt(8)` orthogonal normalization factor for 8-line Walsh-Hadamard FDN mixing.
+const float DSP_INV_SQRT8 = 0.35355339059327376220f;
+/// `10 / ln(10)` multiplier converting natural log power ratios to decibels.
+const float DSP_TEN_OVER_LN10 = 4.34294481903251827651f;
+/// `20 / ln(10)` multiplier converting natural log amplitude ratios to decibels.
+const float DSP_TWENTY_OVER_LN10 = 8.68588963806503655302f;
+
+/// Normalized direct-form biquad coefficients (`a0 = 1`) shared by K-weighting and EQ filters.
+struct DspBiquadCoeffs {
+	float b0;
+	float b1;
+	float b2;
+	float a1;
+	float a2;
+};
+
+/// GPU-packed PolyBLEP oscillator voice record.
+struct DspOscVoiceGpu {
+	int trackIndex;
+	int waveform;
+	float frequencyHz;
+	float endFrequencyHz;
+	float phase;
+	float pulseWidth;
+	float startGain;
+	float endGain;
+	float panL;
+	float panR;
+};
+
+/// GPU-packed Hermite sample playback voice record.
+struct DspSampleVoiceGpu {
+	int sourceTrack;
+	int targetTrack;
+	float startPosition;
+	float playbackRate;
+	float endPlaybackRate;
+	float startGain;
+	float endGain;
+	float panL;
+	float panR;
+	int loopStart;
+	int loopEnd;
+};
+
+/// Converts decibels to linear amplitude (`10^(db / 20) == 2^(db / (20*log10(2)))`).
+float dspDbToLinear(float db) { return exp2(db * DSP_DB_TO_EXP2); }
+
+/// Converts linear amplitude to decibels (`20 * log10(max(|x|, 1e-10))`).
+float dspLinearToDb(float x) {
+	float mag = max(dspAbs(x), 1.0e-10f);
+	return DSP_LOG2_TO_DB * log2(mag);
+}
+
+/// Converts K-weighted mean-square power to ITU-R BS.1770-4 LUFS (`-70.0f` floor).
+float dspLufsFromMeanSquare(float meanSquare) {
+	if (meanSquare <= 1.0e-10f) { return -70.0f; }
+	float lufs = -0.691f + DSP_LOG2_TO_LUFS * log2(meanSquare);
+	return lufs < -70.0f ? -70.0f : lufs;
+}
+
+/// Evaluates `sin(theta + v * 2*pi/voices)` from quadrature phasor `(re=cos(theta), im=sin(theta))` for `voices in 1..4` with zero trig calls.
+float dspModVoiceSin(float re, float im, int v, int voices) {
+	if (v == 0) { return im; }
+	if (voices == 2) { return -im; }
+	if (voices == 3) { return v == 1 ? (-0.5f * im + DSP_SQRT3_HALF * re) : (-0.5f * im - DSP_SQRT3_HALF * re); }
+	if (v == 1) { return re; }
+	if (v == 2) { return -im; }
+	return -re;
+}
+
+/// Evaluates `sin(theta + k * pi/4)` from quadrature phasor `(re=cos(theta), im=sin(theta))` for FDN line `k in 0..7` with zero trig calls.
+float dspFdnLineSin(float re, float im, int k) {
+	if (k == 0) { return im; }
+	if (k == 1) { return (im + re) * DSP_SQRT_HALF; }
+	if (k == 2) { return re; }
+	if (k == 3) { return (re - im) * DSP_SQRT_HALF; }
+	if (k == 4) { return -im; }
+	if (k == 5) { return -(im + re) * DSP_SQRT_HALF; }
+	if (k == 6) { return -re; }
+	return (im - re) * DSP_SQRT_HALF;
+}
+
+/// Evaluates `cos(theta + k * pi/4)` from quadrature phasor `(re=cos(theta), im=sin(theta))` for FDN line `k in 0..7` with zero trig calls.
+float dspFdnLineCos(float re, float im, int k) {
+	int next = (k + 2) & 7;
+	return dspFdnLineSin(re, im, next);
+}
+
+/// One-pole exponential envelope coefficient `exp(-1 / (timeMs * 0.001 * sampleRate))`.
+float dspOnePoleCoeff(float timeMs, int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float samples = max(timeMs * 0.001f * sr, 0.5f);
+	return exp(-1.0f / samples);
+}
+
+/// One-pole low-pass filter smoothing coefficient `1 - exp(-2*pi*fc/sr)`.
+float dspLpAlpha(float cutoffHz, int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float fc = clamp(cutoffHz, 5.0f, 0.49f * sr);
+	return 1.0f - exp(-DSP_TAU * fc / sr);
+}
+
+/// One-pole high-pass filter pole `exp(-2*pi*fc/sr)`.
+float dspHpPole(float cutoffHz, int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float fc = clamp(cutoffHz, 5.0f, 0.49f * sr);
+	return exp(-DSP_TAU * fc / sr);
+}
+
+/// Soft-knee compressor/limiter gain reduction in dB (`<= 0.0f`).
+float dspCompressorGainDb(float levelDb, float thresholdDb, float ratio, float kneeDb) {
+	float safeRatio = max(ratio, 1.0f);
+	float invSlope = 1.0f - 1.0f / safeRatio;
+	float over = levelDb - thresholdDb;
+	float halfKnee = 0.5f * max(kneeDb, 0.0f);
+	if (halfKnee > 1.0e-4f) {
+		if (over <= -halfKnee) { return 0.0f; }
+		if (over < halfKnee) {
+			float x = over + halfKnee;
+			return -invSlope * (x * x) / (2.0f * max(kneeDb, 1.0e-4f));
+		}
+		return -invSlope * over;
+	}
+	return over > 0.0f ? -invSlope * over : 0.0f;
+}
+
+/// Downward noise gate gain reduction in dB (`<= 0.0f`, clamped at `-80 dB`).
+float dspGateGainDb(float levelDb, float thresholdDb, float ratio, float kneeDb) {
+	float safeRatio = max(ratio, 1.0f);
+	float under = thresholdDb - levelDb;
+	if (under <= 0.0f) { return 0.0f; }
+	float halfKnee = 0.5f * max(kneeDb, 0.0f);
+	float gr = 0.0f;
+	if (halfKnee > 1.0e-4f && under < halfKnee) {
+		gr = -(safeRatio - 1.0f) * (under * under) / (2.0f * max(kneeDb, 1.0e-4f));
+	} else {
+		gr = -(safeRatio - 1.0f) * (under - 0.5f * halfKnee);
+	}
+	return max(gr, -80.0f);
+}
+
+/// Equal-power left stereo pan gain for `pan in [-1, +1]`.
+float dspPanGainL(float pan) {
+	float u = clamp(pan, -1.0f, 1.0f) * 0.5f + 0.5f;
+	return cos(u * DSP_HALF_PI);
+}
+
+/// Equal-power right stereo pan gain for `pan in [-1, +1]`.
+float dspPanGainR(float pan) {
+	float u = clamp(pan, -1.0f, 1.0f) * 0.5f + 0.5f;
+	return sin(u * DSP_HALF_PI);
+}
+
+/// PolyBLEP polynomial band-limited step correction residual around phase wrap `t in [0, 1)`.
+float dspPolyBlep(float t, float dt) {
+	if (dt <= 1.0e-7f) { return 0.0f; }
+	if (t < dt) {
+		float u = t / dt;
+		return u + u - u * u - 1.0f;
+	}
+	if (t > 1.0f - dt) {
+		float u = (t - 1.0f) / dt;
+		return u * u + u + u + 1.0f;
+	}
+	return 0.0f;
+}
+
+/// PolyBLAMP polynomial band-limited slope-corner correction residual around `t in [0, 1)`.
+float dspPolyBlamp(float t, float dt) {
+	if (dt <= 1.0e-7f) { return 0.0f; }
+	if (t < dt) {
+		float u = 1.0f - t / dt;
+		return (dt / 3.0f) * u * u * u;
+	}
+	if (t > 1.0f - dt) {
+		float u = (t - 1.0f) / dt + 1.0f;
+		return (dt / 3.0f) * u * u * u;
+	}
+	return 0.0f;
+}
+
+/// Evaluates one anti-aliased oscillator sample (`0=sine, 1=saw, 2=square, 3=triangle`) at `phase in [0, 1)`.
+float dspOscSample(int waveform, float phase, float dt, float pulseWidth) {
+	float t = phase - floor(phase);
+	if (waveform == 0) { return sin(DSP_TAU * t); }
+	if (waveform == 1) {
+		float raw = 2.0f * t - 1.0f;
+		return raw - dspPolyBlep(t, dt);
+	}
+	if (waveform == 2) {
+		float pw = clamp(pulseWidth, 0.05f, 0.95f);
+		float raw = t < pw ? 1.0f : -1.0f;
+		float tFall = t - pw;
+		if (tFall < 0.0f) { tFall = tFall + 1.0f; }
+		return raw + dspPolyBlep(t, dt) - dspPolyBlep(tFall, dt);
+	}
+	float rawTri = t < 0.5f ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
+	float tHalf = t + 0.5f;
+	if (tHalf >= 1.0f) { tHalf = tHalf - 1.0f; }
+	return rawTri + 4.0f * dspPolyBlamp(t, dt) - 4.0f * dspPolyBlamp(tHalf, dt);
+}
+
+/// ITU-R BS.1770-4 Stage 1 K-weighting pre-filter (+4 dB high-shelf @ 1681.97 Hz) for any `sampleRate`.
+DspBiquadCoeffs dspComputeKWeightStage1(int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float f0 = 1681.97445f;
+	float q = 0.70717524f;
+	float vh = 1.58486470f;
+	float vb = 1.25872093f;
+	float k = tan(DSP_PI * min(f0, 0.45f * sr) / sr);
+	float kk = k * k;
+	float a0 = 1.0f + k / q + kk;
+	float invA0 = 1.0f / a0;
+	DspBiquadCoeffs c = {
+		(vh + vb * k / q + kk) * invA0,
+		2.0f * (kk - vh) * invA0,
+		(vh - vb * k / q + kk) * invA0,
+		2.0f * (kk - 1.0f) * invA0,
+		(1.0f - k / q + kk) * invA0
+	};
+	return c;
+}
+
+/// ITU-R BS.1770-4 Stage 2 K-weighting RLB high-pass filter (38.14 Hz) for any `sampleRate`.
+DspBiquadCoeffs dspComputeKWeightStage2(int sampleRate) {
+	float sr = max((float)sampleRate, 8000.0f);
+	float f0 = 38.135471f;
+	float q = 0.50032704f;
+	float k = tan(DSP_PI * f0 / sr);
+	float kk = k * k;
+	float a0 = 1.0f + k / q + kk;
+	float invA0 = 1.0f / a0;
+	DspBiquadCoeffs c = {
+		invA0,
+		-2.0f * invA0,
+		invA0,
+		2.0f * (kk - 1.0f) * invA0,
+		(1.0f - k / q + kk) * invA0
+	};
+	return c;
+}
+
+/// Evaluates all 4 BS.1770-4 4x oversampling 48-tap Kaiser-sinc polyphase FIR phases simultaneously
+/// from a 12-sample neighborhood (`s0 = x[f+6]` down to `s11 = x[f-5]`) and returns the max absolute true peak.
+float dspTruePeak4xLocal(float s0, float s1, float s2, float s3, float s4, float s5, float s6, float s7, float s8, float s9, float s10, float s11) {
+	float p0 = s0 * -0.0007615f + s1 * 0.0037863f + s2 * -0.0106022f + s3 * 0.0240643f + s4 * -0.0514985f + s5 * 0.1325134f + s6 * 0.9739565f + s7 * -0.0997425f + s8 * 0.0424415f + s9 * -0.0198233f + s10 * 0.0084190f + s11 * -0.0027529f;
+	float p1 = s0 * -0.0030588f + s1 * 0.0122012f + s2 * -0.0318438f + s3 * 0.0702750f + s4 * -0.1522249f + s5 * 0.4591363f + s6 * 0.7777495f + s7 * -0.1891225f + s8 * 0.0848320f + s9 * -0.0392022f + s10 * 0.0159002f + s11 * -0.0046420f;
+	float p2 = s0 * -0.0046420f + s1 * 0.0159002f + s2 * -0.0392022f + s3 * 0.0848320f + s4 * -0.1891225f + s5 * 0.7777495f + s6 * 0.4591363f + s7 * -0.1522249f + s8 * 0.0702750f + s9 * -0.0318438f + s10 * 0.0122012f + s11 * -0.0030588f;
+	float p3 = s0 * -0.0027529f + s1 * 0.0084190f + s2 * -0.0198233f + s3 * 0.0424415f + s4 * -0.0997425f + s5 * 0.9739565f + s6 * 0.1325134f + s7 * -0.0514985f + s8 * 0.0240643f + s9 * -0.0106022f + s10 * 0.0037863f + s11 * -0.0007615f;
+	float m01 = max(dspAbs(p0), dspAbs(p1));
+	float m23 = max(dspAbs(p2), dspAbs(p3));
+	return max(m01, m23);
+}
+
+/// BS.1770-4 4x oversampling 48-tap Kaiser-sinc polyphase FIR tap for `phase in 0..3`, `tap in 0..11`.
+float dspTruePeakTap(int phase, int tap) {
+	if (phase == 0) {
+		if (tap == 0) { return -0.0007615f; }
+		if (tap == 1) { return 0.0037863f; }
+		if (tap == 2) { return -0.0106022f; }
+		if (tap == 3) { return 0.0240643f; }
+		if (tap == 4) { return -0.0514985f; }
+		if (tap == 5) { return 0.1325134f; }
+		if (tap == 6) { return 0.9739565f; }
+		if (tap == 7) { return -0.0997425f; }
+		if (tap == 8) { return 0.0424415f; }
+		if (tap == 9) { return -0.0198233f; }
+		if (tap == 10) { return 0.0084190f; }
+		return -0.0027529f;
+	}
+	if (phase == 1) {
+		if (tap == 0) { return -0.0030588f; }
+		if (tap == 1) { return 0.0122012f; }
+		if (tap == 2) { return -0.0318438f; }
+		if (tap == 3) { return 0.0702750f; }
+		if (tap == 4) { return -0.1522249f; }
+		if (tap == 5) { return 0.4591363f; }
+		if (tap == 6) { return 0.7777495f; }
+		if (tap == 7) { return -0.1891225f; }
+		if (tap == 8) { return 0.0848320f; }
+		if (tap == 9) { return -0.0392022f; }
+		if (tap == 10) { return 0.0159002f; }
+		return -0.0046420f;
+	}
+	if (phase == 2) {
+		if (tap == 0) { return -0.0046420f; }
+		if (tap == 1) { return 0.0159002f; }
+		if (tap == 2) { return -0.0392022f; }
+		if (tap == 3) { return 0.0848320f; }
+		if (tap == 4) { return -0.1891225f; }
+		if (tap == 5) { return 0.7777495f; }
+		if (tap == 6) { return 0.4591363f; }
+		if (tap == 7) { return -0.1522249f; }
+		if (tap == 8) { return 0.0702750f; }
+		if (tap == 9) { return -0.0318438f; }
+		if (tap == 10) { return 0.0122012f; }
+		return -0.0030588f;
+	}
+	if (tap == 0) { return -0.0027529f; }
+	if (tap == 1) { return 0.0084190f; }
+	if (tap == 2) { return -0.0198233f; }
+	if (tap == 3) { return 0.0424415f; }
+	if (tap == 4) { return -0.0997425f; }
+	if (tap == 5) { return 0.9739565f; }
+	if (tap == 6) { return 0.1325134f; }
+	if (tap == 7) { return -0.0514985f; }
+	if (tap == 8) { return 0.0240643f; }
+	if (tap == 9) { return -0.0106022f; }
+	if (tap == 10) { return 0.0037863f; }
+	return -0.0007615f;
+}
+
+/// Sample-rate-invariant base delay times in ms for the 4 FDN input allpass diffusion stages.
+float dspReverbApBaseMs(int stage) {
+	if (stage == 0) { return 4.77f; }
+	if (stage == 1) { return 7.13f; }
+	if (stage == 2) { return 11.29f; }
+	return 16.43f;
+}
+
+/// Sample-rate-invariant mutually-prime-spaced base delay times in ms for the 8 FDN lines.
+float dspReverbFdnBaseMs(int line) {
+	if (line == 0) { return 29.71f; }
+	if (line == 1) { return 34.13f; }
+	if (line == 2) { return 39.47f; }
+	if (line == 3) { return 45.19f; }
+	if (line == 4) { return 51.07f; }
+	if (line == 5) { return 57.41f; }
+	if (line == 6) { return 64.27f; }
+	return 71.93f;
+}
+
+/// Computes FDN RT60 feedback gain `10^(-3 * delaySamples / (decaySeconds * sampleRate))`.
+float dspReverbLineGain(int delaySamples, float decaySeconds, int sampleRate) {
+	float totalDecaySamples = max(decaySeconds * (float)sampleRate, 1.0f);
+	float exponent = -3.0f * (float)delaySamples / totalDecaySamples;
+	return clamp(exp(exponent * DSP_LN10), 0.0f, 0.9995f);
+}
+
+/// Indexed element access for `Int4` without dynamic uniform array indexing.
+int dspInt4At(Int4 v, int idx) {
+	if (idx == 0) { return v.x; }
+	if (idx == 1) { return v.y; }
+	if (idx == 2) { return v.z; }
+	return v.w;
+}
+
+/// Indexed element access for `Float4` without dynamic uniform array indexing.
+float dspFloat4At(Float4 v, int idx) {
+	if (idx == 0) { return v.x; }
+	if (idx == 1) { return v.y; }
+	if (idx == 2) { return v.z; }
+	return v.w;
+}

@@ -47,7 +47,8 @@
         "tests/unit/python/test_gui_shared_frame_view.py",
         "tests/unit/python/test_image_codec_and_raw.py",
         "tests/unit/python/test_image_grid.py",
-        "tests/unit/python/test_shim_painter_shaders.py"
+        "tests/unit/python/test_shim_painter_shaders.py",
+        "tests/unit/python/test_ui_telemetry_and_driver.py"
       ],
       "reason": "^requires macOS and the explicitly built native header reader$",
       "category": "platform",
@@ -645,6 +646,7 @@
       "id": "gpu-metal-device",
       "files": [
         "tests/unit/python/test_gpu_metal_driver.py",
+        "tests/unit/python/test_gpu_fused_pipeline_safety.py",
         "tests/unit/python/test_gpu_blas_metal.py",
         "tests/unit/python/test_gpu_metallib.py",
         "tests/unit/python/test_msl_emitter.py",
@@ -654,7 +656,7 @@
         "tests/unit/python/test_ml_training.py",
         "tests/unit/python/test_gpu_blas.py"
       ],
-      "reason": "^requires a Metal device$",
+      "reason": "^(requires a Metal device|Metal driver runs on macOS)$",
       "category": "platform",
       "covered_by": [
         "macos-hosted"
@@ -736,12 +738,47 @@
         "tests/unit/python/test_http_macos_native.py",
         "tests/unit/python/test_native_plan_builder.py"
       ],
-      "reason": "^(tests macOS (native Apple HTTP/TLS provider|SlowTrust URLSession compatibility)|requires a macOS host)$",
+      "reason": "^(tests macOS (native Apple HTTP/TLS provider|SlowTrust URLSession compatibility)|requires a macOS host|requires macOS with /usr/bin/clang)$",
       "category": "platform",
       "covered_by": [
         "macos-hosted"
       ],
-      "note": "Apple URLSession HTTP/TLS compatibility tests and macOS host clang/gcc Objective-C wrapper tests require a macOS host; macos.yml runs them."
+      "note": "Apple URLSession HTTP/TLS compatibility tests and macOS host clang/gcc Objective-C and ASan wrapper tests require a macOS host; macos.yml runs them."
+    },
+    {
+      "id": "macos-appkit-wave-f2-primitives",
+      "files": [
+        "tests/unit/python/test_wave_f2_displaylink_and_primitives.py",
+        "tests/unit/python/test_wave_h_cross_platform_primitives.py"
+      ],
+      "nodes": [
+        "*::test_macos_live_display_link_retire_scope_clipboard_and_panel",
+        "*::test_macos_text_field_preserves_focus_ring_none",
+        "*::test_macos_delayed_timer_batch_updates_cursors_symbols_and_coreaudio_latency"
+      ],
+      "reason": "^(Live AppKit display-link, scope retirement, and clipboard check|macOS AppKit focus-ring preservation check|macOS AppKit and CoreAudio Wave H runtime check)$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Live AppKit display-link, scope retirement, clipboard, NSTextField focus-ring preservation, and Wave H macOS AppKit/CoreAudio checks run on macOS; macos.yml runs them on macos-hosted."
+    },
+    {
+      "id": "macos-appkit-adaptive-and-gestures",
+      "files": [
+        "tests/unit/python/test_adaptive_ui_toml_presets.py",
+        "tests/unit/python/test_continuous_gestures_and_responsive.py"
+      ],
+      "nodes": [
+        "*::test_toml_template_live_mount_reactive_and_resize_appkit",
+        "*::test_macos_live_viewport_metrics_and_context_action_subscription"
+      ],
+      "reason": "^(macOS AppKit live mount test runs on macOS|macOS AppKit live host verification)$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Live macOS AppKit mount for .ui.toml templates and continuous gesture/context-action subscription verification run on macOS; macos.yml runs them on macos-hosted."
     },
     {
       "id": "target-abi-linux-aarch64-sysroot",

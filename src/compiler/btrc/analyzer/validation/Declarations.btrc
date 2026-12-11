@@ -510,16 +510,17 @@ class DeclarationValidator {
 	}
 
 	public void validateClassFieldArrayBounds(Node declaration, Map<string, Node> globals) {
-		Map<string, Node> fieldVars = globals;
+		bool pushed = false;
 		if (declaration.genericValueParams.length > 0) {
-			fieldVars = TypeValidator.cloneTypes(globals);
+			self.state.enterVarScope();
+			pushed = true;
 			int vgIdx = 0;
 			while (vgIdx < declaration.genericValueParams.length) {
 				Node gp = declaration.genericValueParams.get(vgIdx);
 				if (gp.valueType != null) {
 					Node ct = TypeShape.clone(gp.valueType);
 					ct.isConst = true;
-					fieldVars.put(gp.name, ct);
+					self.state.bindVar(globals, gp.name, ct);
 				}
 				vgIdx = vgIdx + 1;
 			}
@@ -528,10 +529,11 @@ class DeclarationValidator {
 		self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
 		for member in declaration.members() {
 			if (member.kind == NK_FIELD_DECL) {
-				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", "field", member, fieldVars);
+				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", "field", member, globals);
 			}
 		}
 		self.state.typeParams = previousParams;
+		if (pushed) { self.state.leaveVarScope(globals); }
 	}
 
 	public void validateClassContracts(Node declaration) {
@@ -713,8 +715,9 @@ class DeclarationValidator {
 	/* Reject invalid typedef-void parameters and deferred unnamed non-prototype parameters. */
 	public void validateVoidAndUnnamedParameters(Node program) {
 		Map<string, bool> emptyParams = {};
+		Vector<Node> work = [];
 		for declaration in program.declarations() {
-			self.validateVoidParamNode(declaration, emptyParams);
+			self.validateVoidParamNode(declaration, emptyParams, work);
 		}
 	}
 
@@ -729,40 +732,145 @@ class DeclarationValidator {
 		}
 	}
 
-	private void validateVoidParamNode(Node? node, Map<string, bool> activeTypeParams) {
+	private void validateVoidParamNode(Node? node, Map<string, bool> activeTypeParams, Vector<Node> work) {
 		if (node == null) { return; }
-		if (node.kind == NK_TYPE_EXPR) {
-			if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && node.genericArgs().length > 1) {
-				int argIndex = 1;
-				while (argIndex < node.genericArgs().length) {
-					Node arg = node.genericArgs().get(argIndex);
-					if (DeclarationRegistry.classifyVoidTypedef(arg, self.state.analyzed.typedefTable, activeTypeParams) != 0) {
-						TypeValidator.fail("A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'", arg.line > 0 ? arg : node);
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT) { return; }
+		if (k == NK_TYPE_EXPR) {
+			Vector<Node>? gargs = node.genericArgsStorage;
+			if (gargs != null) {
+				if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && gargs.length > 1) {
+					int argIndex = 1;
+					while (argIndex < gargs.length) {
+						Node arg = gargs.get(argIndex);
+						if (DeclarationRegistry.classifyVoidTypedef(arg, self.state.analyzed.typedefTable, activeTypeParams) != 0) {
+							TypeValidator.fail("A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'", arg.line > 0 ? arg : node);
+						}
+						argIndex = argIndex + 1;
 					}
-					argIndex = argIndex + 1;
 				}
+				for arg in gargs { self.validateVoidParamNode(arg, activeTypeParams, work); }
 			}
-			for arg in node.genericArgs() { self.validateVoidParamNode(arg, activeTypeParams); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			self.validateVoidParamNode(node.obj, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			self.validateVoidParamNode(node.left, activeTypeParams, work);
+			self.validateVoidParamNode(node.right, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.validateVoidParamNode(node.callee, activeTypeParams, work);
+			Vector<Node>? args = node.argsStorage;
+			if (args != null) {
+				for arg in args { self.validateVoidParamNode(arg, activeTypeParams, work); }
+			}
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT) {
+			self.validateVoidParamNode(node.expr, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			self.validateVoidParamNode(node.valueNode, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			self.validateVoidParamNode(node.target, activeTypeParams, work);
+			self.validateVoidParamNode(node.valueNode, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			self.validateVoidParamNode(node.operand, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			self.validateVoidParamNode(node.obj, activeTypeParams, work);
+			self.validateVoidParamNode(node.index, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_BLOCK) {
+			Vector<Node>? stmts = node.statementsStorage;
+			if (stmts != null) {
+				for s in stmts { self.validateVoidParamNode(s, activeTypeParams, work); }
+			}
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			self.validateVoidParamNode(node.type, activeTypeParams, work);
+			self.validateVoidParamNode(node.initializer, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			self.validateVoidParamNode(node.condition, activeTypeParams, work);
+			self.validateVoidParamNode(node.thenBlock, activeTypeParams, work);
+			self.validateVoidParamNode(node.elseBlock, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			self.validateVoidParamNode(node.bodyNode, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			self.validateVoidParamNode(node.ifStmt, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			self.validateVoidParamNode(node.expr, activeTypeParams, work);
+			self.validateVoidParamNode(node.targetType, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			self.validateVoidParamNode(node.condition, activeTypeParams, work);
+			self.validateVoidParamNode(node.trueExpr, activeTypeParams, work);
+			self.validateVoidParamNode(node.falseExpr, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			Vector<Node>? args = node.argsStorage;
+			if (args != null) {
+				for arg in args { self.validateVoidParamNode(arg, activeTypeParams, work); }
+			}
+			self.validateVoidParamNode(node.type, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_PARAM) {
+			self.validateVoidParamNode(node.type, activeTypeParams, work);
+			self.validateVoidParamNode(node.default_, activeTypeParams, work);
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			self.validateVoidParamNode(node.type, activeTypeParams, work);
+			self.validateVoidParamNode(node.initializer, activeTypeParams, work);
+			Vector<Node>? decs = node.decoratorsStorage;
+			if (decs != null) {
+				for dec in decs { self.validateVoidParamNode(dec, activeTypeParams, work); }
+			}
 			return;
 		}
 		Map<string, bool> nextParams = activeTypeParams;
-		if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+		if ((k == NK_CLASS_DECL || k == NK_INTERFACE_DECL || k == NK_FUNCTION_DECL || k == NK_METHOD_DECL) && node.genericParams().length > 0) {
 			nextParams = {};
 			for existing in activeTypeParams.keys() { nextParams.put(existing, true); }
 			for gp in node.genericParams() { nextParams.put(gp, true); }
 		}
-		if (node.kind == NK_FUNCTION_DECL) {
+		if (k == NK_FUNCTION_DECL) {
 			self.validateCallableVoidAndUnnamed(node, node.bodyNode == null, nextParams);
-		} else if (node.kind == NK_METHOD_DECL || node.kind == NK_LAMBDA_EXPR) {
+		} else if (k == NK_METHOD_DECL || k == NK_LAMBDA_EXPR) {
 			self.validateCallableVoidAndUnnamed(node, false, nextParams);
-		} else if (node.kind == NK_INTERFACE_DECL) {
+		} else if (k == NK_INTERFACE_DECL) {
 			for method in node.methods() { self.validateCallableVoidAndUnnamed(method, false, nextParams); }
-		} else if (node.kind == NK_RICH_ENUM_DECL) {
+		} else if (k == NK_RICH_ENUM_DECL) {
 			for variant in node.variants() { self.validateCallableVoidAndUnnamed(variant, false, nextParams); }
 		}
-		Vector<Node> children = [];
-		AstStructure.children(node, children);
-		for child in children { self.validateVoidParamNode(child, nextParams); }
+		int mark = work.length;
+		AstStructure.children(node, work);
+		int end = work.length;
+		for (int i = mark; i < end; i++) { self.validateVoidParamNode(work.get(i), nextParams, work); }
+		while (work.length > mark) { work.pop(); }
 	}
 
 	/* A callable passes and returns by value, whether it has a body or is
@@ -780,9 +888,11 @@ class DeclarationValidator {
 		}
 	}
 
-	public void validateClassBodies(Node declaration) {
-		Map<string, Node> fieldVars = self.globalTypes(self.state.analyzed);
-		fieldVars.put("self", self.selfType(declaration));
+	public void validateClassBodies(Node declaration) { self.validateClassBodiesRange(declaration, 0, declaration.members().length, true); }
+
+	public void validateClassBodiesRange(Node declaration, int startIndex, int endIndex, bool validateParent) {
+		Map<string, Node> fieldVars = self.state.beginGlobalVarScope();
+		self.state.bindVar(fieldVars, "self", self.selfType(declaration));
 		Map<string, bool> previousConstGenericParams = self.types.cloneFlags(self.state.constGenericParams);
 		self.state.constGenericParams = {};
 		int vgIdx = 0;
@@ -791,7 +901,7 @@ class DeclarationValidator {
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
-				fieldVars.put(gp.name, ct);
+				self.state.bindVar(fieldVars, gp.name, ct);
 				self.state.constGenericParams.put(gp.name, true);
 			}
 			vgIdx = vgIdx + 1;
@@ -801,24 +911,24 @@ class DeclarationValidator {
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
 		self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
 		string declParent = DeclarationRegistry.parentName(declaration);
-		if (declParent != "" && declaration.parentGenericArgs().length > 0) {
+		if (validateParent && declParent != "" && declaration.parentGenericArgs().length > 0) {
 			Node parentType = SemanticTypeSystem.namedClass(declParent);
 			parentType.genericArgsStorage = declaration.parentGenericArgs();
 			parentType.line = declaration.line;
 			parentType.col = declaration.col;
 			self.types.validateDeclaredType(parentType, "Parent class of '" + declaration.name + "'", "local", declaration);
 		}
-		Map<string, Node> staticFieldVars = TypeValidator.cloneTypes(fieldVars);
-		if (staticFieldVars.has("self")) { staticFieldVars.remove("self"); }
-		int index = 0;
-		while (index < declaration.members().length) {
+		int limit = endIndex < declaration.members().length ? endIndex : declaration.members().length;
+		int index = startIndex;
+		while (index < limit) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_FIELD_DECL) {
-				Map<string, Node> activeFieldVars = member.access == "class" ? staticFieldVars : fieldVars;
+				self.state.enterVarScope();
+				if (member.access == "class") { self.state.unbindVar(fieldVars, "self"); }
 				self.types.validateDeclaredType(member.type, "Field '" + declaration.name + "." + member.name + "'", "stable_field", member);
 				if (member.isWeak) { self.types.validateWeakType(member.type, member); }
 				self.types.rejectRuntimeInterfaceType(member.type, member);
-				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, activeFieldVars);
+				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, fieldVars);
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
@@ -844,7 +954,7 @@ class DeclarationValidator {
 					}
 					/* An instance field is initialized by assignment after
 					 * allocation, which a C array cannot take. */
-					if (member.access != "class" && (StringConstant.isNode(member.initializer) || member.initializer.kind == NK_F_STRING_LITERAL) && self.storage.charArrayStringInitializer(member.type, member.initializer, activeFieldVars)) {
+					if (member.access != "class" && (StringConstant.isNode(member.initializer) || member.initializer.kind == NK_F_STRING_LITERAL) && self.storage.charArrayStringInitializer(member.type, member.initializer, fieldVars)) {
 						TypeValidator.fail("A class field char array cannot take a string literal default; copy the text into it in the constructor", member.initializer);
 					}
 					if (member.access == "class") { self.storage.validateStaticFloatConversion(member.initializer); }
@@ -852,18 +962,19 @@ class DeclarationValidator {
 						TypeValidator.fail("Static field '" + declaration.name + "." + member.name + "' requires a C constant/address initializer for " + "static storage", member);
 					}
 					int literals = self.expressions.inferredLiteralMark();
-					self.expressions.contextualizeGenericConstructor(member.type, member.initializer, activeFieldVars);
-					self.controlFlow.prepareExpression(member.initializer, activeFieldVars);
-					self.expressions.validateExpr(member.initializer, activeFieldVars);
-					self.controlFlow.flow.expression(member.initializer, activeFieldVars);
-					self.controlFlow.flow.checkStore(member.type, member.initializer, "field '" + declaration.name + "." + member.name + "'", activeFieldVars);
-					self.expressions.validateTypedInitializer(fieldValueType, member.initializer, "Field '" + declaration.name + "." + member.name + "'", activeFieldVars);
-					Node? actual = self.types.inferType(member.initializer, activeFieldVars);
-					if (actual != null && !self.expressions.contextualAggregateInitializer(member.initializer) && !self.types.assignmentCompatible(fieldValueType, actual) && !self.storage.charArrayStringInitializer(fieldValueType, member.initializer, activeFieldVars)) {
+					self.expressions.contextualizeGenericConstructor(member.type, member.initializer, fieldVars);
+					self.controlFlow.prepareExpression(member.initializer, fieldVars);
+					self.expressions.validateExpr(member.initializer, fieldVars);
+					self.controlFlow.flow.expression(member.initializer, fieldVars);
+					self.controlFlow.flow.checkStore(member.type, member.initializer, "field '" + declaration.name + "." + member.name + "'", fieldVars);
+					self.expressions.validateTypedInitializer(fieldValueType, member.initializer, "Field '" + declaration.name + "." + member.name + "'", fieldVars);
+					Node? actual = self.types.inferType(member.initializer, fieldVars);
+					if (actual != null && !self.expressions.contextualAggregateInitializer(member.initializer) && !self.types.assignmentCompatible(fieldValueType, actual) && !self.storage.charArrayStringInitializer(fieldValueType, member.initializer, fieldVars)) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' expects '" + self.types.formatType(member.type) + "' but got '" + self.types.formatType(actual) + "'", member);
 					}
 					self.expressions.checkInferredLiterals(literals);
 				}
+				self.state.leaveVarScope(fieldVars);
 			} else if (member.kind == NK_METHOD_DECL) {
 				self.validateCallableBody(member, declaration);
 			} else if (member.kind == NK_PROPERTY_DECL) {
@@ -879,11 +990,15 @@ class DeclarationValidator {
 				if (member.hasSetter && canonicalProperty != null && canonicalProperty.isConst && canonicalProperty.pointerDepth == 0) {
 					TypeValidator.fail("Property '" + declaration.name + "." + member.name + "' cannot have a setter for scalar const storage", member);
 				}
-				self.controlFlow.validateArrayBound(member.type, "Property '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, member.access == "class" ? staticFieldVars : fieldVars);
+				self.state.enterVarScope();
+				if (member.access == "class") { self.state.unbindVar(fieldVars, "self"); }
+				self.controlFlow.validateArrayBound(member.type, "Property '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, fieldVars);
+				self.state.leaveVarScope(fieldVars);
 				self.validateProperty(member, declaration);
 			}
 			index = index + 1;
 		}
+		self.state.leaveVarScope(fieldVars);
 		self.state.typeParams = previousParams;
 		self.state.constGenericParams = previousConstGenericParams;
 		self.controlFlow.flow.ownerClass = previousFlowOwner;
@@ -921,7 +1036,7 @@ class DeclarationValidator {
 			}
 			Node? bindingType = self.storage.parameterBindingType(parameter.type);
 			if (bindingType != null && !parameter.name.isEmpty()) {
-				vars.put(parameter.name, bindingType);
+				self.state.bindVar(vars, parameter.name, bindingType);
 			}
 			if (!parameter.name.isEmpty()) { self.controlFlow.flow.bind(parameter.name); }
 			index = index + 1;
@@ -1018,7 +1133,7 @@ class DeclarationValidator {
 		string previousFlowOwner = self.controlFlow.flow.ownerClass;
 		self.controlFlow.flow.enterBody();
 		self.controlFlow.flow.ownerClass = classDeclaration == null ? "" : classDeclaration.name;
-		Map<string, Node> vars = self.globalTypes(self.state.analyzed);
+		Map<string, Node> vars = self.state.beginGlobalVarScope();
 		Vector<string> classParams = [];
 		if (classDeclaration != null) {
 			int classParamIndex = 0;
@@ -1028,11 +1143,14 @@ class DeclarationValidator {
 			}
 			self.state.owner = classDeclaration.name + "." + callable.name;
 			if (callable.access != "class") {
-				vars.put("self", self.selfType(classDeclaration));
+				self.state.bindVar(vars, "self", self.selfType(classDeclaration));
 				self.controlFlow.flow.bind("self");
+			} else {
+				self.state.unbindVar(vars, "self");
 			}
 		} else {
 			self.state.owner = callable.name;
+			self.state.unbindVar(vars, "self");
 		}
 		self.state.constGenericParams = {};
 		if (classDeclaration != null) {
@@ -1042,7 +1160,7 @@ class DeclarationValidator {
 				if (gp.valueType != null) {
 					Node ct = TypeShape.clone(gp.valueType);
 					ct.isConst = true;
-					vars.put(gp.name, ct);
+					self.state.bindVar(vars, gp.name, ct);
 					self.controlFlow.flow.bind(gp.name);
 					self.state.constGenericParams.put(gp.name, true);
 				}
@@ -1055,7 +1173,7 @@ class DeclarationValidator {
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
-				vars.put(gp.name, ct);
+				self.state.bindVar(vars, gp.name, ct);
 				self.controlFlow.flow.bind(gp.name);
 				self.state.constGenericParams.put(gp.name, true);
 			}
@@ -1102,6 +1220,7 @@ class DeclarationValidator {
 		if (callable.bodyNode != null && self.state.analyzed.bodyReached(callable.bodyNode) && nonVoid && !self.controlFlow.callableTerminates(callable.bodyNode)) {
 			TypeValidator.fail("Callable '" + self.state.owner + "' has non-void return type but does not return on every path", callable);
 		}
+		self.state.leaveVarScope(vars);
 		self.state.returnType = previousReturn;
 		self.state.owner = previousOwner;
 		self.state.typeParams = previousParams;
@@ -1146,10 +1265,11 @@ class DeclarationValidator {
 			self.state.borrowerTargets = {};
 			self.state.bindingOrders = {};
 			self.types.recordParameterOrders(parameterNames);
-			Map<string, Node> vars = self.globalTypes(self.state.analyzed);
+			Map<string, Node> vars = self.state.beginGlobalVarScope();
 			Map<string, string> previousFlowBindings = self.controlFlow.flow.saveBindings();
 			self.validateParameterDefaults(variant.params(), vars, variant);
 			self.controlFlow.flow.restoreBindings(previousFlowBindings);
+			self.state.leaveVarScope(vars);
 			variantIndex = variantIndex + 1;
 		}
 		self.state.owner = previousOwner;

@@ -172,7 +172,9 @@ class StorageModel:
         if isinstance(expression, AssignExpr):
             return frozenset(depth for depth in self._expression_volatile_depths(expression.target) if depth > 0)
         if isinstance(expression, BinaryExpr):
-            overloaded = self.types.operator_return_type(self.type_of(expression.left), expression.op)
+            overloaded = self.types.operator_return_type(
+                self.type_of(expression.left), expression.op, right_type=self.type_of(expression.right)
+            )
             if overloaded is not None:
                 return self.volatile_depths(overloaded)
             if expression.op == "??":

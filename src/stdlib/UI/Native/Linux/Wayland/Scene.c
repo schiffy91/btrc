@@ -609,7 +609,11 @@ void btrcShimWindowEndPlacement(BtrcShimWindow *window) {
         }
     }
     clearPlacements(&window->pending);
-    btrcWaylandScenePresent(window);
+    if (window->native->batchDepth > 0) {
+        window->native->batchScenePending = true;
+    } else {
+        btrcWaylandScenePresent(window);
+    }
 }
 
 static void over(unsigned char *dst, const unsigned char *src) {

@@ -3,10 +3,13 @@
 import Library.Core.Collections.Vector;
 import Library.Core.Reactive.StateCell;
 import Library.Media.Image.Pixels;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
+import Library.UI.Native.ViewportMetrics;
 
 /// Declarative UI facade that mounts trees once onto `Library.UI.Native` OS controls.
 ///
@@ -73,6 +76,33 @@ class UI {
 	/// Renders a keyed reactive list of string items, recycling retained child views across updates.
 	class UIForEach forEach(StateCell<Vector<string>> items, IUIStringItemBuilder itemBuilder, double gap = 0.0, bool horizontal = false) { return UIForEach(items, itemBuilder, gap, horizontal); }
 
+	/// Creates a declarative GPU canvas (`IGPUView`) with optional frame capture, continuous gestures, and context action.
+	class UIGPUCanvas gpuCanvas(bool capture = false) { return UIGPUCanvas(capture); }
+
+	/// Creates a two-way bound boolean toggle button.
+	class UIToggle toggle(string label, StateCell<bool>? value = null, bool initialValue = false, IUIAction? onToggle = null) { return UIToggle(label, value, initialValue, onToggle); }
+
+	/// Creates a segmented option selector bound to an optional `StateCell<int>`.
+	class UISegmented segmented(Vector<string> items, StateCell<int>? selected = null, int initialIndex = 0) { return UISegmented(items, selected, initialIndex); }
+
+	/// Creates a 5-slot adaptive pro-app shell (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`).
+	class UIWorkspaceShell workspaceShell() { return UIWorkspaceShell(); }
+
+	/// Creates a Skeleton-style 12-column responsive grid supporting uniform columns or per-child spans.
+	class UIGrid grid(Vector<UIGridItem>? items = null) { return UIGrid(items); }
+
+	/// Creates a priority-aware adaptive toolbar that overflows lower-priority controls into `...` without clipping labels.
+	class UIFlowBar flowBar(Vector<UIFlowBarItem>? items = null) { return UIFlowBar(items); }
+
+	/// Creates a virtualized responsive media grid with pinch-to-scale density support.
+	class UIGallery gallery(double minCardWidth = 160.0, double aspectRatio = 1.0) { return UIGallery(minCardWidth, aspectRatio); }
+
+	/// Creates a full-bleed 3D / Video / VM stage canvas with safe-area floating HUD controls.
+	class UIStageHud stageHud(IUINode? stage = null) { return UIStageHud(stage); }
+
+	/// Creates a responsive inspector/settings form (2-column desktop, 1-column 44 pt touch).
+	class UIInspectorForm inspectorForm(string title = "") { return UIInspectorForm(title); }
+
 	private class MountedWindow mountInternal(UIWindowSpec spec, bool showWindow, bool quitOnClose) {
 		bool startedGUI = false;
 		try {
@@ -103,6 +133,12 @@ class UI {
 				rootView = body.mount(context);
 				window.attachRoot(rootView);
 				context.flushPendingArranges();
+				if (context.hasAdaptiveTargets()) {
+					WindowState currentState = window.state();
+					ViewportMetrics initialMetrics = currentState.width > 0.0 && currentState.height > 0.0 ? currentState.viewportMetrics() : ViewportMetrics(spec.width(), spec.height(), 1.0, ViewportMetrics.defaultPlatformModality());
+					context.applyViewport(initialMetrics);
+					window.onStateChanged(UIWindowAdaptiveResizeAdapter(context), context.scope());
+				}
 			}
 			context.stats().recordMount();
 			if (showWindow) {

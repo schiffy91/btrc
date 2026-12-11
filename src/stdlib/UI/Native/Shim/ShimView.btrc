@@ -3,6 +3,7 @@ import Library.Interop.Callback;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.App;
+import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.IView;
 import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.ControlEventQueue;
@@ -183,18 +184,20 @@ class ShimViewInput implements ICallbackRegistration {
 	private IViewScrollHandler? _scroll;
 	private IViewMagnifyHandler? _magnify;
 	private IViewTouchHandler? _touch;
+	private IViewContextActionHandler? _contextAction;
 	private CallbackContext<ShimViewInput, ShimViewInput>? _context;
 	private bool _open = true;
 	public bool inside = false;
 	public AppPointerButton captured = APP_POINTER_BUTTON_NONE;
 
-	public ShimViewInput(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify = null, IViewTouchHandler? touch = null) {
-		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0) + (touch != null ? 1 : 0);
+	public ShimViewInput(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify = null, IViewTouchHandler? touch = null, IViewContextActionHandler? contextAction = null) {
+		int count = (pointer != null ? 1 : 0) + (scroll != null ? 1 : 0) + (magnify != null ? 1 : 0) + (touch != null ? 1 : 0) + (contextAction != null ? 1 : 0);
 		if (count != 1) { throw "View input requires exactly one handler"; }
 		self._pointer = pointer;
 		self._scroll = scroll;
 		self._magnify = magnify;
 		self._touch = touch;
+		self._contextAction = contextAction;
 	}
 
 	public bool handlesPointer() { return self._pointer != null; }
@@ -204,6 +207,8 @@ class ShimViewInput implements ICallbackRegistration {
 	public bool handlesMagnify() { return self._magnify != null; }
 
 	public bool handlesTouches() { return self._touch != null; }
+
+	public bool handlesContextAction() { return self._contextAction != null; }
 
 	public void activate(CallbackScope viewOwner, CallbackScope owner) {
 		var context = new CallbackContext<ShimViewInput, ShimViewInput>(self, ShimViewInput.unregister);
@@ -287,12 +292,27 @@ class ShimViewInput implements ICallbackRegistration {
 		return self.invokeTouches(handler, event);
 	}
 
+	@Watchdog("IViewContextActionHandler.contextAction")
+	private bool invokeContextAction(IViewContextActionHandler handler, AppContextActionEvent event) {
+		bool consumed = false;
+		try { consumed = handler.contextAction(event); }
+		finally { self.leave(); }
+		return consumed;
+	}
+
+	public bool deliverContextAction(AppContextActionEvent event) {
+		var handler = self._contextAction;
+		if (handler == null || !self.admitted()) { return false; }
+		return self.invokeContextAction(handler, event);
+	}
+
 	/* Leave a captured or hovered state without a native event (detach, focus loss). */
 	public void cancelCapture(double x, double y) {
 		var button = self.captured;
 		self.captured = APP_POINTER_BUTTON_NONE;
-		if (button != APP_POINTER_BUTTON_NONE) { self.deliverPointer(AppPointerEvent(APP_POINTER_CANCELLED, button, x, y, AppKeyModifiers(false, false, false, false), 0)); }
-		if (self.inside) { self.inside = false; self.deliverPointer(AppPointerEvent(APP_POINTER_EXITED, APP_POINTER_BUTTON_NONE, x, y, AppKeyModifiers(false, false, false, false), 0)); }
+		unsigned long long ts = btrcShimTicksNS();
+		if (button != APP_POINTER_BUTTON_NONE) { self.deliverPointer(AppPointerEvent(APP_POINTER_CANCELLED, button, x, y, AppKeyModifiers(false, false, false, false), 0, ts)); }
+		if (self.inside) { self.inside = false; self.deliverPointer(AppPointerEvent(APP_POINTER_EXITED, APP_POINTER_BUTTON_NONE, x, y, AppKeyModifiers(false, false, false, false), 0, ts)); }
 	}
 
 	public bool isOpen() { return self._open; }
@@ -565,19 +585,21 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 		 * affected forest before committing callback routes and generations. */
 	}
 
-	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self.subscribe(handler, null, null, null, owner); }
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self.subscribe(handler, null, null, null, null, owner); }
 
-	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self.subscribe(null, handler, null, null, owner); }
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self.subscribe(null, handler, null, null, null, owner); }
 
-	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self.subscribe(null, null, handler, null, owner); }
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self.subscribe(null, null, handler, null, null, owner); }
 
-	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self.subscribe(null, null, null, handler, owner); }
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self.subscribe(null, null, null, handler, null, owner); }
 
-	private ICallbackRegistration subscribe(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, IViewTouchHandler? touch, CallbackScope owner) {
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self.subscribe(null, null, null, null, handler, owner); }
+
+	private ICallbackRegistration subscribe(IViewPointerHandler? pointer, IViewScrollHandler? scroll, IViewMagnifyHandler? magnify, IViewTouchHandler? touch, IViewContextActionHandler? contextAction, CallbackScope owner) {
 		self.requireOpen();
 		self._input.pollCompletion();
 		for (int index = self._inputs.length - 1; index >= 0; index--) { if (!self._inputs.get(index).isOpen()) { self._inputs.remove(index); } }
-		var registration = ShimViewInput(pointer, scroll, magnify, touch);
+		var registration = ShimViewInput(pointer, scroll, magnify, touch, contextAction);
 		registration.activate(self._input, owner);
 		self._inputs.push(registration);
 		return registration;
@@ -722,6 +744,8 @@ class ShimNodeView implements IShimView {
 	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._node.onMagnify(handler, owner); }
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._node.onTouch(handler, owner); }
+
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._node.onContextAction(handler, owner); }
 
 	public CallbackCancellation close() { return self._node.close(); }
 

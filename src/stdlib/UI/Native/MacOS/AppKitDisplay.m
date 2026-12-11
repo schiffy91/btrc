@@ -74,6 +74,9 @@ static NSCursor *btrcMacSystemCursor(int kind) {
 		}
 #endif
 		return [NSCursor crosshairCursor];
+	case 10: return [NSCursor dragCopyCursor];
+	case 11: return [NSCursor openHandCursor];
+	case 12: return [NSCursor operationNotAllowedCursor];
 	default: return [NSCursor arrowCursor];
 	}
 }
@@ -149,6 +152,38 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 - (void)btrcEndSheet:(NSWindow *)sheet {
 	if (sheet == nil) { return; }
 	[self endSheet:sheet];
+}
+
+- (NSString *)btrcPromptTitle:(NSString *)title message:(NSString *)message defaultValue:(NSString *)defaultValue placeholder:(NSString *)placeholder confirmLabel:(NSString *)confirmLabel cancelLabel:(NSString *)cancelLabel {
+	NSAlert *alert = [[NSAlert alloc] init];
+	if (alert == nil) { return nil; }
+	alert.messageText = title != nil ? title : @"";
+	alert.informativeText = message != nil ? message : @"";
+	NSString *okTitle = (confirmLabel != nil && confirmLabel.length > 0) ? confirmLabel : @"OK";
+	NSString *cancelTitle = (cancelLabel != nil && cancelLabel.length > 0) ? cancelLabel : @"Cancel";
+	[alert addButtonWithTitle:okTitle];
+	[alert addButtonWithTitle:cancelTitle];
+	NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0.0, 0.0, 280.0, 24.0)];
+	if (field != nil) {
+		field.stringValue = defaultValue != nil ? defaultValue : @"";
+		if (placeholder != nil && placeholder.length > 0) {
+			field.placeholderString = placeholder;
+		}
+		alert.accessoryView = field;
+		[alert layout];
+		if (alert.window != nil) {
+			[alert.window setInitialFirstResponder:field];
+		}
+	}
+	NSModalResponse response = [alert runModal];
+	NSString *result = nil;
+	if (response == NSAlertFirstButtonReturn) {
+		NSString *text = field != nil ? field.stringValue : @"";
+		result = BTRC_OBJC_AUTORELEASE([text copy]);
+	}
+	BTRC_OBJC_RELEASE(field);
+	BTRC_OBJC_RELEASE(alert);
+	return result;
 }
 @end
 

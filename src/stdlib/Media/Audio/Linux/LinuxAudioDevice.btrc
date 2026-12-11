@@ -427,6 +427,9 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 	private bool _attempted = false;
 	private string _inputName = "";
 	private string _outputName = "";
+	private int _inputLatencyFrames = 0;
+	private int _outputLatencyFrames = 0;
+	private bool _usingPulse = false;
 
 	public AlsaStream() {
 		self._render = OwnedBuffer((size_t)1);
@@ -476,6 +479,10 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 			if (error < 0) { return alsaStatus(error); }
 			if (capture) { self._inputPulse = storage; } else { self._outputPulse = storage; }
 			pcm->server = true; pcm->opened = true; pcm->capture = capture; pcm->channels = channels;
+			self._usingPulse = true;
+			int serverFrames = pcm->pulse.latencyUsec > 0ULL && rate > 0 ? (int)((pcm->pulse.latencyUsec * (unsigned long long)rate + 500000ULL) / 1000000ULL) : periodFrames;
+			int extraFrames = serverFrames > periodFrames ? serverFrames - periodFrames : 0;
+			if (capture) { self._inputLatencyFrames = extraFrames; } else { self._outputLatencyFrames = extraFrames; }
 			return AUDIO_DEVICE_OK;
 		}
 		int descriptor = KernelPcm.openPath(device.path(capture));
@@ -509,6 +516,8 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 		if (actual < channels || actual > 256) { return AUDIO_DEVICE_UNSUPPORTED_FORMAT; }
 		pcm->channels = actual;
 		pcm->format = format;
+		/* Kernel ALSA configures double-buffered periods (2 * periodFrames); one period is accounted as callback buffering. */
+		if (capture) { self._inputLatencyFrames = periodFrames; } else { self._outputLatencyFrames = periodFrames; }
 		return AUDIO_DEVICE_OK;
 	}
 
@@ -694,6 +703,12 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 
 	public unsigned long long epoch() { return self._render.opened() ? self._render.borrow()->epoch : 0ULL; }
 
+	public int inputLatencyFrames() { return self._inputLatencyFrames; }
+
+	public int outputLatencyFrames() { return self._outputLatencyFrames; }
+
+	public string backendName() { return self._usingPulse ? "PipeWire / PulseAudio" : "ALSA"; }
+
 	public AudioDeviceStatus start() {
 		if (self._state != ALSA_STREAM_READY || self._program == null) { return AUDIO_DEVICE_WRONG_STATE; }
 		var render = self._render.borrow();
@@ -823,7 +838,7 @@ class AlsaPlatform implements IAudioDevicePlatform {
 		self._stream = stream;
 		var status = stream.prepare(input, output, request, program);
 		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, stream); }
-		return AudioSessionSetup.prepared(stream, inventory.generation());
+		return AudioSessionSetup.prepared(stream, inventory.generation(), stream.inputLatencyFrames(), stream.outputLatencyFrames(), 0, stream.backendName());
 	}
 }
 

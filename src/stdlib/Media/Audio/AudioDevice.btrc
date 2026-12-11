@@ -857,6 +857,10 @@ class DuplexAudioNegotiatedFormat {
 	private string _outputDeviceId;
 	private RealtimeAudioFormat _outputFormat;
 	private int _bufferFrames;
+	private int _inputLatencyFrames;
+	private int _outputLatencyFrames;
+	private int _safetyOffsetFrames;
+	private string _backendName;
 
 	/// Records a negotiated format; providers make these.
 	///
@@ -870,7 +874,7 @@ class DuplexAudioNegotiatedFormat {
 	/// only one of the input id and format is given, the output id is empty or its
 	/// format null, input and output rates differ, `bufferFrames` is out of range,
 	/// or an id is longer than 511 bytes or not NUL-free UTF-8
-	public DuplexAudioNegotiatedFormat(unsigned long long inventoryGeneration, string inputDeviceId, RealtimeAudioFormat? inputFormat, string outputDeviceId, RealtimeAudioFormat outputFormat, int bufferFrames) {
+	public DuplexAudioNegotiatedFormat(unsigned long long inventoryGeneration, string inputDeviceId, RealtimeAudioFormat? inputFormat, string outputDeviceId, RealtimeAudioFormat outputFormat, int bufferFrames, int inputLatencyFrames = 0, int outputLatencyFrames = 0, int safetyOffsetFrames = 0, string backendName = "") {
 		if (inventoryGeneration == 0ULL || (inputDeviceId.isEmpty() != (inputFormat == null)) || outputDeviceId.isEmpty() || outputFormat == null || (inputFormat != null && inputFormat.sampleRate() != outputFormat.sampleRate()) || bufferFrames < 1 || bufferFrames > 65536 || inputDeviceId.length > 511 || outputDeviceId.length > 511 || !Bytes.fromString(inputDeviceId).isNulFreeUtf8() || !Bytes.fromString(outputDeviceId).isNulFreeUtf8()) { throw "invalid negotiated duplex audio format"; }
 		self._inventoryGeneration = inventoryGeneration;
 		self._inputDeviceId = inputDeviceId;
@@ -878,6 +882,10 @@ class DuplexAudioNegotiatedFormat {
 		self._outputDeviceId = outputDeviceId;
 		self._outputFormat = outputFormat;
 		self._bufferFrames = bufferFrames;
+		self._inputLatencyFrames = inputFormat != null && inputLatencyFrames > 0 ? inputLatencyFrames : 0;
+		self._outputLatencyFrames = outputLatencyFrames > 0 ? outputLatencyFrames : 0;
+		self._safetyOffsetFrames = safetyOffsetFrames > 0 ? safetyOffsetFrames : 0;
+		self._backendName = backendName == null ? "" : backendName;
 	}
 
 	/// The inventory generation the provider reports for the session.
@@ -926,6 +934,25 @@ class DuplexAudioNegotiatedFormat {
 	///
 	/// @returns the frame count
 	public int bufferFrames() { return self._bufferFrames; }
+
+	/// Hardware/driver input latency in frames (0 for output-only sessions or when unreported).
+	public int inputLatencyFrames() { return self._inputLatencyFrames; }
+
+	/// Hardware/driver output latency in frames (0 when unreported).
+	public int outputLatencyFrames() { return self._outputLatencyFrames; }
+
+	/// Hardware safety offset in frames reported by the driver (0 when unsupported).
+	public int safetyOffsetFrames() { return self._safetyOffsetFrames; }
+
+	/// Estimated end-to-end audio latency in milliseconds including callback buffering and driver/hardware latency.
+	public double roundTripLatencyMs() {
+		int bufferContribution = self.hasInput() ? self._bufferFrames * 2 : self._bufferFrames;
+		int totalFrames = (self.hasInput() ? self._inputLatencyFrames : 0) + self._outputLatencyFrames + self._safetyOffsetFrames + bufferContribution;
+		return ((double)totalFrames * 1000.0) / (double)self._outputFormat.sampleRate();
+	}
+
+	/// Canonical audio backend name (for example "CoreAudio", "ALSA", "PipeWire / PulseAudio", "WASAPI", "AAudio", "AVAudioSession", or "WebAudio").
+	public string audioBackendName() { return self._backendName; }
 }
 
 /// Where a `DuplexAudioSession` is in its one-shot life.
@@ -1098,6 +1125,21 @@ class DuplexAudioSession {
 	///
 	/// @returns the negotiated format
 	public DuplexAudioNegotiatedFormat format() { return self._format; }
+
+	/// Hardware/driver input latency in frames for this session.
+	public int inputLatencyFrames() { return self._format.inputLatencyFrames(); }
+
+	/// Hardware/driver output latency in frames for this session.
+	public int outputLatencyFrames() { return self._format.outputLatencyFrames(); }
+
+	/// Hardware safety offset in frames for this session.
+	public int safetyOffsetFrames() { return self._format.safetyOffsetFrames(); }
+
+	/// Estimated end-to-end audio latency in milliseconds for this session.
+	public double roundTripLatencyMs() { return self._format.roundTripLatencyMs(); }
+
+	/// Canonical name of the audio backend serving this session.
+	public string audioBackendName() { return self._format.audioBackendName(); }
 
 	/// Where the session is in its life.
 	///
@@ -1527,13 +1569,21 @@ class AudioSessionSetup {
 	private string _message;
 	private IAudioSessionBackend? _backend;
 	private unsigned long long _generation;
+	private int _inputLatencyFrames;
+	private int _outputLatencyFrames;
+	private int _safetyOffsetFrames;
+	private string _backendName;
 
-	private AudioSessionSetup(AudioDeviceStatus status, string message, IAudioSessionBackend? backend, unsigned long long generation) {
+	private AudioSessionSetup(AudioDeviceStatus status, string message, IAudioSessionBackend? backend, unsigned long long generation, int inputLatencyFrames = 0, int outputLatencyFrames = 0, int safetyOffsetFrames = 0, string backendName = "") {
 		if ((status == AUDIO_DEVICE_OK) != (backend != null && generation != 0ULL && message.isEmpty())) { throw "invalid audio session setup"; }
 		self._status = status;
 		self._message = message;
 		self._backend = backend;
 		self._generation = generation;
+		self._inputLatencyFrames = inputLatencyFrames > 0 ? inputLatencyFrames : 0;
+		self._outputLatencyFrames = outputLatencyFrames > 0 ? outputLatencyFrames : 0;
+		self._safetyOffsetFrames = safetyOffsetFrames > 0 ? safetyOffsetFrames : 0;
+		self._backendName = backendName == null ? "" : backendName;
 	}
 
 	/// A setup ready to become a session.
@@ -1542,7 +1592,7 @@ class AudioSessionSetup {
 	/// @returns the setup
 	/// @throws "invalid audio session setup" when `backend` is null or the
 	/// generation is 0
-	class AudioSessionSetup prepared(IAudioSessionBackend backend, unsigned long long generation) { return AudioSessionSetup(AUDIO_DEVICE_OK, "", backend, generation); }
+	class AudioSessionSetup prepared(IAudioSessionBackend backend, unsigned long long generation, int inputLatencyFrames = 0, int outputLatencyFrames = 0, int safetyOffsetFrames = 0, string backendName = "") { return AudioSessionSetup(AUDIO_DEVICE_OK, "", backend, generation, inputLatencyFrames, outputLatencyFrames, safetyOffsetFrames, backendName); }
 
 	/// A failed setup.
 	///
@@ -1578,6 +1628,18 @@ class AudioSessionSetup {
 	///
 	/// @returns the generation of a prepared setup, 0 for a failed one
 	public unsigned long long generation() { return self._generation; }
+
+	/// Negotiated hardware/driver input latency in frames.
+	public int inputLatencyFrames() { return self._inputLatencyFrames; }
+
+	/// Negotiated hardware/driver output latency in frames.
+	public int outputLatencyFrames() { return self._outputLatencyFrames; }
+
+	/// Negotiated hardware safety offset in frames.
+	public int safetyOffsetFrames() { return self._safetyOffsetFrames; }
+
+	/// Canonical backend name reported for this prepared session, or "" to use the platform name.
+	public string backendName() { return self._backendName; }
 }
 
 /* The native half of a provider: hardware inventory and session setup.
@@ -1712,6 +1774,9 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 	/// @returns false after a successful `close`
 	public bool isOpen() { return self._open; }
 
+	/// Canonical name of the audio backend powering this provider.
+	public string audioBackendName() { return self._platform.name(); }
+
 	/// Reads a fresh snapshot from the platform.
 	///
 	/// @returns the snapshot, or the platform's failure; `AUDIO_DEVICE_WRONG_STATE`
@@ -1751,7 +1816,8 @@ class PlatformAudioDeviceProvider implements IAudioDeviceProvider {
 		if (setup.status() != AUDIO_DEVICE_OK) { return self.failedSetup(setup.status(), setup.message()); }
 		var stream = request.stream();
 		RealtimeAudioFormat? inputFormat = request.hasInput() ? RealtimeAudioFormat(stream.sampleRate(), request.inputChannels().length) : null;
-		var format = DuplexAudioNegotiatedFormat(setup.generation(), request.hasInput() ? request.inputDeviceId() : "", inputFormat, request.outputDeviceId(), RealtimeAudioFormat(stream.sampleRate(), request.outputChannels().length), stream.bufferFrames());
+		string backendLabel = setup.backendName().isEmpty() ? self._platform.name() : setup.backendName();
+		var format = DuplexAudioNegotiatedFormat(setup.generation(), request.hasInput() ? request.inputDeviceId() : "", inputFormat, request.outputDeviceId(), RealtimeAudioFormat(stream.sampleRate(), request.outputChannels().length), stream.bufferFrames(), setup.inputLatencyFrames(), setup.outputLatencyFrames(), setup.safetyOffsetFrames(), backendLabel);
 		var backend = setup.backend();
 		if (backend == null) { throw "prepared audio setup has no backend"; }
 		var session = DuplexAudioSession(format, program, LeasedAudioSessionBackend(self._lease, backend));

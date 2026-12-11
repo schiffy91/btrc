@@ -1,0 +1,691 @@
+//! Shared parameter packing, layout calculation, and pitch-mark schedule helpers for CPUDSP and GPUDSP.
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Media.DSP.DspKernelMath;
+import Library.Media.DSP.DspKernels;
+import Library.Media.DSP.Signal;
+
+/// Shared deterministic parameter packers ensuring bit-identical setup between CPUDSP and GPUDSP.
+class DspHelpers {
+	/// Computes `log2(value)` for power-of-two `value >= 2`, throwing otherwise.
+	class int powerOfTwoLog2(int value, string op) {
+		if (value < 2 || (value & (value - 1)) != 0) {
+			throw f"{op}: size must be a power of two >= 2, got {value}";
+		}
+		int bits = 0;
+		int n = value;
+		while (n > 1) {
+			n = n >> 1;
+			bits = bits + 1;
+		}
+		return bits;
+	}
+
+	/// Returns the smallest power of two `>= value` (minimum 2).
+	class int nextPowerOfTwo(int value) {
+		int p = 2;
+		while (p < value && p < 1073741824) { p = p * 2; }
+		return p;
+	}
+
+	/// Builds the shared `DspDynamicsGpuParams` uniform block.
+	class DspDynamicsGpuParams buildDynamicsParams(SignalSpec spec, DspDynamicsParams params) {
+		int holdSamples = (int)floor(params.holdMs * 0.001f * (float)spec.sampleRate + 0.5f);
+		if (holdSamples < 0) { holdSamples = 0; }
+		int lookaheadSamples = (int)floor(params.lookaheadMs * 0.001f * (float)spec.sampleRate + 0.5f);
+		if (lookaheadSamples < 0) { lookaheadSamples = 0; }
+		if (lookaheadSamples >= spec.frames) { lookaheadSamples = spec.frames - 1; }
+		int useScHpf = params.scHpfHz > 5.0f ? 1 : 0;
+		float scHpPole = useScHpf != 0 ? dspHpPole(params.scHpfHz, spec.sampleRate) : 0.0f;
+		DspDynamicsGpuParams out = {
+			spec.tracks,
+			spec.channels,
+			spec.frames,
+			spec.sampleRate,
+			params.isGate ? 1 : 0,
+			holdSamples,
+			lookaheadSamples,
+			useScHpf,
+			params.thresholdDb,
+			params.ratio,
+			params.kneeDb,
+			dspOnePoleCoeff(params.attackMs, spec.sampleRate),
+			dspOnePoleCoeff(params.releaseMs, spec.sampleRate),
+			dspDbToLinear(params.makeupDb),
+			params.hysteresisDb,
+			params.mix,
+			scHpPole
+		};
+		return out;
+	}
+
+	/// Wraps a continuous angle in radians into `[0, 2*pi)` in double precision before taking float32 trig.
+	class float wrapAngleRad(double angle) {
+		double tau = 6.28318530717958647692;
+		double turns = floor(angle / tau);
+		return (float)(angle - turns * tau);
+	}
+
+	/// Packs per-track stereo gain/pan ramps into `tracks * 4` floats `[sL, eL, sR, eR, ...]`.
+	class Array<float> packGainPanRamps(int tracks, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
+		Array<float> packed = Array(tracks < 1 ? 4 : tracks * 4);
+		for (int t = 0; t < tracks; t++) {
+			float sL = t < startGainL.length ? startGainL[t] : 1.0f;
+			float eL = t < endGainL.length ? endGainL[t] : sL;
+			float sR = t < startGainR.length ? startGainR[t] : sL;
+			float eR = t < endGainR.length ? endGainR[t] : eL;
+			packed[t * 4 + 0] = sL;
+			packed[t * 4 + 1] = eL;
+			packed[t * 4 + 2] = sR;
+			packed[t * 4 + 3] = eR;
+		}
+		return packed;
+	}
+
+	/// Builds the shared `DspChannelStripGpuParams` uniform block for up to 4 active EQ bands.
+	class DspChannelStripGpuParams buildChannelStripParams(SignalSpec spec, DspChannelStripParams params, DspChannelStripState? state = null) {
+		DspSvfCoeffs unity = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
+		DspSvfCoeffs b0 = unity;
+		DspSvfCoeffs b1 = unity;
+		DspSvfCoeffs b2 = unity;
+		DspSvfCoeffs b3 = unity;
+		int activeCount = 0;
+		if (params.enableEq) {
+			for (int i = 0; i < params.eqBands.length && activeCount < 4; i++) {
+				DspSvfBandParams band = params.eqBands[i];
+				if (band.enabled) {
+					DspSvfCoeffs c = dspComputeSvfCoeffs((int)band.mode, band.cutoffHz, band.q, band.gainDb, spec.sampleRate);
+					if (activeCount == 0) {
+						b0 = c;
+					} else if (activeCount == 1) {
+						b1 = c;
+					} else if (activeCount == 2) {
+						b2 = c;
+					} else {
+						b3 = c;
+					}
+					activeCount = activeCount + 1;
+				}
+			}
+		}
+		DspDynamicsGpuParams dyn = DspHelpers.buildDynamicsParams(spec, params.dynamics);
+		bool hasGainRamp = !params.startGainL.isEmpty() || !params.endGainL.isEmpty() || !params.startGainR.isEmpty() || !params.endGainR.isEmpty();
+		DspChannelStripGpuParams out = {
+			spec.tracks,
+			spec.channels,
+			spec.frames,
+			spec.sampleRate,
+			activeCount,
+			params.enableDynamics ? 1 : 0,
+			params.enableDrive ? 1 : 0,
+			params.driveOversample4x ? 1 : 0,
+			hasGainRamp ? 1 : 0,
+			state != null ? 1 : 0,
+			b0,
+			b1,
+			b2,
+			b3,
+			dyn,
+			max(params.drive, 1.0e-4f),
+			params.driveOutputGain,
+			clamp(params.driveMix, 0.0f, 1.0f),
+			dspDcBlockerPole(spec.sampleRate)
+		};
+		return out;
+	}
+
+	/// Extracts Stage 1 (stateful SVF EQ) uniform block from `DspChannelStripGpuParams`.
+	class DspStripSvfParams buildStripSvfParams(DspChannelStripGpuParams p) {
+		DspStripSvfParams out = {p.tracks, p.channels, p.frames, p.bandCount, p.useState, p.band0, p.band1, p.band2, p.band3};
+		return out;
+	}
+
+	/// Extracts Stage 2 (stateful Dynamics) uniform block from `DspChannelStripGpuParams`.
+	class DspStripDynParams buildStripDynParams(DspChannelStripGpuParams p) {
+		DspStripDynParams out = {
+			p.tracks,
+			p.channels,
+			p.frames,
+			p.dyn.isGate,
+			p.dyn.holdSamples,
+			p.dyn.useScHpf,
+			p.useState,
+			p.dyn.thresholdDb,
+			p.dyn.ratio,
+			p.dyn.kneeDb,
+			p.dyn.attackCoeff,
+			p.dyn.releaseCoeff,
+			p.dyn.makeupLinear,
+			p.dyn.hysteresisDb,
+			p.dyn.mix,
+			p.dyn.scHpPole
+		};
+		return out;
+	}
+
+	/// Extracts Stage 3 (parallel 4x/1x Drive) uniform block from `DspChannelStripGpuParams`.
+	class DspStripDriveParams buildStripDriveParams(DspChannelStripGpuParams p) {
+		DspStripDriveParams out = {p.tracks, p.channels, p.frames, p.driveOversample4x, p.useState, p.drive};
+		return out;
+	}
+
+	/// Extracts Stage 4 (stateful DC blocker + wet/dry + Gain/Pan) uniform block from `DspChannelStripGpuParams`.
+	class DspStripFinishParams buildStripFinishParams(DspChannelStripGpuParams p) {
+		DspStripFinishParams out = {p.tracks, p.channels, p.frames, p.enableDrive, p.hasGainRamp, p.useState, p.driveOutputGain, p.driveMix, p.dcPole};
+		return out;
+	}
+
+	/// Builds the shared `DspModDelayGpuParams` uniform block with power-of-2 ring length and quadrature phasor LFO.
+	class DspModDelayGpuParams buildModDelayParams(SignalSpec spec, DspModDelayParams params, DspChannelStripState? state = null) {
+		float sr = (float)spec.sampleRate;
+		float baseDelaySamples = params.baseDelayMs * 0.001f * sr;
+		float modDepthSamples = params.modDepthMs * 0.001f * sr;
+		float spreadExtra = params.voices > 1 ? 0.15f * baseDelaySamples : 0.0f;
+		int minLen = (int)ceil(baseDelaySamples + spreadExtra + modDepthSamples) + 12;
+		if (minLen < 16) { minLen = 16; }
+		int bufLen = DspHelpers.nextPowerOfTwo(minLen);
+		int useDamping = params.dampingHz > 20.0f ? 1 : 0;
+		float dampAlpha = useDamping != 0 ? dspLpAlpha(params.dampingHz, spec.sampleRate) : 1.0f;
+		int writeIdx = 0;
+		long sampleCursor = 0L;
+		if (state != null) {
+			if (state.delayBufLen == bufLen) {
+				writeIdx = state.delayWriteIdx & (bufLen - 1);
+				sampleCursor = state.delaySampleCursor;
+			}
+		}
+		double omega = 6.28318530717958647692 * (double)params.lfoRateHz / (double)spec.sampleRate;
+		float startAngle = DspHelpers.wrapAngleRad((double)params.lfoPhaseOffset + omega * (double)sampleCursor);
+		float dAngle = (float)omega;
+		float chPhase = params.stereoSpread * DSP_HALF_PI;
+		DspModDelayGpuParams out = {
+			spec.tracks,
+			spec.channels,
+			spec.frames,
+			spec.sampleRate,
+			bufLen,
+			bufLen - 1,
+			writeIdx,
+			params.voices,
+			params.pingPong ? 1 : 0,
+			useDamping,
+			state != null ? 1 : 0,
+			0,
+			spec.frames,
+			baseDelaySamples,
+			modDepthSamples,
+			cos(startAngle),
+			sin(startAngle),
+			cos(dAngle),
+			sin(dAngle),
+			cos(chPhase),
+			sin(chPhase),
+			startAngle,
+			dAngle,
+			chPhase,
+			params.feedback,
+			dampAlpha,
+			params.mix,
+			params.stereoSpread
+		};
+		return out;
+	}
+
+	/// Computes the maximum safe block-exact sub-block size where Catmull-Rom delay reads are strictly decoupled from writes.
+	class int modDelaySafeSubBlockFrames(DspModDelayGpuParams p) {
+		float spreadMargin = p.voices > 1 ? 0.5f * p.stereoSpread * 0.25f * p.baseDelaySamples : 0.0f;
+		int safe = (int)floor(p.baseDelaySamples - spreadMargin - p.modDepthSamples) - 4;
+		int maxBuf = p.bufLen - 8;
+		if (safe > maxBuf) { safe = maxBuf; }
+		if (safe > 1024) { safe = 1024; }
+		return safe;
+	}
+
+	/// Creates a sub-block copy of `base` at `[subStart, subStart + subFrames)` with advanced write index and exact LFO phase.
+	class DspModDelayGpuParams buildModDelaySubParams(DspModDelayGpuParams base, DspModDelayParams params, long baseSampleCursor, int subStart, int subFrames) {
+		double omega = 6.28318530717958647692 * (double)params.lfoRateHz / (double)base.sampleRate;
+		float angle = DspHelpers.wrapAngleRad((double)params.lfoPhaseOffset + omega * (double)(baseSampleCursor + (long)subStart));
+		DspModDelayGpuParams sub = {
+			base.tracks,
+			base.channels,
+			base.frames,
+			base.sampleRate,
+			base.bufLen,
+			base.bufMask,
+			(base.writeIdx + subStart) & base.bufMask,
+			base.voices,
+			base.pingPong,
+			base.useDamping,
+			base.useState,
+			subStart,
+			subFrames,
+			base.baseDelaySamples,
+			base.modDepthSamples,
+			cos(angle),
+			sin(angle),
+			base.lfoDCos,
+			base.lfoDSin,
+			base.chPhaseCos,
+			base.chPhaseSin,
+			angle,
+			base.lfoOmega,
+			base.chPhaseStep,
+			base.feedback,
+			base.dampAlpha,
+			base.mix,
+			base.stereoSpread
+		};
+		return sub;
+	}
+
+	/// Advances persistent delay ring write index and LFO sample cursor after processing `frames`.
+	class void advanceModDelayState(DspChannelStripState state, DspModDelayGpuParams p, int frames) {
+		state.delayWriteIdx = (p.writeIdx + frames) & p.bufMask;
+		state.delaySampleCursor = state.delaySampleCursor + (long)frames;
+	}
+
+	/// Builds the sample-rate-invariant 8-line Hadamard FDN reverb layout and uniform block.
+	class DspReverbGpuParams buildReverbParams(SignalSpec spec, DspReverbParams params, DspChannelStripState? state = null) {
+		float sr = (float)spec.sampleRate;
+		int preDelayLen = (int)floor(params.preDelayMs * 0.001f * sr + 0.5f);
+		if (preDelayLen < 1) { preDelayLen = 1; }
+		int cursor = preDelayLen;
+		int apOff0 = cursor;
+		int apLen0 = max(8, (int)floor(dspReverbApBaseMs(0) * params.roomSize * 0.001f * sr + 0.5f));
+		cursor = cursor + apLen0;
+		int apOff1 = cursor;
+		int apLen1 = max(8, (int)floor(dspReverbApBaseMs(1) * params.roomSize * 0.001f * sr + 0.5f));
+		cursor = cursor + apLen1;
+		int apOff2 = cursor;
+		int apLen2 = max(8, (int)floor(dspReverbApBaseMs(2) * params.roomSize * 0.001f * sr + 0.5f));
+		cursor = cursor + apLen2;
+		int apOff3 = cursor;
+		int apLen3 = max(8, (int)floor(dspReverbApBaseMs(3) * params.roomSize * 0.001f * sr + 0.5f));
+		cursor = cursor + apLen3;
+		int modExtra = (int)ceil(params.modDepthMs * 0.001f * sr) + 6;
+		int fOff0 = cursor;
+		int fLen0 = max(32, (int)floor(dspReverbFdnBaseMs(0) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen0;
+		int fOff1 = cursor;
+		int fLen1 = max(32, (int)floor(dspReverbFdnBaseMs(1) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen1;
+		int fOff2 = cursor;
+		int fLen2 = max(32, (int)floor(dspReverbFdnBaseMs(2) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen2;
+		int fOff3 = cursor;
+		int fLen3 = max(32, (int)floor(dspReverbFdnBaseMs(3) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen3;
+		int fOff4 = cursor;
+		int fLen4 = max(32, (int)floor(dspReverbFdnBaseMs(4) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen4;
+		int fOff5 = cursor;
+		int fLen5 = max(32, (int)floor(dspReverbFdnBaseMs(5) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen5;
+		int fOff6 = cursor;
+		int fLen6 = max(32, (int)floor(dspReverbFdnBaseMs(6) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen6;
+		int fOff7 = cursor;
+		int fLen7 = max(32, (int)floor(dspReverbFdnBaseMs(7) * params.roomSize * 0.001f * sr + 0.5f) + modExtra);
+		cursor = cursor + fLen7;
+		int preIdx = 0;
+		int apIdx0 = 0;
+		int apIdx1 = 0;
+		int apIdx2 = 0;
+		int apIdx3 = 0;
+		int fdnIdx0 = 0;
+		int fdnIdx1 = 0;
+		int fdnIdx2 = 0;
+		int fdnIdx3 = 0;
+		int fdnIdx4 = 0;
+		int fdnIdx5 = 0;
+		int fdnIdx6 = 0;
+		int fdnIdx7 = 0;
+		long sampleCursor = 0L;
+		if (state != null && state.reverbStride == cursor) {
+			preIdx = state.reverbPreIdx % preDelayLen;
+			apIdx0 = state.reverbApIdx0 % apLen0;
+			apIdx1 = state.reverbApIdx1 % apLen1;
+			apIdx2 = state.reverbApIdx2 % apLen2;
+			apIdx3 = state.reverbApIdx3 % apLen3;
+			fdnIdx0 = state.reverbFdnIdx0 % fLen0;
+			fdnIdx1 = state.reverbFdnIdx1 % fLen1;
+			fdnIdx2 = state.reverbFdnIdx2 % fLen2;
+			fdnIdx3 = state.reverbFdnIdx3 % fLen3;
+			fdnIdx4 = state.reverbFdnIdx4 % fLen4;
+			fdnIdx5 = state.reverbFdnIdx5 % fLen5;
+			fdnIdx6 = state.reverbFdnIdx6 % fLen6;
+			fdnIdx7 = state.reverbFdnIdx7 % fLen7;
+			sampleCursor = state.reverbSampleCursor;
+		}
+		double omega = 6.28318530717958647692 * (double)params.modRateHz / (double)spec.sampleRate;
+		float startAngle = DspHelpers.wrapAngleRad(omega * (double)sampleCursor);
+		float dAngle = (float)omega;
+
+		DspReverbGpuParams out = {
+			spec.tracks,
+			spec.channels,
+			spec.frames,
+			spec.sampleRate,
+			preDelayLen,
+			cursor,
+			preIdx,
+			state != null ? 1 : 0,
+			0,
+			spec.frames,
+			Int4(apOff0, apOff1, apOff2, apOff3),
+			Int4(apLen0, apLen1, apLen2, apLen3),
+			Int4(apIdx0, apIdx1, apIdx2, apIdx3),
+			Int4(fOff0, fOff1, fOff2, fOff3),
+			Int4(fOff4, fOff5, fOff6, fOff7),
+			Int4(fLen0, fLen1, fLen2, fLen3),
+			Int4(fLen4, fLen5, fLen6, fLen7),
+			Int4(fdnIdx0, fdnIdx1, fdnIdx2, fdnIdx3),
+			Int4(fdnIdx4, fdnIdx5, fdnIdx6, fdnIdx7),
+			Float4(
+				dspReverbLineGain(fLen0 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen1 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen2 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen3 - 4, params.decaySeconds, spec.sampleRate)
+			),
+			Float4(
+				dspReverbLineGain(fLen4 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen5 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen6 - 4, params.decaySeconds, spec.sampleRate),
+				dspReverbLineGain(fLen7 - 4, params.decaySeconds, spec.sampleRate)
+			),
+			params.diffusion,
+			dspLpAlpha(params.dampingHz, spec.sampleRate),
+			params.modDepthMs * 0.001f * sr,
+			cos(startAngle),
+			sin(startAngle),
+			cos(dAngle),
+			sin(dAngle),
+			params.mix,
+			dspHpPole(params.highPassHz, spec.sampleRate),
+			startAngle,
+			dAngle
+		};
+		return out;
+	}
+
+	/// Computes the maximum safe block-exact sub-block size where all 8 FDN lines are decoupled (`<= 1024`).
+	class int reverbSafeSubBlockFrames(DspReverbGpuParams p) {
+		int minLen = p.fdnLenLo.x;
+		if (p.fdnLenLo.y < minLen) { minLen = p.fdnLenLo.y; }
+		if (p.fdnLenLo.z < minLen) { minLen = p.fdnLenLo.z; }
+		if (p.fdnLenLo.w < minLen) { minLen = p.fdnLenLo.w; }
+		if (p.fdnLenHi.x < minLen) { minLen = p.fdnLenHi.x; }
+		if (p.fdnLenHi.y < minLen) { minLen = p.fdnLenHi.y; }
+		if (p.fdnLenHi.z < minLen) { minLen = p.fdnLenHi.z; }
+		if (p.fdnLenHi.w < minLen) { minLen = p.fdnLenHi.w; }
+		int safe = minLen - (int)ceil(p.modDepthSamples) - 6;
+		if (safe > 1024) { safe = 1024; }
+		return safe;
+	}
+
+	/// Creates a sub-block copy of `base` at `[subStart, subStart + subFrames)` with advanced indices and exact LFO phase.
+	class DspReverbGpuParams buildReverbSubParams(DspReverbGpuParams base, DspReverbParams params, long baseSampleCursor, int subStart, int subFrames) {
+		double omega = 6.28318530717958647692 * (double)params.modRateHz / (double)base.sampleRate;
+		float angle = DspHelpers.wrapAngleRad(omega * (double)(baseSampleCursor + (long)subStart));
+		DspReverbGpuParams sub = {
+			base.tracks,
+			base.channels,
+			base.frames,
+			base.sampleRate,
+			base.preDelayLen,
+			base.trackWorkspaceStride,
+			base.preIdx,
+			base.useState,
+			subStart,
+			subFrames,
+			base.apOffset,
+			base.apLen,
+			base.apIdx,
+			base.fdnOffsetLo,
+			base.fdnOffsetHi,
+			base.fdnLenLo,
+			base.fdnLenHi,
+			Int4(
+				(base.fdnIdxLo.x + subStart) % base.fdnLenLo.x,
+				(base.fdnIdxLo.y + subStart) % base.fdnLenLo.y,
+				(base.fdnIdxLo.z + subStart) % base.fdnLenLo.z,
+				(base.fdnIdxLo.w + subStart) % base.fdnLenLo.w
+			),
+			Int4(
+				(base.fdnIdxHi.x + subStart) % base.fdnLenHi.x,
+				(base.fdnIdxHi.y + subStart) % base.fdnLenHi.y,
+				(base.fdnIdxHi.z + subStart) % base.fdnLenHi.z,
+				(base.fdnIdxHi.w + subStart) % base.fdnLenHi.w
+			),
+			base.fdnGainLo,
+			base.fdnGainHi,
+			base.diffusion,
+			base.dampAlpha,
+			base.modDepthSamples,
+			cos(angle),
+			sin(angle),
+			base.lfoDCos,
+			base.lfoDSin,
+			base.mix,
+			base.hpPole,
+			angle,
+			base.lfoOmega
+		};
+		return sub;
+	}
+
+	/// Advances persistent FDN ring indices and LFO sample cursor after processing `frames`.
+	class void advanceReverbState(DspChannelStripState state, DspReverbGpuParams p, int frames) {
+		state.reverbPreIdx = p.preDelayLen > 1 ? ((p.preIdx + frames) % p.preDelayLen) : 0;
+		state.reverbApIdx0 = (p.apIdx.x + frames) % p.apLen.x;
+		state.reverbApIdx1 = (p.apIdx.y + frames) % p.apLen.y;
+		state.reverbApIdx2 = (p.apIdx.z + frames) % p.apLen.z;
+		state.reverbApIdx3 = (p.apIdx.w + frames) % p.apLen.w;
+		state.reverbFdnIdx0 = (p.fdnIdxLo.x + frames) % p.fdnLenLo.x;
+		state.reverbFdnIdx1 = (p.fdnIdxLo.y + frames) % p.fdnLenLo.y;
+		state.reverbFdnIdx2 = (p.fdnIdxLo.z + frames) % p.fdnLenLo.z;
+		state.reverbFdnIdx3 = (p.fdnIdxLo.w + frames) % p.fdnLenLo.w;
+		state.reverbFdnIdx4 = (p.fdnIdxHi.x + frames) % p.fdnLenHi.x;
+		state.reverbFdnIdx5 = (p.fdnIdxHi.y + frames) % p.fdnLenHi.y;
+		state.reverbFdnIdx6 = (p.fdnIdxHi.z + frames) % p.fdnLenHi.z;
+		state.reverbFdnIdx7 = (p.fdnIdxHi.w + frames) % p.fdnLenHi.w;
+		state.reverbSampleCursor = state.reverbSampleCursor + (long)frames;
+	}
+
+	/// Builds the shared Uniform Partitioned Overlap-Add (UPOLA) FFT convolution layout.
+	class DspPartConvParams buildPartConvParams(SignalSpec inSpec, SignalSpec irSpec) {
+		if (irSpec.tracks != 1 && irSpec.tracks != inSpec.tracks) {
+			throw f"fftConvolveBatch: IR tracks ({irSpec.tracks}) must be 1 or match input tracks ({inSpec.tracks})";
+		}
+		if (irSpec.channels != 1 && irSpec.channels != inSpec.channels) {
+			throw f"fftConvolveBatch: IR channels ({irSpec.channels}) must be 1 or match input channels ({inSpec.channels})";
+		}
+		int desired = irSpec.frames < inSpec.frames ? irSpec.frames : inSpec.frames;
+		if (desired < 256) { desired = 256; }
+		if (desired > 1024) { desired = 1024; }
+		int blockSize = DspHelpers.nextPowerOfTwo(desired);
+		int fftSize = blockSize * 2;
+		int log2N = DspHelpers.powerOfTwoLog2(fftSize, "fftConvolveBatch");
+		int numInBlocks = (inSpec.frames + blockSize - 1) / blockSize;
+		int numIrParts = (irSpec.frames + blockSize - 1) / blockSize;
+		DspPartConvParams out = {
+			inSpec.tracks,
+			inSpec.channels,
+			inSpec.frames,
+			irSpec.tracks,
+			irSpec.channels,
+			irSpec.frames,
+			blockSize,
+			fftSize,
+			log2N,
+			numInBlocks,
+			numIrParts,
+			1.0f / (float)fftSize
+		};
+		return out;
+	}
+
+	/// Builds the shared ITU-R BS.1770-4 K-weighted loudness and 4x true-peak metering parameters.
+	class DspLufsGpuParams buildLufsParams(SignalSpec spec) {
+		int chunkFrames = 64;
+		int chunksPerTrack = (spec.frames + chunkFrames - 1) / chunkFrames;
+		int subBlockFrames = spec.sampleRate / 10;
+		if (subBlockFrames < 1) { subBlockFrames = 1; }
+		int numSubBlocks = (spec.frames + subBlockFrames - 1) / subBlockFrames;
+		if (numSubBlocks < 1) { numSubBlocks = 1; }
+		DspLufsGpuParams out = {
+			spec.tracks,
+			spec.channels,
+			spec.frames,
+			spec.sampleRate,
+			chunkFrames,
+			chunksPerTrack,
+			subBlockFrames,
+			numSubBlocks,
+			dspComputeKWeightStage1(spec.sampleRate),
+			dspComputeKWeightStage2(spec.sampleRate)
+		};
+		return out;
+	}
+
+	/// Packs oscillator voice descriptors into GPU-legal `DspOscVoiceGpu` records.
+	class Array<DspOscVoiceGpu> packOscVoices(Vector<DspOscVoiceParams> voices) {
+		int count = voices.length;
+		Array<DspOscVoiceGpu> packed = Array(count < 1 ? 1 : count);
+		for (int i = 0; i < count; i++) {
+			DspOscVoiceParams v = voices[i];
+			float detuneMult = v.detuneCents == 0.0f ? 1.0f : exp2(v.detuneCents / 1200.0f);
+			DspOscVoiceGpu rec = {
+				v.trackIndex,
+				(int)v.waveform,
+				v.frequencyHz * detuneMult,
+				v.endFrequencyHz * detuneMult,
+				v.phase,
+				v.pulseWidth,
+				v.startGain,
+				v.endGain,
+				dspPanGainL(v.pan),
+				dspPanGainR(v.pan)
+			};
+			packed[i] = rec;
+		}
+		return packed;
+	}
+
+	/// Packs sample playback voice descriptors into GPU-legal `DspSampleVoiceGpu` records.
+	class Array<DspSampleVoiceGpu> packSampleVoices(Vector<DspSampleVoiceParams> voices) {
+		int count = voices.length;
+		Array<DspSampleVoiceGpu> packed = Array(count < 1 ? 1 : count);
+		for (int i = 0; i < count; i++) {
+			DspSampleVoiceParams v = voices[i];
+			DspSampleVoiceGpu rec = {
+				v.sourceTrack,
+				v.targetTrack,
+				v.startPosition,
+				v.playbackRate,
+				v.endPlaybackRate,
+				v.startGain,
+				v.endGain,
+				dspPanGainL(v.pan),
+				dspPanGainR(v.pan),
+				v.loopStart,
+				v.loopEnd
+			};
+			packed[i] = rec;
+		}
+		return packed;
+	}
+
+	/// Estimates parabolic-refined YIN pitch period in samples from a CMNDF vector (`minLag..maxLag`).
+	class float refineYinPeriod(Vector<float> cmndf, int minLag) {
+		if (cmndf.length < 3) { return (float)minLag; }
+		int bestIdx = -1;
+		for (int i = 1; i < cmndf.length - 1; i++) {
+			if (cmndf[i] < 0.15f && cmndf[i] <= cmndf[i - 1] && cmndf[i] <= cmndf[i + 1]) {
+				bestIdx = i;
+				break;
+			}
+		}
+		if (bestIdx < 0) {
+			bestIdx = 0;
+			float bestVal = cmndf[0];
+			for (int i = 1; i < cmndf.length; i++) {
+				if (cmndf[i] < bestVal) {
+					bestVal = cmndf[i];
+					bestIdx = i;
+				}
+			}
+		}
+		float lag = (float)(minLag + bestIdx);
+		if (bestIdx > 0 && bestIdx < cmndf.length - 1) {
+			float ym = cmndf[bestIdx - 1];
+			float y0 = cmndf[bestIdx];
+			float yp = cmndf[bestIdx + 1];
+			float denom = ym - 2.0f * y0 + yp;
+			if (dspAbs(denom) > 1.0e-12f) {
+				float offset = clamp(0.5f * (ym - yp) / denom, -0.5f, 0.5f);
+				lag = lag + offset;
+			}
+		}
+		return max(lag, 2.0f);
+	}
+
+	/// Finds the positive peak frame offset inside the first period `[0, ceil(period)]` of `track` for phase-aligned TD-PSOLA grains.
+	class float findTrackPeakOffset(SignalBuffer input, int track, float period) {
+		input.ensureCpuResident();
+		int limit = (int)ceil(period);
+		if (limit > input.spec.frames) { limit = input.spec.frames; }
+		if (limit < 1) { return 0.0f; }
+		int planeBase = track * input.spec.channels * input.spec.frames;
+		int bestIdx = 0;
+		float bestVal = input.data[planeBase];
+		for (int f = 1; f < limit; f++) {
+			float v = input.data[planeBase + f];
+			if (v > bestVal) {
+				bestVal = v;
+				bestIdx = f;
+			}
+		}
+		return (float)bestIdx;
+	}
+
+	/// Evaluates a pitch-ratio contour linearly at frame position `pos`.
+	class float sampleRatioContour(float pos, int frames, Vector<float> contour, float baseRatio) {
+		if (contour.isEmpty()) { return baseRatio; }
+		if (contour.length == 1 || frames <= 1) { return clamp(contour[0], 0.25f, 4.0f); }
+		float u = clamp(pos / (float)(frames - 1), 0.0f, 1.0f) * (float)(contour.length - 1);
+		int i0 = (int)floor(u);
+		if (i0 >= contour.length - 1) { return clamp(contour[contour.length - 1], 0.25f, 4.0f); }
+		float frac = u - (float)i0;
+		float val = contour[i0] * (1.0f - frac) + contour[i0 + 1] * frac;
+		return clamp(val, 0.25f, 4.0f);
+	}
+
+	/// Generates monotonically increasing synthesis pitch marks for one track from `(period, peakOffset, params)`.
+	class Vector<float> buildTrackPsolaMarks(int frames, float period, float peakOffset, DspPitchShiftParams params, float baseRatio) {
+		Vector<float> marks = [];
+		float safePeriod = max(period, 4.0f);
+		float r0 = DspHelpers.sampleRatioContour(0.0f, frames, params.ratioContour, baseRatio);
+		float ts0 = safePeriod / r0;
+		float startPos = peakOffset;
+		while (startPos > 0.0f) { startPos = startPos - ts0; }
+		startPos = startPos - ts0;
+		float pos = startPos;
+		float maxPos = (float)frames + safePeriod * 2.0f;
+		int guard = 0;
+		int maxMarks = frames + 64;
+		while (pos <= maxPos && guard < maxMarks) {
+			marks.push(pos);
+			float r = DspHelpers.sampleRatioContour(pos, frames, params.ratioContour, baseRatio);
+			float step = max(safePeriod / r, 2.0f);
+			pos = pos + step;
+			guard = guard + 1;
+		}
+		if (marks.length < 2) {
+			marks.push(0.0f);
+			marks.push((float)frames);
+		}
+		return marks;
+	}
+}

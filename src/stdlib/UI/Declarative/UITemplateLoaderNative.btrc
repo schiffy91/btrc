@@ -1,0 +1,19 @@
+//! Native OS filesystem template reader and mtime/inode version token provider.
+
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+
+/// Provides file reading and `FileSnapshot` version tokens for `UITemplate` on native OS targets.
+class UITemplateFileProvider {
+	/// Returns a stable version token capturing device, inode, size, mode, mtime, and ctime for `path`.
+	class string versionToken(string path) {
+		FileSnapshot? current = FileSystem.inspect(path, true);
+		if (current == null || current.kind() != FILE_REGULAR) {
+			throw f"UITemplateCache.load: template file not found: {path}";
+		}
+		return current.cacheToken().toHex();
+	}
+
+	/// Reads the UTF-8 contents of `path` from the native filesystem.
+	class string readText(string path) { return FileSystem.readText(path); }
+}

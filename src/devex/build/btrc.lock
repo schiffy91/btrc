@@ -1,0 +1,1 @@
+{"manifest-hash":"344915f8f73339692668e26a8df9ef79125bbf68ca6ad83b19a895524dd7f4ce","packages":[{"dependencies":{},"manifest-hash":"380bc16518750346376e08c584bc8d44302d56eff3b335719788289ba69a162d","name":"btrc_build","source":{"path":"."}}],"root":"btrc_build","schema":3}

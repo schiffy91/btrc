@@ -118,6 +118,36 @@ class ClassLowerer:
         self._callable_boundaries = callable_boundaries
         self._exceptions = exceptions
         self._pack_alignments: dict[int, int | None] = {}
+        self._class_shard_loads: list[int] = []
+
+    def reset_shard_loads(self) -> None:
+        self._class_shard_loads = []
+
+    @staticmethod
+    def method_shard_weight(body) -> int:
+        if body is None:
+            return 1
+        weight = 0
+        stack = [body]
+        while stack:
+            cur = stack.pop()
+            weight += 1
+            stmts = getattr(cur, "statements", None)
+            if stmts:
+                stack.extend(stmts)
+            cases = getattr(cur, "cases", None)
+            if cases:
+                stack.extend(cases)
+            body_field = getattr(cur, "body", None)
+            if isinstance(body_field, list):
+                stack.extend(body_field)
+            elif body_field is not None:
+                stack.append(body_field)
+            for attr in ("then_block", "else_block", "if_stmt", "try_block", "catch_block", "finally_block"):
+                child = getattr(cur, attr, None)
+                if child is not None:
+                    stack.append(child)
+        return weight
 
     def lower_declaration(self, declaration):
         return self.emit_class_decl(
@@ -1764,43 +1794,50 @@ class ClassLowerer:
             decl = replace(decl, name=specialization.symbol, generic_params=[])
         self._session.current_class = cls_info
         self._session.current_class_name = source_name
-        self._emit_class_struct(
-            decl,
-            cls_info,
-            source_declaration,
+        sharded = specialization is None and self._session.declarations_elsewhere and self._session.shard_count > 1
+        primary_shard = (
+            specialization is not None or not self._session.declarations_elsewhere or self._session.shard_index == 0
         )
-        self.emit_static_fields(
-            decl,
-        )
-        self.emit_class_callable_declarations(
-            decl,
-            cls_info,
-            selected_callables,
-        )
-        self.emit_constructor(
-            decl,
-            cls_info,
-        )
-        destructor_hook = self.emit_destructor(
-            decl,
-            cls_info,
-        )
-        visitor_name = None
-        specialized_type = TypeExpr(
-            base=source_name,
-            generic_args=list(specialization.type_arguments) if specialization is not None else [],
-        )
-        if self._cycles.type_needs_visitor(specialized_type, set()):
-            self.emit_class_visitor(
-                decl.name,
-                specialized_type,
-                cls_info.instance_storage,
+        if primary_shard:
+            self._emit_class_struct(
+                decl,
+                cls_info,
+                source_declaration,
             )
-            visitor_name = self._cycles.visitor_symbol(decl.name)
-        interface_count = self.emit_interface_bindings(decl.name, cls_info)
-        self._ownership.emit_arc_descriptor(decl.name, visitor_name, destructor_hook, interface_count)
+            self.emit_static_fields(
+                decl,
+            )
+            self.emit_class_callable_declarations(
+                decl,
+                cls_info,
+                selected_callables,
+            )
+            self.emit_constructor(
+                decl,
+                cls_info,
+            )
+            destructor_hook = self.emit_destructor(
+                decl,
+                cls_info,
+            )
+            visitor_name = None
+            specialized_type = TypeExpr(
+                base=source_name,
+                generic_args=list(specialization.type_arguments) if specialization is not None else [],
+            )
+            if self._cycles.type_needs_visitor(specialized_type, set()):
+                self.emit_class_visitor(
+                    decl.name,
+                    specialized_type,
+                    cls_info.instance_storage,
+                )
+                visitor_name = self._cycles.visitor_symbol(decl.name)
+            interface_count = self.emit_interface_bindings(decl.name, cls_info)
+            self._ownership.emit_arc_descriptor(decl.name, visitor_name, destructor_hook, interface_count)
         own_methods = set()
         own_properties = set()
+        sharded_methods: list[MethodDecl] = []
+        sharded_weights: list[int] = []
         for member in decl.members:
             if isinstance(member, MethodDecl) and (not member.is_constructor) and (member.name != "__del__"):
                 own_methods.add(member.name)
@@ -1812,30 +1849,64 @@ class ClassLowerer:
                     and member.gpu is None
                     and (selected_callables is None or ("method", member.name) in selected_callables)
                 ):
-                    self.emit_method(
+                    if not sharded:
+                        self.emit_method(
+                            decl,
+                            member,
+                        )
+                    else:
+                        sharded_methods.append(member)
+                        sharded_weights.append(ClassLowerer.method_shard_weight(member.body))
+            elif isinstance(member, PropertyDecl):
+                if primary_shard:
+                    self.emit_property(
                         decl,
                         member,
+                        selected_callables,
                     )
-            elif isinstance(member, PropertyDecl):
-                self.emit_property(
+                own_properties.add(member.name)
+        if sharded:
+            if len(self._class_shard_loads) != self._session.shard_count:
+                self._class_shard_loads = [0] * self._session.shard_count
+            self._class_shard_loads[0] += 25
+        if sharded and sharded_methods:
+            count = len(sharded_methods)
+            order = list(range(count))
+            for outer in range(1, count):
+                key_idx = order[outer]
+                key_weight = sharded_weights[key_idx]
+                inner = outer - 1
+                while inner >= 0 and sharded_weights[order[inner]] < key_weight:
+                    order[inner + 1] = order[inner]
+                    inner -= 1
+                order[inner + 1] = key_idx
+            assigned = [0] * count
+            for idx in order:
+                best_bin = 0
+                best_load = self._class_shard_loads[0]
+                for b in range(1, self._session.shard_count):
+                    if self._class_shard_loads[b] < best_load:
+                        best_load = self._class_shard_loads[b]
+                        best_bin = b
+                assigned[idx] = best_bin
+                self._class_shard_loads[best_bin] = best_load + sharded_weights[idx]
+            for idx, member in enumerate(sharded_methods):
+                if assigned[idx] == self._session.shard_index:
+                    self.emit_method(decl, member)
+        if primary_shard:
+            if cls_info.parent and cls_info.parent in self._analyzed.class_table:
+                self.emit_inherited_methods(
                     decl,
-                    member,
+                    cls_info,
+                    own_methods,
                     selected_callables,
                 )
-                own_properties.add(member.name)
-        if cls_info.parent and cls_info.parent in self._analyzed.class_table:
-            self.emit_inherited_methods(
+            self.emit_inherited_properties(
                 decl,
                 cls_info,
-                own_methods,
+                own_properties,
                 selected_callables,
             )
-        self.emit_inherited_properties(
-            decl,
-            cls_info,
-            own_properties,
-            selected_callables,
-        )
         self._session.current_class = None
         self._session.current_class_name = ""
 

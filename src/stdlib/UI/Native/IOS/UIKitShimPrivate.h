@@ -126,6 +126,8 @@ enum {
 	CADisplayLink* displayLink;
 	BOOL displayFrameActive;
 	unsigned long long displayFrameSeq;
+	int batchDepth;
+	BOOL batchPlacementPending;
 }
 @end
 

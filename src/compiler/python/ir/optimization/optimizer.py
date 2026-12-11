@@ -13,9 +13,11 @@ from ..lowering.ownership import CycleReturnBoundaryLowerer
 from ..lowering.types import CodegenError
 from ..nodes import (
     CType,
+    IRAddressOf,
     IRBlock,
     IRCall,
     IRCast,
+    IRCompoundLiteral,
     IRCxxNew,
     IRDoWhile,
     IREnumDef,
@@ -33,6 +35,7 @@ from ..nodes import (
     IRHelperDecl,
     IRIf,
     IRInclude,
+    IRInitializerList,
     IRLabel,
     IRLiteral,
     IRMacroDef,
@@ -43,6 +46,7 @@ from ..nodes import (
     IRParam,
     IRStmtExpr,
     IRStructDef,
+    IRStructForward,
     IRSwitch,
     IRTaggedUnionDef,
     IRTypedefDef,
@@ -170,6 +174,8 @@ class IROptimizer:
                 self._prune_externs(self._module.helper_decls)
             self._prune_program_reachability()
             self._prune_gpu_entries()
+        elif self._for_archive:
+            self._prune_program_reachability()
         self._apply_error_effects()
         ArcElisionPass(self._module).run()
         self._delete_unneeded_program_boundaries()
@@ -180,6 +186,7 @@ class IROptimizer:
         self._order_prototypes()
         self._renumber_adapters()
         self._renumber_temporaries()
+        self._hoist_arc_descriptors()
         self._materialize_runtime_support(helpers)
         if not self._module.freestanding:
             # Keep the standalone Stage-5 API complete; the application
@@ -364,15 +371,28 @@ class IROptimizer:
                 cls._scan_identifiers(pattern, node.text, out)
 
     @classmethod
-    def plan_type_declarations(cls, module: IRModule) -> list[TypeDeclaration]:
+    def plan_type_declarations(cls, module: IRModule, *, canonical: bool = False) -> list[TypeDeclaration]:
         """Return the stable strict-C dependency order for typed declarations."""
 
+        if canonical:
+            enums = [
+                *(d for d in module.enum_defs if not d.name),
+                *sorted((d for d in module.enum_defs if d.name), key=lambda declaration: declaration.name),
+            ]
+            typedefs = sorted(module.typedef_defs, key=lambda declaration: declaration.name)
+            tagged = sorted(module.tagged_union_defs, key=lambda declaration: declaration.name)
+            structs = sorted(module.struct_defs, key=lambda declaration: declaration.name)
+        else:
+            enums = module.enum_defs
+            typedefs = module.typedef_defs
+            tagged = module.tagged_union_defs
+            structs = module.struct_defs
         declarations: tuple[TypeDeclaration, ...] = (
-            *module.enum_defs,
+            *enums,
             *sorted(module.function_pointer_typedefs, key=lambda declaration: declaration.name),
-            *module.typedef_defs,
-            *module.tagged_union_defs,
-            *module.struct_defs,
+            *typedefs,
+            *tagged,
+            *structs,
         )
         if not declarations:
             return []
@@ -395,13 +415,13 @@ class IROptimizer:
         return cls._stable_type_order(declarations, dependencies)
 
     @classmethod
-    def refresh_type_declarations(cls, module: IRModule) -> None:
+    def refresh_type_declarations(cls, module: IRModule, *, canonical: bool = False) -> None:
         """Refresh the module's derived strict-C declaration order."""
 
-        planned = cls.plan_type_declarations(module)
+        planned = cls.plan_type_declarations(module, canonical=canonical)
         module.record_type_declaration_plan(planned)
         for unit in module.native_units.values():
-            cls.refresh_type_declarations(unit)
+            cls.refresh_type_declarations(unit, canonical=canonical)
 
     @staticmethod
     def _provided_type_names_for_order(declaration: TypeDeclaration) -> Iterable[str]:
@@ -587,10 +607,20 @@ class IROptimizer:
                 for function in self._module.function_defs
                 if not function.is_static and function.name not in self._unneeded_instances
             }
+        elif self._for_archive:
+            live_functions |= {
+                function.name
+                for function in self._module.function_defs
+                if (not function.is_static or function.name.startswith("btrc_") or function.archive_export)
+                and function.name not in self._unneeded_instances
+            }
         live_globals = {
             name
             for name, declarations in self._globals_by_name.items()
-            if any(self._is_global_root(declaration) for declaration in declarations)
+            if any(
+                self._is_global_root(declaration) or (self._for_archive and not declaration.is_static)
+                for declaration in declarations
+            )
         }
         self._scan_macro_replacements(
             self._identifier_pattern(self._function_names),
@@ -1254,6 +1284,69 @@ class IROptimizer:
             key=lambda declaration: positions[declaration.name],
         )
         self._module.function_decls = [*external, *defined]
+        if self._module_unit and len(self._module.struct_forwards) > 1:
+            by_name: dict[str, IRStructForward] = {}
+            for forward in self._module.struct_forwards:
+                if forward.name not in by_name:
+                    by_name[forward.name] = forward
+            self._module.struct_forwards = [by_name[name] for name in sorted(by_name)]
+
+    def _hoist_arc_descriptors(self) -> None:
+        """Hoist inline fallback ARC descriptor compound literals into file-scope
+        ``static const __btrc_arc_type __btrc_fb_N`` globals (mirrors Optimizer.btrc)."""
+        by_key: dict[str, str] = {}
+        added: list[IRGlobalDecl] = []
+
+        def _visit(root: object) -> None:
+            for node in IRNode.walk_value(root):
+                if isinstance(node, IRAddressOf) and isinstance(node.expr, IRCompoundLiteral):
+                    lit = node.expr
+                    if (
+                        lit.c_type is not None
+                        and lit.c_type.text == "__btrc_arc_type"
+                        and len(lit.fields) == 5
+                        and [name for name, _ in lit.fields] == ["visit", "destroy", "hook", "guard", "raise"]
+                    ):
+                        v0, v1, v2, v3, v4 = (value for _, value in lit.fields)
+                        ok0 = (isinstance(v0, IRLiteral) and v0.text == "NULL") or isinstance(v0, IRFunctionRef)
+                        ok1 = isinstance(v1, IRFunctionRef)
+                        ok_rest = all(isinstance(v, IRLiteral) and v.text == "NULL" for v in (v2, v3, v4))
+                        if ok0 and ok1 and ok_rest:
+                            visit_key = v0.name if isinstance(v0, IRFunctionRef) else "NULL"
+                            key = f"{visit_key}|{v1.name}"
+                            global_name = by_key.get(key)
+                            if global_name is None:
+                                global_name = f"__btrc_fb_{len(added)}"
+                                by_key[key] = global_name
+                                added.append(
+                                    IRGlobalDecl(
+                                        c_type=CType(text="const __btrc_arc_type"),
+                                        name=global_name,
+                                        init=IRInitializerList(
+                                            elements=[
+                                                v0,
+                                                v1,
+                                                IRLiteral(text="NULL"),
+                                                IRLiteral(text="NULL"),
+                                                IRLiteral(text="NULL"),
+                                                IRLiteral(text="NULL"),
+                                                IRLiteral(text="0"),
+                                            ]
+                                        ),
+                                        is_static=True,
+                                        is_extern=False,
+                                    )
+                                )
+                            node.expr = IRVar(name=global_name)
+
+        for function in self._module.function_defs:
+            if function.body is not None:
+                _visit(function.body)
+        for declaration in self._module.objective_c_classes:
+            for method in declaration.methods:
+                if method.body is not None:
+                    _visit(method.body)
+        self._module.global_decls.extend(added)
 
     def _normalize_unused_parameters(self) -> None:
         for function in self._module.function_defs:
@@ -1343,13 +1436,16 @@ class IROptimizer:
     def _structured_runtime_headers(self) -> set[str]:
         """Return hosted headers required directly by live structured IR."""
         headers = set()
-        if any(
-            (isinstance(node, CType) and ("_Atomic(" in node.text or node.text == "memory_order"))
-            or (isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee.startswith("atomic_"))
-            or (isinstance(node, IRVar) and node.name.startswith(("memory_order_", "ATOMIC_")))
-            for node in IRNode.walk_value(self._module)
-        ):
-            headers.add("stdatomic.h")
+        for node in IRNode.walk_value(self._module):
+            if isinstance(node, CType):
+                if "_Atomic(" in node.text or node.text == "memory_order":
+                    headers.add("stdatomic.h")
+                if "struct termios" in node.text:
+                    headers.add("termios.h")
+            elif (isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee.startswith("atomic_")) or (
+                isinstance(node, IRVar) and node.name.startswith(("memory_order_", "ATOMIC_"))
+            ):
+                headers.add("stdatomic.h")
         return headers
 
     def _remove_generated_preprocessor(self) -> tuple[IRInclude | IRMacroDef, ...]:

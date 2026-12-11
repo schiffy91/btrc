@@ -727,7 +727,7 @@ class NativeDeclarationImporter:
             return NativeHeaderRead(tuple(commands[members[0]]), tuple(members))
         payload = {
             "schema": "btrc.native-requests.v1",
-            "requests": [self._reader_selection(commands[member], str(member)) for member in members],
+            "requests": [self._reader_selection(commands[member], str(pos)) for pos, member in enumerate(members)],
         }
         return NativeHeaderRead((key[0], "--batch=-", *key[1:]), tuple(members), json.dumps(payload))
 
@@ -789,7 +789,7 @@ class NativeDeclarationImporter:
                     if len(members) == 1:
                         responses[index] = (source, ())
                     else:
-                        identities = [str(member) for member in members]
+                        identities = [str(pos) for pos in range(len(members))]
                         responses.update(
                             zip(members, NativeHeaderCodec().decode_batch(source, identities), strict=True)
                         )
@@ -854,7 +854,12 @@ class NativeDeclarationImporter:
                     {
                         item.value
                         for item in plan.declarations
-                        if item.kind == "pkg-config" and item.selected_for(plan.target)
+                        if item.kind == "pkg-config"
+                        and item.selected_for(plan.target)
+                        and not (
+                            item.package != binding.package
+                            and (binding.package.startswith("btrc_stdlib_") or item.package.startswith("btrc_stdlib_"))
+                        )
                     }
                 )
             ),
@@ -881,8 +886,13 @@ class NativeDeclarationImporter:
         if binding.language == "c++":
             for directory in self._cxx_toolchain_includes(binding.standard, target, sysroot):
                 arguments.extend(("-isystem", directory))
+        binding_is_stdlib = binding.package.startswith("btrc_stdlib_")
         for declaration in plan.declarations:
             if not declaration.selected_for(plan.target):
+                continue
+            if declaration.package != binding.package and (
+                binding_is_stdlib or declaration.package.startswith("btrc_stdlib_")
+            ):
                 continue
             if declaration.kind == "include-directory":
                 arguments.extend(("-I", declaration.value))

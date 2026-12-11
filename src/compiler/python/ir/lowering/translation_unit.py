@@ -184,6 +184,11 @@ class TranslationUnitLowerer:
         if shared:
             class_views = tuple(view for view in class_views if not self._foreign(view.declaration))
             method_views = tuple(view for view in method_views if not self._foreign(view.declaration))
+            if self._session.shard_count > 1:
+                shard_idx = self._session.shard_index
+                shard_cnt = self._session.shard_count
+                class_views = tuple(v for i, v in enumerate(class_views) if i % shard_cnt == shard_idx)
+                method_views = tuple(v for i, v in enumerate(method_views) if i % shard_cnt == shard_idx)
         self._emit_includes()
         if not shared:
             self._emit_forward_decls()
@@ -325,6 +330,8 @@ class TranslationUnitLowerer:
         """Collect typed type and callable declarations."""
         function_decls: list[IRFunctionDecl] = []
         reachability = self._session.stdlib_reachability
+        if self._session.declarations_elsewhere and self._session.shard_index != 0:
+            return
         for decl in self._analyzed.program.declarations:
             if isinstance(getattr(decl, "source_file", None), NativeHeaderSource) and not isinstance(
                 decl, InterfaceDecl
@@ -407,6 +414,8 @@ class TranslationUnitLowerer:
         with external linkage because their names are program-wide.
         """
         reachability = self._session.stdlib_reachability
+        if self._session.declarations_elsewhere and self._session.shard_index != 0:
+            return
         for decl in self._analyzed.program.declarations:
             if isinstance(decl, EnumDecl | RichEnumDecl):
                 if reachability is not None and not reachability.reaches(decl):
@@ -416,12 +425,19 @@ class TranslationUnitLowerer:
                 with self._owning(decl):
                     self._declarations.emit_enum_decl(decl)
 
+    def _group_of_declaration(self, declaration) -> str:
+        source_file = getattr(declaration, "source_file", None)
+        if isinstance(source_file, NativeHeaderSource):
+            module = str(source_file)
+            return self._groups.group_of(module) if module else CompilationGroups.PROGRAM
+        return self._groups.group_of(source_file)
+
     def _foreign(self, declaration) -> bool:
         """Whether module-unit lowering assigns `declaration` to another group."""
         return (
             self._groups is not None
             and self._session.owned_group is not None
-            and self._groups.group_of(getattr(declaration, "source_file", None)) != self._session.owned_group
+            and self._group_of_declaration(declaration) != self._session.owned_group
         )
 
     @contextmanager
@@ -436,7 +452,7 @@ class TranslationUnitLowerer:
         owner = None
         previous_foreign = self._session.foreign_body
         if self._groups is not None and self._session.owned_group is not None:
-            owner = self._groups.group_of(getattr(declaration, "source_file", None))
+            owner = self._group_of_declaration(declaration)
             self._session.foreign_body = owner != self._session.owned_group
         try:
             yield
@@ -473,7 +489,12 @@ class TranslationUnitLowerer:
         """Emit the dispatchers of every interface this module unit calls."""
         module = self._session.module
         callees = set()
-        for root in (*module.function_defs, *module.global_decls, *module.objective_c_classes):
+        for root in (
+            *module.function_defs,
+            *module.global_decls,
+            *module.objective_c_classes,
+            *self._exceptions.pending_native_handler_bodies(),
+        ):
             for node in root.walk():
                 if isinstance(node, IRCall) and isinstance(node.callee, str):
                     callees.add(node.callee)
@@ -490,7 +511,7 @@ class TranslationUnitLowerer:
                 if isinstance(decl, InterfaceDecl)
                 and isinstance(getattr(decl, "source_file", None), NativeHeaderSource)
             }
-            if self._session.owned_group == CompilationGroups.PROGRAM
+            if self._session.owned_group == CompilationGroups.PROGRAM and self._session.shard_index == 0
             else set()
         )
         reachability = self._session.stdlib_reachability
@@ -502,11 +523,13 @@ class TranslationUnitLowerer:
 
     def _emit_declarations(self):
         """Emit executable and non-executable top-level declarations."""
+        self._classes.reset_shard_loads()
         emitted_globals = set()
         native_adapters = set()
         declarations = self._analyzed.program.declarations
         reachability = self._session.stdlib_reachability
         shared = self._session.declarations_elsewhere
+        owned_func_ordinal = 0
         # A module unit emits the dispatchers its own IR calls once its bodies
         # are lowered (_emit_referenced_interfaces); the tables come with the
         # shared declarations.
@@ -518,6 +541,30 @@ class TranslationUnitLowerer:
             # Every unit lowers the whole directive list in source order; an
             # imported C source is still included only by its own group.
             if shared and self._foreign(decl) and not isinstance(decl, PreprocessorDirective):
+                continue
+            if (
+                shared
+                and self._session.shard_index != 0
+                and not isinstance(decl, (ClassDecl, FunctionDecl, PreprocessorDirective))
+            ):
+                continue
+            if (
+                shared
+                and isinstance(decl, FunctionDecl)
+                and not isinstance(getattr(decl, "source_file", None), NativeHeaderSource)
+            ):
+                if decl.body is not None and decl.gpu is None and self._session.shard_count > 1:
+                    emit_fn = (owned_func_ordinal % self._session.shard_count) == self._session.shard_index
+                    owned_func_ordinal += 1
+                    if not emit_fn:
+                        continue
+                elif self._session.shard_index != 0:
+                    continue
+            if (
+                shared
+                and self._session.shard_index != 0
+                and isinstance(getattr(decl, "source_file", None), NativeHeaderSource)
+            ):
                 continue
             with self._stamping_sources(decl):
                 if (
@@ -934,7 +981,9 @@ class TranslationUnitLowerer:
         directive, payload = match.groups()
         if directive == "include":
             include = self._parse_include(payload, text)
-            if self._session.foreign_body and include.header.endswith(".c"):
+            if (
+                self._session.foreign_body or (self._session.declarations_elsewhere and self._session.shard_index > 0)
+            ) and include.header.endswith(".c"):
                 # An imported C source defines symbols: only its importing
                 # group's unit includes it, and others call its declarations.
                 return

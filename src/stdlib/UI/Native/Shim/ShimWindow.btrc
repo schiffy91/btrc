@@ -5,6 +5,8 @@ import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.App;
+import Library.UI.Native.ContextInteraction;
+import Library.UI.Native.ViewportMetrics;
 import Library.Media.Image;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.DisplayFrameRegistration;
@@ -94,6 +96,8 @@ class ShimKeys {
 		if (key == (unsigned int)BTRC_SHIM_KEY_END) { return APP_KEY_END; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_UP) { return APP_KEY_PAGE_UP; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_PAGE_DOWN) { return APP_KEY_PAGE_DOWN; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_F10) { return APP_KEY_F10; }
+		if (key == (unsigned int)BTRC_SHIM_KEY_MENU) { return APP_KEY_MENU; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LSHIFT) { return APP_KEY_LEFT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_RSHIFT) { return APP_KEY_RIGHT_SHIFT; }
 		if (key == (unsigned int)BTRC_SHIM_KEY_LALT) { return APP_KEY_LEFT_ALT; }
@@ -248,6 +252,13 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	private Vector<DisplayFrameRegistration> _displayFrameHandlers = [];
 	private bool _displayFrameActive = false;
 	private unsigned long long _displayFrameSequence = 0ULL;
+	private bool _liveResizing = false;
+	private int _batchDepth = 0;
+	private unsigned long long _pointerTimestampNs = 0ULL;
+	private bool _pointerDirectTouch = false;
+	private ContextActionDispatcher _contextDispatcher = ContextActionDispatcher();
+	private int _longPressViewId = 0;
+	private bool _longPressConsumedCurrentTouch = false;
 
 	public ShimWindow(ShimContext context, string title, double width, double height, IScopeRetirer? scopeRetirer = null) {
 		if (!Math.isFinite(width) || !Math.isFinite(height) || width <= 0.0 || height <= 0.0) { throw "Invalid window content size"; }
@@ -281,7 +292,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.requestedVisible = current.requestedVisible; state.nativeVisible = current.nativeVisible; state.minimized = current.minimized;
 		state.windowActive = current.windowActive; state.applicationActivity = current.applicationActivity; state.exposure = current.exposure;
-		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision; return state;
+		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision;
+		state.liveResizing = current.liveResizing;
+		state.safeAreaTop = current.safeAreaTop; state.safeAreaBottom = current.safeAreaBottom;
+		state.safeAreaLeft = current.safeAreaLeft; state.safeAreaRight = current.safeAreaRight;
+		state.inputModality = current.inputModality; return state;
 	}
 
 	private void refreshWindowState() {
@@ -296,7 +311,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			next.refreshRateMillihertz = btrcShimWindowRefreshRateMillihertz(self._window); next.displayId = btrcShimWindowDisplayId(self._window);
 			pixelWidth = btrcShimWindowPixelWidth(self._window); pixelHeight = btrcShimWindowPixelHeight(self._window);
 			hidden = btrcShimWindowIsHidden(self._window); minimized = btrcShimWindowIsMinimized(self._window);
+			double safeTop = 0.0; double safeBottom = 0.0; double safeLeft = 0.0; double safeRight = 0.0;
+			btrcShimWindowSafeAreaInsets(self._window, &safeTop, &safeBottom, &safeLeft, &safeRight);
+			next.safeAreaTop = safeTop; next.safeAreaBottom = safeBottom; next.safeAreaLeft = safeLeft; next.safeAreaRight = safeRight;
 		}
+		next.inputModality = ViewportMetrics.modalityFromNativeCode(btrcShimInputModality());
 		next.requestedVisible = self._requestedVisible;
 		next.nativeVisible = self.isOpen() && !hidden;
 		next.minimized = minimized;
@@ -305,7 +324,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (!next.nativeVisible) { next.exposure = WINDOW_EXPOSURE_NOT_EXPOSED; next.notExposedReason = WINDOW_EXPOSURE_REASON_HIDDEN; }
 		else if (next.minimized) { next.exposure = WINDOW_EXPOSURE_NOT_EXPOSED; next.notExposedReason = WINDOW_EXPOSURE_REASON_MINIMIZED; }
 		next.presentable = next.nativeVisible && !next.minimized && !self._suspended && pixelWidth > 0 && pixelHeight > 0;
-		if (old != null && old.width == next.width && old.height == next.height && old.backingScale == next.backingScale && old.refreshRateMillihertz == next.refreshRateMillihertz && old.displayId == next.displayId && old.requestedVisible == next.requestedVisible && old.nativeVisible == next.nativeVisible && old.minimized == next.minimized && old.windowActive == next.windowActive && old.applicationActivity == next.applicationActivity && old.exposure == next.exposure && old.notExposedReason == next.notExposedReason && old.presentable == next.presentable) { return; }
+		next.liveResizing = self.isOpen() && self._liveResizing;
+		if (old != null && old.width == next.width && old.height == next.height && old.backingScale == next.backingScale && old.refreshRateMillihertz == next.refreshRateMillihertz && old.displayId == next.displayId && old.requestedVisible == next.requestedVisible && old.nativeVisible == next.nativeVisible && old.minimized == next.minimized && old.windowActive == next.windowActive && old.applicationActivity == next.applicationActivity && old.exposure == next.exposure && old.notExposedReason == next.notExposedReason && old.presentable == next.presentable && old.liveResizing == next.liveResizing && old.safeAreaTop == next.safeAreaTop && old.safeAreaBottom == next.safeAreaBottom && old.safeAreaLeft == next.safeAreaLeft && old.safeAreaRight == next.safeAreaRight && old.inputModality == next.inputModality) { return; }
 		if (old != null && old.stateRevision == 9223372036854775807LL) { throw "Window state revisions exhausted"; }
 		next.stateRevision = old == null ? 1LL : old.stateRevision + 1LL; self._state = next;
 		var channel = self._stateChannel;
@@ -583,8 +603,19 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		return revision != self._paintedRevision || (self._wakeAt != 0ULL && btrcShimTicksNS() >= self._wakeAt);
 	}
 
-	/* When a painted view asked to be redrawn (a caret blink, a spinner); zero for none. */
-	public unsigned long long wakeAt() { return !self._suspended && self.isVisible() && !btrcShimWindowIsMinimized(self._window) ? self._wakeAt : 0ULL; }
+	/* When a painted view or pending touch long-press asked to be woken; zero for none. */
+	public unsigned long long wakeAt() {
+		if (self._suspended || !self.isVisible() || btrcShimWindowIsMinimized(self._window)) { return 0ULL; }
+		unsigned long long wake = self._wakeAt;
+		if (self._contextDispatcher.hasPendingLongPress()) {
+			double deadlineSec = self._contextDispatcher.nextLongPressDeadlineSeconds();
+			if (deadlineSec >= 0.0) {
+				unsigned long long lpWake = (unsigned long long)(deadlineSec * 1000000000.0);
+				if (wake == 0ULL || lpWake < wake) { wake = lpWake; }
+			}
+		}
+		return wake;
+	}
 
 	private RGBA background() { return self._dark ? RGBA(30, 30, 33, 255) : RGBA(238, 238, 240, 255); }
 
@@ -782,7 +813,10 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		return path;
 	}
 
-	private AppPointerEvent localEvent(AppPointerAction action, AppPointerButton button, int clicks, double originX, double originY) { return AppPointerEvent(action, button, self._pointerX - originX, self._pointerY - originY, self._modifiers, clicks); }
+	private AppPointerEvent localEvent(AppPointerAction action, AppPointerButton button, int clicks, double originX, double originY) {
+		unsigned long long ts = self._pointerTimestampNs != 0ULL ? self._pointerTimestampNs : btrcShimTicksNS();
+		return AppPointerEvent(action, button, self._pointerX - originX, self._pointerY - originY, self._modifiers, clicks, ts, self._pointerDirectTouch);
+	}
 
 	/* Enter/exit bookkeeping for subscriptions and controls along the path. */
 	private void updateHover(Vector<ShimHit> path) {
@@ -875,10 +909,104 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (frame != null) { self.routeTouches(frame); }
 	}
 
+	private bool dispatchContextActionToView(ShimHit target, AppContextActionEvent action) {
+		var inputs = target.view.node().inputs();
+		for (int index = 0; index < inputs.length; index++) {
+			var input = inputs.get(index);
+			if (input.handlesContextAction() && input.isOpen() && input.deliverContextAction(action)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void cancelPointerOnlyCapture() {
+		if (self._captureInputViewId != 0) {
+			var located = self.locate(self._captureInputViewId);
+			if (located != null) {
+				var inputs = located.view.node().inputs();
+				if (self._captureInputIndex >= 0 && self._captureInputIndex < inputs.length) {
+					inputs.get(self._captureInputIndex).cancelCapture(self._pointerX - located.originX, self._pointerY - located.originY);
+				}
+			}
+		}
+		if (self._captureViewId != 0) {
+			var located = self.locate(self._captureViewId);
+			if (located != null) { located.view.pointer(self.localEvent(APP_POINTER_CANCELLED, self._captureButton, 0, located.originX, located.originY)); }
+		}
+		self.forgetCapture();
+	}
+
+	private void updateTouchLongPress(AppTouchEvent frame) {
+		if (frame.gesture != null) {
+			self._contextDispatcher.reset();
+			self._longPressViewId = 0;
+			self._longPressConsumedCurrentTouch = false;
+			return;
+		}
+		double nowSec = (double)btrcShimTicksNS() / 1000000000.0;
+		if (frame.activeCount() == 0) {
+			self._contextDispatcher.reset();
+			self._longPressViewId = 0;
+			self._longPressConsumedCurrentTouch = false;
+			return;
+		}
+		ShimHit? target = null;
+		if (self._longPressViewId != 0) {
+			target = self.locate(self._longPressViewId);
+		} else if (!frame.touches.isEmpty()) {
+			var first = frame.touches.get(0);
+			if (first.isDirectTouch()) {
+				var path = self.hitPath(first.x, first.y);
+				for (int index = path.length - 1; index >= 0; index--) {
+					var candidate = path.get(index);
+					bool hasContext = false;
+					for input in candidate.view.node().inputs() {
+						if (input.handlesContextAction() && input.isOpen()) { hasContext = true; break; }
+					}
+					if (hasContext) {
+						target = candidate;
+						self._longPressViewId = candidate.view.node().id;
+						break;
+					}
+				}
+			}
+		}
+		if (target == null) {
+			self._contextDispatcher.reset();
+			self._longPressViewId = 0;
+			return;
+		}
+		var local = self.localTouches(frame, target);
+		var synced = AppTouchEvent(nowSec, local.touches, local.surfaceWidth, local.surfaceHeight, local.modifiers);
+		var fired = self._contextDispatcher.feedTouch(synced);
+		if (fired != null && self.dispatchContextActionToView(target, fired)) {
+			self._longPressConsumedCurrentTouch = true;
+			self.cancelPointerOnlyCapture();
+		}
+	}
+
+	private void pollLongPress() {
+		if (!self._host.eligible || !self._contextDispatcher.hasPendingLongPress() || self._longPressViewId == 0) { return; }
+		var target = self.locate(self._longPressViewId);
+		if (target == null || !target.view.node().effectiveEligible()) {
+			self._contextDispatcher.reset();
+			self._longPressViewId = 0;
+			return;
+		}
+		double nowSec = (double)btrcShimTicksNS() / 1000000000.0;
+		var fired = self._contextDispatcher.pollTimer(nowSec);
+		if (fired != null && self.dispatchContextActionToView(target, fired)) {
+			self._longPressConsumedCurrentTouch = true;
+			self.cancelPointerOnlyCapture();
+		}
+	}
+
 	/* A stream belongs to the input that consumes its first frame: the
 	 * deepest view under the first touch when direct, under the pointer when
 	 * indirect. It keeps the rest of the stream wherever the fingers go. */
 	private void routeTouches(AppTouchEvent frame) {
+		self.updateTouchLongPress(frame);
 		bool ending = frame.activeCount() == 0;
 		var gesture = frame.gesture;
 		int viewId = gesture != null ? self._gestureViewId : self._touchViewId;
@@ -960,6 +1088,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (frame != null) { self.routeTouches(frame); }
 		self._touchViewId = 0;
 		self._touchInputIndex = -1;
+		self._contextDispatcher.reset();
+		self._longPressViewId = 0;
+		self._longPressConsumedCurrentTouch = false;
 	}
 
 	private void cancelCapture() {
@@ -979,9 +1110,20 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	}
 
 	private void deliverPointer(AppPointerAction action, AppPointerButton button, int clicks) {
+		if (self._longPressConsumedCurrentTouch && self._pointerDirectTouch && action == APP_POINTER_RELEASED) {
+			self._longPressConsumedCurrentTouch = false;
+			return;
+		}
 		var path = self.hitPath(self._pointerX, self._pointerY);
 		bool captured = self._captureButton != APP_POINTER_BUTTON_NONE && (self._captureViewId != 0 || self._captureInputViewId != 0);
 		if (action == APP_POINTER_MOVED || (action == APP_POINTER_PRESSED && !captured)) { self.updateHover(path); }
+		if (action == APP_POINTER_PRESSED && !captured) {
+			for (int index = path.length - 1; index >= 0; index--) {
+				var hit = path.get(index);
+				var contextEvent = TouchLongPressRecognizer.fromPointer(self.localEvent(action, button, clicks, hit.originX, hit.originY));
+				if (contextEvent != null && self.dispatchContextActionToView(hit, contextEvent)) { return; }
+			}
+		}
 		if (captured && (action == APP_POINTER_DRAGGED || action == APP_POINTER_RELEASED)) {
 			bool releasing = action == APP_POINTER_RELEASED && button == self._captureButton;
 			if (self._captureInputViewId != 0) {
@@ -1025,22 +1167,33 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	/* `precise` deltas are a touchpad's points; the others are wheel notches. */
 	private void deliverScroll(double deltaX, double deltaY, bool precise) {
 		var path = self.hitPath(self._pointerX, self._pointerY);
-		if (self._modifiers.control) {
+		double scrollDeltaY = deltaY;
+		if (self._modifiers.control && deltaY != 0.0) {
 			double mag = deltaY * (precise ? 0.01 : 0.12);
-			for (int index = path.length - 1; index >= 0; index--) {
+			bool magnifyConsumed = false;
+			for (int index = path.length - 1; index >= 0 && !magnifyConsumed; index--) {
 				var hit = path.get(index);
 				var magEvent = AppMagnifyEvent(mag, self._pointerX - hit.originX, self._pointerY - hit.originY, APP_GESTURE_CHANGED, self._modifiers);
-				for input in hit.view.node().inputs() { if (input.handlesMagnify() && input.isOpen() && input.deliverMagnify(magEvent)) { return; } }
+				for input in hit.view.node().inputs() {
+					if (input.handlesMagnify() && input.isOpen() && input.deliverMagnify(magEvent)) {
+						magnifyConsumed = true;
+						break;
+					}
+				}
+			}
+			if (magnifyConsumed) {
+				if (deltaX == 0.0) { return; }
+				scrollDeltaY = 0.0;
 			}
 		}
 		for (int index = path.length - 1; index >= 0; index--) {
 			var hit = path.get(index);
-			var local = AppScrollEvent(deltaX, deltaY, self._pointerX - hit.originX, self._pointerY - hit.originY, precise, APP_SCROLL_NONE, APP_SCROLL_NONE, self._modifiers);
+			var local = AppScrollEvent(deltaX, scrollDeltaY, self._pointerX - hit.originX, self._pointerY - hit.originY, precise, APP_SCROLL_NONE, APP_SCROLL_NONE, self._modifiers);
 			for input in hit.view.node().inputs() { if (input.handlesScroll() && input.isOpen() && input.deliverScroll(local)) { return; } }
 		}
 		for (int index = path.length - 1; index >= 0; index--) {
 			var hit = path.get(index);
-			if (hit.view.scroll(AppScrollEvent(deltaX, deltaY, self._pointerX - hit.originX, self._pointerY - hit.originY, precise, APP_SCROLL_NONE, APP_SCROLL_NONE, self._modifiers))) { return; }
+			if (hit.view.scroll(AppScrollEvent(deltaX, scrollDeltaY, self._pointerX - hit.originX, self._pointerY - hit.originY, precise, APP_SCROLL_NONE, APP_SCROLL_NONE, self._modifiers))) { return; }
 		}
 	}
 
@@ -1059,6 +1212,29 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (self._host.focusedId != 0) {
 			var focused = self.locate(self._host.focusedId);
 			if (focused != null && focused.view.node().effectiveEligible() && focused.view.key(event)) { return; }
+		}
+		var keyContext = TouchLongPressRecognizer.fromKeyboard(event, 0.0, 0.0, btrcShimTicksNS());
+		if (keyContext != null) {
+			if (self._host.focusedId != 0) {
+				var focused = self.locate(self._host.focusedId);
+				if (focused != null && focused.view.node().effectiveEligible()) {
+					var node = focused.view.node();
+					var anchored = AppContextActionEvent(node.width * 0.5, node.height * 0.5, CONTEXT_TRIGGER_KEYBOARD_MENU, event.modifiers, keyContext.timestampNs);
+					if (self.dispatchContextActionToView(focused, anchored)) { return; }
+				}
+			}
+			var path = self.hitPath(self._pointerX, self._pointerY);
+			for (int index = path.length - 1; index >= 0; index--) {
+				var hit = path.get(index);
+				var anchored = AppContextActionEvent(self._pointerX - hit.originX, self._pointerY - hit.originY, CONTEXT_TRIGGER_KEYBOARD_MENU, event.modifiers, keyContext.timestampNs);
+				if (self.dispatchContextActionToView(hit, anchored)) { return; }
+			}
+			var root = self._root;
+			if (root != null && root.node().effectiveEligible()) {
+				var node = root.node();
+				var anchored = AppContextActionEvent(node.width * 0.5, node.height * 0.5, CONTEXT_TRIGGER_KEYBOARD_MENU, event.modifiers, keyContext.timestampNs);
+				if (self.dispatchContextActionToView(ShimHit(root, 0.0, 0.0), anchored)) { return; }
+			}
 		}
 		/* Default host-system shortcuts when unhandled by application or focused control. */
 		if (event.action == APP_KEY_PRESSED && event.modifiers.control && !event.modifiers.alt && !event.modifiers.shift && !event.modifiers.command) {
@@ -1114,6 +1290,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			return;
 		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED) { self._closeRequested = true; self._host.invalidation.mark(); return; }
+		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START) { self._liveResizing = true; self.refreshWindowState(); return; }
+		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END) { self._liveResizing = false; self.refreshWindowState(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
 			self.layoutRoot(); self.refreshWindowState();
 			self._host.invalidation.mark();
@@ -1150,6 +1328,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_MOTION) {
 			self._pointerX = (double)event->x;
 			self._pointerY = (double)event->y;
+			self._pointerTimestampNs = event->timestampNs != 0ULL ? event->timestampNs : btrcShimTicksNS();
+			self._pointerDirectTouch = event->pointerDirectTouch != 0u;
 			self._modifiers = ShimKeys.modifiers((unsigned int)btrcShimModState());
 			bool dragging = self._captureButton != APP_POINTER_BUTTON_NONE && (self._captureViewId != 0 || self._captureInputViewId != 0);
 			self.deliverPointer(dragging ? APP_POINTER_DRAGGED : APP_POINTER_MOVED, dragging ? self._captureButton : APP_POINTER_BUTTON_NONE, 0);
@@ -1158,6 +1338,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN || type == (unsigned int)BTRC_SHIM_EVENT_MOUSE_BUTTON_UP) {
 			self._pointerX = (double)event->x;
 			self._pointerY = (double)event->y;
+			self._pointerTimestampNs = event->timestampNs != 0ULL ? event->timestampNs : btrcShimTicksNS();
+			self._pointerDirectTouch = event->pointerDirectTouch != 0u;
 			self._modifiers = ShimKeys.modifiers((unsigned int)btrcShimModState());
 			var button = ShimKeys.button(event->button);
 			bool down = event->down != 0;
@@ -1200,8 +1382,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		}
 	}
 
-	/* Called by the application after dispatch so focus moves settle. */
+	/* Called by the application after dispatch so focus moves and long-press timers settle. */
 	public void settle() {
+		self.pollLongPress();
 		if (self._host.focusInvalidated) { self._host.focusInvalidated = false; self.syncTextInput(); }
 		self.applyFocus();
 		if (self._host.focusedId != 0) { var focused = self.locate(self._host.focusedId); if (focused == null || !focused.view.node().effectiveEligible()) { self.moveFocus(0); } }
@@ -1343,6 +1526,41 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			packed = packed + buttons.get(index);
 		}
 		return btrcShimWindowConfirm(self._window, title, message, packed, count);
+	}
+
+	@AllowUIBlocking
+	@ui(allowBlocking)
+	@blocking(threadWait)
+	public string? prompt(string title, string message, string defaultValue = "", string placeholder = "", string confirmLabel = "OK", string cancelLabel = "Cancel") {
+		self.requireOpen(); self._context.requireNoCloseDecision();
+		char* raw = btrcShimWindowPrompt(self._window, title == null ? "" : title, message == null ? "" : message, defaultValue == null ? "" : defaultValue, placeholder == null ? "" : placeholder, confirmLabel == null || confirmLabel.isEmpty() ? "OK" : confirmLabel, cancelLabel == null || cancelLabel.isEmpty() ? "Cancel" : cancelLabel);
+		if (raw == null) { return null; }
+		string value = Strings.copy(raw);
+		btrcShimFree(raw);
+		return value;
+	}
+
+	public void beginBatchUpdates() {
+		self.requireOpen();
+		if (self._batchDepth == 0) { btrcShimWindowBeginBatchUpdates(self._window); }
+		self._batchDepth++;
+	}
+
+	public void endBatchUpdates() {
+		self._context.requireUI();
+		if (self._batchDepth <= 0) { throw "Window batch updates are not active"; }
+		self._batchDepth--;
+		if (self._batchDepth == 0 && self._window != null) {
+			btrcShimWindowEndBatchUpdates(self._window);
+			if (!self._closing && !self._closed) { self._host.invalidation.mark(); }
+		}
+	}
+
+	public void batchUpdates(IWindowBatchWork work) {
+		if (work == null) { throw "Window batch work is required"; }
+		self.beginBatchUpdates();
+		try { work.run(); }
+		finally { self.endBatchUpdates(); }
 	}
 
 	public ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner) {

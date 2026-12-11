@@ -104,6 +104,8 @@ class ShimButton extends ShimNodeView implements IButton {
 		self.node().invalidate();
 	}
 
+	public bool supportsSystemSymbol(string name) { return ShimSymbols.symbol(name) >= 0; }
+
 	public void setToolTip(string text) { self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 
 	public void setAccessibilityLabel(string label) { self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }

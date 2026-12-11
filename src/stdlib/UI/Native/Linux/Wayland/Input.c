@@ -413,6 +413,19 @@ bool btrcWaylandPointerPosition(BtrcWaylandDisplay *d, uint32_t window, double *
     return false;
 }
 
+int btrcWaylandInputModality(BtrcWaylandDisplay *d) {
+    if (!d) { return 0; }
+    bool hasPointer = false;
+    bool hasTouch = false;
+    for (BtrcWaylandSeat *s = d->seats; s; s = s->next) {
+        if (s->pointer != 0u) { hasPointer = true; }
+        if (s->touches.touch != 0u) { hasTouch = true; }
+    }
+    if (hasTouch && hasPointer) { return 2; }
+    if (hasTouch) { return 1; }
+    return 0;
+}
+
 void btrcWaylandSeatForget(BtrcWaylandDisplay *d, BtrcWaylandWindow *w) {
     for (BtrcWaylandSeat *s = d->seats; s; s = s->next) {
         if (s->pointerFocus == w) { s->pointerFocus = NULL; }

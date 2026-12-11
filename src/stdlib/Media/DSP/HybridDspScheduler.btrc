@@ -1,0 +1,320 @@
+//! Adaptive CPU/GPU DSP scheduler that routes ultra-low-latency live slices to CPUDSP and parallel wavefronts to GPUDSP.
+
+import Library.Core.Collections.Vector;
+import Library.Media.DSP.CPUDSP;
+import Library.Media.DSP.GPUDSP;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+
+/// Hybrid `IDSP` scheduler combining multi-core `CPUDSP` and hardware `GPUDSP` behind one interface.
+///
+/// Routing is calibrated empirically against multi-core CPU vs GPU throughput:
+/// - Small real-time monitoring slices (`frames <= smallFrameThreshold && tracks <= smallTrackThreshold`)
+///   run on `CPUDSP` to avoid GPU launch round-trip jitter.
+/// - Per-track sequential/stateful kernels (`processChannelStripBatch`, `filterTptSvfBatch`, `dynamicsProcessBatch`,
+///   `modulatedDelayBatch`, `fdnReverbBatch`, `measureLufsAndTruePeak`) route to multi-core `CPUDSP`
+///   below `statefulGpuTrackThreshold` (auto: `max(32, cpuCores * 16)`, calibrated empirically from the
+///   ~145-160-track bare-metal crossover across `128`, `512`, and `4096` frames on 10-core Apple Silicon)
+///   unless the input buffer is already GPU-resident (`gpuDirty`), and offload to `GPUDSP` at or above it.
+/// - Massively sample-parallel ops (`aggregate`, `waveshapeTanhDrive`, `fftConvolveBatch`, spectral/YIN/chromagram,
+///   TD-PSOLA, PolyBLEP/Hermite synthesis, and waveform LOD pyramids) offload to `GPUDSP` above the small-slice floor.
+class HybridDspScheduler implements IDSP {
+	private CPUDSP _cpu;
+	private GPUDSP? _gpu = null;
+	private int _smallFrameThreshold;
+	private int _smallTrackThreshold;
+	private int _statefulGpuTrackThreshold;
+	private bool _closed = false;
+
+	/// Creates a hybrid scheduler with configurable live-monitoring and stateful GPU crossover thresholds.
+	/// `statefulGpuTrackThreshold = 0` auto-calibrates to `max(32, cpuCores * 16)` (empirical bare-metal crossover).
+	public HybridDspScheduler(int smallFrameThreshold = 128, int smallTrackThreshold = 8, int statefulGpuTrackThreshold = 0) {
+		self._cpu = CPUDSP(0);
+		self._smallFrameThreshold = smallFrameThreshold < 0 ? 0 : smallFrameThreshold;
+		self._smallTrackThreshold = smallTrackThreshold < 0 ? 0 : smallTrackThreshold;
+		if (statefulGpuTrackThreshold > 0) {
+			self._statefulGpuTrackThreshold = statefulGpuTrackThreshold;
+		} else {
+			int autoThresh = self._cpu.effectiveThreadCount() * 16;
+			self._statefulGpuTrackThreshold = autoThresh < 32 ? 32 : autoThresh;
+		}
+		if (GPUDSP.isAvailable()) {
+			try {
+				self._gpu = GPUDSP();
+			} catch (string ignored) {
+				self._gpu = null;
+			}
+		}
+	}
+
+	/// Empirical track-count crossover at or above which stateful per-track ops offload to GPUDSP.
+	public int statefulGpuTrackThreshold() { return self._statefulGpuTrackThreshold; }
+
+	private bool preferCpuForBuffer(SignalSpec spec) {
+		if (self._gpu == null) { return true; }
+		return spec.frames <= self._smallFrameThreshold && spec.tracks <= self._smallTrackThreshold;
+	}
+
+	private bool preferCpuForStateful(SignalBuffer input) {
+		if (self._gpu == null) { return true; }
+		if (input.gpuDirty) { return false; }
+		return input.spec.tracks < self._statefulGpuTrackThreshold;
+	}
+
+	/// Returns `DSP_BACKEND_AUTO`.
+	public DspBackendKind backendKind() { return DSP_BACKEND_AUTO; }
+
+	/// Reports the active hybrid scheduler configuration and underlying GPU device if present.
+	public string backendName() {
+		var gpu = self._gpu;
+		if (gpu != null) { return f"HybridDspScheduler ({gpu.backendName()} + {self._cpu.backendName()})"; }
+		return f"HybridDspScheduler ({self._cpu.backendName()} fallback)";
+	}
+
+	/// Reports whether a hardware GPU compute backend is active for offloaded workloads.
+	public bool isHardwareAccelerated() {
+		var gpu = self._gpu;
+		return gpu != null && gpu.isHardwareAccelerated();
+	}
+
+	/// Returns combined CPU + GPU dispatch counters.
+	public DspStats stats() {
+		DspStats cpuStats = self._cpu.stats();
+		var gpu = self._gpu;
+		if (gpu == null) { return DspStats(cpuStats.dispatches, 0L, cpuStats.cpuDispatches, self.backendName(), false); }
+		DspStats gpuStats = gpu.stats();
+		return DspStats(cpuStats.dispatches + gpuStats.dispatches, gpuStats.gpuDispatches, cpuStats.cpuDispatches, self.backendName(), gpuStats.isHardwareGpu);
+	}
+
+	/// Closes both underlying backends. Idempotent.
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self._cpu.close();
+		var gpu = self._gpu;
+		if (gpu != null) {
+			gpu.close();
+			self._gpu = null;
+		}
+	}
+
+	public void __del__() { self.close(); }
+
+	/// Begins a single-submit GPU command recording batch when hardware GPU is active (nestable).
+	public void beginBatch() {
+		var gpu = self._gpu;
+		if (gpu != null) { gpu.beginBatch(); }
+	}
+
+	/// Ends a GPU command recording batch and flushes pending GPU dispatches.
+	public void endBatch() {
+		var gpu = self._gpu;
+		if (gpu != null) { gpu.endBatch(); }
+	}
+
+	/// Allocates a new zeroed planar signal buffer.
+	public SignalBuffer createSignal(SignalSpec spec) { return SignalBuffer(spec); }
+
+	/// Combines signals on GPU when available (or CPU for tiny single-track buffers / CPU fallback).
+	public SignalBuffer aggregate(Vector<SignalBuffer> inputs, Vector<float> weights, DspAggregationMode mode, float softClipCeiling = 0.98f) {
+		var gpu = self._gpu;
+		if (gpu == null || inputs.isEmpty() || (inputs.length <= 2 && self.preferCpuForBuffer(inputs[0].spec))) {
+			return self._cpu.aggregate(inputs, weights, mode, softClipCeiling);
+		}
+		return gpu.aggregate(inputs, weights, mode, softClipCeiling);
+	}
+
+	/// Routes small live slices to CPUDSP and larger multi-track buffers to GPUDSP.
+	public void applyGainPanRamp(SignalBuffer signal, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(signal.spec)) {
+			self._cpu.applyGainPanRamp(signal, startGainL, endGainL, startGainR, endGainR);
+			return;
+		}
+		gpu.applyGainPanRamp(signal, startGainL, endGainL, startGainR, endGainR);
+	}
+
+	/// Routes small live slices to CPUDSP and larger buffers to GPUDSP.
+	public void delayShift(SignalBuffer input, SignalBuffer output, Vector<int> delaySamplesPerTrack) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) {
+			self._cpu.delayShift(input, output, delaySamplesPerTrack);
+			return;
+		}
+		gpu.delayShift(input, output, delaySamplesPerTrack);
+	}
+
+	/// Routes small live slices to CPUDSP and larger buffers to GPUDSP.
+	public void crossfade(SignalBuffer a, SignalBuffer b, SignalBuffer output, int startFrame, int fadeFrames, bool equalPower = true) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(a.spec)) {
+			self._cpu.crossfade(a, b, output, startFrame, fadeFrames, equalPower);
+			return;
+		}
+		gpu.crossfade(a, b, output, startFrame, fadeFrames, equalPower);
+	}
+
+	/// Routes small live slices to CPUDSP and larger or oversampled wavefronts to GPUDSP.
+	public void waveshapeTanhDrive(SignalBuffer input, SignalBuffer output, float drive, float outputGain, float mix, bool oversample4x = true) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) {
+			self._cpu.waveshapeTanhDrive(input, output, drive, outputGain, mix, oversample4x);
+			return;
+		}
+		gpu.waveshapeTanhDrive(input, output, drive, outputGain, mix, oversample4x);
+	}
+
+	/// Routes low-track-count SVF filters to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP.
+	public void filterTptSvfBatch(SignalBuffer input, SignalBuffer output, Vector<DspSvfBandParams> bands) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) {
+			self._cpu.filterTptSvfBatch(input, output, bands);
+			return;
+		}
+		gpu.filterTptSvfBatch(input, output, bands);
+	}
+
+	/// Routes small live slices to CPUDSP and multi-track FIR batches to GPUDSP.
+	public void firConvolveBatch(SignalBuffer input, SignalBuffer output, Vector<float> taps) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) {
+			self._cpu.firConvolveBatch(input, output, taps);
+			return;
+		}
+		gpu.firConvolveBatch(input, output, taps);
+	}
+
+	/// Dispatches FFT magnitude analysis to GPUDSP whenever hardware GPU is available.
+	public void fftMagnitudeSpectrum(SignalBuffer input, int fftSize, Vector<float> outMagnitudes) {
+		var gpu = self._gpu;
+		if (gpu == null) {
+			self._cpu.fftMagnitudeSpectrum(input, fftSize, outMagnitudes);
+			return;
+		}
+		gpu.fftMagnitudeSpectrum(input, fftSize, outMagnitudes);
+	}
+
+	/// Dispatches chromagram extraction to GPUDSP whenever hardware GPU is available.
+	public Vector<float> computeChromagram(SignalBuffer input, int hopFrames, int windowFrames) {
+		var gpu = self._gpu;
+		if (gpu == null) { return self._cpu.computeChromagram(input, hopFrames, windowFrames); }
+		return gpu.computeChromagram(input, hopFrames, windowFrames);
+	}
+
+	/// Dispatches YIN CMNDF pitch analysis to GPUDSP whenever hardware GPU is available.
+	public Vector<float> computeYinCmndf(SignalBuffer input, int trackIndex, int startFrame, int windowFrames, int minLag, int maxLag) {
+		var gpu = self._gpu;
+		if (gpu == null) { return self._cpu.computeYinCmndf(input, trackIndex, startFrame, windowFrames, minLag, maxLag); }
+		return gpu.computeYinCmndf(input, trackIndex, startFrame, windowFrames, minLag, maxLag);
+	}
+
+	/// Dispatches multi-level peak LOD pyramid reduction to GPUDSP whenever hardware GPU is available.
+	public SignalPeakLod computePeakLodPyramid(SignalBuffer input, int baseBucketFrames = 64, int levels = 4) {
+		var gpu = self._gpu;
+		if (gpu == null) { return self._cpu.computePeakLodPyramid(input, baseBucketFrames, levels); }
+		return gpu.computePeakLodPyramid(input, baseBucketFrames, levels);
+	}
+
+	/// Routes small live slices to CPUDSP and multi-track metering to GPUDSP.
+	public Vector<float> measureTrackRmsAndPeak(SignalBuffer input) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) { return self._cpu.measureTrackRmsAndPeak(input); }
+		return gpu.measureTrackRmsAndPeak(input);
+	}
+
+	/// Routes small live slices to CPUDSP and larger buffers to GPUDSP.
+	public void sanitize(SignalBuffer signal) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(signal.spec)) {
+			self._cpu.sanitize(signal);
+			return;
+		}
+		gpu.sanitize(signal);
+	}
+
+	/// Routes low-track-count dynamics to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP.
+	public Vector<float> dynamicsProcessBatch(SignalBuffer input, SignalBuffer output, DspDynamicsParams params, SignalBuffer? sidechain = null) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) {
+			return self._cpu.dynamicsProcessBatch(input, output, params, sidechain);
+		}
+		return gpu.dynamicsProcessBatch(input, output, params, sidechain);
+	}
+
+	/// Routes fused channel strips to multi-core CPUDSP below crossover and GPUDSP at/above crossover or when GPU-resident.
+	public void processChannelStripBatch(SignalBuffer input, SignalBuffer output, DspChannelStripParams params, DspChannelStripState? state = null) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) {
+			self._cpu.processChannelStripBatch(input, output, params, state);
+			return;
+		}
+		gpu.processChannelStripBatch(input, output, params, state);
+	}
+
+	/// Routes low-track-count modulated delay to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP.
+	public void modulatedDelayBatch(SignalBuffer input, SignalBuffer output, DspModDelayParams params, DspChannelStripState? state = null) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) {
+			self._cpu.modulatedDelayBatch(input, output, params, state);
+			return;
+		}
+		gpu.modulatedDelayBatch(input, output, params, state);
+	}
+
+	/// Routes low-track-count FDN reverb to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP.
+	public void fdnReverbBatch(SignalBuffer input, SignalBuffer output, DspReverbParams params, DspChannelStripState? state = null) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) {
+			self._cpu.fdnReverbBatch(input, output, params, state);
+			return;
+		}
+		gpu.fdnReverbBatch(input, output, params, state);
+	}
+
+	/// Dispatches partitioned FFT convolution to GPUDSP whenever hardware GPU is available (or CPU for tiny slices).
+	public void fftConvolveBatch(SignalBuffer input, SignalBuffer impulseResponse, SignalBuffer output) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) {
+			self._cpu.fftConvolveBatch(input, impulseResponse, output);
+			return;
+		}
+		gpu.fftConvolveBatch(input, impulseResponse, output);
+	}
+
+	/// Routes low-track-count LUFS/true-peak metering to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP.
+	public Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForStateful(input)) { return self._cpu.measureLufsAndTruePeak(input); }
+		return gpu.measureLufsAndTruePeak(input);
+	}
+
+	/// Dispatches TD-PSOLA pitch/formant resynthesis to GPUDSP for multi-track/long blocks.
+	public void tdPsolaShiftBatch(SignalBuffer input, SignalBuffer output, DspPitchShiftParams params) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(input.spec)) {
+			self._cpu.tdPsolaShiftBatch(input, output, params);
+			return;
+		}
+		gpu.tdPsolaShiftBatch(input, output, params);
+	}
+
+	/// Dispatches PolyBLEP oscillator synthesis to GPUDSP for multi-track/large blocks.
+	public void renderPolyBlepBatch(SignalBuffer output, Vector<DspOscVoiceParams> voices, bool additive = false) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(output.spec)) {
+			self._cpu.renderPolyBlepBatch(output, voices, additive);
+			return;
+		}
+		gpu.renderPolyBlepBatch(output, voices, additive);
+	}
+
+	/// Dispatches Hermite sample voice playback to GPUDSP for multi-track/large blocks.
+	public void resampleHermiteBatch(SignalBuffer sourceBank, SignalBuffer output, Vector<DspSampleVoiceParams> voices, bool additive = false) {
+		var gpu = self._gpu;
+		if (gpu == null || self.preferCpuForBuffer(output.spec)) {
+			self._cpu.resampleHermiteBatch(sourceBank, output, voices, additive);
+			return;
+		}
+		gpu.resampleHermiteBatch(sourceBank, output, voices, additive);
+	}
+}

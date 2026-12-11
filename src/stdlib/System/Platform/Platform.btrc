@@ -5,6 +5,10 @@
 //! ran the compiler, so a program cross-compiled for Windows answers true to
 //! `isWindows()` wherever it was built.
 //!
+//! @platform web partial Browser builds report target identity, Apple modifier
+//! preference, logical CPU count, preferred languages, and process environment
+//! variables; host-only queries such as user ids, total memory, core-dump
+//! limits, and desktop file launchers return browser placeholders.
 //! @example
 //!     import Library.System.Platform;
 //!
@@ -51,6 +55,11 @@ class Platform {
 	/// @returns true on Android
 	class bool isAndroid() { return __btrc_target_platform() == 5; }
 
+	/// Whether the program was compiled for WebAssembly in the browser.
+	///
+	/// @returns true on Web
+	class bool isWeb() { return PlatformProvider.isWeb(); }
+
 	/// Whether the platform is one of Apple's: the Darwin kernel and Apple's
 	/// frameworks.
 	///
@@ -58,6 +67,81 @@ class Platform {
 	/// @see isMacOS
 	/// @see isIOS
 	class bool isApple() { return __btrc_target_platform() == 1 || __btrc_target_platform() == 4; }
+
+	/// Whether primary shortcuts use Command (Apple platforms and Apple-browser Web) instead of Control.
+	class bool primaryModifierIsCommand() { return PlatformProvider.primaryModifierIsCommand(); }
+
+	/// Display label for the platform's primary shortcut modifier ("Cmd" on Apple, "Ctrl" elsewhere).
+	class string primaryModifierLabel() { return Platform.primaryModifierIsCommand() ? "Cmd" : "Ctrl"; }
+
+	/// Display label for the platform's alternate modifier ("Option" on Apple, "Alt" elsewhere).
+	class string altModifierLabel() { return Platform.primaryModifierIsCommand() ? "Option" : "Alt"; }
+
+	/// Canonical operating-system name for the target ("macOS", "Linux", "Windows", "Android", "iOS", or "Web").
+	class string osName() {
+		if (Platform.isMacOS()) { return "macOS"; }
+		if (Platform.isLinux()) { return "Linux"; }
+		if (Platform.isWindows()) { return "Windows"; }
+		if (Platform.isAndroid()) { return "Android"; }
+		if (Platform.isIOS()) { return "iOS"; }
+		if (Platform.isWeb()) { return "Web"; }
+		return "Unknown";
+	}
+
+	/// Human-readable OS and architecture summary for the running target (for example "macOS (arm64)" or "Linux (x86_64)").
+	class string hostSummary() {
+		int arch = __btrc_target_architecture();
+		string archName = arch == 1 ? "x86_64" : arch == 2 ? "arm64" : Platform.isWeb() ? "wasm32" : "unknown";
+		return f"{Platform.osName()} ({archName})";
+	}
+
+	private class string stripTrailingSeparators(string path, string sep) {
+		string out = path;
+		while (out.length > 1 && out.endsWith(sep)) {
+			out = out.substring(0, out.length - sep.length);
+		}
+		return out;
+	}
+
+	/// Per-user application configuration directory path for `appName` without creating it on disk.
+	class string appConfigDirectory(string appName) {
+		if (appName == null) { throw "Invalid application name"; }
+		string clean = appName.trim();
+		if (clean.isEmpty() || clean == "." || clean == ".." || clean.contains("/") || clean.contains("\\")) {
+			throw "Invalid application name";
+		}
+		if (Platform.isWeb()) {
+			return "/.config/" + clean;
+		}
+		if (Platform.isWindows()) {
+			string appData = Environment.get("APPDATA", "");
+			if (appData.isEmpty()) { appData = Environment.get("LOCALAPPDATA", ""); }
+			if (appData.isEmpty()) {
+				string profile = Environment.get("USERPROFILE", "");
+				if (!profile.isEmpty()) { appData = Platform.stripTrailingSeparators(profile, "\\") + "\\AppData\\Roaming"; }
+			}
+			if (appData.isEmpty()) { return clean; }
+			return Platform.stripTrailingSeparators(appData, "\\") + "\\" + clean;
+		}
+		if (Platform.isApple()) {
+			string home = Environment.get("HOME", "");
+			if (home.isEmpty()) { return "/Library/Application Support/" + clean; }
+			return Platform.stripTrailingSeparators(home, "/") + "/Library/Application Support/" + clean;
+		}
+		if (Platform.isAndroid()) {
+			string baseDir = Platform.currentDirectory();
+			if (baseDir.isEmpty()) { baseDir = Environment.get("HOME", ""); }
+			if (baseDir.isEmpty()) { return "/.config/" + clean; }
+			return Platform.stripTrailingSeparators(baseDir, "/") + "/.config/" + clean;
+		}
+		string xdg = Environment.get("XDG_CONFIG_HOME", "");
+		if (!xdg.isEmpty() && xdg.startsWith("/")) {
+			return Platform.stripTrailingSeparators(xdg, "/") + "/" + clean;
+		}
+		string home = Environment.get("HOME", "");
+		if (home.isEmpty()) { return "/.config/" + clean; }
+		return Platform.stripTrailingSeparators(home, "/") + "/.config/" + clean;
+	}
 
 	/// Whether the platform is a phone or tablet system.
 	///

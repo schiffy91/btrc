@@ -834,7 +834,6 @@ class ControlFlowValidator {
 	}
 
 	public void validateForIn(Node statement, Map<string, Node> vars) {
-		Map<string, Node> bodyVars = TypeValidator.cloneTypes(vars);
 		Map<string, bool> loopNames = {};
 		self.names.validateLexicalBindingName(statement.varName, "Loop variable", statement);
 		loopNames.put(statement.varName, true);
@@ -885,7 +884,8 @@ class ControlFlowValidator {
 		if (self.ownership.containsThreadStorage(first)) {
 			TypeValidator.fail("for-in loop variables cannot own a Thread handle; declare a " + "fresh local owner inside the loop", statement);
 		}
-		bodyVars.put(statement.varName, first);
+		self.state.enterVarScope();
+		self.state.bindVar(vars, statement.varName, first);
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
 		self.flow.bind(statement.varName);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
@@ -920,7 +920,7 @@ class ControlFlowValidator {
 			if (self.ownership.containsThreadStorage(second)) {
 				TypeValidator.fail("for-in loop variables cannot own a Thread handle; declare " + "a fresh local owner inside the loop", statement);
 			}
-			bodyVars.put(valueName, second);
+			self.state.bindVar(vars, valueName, second);
 			self.flow.bind(valueName);
 			self.state.borrowedBindings.remove(valueName);
 			self.state.localBindings.put(valueName, true);
@@ -934,7 +934,8 @@ class ControlFlowValidator {
 		self.state.loopDepth = previousLoop + 1;
 		self.state.breakDepth = previousBreak + 1;
 		Map<string, bool> none = {};
-		self.validateLoopBody(statement.bodyNode, bodyVars, none, [], null);
+		self.validateLoopBody(statement.bodyNode, vars, none, [], null);
+		self.state.leaveVarScope(vars);
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
 		self.state.weakBindings = previousWeakBindings;
@@ -1014,7 +1015,7 @@ class ControlFlowValidator {
 			self.names.validateDirectLocalNameList(caseClause.bodyNodeList(), noCaseReservedNames);
 			NullableFlowState caseEntry = self.flow.snapshot();
 			Map<string, string> previousFlowBindings = self.flow.saveBindings();
-			Map<string, Node> caseVars = TypeValidator.cloneTypes(vars);
+			self.state.enterVarScope();
 			Map<string, bool> previousCaseLocals = self.types.cloneFlags(self.state.localBindings);
 			Map<string, bool> previousCaseWeak = self.types.cloneFlags(self.state.weakBindings);
 			Map<string, bool> previousCaseBorrowed = self.types.cloneFlags(self.state.borrowedBindings);
@@ -1030,11 +1031,12 @@ class ControlFlowValidator {
 				if (terminal && !self.targetedLabel(bodyStatement)) {
 					TypeValidator.fail("Unreachable code after return/throw/break/continue/goto", bodyStatement);
 				}
-				self.validateSequenced(bodyStatement,  caseVars);
+				self.validateSequenced(bodyStatement,  vars);
 				self.state.previousStatement = bodyStatement;
 				terminal = self.directTerminal(bodyStatement);
 				statementIndex = statementIndex + 1;
 			}
+			self.state.leaveVarScope(vars);
 			caseFlows.push(self.flow.snapshot());
 			self.flow.restore(caseEntry);
 			self.flow.restoreBindings(previousFlowBindings);
@@ -1078,9 +1080,9 @@ class ControlFlowValidator {
 		self.state.previousStatement = null;
 		Map<string, bool> noReservedNames = {};
 		self.names.validateDirectLocalNames(block, noReservedNames);
-		Map<string, Node> vars = TypeValidator.cloneTypes(outerVars);
+		self.state.enterVarScope();
 		Map<string, Node>? previousFlowVars = self.flow.activeVars;
-		self.flow.activeVars = vars;
+		self.flow.activeVars = outerVars;
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
 		bool terminal = false;
 		int index = 0;
@@ -1089,11 +1091,12 @@ class ControlFlowValidator {
 			if (terminal && !self.targetedLabel(statement)) {
 				TypeValidator.fail("Unreachable code after return/throw/break/continue/goto", statement);
 			}
-			self.validateSequenced(statement,  vars);
+			self.validateSequenced(statement,  outerVars);
 			self.state.previousStatement = statement;
 			terminal = self.directTerminal(statement);
 			index = index + 1;
 		}
+		self.state.leaveVarScope(outerVars);
 		self.flow.activeVars = previousFlowVars;
 		self.flow.restoreBindings(previousFlowBindings);
 		self.state.borrowedBindings = previousBorrowedBindings;
@@ -1186,7 +1189,7 @@ class ControlFlowValidator {
 		if (actual != null && self.jumpRoots.length > 0 && self.jumpIndexes.has(AstIdentity.key(self.jumpRoots.get(self.jumpRoots.length - 1)))) {
 			self.jumpInitializers.put(AstIdentity.key(declaration), actual);
 		}
-		vars.put(declaration.name, declared);
+		self.state.bindVar(vars, declaration.name, declared);
 		self.state.borrowedBindings.remove(declaration.name);
 		if (self.state.owner != "") {
 			self.state.localBindings.put(declaration.name, true);
@@ -1237,9 +1240,9 @@ class ControlFlowValidator {
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
-		Map<string, Node> loopVars = TypeValidator.cloneTypes(vars);
+		self.state.enterVarScope();
 		Map<string, Node>? previousFlowVars = self.flow.activeVars;
-		self.flow.activeVars = loopVars;
+		self.flow.activeVars = vars;
 		if (statement.init != null) {
 			if (statement.init.kind == NK_FOR_INIT_VAR) {
 				Map<string, bool> initNames = {};
@@ -1248,10 +1251,10 @@ class ControlFlowValidator {
 						TypeValidator.failAtName("Duplicate variable name '" + declaration.name + "' in the same scope", declaration);
 					}
 					initNames.put(declaration.name, true);
-					self.validateVariable(declaration,  loopVars);
+					self.validateVariable(declaration,  vars);
 					Node? declarationType = declaration.type;
 					if (declarationType == null) {
-						declarationType = self.types.inferType(declaration.initializer, loopVars);
+						declarationType = self.types.inferType(declaration.initializer, vars);
 					}
 					if (declaration.type != null && (declaration.type.isStatic || declaration.type.isExtern)) {
 						TypeValidator.fail("C-style for initializer cannot use " + "static or extern storage", declaration);
@@ -1261,8 +1264,8 @@ class ControlFlowValidator {
 					}
 				}
 			} else if (statement.init.kind == NK_FOR_INIT_EXPR) {
-				self.validateExpression(statement.init.expression,  loopVars);
-				self.rejectThreadObservation(statement.init.expression, loopVars);
+				self.validateExpression(statement.init.expression,  vars);
+				self.rejectThreadObservation(statement.init.expression, vars);
 			}
 		}
 		NullableFlowState beforeIteration = self.flow.snapshot();
@@ -1271,17 +1274,18 @@ class ControlFlowValidator {
 		if (statement.update != null) { parts.push(statement.update); }
 		if (statement.condition != null) { parts.push(statement.condition); }
 		self.flow.replaceFacts(self.flow.survivingLoop(beforeIteration.facts, parts));
-		self.validateExpression(statement.condition,  loopVars);
-		self.validateCondition(statement.condition, "C-style for loop", loopVars);
+		self.validateExpression(statement.condition,  vars);
+		self.validateCondition(statement.condition, "C-style for loop", vars);
 		int previousLoop = self.state.loopDepth;
 		int previousBreak = self.state.breakDepth;
 		self.state.loopDepth = previousLoop + 1;
 		self.state.breakDepth = previousBreak + 1;
 		NullableFlowState head = self.flow.snapshot();
 		self.flow.enter(head, self.flow.outcome(statement.condition, true));
-		self.validateBlock(statement.bodyNode,  loopVars);
-		self.validateExpression(statement.update,  loopVars);
-		self.rejectThreadObservation(statement.update,  loopVars);
+		self.validateBlock(statement.bodyNode,  vars);
+		self.validateExpression(statement.update,  vars);
+		self.rejectThreadObservation(statement.update,  vars);
+		self.state.leaveVarScope(vars);
 		NullableFlowState iteration = self.flow.snapshot();
 		self.flow.restore(head);
 		self.flow.replaceFacts(iteration.reachable ? NullableFlow.intersect(beforeIteration.facts, iteration.facts) : beforeIteration.facts);
@@ -1309,7 +1313,7 @@ class ControlFlowValidator {
 			Map<string, string> previousCatchBorrows = self.types.cloneActiveBorrows();
 			Map<string, Vector<string>> previousCatchTargets = self.types.cloneBorrowerTargets();
 			Map<string, int> previousCatchOrders = self.types.cloneBindingOrders();
-			Map<string, Node> catchVars = TypeValidator.cloneTypes(vars);
+			self.state.enterVarScope();
 			Map<string, bool> catchNames = {};
 			Node catchType = statement.catchType;
 			self.types.validateTypeNameStorage(catchType);
@@ -1322,14 +1326,15 @@ class ControlFlowValidator {
 				self.names.validateLexicalBindingName(statement.catchVar, "Catch variable", statement);
 				self.ownership.rejectThreadOwnerShadow(statement.catchVar, catchType, vars, statement);
 				catchNames.put(statement.catchVar, true);
-				catchVars.put(statement.catchVar, catchType);
+				self.state.bindVar(vars, statement.catchVar, catchType);
 				self.state.localBindings.put(statement.catchVar, true);
 				self.state.weakBindings.remove(statement.catchVar);
 				self.types.clearShadowedBorrow(statement.catchVar);
 				self.flow.bind(statement.catchVar);
 			}
 			self.names.validateDirectLocalNames(statement.catchBlock, catchNames);
-			self.validateBlock(statement.catchBlock,  catchVars);
+			self.validateBlock(statement.catchBlock,  vars);
+			self.state.leaveVarScope(vars);
 			self.state.localBindings = previousCatchLocals;
 			self.state.weakBindings = previousCatchWeak;
 			self.state.activeBorrows = previousCatchBorrows;

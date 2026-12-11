@@ -10,6 +10,7 @@ import Library.System.FileSystem;
 import Library.System.FileSystem.FileSystemHandles;
 import Library.System.FileSystem.IO;
 
+import ../frontend/Timing.btrc;
 import ../generated/hosted_abi/Tables.btrc;
 import ../pipeline/Models.btrc;
 
@@ -239,21 +240,26 @@ class PackageArchiveManifest {
 		RegularFileSnapshot file = opened.value();
 		string result = "";
 		if (allowEmpty || file.size() > 0LL) {
-			SHA256 digest = SHA256();
-			long long offset = 0LL;
-			bool complete = true;
-			while (offset < file.size()) {
-				int count = file.size() - offset > 65536LL ? 65536 : (int)(file.size() - offset);
-				var part = file.readExactAt(offset, count);
-				if (!part.ok()) {
-					complete = false;
-					break;
+			if (file.size() <= 67108864LL) {
+				var whole = file.readExactAt(0LL, (int)file.size());
+				if (whole.ok()) { result = BtrccFastDigest.digestBytes(whole.value()); }
+			} else {
+				SHA256 digest = SHA256();
+				long long offset = 0LL;
+				bool complete = true;
+				while (offset < file.size()) {
+					int count = file.size() - offset > 65536LL ? 65536 : (int)(file.size() - offset);
+					var part = file.readExactAt(offset, count);
+					if (!part.ok()) {
+						complete = false;
+						break;
+					}
+					digest.appendBytes(part.value());
+					offset = offset + (long long)count;
 				}
-				digest.appendBytes(part.value());
-				offset = offset + (long long)count;
+				string finished = digest.finish();
+				if (complete) { result = finished; }
 			}
-			string finished = digest.finish();
-			if (complete) { result = finished; }
 		}
 		if (!file.close().ok()) { return ""; }
 		return result;
@@ -464,7 +470,7 @@ class StdlibArchiveManifest {
 			string expectedShort = expectedSpec.substring(0, 12);
 			throw f"prebuilt stdlib archive was built for {target} under another targets.toml (spec {actualShort}, current {expectedShort}); regenerate it for {target}";
 		}
-		if (manifest.get("stdlib_source").asString() != SHA256.digest(stdlibSource)) { throw f"stdlib archive in '{stdlibDir}' was built from a different standard library source; regenerate it with --build-stdlib or compile without --stdlib"; }
+		if (manifest.get("stdlib_source").asString() != BtrccFastDigest.digest(stdlibSource)) { throw f"stdlib archive in '{stdlibDir}' was built from a different standard library source; regenerate it with --build-stdlib or compile without --stdlib"; }
 		JSONValue artifacts = manifest.get("artifacts");
 		for artifactName in StdlibArchiveManifest.artifactNames() {
 			string artifactPath = PathTools.join(stdlibDir, artifactName);
@@ -502,11 +508,11 @@ class StdlibArtifactRepository implements IBtrccStdlibArchive {
 		JSONValue record = JSONValue.makeObject();
 		for key in metadata.keys() { record.set(key, metadata.get(key)); }
 		JSONValue artifacts = JSONValue.makeObject();
-		artifacts.set(headerFile, JSONValue.makeString(SHA256.digest(header)));
-		artifacts.set(implFile, JSONValue.makeString(SHA256.digest(implementation)));
+		artifacts.set(headerFile, JSONValue.makeString(BtrccFastDigest.digest(header)));
+		artifacts.set(implFile, JSONValue.makeString(BtrccFastDigest.digest(implementation)));
 		record.set("artifacts", artifacts);
 		record.set("schema", JSONValue.makeInt(StdlibArchiveManifest.schema()));
-		record.set("stdlib_source", JSONValue.makeString(SHA256.digest(stdlibSource)));
+		record.set("stdlib_source", JSONValue.makeString(BtrccFastDigest.digest(stdlibSource)));
 		record.set("target", JSONValue.makeString(target));
 		record.set("target_spec", JSONValue.makeString(GeneratedHostedAbiData().targetSpecFingerprint));
 		record.set("toolchain", JSONValue.makeString(self.toolchain));

@@ -2,9 +2,11 @@
 
 import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
+import Library.UI.Declarative.AdaptiveLayout;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Native;
+import Library.UI.Native.ViewportMetrics;
 
 /// Appearance override requested for a declarative window.
 enum UIWindowAppearance {
@@ -41,6 +43,41 @@ class UIWindowCloseAdapter implements IWindowCloseRequestHandler {
 	}
 }
 
+/// Re-solves mounted adaptive layout targets automatically whenever `IWindow` geometry, safe areas, or modality changes.
+class UIWindowAdaptiveResizeAdapter implements IWindowStateHandler {
+	private UIMountContext _context;
+	private double _lastWidth = -1.0;
+	private double _lastHeight = -1.0;
+	private double _lastSafeTop = -1.0;
+	private double _lastSafeBottom = -1.0;
+	private double _lastSafeLeft = -1.0;
+	private double _lastSafeRight = -1.0;
+	private InputModality _lastModality = INPUT_MODALITY_POINTER;
+	private bool _initialized = false;
+
+	/// Creates a resize adapter targeting all adaptive presets mounted in `context`.
+	public UIWindowAdaptiveResizeAdapter(UIMountContext context) { self._context = context; }
+
+	/// Re-applies adaptive layout whenever viewport dimensions, safe-area insets, or input modality changed.
+	@ui
+	public void stateChanged(WindowState state) {
+		if (self._context.isDisposed() || !self._context.hasAdaptiveTargets()) { return; }
+		if (state.width <= 0.0 || state.height <= 0.0) { return; }
+		if (self._initialized && state.width == self._lastWidth && state.height == self._lastHeight && state.safeAreaTop == self._lastSafeTop && state.safeAreaBottom == self._lastSafeBottom && state.safeAreaLeft == self._lastSafeLeft && state.safeAreaRight == self._lastSafeRight && state.inputModality == self._lastModality) {
+			return;
+		}
+		self._initialized = true;
+		self._lastWidth = state.width;
+		self._lastHeight = state.height;
+		self._lastSafeTop = state.safeAreaTop;
+		self._lastSafeBottom = state.safeAreaBottom;
+		self._lastSafeLeft = state.safeAreaLeft;
+		self._lastSafeRight = state.safeAreaRight;
+		self._lastModality = state.inputModality;
+		self._context.applyViewport(state.viewportMetrics());
+	}
+}
+
 /// Declarative window builder describing title, size, appearance, close handler and root body.
 ///
 /// @example Configure a dark declarative window
@@ -60,6 +97,8 @@ class UIWindowSpec {
 	private double _minHeight = 0.0;
 	private IUIAction? _onClose = null;
 	private IUINode? _body = null;
+	private string _themeName = "";
+	private string _gestureMode = "";
 
 	/// Creates a window specification with logical dimensions `(width, height)`.
 	public UIWindowSpec(string title, double width, double height) {
@@ -105,6 +144,32 @@ class UIWindowSpec {
 		self._body = root;
 		return self;
 	}
+
+	/// Applies studio design tokens (`studio-dark` or `studio-light`) and sets matching native window appearance.
+	public UIWindowSpec theme(UIThemeTokens tokens) {
+		self._themeName = tokens.name;
+		if (tokens.isDark) {
+			self._appearance = UI_WINDOW_APPEARANCE_DARK;
+		} else {
+			self._appearance = UI_WINDOW_APPEARANCE_LIGHT;
+		}
+		return self;
+	}
+
+	/// Configures window-level theme name (`"studio-dark"` or `"studio-light"`).
+	public UIWindowSpec themeName(string name) { return self.theme(UIThemeTokens.named(name)); }
+
+	/// Records window-level gesture policy (for example `"continuous_n_finger"`).
+	public UIWindowSpec gestures(string mode) {
+		self._gestureMode = mode;
+		return self;
+	}
+
+	/// Configured studio theme name, or `""` when unset.
+	public string configuredThemeName() { return self._themeName; }
+
+	/// Configured gesture policy name, or `""` when unset.
+	public string gestureMode() { return self._gestureMode; }
 
 	/// Window title configured on this specification.
 	public string title() { return self._title; }
@@ -203,6 +268,12 @@ class MountedWindow {
 
 	/// Looks up a mounted native control by its `.id(...)` name, or null when absent.
 	public IView? viewById(string id) { return self._context.registry().viewById(id); }
+
+	/// Applies `metrics` to every mounted adaptive layout target in this window without rebuilding controls.
+	public void applyViewport(ViewportMetrics metrics) { self._context.applyViewport(metrics); }
+
+	/// Most recent `ViewportMetrics` applied to mounted adaptive layouts, or null if none.
+	public ViewportMetrics? lastViewportMetrics() { return self._context.lastViewportMetrics(); }
 
 	/// Reports whether this mounted window has been closed.
 	public bool isClosed() { return self._closed; }

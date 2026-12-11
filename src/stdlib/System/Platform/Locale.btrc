@@ -1,4 +1,4 @@
-//! Operating-system preferred-language queries.
+//! Operating-system and browser preferred-language queries.
 
 import Library.Core.Collections.Vector;
 

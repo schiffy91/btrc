@@ -661,6 +661,7 @@ class PackageNode:
     native: tuple[NativeDeclaration, ...] = ()
     bindings: tuple[NativeBinding, ...] = ()
     exported_modules: tuple[str, ...] = ()
+    dsp_only: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "dependencies", MappingProxyType(dict(self.dependencies)))
@@ -704,6 +705,7 @@ class NativeLinkPlan:
     # native headers through one, else empty. The plan never holds the path.
     sysroot_identity: str = ""
     retained_runtime_helpers: tuple[str, ...] = ()
+    stdlib_archive: str = ""
 
     @property
     def bindings(self) -> tuple[NativeBinding, ...]:
@@ -867,6 +869,8 @@ class NativeLinkPlan:
         if self.emitted_units:
             result["emitted-units"] = list(self.emitted_units)
             result["emitted-unit-digests"] = list(self.emitted_unit_digests)
+        if self.stdlib_archive:
+            result["stdlib-archive"] = self.stdlib_archive
         return result
 
     def canonical_json(self) -> str:
@@ -1268,6 +1272,22 @@ class ResolvedPackages:
                 files.add(os.path.normcase(os.path.realpath(path)))
         return frozenset(files)
 
+    def dsp_only_roots(self) -> tuple[tuple[str, str], ...]:
+        """Return ``(package_name, canonical_root)`` pairs for all resolved ``dsp_only = true`` packages."""
+        roots: list[tuple[str, str]] = []
+        for package in (self.nodes or {}).values():
+            if package.dsp_only:
+                roots.append((package.name, os.path.normcase(os.path.realpath(package.root))))
+        roots.sort(key=lambda item: (-len(item[1]), item[0]))
+        return tuple(roots)
+
+    def dsp_only_package_for(self, source_path: str | None) -> str | None:
+        """Return the owning ``dsp_only = true`` package name for ``source_path``, or ``None``."""
+        owner = self._owner_for(source_path)
+        if owner is not None and owner.dsp_only:
+            return owner.name
+        return None
+
     def _owner_for(self, source_path: str | None) -> PackageNode | None:
         if not source_path or not self.nodes:
             return None
@@ -1470,7 +1490,8 @@ class PackageManifestValidator:
     """Validate the closed version-1 manifest model."""
 
     _RUNTIME_FUNCTIONS = frozenset(row.name for row in HOSTED_FUNCTION_ROWS if row.origin == "runtime")
-    _TOP_LEVEL_FIELDS = frozenset({"manifest-version", "package", "dependencies", "native"})
+    _BUILD_TOP_LEVEL_FIELDS = frozenset({"workspace", "defaults", "bin", "tests", "checks", "task"})
+    _TOP_LEVEL_FIELDS = frozenset({"manifest-version", "package", "dependencies", "native"}) | _BUILD_TOP_LEVEL_FIELDS
     _NATIVE_FIELDS = frozenset(
         {
             "sources",
@@ -1591,12 +1612,34 @@ class PackageManifestValidator:
         if not isinstance(package, dict):
             raise ValueError(f"package manifest {path!r} must contain a [package] table")
         self._reject_unknown(
-            package, frozenset({"name", "exports", "providers", "prelude"}), f"package manifest {path!r} [package]"
+            package,
+            frozenset({"name", "exports", "providers", "prelude", "dsp_only"}),
+            f"package manifest {path!r} [package]",
         )
+        for build_section in self._BUILD_TOP_LEVEL_FIELDS:
+            if build_section in manifest and not isinstance(manifest[build_section], (dict, list)):
+                raise ValueError(f"package manifest {path!r} [{build_section}] must be a table")
         self.exported_modules(manifest, path)
         self.prelude_modules(manifest, path)
         self.providers(manifest, path)
-        return self._identifier(package.get("name"), f"package manifest {path!r} package.name")
+        is_dsp_only = self.dsp_only(manifest, path)
+        name = self._identifier(package.get("name"), f"package manifest {path!r} package.name")
+        if is_dsp_only:
+            native = manifest.get("native")
+            if isinstance(native, dict) and any(bool(v) for v in native.values()):
+                raise ValueError(
+                    f"E_DSP_PACKAGE_NATIVE: package '{name}' has dsp_only = true and cannot declare [native] shims in {path!r}"
+                )
+        return name
+
+    def dsp_only(self, manifest: Mapping, path: str) -> bool:
+        package = manifest.get("package", {})
+        if "dsp_only" not in package:
+            return False
+        value = package["dsp_only"]
+        if type(value) is not bool:
+            raise ValueError(f"package manifest {path!r} package.dsp_only must be a boolean")
+        return value
 
     def providers(self, manifest: Mapping, path: str) -> tuple[ModuleProvider, ...]:
         entries = manifest.get("package", {}).get("providers", [])
@@ -4007,6 +4050,7 @@ class PackageUniverse:
             native=self.manifest_validator.native(manifest, root, name, manifest_path),
             bindings=self.manifest_validator.bindings(manifest, root, name, manifest_path),
             exported_modules=self.manifest_validator.exported_modules(manifest, manifest_path) or (),
+            dsp_only=self.manifest_validator.dsp_only(manifest, manifest_path),
         )
         nodes_by_root[root] = node
         return name

@@ -109,6 +109,12 @@ public final class ShimActivity extends Activity {
         Shim.observeFocus(focused);
     }
 
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Shim.observeConfigurationChanged();
+    }
+
     /** Back is the system's close request for the window on show. Newer
      * systems tell a callback; older ones call onBackPressed. */
     private void watchBack() {

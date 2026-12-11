@@ -205,6 +205,7 @@ class AnnotationBundle:
 
     gpu: GpuStage | None = None
     is_realtime: bool = False
+    dsp_mode: str = ""
     is_ui: bool = False
     ui_blocking: bool = False
     ui_effect: str = ""
@@ -226,6 +227,7 @@ class AnnotationBundle:
         return (
             self.gpu is not None
             or self.is_realtime
+            or bool(self.dsp_mode)
             or self.is_ui
             or bool(self.ui_effect)
             or self.is_nothrow
@@ -239,6 +241,7 @@ class AnnotationBundle:
         return (
             self.gpu is not None
             or self.is_realtime
+            or self.dsp_mode in {"elementwise", "per_track"}
             or self.ui_blocking
             or bool(self.ui_effect)
             or self.is_nothrow
@@ -253,6 +256,8 @@ class AnnotationBundle:
             return "@gpu"
         if self.is_realtime:
             return "@realtime"
+        if self.dsp_mode:
+            return "@dsp" if self.dsp_mode == "graph" else f"@dsp({self.dsp_mode})"
         if self.is_ui:
             return "@ui"
         if self.ui_effect:
@@ -1516,6 +1521,7 @@ class Parser:
         {
             TokenKind.AT_GPU,
             TokenKind.AT_REALTIME,
+            TokenKind.AT_DSP,
             TokenKind.AT_UI,
             TokenKind.AT_BLOCKING,
             TokenKind.AT_NOTHROW,
@@ -1599,6 +1605,10 @@ class Parser:
             raise self._error("@gpu cannot be combined with @requires or @ensures")
         if bundle.is_realtime and (bundle.ui_blocking or bundle.ui_effect):
             raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
+        if bundle.dsp_mode and bundle.gpu is not None:
+            raise self._error("@dsp and @gpu cannot be combined")
+        if bundle.dsp_mode and (bundle.is_ui or bundle.ui_effect):
+            raise self._error("@dsp cannot be combined with @ui or @blocking")
         self._validate_ui_blocking_combo(bundle)
 
     def _parse_annotation_bundle(self, existing: AnnotationBundle | None = None) -> AnnotationBundle:
@@ -1618,6 +1628,29 @@ class Parser:
                 bundle.is_realtime = True
                 if bundle.gpu is not None:
                     raise self._error("@gpu and @realtime cannot be combined")
+            elif kind == TokenKind.AT_DSP:
+                if bundle.dsp_mode:
+                    raise self._error("Duplicate @dsp annotation")
+                self._advance()
+                if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
+                    self._advance()
+                    arg = self._peek()
+                    if (
+                        arg.type in (TokenKind.IDENT, TokenKind.OVERRIDE)
+                        and arg.value in ("elementwise", "per_track", "override")
+                        and self._peek(1).type == TokenKind.RPAREN
+                    ):
+                        self._advance()
+                        self._advance()
+                        bundle.dsp_mode = arg.value
+                    else:
+                        raise ParseError(
+                            "@dsp(...) only accepts 'elementwise', 'per_track', or 'override'", arg.line, arg.col
+                        )
+                else:
+                    bundle.dsp_mode = "graph"
+                if bundle.gpu is not None:
+                    raise self._error("@dsp and @gpu cannot be combined")
             elif kind == TokenKind.AT_UI:
                 self._advance()
                 if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
@@ -1781,6 +1814,10 @@ class Parser:
             if not no_class_disallowed:
                 if bundle.ui_blocking:
                     raise self._error("@ui(blocking) cannot be applied to class declarations")
+                if bundle.dsp_mode in {"elementwise", "per_track"}:
+                    raise self._error(
+                        "@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods"
+                    )
                 ann = "@must_close" if bundle.must_close else "@aspect"
                 raise self._error(f"{ann} cannot be combined with function annotations")
             if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
@@ -1791,6 +1828,7 @@ class Parser:
                         must_close_methods=bundle.must_close_methods,
                         is_aspect=bundle.is_aspect,
                         is_ui=bundle.is_ui,
+                        dsp_mode=bundle.dsp_mode,
                         decorators=bundle.decorators,
                     )
                 ]
@@ -1801,6 +1839,7 @@ class Parser:
                         must_close_methods=bundle.must_close_methods,
                         is_aspect=bundle.is_aspect,
                         is_ui=bundle.is_ui,
+                        dsp_mode=bundle.dsp_mode,
                         decorators=bundle.decorators,
                     )
                 ]
@@ -1812,8 +1851,14 @@ class Parser:
         if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
             if bundle.ui_blocking:
                 raise self._error("@ui(blocking) cannot be applied to class declarations")
+            if bundle.dsp_mode in {"elementwise", "per_track"}:
+                raise self._error("@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods")
             if no_class_disallowed:
-                return [self._parse_class_decl(is_abstract=True, is_ui=bundle.is_ui, decorators=bundle.decorators)]
+                return [
+                    self._parse_class_decl(
+                        is_abstract=True, is_ui=bundle.is_ui, dsp_mode=bundle.dsp_mode, decorators=bundle.decorators
+                    )
+                ]
         if tok.type == TokenKind.CLASS and self._peek(1).type == TokenKind.IDENT:
             after = self._peek(2)
             if after.type in (
@@ -1824,8 +1869,16 @@ class Parser:
             ):
                 if bundle.ui_blocking:
                     raise self._error("@ui(blocking) cannot be applied to class declarations")
+                if bundle.dsp_mode in {"elementwise", "per_track"}:
+                    raise self._error(
+                        "@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods"
+                    )
                 if no_class_disallowed:
-                    return [self._parse_class_decl(is_ui=bundle.is_ui, decorators=bundle.decorators)]
+                    return [
+                        self._parse_class_decl(
+                            is_ui=bundle.is_ui, dsp_mode=bundle.dsp_mode, decorators=bundle.decorators
+                        )
+                    ]
         if tok.type in (TokenKind.STRUCT, TokenKind.UNION) and no_fn_ann:
             next_tok = self._peek(1)
             if next_tok.type == TokenKind.IDENT:
@@ -1847,6 +1900,7 @@ class Parser:
             return self._parse_function_or_var_decl(
                 bundle.gpu,
                 is_realtime=bundle.is_realtime,
+                dsp_mode=bundle.dsp_mode,
                 is_ui=bundle.is_ui,
                 ui_blocking=bundle.ui_blocking,
                 ui_effect=bundle.ui_effect,
@@ -2256,6 +2310,107 @@ class Parser:
             name_col=name_tok.col,
         )
 
+    _ALGEBRAIC_OP_TOKENS = MappingProxyType(
+        {
+            TokenKind.PLUS: "op_add",
+            TokenKind.MINUS: "op_sub",
+            TokenKind.STAR: "op_mul",
+            TokenKind.SLASH: "op_div",
+        }
+    )
+    _DISALLOWED_OVERLOAD_TOKENS = frozenset(
+        {
+            TokenKind.LT_LT,
+            TokenKind.GT_GT,
+            TokenKind.ARROW,
+            TokenKind.COMMA,
+            TokenKind.AMP_AMP,
+            TokenKind.PIPE_PIPE,
+            TokenKind.EQ,
+            TokenKind.EQ_EQ,
+            TokenKind.BANG_EQ,
+            TokenKind.LT,
+            TokenKind.GT,
+            TokenKind.LT_EQ,
+            TokenKind.GT_EQ,
+            TokenKind.PERCENT,
+            TokenKind.AMP,
+            TokenKind.PIPE,
+            TokenKind.CARET,
+            TokenKind.TILDE,
+            TokenKind.BANG,
+            TokenKind.PLUS_EQ,
+            TokenKind.MINUS_EQ,
+            TokenKind.STAR_EQ,
+            TokenKind.SLASH_EQ,
+            TokenKind.PERCENT_EQ,
+            TokenKind.AMP_EQ,
+            TokenKind.PIPE_EQ,
+            TokenKind.CARET_EQ,
+            TokenKind.LT_LT_EQ,
+            TokenKind.GT_GT_EQ,
+            TokenKind.PLUS_PLUS,
+            TokenKind.MINUS_MINUS,
+            TokenKind.QUESTION_DOT,
+            TokenKind.QUESTION_QUESTION,
+        }
+    )
+
+    @classmethod
+    def _operator_type_tag(cls, type_expr: TypeExpr) -> str:
+        base = re.sub(r"[^A-Za-z0-9_]+", "_", type_expr.base.strip()).strip("_") or "anon"
+        if type_expr.generic_args:
+            args = "_".join(cls._operator_type_tag(arg) for arg in type_expr.generic_args)
+            base = f"{base}_{args}"
+        if type_expr.is_array:
+            base = f"{base}_arr"
+        if type_expr.pointer_depth > 0:
+            base = f"{base}{'_ptr' * type_expr.pointer_depth}"
+        if type_expr.is_nullable:
+            base = f"{base}_opt"
+        return base
+
+    def _canonicalize_class_operators(self, members: list) -> None:
+        """Disambiguate overloaded algebraic operator methods in one class."""
+        binary_groups: dict[str, list[MethodDecl]] = {}
+        seen_neg = False
+        seen_static: set[str] = set()
+        for member in members:
+            if not isinstance(member, MethodDecl):
+                continue
+            if member.name == "op_neg" and member.access != "class":
+                if seen_neg:
+                    raise ParseError(
+                        "Duplicate unary 'operator-' declaration in class", member.name_line, member.name_col
+                    )
+                seen_neg = True
+            elif member.name in {"op_add", "op_sub", "op_mul", "op_div"} and member.access != "class":
+                binary_groups.setdefault(member.name, []).append(member)
+            elif member.name.startswith(
+                ("op_add__static__", "op_sub__static__", "op_mul__static__", "op_div__static__")
+            ):
+                if member.name in seen_static:
+                    raise ParseError(
+                        f"Duplicate static algebraic operator declaration '{member.name}' in class",
+                        member.name_line,
+                        member.name_col,
+                    )
+                seen_static.add(member.name)
+        for base_name, group in binary_groups.items():
+            if len(group) <= 1:
+                continue
+            seen_tags: set[str] = set()
+            for method in group:
+                tag = self._operator_type_tag(method.params[0].type)
+                if tag in seen_tags:
+                    raise ParseError(
+                        f"Duplicate algebraic operator overload '{base_name}' for parameter type '{tag}'",
+                        method.name_line,
+                        method.name_col,
+                    )
+                seen_tags.add(tag)
+                method.name = f"{base_name}__{tag}"
+
     def _parse_class_decl(
         self,
         is_abstract: bool = False,
@@ -2263,6 +2418,7 @@ class Parser:
         must_close_methods: str = "",
         is_aspect: bool = False,
         is_ui: bool = False,
+        dsp_mode: str = "",
         decorators: list[Decorator] | None = None,
     ) -> ClassDecl:
         if is_abstract:
@@ -2297,6 +2453,7 @@ class Parser:
             self._document(doc, parsed)
             members.extend(parsed)
         self._expect(TokenKind.RBRACE)
+        self._canonicalize_class_operators(members)
         return ClassDecl(
             name=name,
             generic_params=generic_params,
@@ -2310,6 +2467,7 @@ class Parser:
             must_close_methods=must_close_methods,
             is_aspect=is_aspect,
             is_ui=is_ui,
+            dsp_mode=dsp_mode,
             decorators=list(decorators or ()),
             line=tok.line,
             col=tok.col,
@@ -2367,6 +2525,7 @@ class Parser:
             raise self._error(f"{ann} cannot be applied to class members")
         gpu = bundle.gpu
         is_realtime = bundle.is_realtime
+        dsp_mode = bundle.dsp_mode
         is_ui = bundle.is_ui
         ui_blocking = bundle.ui_blocking
         ui_effect = bundle.ui_effect
@@ -2424,6 +2583,7 @@ class Parser:
                     is_constructor=True,
                     is_abstract=is_abstract_method,
                     keep_return=keep_return,
+                    dsp_mode=dsp_mode,
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
@@ -2438,6 +2598,75 @@ class Parser:
 
         name_tok = self._expect(TokenKind.IDENT, "member name")
         name = name_tok.value
+        if name == "operator":
+            op_tok = self._peek()
+            if (
+                op_tok.type == TokenKind.LBRACKET
+                and self._peek(1).type == TokenKind.RBRACKET
+                and self._peek(2).type == TokenKind.LPAREN
+            ):
+                raise ParseError(
+                    "Operator overloading is restricted to algebraic operators (+, -, *, /, unary -); 'operator[]' is not allowed",
+                    op_tok.line,
+                    op_tok.col,
+                )
+            if op_tok.type in self._ALGEBRAIC_OP_TOKENS and self._peek(1).type == TokenKind.LPAREN:
+                if is_weak:
+                    raise self._error("weak can only be applied to fields or variables")
+                if is_state:
+                    raise self._error("@state can only be applied to variables or fields")
+                self._advance()
+                base_op_name = self._ALGEBRAIC_OP_TOKENS[op_tok.type]
+                method = self._parse_method_rest(
+                    access,
+                    type_expr,
+                    base_op_name,
+                    gpu,
+                    is_realtime,
+                    tok.line,
+                    tok.col,
+                    name_tok.line,
+                    name_tok.col,
+                    is_abstract=is_abstract_method,
+                    is_override=is_override,
+                    keep_return=keep_return,
+                    dsp_mode=dsp_mode,
+                    is_ui=is_ui,
+                    ui_blocking=ui_blocking,
+                    ui_effect=ui_effect,
+                    is_nothrow=is_nothrow,
+                    is_noalloc=is_noalloc,
+                    is_alloc_arena=is_alloc_arena,
+                    requires_clauses=requires_clauses,
+                    ensures_clauses=ensures_clauses,
+                    decorators=decorators,
+                )
+                if access == "class":
+                    if len(method.params) != 2:
+                        raise ParseError(
+                            f"Static algebraic 'operator{op_tok.value}' expects 2 parameters, got {len(method.params)}",
+                            op_tok.line,
+                            op_tok.col,
+                        )
+                    t0 = self._operator_type_tag(method.params[0].type)
+                    t1 = self._operator_type_tag(method.params[1].type)
+                    method.name = f"{base_op_name}__static__{t0}__{t1}"
+                else:
+                    if op_tok.type == TokenKind.MINUS and len(method.params) == 0:
+                        method.name = "op_neg"
+                    elif len(method.params) != 1:
+                        raise ParseError(
+                            f"Algebraic 'operator{op_tok.value}' expects 1 parameter (or 0 for unary 'operator-'), got {len(method.params)}",
+                            op_tok.line,
+                            op_tok.col,
+                        )
+                return [method]
+            if op_tok.type in self._DISALLOWED_OVERLOAD_TOKENS and self._peek(1).type == TokenKind.LPAREN:
+                raise ParseError(
+                    f"Operator overloading is restricted to algebraic operators (+, -, *, /, unary -); 'operator{op_tok.value}' is not allowed",
+                    op_tok.line,
+                    op_tok.col,
+                )
         if self._check(TokenKind.LT, TokenKind.LPAREN):
             if is_weak:
                 raise self._error("weak can only be applied to fields or variables")
@@ -2457,6 +2686,7 @@ class Parser:
                     is_abstract=is_abstract_method,
                     is_override=is_override,
                     keep_return=keep_return,
+                    dsp_mode=dsp_mode,
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
@@ -2544,6 +2774,7 @@ class Parser:
         keep_return: bool = False,
         is_constructor: bool = False,
         is_override: bool = False,
+        dsp_mode: str = "",
         is_ui: bool = False,
         ui_blocking: bool = False,
         ui_effect: str = "",
@@ -2575,6 +2806,7 @@ class Parser:
             body=body,
             gpu=gpu,
             is_realtime=is_realtime,
+            dsp_mode=dsp_mode,
             is_ui=is_ui,
             ui_blocking=ui_blocking,
             ui_effect=ui_effect,
@@ -2793,6 +3025,7 @@ class Parser:
         gpu: GpuStage | None = None,
         *,
         is_realtime: bool = False,
+        dsp_mode: str = "",
         is_ui: bool = False,
         ui_blocking: bool = False,
         ui_effect: str = "",
@@ -2822,7 +3055,7 @@ class Parser:
         if self._check(TokenKind.VAR):
             if is_weak:
                 raise self._error("weak cannot be combined with 'var'; specify an explicit nullable type")
-            if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract or decorators:
+            if is_gpu or is_realtime or dsp_mode or is_ui or ui_effect or has_effect or has_contract or decorators:
                 annotation = (
                     "@gpu"
                     if is_gpu
@@ -2830,24 +3063,28 @@ class Parser:
                         "@realtime"
                         if is_realtime
                         else (
-                            "@ui"
-                            if is_ui
+                            ("@dsp" if dsp_mode == "graph" else f"@dsp({dsp_mode})")
+                            if dsp_mode
                             else (
-                                "@blocking"
-                                if ui_effect
+                                "@ui"
+                                if is_ui
                                 else (
-                                    "@nothrow"
-                                    if is_nothrow
+                                    "@blocking"
+                                    if ui_effect
                                     else (
-                                        "@noalloc"
-                                        if is_noalloc
+                                        "@nothrow"
+                                        if is_nothrow
                                         else (
-                                            "@alloc"
-                                            if is_alloc_arena
+                                            "@noalloc"
+                                            if is_noalloc
                                             else (
-                                                "@requires"
-                                                if requires_clauses
-                                                else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
+                                                "@alloc"
+                                                if is_alloc_arena
+                                                else (
+                                                    "@requires"
+                                                    if requires_clauses
+                                                    else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
+                                                )
                                             )
                                         )
                                     )
@@ -2903,6 +3140,7 @@ class Parser:
                         body=None,
                         gpu=gpu,
                         is_realtime=is_realtime,
+                        dsp_mode=dsp_mode,
                         is_ui=is_ui,
                         ui_blocking=ui_blocking,
                         ui_effect=ui_effect,
@@ -2930,6 +3168,7 @@ class Parser:
                     body=body,
                     gpu=gpu,
                     is_realtime=is_realtime,
+                    dsp_mode=dsp_mode,
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
@@ -2946,39 +3185,27 @@ class Parser:
                     name_col=name_tok.col,
                 )
             ]
-        if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract or decorators:
+        if is_gpu or is_realtime or dsp_mode or is_ui or ui_effect or has_effect or has_contract or decorators:
             annotation = (
                 "@gpu"
                 if is_gpu
-                else (
-                    "@realtime"
-                    if is_realtime
-                    else (
-                        "@ui"
-                        if is_ui
-                        else (
-                            "@blocking"
-                            if ui_effect
-                            else (
-                                "@nothrow"
-                                if is_nothrow
-                                else (
-                                    "@noalloc"
-                                    if is_noalloc
-                                    else (
-                                        "@alloc"
-                                        if is_alloc_arena
-                                        else (
-                                            "@requires"
-                                            if requires_clauses
-                                            else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
+                else "@realtime"
+                if is_realtime
+                else ("@dsp" if dsp_mode == "graph" else f"@dsp({dsp_mode})")
+                if dsp_mode
+                else "@ui"
+                if is_ui
+                else "@blocking"
+                if ui_effect
+                else "@nothrow"
+                if is_nothrow
+                else "@noalloc"
+                if is_noalloc
+                else "@alloc"
+                if is_alloc_arena
+                else "@requires"
+                if requires_clauses
+                else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
             )
             raise self._error(f"{annotation} cannot be applied to variables")
         declarators = self._parse_declarators(type_expr, name_tok, start, specifier=specifier)

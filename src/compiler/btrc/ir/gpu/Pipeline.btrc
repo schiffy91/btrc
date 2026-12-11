@@ -1340,7 +1340,7 @@ class GpuLowerer {
 
 	/* Whether module-unit lowering gives an entry to another group: the
 	 * group of the file that declares it (its class's file for a method). */
-	private bool foreign(GpuEntryInfo entry) { return self.context.moduleUnits && self.context.groupOfLine(entry.sourceLine) != self.context.ownedGroup; }
+	private bool foreign(GpuEntryInfo entry) { return self.context.moduleUnits && (self.context.groupOfLine(entry.sourceLine) != self.context.ownedGroup || (self.context.declarationsElsewhere && self.context.shardIndex > 0)); }
 
 	/* The module of the entry points this unit defines, or null when it defines none. */
 	public IRGpuModule? lowerModule() {

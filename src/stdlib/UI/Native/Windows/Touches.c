@@ -281,7 +281,7 @@ static void pointerFrame(BtrcShimWindow *window, UINT32 id) {
 
 void btrcWinObserveTouch(BtrcShimWindow *window, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_INPUT) rawInput(window,(HRAWINPUT)l);
-    else if (message == WM_POINTERDOWN || message == WM_POINTERUPDATE || message == WM_POINTERUP) pointerFrame(window,GET_POINTERID_WPARAM(w));
+    else if (message == WM_POINTERDOWN || message == WM_POINTERUPDATE || message == WM_POINTERUP || message == WM_POINTERCAPTURECHANGED) pointerFrame(window,GET_POINTERID_WPARAM(w));
     else if (message == WM_INPUT_DEVICE_CHANGE && w == GIDC_REMOVAL) {
         for (BtrcWinPad **at = &window->pads; *at; at = &(*at)->next) {
             BtrcWinPad *p = *at;

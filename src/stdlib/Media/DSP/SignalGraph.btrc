@@ -1,0 +1,668 @@
+//! Portable DAG audio graph with Kahn topological ordering, cycle rejection, sample-accurate PDC planning, SHA-256 Merkle fingerprinting, and cached wave execution over `IDSP`.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Crypto.Hash.SHA256;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+
+/// Built-in processing operation represented by a `SignalGraphNode`.
+enum SignalNodeKind {
+	SIGNAL_NODE_SOURCE,
+	SIGNAL_NODE_AGGREGATE,
+	SIGNAL_NODE_GAIN_PAN,
+	SIGNAL_NODE_SVF_EQ,
+	SIGNAL_NODE_WAVESHAPE,
+	SIGNAL_NODE_DYNAMICS,
+	SIGNAL_NODE_MOD_DELAY,
+	SIGNAL_NODE_FDN_REVERB,
+	SIGNAL_NODE_FIR_CONVOLVE,
+	SIGNAL_NODE_FFT_CONVOLVE,
+	SIGNAL_NODE_PITCH_SHIFT,
+	SIGNAL_NODE_CROSSFADE,
+	SIGNAL_NODE_CUSTOM
+};
+
+/// Extension hook allowing applications to plug custom `IDSP` stages into `SignalGraph` with full PDC and Merkle caching.
+interface ISignalNodeProcessor {
+	/// Executes the custom node against its PDC-aligned upstream input signals.
+	SignalBuffer process(IDSP dsp, Vector<SignalBuffer> inputs, SignalSpec spec);
+
+	/// Canonical parameter digest string folded into the node's transitive SHA-256 Merkle hash.
+	string parameterDigest();
+}
+
+/// Directed audio or sidechain edge in a `SignalGraph`.
+class SignalGraphEdge {
+	/// Identifier of the upstream source node.
+	public string fromId;
+	/// Identifier of the downstream destination node.
+	public string toId;
+	/// Linear edge gain weight used during weighted aggregation.
+	public float weight;
+	/// Whether this edge supplies a sidechain detector signal rather than primary audio.
+	public bool isSidechain;
+
+	/// Creates a directed edge from `fromId` to `toId`.
+	public SignalGraphEdge(string fromId, string toId, float weight = 1.0f, bool isSidechain = false) {
+		self.fromId = fromId;
+		self.toId = toId;
+		self.weight = weight;
+		self.isSidechain = isSidechain;
+	}
+}
+
+/// One node in a `SignalGraph` carrying its DSP parameters, inherent plugin latency, and cache fingerprint.
+class SignalGraphNode {
+	/// Unique node identifier within the `SignalGraph`.
+	public string id;
+	/// Human-readable display name for this node.
+	public string name;
+	/// Built-in or custom DSP operation executed by this node.
+	public SignalNodeKind kind;
+	/// Inherent processing latency reported by this node for PDC alignment, in samples.
+	public int latencySamples;
+	/// Whether this node passes its upstream audio through unchanged with zero added latency.
+	public bool bypassed;
+	/// Canonical parameter digest folded into this node's SHA-256 Merkle hash.
+	public string paramFingerprint;
+	/// Input audio signal held by a `SIGNAL_NODE_SOURCE` leaf node.
+	public SignalBuffer? sourceBuffer = null;
+	/// Combination strategy used by a `SIGNAL_NODE_AGGREGATE` node.
+	public DspAggregationMode aggregationMode = DSP_AGG_SUM;
+	/// Soft-clipping ceiling amplitude used when `aggregationMode` is `DSP_AGG_SUM_SOFT_CLIP`.
+	public float softClipCeiling = 0.98f;
+	/// Per-track starting left-channel gains for a `SIGNAL_NODE_GAIN_PAN` node.
+	public Vector<float> startGainL = [];
+	/// Per-track ending left-channel gains for a `SIGNAL_NODE_GAIN_PAN` node.
+	public Vector<float> endGainL = [];
+	/// Per-track starting right-channel gains for a `SIGNAL_NODE_GAIN_PAN` node.
+	public Vector<float> startGainR = [];
+	/// Per-track ending right-channel gains for a `SIGNAL_NODE_GAIN_PAN` node.
+	public Vector<float> endGainR = [];
+	/// Cytomic SVF EQ band definitions for a `SIGNAL_NODE_SVF_EQ` node.
+	public Vector<DspSvfBandParams> svfBands = [];
+	/// Saturation drive multiplier for a `SIGNAL_NODE_WAVESHAPE` node.
+	public float drive = 1.0f;
+	/// Post-saturation linear output trim for a `SIGNAL_NODE_WAVESHAPE` node.
+	public float outputGain = 1.0f;
+	/// Wet/dry output blend factor in `[0, 1]` for a `SIGNAL_NODE_WAVESHAPE` node.
+	public float mix = 1.0f;
+	/// Whether `SIGNAL_NODE_WAVESHAPE` runs with 4x oversampling.
+	public bool oversample4x = true;
+	/// Dynamics settings for a `SIGNAL_NODE_DYNAMICS` node.
+	public DspDynamicsParams? dynamicsParams = null;
+	/// Modulated delay settings for a `SIGNAL_NODE_MOD_DELAY` node.
+	public DspModDelayParams? modDelayParams = null;
+	/// FDN reverb settings for a `SIGNAL_NODE_FDN_REVERB` node.
+	public DspReverbParams? reverbParams = null;
+	/// Direct FIR convolution kernel taps for a `SIGNAL_NODE_FIR_CONVOLVE` node.
+	public Vector<float> firTaps = [];
+	/// Impulse response buffer for a `SIGNAL_NODE_FFT_CONVOLVE` node.
+	public SignalBuffer? irBuffer = null;
+	/// TD-PSOLA pitch/formant shift settings for a `SIGNAL_NODE_PITCH_SHIFT` node.
+	public DspPitchShiftParams? pitchParams = null;
+	/// Starting frame index of the transition window for a `SIGNAL_NODE_CROSSFADE` node.
+	public int crossfadeStartFrame = 0;
+	/// Duration of the crossfade window in frames for a `SIGNAL_NODE_CROSSFADE` node.
+	public int crossfadeFrames = 0;
+	/// Whether `SIGNAL_NODE_CROSSFADE` uses an equal-power curve instead of linear interpolation.
+	public bool crossfadeEqualPower = true;
+	/// User-supplied processor callback for a `SIGNAL_NODE_CUSTOM` node.
+	public ISignalNodeProcessor? customProcessor = null;
+
+	/// Creates a base signal graph node.
+	public SignalGraphNode(string id, string name, SignalNodeKind kind, int latencySamples = 0, string paramFingerprint = "") {
+		if (id.isEmpty()) { throw "SignalGraphNode id must not be empty"; }
+		if (latencySamples < 0) { throw f"SignalGraphNode '{id}' latencySamples must be >= 0, got {latencySamples}"; }
+		self.id = id;
+		self.name = name;
+		self.kind = kind;
+		self.latencySamples = latencySamples;
+		self.bypassed = false;
+		self.paramFingerprint = paramFingerprint;
+	}
+
+	/// Source leaf node holding an input `SignalBuffer` and a content revision fingerprint.
+	class SignalGraphNode source(string id, SignalBuffer buffer, string contentTag = "v0") {
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_SOURCE, 0, f"src:{contentTag}:{buffer.spec.tracks}x{buffer.spec.channels}x{buffer.spec.frames}@{buffer.spec.sampleRate}");
+		node.sourceBuffer = buffer;
+		return node;
+	}
+
+	/// Bus / Track Stack / Alt Lane aggregation node combining arbitrary `in-degree = N` upstream signals.
+	class SignalGraphNode aggregate(string id, DspAggregationMode mode = DSP_AGG_SUM, float softClipCeiling = 0.98f) {
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_AGGREGATE, 0, f"agg:{(int)mode}:{softClipCeiling}");
+		node.aggregationMode = mode;
+		node.softClipCeiling = softClipCeiling;
+		return node;
+	}
+
+	/// Per-sample stereo gain/pan ramp node.
+	class SignalGraphNode gainPan(string id, Vector<float> startL, Vector<float> endL, Vector<float> startR, Vector<float> endR) {
+		var sb = StringBuilder();
+		sb.append("gain:");
+		for (int i = 0; i < startL.length; i++) { sb.append(f"{startL[i]},"); }
+		sb.append("|");
+		for (int i = 0; i < endL.length; i++) { sb.append(f"{endL[i]},"); }
+		sb.append("|");
+		for (int i = 0; i < startR.length; i++) { sb.append(f"{startR[i]},"); }
+		sb.append("|");
+		for (int i = 0; i < endR.length; i++) { sb.append(f"{endR[i]},"); }
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_GAIN_PAN, 0, sb.toString());
+		node.startGainL = startL.copy();
+		node.endGainL = endL.copy();
+		node.startGainR = startR.copy();
+		node.endGainR = endR.copy();
+		return node;
+	}
+
+	/// Multi-band Cytomic TPT SVF EQ node.
+	class SignalGraphNode svfEq(string id, Vector<DspSvfBandParams> bands, int latencySamples = 0) {
+		var sb = StringBuilder();
+		sb.append("svf:");
+		for (int i = 0; i < bands.length; i++) {
+			DspSvfBandParams b = bands[i];
+			sb.append(f"{(int)b.mode},{b.cutoffHz},{b.q},{b.gainDb},{b.enabled};");
+		}
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_SVF_EQ, latencySamples, sb.toString());
+		node.svfBands = bands.copy();
+		return node;
+	}
+
+	/// Tanh saturation / drive node (1x or 4x oversampled + DC removal).
+	class SignalGraphNode waveshape(string id, float drive, float outputGain, float mix, bool oversample4x = true, int latencySamples = 0) {
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_WAVESHAPE, latencySamples, f"ws:{drive}:{outputGain}:{mix}:{oversample4x}");
+		node.drive = drive;
+		node.outputGain = outputGain;
+		node.mix = mix;
+		node.oversample4x = oversample4x;
+		return node;
+	}
+
+	/// Dynamics node (Compressor, Lookahead Limiter, Gate, De-Esser).
+	class SignalGraphNode dynamics(string id, DspDynamicsParams params, int latencySamples = 0) {
+		string fp = f"dyn:{params.thresholdDb}:{params.ratio}:{params.kneeDb}:{params.attackMs}:{params.releaseMs}:{params.holdMs}:{params.makeupDb}:{params.hysteresisDb}:{params.isGate}:{params.mix}:{params.scHpfHz}:{params.lookaheadMs}";
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_DYNAMICS, latencySamples, fp);
+		node.dynamicsParams = params;
+		return node;
+	}
+
+	/// Modulated fractional delay node (Delay, Ping-Pong, Chorus, Flanger, Phaser).
+	class SignalGraphNode modDelay(string id, DspModDelayParams params, int latencySamples = 0) {
+		string fp = f"md:{params.baseDelayMs}:{params.modDepthMs}:{params.lfoRateHz}:{params.lfoPhaseOffset}:{params.feedback}:{params.dampingHz}:{params.mix}:{params.voices}:{params.pingPong}:{params.stereoSpread}";
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_MOD_DELAY, latencySamples, fp);
+		node.modDelayParams = params;
+		return node;
+	}
+
+	/// 8-line Hadamard FDN reverb node.
+	class SignalGraphNode fdnReverb(string id, DspReverbParams params, int latencySamples = 0) {
+		string fp = f"rev:{params.decaySeconds}:{params.preDelayMs}:{params.dampingHz}:{params.diffusion}:{params.modRateHz}:{params.modDepthMs}:{params.roomSize}:{params.mix}:{params.highPassHz}";
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_FDN_REVERB, latencySamples, fp);
+		node.reverbParams = params;
+		return node;
+	}
+
+	/// Partitioned FFT convolution node (IR Reverb / Speaker Cab).
+	class SignalGraphNode fftConvolve(string id, SignalBuffer irBuffer, string irTag = "ir0", int latencySamples = 0) {
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_FFT_CONVOLVE, latencySamples, f"conv:{irTag}:{irBuffer.spec.tracks}x{irBuffer.spec.channels}x{irBuffer.spec.frames}");
+		node.irBuffer = irBuffer;
+		return node;
+	}
+
+	/// TD-PSOLA pitch/formant shift node.
+	class SignalGraphNode pitchShift(string id, DspPitchShiftParams params, int latencySamples = 0) {
+		var sb = StringBuilder();
+		sb.append(f"ps:{params.shiftRatio}:{params.sourceHz}:{params.targetHz}:{params.preserveFormants}:{params.sibilantDryThreshold}:{params.mix}:");
+		for (int i = 0; i < params.ratioContour.length; i++) { sb.append(f"{params.ratioContour[i]},"); }
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_PITCH_SHIFT, latencySamples, sb.toString());
+		node.pitchParams = params;
+		return node;
+	}
+
+	/// Custom processor node.
+	class SignalGraphNode custom(string id, ISignalNodeProcessor processor, int latencySamples = 0) {
+		var node = SignalGraphNode(id, id, SIGNAL_NODE_CUSTOM, latencySamples, f"custom:{processor.parameterDigest()}");
+		node.customProcessor = processor;
+		return node;
+	}
+}
+
+/// Compiled DAG execution plan containing Kahn topological order, level-parallel waves, exact PDC delays, and SHA-256 Merkle hashes.
+class SignalGraphPlan {
+	/// Deterministic Kahn topological ordering of all node IDs in the graph.
+	public Vector<string> topoOrder;
+	/// Level-parallel execution wavefronts grouped by topological depth.
+	public Vector<Vector<string>> waves;
+	/// Total upstream-plus-self latency in samples at each node ID.
+	public Map<string, int> cumulativeLatency;
+	/// Required plugin delay compensation offset in samples keyed by `"fromId->toId"`.
+	public Map<string, int> edgePdcDelays;
+	/// Bottom-up transitive SHA-256 content hashes keyed by node ID.
+	public Map<string, string> merkleHashes;
+
+	/// Creates an empty compiled graph plan.
+	public SignalGraphPlan() {
+		self.topoOrder = [];
+		self.waves = [];
+		self.cumulativeLatency = {};
+		self.edgePdcDelays = {};
+		self.merkleHashes = {};
+	}
+
+	/// Canonical edge key `"fromId->toId"` for PDC lookup.
+	class string edgeKey(string fromId, string toId) { return f"{fromId}->{toId}"; }
+
+	/// Returns the sample-accurate PDC compensation delay required on edge `fromId -> toId`.
+	public int pdcDelayForEdge(string fromId, string toId) {
+		string key = SignalGraphPlan.edgeKey(fromId, toId);
+		return self.edgePdcDelays.has(key) ? self.edgePdcDelays.get(key) : 0;
+	}
+
+	/// Returns the total upstream+self latency in samples at node `nodeId`.
+	public int latencyAt(string nodeId) { return self.cumulativeLatency.has(nodeId) ? self.cumulativeLatency.get(nodeId) : 0; }
+
+	/// Returns the bottom-up transitive SHA-256 Merkle fingerprint for `nodeId`.
+	public string merkleHashAt(string nodeId) { return self.merkleHashes.has(nodeId) ? self.merkleHashes.get(nodeId) : ""; }
+}
+
+/// Cached evaluation output for one `SignalGraphNode` validated by its transitive SHA-256 Merkle hash.
+class SignalGraphCacheEntry {
+	/// Identifier of the cached graph node.
+	public string nodeId;
+	/// Transitive SHA-256 Merkle hash that validates this cached output.
+	public string merkleHash;
+	/// Cached output `SignalBuffer` produced when the node was last evaluated.
+	public SignalBuffer signal;
+	/// Cached waveform peak/RMS LOD pyramid for `signal`, or `null` if not computed.
+	public SignalPeakLod? peakLod;
+
+	/// Creates a cached node result entry.
+	public SignalGraphCacheEntry(string nodeId, string merkleHash, SignalBuffer signal, SignalPeakLod? peakLod = null) {
+		self.nodeId = nodeId;
+		self.merkleHash = merkleHash;
+		self.signal = signal;
+		self.peakLod = peakLod;
+	}
+}
+
+/// Telemetry from one `MerkleWaveScheduler.evaluate(...)` pass.
+class SignalGraphEvalStats {
+	/// Total number of nodes in the compiled graph plan.
+	public int totalNodes;
+	/// Number of level-parallel wavefronts in the plan.
+	public int waveCount;
+	/// Number of nodes reused from the Merkle cache without re-execution.
+	public int cacheHits;
+	/// Number of nodes that missed cache validation and required evaluation.
+	public int cacheMisses;
+	/// Number of nodes executed on the `IDSP` backend during this pass.
+	public int nodesEvaluated;
+	/// Number of waveform peak LOD pyramids recomputed during this pass.
+	public int lodsComputed;
+
+	/// Creates a zeroed graph evaluation statistics record.
+	public SignalGraphEvalStats(int totalNodes = 0, int waveCount = 0, int cacheHits = 0, int cacheMisses = 0, int nodesEvaluated = 0, int lodsComputed = 0) {
+		self.totalNodes = totalNodes;
+		self.waveCount = waveCount;
+		self.cacheHits = cacheHits;
+		self.cacheMisses = cacheMisses;
+		self.nodesEvaluated = nodesEvaluated;
+		self.lodsComputed = lodsComputed;
+	}
+}
+
+/// Directed acyclic audio processing graph with Kahn topological sorting, cycle detection, automatic PDC planning, and SHA-256 Merkle hashing.
+class SignalGraph {
+	private Map<string, SignalGraphNode> _nodes = {};
+	private Vector<string> _nodeOrder = [];
+	private Vector<SignalGraphEdge> _edges = [];
+
+	/// Creates an empty signal graph.
+	public SignalGraph() {}
+
+	/// Adds or replaces a node by `node.id`.
+	public void addNode(SignalGraphNode node) {
+		if (!self._nodes.has(node.id)) { self._nodeOrder.push(node.id); }
+		self._nodes.put(node.id, node);
+	}
+
+	/// Removes a node and any incident edges.
+	public void removeNode(string id) {
+		if (!self._nodes.has(id)) { return; }
+		self._nodes.remove(id);
+		Vector<string> nextOrder = [];
+		for (int i = 0; i < self._nodeOrder.length; i++) {
+			if (self._nodeOrder[i] != id) { nextOrder.push(self._nodeOrder[i]); }
+		}
+		self._nodeOrder = nextOrder;
+		Vector<SignalGraphEdge> nextEdges = [];
+		for (int i = 0; i < self._edges.length; i++) {
+			SignalGraphEdge e = self._edges[i];
+			if (e.fromId != id && e.toId != id) { nextEdges.push(e); }
+		}
+		self._edges = nextEdges;
+	}
+
+	/// Returns the node with `id`, or `null` if absent.
+	public SignalGraphNode? node(string id) { return self._nodes.has(id) ? self._nodes.get(id) : null; }
+
+	/// Connects `fromId -> toId` with optional weight and sidechain flag.
+	public void connect(string fromId, string toId, float weight = 1.0f, bool isSidechain = false) {
+		if (!self._nodes.has(fromId)) { throw f"SignalGraph.connect: unknown source node '{fromId}'"; }
+		if (!self._nodes.has(toId)) { throw f"SignalGraph.connect: unknown destination node '{toId}'"; }
+		if (fromId == toId) { throw f"SignalGraph.connect: self-loop on node '{fromId}' is not allowed"; }
+		self._edges.push(SignalGraphEdge(fromId, toId, weight, isSidechain));
+	}
+
+	/// Removes all edges matching `fromId -> toId`.
+	public void disconnect(string fromId, string toId) {
+		Vector<SignalGraphEdge> kept = [];
+		for (int i = 0; i < self._edges.length; i++) {
+			SignalGraphEdge e = self._edges[i];
+			if (e.fromId != fromId || e.toId != toId) { kept.push(e); }
+		}
+		self._edges = kept;
+	}
+
+	/// Returns all incoming edges targeting `nodeId`.
+	public Vector<SignalGraphEdge> incomingEdges(string nodeId) {
+		Vector<SignalGraphEdge> out = [];
+		for (int i = 0; i < self._edges.length; i++) {
+			if (self._edges[i].toId == nodeId) { out.push(self._edges[i]); }
+		}
+		return out;
+	}
+
+	/// Number of nodes currently in the graph.
+	public int nodeCount() { return self._nodeOrder.length; }
+
+	/// Compiles the graph using Kahn's algorithm, rejecting cycles and computing level-parallel waves, topological PDC delays, and bottom-up SHA-256 Merkle hashes.
+	public SignalGraphPlan compilePlan() {
+		var plan = SignalGraphPlan();
+		Map<string, int> inDegree = {};
+		Map<string, int> depth = {};
+		Map<string, Vector<string>> outgoing = {};
+		for (int i = 0; i < self._nodeOrder.length; i++) {
+			string id = self._nodeOrder[i];
+			inDegree.put(id, 0);
+			depth.put(id, 0);
+			outgoing.put(id, []);
+		}
+		for (int i = 0; i < self._edges.length; i++) {
+			SignalGraphEdge e = self._edges[i];
+			inDegree.put(e.toId, inDegree.get(e.toId) + 1);
+			outgoing.get(e.fromId).push(e.toId);
+		}
+
+		// Kahn's topological sort with deterministic lexical ready queue
+		Vector<string> ready = [];
+		for (int i = 0; i < self._nodeOrder.length; i++) {
+			string id = self._nodeOrder[i];
+			if (inDegree.get(id) == 0) { ready.push(id); }
+		}
+		ready.sort();
+
+		int maxDepth = 0;
+		while (!ready.isEmpty()) {
+			string u = ready[0];
+			Vector<string> rest = [];
+			for (int i = 1; i < ready.length; i++) { rest.push(ready[i]); }
+			ready = rest;
+			plan.topoOrder.push(u);
+			int uDepth = depth.get(u);
+			if (uDepth > maxDepth) { maxDepth = uDepth; }
+
+			Vector<string> outs = outgoing.get(u);
+			bool added = false;
+			for (int i = 0; i < outs.length; i++) {
+				string v = outs[i];
+				int nextDepth = uDepth + 1;
+				if (nextDepth > depth.get(v)) { depth.put(v, nextDepth); }
+				int deg = inDegree.get(v) - 1;
+				inDegree.put(v, deg);
+				if (deg == 0) {
+					ready.push(v);
+					added = true;
+				}
+			}
+			if (added) { ready.sort(); }
+		}
+
+		if (plan.topoOrder.length != self._nodeOrder.length) {
+			Vector<string> cyclic = [];
+			for (int i = 0; i < self._nodeOrder.length; i++) {
+				string id = self._nodeOrder[i];
+				if (inDegree.get(id) > 0) { cyclic.push(id); }
+			}
+			cyclic.sort();
+			string joined = cyclic.join(", ");
+			throw f"SignalGraph.compilePlan: cycle detected involving [{joined}]";
+		}
+
+		// Group into level-parallel wavefronts
+		if (!plan.topoOrder.isEmpty()) {
+			for (int d = 0; d <= maxDepth; d++) { plan.waves.push([]); }
+			for (int i = 0; i < plan.topoOrder.length; i++) {
+				string id = plan.topoOrder[i];
+				plan.waves[depth.get(id)].push(id);
+			}
+		}
+
+		// Topological PDC latency planning + bottom-up transitive SHA-256 Merkle fingerprinting
+		for (int i = 0; i < plan.topoOrder.length; i++) {
+			string id = plan.topoOrder[i];
+			SignalGraphNode node = self._nodes.get(id);
+			Vector<SignalGraphEdge> inc = self.incomingEdges(id);
+
+			int maxUpstreamLat = 0;
+			for (int k = 0; k < inc.length; k++) {
+				int upLat = plan.latencyAt(inc[k].fromId);
+				if (upLat > maxUpstreamLat) { maxUpstreamLat = upLat; }
+			}
+			for (int k = 0; k < inc.length; k++) {
+				SignalGraphEdge e = inc[k];
+				int delay = maxUpstreamLat - plan.latencyAt(e.fromId);
+				plan.edgePdcDelays.put(SignalGraphPlan.edgeKey(e.fromId, id), delay);
+			}
+			int ownLat = node.bypassed ? 0 : node.latencySamples;
+			plan.cumulativeLatency.put(id, maxUpstreamLat + ownLat);
+
+			// Build deterministic Merkle preimage
+			var sb = StringBuilder();
+			sb.append(f"node:{id}|kind:{(int)node.kind}|bypass:{node.bypassed}|lat:{ownLat}|");
+			if (node.kind == SIGNAL_NODE_CUSTOM && node.customProcessor != null) {
+				sb.append(f"param:{node.customProcessor.parameterDigest()}|");
+			} else {
+				sb.append(f"param:{node.paramFingerprint}|");
+			}
+			for (int k = 0; k < inc.length; k++) {
+				SignalGraphEdge e = inc[k];
+				int pdc = plan.pdcDelayForEdge(e.fromId, id);
+				string upHash = plan.merkleHashAt(e.fromId);
+				sb.append(f"in:{e.fromId}:w={e.weight}:sc={e.isSidechain}:pdc={pdc}:h={upHash};");
+			}
+			plan.merkleHashes.put(id, SHA256.digest(sb.toString()));
+		}
+
+		return plan;
+	}
+}
+
+/// Level-parallel Merkle-cached wave evaluator driving any `IDSP` backend (`CPUDSP`, `GPUDSP`, `HybridDspScheduler`).
+class MerkleWaveScheduler {
+	private Map<string, SignalGraphCacheEntry> _cache = {};
+
+	/// Creates a new scheduler with an empty Merkle cache.
+	public MerkleWaveScheduler() {}
+
+	/// Evaluates all dirty nodes in `graph` wave-by-wave on `dsp`, reusing cached `SignalBuffer` and `SignalPeakLod` entries for unchanged subtrees.
+	public SignalGraphEvalStats evaluate(SignalGraph graph, IDSP dsp, SignalSpec spec, bool computeLods = true, int lodBaseBucket = 64, int lodLevels = 4) {
+		SignalGraphPlan plan = graph.compilePlan();
+		int hits = 0;
+		int misses = 0;
+		int evaluated = 0;
+		int lods = 0;
+
+		Vector<string> dirtyLodIds = [];
+		dsp.beginBatch();
+		for (int w = 0; w < plan.waves.length; w++) {
+			Vector<string> wave = plan.waves[w];
+			for (int j = 0; j < wave.length; j++) {
+				string id = wave[j];
+				string hash = plan.merkleHashAt(id);
+				if (self._cache.has(id)) {
+					SignalGraphCacheEntry existing = self._cache.get(id);
+					bool lodReady = !computeLods || existing.peakLod != null;
+					if (existing.merkleHash == hash && existing.signal.spec.equals(spec) && lodReady) {
+						hits = hits + 1;
+						continue;
+					}
+				}
+				misses = misses + 1;
+				SignalGraphNode? maybeNode = graph.node(id);
+				if (maybeNode == null) { throw f"MerkleWaveScheduler: missing node '{id}'"; }
+				SignalGraphNode node = maybeNode;
+
+				// Gather PDC-aligned audio inputs and optional sidechain input
+				Vector<SignalGraphEdge> inc = graph.incomingEdges(id);
+				Vector<SignalBuffer> audioInputs = [];
+				Vector<float> audioWeights = [];
+				SignalBuffer? sidechainBuf = null;
+				for (int k = 0; k < inc.length; k++) {
+					SignalGraphEdge e = inc[k];
+					SignalBuffer upSig = self._cache.get(e.fromId).signal;
+					int pdc = plan.pdcDelayForEdge(e.fromId, id);
+					SignalBuffer aligned = upSig;
+					if (pdc > 0) {
+						aligned = dsp.createSignal(spec);
+						Vector<int> delays = [];
+						for (int t = 0; t < spec.tracks; t++) { delays.push(pdc); }
+						dsp.delayShift(upSig, aligned, delays);
+					}
+					if (e.isSidechain) {
+						sidechainBuf = aligned;
+					} else {
+						audioInputs.push(aligned);
+						audioWeights.push(e.weight);
+					}
+				}
+
+				SignalBuffer result = self.executeNode(dsp, node, audioInputs, audioWeights, sidechainBuf, spec);
+				self._cache.put(id, SignalGraphCacheEntry(id, hash, result, null));
+				if (computeLods) { dirtyLodIds.push(id); }
+				evaluated = evaluated + 1;
+			}
+		}
+		dsp.endBatch();
+
+		for (int i = 0; i < dirtyLodIds.length; i++) {
+			string id = dirtyLodIds[i];
+			SignalGraphCacheEntry entry = self._cache.get(id);
+			SignalPeakLod lod = dsp.computePeakLodPyramid(entry.signal, lodBaseBucket, lodLevels);
+			self._cache.put(id, SignalGraphCacheEntry(entry.nodeId, entry.merkleHash, entry.signal, lod));
+			lods = lods + 1;
+		}
+
+		return SignalGraphEvalStats(plan.topoOrder.length, plan.waves.length, hits, misses, evaluated, lods);
+	}
+
+	private SignalBuffer executeNode(IDSP dsp, SignalGraphNode node, Vector<SignalBuffer> inputs, Vector<float> weights, SignalBuffer? sidechain, SignalSpec spec) {
+		if (node.kind == SIGNAL_NODE_SOURCE) {
+			var src = node.sourceBuffer;
+			if (src == null) { return dsp.createSignal(spec); }
+			return src;
+		}
+		if (node.bypassed) {
+			if (inputs.isEmpty()) { return dsp.createSignal(spec); }
+			if (inputs.length == 1) { return inputs[0]; }
+			return dsp.aggregate(inputs, weights, DSP_AGG_SUM);
+		}
+		if (node.kind == SIGNAL_NODE_AGGREGATE) {
+			if (inputs.isEmpty()) { return dsp.createSignal(spec); }
+			return dsp.aggregate(inputs, weights, node.aggregationMode, node.softClipCeiling);
+		}
+		if (node.kind == SIGNAL_NODE_CUSTOM && node.customProcessor != null) {
+			return node.customProcessor.process(dsp, inputs, spec);
+		}
+		if (node.kind == SIGNAL_NODE_CROSSFADE) {
+			if (inputs.length < 2) { return inputs.isEmpty() ? dsp.createSignal(spec) : inputs[0]; }
+			var out = dsp.createSignal(spec);
+			dsp.crossfade(inputs[0], inputs[1], out, node.crossfadeStartFrame, node.crossfadeFrames, node.crossfadeEqualPower);
+			return out;
+		}
+		SignalBuffer primary = inputs.isEmpty() ? dsp.createSignal(spec) : (inputs.length == 1 ? inputs[0] : dsp.aggregate(inputs, weights, DSP_AGG_SUM));
+		if (node.kind == SIGNAL_NODE_GAIN_PAN) {
+			var out = dsp.createSignal(spec);
+			dsp.delayShift(primary, out, []);
+			dsp.applyGainPanRamp(out, node.startGainL, node.endGainL, node.startGainR, node.endGainR);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_SVF_EQ) {
+			var out = dsp.createSignal(spec);
+			dsp.filterTptSvfBatch(primary, out, node.svfBands);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_WAVESHAPE) {
+			var out = dsp.createSignal(spec);
+			dsp.waveshapeTanhDrive(primary, out, node.drive, node.outputGain, node.mix, node.oversample4x);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_DYNAMICS) {
+			var out = dsp.createSignal(spec);
+			DspDynamicsParams dp = node.dynamicsParams != null ? node.dynamicsParams : DspDynamicsParams();
+			dsp.dynamicsProcessBatch(primary, out, dp, sidechain);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_MOD_DELAY) {
+			var out = dsp.createSignal(spec);
+			DspModDelayParams mp = node.modDelayParams != null ? node.modDelayParams : DspModDelayParams();
+			dsp.modulatedDelayBatch(primary, out, mp);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_FDN_REVERB) {
+			var out = dsp.createSignal(spec);
+			DspReverbParams rp = node.reverbParams != null ? node.reverbParams : DspReverbParams();
+			dsp.fdnReverbBatch(primary, out, rp);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_FIR_CONVOLVE) {
+			var out = dsp.createSignal(spec);
+			dsp.firConvolveBatch(primary, out, node.firTaps);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_FFT_CONVOLVE) {
+			var ir = node.irBuffer;
+			if (ir == null) { return primary; }
+			var out = dsp.createSignal(spec);
+			dsp.fftConvolveBatch(primary, ir, out);
+			return out;
+		}
+		if (node.kind == SIGNAL_NODE_PITCH_SHIFT) {
+			var out = dsp.createSignal(spec);
+			DspPitchShiftParams pp = node.pitchParams != null ? node.pitchParams : DspPitchShiftParams();
+			dsp.tdPsolaShiftBatch(primary, out, pp);
+			return out;
+		}
+		return primary;
+	}
+
+	/// Returns the cached `SignalBuffer` produced for `nodeId`, or `null` if not cached.
+	public SignalBuffer? outputOf(string nodeId) { return self._cache.has(nodeId) ? self._cache.get(nodeId).signal : null; }
+
+	/// Returns the cached `SignalPeakLod` pyramid for `nodeId`, or `null` if not cached.
+	public SignalPeakLod? lodOf(string nodeId) { return self._cache.has(nodeId) ? self._cache.get(nodeId).peakLod : null; }
+
+	/// Returns the cached SHA-256 Merkle hash for `nodeId`, or empty string if absent.
+	public string merkleHashOf(string nodeId) { return self._cache.has(nodeId) ? self._cache.get(nodeId).merkleHash : ""; }
+
+	/// Drops the cached entry for `nodeId`.
+	public void invalidate(string nodeId) {
+		if (self._cache.has(nodeId)) { self._cache.remove(nodeId); }
+	}
+
+	/// Drops all cached signal and LOD entries.
+	public void clearCache() { self._cache.clear(); }
+}

@@ -1,0 +1,65 @@
+import Library.Media.Audio.AudioDevice;
+import Library.Media.Audio.RealtimeAudio;
+
+class WebAudioBackend implements IAudioSessionBackend {
+	private bool _started = false;
+	private bool _suspended = false;
+	private bool _drained = false;
+	private bool _closed = false;
+
+	public AudioDeviceStatus start() {
+		if (self._closed || self._started) { return AUDIO_DEVICE_WRONG_STATE; }
+		self._started = true;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public AudioDeviceStatus suspend() {
+		if (!self._started || self._suspended || self._closed) { return AUDIO_DEVICE_WRONG_STATE; }
+		self._suspended = true;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public AudioDeviceStatus drain() {
+		if (!self._suspended || self._drained || self._closed) { return AUDIO_DEVICE_WRONG_STATE; }
+		self._drained = true;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public AudioDeviceStatus close() {
+		if (self._closed) { return AUDIO_DEVICE_OK; }
+		self._closed = true;
+		return AUDIO_DEVICE_OK;
+	}
+
+	public unsigned long long epoch() { return 1ULL; }
+}
+
+class WebAudioPlatform implements IAudioDevicePlatform {
+	public string name() { return "WebAudio"; }
+
+	public AudioDeviceInventoryResult inventory() {
+		int rate = btrcWebAudioSampleRate();
+		if (rate < 8000 || rate > 768000) { rate = 48000; }
+		Vector<AudioSampleRateRange> rates = [AudioSampleRateRange.exact(rate)];
+		var capability = AudioStreamCapability.available(rates, rate, 128, 4096, 128);
+		Vector<AudioDeviceDescriptor> devices = [AudioDeviceDescriptor("webaudio:default", "WebAudio Output", 0, 2, false, true, capability)];
+		return AudioDeviceInventoryResult.Available(AudioDeviceInventory(1ULL, devices));
+	}
+
+	public AudioSessionSetup prepare(DuplexAudioOpenRequest request, RealtimeAudioProgram program, AudioDeviceInventory inventory) {
+		if (request.stream().exclusive()) { return AudioSessionSetup.failed(AUDIO_DEVICE_UNSUPPORTED_FORMAT, null, "WebAudio does not support hardware-exclusive streams"); }
+		double baseSec = btrcWebAudioBaseLatencySeconds();
+		double outputSec = btrcWebAudioOutputLatencySeconds();
+		int rate = request.stream().sampleRate();
+		int baseFrames = baseSec > 0.0 ? (int)(baseSec * (double)rate + 0.5) : 0;
+		int outFrames = outputSec > 0.0 ? (int)(outputSec * (double)rate + 0.5) : 0;
+		int totalOutLatency = baseFrames + outFrames;
+		return AudioSessionSetup.prepared(WebAudioBackend(), inventory.generation(), 0, totalOutLatency, 0, "WebAudio");
+	}
+}
+
+class AudioProvider {
+	class AudioDeviceProviderOpenResult open() { return PlatformAudioDeviceProvider.open(WebAudioPlatform()); }
+
+	class string backendName() { return "WebAudio"; }
+}

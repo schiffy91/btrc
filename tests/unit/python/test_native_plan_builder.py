@@ -2695,3 +2695,94 @@ def test_native_plan_builder_sanitizes_env_for_darwin_apple_clang_asan(tmp_path,
 
     ran = subprocess.run([str(output)], capture_output=True, text=True, timeout=30, env=clean_env)
     assert ran.returncode == 0, ran.stderr
+
+
+def test_native_plan_cli_forwards_compile_and_link_flags(tmp_path, monkeypatch):
+    """CLI --compile-flag and --link-flag accept repeatable space- and equals-separated dash flags."""
+    import types
+
+    captured: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+
+    def fake_build(self, **kwargs):
+        captured.append(("build", tuple(kwargs["compile_flags"]), tuple(kwargs["link_flags"])))
+        return types.SimpleNamespace(warnings=())
+
+    def fake_build_library(self, **kwargs):
+        captured.append(("library", tuple(kwargs["compile_flags"]), tuple(kwargs["link_flags"])))
+        return types.SimpleNamespace(warnings=())
+
+    monkeypatch.setattr(NativePlanBuilder, "build", fake_build)
+    monkeypatch.setattr(NativePlanBuilder, "build_library", fake_build_library)
+
+    plan = tmp_path / "plan.json"
+    gen_c = tmp_path / "main.c"
+    out = tmp_path / "app"
+    rc = main(
+        [
+            "--plan",
+            str(plan),
+            "--generated-c",
+            str(gen_c),
+            "--output",
+            str(out),
+            "--compile-flag",
+            "-fsanitize=address",
+            "--compile-flag=-fno-omit-frame-pointer",
+            "--link-flag",
+            "-fsanitize=address",
+            "--link-flag=-Wl,-dead_strip",
+        ]
+    )
+    assert rc == 0
+    assert captured[-1] == (
+        "build",
+        ("-fsanitize=address", "-fno-omit-frame-pointer"),
+        ("-fsanitize=address", "-Wl,-dead_strip"),
+    )
+
+    rc_lib = main(
+        [
+            "--plan",
+            str(plan),
+            "--generated-c",
+            str(gen_c),
+            "--output",
+            str(tmp_path / "libapp.a"),
+            "--library",
+            "static",
+            "--compile-flag",
+            "-fPIC",
+            "--link-flag=-lm",
+        ]
+    )
+    assert rc_lib == 0
+    assert captured[-1] == ("library", ("-fPIC",), ("-lm",))
+
+
+def test_native_plan_cli_compile_flag_end_to_end(tmp_path):
+    """End-to-end CLI invocation applies --compile-flag macros during real C compilation."""
+    compiler = host_c_compiler()
+    if compiler is None:
+        pytest.skip("a native C compiler is unavailable")
+    primary = tmp_path / "cli_flags_main.c"
+    primary.write_text("int main(void) { return (BTRC_CLI_A + BTRC_CLI_B) == 42 ? 0 : 1; }\n")
+    plan = _write_plan(tmp_path / "plan.json", NativeLinkPlan.empty(PackageTarget.parse(HOST_LABEL)).as_dict())
+    output = tmp_path / "cli_flags_prog"
+    rc = main(
+        [
+            "--plan",
+            str(plan),
+            "--generated-c",
+            str(primary),
+            "--output",
+            str(output),
+            "--cc",
+            compiler[0],
+            "--compile-flag",
+            "-DBTRC_CLI_A=17",
+            "--compile-flag=-DBTRC_CLI_B=25",
+        ]
+    )
+    assert rc == 0
+    ran = subprocess.run([str(output)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert ran.returncode == 0, ran.stderr

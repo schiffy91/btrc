@@ -282,17 +282,13 @@ class OwnershipSemantics {
 					if ((node.op == "==" || node.op == "!=") && ((leftType != null && leftType.base == "null") || (rightType != null && rightType.base == "null"))) {
 						outcome = false;
 					} else {
-						outcome = self.binaryMethod(leftType, node.op) != null;
+						outcome = self.binaryMethod(leftType, node.op, rightType) != null || self.operators.reverseOperatorMethod(leftType, rightType, node.op) != null;
 					}
 				}
 			} else if (kind == NK_UNARY_EXPR && managedResult && node.op == "-") {
 				Node? operandType = self.expressionType(node.operand, environment);
 				if (operandType != null) {
-					if (self.analyzed.isClass(operandType.base)) {
-						outcome = self.analyzed.classMethod(operandType.base, "__neg__") != null;
-					} else if (self.analyzed.isGenericClass(operandType.base)) {
-						outcome = self.analyzed.genericClassMethod(operandType.base, "__neg__") != null;
-					}
+					outcome = self.operators.operatorMethod(operandType, "-", true) != null;
 				}
 			}
 			if (canMemo) { self.ownsResultMemo.put(node, outcome); }
@@ -588,21 +584,10 @@ class OwnershipSemantics {
 		}
 	}
 
-	public Node? binaryMethod(Node? leftType, string op) {
-		if (leftType == null) { return null; }
-		string magic = self.operators.binaryMethodName(op);
-		if (magic == "") { return null; }
-		if (self.analyzed.isClass(leftType.base)) {
-			return self.analyzed.classMethod(leftType.base, magic);
-		}
-		if (self.analyzed.isGenericClass(leftType.base)) {
-			return self.analyzed.genericClassMethod(leftType.base, magic);
-		}
-		return null;
-	}
+	public Node? binaryMethod(Node? leftType, string op, Node? rightType = null) { return self.operators.operatorMethod(leftType, op, false, rightType); }
 
-	public bool managedCompoundKeepsRhs(Node targetType, string op) {
-		Node? method = self.binaryMethod(targetType, op);
+	public bool managedCompoundKeepsRhs(Node targetType, string op, Node? rightType = null) {
+		Node? method = self.binaryMethod(targetType, op, rightType);
 		return method != null && method.params().length > 0 && method.params().get(0).keep_;
 	}
 

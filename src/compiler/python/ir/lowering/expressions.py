@@ -2575,7 +2575,8 @@ class ExpressionLowerer:
             provenance=provenance,
         )
         operation_type = plan.managed_value_type or plan.target_type
-        method = self.overloaded_binary_method(operation_type, node.op[:-1]) if node.op != "=" else None
+        value_type = self._session.type_of(node.value)
+        method = self.overloaded_binary_method(operation_type, node.op[:-1], value_type) if node.op != "=" else None
         operator_result_type = self.resolved_operator_result_type(operation_type, method)
         if method is not None and not self._types.concrete_value_compatible(
             operation_type,
@@ -3217,21 +3218,7 @@ class ExpressionLowerer:
         left_type = self._types.canonical_type(left_type)
         if not self._values.is_managed(right_type) or left_type is None:
             return False
-        magic = {
-            "+": "__add__",
-            "-": "__sub__",
-            "*": "__mul__",
-            "/": "__div__",
-            "%": "__mod__",
-            "==": "__eq__",
-            "!=": "__ne__",
-            "<": "__lt__",
-            ">": "__gt__",
-            "<=": "__le__",
-            ">=": "__ge__",
-        }.get(operator)
-        class_info = self._analyzed.class_table.get(left_type.base)
-        method = class_info.methods.get(magic) if class_info is not None and magic else None
+        method = self.overloaded_binary_method(left_type, operator, right_type)
         return bool(method is not None and method.params and method.params[0].keep)
 
     def _lower_numeric_tree(self, root: BinaryExpr, provenance: CallableProvenance) -> IRExpr | None:
@@ -3296,12 +3283,15 @@ class ExpressionLowerer:
             left_type = self._session.type_of(node.left)
             right_type = self._session.type_of(node.right)
             keep_nodes = [node.right] if self.operator_rhs_keep(left_type, node.op, right_type) else []
-            pin_nodes = (
-                [node.left]
-                if self.overloaded_binary_method(left_type, node.op, right_type) is not None
-                and self._values.is_managed(left_type)
-                else []
-            )
+            pin_nodes = []
+            if self.overloaded_binary_method(left_type, node.op, right_type) is not None and self._values.is_managed(
+                left_type
+            ):
+                pin_nodes = [node.left]
+            elif self.reverse_overloaded_binary_method(
+                left_type, node.op, right_type
+            ) is not None and self._values.is_managed(right_type):
+                pin_nodes = [node.right]
             sequenced = self._sequence_operands(
                 [node.left, node.right],
                 provenance,
@@ -3417,19 +3407,55 @@ class ExpressionLowerer:
         left_type = self._types.canonical_type(left_type)
         right_type = self._types.canonical_type(right_type)
         method = self.overloaded_binary_method(left_type, op, right_type)
-        if method is None:
+        if method is not None:
+            if method.params:
+                parameter_type = self.resolved_operator_param_type(left_type, method)
+                right = self._types.upcast_class_pointer(parameter_type, right_type, right)
+            class_name = (
+                self._type_identity.specialization_symbol(left_type.base, left_type.generic_args)
+                if left_type.generic_args
+                else left_type.base
+            )
+            call = IRCall(callee=f"{class_name}_{method.name}", args=[left, right])
+            self._record_value_type(call, self.resolved_operator_result_type(left_type, method))
+            return call
+        reverse = self.reverse_overloaded_binary_method(left_type, op, right_type)
+        if reverse is not None:
+            rev_method, is_static = reverse
+            class_name = (
+                self._type_identity.specialization_symbol(right_type.base, right_type.generic_args)
+                if right_type.generic_args
+                else right_type.base
+            )
+            args = [left, right] if is_static else [right, left]
+            call = IRCall(callee=f"{class_name}_{rev_method.name}", args=args)
+            self._record_value_type(call, self.resolved_operator_result_type(right_type, rev_method))
+            return call
+        return None
+
+    def _operator_param_score(self, expected, actual) -> int | None:
+        canonical_expected = self._types.canonical_type(expected)
+        canonical_actual = self._types.canonical_type(actual)
+        if canonical_expected is None or canonical_actual is None:
             return None
-        if method.params:
-            parameter_type = self.resolved_operator_param_type(left_type, method)
-            right = self._types.upcast_class_pointer(parameter_type, right_type, right)
-        class_name = (
-            self._type_identity.specialization_symbol(left_type.base, left_type.generic_args)
-            if left_type.generic_args
-            else left_type.base
-        )
-        call = IRCall(callee=f"{class_name}_{ExpressionLowerer._operator_method_name(op)}", args=[left, right])
-        self._record_value_type(call, self.resolved_operator_result_type(left_type, method))
-        return call
+        if (
+            canonical_expected.base == canonical_actual.base
+            and canonical_expected.pointer_depth == canonical_actual.pointer_depth
+            and canonical_expected.is_array == canonical_actual.is_array
+            and canonical_expected.is_nullable == canonical_actual.is_nullable
+            and len(canonical_expected.generic_args) == len(canonical_actual.generic_args)
+            and all(
+                self._operator_param_score(ea, aa) == 0
+                for ea, aa in zip(canonical_expected.generic_args, canonical_actual.generic_args)
+            )
+        ):
+            return 0
+        if not self._types.concrete_value_compatible(canonical_expected, canonical_actual):
+            return None
+        float_names = {"float", "double", "long double"}
+        if (canonical_expected.base in float_names) == (canonical_actual.base in float_names):
+            return 1
+        return 2
 
     def overloaded_binary_method(self, left_type, op: str, right_type=None):
         """Return the source method implementing an overloaded binary operator."""
@@ -3440,13 +3466,78 @@ class ExpressionLowerer:
             or (right_type is not None and right_type.base == "null")
         ):
             return None
-        magic = ExpressionLowerer._operator_method_name(op)
-        if not magic or not left_type:
+        if not left_type:
             return None
         cls_info = self._analyzed.class_table.get(left_type.base)
         if cls_info is None:
             return None
+        alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(op)
+        if alg_base is not None:
+            candidates = [
+                m
+                for m in cls_info.methods.values()
+                if m.access != "class"
+                and (
+                    m.name == alg_base
+                    or (m.name.startswith(f"{alg_base}__") and not m.name.startswith(f"{alg_base}__static__"))
+                )
+                and len(m.params) == 1
+            ]
+            if candidates:
+                if right_type is None or len(candidates) == 1:
+                    return candidates[0]
+                best = None
+                best_score = 999
+                for candidate in candidates:
+                    expected = self.resolved_operator_param_type(left_type, candidate)
+                    score = self._operator_param_score(expected, right_type)
+                    if score is not None and score < best_score:
+                        best = candidate
+                        best_score = score
+                return best
+        magic = ExpressionLowerer._operator_method_name(op)
+        if not magic:
+            return None
         return cls_info.methods.get(magic)
+
+    def reverse_overloaded_binary_method(self, left_type, op: str, right_type):
+        """Return ``(method, is_static)`` when ``right_type`` handles ``left_type <op> right_type``."""
+        alg_base = {"+": "op_add", "-": "op_sub", "*": "op_mul", "/": "op_div"}.get(op)
+        if alg_base is None:
+            return None
+        left_type = self._types.canonical_type(left_type)
+        right_type = self._types.canonical_type(right_type)
+        if left_type is None or right_type is None:
+            return None
+        cls_info = self._analyzed.class_table.get(right_type.base)
+        if cls_info is None:
+            return None
+        static_prefix = f"{alg_base}__static__"
+        static_candidates = [
+            m
+            for m in cls_info.methods.values()
+            if m.access == "class" and m.name.startswith(static_prefix) and len(m.params) == 2
+        ]
+        if static_candidates:
+            best = None
+            best_score = 999
+            for candidate in static_candidates:
+                p0 = self._resolved_operator_signature_type(right_type, candidate, candidate.params[0].type)
+                p1 = self._resolved_operator_signature_type(right_type, candidate, candidate.params[1].type)
+                s0 = self._operator_param_score(p0, left_type)
+                s1 = self._operator_param_score(p1, right_type)
+                if s0 is not None and s1 is not None and (s0 + s1) < best_score:
+                    best = candidate
+                    best_score = s0 + s1
+            if best is not None:
+                return (best, True)
+        if op in {"+", "*"} and left_type.base not in self._analyzed.class_table:
+            forward = self.overloaded_binary_method(right_type, op, left_type)
+            if forward is not None and forward.params:
+                expected = self.resolved_operator_param_type(right_type, forward)
+                if self._operator_param_score(expected, left_type) is not None:
+                    return (forward, False)
+        return None
 
     def resolved_operator_param_type(self, left_type, method):
         """Resolve an overload RHS type against its concrete receiver."""
@@ -3640,17 +3731,16 @@ class ExpressionLowerer:
             operand_type = self._types.canonical_type(self._session.type_of(node.operand))
             if operand_type and operand_type.base in self._analyzed.class_table:
                 cls_info = self._analyzed.class_table[operand_type.base]
-                if "__neg__" in cls_info.methods:
+                neg_method = cls_info.methods.get("op_neg") or cls_info.methods.get("__neg__")
+                if neg_method is not None:
                     if operand_type.generic_args:
                         cls_c_name = self._type_identity.specialization_symbol(
                             operand_type.base, operand_type.generic_args
                         )
                     else:
                         cls_c_name = operand_type.base
-                    call = IRCall(callee=f"{cls_c_name}___neg__", args=[operand])
-                    self._record_value_type(
-                        call, self.resolved_operator_result_type(operand_type, cls_info.methods["__neg__"])
-                    )
+                    call = IRCall(callee=f"{cls_c_name}_{neg_method.name}", args=[operand])
+                    self._record_value_type(call, self.resolved_operator_result_type(operand_type, neg_method))
                     return call
         return IRUnaryOp(op=op, operand=operand, prefix=node.prefix)
 

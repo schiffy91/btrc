@@ -15,8 +15,11 @@
 //! if (spec.title() != "Mixer" || !spec.isDark()) { return 1; }
 //! ```
 
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Declarative.UITemplate;
+import Library.UI.Declarative.UITomlTemplate;
 import Library.UI.Declarative.UIWindow;

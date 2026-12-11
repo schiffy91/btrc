@@ -1,0 +1,1115 @@
+//! Single-source dual CPU/GPU lowering and compile-time drift enforcement for `@dsp`.
+
+import Library.Core.Text.Strings;
+import Library.System.Platform;
+
+import ../frontend/Models.btrc;
+import ../frontend/SourceIo.btrc;
+import ../generated/ast/Node.btrc;
+import ./Declarations.btrc;
+import ./Expressions.btrc;
+import ./Models.btrc;
+
+/// Maps portable `Math.<fn>` and C float math names between CPU and GPU intrinsics.
+class DspMathTable {
+	class string cpuName(string mathMethod) {
+		if (mathMethod == "tanh") { return "tanhf"; }
+		if (mathMethod == "sin") { return "sinf"; }
+		if (mathMethod == "cos") { return "cosf"; }
+		if (mathMethod == "tan") { return "tanf"; }
+		if (mathMethod == "asin") { return "asinf"; }
+		if (mathMethod == "acos") { return "acosf"; }
+		if (mathMethod == "atan") { return "atanf"; }
+		if (mathMethod == "atan2") { return "atan2f"; }
+		if (mathMethod == "sinh") { return "sinhf"; }
+		if (mathMethod == "cosh") { return "coshf"; }
+		if (mathMethod == "exp") { return "expf"; }
+		if (mathMethod == "log") { return "logf"; }
+		if (mathMethod == "log2") { return "log2f"; }
+		if (mathMethod == "sqrt") { return "sqrtf"; }
+		if (mathMethod == "fabs") { return "fabsf"; }
+		if (mathMethod == "fmax") { return "fmaxf"; }
+		if (mathMethod == "fmin") { return "fminf"; }
+		if (mathMethod == "floor") { return "floorf"; }
+		if (mathMethod == "ceil") { return "ceilf"; }
+		if (mathMethod == "pow") { return "powf"; }
+		return "";
+	}
+
+	class string gpuName(string mathMethod) {
+		if (mathMethod == "tanh" || mathMethod == "sin" || mathMethod == "cos" || mathMethod == "tan" || mathMethod == "asin" || mathMethod == "acos" || mathMethod == "atan" || mathMethod == "atan2" || mathMethod == "sinh" || mathMethod == "cosh" || mathMethod == "exp" || mathMethod == "log" || mathMethod == "log2" || mathMethod == "sqrt" || mathMethod == "floor" || mathMethod == "ceil" || mathMethod == "pow") {
+			return mathMethod;
+		}
+		if (mathMethod == "fabs") { return "abs"; }
+		if (mathMethod == "fmax") { return "max"; }
+		if (mathMethod == "fmin") { return "min"; }
+		if (mathMethod == "fclamp") { return "clamp"; }
+		return "";
+	}
+
+	class string cMathToGpu(string name) {
+		if (name == "tanhf") { return "tanh"; }
+		if (name == "sinf") { return "sin"; }
+		if (name == "cosf") { return "cos"; }
+		if (name == "tanf") { return "tan"; }
+		if (name == "asinf") { return "asin"; }
+		if (name == "acosf") { return "acos"; }
+		if (name == "atanf") { return "atan"; }
+		if (name == "atan2f") { return "atan2"; }
+		if (name == "sinhf") { return "sinh"; }
+		if (name == "coshf") { return "cosh"; }
+		if (name == "expf") { return "exp"; }
+		if (name == "logf") { return "log"; }
+		if (name == "log2f") { return "log2"; }
+		if (name == "sqrtf") { return "sqrt"; }
+		if (name == "fabsf") { return "abs"; }
+		if (name == "fmaxf") { return "max"; }
+		if (name == "fminf") { return "min"; }
+		if (name == "floorf") { return "floor"; }
+		if (name == "ceilf") { return "ceil"; }
+		if (name == "powf") { return "pow"; }
+		return "";
+	}
+
+	class bool isPortableScalar(string base) { return base == "float" || base == "int" || base == "uint" || base == "bool" || base == "Float2" || base == "Float3" || base == "Float4" || base == "Int2" || base == "Int3" || base == "Int4" || base == "UInt2" || base == "UInt3" || base == "UInt4"; }
+
+	class bool isPortableIntrinsic(string name) {
+		if (!DspMathTable.cMathToGpu(name).isEmpty()) { return true; }
+		if (!DspMathTable.gpuName(name).isEmpty()) { return true; }
+		return name == "abs" || name == "max" || name == "min" || name == "clamp" || name == "Float2" || name == "Float3" || name == "Float4" || name == "Int2" || name == "Int3" || name == "Int4" || name == "UInt2" || name == "UInt3" || name == "UInt4" || name == "floatBitsToUint" || name == "uintBitsToFloat" || name == "fma" || name == "mix" || name == "step" || name == "smoothstep" || name == "fract" || name == "sign" || name == "saturate";
+	}
+}
+
+/// Dual-lowers `@dsp(elementwise)` and `@dsp(per_track)` functions into CPU + `@gpu(compute)`.
+class DspLowerer {
+	private Analyzed analysis;
+	private DeclarationRegistry declarations;
+	public Map<string, bool> synthesizedGpuNames = {};
+	public Map<string, Map<string, bool>> perTrackBufferParams = {};
+
+	public DspLowerer(Analyzed analysis, DeclarationRegistry declarations) {
+		self.analysis = analysis;
+		self.declarations = declarations;
+	}
+
+	private void fail(string message, Node site) {
+		fprintf(stderr, "error: %s at %d:%d\n", message, site.line, site.col);
+		exit(1);
+	}
+
+	private bool isPortableValueType(Node? typeExpr) {
+		if (typeExpr == null) { return false; }
+		if (typeExpr.pointerDepth > 0 || typeExpr.isArray || typeExpr.isNullable || typeExpr.genericArgs().length > 0) { return false; }
+		return DspMathTable.isPortableScalar(typeExpr.base) || self.analysis.structTable.has(typeExpr.base);
+	}
+
+	private bool isDspBufferType(Node? typeExpr) {
+		if (typeExpr == null) { return false; }
+		if (typeExpr.pointerDepth > 0 || typeExpr.isArray || typeExpr.isNullable) { return false; }
+		if (typeExpr.base != "ReadBuffer" && typeExpr.base != "WriteBuffer" && typeExpr.base != "ReadWriteBuffer") { return false; }
+		return typeExpr.genericArgs().length == 1 && self.isPortableValueType(typeExpr.genericArgs().get(0));
+	}
+
+	private Node makeType(string base, int line, int col) {
+		Node t = Node();
+		t.kind = NK_TYPE_EXPR;
+		t.base = base;
+		t.line = line;
+		t.col = col;
+		return t;
+	}
+
+	private Node makeIdent(string name, int line, int col) {
+		Node id = Node();
+		id.kind = NK_IDENTIFIER;
+		id.name = name;
+		id.line = line;
+		id.col = col;
+		return id;
+	}
+
+	private Node makeParam(Node typeExpr, string name, int line, int col) {
+		Node p = Node();
+		p.kind = NK_PARAM;
+		p.type = typeExpr;
+		p.name = name;
+		p.line = line;
+		p.col = col;
+		p.nameLine = line;
+		p.nameCol = col;
+		return p;
+	}
+
+	public void lowerProgram(Node program) {
+		Vector<Node> synthetic = [];
+		int count = program.declarations().length;
+		for (int i = 0; i < count; i++) {
+			Node decl = program.declarations().get(i);
+			if (decl.kind == NK_FUNCTION_DECL && decl.bodyNode != null) {
+				if (decl.dspMode == "elementwise") {
+					Node? companion = self.lowerElementwise(decl);
+					if (companion != null) { synthetic.push(companion); }
+				} else if (decl.dspMode == "per_track") {
+					Node? companion = self.lowerPerTrack(decl);
+					if (companion != null) { synthetic.push(companion); }
+				} else if (decl.dspMode == "graph" || decl.dspMode == "override") {
+					self.rewriteMathCalls(decl.bodyNode, false, true, false);
+				}
+			} else if (decl.kind == NK_CLASS_DECL) {
+				for member in decl.members() {
+					if (member.kind == NK_METHOD_DECL && member.bodyNode != null) {
+						string effective = !member.dspMode.isEmpty() ? member.dspMode : (!member.isConstructor ? decl.dspMode : "");
+						if (effective == "graph" || effective == "override") {
+							self.rewriteMathCalls(member.bodyNode, false, true, false);
+						}
+					}
+				}
+			}
+		}
+		for synth in synthetic {
+			program.declarationsMut().push(synth);
+			self.declarations.registerSyntheticFunction(synth);
+			self.synthesizedGpuNames.put(synth.name, true);
+		}
+	}
+
+	private class string freshParamName(Map<string, bool> used, string base) {
+		if (!used.has(base)) {
+			used.put(base, true);
+			return base;
+		}
+		int idx = 0;
+		while (used.has(f"{base}_{idx}")) { idx = idx + 1; }
+		string chosen = f"{base}_{idx}";
+		used.put(chosen, true);
+		return chosen;
+	}
+
+	private Node? lowerElementwise(Node decl) {
+		Vector<Node> params = decl.params();
+		Node? retType = decl.returnType;
+		Node? bodyNode = decl.bodyNode;
+		bool ok = bodyNode != null && retType != null && retType.base == "float" && retType.pointerDepth == 0 && !retType.isArray && !retType.isNullable && params.length >= 1 && params.get(0).type != null && params.get(0).type.base == "float" && params.get(0).type.pointerDepth == 0 && !params.get(0).type.isArray && !params.get(0).type.isNullable;
+		for (int i = 1; i < params.length; i++) {
+			if (!self.isPortableValueType(params.get(i).type)) { ok = false; }
+		}
+		if (!ok || bodyNode == null) {
+			self.fail(f"E_DSP_ELEMENTWISE_SIGNATURE: @dsp(elementwise) function '{decl.name}' must have signature 'float fn(float x, ...)' with portable scalar/struct uniform parameters", decl);
+			return null;
+		}
+		Map<string, bool> usedNames = {};
+		for p in params { usedNames.put(p.name, true); }
+		string elName = DspLowerer.freshParamName(usedNames, "dsp_el");
+		string inName = DspLowerer.freshParamName(usedNames, "dsp_in");
+		string outName = DspLowerer.freshParamName(usedNames, "dsp_out");
+		string idxName = DspLowerer.freshParamName(usedNames, "dsp_idx");
+
+		Node gpuBody = AspectWeaver.cloneNode(bodyNode);
+		self.rewriteMathCalls(gpuBody, true, false, false);
+		self.rewriteElementwiseReturns(gpuBody, outName, idxName);
+
+		Node idxInit = Node();
+		idxInit.kind = NK_FIELD_ACCESS_EXPR;
+		idxInit.obj = self.makeIdent(elName, decl.line, decl.col);
+		idxInit.field = "index";
+		idxInit.line = decl.line;
+		idxInit.col = decl.col;
+		Node idxDecl = Node();
+		idxDecl.kind = NK_VAR_DECL_STMT;
+		idxDecl.type = self.makeType("int", decl.line, decl.col);
+		idxDecl.name = idxName;
+		idxDecl.initializer = idxInit;
+		idxDecl.line = decl.line;
+		idxDecl.col = decl.col;
+		idxDecl.nameLine = decl.line;
+		idxDecl.nameCol = decl.col;
+
+		Node sampleInit = Node();
+		sampleInit.kind = NK_INDEX_EXPR;
+		sampleInit.obj = self.makeIdent(inName, decl.line, decl.col);
+		sampleInit.index = self.makeIdent(idxName, decl.line, decl.col);
+		sampleInit.line = decl.line;
+		sampleInit.col = decl.col;
+		Node sampleDecl = Node();
+		sampleDecl.kind = NK_VAR_DECL_STMT;
+		sampleDecl.type = self.makeType("float", decl.line, decl.col);
+		sampleDecl.name = params.get(0).name;
+		sampleDecl.initializer = sampleInit;
+		sampleDecl.line = decl.line;
+		sampleDecl.col = decl.col;
+		sampleDecl.nameLine = decl.line;
+		sampleDecl.nameCol = decl.col;
+
+		Vector<Node> newStmts = [idxDecl, sampleDecl];
+		for stmt in gpuBody.statements() { newStmts.push(stmt); }
+		gpuBody.statementsStorage = newStmts;
+
+		Node readBufType = self.makeType("ReadBuffer", decl.line, decl.col);
+		readBufType.genericArgsMut().push(self.makeType("float", decl.line, decl.col));
+		Node rwBufType = self.makeType("ReadWriteBuffer", decl.line, decl.col);
+		rwBufType.genericArgsMut().push(self.makeType("float", decl.line, decl.col));
+
+		Vector<Node> gpuParams = [
+			self.makeParam(self.makeType("ElementIndex", decl.line, decl.col), elName, decl.line, decl.col),
+			self.makeParam(readBufType, inName, decl.line, decl.col),
+			self.makeParam(rwBufType, outName, decl.line, decl.col)
+		];
+		for (int i = 1; i < params.length; i++) { gpuParams.push(AspectWeaver.cloneNode(params.get(i))); }
+
+		Node stage = Node();
+		stage.kind = NK_GPU_STAGE;
+		stage.kind_ = "compute";
+		stage.line = decl.line;
+		stage.col = decl.col;
+
+		Node companion = Node();
+		companion.kind = NK_FUNCTION_DECL;
+		companion.returnType = self.makeType("void", decl.line, decl.col);
+		companion.name = decl.name + "__dsp_gpu";
+		companion.paramsStorage = gpuParams;
+		companion.bodyNode = gpuBody;
+		companion.gpu = stage;
+		companion.isRealtime = false;
+		companion.dspMode = "";
+		companion.line = decl.line;
+		companion.col = decl.col;
+		companion.nameLine = decl.nameLine;
+		companion.nameCol = decl.nameCol;
+		companion.sourceFile = decl.sourceFile;
+
+		self.rewriteMathCalls(bodyNode, false, false, true);
+		return companion;
+	}
+
+	private Node? lowerPerTrack(Node decl) {
+		Vector<Node> params = decl.params();
+		Node? retType = decl.returnType;
+		Node? bodyNode = decl.bodyNode;
+		bool hasBuffer = false;
+		bool validRest = true;
+		for (int i = 1; i < params.length; i++) {
+			Node? pt = params.get(i).type;
+			if (self.isDspBufferType(pt)) {
+				hasBuffer = true;
+			} else if (!self.isPortableValueType(pt)) {
+				validRest = false;
+			}
+		}
+		bool ok = bodyNode != null && retType != null && retType.base == "void" && retType.pointerDepth == 0 && !retType.isArray && params.length >= 2 && params.get(0).type != null && params.get(0).type.base == "int" && params.get(0).type.pointerDepth == 0 && !params.get(0).type.isArray && hasBuffer && validRest;
+		if (!ok || bodyNode == null) {
+			self.fail(f"E_DSP_PER_TRACK_SIGNATURE: @dsp(per_track) function '{decl.name}' must have signature 'void fn(int track, ... ReadBuffer<T> / WriteBuffer<T> / ReadWriteBuffer<T> ...)'", decl);
+			return null;
+		}
+		Map<string, bool> usedNames = {};
+		for p in params { usedNames.put(p.name, true); }
+		string elName = DspLowerer.freshParamName(usedNames, "dsp_el");
+
+		Node gpuBody = AspectWeaver.cloneNode(bodyNode);
+		self.rewriteMathCalls(gpuBody, true, false, false);
+
+		Node trackInit = Node();
+		trackInit.kind = NK_FIELD_ACCESS_EXPR;
+		trackInit.obj = self.makeIdent(elName, decl.line, decl.col);
+		trackInit.field = "index";
+		trackInit.line = decl.line;
+		trackInit.col = decl.col;
+		Node trackDecl = Node();
+		trackDecl.kind = NK_VAR_DECL_STMT;
+		trackDecl.type = self.makeType("int", decl.line, decl.col);
+		trackDecl.name = params.get(0).name;
+		trackDecl.initializer = trackInit;
+		trackDecl.line = decl.line;
+		trackDecl.col = decl.col;
+		trackDecl.nameLine = decl.line;
+		trackDecl.nameCol = decl.col;
+
+		Vector<Node> newStmts = [trackDecl];
+		for stmt in gpuBody.statements() { newStmts.push(stmt); }
+		gpuBody.statementsStorage = newStmts;
+
+		Vector<Node> gpuParams = [
+			self.makeParam(self.makeType("ElementIndex", decl.line, decl.col), elName, decl.line, decl.col)
+		];
+		Map<string, bool> bufferParamNames = {};
+		bool hasArrayClass = self.analysis.genericClassTable.has("Array") || self.analysis.classTable.has("Array");
+		for (int i = 1; i < params.length; i++) {
+			Node param = params.get(i);
+			Node gpuParam = AspectWeaver.cloneNode(param);
+			Node? gpuParamType = gpuParam.type;
+			if (gpuParamType != null && gpuParamType.base == "WriteBuffer") {
+				gpuParamType.base = "ReadWriteBuffer";
+			}
+			gpuParams.push(gpuParam);
+			Node? paramType = param.type;
+			if (paramType != null && self.isDspBufferType(paramType)) {
+				bufferParamNames.put(param.name, true);
+				Node elem = AspectWeaver.cloneNode(paramType.genericArgs().get(0));
+				if (hasArrayClass) {
+					Node arrType = self.makeType("Array", paramType.line, paramType.col);
+					arrType.genericArgsMut().push(elem);
+					param.type = arrType;
+				} else {
+					elem.pointerDepth = elem.pointerDepth + 1;
+					param.type = elem;
+				}
+			}
+		}
+		self.perTrackBufferParams.put(decl.name, bufferParamNames);
+		self.rewriteMathCalls(bodyNode, false, false, true);
+
+		Node stage = Node();
+		stage.kind = NK_GPU_STAGE;
+		stage.kind_ = "compute";
+		stage.line = decl.line;
+		stage.col = decl.col;
+
+		Node companion = Node();
+		companion.kind = NK_FUNCTION_DECL;
+		companion.returnType = self.makeType("void", decl.line, decl.col);
+		companion.name = decl.name + "__dsp_gpu";
+		companion.paramsStorage = gpuParams;
+		companion.bodyNode = gpuBody;
+		companion.gpu = stage;
+		companion.isRealtime = false;
+		companion.dspMode = "";
+		companion.line = decl.line;
+		companion.col = decl.col;
+		companion.nameLine = decl.nameLine;
+		companion.nameCol = decl.nameCol;
+		companion.sourceFile = decl.sourceFile;
+		return companion;
+	}
+
+	private void rewriteElementwiseReturns(Node? node, string outName, string idxName) {
+		if (node == null) { return; }
+		if (node.kind == NK_BLOCK) {
+			Vector<Node> updated = [];
+			for stmt in node.statements() {
+				if (stmt.kind == NK_RETURN_STMT && stmt.valueNode != null) {
+					Node idx = Node();
+					idx.kind = NK_INDEX_EXPR;
+					idx.obj = self.makeIdent(outName, stmt.line, stmt.col);
+					idx.index = self.makeIdent(idxName, stmt.line, stmt.col);
+					idx.line = stmt.line;
+					idx.col = stmt.col;
+					Node assign = Node();
+					assign.kind = NK_ASSIGN_EXPR;
+					assign.target = idx;
+					assign.op = "=";
+					assign.valueNode = stmt.valueNode;
+					assign.line = stmt.line;
+					assign.col = stmt.col;
+					Node es = Node();
+					es.kind = NK_EXPR_STMT;
+					es.expr = assign;
+					es.line = stmt.line;
+					es.col = stmt.col;
+					Node ret = Node();
+					ret.kind = NK_RETURN_STMT;
+					ret.line = stmt.line;
+					ret.col = stmt.col;
+					updated.push(es);
+					updated.push(ret);
+				} else {
+					self.rewriteElementwiseReturns(stmt, outName, idxName);
+					updated.push(stmt);
+				}
+			}
+			node.statementsStorage = updated;
+			return;
+		}
+		if (node.kind == NK_IF_STMT) {
+			self.rewriteElementwiseReturns(node.thenBlock, outName, idxName);
+			Node? eb = node.elseBlock;
+			if (eb != null) {
+				if (eb.kind == NK_ELSE_BLOCK) { self.rewriteElementwiseReturns(eb.bodyNode, outName, idxName); }
+				else if (eb.kind == NK_ELSE_IF) { self.rewriteElementwiseReturns(eb.ifStmt, outName, idxName); }
+			}
+		} else if (node.kind == NK_WHILE_STMT || node.kind == NK_DO_WHILE_STMT || node.kind == NK_C_FOR_STMT || node.kind == NK_FOR_IN_STMT) {
+			self.rewriteElementwiseReturns(node.bodyNode, outName, idxName);
+		} else if (node.kind == NK_SWITCH_STMT) {
+			for clause in node.cases() {
+				Node tmp = Node();
+				tmp.kind = NK_BLOCK;
+				tmp.statementsStorage = clause.bodyNodeList();
+				self.rewriteElementwiseReturns(tmp, outName, idxName);
+				clause.bodyNodeListStorage = tmp.statements();
+			}
+		}
+	}
+
+	private void rewriteMathCalls(Node? node, bool forGpu, bool hyperbolicOnly, bool cpuClamp) {
+		if (node == null) { return; }
+		if (node.kind == NK_CALL_EXPR) {
+			for arg in node.args() { self.rewriteMathCalls(arg, forGpu, hyperbolicOnly, cpuClamp); }
+			Node? callee = node.callee;
+			if (cpuClamp && node.args().length == 3 && callee != null) {
+				bool isMathFclamp = callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER && callee.obj.name == "Math" && callee.field == "fclamp";
+				bool isBareClamp = callee.kind == NK_IDENTIFIER && callee.name == "clamp";
+				if (isMathFclamp || isBareClamp) {
+					Node val = node.args().get(0);
+					Node lo = node.args().get(1);
+					Node hi = node.args().get(2);
+					Node inner = Node();
+					inner.kind = NK_CALL_EXPR;
+					inner.callee = self.makeIdent("fmaxf", node.line, node.col);
+					inner.argsStorage = [val, lo];
+					inner.argNamesStorage = ["", ""];
+					inner.line = node.line;
+					inner.col = node.col;
+					node.callee = self.makeIdent("fminf", node.line, node.col);
+					node.argsStorage = [inner, hi];
+					node.argNamesStorage = ["", ""];
+					return;
+				}
+			}
+			if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER && callee.obj.name == "Math") {
+				string field = callee.field;
+				string mapped = "";
+				if (hyperbolicOnly) {
+					if (field == "tanh") { mapped = "tanhf"; }
+					else if (field == "sinh") { mapped = "sinhf"; }
+					else if (field == "cosh") { mapped = "coshf"; }
+				} else {
+					mapped = forGpu ? DspMathTable.gpuName(field) : DspMathTable.cpuName(field);
+				}
+				if (!mapped.isEmpty()) {
+					node.callee = self.makeIdent(mapped, callee.line, callee.col);
+				}
+			}
+			self.rewriteMathCalls(node.callee, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_BLOCK) { for s in node.statements() { self.rewriteMathCalls(s, forGpu, hyperbolicOnly, cpuClamp); } return; }
+		if (node.kind == NK_VAR_DECL_STMT) { self.rewriteMathCalls(node.initializer, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_RETURN_STMT || node.kind == NK_THROW_STMT) { self.rewriteMathCalls(node.valueNode, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_EXPR_STMT || node.kind == NK_DELETE_STMT || node.kind == NK_KEEP_STMT || node.kind == NK_RELEASE_STMT) { self.rewriteMathCalls(node.expr, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_IF_STMT) {
+			self.rewriteMathCalls(node.condition, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.thenBlock, forGpu, hyperbolicOnly, cpuClamp);
+			Node? eb = node.elseBlock;
+			if (eb != null) {
+				self.rewriteMathCalls(eb.bodyNode, forGpu, hyperbolicOnly, cpuClamp);
+				self.rewriteMathCalls(eb.ifStmt, forGpu, hyperbolicOnly, cpuClamp);
+			}
+			return;
+		}
+		if (node.kind == NK_WHILE_STMT || node.kind == NK_DO_WHILE_STMT) {
+			self.rewriteMathCalls(node.condition, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.bodyNode, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_C_FOR_STMT) {
+			Node? initNode = node.init;
+			if (initNode != null) {
+				for d in initNode.declarations() { self.rewriteMathCalls(d, forGpu, hyperbolicOnly, cpuClamp); }
+				self.rewriteMathCalls(initNode.expression, forGpu, hyperbolicOnly, cpuClamp);
+			}
+			self.rewriteMathCalls(node.condition, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.update, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.bodyNode, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
+			self.rewriteMathCalls(node.iterable, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.bodyNode, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_SWITCH_STMT) {
+			self.rewriteMathCalls(node.valueNode, forGpu, hyperbolicOnly, cpuClamp);
+			for clause in node.cases() {
+				self.rewriteMathCalls(clause.valueNode, forGpu, hyperbolicOnly, cpuClamp);
+				for s in clause.bodyNodeList() { self.rewriteMathCalls(s, forGpu, hyperbolicOnly, cpuClamp); }
+			}
+			return;
+		}
+		if (node.kind == NK_TRY_CATCH_STMT) {
+			self.rewriteMathCalls(node.tryBlock, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.catchBlock, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.finallyBlock, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_BINARY_EXPR) {
+			self.rewriteMathCalls(node.left, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.right, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_UNARY_EXPR) { self.rewriteMathCalls(node.operand, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_ASSIGN_EXPR) {
+			self.rewriteMathCalls(node.target, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.valueNode, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_TERNARY_EXPR) {
+			self.rewriteMathCalls(node.condition, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.trueExpr, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.falseExpr, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_CAST_EXPR) { self.rewriteMathCalls(node.expr, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_FIELD_ACCESS_EXPR) { self.rewriteMathCalls(node.obj, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_INDEX_EXPR) {
+			self.rewriteMathCalls(node.obj, forGpu, hyperbolicOnly, cpuClamp);
+			self.rewriteMathCalls(node.index, forGpu, hyperbolicOnly, cpuClamp);
+			return;
+		}
+		if (node.kind == NK_LIST_LITERAL || node.kind == NK_TUPLE_LITERAL || node.kind == NK_BRACE_INITIALIZER || node.kind == NK_COMMA_EXPR) {
+			for el in node.elements() { self.rewriteMathCalls(el, forGpu, hyperbolicOnly, cpuClamp); }
+			return;
+		}
+		if (node.kind == NK_COMPOUND_LITERAL) { self.rewriteMathCalls(node.initializer, forGpu, hyperbolicOnly, cpuClamp); return; }
+		if (node.kind == NK_NEW_EXPR) { for arg in node.args() { self.rewriteMathCalls(arg, forGpu, hyperbolicOnly, cpuClamp); } return; }
+	}
+}
+
+/// Compile-time drift enforcement for `@dsp` callables and `dsp_only = true` packages.
+class DspAnalyzer {
+	private Analyzed analysis;
+	private DspLowerer lowerer;
+	private ExpressionTypeResolver expressionTypes;
+	private Map<string, string> dspOnlyRoots;
+	private int stdlibLineCount;
+	private Vector<FeLine> userLines;
+
+	public DspAnalyzer(Analyzed analysis, DspLowerer lowerer, ExpressionTypeResolver expressionTypes, Map<string, string> dspOnlyRoots, int stdlibLineCount, Vector<FeLine> userLines) {
+		self.analysis = analysis;
+		self.lowerer = lowerer;
+		self.expressionTypes = expressionTypes;
+		self.dspOnlyRoots = dspOnlyRoots;
+		self.stdlibLineCount = stdlibLineCount;
+		self.userLines = userLines;
+	}
+
+	private void fail(string message, Node site) {
+		fprintf(stderr, "error: %s at %d:%d\n", message, site.line, site.col);
+		exit(1);
+	}
+
+	private string sourceFileOf(Node decl) {
+		if (decl.line > self.stdlibLineCount) {
+			int idx = decl.line - self.stdlibLineCount - 1;
+			if (idx >= 0 && idx < self.userLines.length) {
+				string uf = self.userLines.get(idx).sourceFile;
+				if (!uf.isEmpty()) { return uf; }
+			}
+		}
+		string? sf = decl.sourceFile;
+		if (sf != null && !sf.isEmpty()) { return sf; }
+		return "";
+	}
+
+	private string dspOnlyOwner(string sourceFile) {
+		if (sourceFile.isEmpty() || self.dspOnlyRoots.length == 0) { return ""; }
+		string real = FeCanonicalPath.absolute(sourceFile);
+		string cmp = Platform.isWindows() ? real.toLower() : real;
+		string bestPkg = "";
+		int bestLen = -1;
+		for root in self.dspOnlyRoots.keys() {
+			string prefix = root.endsWith("/") ? root : root + "/";
+			if ((cmp == root || cmp.startsWith(prefix)) && root.length > bestLen) {
+				bestPkg = self.dspOnlyRoots.get(root);
+				bestLen = root.length;
+			}
+		}
+		return bestPkg;
+	}
+
+	private class bool isForbiddenAllocCall(string name) { return name == "malloc" || name == "calloc" || name == "realloc" || name == "aligned_alloc" || name == "free" || name == "strdup" || name == "strndup"; }
+
+	private class bool isForbiddenLockCall(string name) { return name.startsWith("pthread_mutex_") || name.startsWith("pthread_cond_"); }
+
+	private class bool isForbiddenLogCall(string name) { return name == "print" || name == "printf" || name == "fprintf" || name == "vprintf" || name == "vfprintf" || name == "syslog"; }
+
+	private class bool isForbiddenBlockingOrIoCall(string name) { return name == "sleep" || name == "usleep" || name == "nanosleep" || name == "wait" || name == "waitpid" || name == "pthread_join" || name == "thrd_join" || name == "open" || name == "close" || name == "read" || name == "write" || name == "pread" || name == "pwrite" || name == "fopen" || name == "fclose" || name == "fread" || name == "fwrite" || name == "socket" || name == "accept" || name == "connect" || name == "recv" || name == "send"; }
+
+	private class bool isForbiddenPlatformReceiver(string name) { return name == "AppKit" || name == "CoreAudio" || name == "Metal" || name == "Vulkan" || name == "Win32" || name == "Console" || name == "Terminal" || name == "PTYProcess" || name == "FileSystem" || name == "Path" || name == "Directory" || name == "Process" || name == "ChildProcess" || name == "BackgroundProcess" || name == "PipeProcess" || name == "UnixShell" || name == "TCPStream" || name == "TCPListener" || name == "HTTPClient" || name == "App" || name == "Window" || name == "Native" || name == "UI" || name == "UIWindow" || name == "UINode" || name == "Mutex" || name == "Thread"; }
+
+	private class bool isForbiddenStdlibFile(string path) {
+		if (path.isEmpty()) { return false; }
+		string norm = path.replace("\\", "/");
+		return norm.contains("/stdlib/UI/") || norm.contains("/stdlib/System/FileSystem/") || norm.contains("/stdlib/System/FileSystem.btrc") || norm.contains("/stdlib/System/Process/") || norm.contains("/stdlib/System/Process.btrc") || norm.contains("/stdlib/System/Terminal/") || norm.contains("/stdlib/Net/") || norm.contains("/stdlib/Hardware/");
+	}
+
+	private class bool isMediaDspFile(string path) { return !path.isEmpty() && path.replace("\\", "/").contains("/stdlib/Media/DSP/"); }
+
+	private bool isPortableKernelType(Node? typeExpr) {
+		if (typeExpr == null) { return true; }
+		if (typeExpr.pointerDepth > 0 || typeExpr.isArray || typeExpr.isNullable || typeExpr.genericArgs().length > 0) { return false; }
+		return DspMathTable.isPortableScalar(typeExpr.base) || self.analysis.structTable.has(typeExpr.base);
+	}
+
+	private Map<string, Node> scopeForCallable(Node decl, string ownerClass) {
+		Map<string, Node> vars = {};
+		if (!ownerClass.isEmpty()) {
+			Node st = Node();
+			st.kind = NK_TYPE_EXPR;
+			st.base = ownerClass;
+			vars.put("self", st);
+		}
+		for param in decl.params() {
+			if (param.type != null) { vars.put(param.name, param.type); }
+		}
+		return vars;
+	}
+
+	public void validate(Node program) {
+		if (self.dspOnlyRoots.length > 0) {
+			for decl in program.declarations() {
+				string sf = self.sourceFileOf(decl);
+				string pkg = self.dspOnlyOwner(sf);
+				if (pkg.isEmpty()) { continue; }
+				if (decl.kind == NK_FUNCTION_DECL) {
+					Node? g = decl.gpu;
+					if (g != null && !self.lowerer.synthesizedGpuNames.has(decl.name)) {
+						self.fail(f"E_DSP_PACKAGE_RAW_GPU: dsp_only package '{pkg}' cannot declare raw @gpu({g.kind_}) shader '{decl.name}'; use @dsp(elementwise), @dsp(per_track), or Library.Media.DSP", decl);
+					}
+				} else if (decl.kind == NK_CLASS_DECL) {
+					for member in decl.members() {
+						Node? mg = member.gpu;
+						if (member.kind == NK_METHOD_DECL && mg != null) {
+							self.fail(f"E_DSP_PACKAGE_RAW_GPU: dsp_only package '{pkg}' cannot declare raw @gpu({mg.kind_}) shader '{decl.name}.{member.name}'; use @dsp(elementwise), @dsp(per_track), or Library.Media.DSP", member);
+						}
+					}
+				} else if (decl.kind == NK_PREPROCESSOR_DIRECTIVE) {
+					string trimmed = decl.text.trim();
+					if (trimmed.startsWith("#") && trimmed.substring(1, trimmed.length - 1).trim().startsWith("include")) {
+						self.fail(f"E_DSP_PACKAGE_NATIVE: dsp_only package '{pkg}' cannot use raw C #include directives", decl);
+					}
+				}
+			}
+		}
+
+		Map<string, bool> rawGpuNames = {};
+		for decl in program.declarations() {
+			if (decl.kind == NK_FUNCTION_DECL && decl.gpu != null && !self.lowerer.synthesizedGpuNames.has(decl.name)) {
+				rawGpuNames.put(decl.name, true);
+			} else if (decl.kind == NK_CLASS_DECL && !decl.isAspect) {
+				for member in decl.members() {
+					if (member.kind == NK_METHOD_DECL && member.gpu != null) {
+						rawGpuNames.put(decl.name + "." + member.name, true);
+					}
+				}
+			}
+		}
+
+		for decl in program.declarations() {
+			if (decl.kind == NK_FUNCTION_DECL && !decl.dspMode.isEmpty() && decl.bodyNode != null) {
+				Map<string, bool> visiting = {};
+				visiting.put(decl.name, true);
+				Map<string, Node> vars = self.scopeForCallable(decl, "");
+				if (decl.dspMode == "elementwise" || decl.dspMode == "per_track") {
+					self.checkKernel(decl.name, decl.dspMode, decl, rawGpuNames, visiting, vars);
+				} else {
+					self.walkGraph(decl.name, decl.dspMode, decl.bodyNode, rawGpuNames, visiting, vars);
+				}
+			} else if (decl.kind == NK_CLASS_DECL && !decl.isAspect) {
+				for member in decl.members() {
+					if (member.kind == NK_METHOD_DECL && member.bodyNode != null) {
+						string effective = !member.dspMode.isEmpty() ? member.dspMode : (!member.isConstructor ? decl.dspMode : "");
+						if (!effective.isEmpty()) {
+							string label = decl.name + "." + member.name;
+							Map<string, bool> visiting = {};
+							visiting.put(label, true);
+							Map<string, Node> vars = self.scopeForCallable(member, decl.name);
+							if (effective == "elementwise" || effective == "per_track") {
+								self.checkKernel(label, effective, member, rawGpuNames, visiting, vars);
+							} else {
+								self.walkGraph(label, effective, member.bodyNode, rawGpuNames, visiting, vars);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private Map<string, bool> withVisited(Map<string, bool> existing, string key) {
+		Map<string, bool> copy = {};
+		for k in existing.keys() { copy.put(k, true); }
+		copy.put(key, true);
+		return copy;
+	}
+
+	private void checkKernel(string label, string mode, Node decl, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+		bool hasBufParams = mode == "per_track" && self.lowerer.perTrackBufferParams.has(decl.name);
+		for param in decl.params() {
+			if (hasBufParams && self.lowerer.perTrackBufferParams.get(decl.name).has(param.name)) { continue; }
+			if (!self.isPortableKernelType(param.type)) {
+				string tname = param.type != null ? param.type.base : "unknown";
+				self.fail(f"E_DSP_KERNEL_TYPE: @dsp({mode}) kernel '{label}' cannot use non-portable parameter type '{tname}' on '{param.name}'", param);
+			}
+		}
+		self.walkKernel(label, mode, decl.bodyNode, rawGpuNames, visiting, vars);
+	}
+
+	private void walkKernel(string label, string mode, Node? node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+		if (node == null) { return; }
+		int k = node.kind;
+		if (k == NK_NEW_EXPR) { self.fail(f"E_DSP_ALLOC: @dsp({mode}) kernel '{label}' cannot allocate with 'new {node.type.base}'", node); }
+		if (k == NK_THROW_STMT || k == NK_TRY_CATCH_STMT) { self.fail(f"E_DSP_THROW: @dsp({mode}) kernel '{label}' cannot throw or catch exceptions", node); }
+		if (k == NK_SPAWN_EXPR || k == NK_PARALLEL_FOR_STMT) { self.fail(f"E_DSP_BLOCKING: @dsp({mode}) kernel '{label}' cannot spawn threads", node); }
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT || k == NK_FOR_IN_STMT) { self.fail(f"E_DSP_KERNEL_LOOP: @dsp({mode}) kernel '{label}' only permits bounded C-style 'for' loops", node); }
+		if (k == NK_STRING_LITERAL || k == NK_F_STRING_LITERAL || k == NK_STRING_CONCAT || k == NK_LIST_LITERAL || k == NK_MAP_LITERAL || k == NK_LAMBDA_EXPR || k == NK_NULL_LITERAL || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT || k == NK_SIZEOF_EXPR || k == NK_GOTO_STMT) {
+			self.fail(f"E_DSP_KERNEL_OP: @dsp({mode}) kernel '{label}' forbids non-portable operation", node);
+		}
+		if (k == NK_UNARY_EXPR && (node.op == "&" || node.op == "*")) {
+			self.fail(f"E_DSP_KERNEL_PTR: @dsp({mode}) kernel '{label}' forbids raw pointer operator '{node.op}'", node);
+		}
+		if (k == NK_FIELD_ACCESS_EXPR && node.arrow) {
+			self.fail(f"E_DSP_KERNEL_PTR: @dsp({mode}) kernel '{label}' forbids raw pointer dereference '->'", node);
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			Node? declared = node.type != null ? node.type : self.expressionTypes.infer(node.initializer, vars);
+			if (declared != null && !self.isPortableKernelType(declared)) {
+				self.fail(f"E_DSP_KERNEL_TYPE: @dsp({mode}) kernel '{label}' cannot declare non-portable local '{node.name}' of type '{declared.base}'", node);
+			}
+			if (declared != null) { vars.put(node.name, declared); }
+			self.walkKernel(label, mode, node.initializer, rawGpuNames, visiting, vars);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			for arg in node.args() { self.walkKernel(label, mode, arg, rawGpuNames, visiting, vars); }
+			self.checkKernelCall(label, mode, node, rawGpuNames, visiting);
+			return;
+		}
+		self.walkChildren(label, mode, node, rawGpuNames, visiting, vars, true);
+	}
+
+	private void checkKernelCall(string label, string mode, Node call, Map<string, bool> rawGpuNames, Map<string, bool> visiting) {
+		Node? callee = call.callee;
+		if (callee != null && callee.kind == NK_IDENTIFIER) {
+			string name = callee.name;
+			if (DspMathTable.isPortableIntrinsic(name)) { return; }
+			if (DspAnalyzer.isForbiddenAllocCall(name)) { self.fail(f"E_DSP_ALLOC: @dsp({mode}) kernel '{label}' cannot allocate via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenLogCall(name)) { self.fail(f"E_DSP_LOG: @dsp({mode}) kernel '{label}' cannot log via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenLockCall(name)) { self.fail(f"E_DSP_LOCK: @dsp({mode}) kernel '{label}' cannot acquire lock via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenBlockingOrIoCall(name)) { self.fail(f"E_DSP_IO: @dsp({mode}) kernel '{label}' cannot perform blocking/IO call '{name}()'", call); }
+			if (self.analysis.isClass(name)) { self.fail(f"E_DSP_ALLOC: @dsp({mode}) kernel '{label}' cannot construct class '{name}'", call); }
+			if (self.analysis.funcTable.has(name)) {
+				Node target = self.analysis.funcTable.get(name);
+				if (target.dspMode == "elementwise") {
+					if (visiting.has(name)) { self.fail(f"E_DSP_RECURSION: @dsp({mode}) kernel '{label}' cannot recurse into '{name}'", call); }
+					if (target.bodyNode != null) {
+						self.checkKernel(name, "elementwise", target, rawGpuNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
+					}
+					return;
+				}
+			}
+			self.fail(f"E_DSP_KERNEL_CALL: @dsp({mode}) kernel '{label}' cannot allocate or call non-@dsp function '{name}'", call);
+		}
+		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) {
+			string recvName = (callee.obj != null && callee.obj.kind == NK_IDENTIFIER) ? callee.obj.name : "";
+			if (recvName == "Math" && !DspMathTable.gpuName(callee.field).isEmpty()) { return; }
+			string targetText = recvName.isEmpty() ? callee.field : (recvName + "." + callee.field);
+			self.fail(f"E_DSP_KERNEL_CALL: @dsp({mode}) kernel '{label}' cannot call non-portable member '{targetText}'", call);
+		}
+		self.fail(f"E_DSP_KERNEL_CALL: @dsp({mode}) kernel '{label}' cannot perform indirect call", call);
+	}
+
+	private void walkGraph(string label, string mode, Node? node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+		if (node == null) { return; }
+		int k = node.kind;
+		if (k == NK_NEW_EXPR) { self.fail(f"E_DSP_ALLOC: @dsp function '{label}' cannot allocate with 'new {node.type.base}'", node); }
+		if (k == NK_THROW_STMT || k == NK_TRY_CATCH_STMT) { self.fail(f"E_DSP_THROW: @dsp function '{label}' cannot throw or catch exceptions", node); }
+		if (k == NK_SPAWN_EXPR || k == NK_PARALLEL_FOR_STMT) { self.fail(f"E_DSP_BLOCKING: @dsp function '{label}' cannot spawn threads", node); }
+		if (k == NK_IDENTIFIER) {
+			if (mode != "override" && rawGpuNames.has(node.name)) {
+				self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call or reference raw @gpu shader '{node.name}'; use Library.Media.DSP or @dsp(elementwise)/@dsp(per_track)", node);
+			}
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			Node? declared = node.type != null ? node.type : self.expressionTypes.infer(node.initializer, vars);
+			if (declared != null) { vars.put(node.name, declared); }
+			self.walkGraph(label, mode, node.initializer, rawGpuNames, visiting, vars);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.checkGraphCall(label, mode, node, rawGpuNames, visiting, vars);
+			for arg in node.args() { self.walkGraph(label, mode, arg, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			self.walkGraph(label, mode, node.left, rawGpuNames, visiting, vars);
+			self.walkGraph(label, mode, node.right, rawGpuNames, visiting, vars);
+			self.checkGraphOperator(label, mode, node.left, node.op, false, node, rawGpuNames, visiting, vars, node.right);
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			self.walkGraph(label, mode, node.operand, rawGpuNames, visiting, vars);
+			self.checkGraphOperator(label, mode, node.operand, node.op, true, node, rawGpuNames, visiting, vars, null);
+			return;
+		}
+		self.walkChildren(label, mode, node, rawGpuNames, visiting, vars, false);
+	}
+
+	private void checkGraphCall(string label, string mode, Node call, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars) {
+		Node? callee = call.callee;
+		if (callee != null && callee.kind == NK_IDENTIFIER) {
+			string name = callee.name;
+			if (DspAnalyzer.isForbiddenAllocCall(name)) { self.fail(f"E_DSP_ALLOC: @dsp function '{label}' cannot allocate via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenLogCall(name)) { self.fail(f"E_DSP_LOG: @dsp function '{label}' cannot log via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenLockCall(name)) { self.fail(f"E_DSP_LOCK: @dsp function '{label}' cannot acquire lock via '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenBlockingOrIoCall(name)) { self.fail(f"E_DSP_IO: @dsp function '{label}' cannot perform blocking/IO call '{name}()'", call); }
+			if (DspAnalyzer.isForbiddenPlatformReceiver(name)) { self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS module '{name}'", call); }
+			if (mode != "override" && self.analysis.isClass(name)) { self.fail(f"E_DSP_ALLOC: @dsp function '{label}' cannot allocate class '{name}'", call); }
+			if (mode != "override" && rawGpuNames.has(name)) { self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call raw @gpu shader '{name}'", call); }
+			if (self.analysis.funcTable.has(name)) {
+				Node target = self.analysis.funcTable.get(name);
+				if (target.isUi || !target.uiEffect.isEmpty()) { self.fail(f"E_DSP_UI: @dsp function '{label}' cannot call @ui/@blocking function '{name}'", call); }
+				string src = self.sourceFileOf(target);
+				if (DspAnalyzer.isForbiddenStdlibFile(src)) { self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS function '{name}'", call); }
+				if (target.bodyNode != null && target.dspMode != "override" && !DspAnalyzer.isMediaDspFile(src) && !visiting.has(name)) {
+					self.walkGraph(label, mode, target.bodyNode, rawGpuNames, self.withVisited(visiting, name), self.scopeForCallable(target, ""));
+				}
+			}
+			return;
+		}
+		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) {
+			self.walkGraph(label, mode, callee.obj, rawGpuNames, visiting, vars);
+			string recvName = (callee.obj != null && callee.obj.kind == NK_IDENTIFIER) ? callee.obj.name : "";
+			Node? recvType = self.expressionTypes.infer(callee.obj, vars);
+			string recvBase = recvType != null ? recvType.base : recvName;
+			if (DspAnalyzer.isForbiddenPlatformReceiver(recvName) || DspAnalyzer.isForbiddenPlatformReceiver(recvBase)) {
+				string tname = !recvName.isEmpty() ? recvName : recvBase;
+				string code = tname == "Console" ? "E_DSP_LOG" : (tname == "Mutex" ? "E_DSP_LOCK" : "E_DSP_PLATFORM");
+				self.fail(f"{code}: @dsp function '{label}' cannot call '{tname}.{callee.field}()'", call);
+			}
+			if (!recvBase.isEmpty() && self.analysis.classTable.has(recvBase)) {
+				Node clsDecl = self.analysis.classTable.get(recvBase);
+				string clsSrc = self.sourceFileOf(clsDecl);
+				if (DspAnalyzer.isForbiddenStdlibFile(clsSrc)) {
+					self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS method '{recvBase}.{callee.field}()'", call);
+				}
+				Node? method = self.analysis.classMethod(recvBase, callee.field);
+				if (method != null && method.kind == NK_METHOD_DECL) {
+					if (method.isUi || !method.uiEffect.isEmpty()) { self.fail(f"E_DSP_UI: @dsp function '{label}' cannot call @ui/@blocking method '{recvBase}.{callee.field}()'", call); }
+					if (mode != "override" && method.gpu != null) { self.fail(f"E_DSP_RAW_GPU: @dsp function '{label}' cannot call raw @gpu method '{recvBase}.{callee.field}()'", call); }
+					string mkey = recvBase + "." + callee.field;
+					if (method.bodyNode != null && method.dspMode != "override" && !DspAnalyzer.isMediaDspFile(clsSrc) && !visiting.has(mkey)) {
+						self.walkGraph(label, mode, method.bodyNode, rawGpuNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, recvBase));
+					}
+				}
+			}
+			if (!recvBase.isEmpty() && self.analysis.interfaceTable.has(recvBase)) {
+				Node ifaceDecl = self.analysis.interfaceTable.get(recvBase);
+				if (DspAnalyzer.isForbiddenStdlibFile(self.sourceFileOf(ifaceDecl))) {
+					self.fail(f"E_DSP_PLATFORM: @dsp function '{label}' cannot call platform/OS interface '{recvBase}.{callee.field}()'", call);
+				}
+			}
+		}
+	}
+
+	private void checkGraphOperator(string label, string mode, Node? operand, string op, bool unary, Node site, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars, Node? right) {
+		Node? leftType = self.expressionTypes.infer(operand, vars);
+		Node? rightType = right != null ? self.expressionTypes.infer(right, vars) : null;
+		string ownerName = "";
+		Node? method = null;
+		string algBase = "";
+		if (op == "+") { algBase = "op_add"; }
+		else if (op == "-") { algBase = "op_sub"; }
+		else if (op == "*") { algBase = "op_mul"; }
+		else if (op == "/") { algBase = "op_div"; }
+		if (leftType != null && self.analysis.classTable.has(leftType.base)) {
+			ownerName = leftType.base;
+			if (unary && op == "-") {
+				method = self.analysis.classMethod(ownerName, "op_neg");
+				if (method == null) { method = self.analysis.classMethod(ownerName, "__neg__"); }
+			} else if (!unary && !algBase.isEmpty()) {
+				Vector<Node> cands = [];
+				string pref = algBase + "__";
+				string spref = algBase + "__static__";
+				for m in self.analysis.allClassMethods(ownerName) {
+					if (m.access != "class" && m.params().length == 1 && (m.name == algBase || (m.name.startsWith(pref) && !m.name.startsWith(spref)))) {
+						cands.push(m);
+					}
+				}
+				if (cands.length == 1) {
+					method = cands.get(0);
+				} else if (cands.length > 1 && rightType != null) {
+					for cand in cands {
+						Node? pt = cand.params().get(0).type;
+						if (pt != null && pt.base == rightType.base) { method = cand; break; }
+					}
+					if (method == null) { method = cands.get(0); }
+				}
+			}
+		}
+		if (method == null && !unary && rightType != null && self.analysis.classTable.has(rightType.base) && !algBase.isEmpty()) {
+			ownerName = rightType.base;
+			string pref = algBase + "__";
+			string spref = algBase + "__static__";
+			for m in self.analysis.allClassMethods(ownerName) {
+				if (m.access == "class" && m.name.startsWith(spref) && m.params().length == 2) {
+					Node? pt0 = m.params().get(0).type;
+					if (leftType != null && pt0 != null && pt0.base == leftType.base) { method = m; break; }
+				}
+			}
+			if (method == null && (op == "+" || op == "*")) {
+				for m in self.analysis.allClassMethods(ownerName) {
+					if (m.access != "class" && m.params().length == 1 && (m.name == algBase || (m.name.startsWith(pref) && !m.name.startsWith(spref)))) {
+						Node? pt = m.params().get(0).type;
+						if (leftType == null || (pt != null && pt.base == leftType.base)) { method = m; break; }
+					}
+				}
+			}
+		}
+		if (method == null || method.kind != NK_METHOD_DECL) { return; }
+		Node? clsDecl = self.analysis.classTable.has(ownerName) ? self.analysis.classTable.get(ownerName) : null;
+		string clsSrc = clsDecl != null ? self.sourceFileOf(clsDecl) : "";
+		if (method.isUi || !method.uiEffect.isEmpty()) {
+			self.fail(f"E_DSP_UI: @dsp function '{label}' cannot invoke @ui/@blocking operator '{ownerName}.{method.name}'", site);
+		}
+		string mkey = ownerName + "." + method.name;
+		if (method.bodyNode != null && method.dspMode != "override" && !DspAnalyzer.isMediaDspFile(clsSrc) && !visiting.has(mkey)) {
+			self.walkGraph(label, mode, method.bodyNode, rawGpuNames, self.withVisited(visiting, mkey), self.scopeForCallable(method, ownerName));
+		}
+	}
+
+	private void walkChildren(string label, string mode, Node node, Map<string, bool> rawGpuNames, Map<string, bool> visiting, Map<string, Node> vars, bool isKernel) {
+		int k = node.kind;
+		if (k == NK_BLOCK) {
+			for s in node.statements() {
+				if (isKernel) { self.walkKernel(label, mode, s, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, s, rawGpuNames, visiting, vars); }
+			}
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			if (isKernel) { self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			if (isKernel) { self.walkKernel(label, mode, node.expr, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.thenBlock, rawGpuNames, visiting, vars);
+				if (node.elseBlock != null) {
+					self.walkKernel(label, mode, node.elseBlock.bodyNode, rawGpuNames, visiting, vars);
+					self.walkKernel(label, mode, node.elseBlock.ifStmt, rawGpuNames, visiting, vars);
+				}
+			} else {
+				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.thenBlock, rawGpuNames, visiting, vars);
+				if (node.elseBlock != null) {
+					self.walkGraph(label, mode, node.elseBlock.bodyNode, rawGpuNames, visiting, vars);
+					self.walkGraph(label, mode, node.elseBlock.ifStmt, rawGpuNames, visiting, vars);
+				}
+			}
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			if (node.init != null) {
+				for d in node.init.declarations() {
+					if (isKernel) { self.walkKernel(label, mode, d, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, d, rawGpuNames, visiting, vars); }
+				}
+				if (isKernel) { self.walkKernel(label, mode, node.init.expression, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.init.expression, rawGpuNames, visiting, vars); }
+			}
+			if (isKernel) {
+				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.update, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.update, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_FOR_IN_STMT) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.iterable, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.iterable, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.bodyNode, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_SWITCH_STMT) {
+			if (isKernel) { self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars); }
+			for clause in node.cases() {
+				for s in clause.bodyNodeList() {
+					if (isKernel) { self.walkKernel(label, mode, s, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, s, rawGpuNames, visiting, vars); }
+				}
+			}
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.left, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.right, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.left, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.right, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (isKernel) { self.walkKernel(label, mode, node.operand, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.operand, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.target, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.valueNode, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.target, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.valueNode, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.trueExpr, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.falseExpr, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.condition, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.trueExpr, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.falseExpr, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			if (isKernel) { self.walkKernel(label, mode, node.expr, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.expr, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (isKernel) { self.walkKernel(label, mode, node.obj, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.obj, rawGpuNames, visiting, vars); }
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			if (isKernel) {
+				self.walkKernel(label, mode, node.obj, rawGpuNames, visiting, vars);
+				self.walkKernel(label, mode, node.index, rawGpuNames, visiting, vars);
+			} else {
+				self.walkGraph(label, mode, node.obj, rawGpuNames, visiting, vars);
+				self.walkGraph(label, mode, node.index, rawGpuNames, visiting, vars);
+			}
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_BRACE_INITIALIZER || k == NK_COMMA_EXPR) {
+			for el in node.elements() {
+				if (isKernel) { self.walkKernel(label, mode, el, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, el, rawGpuNames, visiting, vars); }
+			}
+			return;
+		}
+		if (k == NK_COMPOUND_LITERAL) {
+			if (isKernel) { self.walkKernel(label, mode, node.initializer, rawGpuNames, visiting, vars); } else { self.walkGraph(label, mode, node.initializer, rawGpuNames, visiting, vars); }
+			return;
+		}
+	}
+}

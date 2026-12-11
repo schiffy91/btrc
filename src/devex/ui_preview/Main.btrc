@@ -1,0 +1,127 @@
+//! The `btrc-ui-preview` CLI: live multi-screen `.ui.toml` layout previewer, mtime hot-reloader, and headless CI auditor.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Core.Time.Timer;
+import Library.System.CLI;
+import Library.System.FileSystem;
+import Library.System.Terminal.Console;
+import Library.Testing.ResponsiveMatrix;
+import Library.UI.Declarative.UITemplate;
+
+import ./PreviewAuditor.btrc;
+
+/// Command-line driver for `btrc-ui-preview`.
+class BtrcUIPreviewCLI {
+	private CLISpec _spec;
+
+	/// Builds the declarative `CLISpec` for `btrc-ui-preview`.
+	public BtrcUIPreviewCLI() {
+		self._spec = CLISpec("btrc-ui-preview", "Preview and audit .ui.toml responsive layouts across all 7 canonical screen geometries");
+		self._spec.flag("--audit", "Headless CI audit mode (exit 0 on pass, exit 1 on any responsive layout violation)");
+		self._spec.option("--sizes", "SPEC", "Screen profile list: all or comma-separated (phone,tablet,ipad,laptop,desktop,wide,ultrawide,tall)", "-s", "all");
+		self._spec.flag("--watch", "Watch file mtime via UITemplateCache and re-audit automatically on save", "-w");
+		self._spec.flag("--json", "Emit machine-readable JSON audit report");
+		self._spec.flag("--no-modals", "Skip auditing declared [modals.*] sections");
+		self._spec.option("--interval-ms", "MS", "Watch polling interval in milliseconds (default: 150)", "", "150");
+		self._spec.option("--max-ticks", "N", "Stop --watch after N polling ticks (0 = run continuously)", "", "0");
+		self._spec.positional("file", "Path to a .ui.toml (or .json) declarative UI template", true);
+	}
+
+	private class int parseNonNegativeInt(string raw, string flagName) {
+		string clean = raw.trim();
+		if (clean.isEmpty()) { throw f"{flagName} requires an integer value"; }
+		int value = 0;
+		for (int i = 0; i < clean.length; i++) {
+			char c = clean[i];
+			if (!Strings.isDigit(c)) { throw f"{flagName} must be a non-negative integer, found '{raw}'"; }
+			value = value * 10 + (int)(c - '0');
+		}
+		return value;
+	}
+
+	private int renderOnce(UITemplateCache cache, string filePath, Vector<ResponsiveViewportProfile> profiles, bool auditMode, bool jsonOutput, bool includeModals) {
+		UITemplate tpl = cache.load(filePath);
+		PreviewDocumentReport report = PreviewAuditor.auditTemplate(filePath, tpl, profiles, includeModals);
+		if (jsonOutput) {
+			Console.log(report.renderJson());
+		} else {
+			Console.log(report.renderHuman(!auditMode || !report.passed));
+		}
+		return report.passed ? 0 : 1;
+	}
+
+	/// Parses CLI arguments and executes single-shot preview/audit or `--watch` hot-reload mode.
+	public int run(Vector<string> arguments) {
+		CLIArgs cliArgs = CLIArgs.from(arguments);
+		CLIParsed parsed = self._spec.parseArgs(cliArgs);
+		if (parsed.helpRequested) {
+			Console.log(parsed.help);
+			return 0;
+		}
+		if (!parsed.ok()) {
+			Console.error(f"btrc-ui-preview: {parsed.errorMessage()}");
+			return 2;
+		}
+
+		string filePath = parsed.positional(0);
+		bool auditMode = parsed.flag("audit");
+		bool watchMode = parsed.flag("watch");
+		bool jsonOutput = parsed.flag("json");
+		bool includeModals = !parsed.flag("no-modals");
+		string sizesSpec = parsed.option("sizes");
+
+		try {
+			Vector<ResponsiveViewportProfile> profiles = PreviewAuditor.resolveProfiles(sizesSpec);
+			int intervalMs = BtrcUIPreviewCLI.parseNonNegativeInt(parsed.option("interval-ms"), "--interval-ms");
+			if (intervalMs < 10) { intervalMs = 10; }
+			int maxTicks = BtrcUIPreviewCLI.parseNonNegativeInt(parsed.option("max-ticks"), "--max-ticks");
+
+			var cache = UITemplateCache();
+			if (!watchMode) {
+				int code = self.renderOnce(cache, filePath, profiles, auditMode, jsonOutput, includeModals);
+				return auditMode ? code : 0;
+			}
+
+			int lastParseCount = 0;
+			int lastExit = 0;
+			try {
+				lastExit = self.renderOnce(cache, filePath, profiles, auditMode, jsonOutput, includeModals);
+				lastParseCount = cache.parseCount();
+			} catch (string err) {
+				Console.error(f"btrc-ui-preview: {err}");
+				lastExit = 2;
+			}
+
+			int ticks = 0;
+			while (maxTicks == 0 || ticks < maxTicks) {
+				Timer.sleepMillis(intervalMs);
+				ticks++;
+				FileSnapshot? snap = FileSystem.inspect(filePath, true);
+				if (snap == null) { continue; }
+				try {
+					UITemplate tpl = cache.load(filePath);
+					if (cache.parseCount() != lastParseCount) {
+						lastParseCount = cache.parseCount();
+						PreviewDocumentReport report = PreviewAuditor.auditTemplate(filePath, tpl, profiles, includeModals);
+						if (jsonOutput) {
+							Console.log(report.renderJson());
+						} else {
+							Console.log(f"[reload #{lastParseCount}] {report.renderHuman(!auditMode || !report.passed)}");
+						}
+						lastExit = report.passed ? 0 : 1;
+					}
+				} catch (string err) {
+					Console.error(f"btrc-ui-preview [reload error]: {err}");
+					lastExit = 2;
+				}
+			}
+			return auditMode ? lastExit : 0;
+		} catch (string err) {
+			Console.error(f"btrc-ui-preview: {err}");
+			return 2;
+		}
+	}
+}
+
+int main(Vector<string> args) { return BtrcUIPreviewCLI().run(args); }

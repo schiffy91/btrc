@@ -187,13 +187,79 @@ class HostedAbiRepository:
     def function(self, name: str) -> HostedFunction | None:
         return self._functions.get(name)
 
+    _REALTIME_SAFE_MATH_FUNCTIONS = frozenset(
+        {
+            "tanhf",
+            "sinf",
+            "cosf",
+            "tanf",
+            "asinf",
+            "acosf",
+            "atanf",
+            "atan2f",
+            "sinhf",
+            "coshf",
+            "expf",
+            "exp2f",
+            "logf",
+            "log2f",
+            "log10f",
+            "sqrtf",
+            "fabsf",
+            "fmaxf",
+            "fminf",
+            "floorf",
+            "ceilf",
+            "truncf",
+            "roundf",
+            "powf",
+            "fmaf",
+            "copysignf",
+            "hypotf",
+            "cbrtf",
+            "tanh",
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan",
+            "atan2",
+            "sinh",
+            "cosh",
+            "exp",
+            "exp2",
+            "log",
+            "log2",
+            "log10",
+            "sqrt",
+            "fabs",
+            "fmax",
+            "fmin",
+            "floor",
+            "ceil",
+            "trunc",
+            "round",
+            "pow",
+            "fma",
+            "copysign",
+            "hypot",
+            "cbrt",
+        }
+    )
+
     def realtime_effect(self, name: str) -> str:
+        if name in self._REALTIME_SAFE_MATH_FUNCTIONS:
+            return "safe"
         spec = self.function(name)
         return spec.realtime_effect if spec is not None else "unknown"
 
     @property
     def realtime_safe_names(self) -> frozenset[str]:
-        return frozenset(name for name, spec in self._functions.items() if spec.realtime_effect == "safe")
+        return (
+            frozenset(name for name, spec in self._functions.items() if spec.realtime_effect == "safe")
+            | self._REALTIME_SAFE_MATH_FUNCTIONS
+        )
 
     def callback_capable(self, name: str) -> bool:
         """Whether hosted function ``name`` can run btrc code before it returns.

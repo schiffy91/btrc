@@ -7,13 +7,17 @@ import Library.Core.Reactive.StateCell;
 import Library.Core.Text.StringBuilder;
 import Library.Core.Text.Strings;
 import Library.Media.Image.Pixels;
-import Library.System.FileSystem;
-import Library.System.FileSystem.IO;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UITomlTemplate;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ContextInteraction;
+import Library.UI.Native.ViewportMetrics;
 
 /// Registry of named reactive `StateCell` bindings and action callbacks resolved by `UITemplate.build`.
 ///
@@ -29,12 +33,15 @@ import Library.UI.Native;
 /// var spec = tpl.build(bindings);
 /// if (spec.title() != "Mixer" || !spec.isDark()) { return 1; }
 /// ```
-class UITemplateBindings {
+class UITemplateBindings implements IUITemplateBindingSource {
 	private Map<string, StateCell<double>> _doubles = {};
 	private Map<string, StateCell<string>> _strings = {};
 	private Map<string, StateCell<bool>> _bools = {};
 	private Map<string, StateCell<int>> _ints = {};
+	private Map<string, StateCell<Vector<string>>> _stringLists = {};
 	private Map<string, IUIAction> _actions = {};
+	private Map<string, IContinuousTransformHandler> _transforms = {};
+	private Map<string, IViewContextActionHandler> _contextActions = {};
 
 	/// Creates an empty template binding registry.
 	public UITemplateBindings() {}
@@ -69,6 +76,24 @@ class UITemplateBindings {
 		return self;
 	}
 
+	/// Registers a named `StateCell<Vector<string>>` for scrollable list or gallery bindings.
+	public UITemplateBindings bindStringList(string name, StateCell<Vector<string>> cell) {
+		self._stringLists.put(name, cell);
+		return self;
+	}
+
+	/// Registers a named `IContinuousTransformHandler` for continuous N-finger pan/zoom/rotate canvases.
+	public UITemplateBindings onTransform(string name, IContinuousTransformHandler handler) {
+		self._transforms.put(name, handler);
+		return self;
+	}
+
+	/// Registers a named `IViewContextActionHandler` for portable context-menu / long-press actions.
+	public UITemplateBindings onContextAction(string name, IViewContextActionHandler handler) {
+		self._contextActions.put(name, handler);
+		return self;
+	}
+
 	/// Looks up a registered `StateCell<double>`, or null when absent.
 	public StateCell<double>? doubleCell(string name) {
 		if (!self._doubles.has(name)) { return null; }
@@ -98,6 +123,34 @@ class UITemplateBindings {
 		if (!self._actions.has(name)) { return null; }
 		return self._actions.get(name);
 	}
+
+	/// Looks up a registered `StateCell<Vector<string>>`, or null when absent.
+	public StateCell<Vector<string>>? stringListCell(string name) {
+		if (!self._stringLists.has(name)) { return null; }
+		return self._stringLists.get(name);
+	}
+
+	/// Looks up a registered `IContinuousTransformHandler`, or null when absent.
+	public IContinuousTransformHandler? transformHandler(string name) {
+		if (!self._transforms.has(name)) { return null; }
+		return self._transforms.get(name);
+	}
+
+	/// Looks up a registered `IViewContextActionHandler`, or null when absent.
+	public IViewContextActionHandler? contextActionHandler(string name) {
+		if (!self._contextActions.has(name)) { return null; }
+		return self._contextActions.get(name);
+	}
+
+	/// Creates a reactive `IStringProvider` evaluating `{key}` and `{key:%}` interpolations.
+	public IStringProvider makeTextProvider(string templateText) {
+		var tmp = UITemplateNode("label");
+		UITemplate.parseTextSegmentsPublic(templateText, tmp);
+		return UITemplateTextProvider(tmp.textSegments, self);
+	}
+
+	/// Evaluates `{key}` interpolations once against current cell values.
+	public string evaluateTextOnce(string templateText) { return self.makeTextProvider(templateText).get(); }
 }
 
 /// One pre-parsed segment of a template text string: either literal text or a `{name}` binding.
@@ -303,11 +356,15 @@ class UITemplateNode {
 	public UITemplateNode(string kind) { self.kind = kind; }
 }
 
-/// Parsed declarative UI template that builds `UIWindowSpec` or `IUINode` trees without reparsing JSON.
+/// Parsed declarative UI template (JSON or `.ui.toml`) that builds `UIWindowSpec` or `IUINode` trees without reparsing.
 class UITemplate {
 	private UITemplateNode _root;
+	private UITomlDocument? _toml = null;
 
-	private UITemplate(UITemplateNode root) { self._root = root; }
+	private UITemplate(UITemplateNode root, UITomlDocument? toml = null) {
+		self._root = root;
+		self._toml = toml;
+	}
 
 	/// Parses a JSON declarative UI template string into a reusable `UITemplate` AST.
 	///
@@ -318,20 +375,116 @@ class UITemplate {
 			throw "UITemplate.parse: invalid JSON template object";
 		}
 		UITemplateNode root = UITemplate.parseNode(doc);
-		return UITemplate(root);
+		return UITemplate(root, null);
+	}
+
+	/// Parses a declarative `.ui.toml` layout string into a reusable `UITemplate`.
+	///
+	/// @throws with `source:line` diagnostics on malformed TOML, invalid schema, or unknown preset
+	class UITemplate parseToml(string tomlText, string source = "<string>") {
+		UITomlDocument doc = UITomlDocument.parse(tomlText, source);
+		var synthetic = UITemplateNode("window");
+		synthetic.title = doc.windowTitle();
+		synthetic.width = doc.windowWidth();
+		synthetic.height = doc.windowHeight();
+		synthetic.dark = doc.themeTokens().isDark;
+		synthetic.light = !doc.themeTokens().isDark;
+		return UITemplate(synthetic, doc);
+	}
+
+	/// Reads and parses a `.ui.toml` file from disk.
+	class UITemplate loadTomlFile(string path) {
+		if (path == null || path.isEmpty()) {
+			throw "UITemplate.loadTomlFile: path is empty";
+		}
+		string raw = UITemplateFileProvider.readText(path);
+		if (raw.isEmpty()) {
+			throw f"UITemplate.loadTomlFile: template file is missing or empty: {path}";
+		}
+		return UITemplate.parseToml(raw, path);
+	}
+
+	/// Reads and parses either a `.ui.toml` / `.toml` or `.json` declarative UI template from disk.
+	class UITemplate loadFile(string path) {
+		if (path == null || path.isEmpty()) {
+			throw "UITemplate.loadFile: path is empty";
+		}
+		string raw = UITemplateFileProvider.readText(path);
+		if (raw.isEmpty()) {
+			throw f"UITemplate.loadFile: template file is missing or empty: {path}";
+		}
+		string lower = path.toLower();
+		if (lower.endsWith(".toml")) {
+			return UITemplate.parseToml(raw, path);
+		}
+		if (lower.endsWith(".json")) {
+			return UITemplate.parse(raw);
+		}
+		string trimmed = raw.trim();
+		if (trimmed.startsWith("{")) {
+			return UITemplate.parse(raw);
+		}
+		return UITemplate.parseToml(raw, path);
+	}
+
+	/// Reports whether this template was parsed from `.ui.toml` rather than legacy JSON.
+	public bool isToml() { return self._toml != null; }
+
+	/// Underlying parsed `.ui.toml` document, or null for JSON templates.
+	public UITomlDocument? tomlDocument() { return self._toml; }
+
+	/// Adaptive layout preset name when parsed from `.ui.toml`, or the JSON root kind otherwise.
+	public string presetName() {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.presetName(); }
+		return self._root.kind;
+	}
+
+	/// Declared modal names from `[modals.*]` in `.ui.toml`, or empty for JSON templates.
+	public Vector<string> modalNames() {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.modalNames(); }
+		return [];
+	}
+
+	/// Deterministically solves this template's responsive layout for `metrics` without opening an OS window.
+	public AdaptiveLayoutSnapshot solveLayout(ViewportMetrics metrics) {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.solveLayout(metrics); }
+		var snap = AdaptiveLayoutSnapshot(self._root.kind, metrics);
+		double w = self._root.width > 0.0 ? Math.minDouble(self._root.width, metrics.usableWidth()) : metrics.usableWidth();
+		double h = self._root.height > 0.0 ? Math.minDouble(self._root.height, metrics.usableHeight()) : metrics.usableHeight();
+		snap.addRect(AdaptiveRect("root", self._root.kind, self._root.title, metrics.safeAreaLeft, metrics.safeAreaTop, w, h, true, ADAPTIVE_PRESENTATION_DOCKED, metrics.minHitTargetPt()));
+		return snap;
+	}
+
+	/// Deterministically solves a named `[modals.<modalName>]` layout for `metrics`.
+	public AdaptiveLayoutSnapshot solveModal(string modalName, ViewportMetrics metrics) {
+		UITomlDocument? doc = self._toml;
+		if (doc == null) { throw f"UITemplate.solveModal: JSON template has no modal '{modalName}'"; }
+		return doc.solveModal(modalName, metrics);
+	}
+
+	/// Builds a named `[modals.<modalName>]` adaptive node bound to `bindings`.
+	public IAdaptiveUINode buildModal(string modalName, UITemplateBindings bindings) {
+		UITomlDocument? doc = self._toml;
+		if (doc == null) { throw f"UITemplate.buildModal: JSON template has no modal '{modalName}'"; }
+		return doc.buildModalNode(modalName, bindings);
 	}
 
 	/// Root AST node of this parsed template.
 	public UITemplateNode root() { return self._root; }
 
 	/// Reports whether the template root describes a top-level `window`.
-	public bool isWindow() { return self._root.kind == "window"; }
+	public bool isWindow() { return self._toml != null || self._root.kind == "window"; }
 
 	/// Builds a ready-to-mount `UIWindowSpec` from this template and `bindings`.
 	///
 	/// When the template root is a view node rather than a `window`, wraps it in
 	/// a default 480x320 window specification.
 	public UIWindowSpec build(UITemplateBindings bindings) {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.buildWindowSpec(bindings); }
 		if (self._root.kind == "window") {
 			return self.buildWindowNode(self._root, bindings);
 		}
@@ -342,6 +495,8 @@ class UITemplate {
 	///
 	/// @throws when the template root is not a `window`
 	public UIWindowSpec buildWindow(UITemplateBindings bindings) {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.buildWindowSpec(bindings); }
 		if (self._root.kind != "window") {
 			throw f"UITemplate.buildWindow: expected 'window' root but got '{self._root.kind}'";
 		}
@@ -352,6 +507,8 @@ class UITemplate {
 	///
 	/// When the root is a `window`, returns its body node.
 	public IUINode buildNode(UITemplateBindings bindings) {
+		UITomlDocument? doc = self._toml;
+		if (doc != null) { return doc.buildRootNode(bindings); }
 		if (self._root.kind == "window") {
 			UITemplateNode? body = self._root.child;
 			if (body != null) { return self.buildViewNode(body, bindings); }
@@ -625,6 +782,9 @@ class UITemplate {
 		throw "UITemplate: invalid color value";
 	}
 
+	/// Splits a template string into literal and `{key}` / `{key:%}` binding segments.
+	class void parseTextSegmentsPublic(string raw, UITemplateNode target) { UITemplate.parseTextSegments(raw, target); }
+
 	private class void parseTextSegments(string raw, UITemplateNode target) {
 		int len = raw.length;
 		int pos = 0;
@@ -750,17 +910,17 @@ class UITemplate {
 	}
 }
 
-/// Cached template record paired with the file snapshot active when it was parsed.
+/// Cached template record paired with the file version token active when it was parsed.
 class UITemplateCacheEntry {
 	/// Parsed template AST.
 	public UITemplate template;
-	/// File metadata snapshot (size, device, inode, mtime/ctime nanoseconds) used to detect changes.
-	public FileSnapshot snapshot;
+	/// File metadata version token (device, inode, size, mode, mtime/ctime) used to detect changes.
+	public string versionToken;
 
-	/// Pairs a parsed template with its inspected file snapshot.
-	public UITemplateCacheEntry(UITemplate template, FileSnapshot snapshot) {
+	/// Pairs a parsed template with its inspected file version token.
+	public UITemplateCacheEntry(UITemplate template, string versionToken) {
 		self.template = template;
-		self.snapshot = snapshot;
+		self.versionToken = versionToken;
 	}
 }
 
@@ -800,27 +960,27 @@ class UITemplateCache {
 		if (path == null || path.isEmpty()) {
 			throw "UITemplateCache.load: path is empty";
 		}
-		FileSnapshot? current = FileSystem.inspect(path, true);
-		if (current == null || current.kind() != FILE_REGULAR) {
-			throw f"UITemplateCache.load: template file not found: {path}";
-		}
+		string versionToken = UITemplateFileProvider.versionToken(path);
 		if (self._entries.has(path)) {
 			UITemplateCacheEntry existing = self._entries.get(path);
-			if (existing.snapshot.sameVersion(current)) {
+			if (existing.versionToken == versionToken) {
 				self._hits++;
 				return existing.template;
 			}
 		}
 		self._misses++;
-		string raw = FileSystem.readText(path);
+		string raw = UITemplateFileProvider.readText(path);
 		if (raw.isEmpty()) {
 			throw f"UITemplateCache.load: template file is empty or unreadable: {path}";
 		}
-		UITemplate parsed = UITemplate.parse(raw);
+		UITemplate parsed = path.toLower().endsWith(".toml") ? UITemplate.parseToml(raw, path) : (raw.trim().startsWith("{") ? UITemplate.parse(raw) : UITemplate.parseToml(raw, path));
 		self._parses++;
-		self._entries.put(path, UITemplateCacheEntry(parsed, current));
+		self._entries.put(path, UITemplateCacheEntry(parsed, versionToken));
 		return parsed;
 	}
+
+	/// Loads and caches a `.ui.toml` file, automatically re-parsing whenever its file snapshot changes.
+	public UITemplate loadToml(string path) { return self.load(path); }
 
 	/// Reports whether `path` is currently cached.
 	public bool contains(string path) { return self._entries.has(path); }

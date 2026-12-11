@@ -1,0 +1,1170 @@
+//! Responsive value maps, studio theme tokens, deterministic layout rectangles and layout invariant auditor.
+//!
+//! All responsive resolution runs purely against `Library.UI.Native.ViewportMetrics`
+//! with zero OS-specific branches or platform leaks.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.Media.Image.Pixels;
+import Library.UI.Native.ViewportMetrics;
+
+/// How an adaptive slot or control is presented at the resolved viewport geometry.
+enum AdaptivePresentationMode {
+	/// Placed directly in the flow or split layout with dedicated non-overlapping bounds.
+	ADAPTIVE_PRESENTATION_DOCKED = 0,
+	/// Presented floating over content on demand (for example a collapsible side drawer or floating HUD).
+	ADAPTIVE_PRESENTATION_OVERLAY = 1,
+	/// Presented as a modal or snap-height sheet without consuming docked canvas area.
+	ADAPTIVE_PRESENTATION_SHEET = 2,
+	/// Presented as a switchable full-area page driven by a compact tab switcher.
+	ADAPTIVE_PRESENTATION_TAB_PAGE = 3,
+	/// Demoted from a `flow_bar` into the automatic `...` overflow menu to prevent label clipping.
+	ADAPTIVE_PRESENTATION_OVERFLOW_MENU = 4,
+	/// Explicitly hidden at this viewport or closed by state.
+	ADAPTIVE_PRESENTATION_HIDDEN = 5
+};
+
+/// Responsive floating-point value map resolved against `ViewportMetrics`.
+///
+/// Size classes cascade cleanly (`compact <- medium <- regular <- wide <- ultrawide`)
+/// so callers only declare overrides where layout behavior actually changes.
+class AdaptiveDouble {
+	private bool _hasFallback = false;
+	private double _fallback = 0.0;
+	private bool _hasCompact = false;
+	private double _compact = 0.0;
+	private bool _hasMedium = false;
+	private double _medium = 0.0;
+	private bool _hasRegular = false;
+	private double _regular = 0.0;
+	private bool _hasWide = false;
+	private double _wide = 0.0;
+	private bool _hasUltrawide = false;
+	private double _ultrawide = 0.0;
+	private bool _hasTall = false;
+	private double _tall = 0.0;
+	private bool _hasTouch = false;
+	private double _touch = 0.0;
+	private bool _hasPointer = false;
+	private double _pointer = 0.0;
+	private bool _hasHybrid = false;
+	private double _hybrid = 0.0;
+
+	/// Creates an empty responsive double map.
+	public AdaptiveDouble() {}
+
+	/// Creates a constant responsive double returning `value` on every viewport.
+	class AdaptiveDouble fixed(double value) {
+		var result = AdaptiveDouble();
+		result._hasFallback = true;
+		result._fallback = value;
+		return result;
+	}
+
+	/// Sets the fallback value used when no breakpoint or modality override matches.
+	public AdaptiveDouble fallback(double value) {
+		self._hasFallback = true;
+		self._fallback = value;
+		return self;
+	}
+
+	/// Sets the `compact` (`< 600 pt`) size-class override.
+	public AdaptiveDouble compact(double value) {
+		self._hasCompact = true;
+		self._compact = value;
+		return self;
+	}
+
+	/// Sets the `medium` (`600-959 pt`) size-class override.
+	public AdaptiveDouble medium(double value) {
+		self._hasMedium = true;
+		self._medium = value;
+		return self;
+	}
+
+	/// Sets the `regular` (`960-1439 pt`) size-class override.
+	public AdaptiveDouble regular(double value) {
+		self._hasRegular = true;
+		self._regular = value;
+		return self;
+	}
+
+	/// Sets the `wide` (`1440-2199 pt`) size-class override.
+	public AdaptiveDouble wide(double value) {
+		self._hasWide = true;
+		self._wide = value;
+		return self;
+	}
+
+	/// Sets the `ultrawide` (`>= 2200 pt`) size-class override.
+	public AdaptiveDouble ultrawide(double value) {
+		self._hasUltrawide = true;
+		self._ultrawide = value;
+		return self;
+	}
+
+	/// Sets the `tall` (`height > 1.2 * width` vertical monitor) override.
+	public AdaptiveDouble tall(double value) {
+		self._hasTall = true;
+		self._tall = value;
+		return self;
+	}
+
+	/// Sets the `touch` modality override (also inherited by `hybrid` unless `hybrid` is set).
+	public AdaptiveDouble touch(double value) {
+		self._hasTouch = true;
+		self._touch = value;
+		return self;
+	}
+
+	/// Sets the `pointer` modality override.
+	public AdaptiveDouble pointer(double value) {
+		self._hasPointer = true;
+		self._pointer = value;
+		return self;
+	}
+
+	/// Sets the `hybrid` (touch + pointer) modality override.
+	public AdaptiveDouble hybrid(double value) {
+		self._hasHybrid = true;
+		self._hybrid = value;
+		return self;
+	}
+
+	/// Reports whether an explicit `tall` override was configured.
+	public bool hasTall() { return self._hasTall; }
+
+	/// Reports whether at least one value or fallback was configured.
+	public bool hasAny() { return self._hasFallback || self._hasCompact || self._hasMedium || self._hasRegular || self._hasWide || self._hasUltrawide || self._hasTall || self._hasTouch || self._hasPointer || self._hasHybrid; }
+
+	/// Resolves this responsive map for `metrics`, returning `defaultValue` when unset.
+	public double resolveWithDefault(ViewportMetrics metrics, double defaultValue) {
+		if (metrics.modality == INPUT_MODALITY_HYBRID) {
+			if (self._hasHybrid) { return self._hybrid; }
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_TOUCH) {
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_POINTER) {
+			if (self._hasPointer) { return self._pointer; }
+		}
+		if (metrics.sizeClass == VIEWPORT_COMPACT && self._hasCompact) { return self._compact; }
+		if (metrics.sizeClass == VIEWPORT_MEDIUM && metrics.isTablet() && self._hasMedium) { return self._medium; }
+		if (metrics.isTall() && self._hasTall) { return self._tall; }
+		if (metrics.sizeClass == VIEWPORT_ULTRAWIDE) {
+			if (self._hasUltrawide) { return self._ultrawide; }
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_WIDE) {
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_REGULAR) {
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_MEDIUM) {
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (self._hasCompact) {
+			return self._compact;
+		}
+		if (self._hasFallback) { return self._fallback; }
+		if (self._hasMedium) { return self._medium; }
+		if (self._hasRegular) { return self._regular; }
+		if (self._hasWide) { return self._wide; }
+		if (self._hasUltrawide) { return self._ultrawide; }
+		if (self._hasCompact) { return self._compact; }
+		if (self._hasTall) { return self._tall; }
+		if (self._hasPointer) { return self._pointer; }
+		if (self._hasTouch) { return self._touch; }
+		if (self._hasHybrid) { return self._hybrid; }
+		return defaultValue;
+	}
+
+	/// Resolves this responsive map for `metrics`, defaulting to `0.0` when empty.
+	public double resolve(ViewportMetrics metrics) { return self.resolveWithDefault(metrics, 0.0); }
+}
+
+/// Responsive integer value map resolved against `ViewportMetrics`.
+class AdaptiveInt {
+	private bool _hasFallback = false;
+	private int _fallback = 0;
+	private bool _hasCompact = false;
+	private int _compact = 0;
+	private bool _hasMedium = false;
+	private int _medium = 0;
+	private bool _hasRegular = false;
+	private int _regular = 0;
+	private bool _hasWide = false;
+	private int _wide = 0;
+	private bool _hasUltrawide = false;
+	private int _ultrawide = 0;
+	private bool _hasTall = false;
+	private int _tall = 0;
+	private bool _hasTouch = false;
+	private int _touch = 0;
+	private bool _hasPointer = false;
+	private int _pointer = 0;
+	private bool _hasHybrid = false;
+	private int _hybrid = 0;
+
+	/// Creates an empty responsive integer map.
+	public AdaptiveInt() {}
+
+	/// Creates a constant responsive integer returning `value` on every viewport.
+	class AdaptiveInt fixed(int value) {
+		var result = AdaptiveInt();
+		result._hasFallback = true;
+		result._fallback = value;
+		return result;
+	}
+
+	/// Sets the fallback value used when no override matches.
+	public AdaptiveInt fallback(int value) {
+		self._hasFallback = true;
+		self._fallback = value;
+		return self;
+	}
+
+	/// Sets the `compact` size-class override.
+	public AdaptiveInt compact(int value) {
+		self._hasCompact = true;
+		self._compact = value;
+		return self;
+	}
+
+	/// Sets the `medium` size-class override.
+	public AdaptiveInt medium(int value) {
+		self._hasMedium = true;
+		self._medium = value;
+		return self;
+	}
+
+	/// Sets the `regular` size-class override.
+	public AdaptiveInt regular(int value) {
+		self._hasRegular = true;
+		self._regular = value;
+		return self;
+	}
+
+	/// Sets the `wide` size-class override.
+	public AdaptiveInt wide(int value) {
+		self._hasWide = true;
+		self._wide = value;
+		return self;
+	}
+
+	/// Sets the `ultrawide` size-class override.
+	public AdaptiveInt ultrawide(int value) {
+		self._hasUltrawide = true;
+		self._ultrawide = value;
+		return self;
+	}
+
+	/// Sets the `tall` vertical-monitor override.
+	public AdaptiveInt tall(int value) {
+		self._hasTall = true;
+		self._tall = value;
+		return self;
+	}
+
+	/// Sets the `touch` modality override.
+	public AdaptiveInt touch(int value) {
+		self._hasTouch = true;
+		self._touch = value;
+		return self;
+	}
+
+	/// Sets the `pointer` modality override.
+	public AdaptiveInt pointer(int value) {
+		self._hasPointer = true;
+		self._pointer = value;
+		return self;
+	}
+
+	/// Sets the `hybrid` modality override.
+	public AdaptiveInt hybrid(int value) {
+		self._hasHybrid = true;
+		self._hybrid = value;
+		return self;
+	}
+
+	/// Reports whether at least one value or fallback was configured.
+	public bool hasAny() { return self._hasFallback || self._hasCompact || self._hasMedium || self._hasRegular || self._hasWide || self._hasUltrawide || self._hasTall || self._hasTouch || self._hasPointer || self._hasHybrid; }
+
+	/// Resolves this responsive map for `metrics`, returning `defaultValue` when unset.
+	public int resolveWithDefault(ViewportMetrics metrics, int defaultValue) {
+		if (metrics.modality == INPUT_MODALITY_HYBRID) {
+			if (self._hasHybrid) { return self._hybrid; }
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_TOUCH) {
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_POINTER) {
+			if (self._hasPointer) { return self._pointer; }
+		}
+		if (metrics.sizeClass == VIEWPORT_COMPACT && self._hasCompact) { return self._compact; }
+		if (metrics.sizeClass == VIEWPORT_MEDIUM && metrics.isTablet() && self._hasMedium) { return self._medium; }
+		if (metrics.isTall() && self._hasTall) { return self._tall; }
+		if (metrics.sizeClass == VIEWPORT_ULTRAWIDE) {
+			if (self._hasUltrawide) { return self._ultrawide; }
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_WIDE) {
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_REGULAR) {
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_MEDIUM) {
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (self._hasCompact) {
+			return self._compact;
+		}
+		if (self._hasFallback) { return self._fallback; }
+		if (self._hasMedium) { return self._medium; }
+		if (self._hasRegular) { return self._regular; }
+		if (self._hasWide) { return self._wide; }
+		if (self._hasUltrawide) { return self._ultrawide; }
+		if (self._hasCompact) { return self._compact; }
+		if (self._hasTall) { return self._tall; }
+		if (self._hasPointer) { return self._pointer; }
+		if (self._hasTouch) { return self._touch; }
+		if (self._hasHybrid) { return self._hybrid; }
+		return defaultValue;
+	}
+
+	/// Resolves this responsive map for `metrics`, defaulting to `0` when empty.
+	public int resolve(ViewportMetrics metrics) { return self.resolveWithDefault(metrics, 0); }
+}
+
+/// Responsive string value map resolved against `ViewportMetrics`.
+class AdaptiveString {
+	private bool _hasFallback = false;
+	private string _fallback = "";
+	private bool _hasCompact = false;
+	private string _compact = "";
+	private bool _hasMedium = false;
+	private string _medium = "";
+	private bool _hasRegular = false;
+	private string _regular = "";
+	private bool _hasWide = false;
+	private string _wide = "";
+	private bool _hasUltrawide = false;
+	private string _ultrawide = "";
+	private bool _hasTall = false;
+	private string _tall = "";
+	private bool _hasTouch = false;
+	private string _touch = "";
+	private bool _hasPointer = false;
+	private string _pointer = "";
+	private bool _hasHybrid = false;
+	private string _hybrid = "";
+
+	/// Creates an empty responsive string map.
+	public AdaptiveString() {}
+
+	/// Creates a constant responsive string returning `value` on every viewport.
+	class AdaptiveString fixed(string value) {
+		var result = AdaptiveString();
+		result._hasFallback = true;
+		result._fallback = value;
+		return result;
+	}
+
+	/// Sets the fallback value used when no override matches.
+	public AdaptiveString fallback(string value) {
+		self._hasFallback = true;
+		self._fallback = value;
+		return self;
+	}
+
+	/// Sets the `compact` size-class override.
+	public AdaptiveString compact(string value) {
+		self._hasCompact = true;
+		self._compact = value;
+		return self;
+	}
+
+	/// Sets the `medium` size-class override.
+	public AdaptiveString medium(string value) {
+		self._hasMedium = true;
+		self._medium = value;
+		return self;
+	}
+
+	/// Sets the `regular` size-class override.
+	public AdaptiveString regular(string value) {
+		self._hasRegular = true;
+		self._regular = value;
+		return self;
+	}
+
+	/// Sets the `wide` size-class override.
+	public AdaptiveString wide(string value) {
+		self._hasWide = true;
+		self._wide = value;
+		return self;
+	}
+
+	/// Sets the `ultrawide` size-class override.
+	public AdaptiveString ultrawide(string value) {
+		self._hasUltrawide = true;
+		self._ultrawide = value;
+		return self;
+	}
+
+	/// Sets the `tall` vertical-monitor override.
+	public AdaptiveString tall(string value) {
+		self._hasTall = true;
+		self._tall = value;
+		return self;
+	}
+
+	/// Sets the `touch` modality override.
+	public AdaptiveString touch(string value) {
+		self._hasTouch = true;
+		self._touch = value;
+		return self;
+	}
+
+	/// Sets the `pointer` modality override.
+	public AdaptiveString pointer(string value) {
+		self._hasPointer = true;
+		self._pointer = value;
+		return self;
+	}
+
+	/// Sets the `hybrid` modality override.
+	public AdaptiveString hybrid(string value) {
+		self._hasHybrid = true;
+		self._hybrid = value;
+		return self;
+	}
+
+	/// Reports whether at least one value or fallback was configured.
+	public bool hasAny() { return self._hasFallback || self._hasCompact || self._hasMedium || self._hasRegular || self._hasWide || self._hasUltrawide || self._hasTall || self._hasTouch || self._hasPointer || self._hasHybrid; }
+
+	/// Resolves this responsive map for `metrics`, returning `defaultValue` when unset.
+	public string resolveWithDefault(ViewportMetrics metrics, string defaultValue) {
+		if (metrics.modality == INPUT_MODALITY_HYBRID) {
+			if (self._hasHybrid) { return self._hybrid; }
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_TOUCH) {
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_POINTER) {
+			if (self._hasPointer) { return self._pointer; }
+		}
+		if (metrics.sizeClass == VIEWPORT_COMPACT && self._hasCompact) { return self._compact; }
+		if (metrics.sizeClass == VIEWPORT_MEDIUM && metrics.isTablet() && self._hasMedium) { return self._medium; }
+		if (metrics.isTall() && self._hasTall) { return self._tall; }
+		if (metrics.sizeClass == VIEWPORT_ULTRAWIDE) {
+			if (self._hasUltrawide) { return self._ultrawide; }
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_WIDE) {
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_REGULAR) {
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_MEDIUM) {
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (self._hasCompact) {
+			return self._compact;
+		}
+		if (self._hasFallback) { return self._fallback; }
+		if (self._hasMedium) { return self._medium; }
+		if (self._hasRegular) { return self._regular; }
+		if (self._hasWide) { return self._wide; }
+		if (self._hasUltrawide) { return self._ultrawide; }
+		if (self._hasCompact) { return self._compact; }
+		if (self._hasTall) { return self._tall; }
+		if (self._hasPointer) { return self._pointer; }
+		if (self._hasTouch) { return self._touch; }
+		if (self._hasHybrid) { return self._hybrid; }
+		return defaultValue;
+	}
+
+	/// Resolves this responsive map for `metrics`, defaulting to `""` when empty.
+	public string resolve(ViewportMetrics metrics) { return self.resolveWithDefault(metrics, ""); }
+}
+
+/// Responsive boolean value map resolved against `ViewportMetrics`.
+class AdaptiveBool {
+	private bool _hasFallback = false;
+	private bool _fallback = false;
+	private bool _hasCompact = false;
+	private bool _compact = false;
+	private bool _hasMedium = false;
+	private bool _medium = false;
+	private bool _hasRegular = false;
+	private bool _regular = false;
+	private bool _hasWide = false;
+	private bool _wide = false;
+	private bool _hasUltrawide = false;
+	private bool _ultrawide = false;
+	private bool _hasTall = false;
+	private bool _tall = false;
+	private bool _hasTouch = false;
+	private bool _touch = false;
+	private bool _hasPointer = false;
+	private bool _pointer = false;
+	private bool _hasHybrid = false;
+	private bool _hybrid = false;
+
+	/// Creates an empty responsive boolean map.
+	public AdaptiveBool() {}
+
+	/// Creates a constant responsive boolean returning `value` on every viewport.
+	class AdaptiveBool fixed(bool value) {
+		var result = AdaptiveBool();
+		result._hasFallback = true;
+		result._fallback = value;
+		return result;
+	}
+
+	/// Sets the fallback value used when no override matches.
+	public AdaptiveBool fallback(bool value) {
+		self._hasFallback = true;
+		self._fallback = value;
+		return self;
+	}
+
+	/// Sets the `compact` size-class override.
+	public AdaptiveBool compact(bool value) {
+		self._hasCompact = true;
+		self._compact = value;
+		return self;
+	}
+
+	/// Sets the `medium` size-class override.
+	public AdaptiveBool medium(bool value) {
+		self._hasMedium = true;
+		self._medium = value;
+		return self;
+	}
+
+	/// Sets the `regular` size-class override.
+	public AdaptiveBool regular(bool value) {
+		self._hasRegular = true;
+		self._regular = value;
+		return self;
+	}
+
+	/// Sets the `wide` size-class override.
+	public AdaptiveBool wide(bool value) {
+		self._hasWide = true;
+		self._wide = value;
+		return self;
+	}
+
+	/// Sets the `ultrawide` size-class override.
+	public AdaptiveBool ultrawide(bool value) {
+		self._hasUltrawide = true;
+		self._ultrawide = value;
+		return self;
+	}
+
+	/// Sets the `tall` vertical-monitor override.
+	public AdaptiveBool tall(bool value) {
+		self._hasTall = true;
+		self._tall = value;
+		return self;
+	}
+
+	/// Sets the `touch` modality override.
+	public AdaptiveBool touch(bool value) {
+		self._hasTouch = true;
+		self._touch = value;
+		return self;
+	}
+
+	/// Sets the `pointer` modality override.
+	public AdaptiveBool pointer(bool value) {
+		self._hasPointer = true;
+		self._pointer = value;
+		return self;
+	}
+
+	/// Sets the `hybrid` modality override.
+	public AdaptiveBool hybrid(bool value) {
+		self._hasHybrid = true;
+		self._hybrid = value;
+		return self;
+	}
+
+	/// Reports whether at least one value or fallback was configured.
+	public bool hasAny() { return self._hasFallback || self._hasCompact || self._hasMedium || self._hasRegular || self._hasWide || self._hasUltrawide || self._hasTall || self._hasTouch || self._hasPointer || self._hasHybrid; }
+
+	/// Resolves this responsive map for `metrics`, returning `defaultValue` when unset.
+	public bool resolveWithDefault(ViewportMetrics metrics, bool defaultValue) {
+		if (metrics.modality == INPUT_MODALITY_HYBRID) {
+			if (self._hasHybrid) { return self._hybrid; }
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_TOUCH) {
+			if (self._hasTouch) { return self._touch; }
+		} else if (metrics.modality == INPUT_MODALITY_POINTER) {
+			if (self._hasPointer) { return self._pointer; }
+		}
+		if (metrics.sizeClass == VIEWPORT_COMPACT && self._hasCompact) { return self._compact; }
+		if (metrics.sizeClass == VIEWPORT_MEDIUM && metrics.isTablet() && self._hasMedium) { return self._medium; }
+		if (metrics.isTall() && self._hasTall) { return self._tall; }
+		if (metrics.sizeClass == VIEWPORT_ULTRAWIDE) {
+			if (self._hasUltrawide) { return self._ultrawide; }
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_WIDE) {
+			if (self._hasWide) { return self._wide; }
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_REGULAR) {
+			if (self._hasRegular) { return self._regular; }
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (metrics.sizeClass == VIEWPORT_MEDIUM) {
+			if (self._hasMedium) { return self._medium; }
+			if (self._hasCompact) { return self._compact; }
+		} else if (self._hasCompact) {
+			return self._compact;
+		}
+		if (self._hasFallback) { return self._fallback; }
+		if (self._hasMedium) { return self._medium; }
+		if (self._hasRegular) { return self._regular; }
+		if (self._hasWide) { return self._wide; }
+		if (self._hasUltrawide) { return self._ultrawide; }
+		if (self._hasCompact) { return self._compact; }
+		if (self._hasTall) { return self._tall; }
+		if (self._hasPointer) { return self._pointer; }
+		if (self._hasTouch) { return self._touch; }
+		if (self._hasHybrid) { return self._hybrid; }
+		return defaultValue;
+	}
+
+	/// Resolves this responsive map for `metrics`, defaulting to `false` when empty.
+	public bool resolve(ViewportMetrics metrics) { return self.resolveWithDefault(metrics, false); }
+}
+
+/// Responsive dimension map supporting logical points (`280`), percentages (`"45pct"`), and sheet hints (`"sheet_60pct"`).
+class AdaptiveDimension {
+	private AdaptiveString _spec = AdaptiveString();
+
+	/// Creates an empty responsive dimension map.
+	public AdaptiveDimension() {}
+
+	/// Creates a fixed point dimension.
+	class AdaptiveDimension fixedPoints(double points) {
+		var dim = AdaptiveDimension();
+		dim._spec.fallback(f"{points}");
+		return dim;
+	}
+
+	/// Sets the fallback dimension token (for example `"280"`, `"45pct"`, or `"sheet_60pct"`).
+	public AdaptiveDimension fallbackSpec(string spec) { self._spec.fallback(spec); return self; }
+
+	/// Sets the `compact` dimension token.
+	public AdaptiveDimension compactSpec(string spec) { self._spec.compact(spec); return self; }
+
+	/// Sets the `medium` dimension token.
+	public AdaptiveDimension mediumSpec(string spec) { self._spec.medium(spec); return self; }
+
+	/// Sets the `regular` dimension token.
+	public AdaptiveDimension regularSpec(string spec) { self._spec.regular(spec); return self; }
+
+	/// Sets the `wide` dimension token.
+	public AdaptiveDimension wideSpec(string spec) { self._spec.wide(spec); return self; }
+
+	/// Sets the `ultrawide` dimension token.
+	public AdaptiveDimension ultrawideSpec(string spec) { self._spec.ultrawide(spec); return self; }
+
+	/// Sets the `tall` dimension token.
+	public AdaptiveDimension tallSpec(string spec) { self._spec.tall(spec); return self; }
+
+	/// Sets the `touch` dimension token.
+	public AdaptiveDimension touchSpec(string spec) { self._spec.touch(spec); return self; }
+
+	/// Sets the `pointer` dimension token.
+	public AdaptiveDimension pointerSpec(string spec) { self._spec.pointer(spec); return self; }
+
+	/// Sets the `hybrid` dimension token.
+	public AdaptiveDimension hybridSpec(string spec) { self._spec.hybrid(spec); return self; }
+
+	/// Reports whether any dimension entry has been configured.
+	public bool hasAny() { return self._spec.hasAny(); }
+
+	/// Reports whether the resolved token for `metrics` requests sheet presentation (prefix `"sheet_"`).
+	public bool isSheetHint(ViewportMetrics metrics) {
+		string token = self._spec.resolve(metrics).trim().toLower();
+		return token.startsWith("sheet_") || token == "sheet";
+	}
+
+	/// Parses a decimal number cleanly without raw libc calls.
+	class double parseNumber(string text, double fallbackValue) {
+		string s = text.trim();
+		if (s.isEmpty()) { return fallbackValue; }
+		int pos = 0;
+		bool neg = false;
+		if (s[pos] == '-') {
+			neg = true;
+			pos++;
+		} else if (s[pos] == '+') {
+			pos++;
+		}
+		bool sawDigit = false;
+		double intPart = 0.0;
+		while (pos < s.length && Strings.isDigit(s[pos])) {
+			sawDigit = true;
+			intPart = intPart * 10.0 + (double)(s[pos] - '0');
+			pos++;
+		}
+		double fracPart = 0.0;
+		double fracScale = 0.1;
+		if (pos < s.length && s[pos] == '.') {
+			pos++;
+			while (pos < s.length && Strings.isDigit(s[pos])) {
+				sawDigit = true;
+				fracPart += (double)(s[pos] - '0') * fracScale;
+				fracScale *= 0.1;
+				pos++;
+			}
+		}
+		if (!sawDigit) { return fallbackValue; }
+		double total = intPart + fracPart;
+		return neg ? -total : total;
+	}
+
+	/// Resolves this dimension into logical points relative to `referenceExtent`.
+	public double resolvePoints(ViewportMetrics metrics, double referenceExtent, double defaultPt) {
+		string token = self._spec.resolve(metrics).trim().toLower();
+		if (token.isEmpty()) { return defaultPt; }
+		if (token.startsWith("sheet_")) {
+			token = token.substring(6, token.length - 6);
+		}
+		if (token == "sheet") {
+			return referenceExtent * 0.6;
+		}
+		if (token.endsWith("pct")) {
+			double pct = AdaptiveDimension.parseNumber(token.substring(0, token.length - 3), -1.0);
+			if (pct >= 0.0) { return referenceExtent * (pct / 100.0); }
+			return defaultPt;
+		}
+		if (token.endsWith("%")) {
+			double pct = AdaptiveDimension.parseNumber(token.substring(0, token.length - 1), -1.0);
+			if (pct >= 0.0) { return referenceExtent * (pct / 100.0); }
+			return defaultPt;
+		}
+		if (token.endsWith("pt")) {
+			double pt = AdaptiveDimension.parseNumber(token.substring(0, token.length - 2), -1.0);
+			return pt >= 0.0 ? pt : defaultPt;
+		}
+		double val = AdaptiveDimension.parseNumber(token, -1.0);
+		return val >= 0.0 ? val : defaultPt;
+	}
+}
+
+/// Standard studio design tokens for spacing, radii, surfaces, typography colors, and hit targets.
+class UIThemeTokens {
+	/// Theme identifier (`"studio-dark"` or `"studio-light"`).
+	public string name;
+	/// Whether this theme uses dark chrome and dark surfaces.
+	public bool isDark;
+	/// Extra-small spacing token in logical points (`4 pt`).
+	public double spaceXs = 4.0;
+	/// Small spacing token in logical points (`8 pt`).
+	public double spaceSm = 8.0;
+	/// Medium spacing token in logical points (`12 pt`).
+	public double spaceMd = 12.0;
+	/// Large spacing token in logical points (`20 pt`).
+	public double spaceLg = 20.0;
+	/// Small corner radius token in logical points (`4 pt`).
+	public double radiusSm = 4.0;
+	/// Medium corner radius token in logical points (`8 pt`).
+	public double radiusMd = 8.0;
+	/// Canvas backdrop surface color.
+	public RGBA surfaceCanvas;
+	/// Docked panel / chrome surface color.
+	public RGBA surfacePanel;
+	/// Elevated card / floating HUD / modal surface color.
+	public RGBA surfaceElevated;
+	/// Subtle separator border color.
+	public RGBA surfaceBorder;
+	/// Primary foreground text color.
+	public RGBA textPrimary;
+	/// Muted secondary text color.
+	public RGBA textMuted;
+	/// Primary accent tint color.
+	public RGBA accent;
+
+	/// Creates a complete set of studio design tokens.
+	public UIThemeTokens(string name, bool isDark, RGBA surfaceCanvas, RGBA surfacePanel, RGBA surfaceElevated, RGBA surfaceBorder, RGBA textPrimary, RGBA textMuted, RGBA accent) {
+		self.name = name;
+		self.isDark = isDark;
+		self.surfaceCanvas = surfaceCanvas;
+		self.surfacePanel = surfacePanel;
+		self.surfaceElevated = surfaceElevated;
+		self.surfaceBorder = surfaceBorder;
+		self.textPrimary = textPrimary;
+		self.textMuted = textMuted;
+		self.accent = accent;
+	}
+
+	/// Default dark studio theme (`"studio-dark"`).
+	class UIThemeTokens studioDark() { return UIThemeTokens("studio-dark", true, RGBA(18, 20, 24, 255), RGBA(28, 31, 37, 255), RGBA(40, 44, 52, 242), RGBA(62, 68, 80, 255), RGBA(238, 241, 246, 255), RGBA(154, 162, 176, 255), RGBA(64, 156, 255, 255)); }
+
+	/// Light studio theme (`"studio-light"`).
+	class UIThemeTokens studioLight() { return UIThemeTokens("studio-light", false, RGBA(244, 246, 249, 255), RGBA(255, 255, 255, 255), RGBA(235, 239, 245, 246), RGBA(206, 213, 224, 255), RGBA(24, 28, 36, 255), RGBA(96, 106, 122, 255), RGBA(0, 112, 243, 255)); }
+
+	/// Resolves a theme by canonical name (`"studio-dark"` or `"studio-light"`).
+	class UIThemeTokens named(string themeName) {
+		string clean = themeName.trim().toLower();
+		if (clean == "studio-light" || clean == "light") { return UIThemeTokens.studioLight(); }
+		return UIThemeTokens.studioDark();
+	}
+
+	/// Minimum interactive hit-target size in logical points: `>= 44.0` for touch/hybrid, `>= 24.0` for pointer.
+	public double hitTargetPt(ViewportMetrics metrics) { return metrics.minHitTargetPt(); }
+
+	/// Recommended interactive control height for the active input modality.
+	public double controlHeightPt(ViewportMetrics metrics) { return metrics.prefersTouchTargets() ? 44.0 : 28.0; }
+
+	/// Recommended top toolbar height for the active input modality.
+	public double barHeightPt(ViewportMetrics metrics) { return metrics.prefersTouchTargets() ? 52.0 : 44.0; }
+}
+
+/// Deterministic resolved logical rectangle for one widget or layout slot.
+class AdaptiveRect {
+	/// Unique stable identifier for this slot or control.
+	public string id;
+	/// Semantic layout role (`top_bar`, `primary_canvas`, `leading_drawer`, `toolbar_item`, `grid_cell`, etc.).
+	public string role;
+	/// Human-readable label text rendered inside this box (used for audit & text-clipping checks).
+	public string label;
+	/// Logical left coordinate from window origin.
+	public double x;
+	/// Logical top coordinate from window origin.
+	public double y;
+	/// Logical width in points.
+	public double width;
+	/// Logical height in points.
+	public double height;
+	/// Whether this box is visibly rendered in the resolved viewport.
+	public bool visible;
+	/// Presentation mode assigned by the responsive layout solver.
+	public AdaptivePresentationMode presentationMode;
+	/// Minimum required hit-target dimension in logical points for this viewport.
+	public double hitTargetMinPt;
+	/// Whether this box represents an interactive user control.
+	public bool interactive;
+	/// Minimum horizontal width required to display `label` without truncation (`0.0` when unrestricted).
+	public double minIntrinsicWidth;
+	/// Sibling overlap layer (`"docked"`, `"top_bar_items"`, `"tab_bar"`, `"grid"`, `"gallery"`, `"hud"`, `"form"`, etc.).
+	public string group;
+	/// True for full-bleed stage canvases permitted to extend under safe areas while HUD controls stay inside safe insets.
+	public bool fullBleed = false;
+	/// True for vertically scrollable grid/gallery/form items whose Y coordinate may scroll below the viewport fold.
+	public bool scrollableVertical = false;
+
+	/// Builds a resolved logical layout rectangle.
+	public AdaptiveRect(string id, string role, string label, double x, double y, double width, double height, bool visible, AdaptivePresentationMode presentationMode, double hitTargetMinPt, bool interactive = false, double minIntrinsicWidth = 0.0, string group = "docked") {
+		self.id = id;
+		self.role = role;
+		self.label = label;
+		self.x = x;
+		self.y = y;
+		self.width = width;
+		self.height = height;
+		self.visible = visible;
+		self.presentationMode = presentationMode;
+		self.hitTargetMinPt = hitTargetMinPt;
+		self.interactive = interactive;
+		self.minIntrinsicWidth = minIntrinsicWidth;
+		self.group = group;
+	}
+
+	/// Right edge coordinate (`x + width`).
+	public double right() { return self.x + self.width; }
+
+	/// Bottom edge coordinate (`y + height`).
+	public double bottom() { return self.y + self.height; }
+
+	/// Logical area (`width * height`, clamped to `>= 0`).
+	public double area() { return self.width > 0.0 && self.height > 0.0 ? self.width * self.height : 0.0; }
+
+	/// Reports whether this rectangle strictly overlaps `other` beyond floating-point `epsilon`.
+	public bool intersects(AdaptiveRect other, double epsilon = 0.05) {
+		if (!self.visible || !other.visible) { return false; }
+		if (self.width <= epsilon || self.height <= epsilon || other.width <= epsilon || other.height <= epsilon) { return false; }
+		double overlapX = Math.minDouble(self.right(), other.right()) - Math.maxDouble(self.x, other.x);
+		double overlapY = Math.minDouble(self.bottom(), other.bottom()) - Math.maxDouble(self.y, other.y);
+		return overlapX > epsilon && overlapY > epsilon;
+	}
+
+	/// Reports whether this rectangle stays within `[minX, maxX] x [minY, maxY]` within `epsilon`.
+	public bool isWithinBounds(double minX, double minY, double maxX, double maxY, double epsilon = 0.05) {
+		if (self.width < -epsilon || self.height < -epsilon) { return false; }
+		if (self.x < minX - epsilon || self.right() > maxX + epsilon) { return false; }
+		if (self.y < minY - epsilon) { return false; }
+		if (!self.scrollableVertical && self.bottom() > maxY + epsilon) { return false; }
+		return true;
+	}
+
+	/// Reports whether an interactive visible rectangle meets `hitTargetMinPt` in both width and height.
+	public bool meetsHitTarget(double epsilon = 0.05) {
+		if (!self.visible || !self.interactive) { return true; }
+		return self.width + epsilon >= self.hitTargetMinPt && self.height + epsilon >= self.hitTargetMinPt;
+	}
+
+	/// Reports whether a visible rectangle preserves its intrinsic label/content width without clipping.
+	public bool avoidsTruncation(double epsilon = 0.05) {
+		if (!self.visible || self.minIntrinsicWidth <= 0.0) { return true; }
+		return self.width + epsilon >= self.minIntrinsicWidth;
+	}
+}
+
+/// One invariant failure reported by `AdaptiveLayoutSnapshot.audit()`.
+class AdaptiveLayoutViolation {
+	/// Category (`"overlap"`, `"out_of_bounds"`, `"canvas_share"`, `"hit_target"`, `"text_truncation"`).
+	public string kind;
+	/// Primary rect identifier involved in the violation.
+	public string rectId;
+	/// Actionable diagnostic message.
+	public string detail;
+
+	/// Creates a layout audit violation record.
+	public AdaptiveLayoutViolation(string kind, string rectId, string detail) {
+		self.kind = kind;
+		self.rectId = rectId;
+		self.detail = detail;
+	}
+}
+
+/// Structured result of auditing a solved `AdaptiveLayoutSnapshot` against all responsive invariants.
+class AdaptiveLayoutAuditResult {
+	/// True when zero violations were found across overlaps, bounds, hit targets, truncation, and canvas share.
+	public bool passed;
+	/// Number of overlapping visible sibling rectangle pairs detected.
+	public int overlapCount;
+	/// Number of out-of-bounds or safe-area-clipping visible rectangles detected.
+	public int outOfBoundsCount;
+	/// Number of visible interactive controls below `ViewportMetrics.minHitTargetPt()`.
+	public int hitTargetViolationCount;
+	/// Number of visible widgets narrower than their `minIntrinsicWidth`.
+	public int truncationViolationCount;
+	/// Whether `primary_canvas` / `stage_canvas` satisfied `canvasMinShare`.
+	public bool canvasShareOk;
+	/// Measured canvas area share (`0.0 .. 1.0`).
+	public double canvasShare;
+	/// Required minimum canvas area share (`0.0 .. 1.0`).
+	public double canvasMinShare;
+	/// Number of lower-priority `flow_bar` items cleanly routed into the `...` overflow menu.
+	public int overflowCount;
+	/// Detailed list of any violations encountered.
+	public Vector<AdaptiveLayoutViolation> violations;
+
+	/// Builds an immutable audit result summary.
+	public AdaptiveLayoutAuditResult(bool passed, int overlapCount, int outOfBoundsCount, int hitTargetViolationCount, int truncationViolationCount, bool canvasShareOk, double canvasShare, double canvasMinShare, int overflowCount, Vector<AdaptiveLayoutViolation> violations) {
+		self.passed = passed;
+		self.overlapCount = overlapCount;
+		self.outOfBoundsCount = outOfBoundsCount;
+		self.hitTargetViolationCount = hitTargetViolationCount;
+		self.truncationViolationCount = truncationViolationCount;
+		self.canvasShareOk = canvasShareOk;
+		self.canvasShare = canvasShare;
+		self.canvasMinShare = canvasMinShare;
+		self.overflowCount = overflowCount;
+		self.violations = violations;
+	}
+
+	/// Throws a descriptive summary if any responsive layout invariant failed.
+	public void assertPassed() {
+		if (!self.passed) { throw self.summary(); }
+	}
+
+	/// Concise one-line human-readable audit summary.
+	public string summary() {
+		if (self.passed) {
+			return f"PASS (overlaps=0, oob=0, hitErrors=0, truncations=0, canvasShare={(int)(self.canvasShare * 100.0)}%, overflow={self.overflowCount})";
+		}
+		var sb = StringBuilder();
+		sb.append(f"FAIL (overlaps={self.overlapCount}, oob={self.outOfBoundsCount}, hitErrors={self.hitTargetViolationCount}, truncations={self.truncationViolationCount}, canvasShare={(int)(self.canvasShare * 100.0)}%/{(int)(self.canvasMinShare * 100.0)}%)");
+		for (int i = 0; i < self.violations.length; i++) {
+			AdaptiveLayoutViolation v = self.violations.get(i);
+			sb.append(f"; [{v.kind}] {v.rectId}: {v.detail}");
+		}
+		return sb.toString();
+	}
+}
+
+/// Complete deterministic layout solution produced by solving an adaptive preset for one `ViewportMetrics`.
+class AdaptiveLayoutSnapshot {
+	/// Preset identifier (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`).
+	public string preset;
+	/// Viewport metrics for which this layout was solved.
+	public ViewportMetrics metrics;
+	/// All resolved logical rectangles (visible and non-visible presentation states).
+	public Vector<AdaptiveRect> rects = [];
+	/// Labels/IDs of items demoted into an automatic `...` overflow menu.
+	public Vector<string> overflowItems = [];
+	/// True when this preset owns a primary canvas or stage subject to `canvasMinShare`.
+	public bool hasCanvas = false;
+	/// Measured canvas area share (`0.0 .. 1.0`).
+	public double canvasShare = 1.0;
+	/// Minimum canvas share required for this viewport.
+	public double canvasMinShare = 0.0;
+	/// Resolved column count for `grid`, `gallery`, or `inspector_form`.
+	public int resolvedColumns = 1;
+
+	/// Creates an empty layout snapshot for `preset` and `metrics`.
+	public AdaptiveLayoutSnapshot(string preset, ViewportMetrics metrics) {
+		self.preset = preset;
+		self.metrics = metrics;
+	}
+
+	/// Appends a resolved rectangle to this snapshot.
+	public void addRect(AdaptiveRect rect) { self.rects.push(rect); }
+
+	/// Finds the first rectangle matching `id`, or null when absent.
+	public AdaptiveRect? findRect(string id) {
+		for (int i = 0; i < self.rects.length; i++) {
+			AdaptiveRect r = self.rects.get(i);
+			if (r.id == id) { return r; }
+		}
+		return null;
+	}
+
+	/// Returns the first rectangle matching `id`, throwing when absent.
+	public AdaptiveRect requireRect(string id) {
+		AdaptiveRect? found = self.findRect(id);
+		if (found == null) { throw f"AdaptiveLayoutSnapshot: missing rect '{id}'"; }
+		return found;
+	}
+
+	/// Returns all rectangles matching `role`.
+	public Vector<AdaptiveRect> rectsByRole(string role) {
+		Vector<AdaptiveRect> out = [];
+		for (int i = 0; i < self.rects.length; i++) {
+			AdaptiveRect r = self.rects.get(i);
+			if (r.role == role) { out.push(r); }
+		}
+		return out;
+	}
+
+	/// Returns all visibly rendered rectangles in this snapshot.
+	public Vector<AdaptiveRect> visibleRects() {
+		Vector<AdaptiveRect> out = [];
+		for (int i = 0; i < self.rects.length; i++) {
+			AdaptiveRect r = self.rects.get(i);
+			if (r.visible) { out.push(r); }
+		}
+		return out;
+	}
+
+	/// Verifies zero overlaps, zero clipping, safe-area compliance, hit-target floors, no truncation, and canvas share.
+	public AdaptiveLayoutAuditResult audit() {
+		Vector<AdaptiveLayoutViolation> violations = [];
+		int overlapCount = 0;
+		int outOfBoundsCount = 0;
+		int hitTargetViolationCount = 0;
+		int truncationViolationCount = 0;
+
+		double safeMinX = self.metrics.safeAreaLeft;
+		double safeMinY = self.metrics.safeAreaTop;
+		double safeMaxX = self.metrics.logicalWidth - self.metrics.safeAreaRight;
+		double safeMaxY = self.metrics.logicalHeight - self.metrics.safeAreaBottom;
+
+		for (int i = 0; i < self.rects.length; i++) {
+			AdaptiveRect r = self.rects.get(i);
+			if (!r.visible) { continue; }
+			double minX = r.fullBleed ? 0.0 : safeMinX;
+			double minY = r.fullBleed ? 0.0 : safeMinY;
+			double maxX = r.fullBleed ? self.metrics.logicalWidth : safeMaxX;
+			double maxY = r.fullBleed ? self.metrics.logicalHeight : safeMaxY;
+			if (!r.isWithinBounds(minX, minY, maxX, maxY, 0.1)) {
+				outOfBoundsCount++;
+				violations.push(AdaptiveLayoutViolation("out_of_bounds", r.id, f"rect ({r.x},{r.y},{r.width}x{r.height}) exceeds bounds [{minX}..{maxX}]x[{minY}..{maxY}]"));
+			}
+			if (!r.meetsHitTarget(0.1)) {
+				hitTargetViolationCount++;
+				violations.push(AdaptiveLayoutViolation("hit_target", r.id, f"interactive size {r.width}x{r.height} below minimum {r.hitTargetMinPt} pt"));
+			}
+			if (!r.avoidsTruncation(0.1)) {
+				truncationViolationCount++;
+				violations.push(AdaptiveLayoutViolation("text_truncation", r.id, f"width {r.width} below intrinsic minimum {r.minIntrinsicWidth} pt for '{r.label}'"));
+			}
+		}
+
+		for (int i = 0; i < self.rects.length; i++) {
+			AdaptiveRect a = self.rects.get(i);
+			if (!a.visible) { continue; }
+			for (int j = i + 1; j < self.rects.length; j++) {
+				AdaptiveRect b = self.rects.get(j);
+				if (!b.visible) { continue; }
+				if (a.group != b.group) { continue; }
+				if (a.intersects(b, 0.1)) {
+					overlapCount++;
+					violations.push(AdaptiveLayoutViolation("overlap", a.id, f"overlaps sibling '{b.id}' in group '{a.group}'"));
+				}
+			}
+		}
+
+		bool canvasShareOk = true;
+		if (self.hasCanvas && self.canvasMinShare > 0.0 && self.canvasShare + 0.001 < self.canvasMinShare) {
+			canvasShareOk = false;
+			violations.push(AdaptiveLayoutViolation("canvas_share", "primary_canvas", f"canvas share {self.canvasShare} below required minimum {self.canvasMinShare}"));
+		}
+
+		bool passed = overlapCount == 0 && outOfBoundsCount == 0 && hitTargetViolationCount == 0 && truncationViolationCount == 0 && canvasShareOk;
+		return AdaptiveLayoutAuditResult(passed, overlapCount, outOfBoundsCount, hitTargetViolationCount, truncationViolationCount, canvasShareOk, self.canvasShare, self.canvasMinShare, self.overflowItems.length, violations);
+	}
+}
+
+/// Static helpers for presentation modes and intrinsic text measurement.
+class AdaptiveLayout {
+	/// Stable lowercase name for an `AdaptivePresentationMode`.
+	class string presentationModeName(AdaptivePresentationMode mode) {
+		if (mode == ADAPTIVE_PRESENTATION_DOCKED) { return "docked"; }
+		if (mode == ADAPTIVE_PRESENTATION_OVERLAY) { return "overlay"; }
+		if (mode == ADAPTIVE_PRESENTATION_SHEET) { return "sheet"; }
+		if (mode == ADAPTIVE_PRESENTATION_TAB_PAGE) { return "tab_page"; }
+		if (mode == ADAPTIVE_PRESENTATION_OVERFLOW_MENU) { return "overflow_menu"; }
+		return "hidden";
+	}
+
+	/// Parses a presentation mode name (`docked`, `overlay`, `sheet`, `tab_page`, `overflow_menu`, `hidden`).
+	class AdaptivePresentationMode parsePresentationMode(string name) {
+		string clean = name.trim().toLower();
+		if (clean == "docked") { return ADAPTIVE_PRESENTATION_DOCKED; }
+		if (clean == "overlay") { return ADAPTIVE_PRESENTATION_OVERLAY; }
+		if (clean == "sheet") { return ADAPTIVE_PRESENTATION_SHEET; }
+		if (clean == "tab_page" || clean == "tab") { return ADAPTIVE_PRESENTATION_TAB_PAGE; }
+		if (clean == "overflow_menu" || clean == "overflow") { return ADAPTIVE_PRESENTATION_OVERFLOW_MENU; }
+		if (clean == "hidden") { return ADAPTIVE_PRESENTATION_HIDDEN; }
+		return ADAPTIVE_PRESENTATION_DOCKED;
+	}
+
+	/// Conservative logical width estimate in points so labels like `"100%"` or `"Grid: 1/16"` never truncate.
+	class double estimateTextWidth(string text, double fontSize = 13.0, bool mono = false) {
+		if (text.isEmpty()) { return 0.0; }
+		double charW = mono ? fontSize * 0.64 : fontSize * 0.58;
+		return Math.ceilDouble((double)text.length * charW) + 8.0;
+	}
+}

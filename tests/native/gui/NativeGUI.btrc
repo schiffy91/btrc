@@ -252,6 +252,8 @@ class ForeignView implements IView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
+
 	public CallbackCancellation close() { return CALLBACK_CANCELLATION_COMPLETE; }
 
 	public CallbackCancellation pollClose() { return CALLBACK_CANCELLATION_COMPLETE; }

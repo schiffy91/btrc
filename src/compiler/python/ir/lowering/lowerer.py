@@ -68,6 +68,8 @@ class IRLowerer:
         program_facts: ProgramLoweringFacts | None = None,
         unit_facts: ModuleLoweringFacts | None = None,
         declarations_elsewhere: bool = False,
+        shard_index: int = 0,
+        shard_count: int = 1,
         native_defines: tuple[tuple[str, str], ...] = (),
         gpu_unchecked: bool = False,
         gpu_payloads: tuple[tuple[str, ...], tuple[str, ...], bool] = ((), (), False),
@@ -96,6 +98,8 @@ class IRLowerer:
             owned_group=owned_group,
             unit_facts=unit_facts,
             declarations_elsewhere=declarations_elsewhere,
+            shard_index=shard_index,
+            shard_count=shard_count,
         )
         facts = program_facts if program_facts is not None else ProgramLoweringFacts()
 

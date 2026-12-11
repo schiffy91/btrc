@@ -324,13 +324,13 @@ class RealtimeAnalyzer {
 		int index = 0;
 		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
-			if (declaration.kind == NK_FUNCTION_DECL && declaration.isRealtime) {
+			if (declaration.kind == NK_FUNCTION_DECL && (declaration.isRealtime || declaration.dspMode == "elementwise")) {
 				hasRealtimeRoot = true;
 			} else if (declaration.kind == NK_CLASS_DECL) {
 				int member = 0;
 				while (member < declaration.members().length) {
 					Node item = declaration.members().get(member);
-					if (item.kind == NK_METHOD_DECL && item.isRealtime) {
+					if (item.kind == NK_METHOD_DECL && (item.isRealtime || item.dspMode == "elementwise")) {
 						hasRealtimeRoot = true;
 					}
 					member = member + 1;
@@ -346,34 +346,44 @@ class RealtimeAnalyzer {
 		 * declaration scanned live is journaled for a record when wanted. */
 		Map<string, Node> sharedGlobals = {};
 		sharedGlobals.merge(self.analyzed.globalVarTypes);
-		string owner = "";
-		Node? current = null;
-		ValidationJournal? journal = null;
+		Vector<string> worklist = [];
+		Map<string, bool> queued = {};
 		index = 0;
 		while (index < self.order.length) {
 			string key = self.order.get(index);
-			Node declaration = self.ownerOfCallable.get(key);
-			string identity = AstIdentity.key(declaration);
-			if (!self.replays.has(identity)) {
-				if (identity != owner) {
-					self.endJournal(current, journal);
-					owner = identity;
-					current = declaration;
-					journal = self.beginJournal(declaration);
-				}
-				self.scanCallable(self.callables.get(key), sharedGlobals);
+			Node rootDecl = self.callables.get(key).declaration;
+			if ((rootDecl.isRealtime || rootDecl.dspMode == "elementwise") && !queued.has(key)) {
+				queued.put(key, true);
+				worklist.push(key);
 			}
 			index = index + 1;
 		}
-		self.endJournal(current, journal);
+		int head = 0;
+		while (head < worklist.length) {
+			string key = worklist.get(head);
+			head = head + 1;
+			RealtimeCallable callable = self.callables.get(key);
+			Node declaration = self.ownerOfCallable.get(key);
+			string identity = AstIdentity.key(declaration);
+			if (!self.replays.has(identity)) {
+				self.prepareLocals(callable);
+				self.scanCallable(callable, sharedGlobals);
+			}
+			for ev in callable.events {
+				if (!ev.isEffect && self.callables.has(ev.target) && !queued.has(ev.target)) {
+					queued.put(ev.target, true);
+					worklist.push(ev.target);
+				}
+			}
+		}
 		BtrccPhaseTimer.mark("r-scan");
-		Map<string, bool> unsafe = self.unsafeFixedPoint();
-		self.analyzed.hasRealtimeSafeCallable = self.callables.length > unsafe.length;
+		Map<string, bool> unsafe = self.unsafeFixedPoint(worklist);
+		self.analyzed.hasRealtimeSafeCallable = worklist.length > unsafe.length;
 		BtrccPhaseTimer.mark("r-fixed-point");
 		index = 0;
-		while (index < self.order.length) {
-			RealtimeCallable callable = self.callables.get(self.order.get(index));
-			if (callable.declaration.isRealtime && unsafe.has(callable.key)) {
+		while (index < worklist.length) {
+			RealtimeCallable callable = self.callables.get(worklist.get(index));
+			if ((callable.declaration.isRealtime || callable.declaration.dspMode == "elementwise") && unsafe.has(callable.key)) {
 				Map<string, bool> visiting = {};
 				RealtimeWitness? witness = self.firstWitness(callable.key, unsafe, visiting);
 				if (witness == null) {
@@ -428,6 +438,19 @@ class RealtimeAnalyzer {
 		self.addCallable(key, label, declaration, body, owner);
 	}
 
+	private void prepareLocals(RealtimeCallable callable) {
+		int index = 0;
+		while (index < callable.declaration.params().length) {
+			Node parameter = callable.declaration.params().get(index);
+			callable.localNames.put(parameter.name, true);
+			index = index + 1;
+		}
+		if (callable.key.endsWith(":set")) {
+			callable.localNames.put("value", true);
+		}
+		self.collectLocals(callable.body, callable);
+	}
+
 	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
 		if (!self.analyzed.bodyReached(body)) { return; }
 		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
@@ -436,27 +459,15 @@ class RealtimeAnalyzer {
 		Node? indexed = self.indexOwner;
 		Node top = indexed == null ? declaration : indexed;
 		self.ownerOfCallable.put(key, top);
-		/* A replayed callable keeps its recorded events and is never scanned,
-		 * so only a callable scanned live needs its local names. */
-		if (!self.replays.has(AstIdentity.key(top))) {
-			int index = 0;
-			while (index < declaration.params().length) {
-				Node parameter = declaration.params().get(index);
-				callable.localNames.put(parameter.name, true);
-				index = index + 1;
-			}
-			if (key.endsWith(":set")) {
-				callable.localNames.put("value", true);
-			}
-			self.collectLocals(body, callable);
-		}
 		self.callables.put(key, callable);
 		self.order.push(key);
 		self.declarationKeys.put(AstIdentity.key(declaration), key);
 	}
 
+	private class bool isRealtimeLeaf(int kind) { return kind == NK_IDENTIFIER || kind == NK_INT_LITERAL || kind == NK_FLOAT_LITERAL || kind == NK_STRING_LITERAL || kind == NK_CHAR_LITERAL || kind == NK_BOOL_LITERAL || kind == NK_NULL_LITERAL || kind == NK_SELF_EXPR || kind == NK_SUPER_EXPR || kind == NK_BREAK_STMT || kind == NK_CONTINUE_STMT || kind == NK_F_STRING_TEXT || kind == NK_DOC_COMMENT; }
+
 	private void collectLocals(Node? node, RealtimeCallable callable) {
-		if (node == null || node.kind == NK_TYPE_EXPR) { return; }
+		if (node == null || node.kind == NK_TYPE_EXPR || RealtimeAnalyzer.isRealtimeLeaf(node.kind)) { return; }
 		if (node.kind == NK_VAR_DECL_STMT) {
 			callable.localNames.put(node.name, true);
 		} else if (node.kind == NK_UNARY_EXPR && node.op == "&" && node.operand != null && node.operand.kind == NK_IDENTIFIER) {
@@ -617,7 +628,7 @@ class RealtimeAnalyzer {
 			}
 			self.visit(node.valueNode, callable);
 			if (node.op != "=") {
-				self.operatorEvent(node.target, node.op.substring(0, node.op.length - 1), false, node, callable);
+				self.operatorEvent(node.target, node.op.substring(0, node.op.length - 1), false, node, callable, node.valueNode);
 			}
 			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
 				self.propertyEvent(node.target, "set", callable);
@@ -710,11 +721,14 @@ class RealtimeAnalyzer {
 		} else if (node.kind == NK_BINARY_EXPR) {
 			self.visit(node.left, callable);
 			self.visit(node.right, callable);
-			bool overloaded = self.operatorEvent(node.left, node.op, false, node, callable);
+			bool overloaded = self.operatorEvent(node.left, node.op, false, node, callable, node.right);
 			Node? leftType = self.expressionTypes.infer(node.left, callable.variables);
 			Node? rightType = self.expressionTypes.infer(node.right, callable.variables);
 			if (!overloaded && (node.op == "/" || node.op == "%")) {
-				self.effect(callable, "runtime", "checked '" + node.op + "' operator", node);
+				bool dspFloatDiv = node.op == "/" && (callable.declaration.dspMode == "elementwise" || callable.declaration.dspMode == "per_track") && ((leftType != null && NumericSemantics.isFloating(leftType)) || (rightType != null && NumericSemantics.isFloating(rightType)));
+				if (!dspFloatDiv) {
+					self.effect(callable, "runtime", "checked '" + node.op + "' operator", node);
+				}
 			} else if (leftType != null && leftType.base == "string" || rightType != null && rightType.base == "string") {
 				self.effect(callable, "strings", "string '" + node.op + "' operator", node);
 			} else if (leftType != null && self.collectionType(leftType.base) || rightType != null && self.collectionType(rightType.base)) {
@@ -807,6 +821,49 @@ class RealtimeAnalyzer {
 	}
 
 	private void collectChildren(Node node, RealtimeCallable callable, bool collecting) {
+		int k = node.kind;
+		if (RealtimeAnalyzer.isRealtimeLeaf(k)) { return; }
+		if (k == NK_BINARY_EXPR) {
+			if (node.left != null) { self.dispatchChild(node.left, callable, collecting); }
+			if (node.right != null) { self.dispatchChild(node.right, callable, collecting); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (node.obj != null) { self.dispatchChild(node.obj, callable, collecting); }
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			if (node.callee != null) { self.dispatchChild(node.callee, callable, collecting); }
+			if (node.argsStorage != null) { self.dispatchVector(node.argsStorage, callable, collecting); }
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (node.operand != null) { self.dispatchChild(node.operand, callable, collecting); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (node.target != null) { self.dispatchChild(node.target, callable, collecting); }
+			if (node.valueNode != null) { self.dispatchChild(node.valueNode, callable, collecting); }
+			return;
+		}
+		if (k == NK_EXPR_STMT) {
+			if (node.expr != null) { self.dispatchChild(node.expr, callable, collecting); }
+			return;
+		}
+		if (k == NK_RETURN_STMT || k == NK_THROW_STMT) {
+			if (node.valueNode != null) { self.dispatchChild(node.valueNode, callable, collecting); }
+			return;
+		}
+		if (k == NK_BLOCK) {
+			if (node.statementsStorage != null) { self.dispatchVector(node.statementsStorage, callable, collecting); }
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (node.condition != null) { self.dispatchChild(node.condition, callable, collecting); }
+			if (node.thenBlock != null) { self.dispatchChild(node.thenBlock, callable, collecting); }
+			if (node.elseBlock != null) { self.dispatchChild(node.elseBlock, callable, collecting); }
+			return;
+		}
 		if (node.spec != null) { self.dispatchChild(node.spec, callable, collecting); }
 		if (node.returnType != null) { self.dispatchChild(node.returnType, callable, collecting); }
 		if (node.bodyNode != null) { self.dispatchChild(node.bodyNode, callable, collecting); }
@@ -1053,26 +1110,14 @@ class RealtimeAnalyzer {
 		return null;
 	}
 
-	private bool operatorEvent(Node operand, string op, bool unary, Node site, RealtimeCallable callable) {
-		string methodName = "";
-		if (unary && op == "-") {
-			methodName = "__neg__";
-		} else if (!unary) {
-			if (op == "+") { methodName = "__add__"; }
-			else if (op == "-") { methodName = "__sub__"; }
-			else if (op == "*") { methodName = "__mul__"; }
-			else if (op == "/") { methodName = "__div__"; }
-			else if (op == "%") { methodName = "__mod__"; }
-			else if (op == "==") { methodName = "__eq__"; }
-			else if (op == "!=") { methodName = "__ne__"; }
-			else if (op == "<") { methodName = "__lt__"; }
-			else if (op == ">") { methodName = "__gt__"; }
-			else if (op == "<=") { methodName = "__le__"; }
-			else if (op == ">=") { methodName = "__ge__"; }
-		}
-		if (methodName == "") { return false; }
+	private bool operatorEvent(Node operand, string op, bool unary, Node site, RealtimeCallable callable, Node? rightOperand = null) {
 		Node? receiver = self.expressionTypes.infer(operand, callable.variables);
-		Node? declaration = self.methodForType(receiver, methodName);
+		Node? rightType = rightOperand != null ? self.expressionTypes.infer(rightOperand, callable.variables) : null;
+		OperatorSemantics ops = OperatorSemantics(self.analyzed);
+		Node? declaration = ops.operatorMethod(receiver, op, unary, rightType);
+		if (declaration == null && !unary && rightType != null) {
+			declaration = ops.reverseOperatorMethod(receiver, rightType, op);
+		}
 		if (declaration == null) { return false; }
 		self.sourceCall(declaration, site, callable);
 		return true;
@@ -1465,11 +1510,11 @@ class RealtimeAnalyzer {
 		}
 	}
 
-	private Map<string, bool> unsafeFixedPoint() {
-		Map<string, bool> unsafe = self.recursiveCallables();
+	private Map<string, bool> unsafeFixedPoint(Vector<string> keys) {
+		Map<string, bool> unsafe = self.recursiveCallables(keys);
 		int index = 0;
-		while (index < self.order.length) {
-			string key = self.order.get(index);
+		while (index < keys.length) {
+			string key = keys.get(index);
 			Vector<RealtimeEvent> events = self.callables.get(key).events;
 			int eventIndex = 0;
 			while (eventIndex < events.length) {
@@ -1484,8 +1529,8 @@ class RealtimeAnalyzer {
 		while (changed) {
 			changed = false;
 			index = 0;
-			while (index < self.order.length) {
-				string key = self.order.get(index);
+			while (index < keys.length) {
+				string key = keys.get(index);
 				if (!unsafe.has(key)) {
 					Vector<RealtimeEvent> events = self.callables.get(key).events;
 					int eventIndex = 0;
@@ -1508,11 +1553,11 @@ class RealtimeAnalyzer {
 	 * membership in a strongly connected component of more than one callable,
 	 * or a direct self-edge: the same answer as a search over every simple
 	 * path from each callee, which is exponential in the call graph. */
-	private Map<string, bool> recursiveCallables() {
+	private Map<string, bool> recursiveCallables(Vector<string> keys) {
 		RealtimeCallGraphComponents components = RealtimeCallGraphComponents(self.callables);
 		int index = 0;
-		while (index < self.order.length) {
-			components.connect(self.order.get(index));
+		while (index < keys.length) {
+			components.connect(keys.get(index));
 			index = index + 1;
 		}
 		return components.recursive;
@@ -1595,6 +1640,7 @@ class UiEffectAnalyzer {
 	private Map<string, bool> interfaceUiMethods;
 	private Map<string, Vector<string>> interfaceImplementors;
 	private Map<string, Vector<string>> overrideImplementors;
+	private Map<string, Vector<string>> classInterfacesCache = {};
 	private string currentOwner;
 	private Map<string, string> externalBlockingEffects;
 
@@ -1629,15 +1675,47 @@ class UiEffectAnalyzer {
 		self.indexDispatchTables();
 		Map<string, Node> sharedGlobals = {};
 		sharedGlobals.merge(self.analyzed.globalVarTypes);
-		int index = 0;
-		while (index < self.order.length) {
-			self.scanCallable(self.callables.get(self.order.get(index)), sharedGlobals);
-			index = index + 1;
+		Vector<string> activeOrder = self.order;
+		if (!checkUnmarked && !collectBlockingEffects && !hasCustomEffects) {
+			Vector<string> worklist = [];
+			Map<string, bool> queued = {};
+			int rIdx = 0;
+			while (rIdx < self.order.length) {
+				string key = self.order.get(rIdx);
+				if (self.uiRoots.has(key) && !queued.has(key)) {
+					queued.put(key, true);
+					worklist.push(key);
+				}
+				rIdx = rIdx + 1;
+			}
+			int head = 0;
+			while (head < worklist.length) {
+				string key = worklist.get(head);
+				head = head + 1;
+				RealtimeCallable callable = self.callables.get(key);
+				self.prepareLocals(callable);
+				self.scanCallable(callable, sharedGlobals);
+				for ev in callable.events {
+					if (!ev.isEffect && self.callables.has(ev.target) && !queued.has(ev.target)) {
+						queued.put(ev.target, true);
+						worklist.push(ev.target);
+					}
+				}
+			}
+			activeOrder = worklist;
+		} else {
+			int index = 0;
+			while (index < self.order.length) {
+				RealtimeCallable callable = self.callables.get(self.order.get(index));
+				self.prepareLocals(callable);
+				self.scanCallable(callable, sharedGlobals);
+				index = index + 1;
+			}
 		}
-		Map<string, bool> unsafe = self.unsafeFixedPoint();
-		index = 0;
-		while (index < self.order.length) {
-			string key = self.order.get(index);
+		Map<string, bool> unsafe = self.unsafeFixedPoint(activeOrder);
+		int index = 0;
+		while (index < activeOrder.length) {
+			string key = activeOrder.get(index);
 			if (self.uiRoots.has(key) && unsafe.has(key)) {
 				RealtimeCallable root = self.callables.get(key);
 				Map<string, bool> visiting = {};
@@ -1726,6 +1804,7 @@ class UiEffectAnalyzer {
 	}
 
 	private Vector<string> classInterfaces(string className) {
+		if (self.classInterfacesCache.has(className)) { return self.classInterfacesCache.get(className); }
 		Vector<string> result = [];
 		Map<string, bool> seenClasses = {};
 		Map<string, bool> seenIfaces = {};
@@ -1750,6 +1829,7 @@ class UiEffectAnalyzer {
 			}
 			cur = decl.parent ?? "";
 		}
+		self.classInterfacesCache.put(className, result);
 		return result;
 	}
 
@@ -1840,21 +1920,24 @@ class UiEffectAnalyzer {
 		}
 	}
 
+	private void prepareLocals(RealtimeCallable callable) {
+		int index = 0;
+		while (index < callable.declaration.params().length) {
+			Node parameter = callable.declaration.params().get(index);
+			callable.localNames.put(parameter.name, true);
+			index = index + 1;
+		}
+		if (callable.key.endsWith(":set")) {
+			callable.localNames.put("value", true);
+		}
+		self.collectLocals(callable.body, callable);
+	}
+
 	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
 		if (!self.analyzed.bodyReached(body)) { return; }
 		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
 		callable.owner = owner;
 		callable.body = body;
-		int index = 0;
-		while (index < declaration.params().length) {
-			Node parameter = declaration.params().get(index);
-			callable.localNames.put(parameter.name, true);
-			index = index + 1;
-		}
-		if (key.endsWith(":set")) {
-			callable.localNames.put("value", true);
-		}
-		self.collectLocals(body, callable);
 		self.callables.put(key, callable);
 		self.order.push(key);
 		self.declarationKeys.put(AstIdentity.key(declaration), key);
@@ -1946,9 +2029,11 @@ class UiEffectAnalyzer {
 		} else {
 			self.currentOwner = "";
 		}
+		bool ownsMemo = self.expressionTypes.beginScopedMemo();
 		callable.enterScope(sharedGlobals);
 		self.visit(callable.body, callable);
 		callable.leaveScope();
+		self.expressionTypes.endScopedMemo(ownsMemo);
 		self.currentOwner = "";
 	}
 
@@ -2339,11 +2424,11 @@ class UiEffectAnalyzer {
 		}
 	}
 
-	private Map<string, bool> unsafeFixedPoint() {
+	private Map<string, bool> unsafeFixedPoint(Vector<string> keys) {
 		Map<string, bool> unsafe = {};
 		int index = 0;
-		while (index < self.order.length) {
-			string key = self.order.get(index);
+		while (index < keys.length) {
+			string key = keys.get(index);
 			Vector<RealtimeEvent> events = self.callables.get(key).events;
 			int e = 0;
 			while (e < events.length) {
@@ -2356,8 +2441,8 @@ class UiEffectAnalyzer {
 		while (changed) {
 			changed = false;
 			index = 0;
-			while (index < self.order.length) {
-				string key = self.order.get(index);
+			while (index < keys.length) {
+				string key = keys.get(index);
 				if (!unsafe.has(key)) {
 					Vector<RealtimeEvent> events = self.callables.get(key).events;
 					int e = 0;
@@ -2656,6 +2741,7 @@ class VerifiabilityAnalyzer {
 	private Map<string, string> propertyKeys = {};
 	private Map<string, Vector<string>> interfaceImplementors = {};
 	private Map<string, Vector<string>> overrideImplementors = {};
+	private Map<string, Vector<string>> classInterfacesCache = {};
 	private Map<string, bool> nothrowRoots = {};
 	private Map<string, bool> noallocRoots = {};
 	private Map<string, bool> allocArenaRoots = {};
@@ -2694,21 +2780,89 @@ class VerifiabilityAnalyzer {
 		return m;
 	}
 
-	public void validate() {
+	private bool preparedHasNt = false;
+	private bool preparedHasNa = false;
+	private bool preparedHasAa = false;
+	private bool preparedAny = false;
+	private Map<string, Node> preparedGlobals = {};
+
+	public bool prepare() {
 		self.collectMustCloseClasses();
 		bool hasNt = false;
 		bool hasNa = false;
 		bool hasAa = false;
 		self.hasEffectRoots(&hasNt, &hasNa, &hasAa);
-		if (!hasNt && !hasNa && !hasAa && self.mustCloseClasses.length == 0) { return; }
+		self.preparedHasNt = hasNt;
+		self.preparedHasNa = hasNa;
+		self.preparedHasAa = hasAa;
+		if (!hasNt && !hasNa && !hasAa && self.mustCloseClasses.length == 0) {
+			self.preparedAny = false;
+			return false;
+		}
 		self.indexCallables();
 		self.indexDispatchTables();
-		Map<string, Node> sharedGlobals = {};
-		sharedGlobals.merge(self.analyzed.globalVarTypes);
-		if (hasNt) { self.checkNothrow(sharedGlobals); }
-		if (hasNa) { self.checkAlloc(false, sharedGlobals); }
-		if (hasAa) { self.checkAlloc(true, sharedGlobals); }
-		if (self.mustCloseClasses.length > 0) { self.checkMustClose(sharedGlobals); }
+		self.preparedGlobals = {};
+		self.preparedGlobals.merge(self.analyzed.globalVarTypes);
+		if (self.mustCloseClasses.length > 0) {
+			self.computeConsumingParams();
+			self.computeBorrowingReturns();
+		}
+		self.preparedAny = true;
+		return true;
+	}
+
+	public void checkEffects() {
+		if (!self.preparedAny) { return; }
+		if (self.preparedHasNt) { self.checkNothrow(self.preparedGlobals); }
+		if (self.preparedHasNa) { self.checkAlloc(false, self.preparedGlobals); }
+		if (self.preparedHasAa) { self.checkAlloc(true, self.preparedGlobals); }
+	}
+
+	public void checkNothrowOnly() {
+		if (self.preparedAny && self.preparedHasNt) { self.checkNothrow(self.preparedGlobals); }
+	}
+
+	public void checkNoallocOnly() {
+		if (self.preparedAny && self.preparedHasNa) { self.checkAlloc(false, self.preparedGlobals); }
+	}
+
+	public void checkAllocArenaOnly() {
+		if (self.preparedAny && self.preparedHasAa) { self.checkAlloc(true, self.preparedGlobals); }
+	}
+
+	public void checkMustCloseSlice(int sliceIndex, int sliceCount) {
+		if (!self.preparedAny || self.mustCloseClasses.length == 0) { return; }
+		int i = sliceIndex;
+		while (i < self.order.length) {
+			RealtimeCallable c = self.callables.get(self.order.get(i));
+			Node? body = c.body;
+			if (body != null) {
+				self.currentOwner = self.ownerOf(c);
+				bool ownsMemo = self.expressionTypes.beginScopedMemo();
+				c.enterScope(self.preparedGlobals);
+				try {
+					Map<string, MustCloseSlot> openVars = {};
+					Vector<Map<string, bool>> finallyStack = [];
+					Map<string, bool> reported = {};
+					Map<string, bool> catchVisible = {};
+					bool terminated = self.mcBlock(c, body, openVars, finallyStack, reported, catchVisible);
+					if (!terminated) {
+						self.mcReportLeaks(openVars, finallyStack, body.line, body.col, reported, {});
+					}
+				} finally {
+					c.leaveScope();
+					self.expressionTypes.endScopedMemo(ownsMemo);
+				}
+			}
+			i = i + sliceCount;
+		}
+		self.currentOwner = "";
+	}
+
+	public void validate() {
+		if (!self.prepare()) { return; }
+		self.checkEffects();
+		self.checkMustCloseSlice(0, 1);
 	}
 
 	private void collectMustCloseClasses() {
@@ -2826,6 +2980,7 @@ class VerifiabilityAnalyzer {
 	}
 
 	private Vector<string> classInterfaces(string className) {
+		if (self.classInterfacesCache.has(className)) { return self.classInterfacesCache.get(className); }
 		Vector<string> result = [];
 		Map<string, bool> seenClasses = {};
 		Map<string, bool> seenIfaces = {};
@@ -2850,6 +3005,7 @@ class VerifiabilityAnalyzer {
 			}
 			cur = decl.parent ?? "";
 		}
+		self.classInterfacesCache.put(className, result);
 		return result;
 	}
 
@@ -3056,11 +3212,11 @@ class VerifiabilityAnalyzer {
 		if (self.propertyKeys.has(pkey)) { self.addEdge(c, self.propertyKeys.get(pkey), access); }
 	}
 
-	private Map<string, bool> unsafeFixedPoint() {
+	private Map<string, bool> unsafeFixedPoint(Vector<string> keys) {
 		Map<string, bool> unsafe = {};
 		int index = 0;
-		while (index < self.order.length) {
-			string key = self.order.get(index);
+		while (index < keys.length) {
+			string key = keys.get(index);
 			Vector<RealtimeEvent> events = self.callables.get(key).events;
 			int e = 0;
 			while (e < events.length) {
@@ -3073,8 +3229,8 @@ class VerifiabilityAnalyzer {
 		while (changed) {
 			changed = false;
 			index = 0;
-			while (index < self.order.length) {
-				string key = self.order.get(index);
+			while (index < keys.length) {
+				string key = keys.get(index);
 				if (!unsafe.has(key)) {
 					Vector<RealtimeEvent> events = self.callables.get(key).events;
 					int e = 0;
@@ -3149,22 +3305,42 @@ class VerifiabilityAnalyzer {
 
 	private void checkNothrow(Map<string, Node> sharedGlobals) {
 		self.resetEvents();
+		Vector<string> worklist = [];
+		Map<string, bool> queued = {};
 		int i = 0;
 		while (i < self.order.length) {
-			RealtimeCallable c = self.callables.get(self.order.get(i));
-			if (c.body != null) {
-				self.currentOwner = self.ownerOf(c);
-				c.enterScope(sharedGlobals);
-				self.scanNothrowNode(c, c.body, 0);
-				c.leaveScope();
-				self.currentOwner = "";
+			string key = self.order.get(i);
+			if (self.nothrowRoots.has(key) && !queued.has(key)) {
+				queued.put(key, true);
+				worklist.push(key);
 			}
 			i = i + 1;
 		}
-		Map<string, bool> unsafe = self.unsafeFixedPoint();
+		int head = 0;
+		while (head < worklist.length) {
+			string key = worklist.get(head);
+			head = head + 1;
+			RealtimeCallable c = self.callables.get(key);
+			if (c.body != null) {
+				self.currentOwner = self.ownerOf(c);
+				bool ownsMemo = self.expressionTypes.beginScopedMemo();
+				c.enterScope(sharedGlobals);
+				self.scanNothrowNode(c, c.body, 0);
+				c.leaveScope();
+				self.expressionTypes.endScopedMemo(ownsMemo);
+				self.currentOwner = "";
+				for ev in c.events {
+					if (!ev.isEffect && self.callables.has(ev.target) && !queued.has(ev.target)) {
+						queued.put(ev.target, true);
+						worklist.push(ev.target);
+					}
+				}
+			}
+		}
+		Map<string, bool> unsafe = self.unsafeFixedPoint(worklist);
 		i = 0;
-		while (i < self.order.length) {
-			string key = self.order.get(i);
+		while (i < worklist.length) {
+			string key = worklist.get(i);
 			if (self.nothrowRoots.has(key) && unsafe.has(key)) {
 				RealtimeCallable root = self.callables.get(key);
 				Map<string, bool> visiting = {};
@@ -3330,26 +3506,46 @@ class VerifiabilityAnalyzer {
 	private void checkAlloc(bool arenaAllowed, Map<string, Node> sharedGlobals) {
 		self.resetEvents();
 		Map<string, bool> roots = arenaAllowed ? self.allocArenaRoots : self.noallocRoots;
+		Vector<string> worklist = [];
+		Map<string, bool> queued = {};
 		int i = 0;
 		while (i < self.order.length) {
-			RealtimeCallable c = self.callables.get(self.order.get(i));
-			if (c.body != null) {
-				self.currentOwner = self.ownerOf(c);
-				if (!(arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(self.currentOwner))) {
-					c.enterScope(sharedGlobals);
-					self.scanAllocNode(c, c.body, arenaAllowed);
-					c.leaveScope();
-				}
-				self.currentOwner = "";
+			string key = self.order.get(i);
+			if (roots.has(key) && !queued.has(key)) {
+				queued.put(key, true);
+				worklist.push(key);
 			}
 			i = i + 1;
 		}
-		Map<string, bool> unsafe = self.unsafeFixedPoint();
+		int head = 0;
+		while (head < worklist.length) {
+			string key = worklist.get(head);
+			head = head + 1;
+			RealtimeCallable c = self.callables.get(key);
+			if (c.body != null) {
+				self.currentOwner = self.ownerOf(c);
+				if (!(arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(self.currentOwner))) {
+					bool ownsMemo = self.expressionTypes.beginScopedMemo();
+					c.enterScope(sharedGlobals);
+					self.scanAllocNode(c, c.body, arenaAllowed);
+					c.leaveScope();
+					self.expressionTypes.endScopedMemo(ownsMemo);
+					for ev in c.events {
+						if (!ev.isEffect && self.callables.has(ev.target) && !queued.has(ev.target)) {
+							queued.put(ev.target, true);
+							worklist.push(ev.target);
+						}
+					}
+				}
+				self.currentOwner = "";
+			}
+		}
+		Map<string, bool> unsafe = self.unsafeFixedPoint(worklist);
 		string prefix = arenaAllowed ? "@alloc(arena)" : "@noalloc";
 		string kindWord = arenaAllowed ? "heap allocation" : "allocation";
 		i = 0;
-		while (i < self.order.length) {
-			string key = self.order.get(i);
+		while (i < worklist.length) {
+			string key = worklist.get(i);
 			if (roots.has(key) && unsafe.has(key)) {
 				RealtimeCallable root = self.callables.get(key);
 				Map<string, bool> visiting = {};

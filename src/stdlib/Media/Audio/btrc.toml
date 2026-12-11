@@ -103,6 +103,7 @@ symbols = [
 	"kAudioDevicePropertyStreamConfiguration", "kAudioDevicePropertyScopeInput", "kAudioDevicePropertyScopeOutput",
 	"kAudioDevicePropertyDeviceUID", "kAudioDevicePropertyHogMode", "kAudioObjectPropertyName", "kAudioDevicePropertyNominalSampleRate",
 	"kAudioDevicePropertyBufferFrameSizeRange", "kAudioDevicePropertyBufferFrameSize", "kAudioDevicePropertyAvailableNominalSampleRates",
+	"kAudioDevicePropertyLatency", "kAudioDevicePropertySafetyOffset", "kAudioDevicePropertyStreams", "kAudioStreamPropertyLatency",
 	"CFRelease", "CFGetTypeID", "CFStringGetTypeID", "CFStringGetCString", "kCFStringEncodingUTF8",
 	"CFTypeRef", "CFStringRef", "CFNumberRef", "CFUUIDRef", "CFMutableDictionaryRef", "CFDictionaryRef", "CFMutableArrayRef", "CFRetain", "CFNumberGetTypeID"
 ]
@@ -219,11 +220,13 @@ os = ["ios", "windows", "android"]
 symbols = [
     "BtrcAudioInventory", "BtrcAudioSession", "BtrcAudioDeviceRow", "BtrcAudioPeriod", "BtrcAudioCallback",
     "btrcAudioEnumerate", "btrcAudioFreeDevices", "btrcAudioDeviceCount", "btrcAudioDeviceAt", "btrcAudioOpen",
-    "btrcAudioSetCallback", "btrcAudioStart", "btrcAudioStop", "btrcAudioFault", "btrcAudioEpoch", "btrcAudioClose"
+    "btrcAudioSetCallback", "btrcAudioStart", "btrcAudioStop", "btrcAudioFault", "btrcAudioEpoch",
+    "btrcAudioInputLatencyFrames", "btrcAudioOutputLatencyFrames", "btrcAudioSafetyOffsetFrames", "btrcAudioClose"
 ]
 read-only-borrows = ["btrcAudioOpen.inputId", "btrcAudioOpen.outputId"]
 borrowed-parameters = ["btrcAudioDeviceCount.devices", "btrcAudioDeviceAt.devices", "btrcAudioStart.stream",
-    "btrcAudioStop.stream", "btrcAudioFault.stream", "btrcAudioEpoch.stream", "btrcAudioSetCallback.stream"]
+    "btrcAudioStop.stream", "btrcAudioFault.stream", "btrcAudioEpoch.stream", "btrcAudioSetCallback.stream",
+    "btrcAudioInputLatencyFrames.stream", "btrcAudioOutputLatencyFrames.stream", "btrcAudioSafetyOffsetFrames.stream"]
 realtime-safe = ["btrcAudioEpoch"]
 
 [native.bindings.resources.BtrcAudioInventory]
@@ -329,3 +332,26 @@ os = ["android"]
 name = "dl"
 modules = ["Native.AudioProvider"]
 os = ["android"]
+
+[[package.providers]]
+module = "Audio"
+implementation = "Web.AudioProvider"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.AudioProvider"
+header = "Web/WebAudio.h"
+language = "c"
+standard = "c11"
+os = ["web"]
+symbols = [
+    "btrcWebAudioSampleRate", "btrcWebAudioBaseLatencySeconds", "btrcWebAudioOutputLatencySeconds",
+    "btrcWebAudioTestSetLatency", "btrcWebAudioTestResetLatency"
+]
+
+[[native.sources]]
+path = "Web/WebAudio.c"
+language = "c"
+standard = "c11"
+modules = ["Web.AudioProvider"]
+os = ["web"]

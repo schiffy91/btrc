@@ -1,6 +1,7 @@
 import Library.Core.Collections.Vector;
 import Library.Media.Image;
 import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSButton;
 import Library.UI.Native.MacOS.MacOSGPUView;
 import Library.UI.Native.MacOS.MacOSComposedCapture;
 import Library.UI.Native.MacOS.MacOSSystemText;
@@ -26,6 +27,8 @@ class GUIProvider {
 
 	/* Trackpad touches through NSTouch; a Mac has no touchscreen. */
 	class AppTouchCapability touchCapability() { return AppTouchCapability(true, false, "macOS has no touchscreen, so every touch is a trackpad's"); }
+
+	class bool supportsSystemSymbol(string name) { return MacOSButton.symbolSupported(name); }
 
 	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) { return MacOSDirectoryPicker().chooseDirectory(request); }
 

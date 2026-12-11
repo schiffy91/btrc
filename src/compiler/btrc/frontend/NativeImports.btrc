@@ -117,6 +117,10 @@ class FeNativeDeclarationImporter {
 	public string cacheIdentity() { return self.cacheable ? self.resolvedIdentity.finish() : ""; }
 
 	private FeNativeHeaderReader headerReader;
+	private string fallbackCacheDirectory = "";
+	private string lastReaderIdentity = "";
+	private string lastSysrootIdentity = "";
+	private Map<string, StringBuilder> moduleDigestBuilders = {};
 	private Map<string, Vector<string>> cxxToolchainIncludeCache = {};
 	private NativeBindingState state;
 	private NativeTypeImporter types;
@@ -137,6 +141,19 @@ class FeNativeDeclarationImporter {
 		self.java = JavaNativeImporter(self.state, self.types);
 		self.objc = ObjcNativeImporter(self.state, self.types, callbackImporter);
 		self.c = CNativeImporter(self.state, self.types, callbackImporter, self.com, self.objc);
+	}
+
+	public void setFallbackCacheDirectory(string directory) {
+		if (!directory.isEmpty() && FileSystem.isDir(directory)) { self.fallbackCacheDirectory = PathTools.absolute(directory); }
+	}
+
+	public Map<string, string> moduleNativeDigests() {
+		Map<string, string> result = {};
+		string prefix = self.lastReaderIdentity + "\x1f" + self.lastSysrootIdentity + "\x1f";
+		for module in self.moduleDigestBuilders.keys() {
+			result.put(module, BtrccFastDigest.digest(prefix + self.moduleDigestBuilders.get(module).toString()));
+		}
+		return result;
 	}
 
 	/* The C++ standard library belongs to the adapter toolchain, not the SDK sysroot. The same
@@ -225,7 +242,7 @@ class FeNativeDeclarationImporter {
 		var arguments = commands.get(members.get(0));
 		if (members.length == 1) { return FeNativeHeaderRead(reader, arguments); }
 		var selections = JSONValue.makeArray();
-		for member in members { selections.push(self.readerSelection(commands.get(member), Strings.fromInt(member))); }
+		for pos in range(members.length) { selections.push(self.readerSelection(commands.get(members.get(pos)), Strings.fromInt(pos))); }
 		var payload = JSONValue.makeObject();
 		payload.set("schema", JSONValue.makeString("btrc.native-requests.v1"));
 		payload.set("requests", selections);
@@ -241,6 +258,7 @@ class FeNativeDeclarationImporter {
 		Map<string, FeNativeHeaderRead> prepared = {};
 		string root = Environment.get("BTRC_CACHE_DIR", "");
 		if (root.isEmpty()) { root = PathTools.join(Environment.get("HOME", ""), ".cache/btrc"); }
+		if (!root.isEmpty() && !PathTools.isAbsolute(root)) { root = FeCanonicalPath.absolute(root); }
 		if (!PathTools.isAbsolute(root)) { return prepared; }
 		string directory = PathTools.join(root, "native-headers-v1");
 		Vector<FeNativeHeaderRead> requests = [];
@@ -263,10 +281,16 @@ class FeNativeDeclarationImporter {
 			group.set("arguments", arguments); encoded.push(group);
 		}
 		if (requests.length == 0) { return prepared; }
+		string queryDirectory = directory;
+		bool queriedFallbackFirst = false;
+		if (!FileSystem.isDir(directory) && !self.fallbackCacheDirectory.isEmpty()) {
+			queryDirectory = self.fallbackCacheDirectory;
+			queriedFallbackFirst = true;
+		}
 		var document = JSONValue.makeObject();
 		document.set("schema", JSONValue.makeString("btrc.native-session-requests.v1"));
 		document.set("compact", JSONValue.makeBool(true));
-		document.set("cache_directory", JSONValue.makeString(directory));
+		document.set("cache_directory", JSONValue.makeString(queryDirectory));
 		document.set("groups", encoded);
 		string payload = document.stringify();
 		if (payload.length > 8388608) { return prepared; }
@@ -286,12 +310,65 @@ class FeNativeDeclarationImporter {
 				if (!row.isObject() || row.get("id").asString() != identities.get(index)) { return {}; }
 			}
 
+			Vector<int> missed = [];
 			for index in range(requests.length) {
 				var row = rows.at(index);
-				if (!row.get("prepared").asBool() || !row.get("cache_eligible").asBool()) { continue; }
-				var request = requests.get(index); request.cacheDirectory = directory;
-				if (row.get("cache_hit").asBool()) { request.cachedResponse = row.get("response").stringify(); }
+				if (!row.get("prepared").asBool() || !row.get("cache_eligible").asBool()) {
+					if (!queriedFallbackFirst) { missed.push(index); }
+					continue;
+				}
+				var request = requests.get(index);
+				if (row.get("cache_hit").asBool()) {
+					request.cacheDirectory = queryDirectory;
+					request.cachedResponseJson = row.get("response");
+				} else {
+					request.cacheDirectory = directory;
+					if (!queriedFallbackFirst) { missed.push(index); }
+				}
 				prepared.put(identities.get(index), request);
+			}
+			if (missed.length > 0 && !self.fallbackCacheDirectory.isEmpty() && self.fallbackCacheDirectory != directory) {
+				var fallbackEncoded = JSONValue.makeArray();
+				for idx in missed {
+					var request = requests.get(idx);
+					var group = JSONValue.makeObject();
+					group.set("id", JSONValue.makeString(identities.get(idx)));
+					group.set("input", request.input().isEmpty() ? JSONValue.makeNull() : JSONValue.makeString(request.input()));
+					group.set("output_limit", JSONValue.makeInt(request.maxStdoutBytes));
+					var arguments = JSONValue.makeArray();
+					for argument in request.argv() { arguments.push(JSONValue.makeString(argument)); }
+					group.set("arguments", arguments);
+					fallbackEncoded.push(group);
+				}
+				var fallbackDoc = JSONValue.makeObject();
+				fallbackDoc.set("schema", JSONValue.makeString("btrc.native-session-requests.v1"));
+				fallbackDoc.set("compact", JSONValue.makeBool(true));
+				fallbackDoc.set("cache_directory", JSONValue.makeString(self.fallbackCacheDirectory));
+				fallbackDoc.set("groups", fallbackEncoded);
+				string fallbackPayload = fallbackDoc.stringify();
+				if (fallbackPayload.length <= 8388608) {
+					var fallbackControl = FeNativeHeaderRead(reader, ["--prepare-native-session=-"], fallbackPayload);
+					var fallbackBatch = FeNativeHeaderBatch(); fallbackBatch.append(fallbackControl); self.headerReader(fallbackBatch);
+					string? fallbackText = fallbackControl.result().value;
+					if (fallbackText != null) {
+						var fallbackResp = JSONValue.parse(fallbackText);
+						if (fallbackResp.isObject() && fallbackResp.get("schema").asString() == "btrc.native-session-prepared.v1" && fallbackResp.get("runtime_stable").asBool() && fallbackResp.get("launcher").asString() == reader && fallbackResp.get("eligible_launcher").asBool()) {
+							var fallbackRows = fallbackResp.get("groups");
+							if (fallbackRows.isArray() && fallbackRows.length == missed.length) {
+								for pos in range(missed.length) {
+									int idx = missed.get(pos);
+									var row = fallbackRows.at(pos);
+									if (row.isObject() && row.get("id").asString() == identities.get(idx) && row.get("prepared").asBool() && row.get("cache_eligible").asBool() && row.get("cache_hit").asBool()) {
+										var request = requests.get(idx);
+										request.cacheDirectory = self.fallbackCacheDirectory;
+										request.cachedResponseJson = row.get("response");
+										prepared.put(identities.get(idx), request);
+									}
+								}
+							}
+						}
+					}
+				}
 			}
 		} catch (string error) { return {}; }
 		return prepared;
@@ -321,10 +398,10 @@ class FeNativeDeclarationImporter {
 			if (resultText == null) { self.state.fail(result.error); }
 			if (members.length == 1) { responses.put(identity, result); }
 			else {
-				Vector<string> identities = [];
-				for member in members { identities.push(Strings.fromInt(member)); }
-				var decoded = FeNativeHeaderCodec().decodeBatch(resultText, identities);
-				for position in range(members.length) { responses.put(identities.get(position), decoded.get(position)); }
+				Vector<string> batchIds = [];
+				for pos in range(members.length) { batchIds.push(Strings.fromInt(pos)); }
+				var decoded = FeNativeHeaderCodec().decodeBatch(resultText, batchIds);
+				for position in range(members.length) { responses.put(Strings.fromInt(members.get(position)), decoded.get(position)); }
 			}
 		}
 		var result = responses.get(identity);
@@ -366,9 +443,13 @@ class FeNativeDeclarationImporter {
 		}
 		snapshotPaths.sortBy((string left, string right) => Strings.lessThan(left, right));
 		for path in snapshotPaths { arguments.push("--record-path=" + path); }
+		bool bindingIsStdlib = binding.packageName.startsWith("btrc_stdlib_");
 		Vector<string> packages = [];
 		for declaration in plan.declarations {
-			if (declaration.kind == "pkg-config" && declaration.selectedFor(plan.target) && !packages.contains(declaration.value)) { packages.push(declaration.value); }
+			if (declaration.kind == "pkg-config" && declaration.selectedFor(plan.target)) {
+				if (declaration.packageName != binding.packageName && (bindingIsStdlib || declaration.packageName.startsWith("btrc_stdlib_"))) { continue; }
+				if (!packages.contains(declaration.value)) { packages.push(declaration.value); }
+			}
 		}
 		packages.sortBy((string left, string right) => Strings.lessThan(left, right));
 		for package in packages { arguments.push("--pkg-config=" + package); }
@@ -388,6 +469,7 @@ class FeNativeDeclarationImporter {
 		if (binding.language == "c++") { for directory in self.cxxToolchainIncludes(binding.standard, target, sysroot) { arguments.extend(["-isystem", directory]); } }
 		for declaration in plan.declarations {
 			if (!declaration.selectedFor(plan.target)) { continue; }
+			if (declaration.packageName != binding.packageName && (bindingIsStdlib || declaration.packageName.startsWith("btrc_stdlib_"))) { continue; }
 			if (declaration.kind == "include-directory") { arguments.extend(["-I", declaration.value]); }
 			if (declaration.kind == "define") { arguments.push("-D" + declaration.value + (declaration.detail.isEmpty() ? "" : "=" + declaration.detail)); }
 		}
@@ -428,6 +510,7 @@ class FeNativeDeclarationImporter {
 		string reader = Environment.get("BTRC_NATIVE_HEADER_READER", "");
 		if (reader.isEmpty()) { plan.requireResolvedBindings(); }
 		string readerIdentity = PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "";
+		self.lastReaderIdentity = readerIdentity;
 		self.cacheable = !readerIdentity.isEmpty();
 		self.resolvedIdentity.appendText(readerIdentity);
 		/* The row names the triple; BTRC_NATIVE_TARGET must spell it or one of
@@ -440,6 +523,7 @@ class FeNativeDeclarationImporter {
 		string target = row.triple;
 		string sysroot = Environment.get("BTRC_NATIVE_SYSROOT", "");
 		string sysrootIdentity = FeNativeSysroot(row, sysroot).validate();
+		self.lastSysrootIdentity = sysrootIdentity;
 		/* The link plan records which sysroot the headers were read through. */
 		plan.sysrootIdentity = sysrootIdentity;
 		self.resolvedIdentity.appendText("sysroot\x1f" + sysrootIdentity);
@@ -478,9 +562,19 @@ class FeNativeDeclarationImporter {
 			var binding = bindings.get(index);
 			self.state.module = binding.module;
 			string response = self.readHeader(index, reader, commands, groups, prepared, pending, responses);
-			self.resolvedIdentity.appendText(SHA256.digest(response));
-			self.resolvedIdentity.appendText(SHA256.digest(reader));
-			for argument in commands.get(index) { self.resolvedIdentity.appendText(SHA256.digest(argument)); }
+			string respHash = BtrccFastDigest.digest(response);
+			string readerHash = BtrccFastDigest.digest(reader);
+			self.resolvedIdentity.appendText(respHash);
+			self.resolvedIdentity.appendText(readerHash);
+			if (!self.moduleDigestBuilders.has(binding.module)) { self.moduleDigestBuilders.put(binding.module, StringBuilder()); }
+			StringBuilder modBuf = self.moduleDigestBuilders.get(binding.module);
+			modBuf.append(respHash);
+			modBuf.append(readerHash);
+			for argument in commands.get(index) {
+				string argHash = BtrccFastDigest.digest(argument);
+				self.resolvedIdentity.appendText(argHash);
+				modBuf.append(argHash);
+			}
 			self.pendingResponses.push(response);
 		}
 		self.pendingBindings = bindings;
@@ -530,9 +624,18 @@ class FeNativeDeclarationImporter {
 		if (response == null) { self.state.fail(result.error); }
 		string identity = PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "";
 		if (identity.isEmpty()) { self.cacheable = false; }
+		string respHash = BtrccFastDigest.digest(response);
 		self.resolvedIdentity.appendText("java\x1f" + identity);
-		self.resolvedIdentity.appendText(SHA256.digest(response));
-		for argument in arguments { self.resolvedIdentity.appendText(SHA256.digest(argument)); }
+		self.resolvedIdentity.appendText(respHash);
+		if (!self.moduleDigestBuilders.has(binding.module)) { self.moduleDigestBuilders.put(binding.module, StringBuilder()); }
+		StringBuilder modBuf = self.moduleDigestBuilders.get(binding.module);
+		modBuf.append("java\x1f" + identity);
+		modBuf.append(respHash);
+		for argument in arguments {
+			string argHash = BtrccFastDigest.digest(argument);
+			self.resolvedIdentity.appendText(argHash);
+			modBuf.append(argHash);
+		}
 		self.pendingJavaBindings.push(binding);
 		self.pendingJavaResponses.push(response);
 		self.javaRuntimeHeader = runtime;

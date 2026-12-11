@@ -583,7 +583,11 @@ class ExpressionAnalyzer:
             ):
                 return True
             operand_type = self.infer_type(expression.left)
-            return self.types.operator_method(operand_type, expression.op) is not None
+            right_type = self.infer_type(expression.right)
+            return (
+                self.types.operator_method(operand_type, expression.op, right_type=right_type) is not None
+                or self.types.reverse_operator_method(operand_type, right_type, expression.op) is not None
+            )
         if isinstance(expression, UnaryExpr) and managed_result:
             operand_type = self.infer_type(expression.operand)
             return self.types.operator_method(operand_type, expression.op, unary=True) is not None
@@ -1101,11 +1105,11 @@ class ExpressionAnalyzer:
         source = self.gpu.values.read_type(source)
         if target.base == source.base and self.types.is_active_type_parameter(target):
             return
-        overload = self.types.operator_method(target, operator)
+        overload = self.types.operator_method(target, operator, right_type=source)
         if overload is not None:
             self.validate_operator_argument(expression, operator, expression.value, source, overload)
             self.validate_compound_operator_result(expression, operator, target, overload)
-            self.validate_operator_access(target, operator, expression)
+            self.validate_operator_access(target, operator, expression, right_type=source)
             return
         canonical_source = self.types.canonical_type(source) or source
         if (
@@ -1708,12 +1712,17 @@ class ExpressionAnalyzer:
             value_type = self.types.substitute_type(value_type, protocol.substitutions(canonical))
         return value_type
 
-    def validate_operator_access(self, receiver_type, operator, expression, *, unary=False):
+    def validate_operator_access(
+        self, receiver_type, operator, expression, *, unary=False, right_type=None, resolved_method=None
+    ):
         receiver_type = self.types.canonical_type(receiver_type) or receiver_type
-        resolved = self.types.operator_method(receiver_type, operator, unary=unary)
-        if resolved is None:
-            return
-        method, _ = resolved
+        if resolved_method is not None:
+            method = resolved_method
+        else:
+            resolved = self.types.operator_method(receiver_type, operator, unary=unary, right_type=right_type)
+            if resolved is None:
+                return
+            method, _ = resolved
         self.generics.record_class_method_use(receiver_type, method.name)
         cls = self.index.class_table.get(receiver_type.base)
         owner = cls.method_owners.get(method.name, cls.name) if cls else ""
@@ -1732,7 +1741,7 @@ class ExpressionAnalyzer:
             return self.gpu.values.type_expr(operation.returns) if operation is not None else None
         left = self.gpu.values.read_type(left)
         right = self.gpu.values.read_type(right)
-        overloaded = self.types.operator_return_type(left, expression.op)
+        overloaded = self.types.operator_return_type(left, expression.op, right_type=right)
         if overloaded is not None:
             return overloaded
         if expression.op in ("==", "!=", "<", ">", "<=", ">=", "&&", "||"):
@@ -2694,10 +2703,15 @@ class ExpressionAnalyzer:
         right = self.gpu.values.read_type(right)
         if left.base == right.base and self.types.is_active_type_parameter(left):
             return
-        overload = self.types.operator_method(left, operator)
+        overload = self.types.operator_method(left, operator, right_type=right)
         if overload is not None:
             self.validate_operator_argument(expression, operator, expression.right, right, overload)
-            self.validate_operator_access(left, operator, expression)
+            self.validate_operator_access(left, operator, expression, right_type=right, resolved_method=overload[0])
+            return
+        reverse_overload = self.types.reverse_operator_method(left, right, operator)
+        if reverse_overload is not None:
+            rev_method, _, _ = reverse_overload
+            self.validate_operator_access(right, operator, expression, resolved_method=rev_method)
             return
         if operator == "+" and self.types.is_scalar_string_value(left) and self.types.is_scalar_string_value(right):
             return

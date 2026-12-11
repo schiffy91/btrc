@@ -1,0 +1,582 @@
+//! Declarative workspace and build manifest model for extended `btrc.toml`.
+//!
+//! Supports `[workspace]`, `[defaults]`, `[bin.*]`, `[tests.*]`, `[checks]`,
+//! and `[task.*]` alongside standard `[package]`, `[dependencies]`, and
+//! `[native]` sections with full backward compatibility.
+
+import Library.Core.Data.TOML;
+import Library.System.FileSystem;
+
+import ./TomlParser.btrc;
+
+/// `[workspace]` configuration: member globs and build directory.
+class WorkspaceConfig {
+	public Vector<string> members;
+	public string buildDir;
+
+	public WorkspaceConfig() {
+		self.members = [];
+		self.buildDir = "build";
+	}
+}
+
+/// `[defaults]` compiler and runner defaults.
+class DefaultsConfig {
+	public bool strictImports;
+	public bool moduleUnits;
+	public int jobs;
+	public string target;
+	public bool releaseMode;
+
+	public DefaultsConfig() {
+		self.strictImports = true;
+		self.moduleUnits = false;
+		self.jobs = 0;
+		self.target = "host";
+		self.releaseMode = false;
+	}
+}
+
+/// `[bin.<name>]` executable target definition.
+class BinTarget {
+	public string name;
+	public string entry;
+	/// `-1` inherit from `[defaults].module_units`, `0` false, `1` true.
+	public int moduleUnitsOverride;
+	public Vector<string> args;
+	public Vector<KeyValueEntry> env;
+	public string bundleName;
+	public string bundleId;
+	public string bundleIcon;
+	public string bundleInfoPlist;
+	public string bundleEntitlements;
+	public Vector<string> bundleHelpers;
+
+	public BinTarget(string name, string entry) {
+		self.name = name;
+		self.entry = entry;
+		self.moduleUnitsOverride = -1;
+		self.args = [];
+		self.env = [];
+		self.bundleName = "";
+		self.bundleId = "";
+		self.bundleIcon = "";
+		self.bundleInfoPlist = "";
+		self.bundleEntitlements = "";
+		self.bundleHelpers = [];
+	}
+
+	/// Effective `--module-units` choice given workspace defaults.
+	public bool useModuleUnits(DefaultsConfig defaults) {
+		if (self.moduleUnitsOverride == 1) { return true; }
+		if (self.moduleUnitsOverride == 0) { return false; }
+		return defaults.moduleUnits;
+	}
+
+	/// Whether this binary declares desktop/macOS bundle metadata.
+	public bool hasBundleMetadata() { return !self.bundleName.isEmpty() || !self.bundleId.isEmpty() || !self.bundleIcon.isEmpty(); }
+}
+
+/// Kind of declarative `[tests.<name>]` suite.
+enum TestSuiteKind {
+	TEST_SUITE_GLOB = 0,
+	TEST_SUITE_RUNNER = 1
+};
+
+/// `[tests.<name>]` test suite definition (glob-compiled tests or runner test).
+class TestSuiteConfig {
+	public string name;
+	public TestSuiteKind kind;
+	public Vector<string> globs;
+	public string runBin;
+	/// `-1` inherit from `[defaults].module_units`, `0` false, `1` true.
+	public int moduleUnitsOverride;
+	public Vector<string> sanitizers;
+	public Vector<string> args;
+	public Vector<KeyValueEntry> env;
+	public Vector<string> unsetEnv;
+	public Vector<string> dependsOn;
+	public int timeoutSeconds;
+
+	public TestSuiteConfig(string name, TestSuiteKind kind) {
+		self.name = name;
+		self.kind = kind;
+		self.globs = [];
+		self.runBin = "";
+		self.moduleUnitsOverride = -1;
+		self.sanitizers = [];
+		self.args = [];
+		self.env = [];
+		self.unsetEnv = [];
+		self.dependsOn = [];
+		self.timeoutSeconds = kind == TEST_SUITE_RUNNER ? 180 : 120;
+	}
+
+	/// Effective `--module-units` choice given workspace defaults.
+	public bool useModuleUnits(DefaultsConfig defaults) {
+		if (self.moduleUnitsOverride == 1) { return true; }
+		if (self.moduleUnitsOverride == 0) { return false; }
+		return defaults.moduleUnits;
+	}
+}
+
+/// `[checks]` quality-gate configuration: formatting, pure-BTRC, layering, and class LOC governance.
+class ChecksConfig {
+	public bool present;
+	public bool format;
+	public bool pureBtrc;
+	public Vector<string> pureRoots;
+	public Vector<string> pureAllowPaths;
+	public Vector<string> forbidTokens;
+	public Vector<StringListEntry> layers;
+	public Vector<string> headlessLayers;
+	public Vector<KeyValueEntry> layerPrefixes;
+	public int maxClassLoc;
+	public int warnClassLoc;
+	public Vector<string> classLocAllowPaths;
+
+	public ChecksConfig() {
+		self.present = false;
+		self.format = true;
+		self.pureBtrc = true;
+		self.pureRoots = [];
+		self.pureAllowPaths = [];
+		self.forbidTokens = [];
+		self.layers = [];
+		self.headlessLayers = [];
+		self.layerPrefixes = [];
+		self.maxClassLoc = 2000;
+		self.warnClassLoc = 500;
+		self.classLocAllowPaths = [];
+	}
+
+	/// Whether package layering rules are configured.
+	public bool hasLayers() { return self.layers.length > 0; }
+
+	/// Whether class LOC governance (warning or hard limit) is enabled.
+	public bool hasClassLocCheck() { return self.maxClassLoc > 0 || self.warnClassLoc > 0; }
+}
+
+/// `[task.<name>]` custom workspace task definition.
+class TaskConfig {
+	public string name;
+	public string description;
+	public Vector<string> cmd;
+	public string cwd;
+	public Vector<KeyValueEntry> env;
+
+	public TaskConfig(string name, Vector<string> cmd) {
+		self.name = name;
+		self.description = "";
+		self.cmd = cmd;
+		self.cwd = "";
+		self.env = [];
+	}
+}
+
+/// Parsed dependency path mapping from `[dependencies]` (used for layer resolution).
+class DependencyPathEntry {
+	public string alias;
+	public string path;
+
+	public DependencyPathEntry(string alias, string path) {
+		self.alias = alias;
+		self.path = path;
+	}
+}
+
+/// Parsed and validated declarative workspace manifest (`btrc.toml`).
+class WorkspaceManifest {
+	public string manifestPath;
+	public string rootDir;
+	public int manifestVersion;
+	public string packageName;
+	public WorkspaceConfig workspace;
+	public DefaultsConfig defaults;
+	public Vector<BinTarget> bins;
+	public Vector<TestSuiteConfig> tests;
+	public ChecksConfig checks;
+	public Vector<TaskConfig> tasks;
+	public Vector<DependencyPathEntry> dependencyPaths;
+
+	public WorkspaceManifest(string manifestPath, string rootDir) {
+		self.manifestPath = manifestPath;
+		self.rootDir = rootDir;
+		self.manifestVersion = 1;
+		self.packageName = "";
+		self.workspace = WorkspaceConfig();
+		self.defaults = DefaultsConfig();
+		self.bins = [];
+		self.tests = [];
+		self.checks = ChecksConfig();
+		self.tasks = [];
+		self.dependencyPaths = [];
+	}
+
+	/// Looks up a declared `[bin.<name>]` target, or returns null.
+	public BinTarget? findBin(string name) {
+		for bin in self.bins {
+			if (bin.name == name) { return bin; }
+		}
+		return null;
+	}
+
+	/// Looks up a declared `[tests.<name>]` suite, or returns null.
+	public TestSuiteConfig? findTestSuite(string name) {
+		for suite in self.tests {
+			if (suite.name == name) { return suite; }
+		}
+		return null;
+	}
+
+	/// Looks up a declared `[task.<name>]`, or returns null.
+	public TaskConfig? findTask(string name) {
+		for task in self.tasks {
+			if (task.name == name) { return task; }
+		}
+		return null;
+	}
+
+	/// Loads and validates a `btrc.toml` manifest from disk, optionally
+	/// overriding the workspace root directory.
+	class WorkspaceManifest load(string path, string rootDirOverride = "") {
+		string absPath = PathTools.absolute(path);
+		TOMLTable root = ManifestToml.loadFile(absPath);
+		string rootDir = !rootDirOverride.isEmpty() ? PathTools.absolute(rootDirOverride) : PathTools.dirname(absPath);
+		return WorkspaceManifest.fromTable(root, absPath, rootDir);
+	}
+
+	/// Parses and validates a `btrc.toml` manifest from raw TOML text.
+	class WorkspaceManifest parse(string content, string source = "btrc.toml", string rootDir = ".") {
+		TOMLTable root = ManifestToml.parseText(content, source);
+		return WorkspaceManifest.fromTable(root, source, rootDir);
+	}
+
+	/// Finds the nearest workspace `btrc.toml` by walking upward from `startDir`.
+	///
+	/// Prefers a manifest containing workspace/build sections (`[workspace]`,
+	/// `[defaults]`, `[bin]`, `[tests]`, `[checks]`, `[task]`), falling back to
+	/// the closest `btrc.toml` if none declare build sections.
+	class string findManifest(string startDir) {
+		string current = PathTools.absolute(startDir);
+		string nearest = "";
+		while (!current.isEmpty()) {
+			string candidate = PathTools.join(current, "btrc.toml");
+			if (FileSystem.isFile(candidate)) {
+				if (nearest.isEmpty()) { nearest = candidate; }
+				if (WorkspaceManifest.looksLikeWorkspaceManifest(candidate)) {
+					return candidate;
+				}
+			}
+			string parent = PathTools.dirname(current);
+			if (parent == current || parent.isEmpty()) { break; }
+			current = parent;
+		}
+		if (!nearest.isEmpty()) { return nearest; }
+		throw f"no btrc.toml found in '{startDir}' or any parent directory";
+	}
+
+	class bool looksLikeWorkspaceManifest(string path) {
+		try {
+			TOMLTable root = TOMLDocument.load(path);
+			return root.entry("workspace") != null || root.entry("defaults") != null || root.entry("bin") != null || root.entry("tests") != null || root.entry("checks") != null || root.entry("task") != null;
+		} catch (string error) {
+			// Let the caller load and report the parse error directly.
+			return true;
+		}
+	}
+
+	class void validateSafeRelativePath(string value, string location, string fieldName) {
+		string trimmed = value.trim();
+		if (trimmed.isEmpty()) {
+			throw f"{location}: {fieldName} must not be empty";
+		}
+		if (PathTools.isAbsolute(trimmed)) {
+			throw f"{location}: {fieldName} must be a workspace-relative path, found '{trimmed}'";
+		}
+		Vector<string> parts = Strings.split(trimmed.replace("\\", "/"), "/");
+		for part in parts {
+			if (part == "..") {
+				throw f"{location}: {fieldName} must not escape the workspace root: '{trimmed}'";
+			}
+		}
+	}
+
+	class string normalizeSanitizer(string raw, string location) {
+		string lowered = raw.trim().toLower();
+		if (lowered == "asan" || lowered == "address") { return "address"; }
+		if (lowered == "ubsan" || lowered == "undefined") { return "undefined"; }
+		if (lowered == "tsan" || lowered == "thread") { return "thread"; }
+		throw f"{location}: unsupported sanitizer '{raw}' (expected 'asan', 'ubsan', or 'tsan')";
+	}
+
+	class void validateTargetString(string target, string location) {
+		string t = target.trim();
+		if (t.isEmpty() || t == "host") { return; }
+		Vector<string> known = [
+			"android-aarch64",
+			"android-arm64",
+			"android-x86_64",
+			"android-x64",
+			"ios-aarch64",
+			"ios-arm64",
+			"ios-aarch64-simulator",
+			"ios-arm64-simulator",
+			"linux-aarch64",
+			"linux-arm64",
+			"linux-x86_64",
+			"linux-x64",
+			"macos-aarch64",
+			"macos-arm64",
+			"macos-x86_64",
+			"macos-x64",
+			"web-wasm32",
+			"wasm32-web",
+			"windows-aarch64",
+			"windows-arm64",
+			"windows-aarch64-msvc",
+			"windows-arm64-msvc",
+			"windows-x86_64",
+			"windows-x64",
+		];
+		for candidate in known {
+			if (candidate == t) { return; }
+		}
+		throw f"{location}: unsupported target '{t}' (expected 'host' or a valid OS-ARCH[-ENV] triple such as 'macos-arm64' or 'linux-x86_64')";
+	}
+
+	class WorkspaceManifest fromTable(TOMLTable root, string manifestPath, string rootDir) {
+		ManifestToml.rejectUnknownKeys(root, [
+			"manifest-version",
+			"package",
+			"dependencies",
+			"native",
+			"workspace",
+			"defaults",
+			"bin",
+			"tests",
+			"checks",
+			"task",
+		], "root manifest");
+		TOMLValue? versionVal = root.entry("manifest-version");
+		if (versionVal == null) {
+			throw f"{manifestPath}: missing required integer key 'manifest-version = 1'";
+		}
+		int version = versionVal.asInt();
+		if (version != 1) {
+			throw f"{versionVal.location()}: unsupported manifest-version {version} (expected 1)";
+		}
+
+		WorkspaceManifest manifest = WorkspaceManifest(manifestPath, rootDir);
+		manifest.manifestVersion = version;
+
+		// Optional standard [package] section (backward compatibility).
+		TOMLTable? pkgTable = ManifestToml.optionalTable(root, "package");
+		if (pkgTable != null) {
+			manifest.packageName = ManifestToml.optionalString(pkgTable, "name", "");
+		}
+
+		// Optional standard [dependencies] path entries (used to map package aliases to layers).
+		TOMLTable? depsTable = ManifestToml.optionalTable(root, "dependencies");
+		if (depsTable != null) {
+			for depAlias in depsTable {
+				TOMLValue? depVal = depsTable.entry(depAlias);
+				if (depVal != null && depVal.kind() == TOMLKind.TOML_TABLE) {
+					string depPath = ManifestToml.optionalString(depVal.asTable(), "path", "");
+					if (!depPath.isEmpty()) {
+						manifest.dependencyPaths.push(DependencyPathEntry(depAlias, depPath));
+					}
+				}
+			}
+		}
+
+		// Optional [workspace] section.
+		TOMLTable? wsTable = ManifestToml.optionalTable(root, "workspace");
+		if (wsTable != null) {
+			ManifestToml.rejectUnknownKeys(wsTable, ["members", "build_dir"], "[workspace]");
+			manifest.workspace.members = ManifestToml.optionalStringArray(wsTable, "members");
+			string buildDir = ManifestToml.optionalString(wsTable, "build_dir", "build").trim();
+			if (buildDir.isEmpty() || buildDir == "/" || buildDir == "." || buildDir == "..") {
+				throw f"{wsTable.source}:{wsTable.line}: [workspace].build_dir cannot be '{buildDir}'";
+			}
+			WorkspaceManifest.validateSafeRelativePath(buildDir, f"{wsTable.source}:{wsTable.line}", "[workspace].build_dir");
+			manifest.workspace.buildDir = buildDir;
+		}
+
+		// Optional [defaults] section.
+		TOMLTable? defTable = ManifestToml.optionalTable(root, "defaults");
+		if (defTable != null) {
+			ManifestToml.rejectUnknownKeys(defTable, [
+				"strict_imports",
+				"module_units",
+				"jobs",
+				"target",
+				"release",
+			], "[defaults]");
+			manifest.defaults.strictImports = ManifestToml.optionalBool(defTable, "strict_imports", true);
+			manifest.defaults.moduleUnits = ManifestToml.optionalBool(defTable, "module_units", false);
+			manifest.defaults.jobs = ManifestToml.optionalJobs(defTable, "jobs");
+			manifest.defaults.target = ManifestToml.optionalString(defTable, "target", "host").trim();
+			WorkspaceManifest.validateTargetString(manifest.defaults.target, f"{defTable.source}:{defTable.line}: defaults.target");
+			manifest.defaults.releaseMode = ManifestToml.optionalBool(defTable, "release", false);
+		}
+
+		// Optional [bin.<name>] targets.
+		Vector<NamedTomlTable> binTables = ManifestToml.readNamedSubtables(root, "bin");
+		for named in binTables {
+			TOMLTable bt = named.table;
+			string sectionLabel = f"[bin.{named.name}]";
+			ManifestToml.rejectUnknownKeys(bt, [
+				"entry",
+				"module_units",
+				"args",
+				"env",
+				"bundle_name",
+				"bundle_id",
+				"bundle_icon",
+				"bundle_info_plist",
+				"bundle_entitlements",
+				"bundle_helpers",
+			], sectionLabel);
+			string entry = ManifestToml.requireNonEmptyString(bt, "entry", sectionLabel);
+			WorkspaceManifest.validateSafeRelativePath(entry, f"{bt.source}:{bt.line}", f"{sectionLabel}.entry");
+			BinTarget target = BinTarget(named.name, entry);
+			target.moduleUnitsOverride = ManifestToml.optionalBoolTriState(bt, "module_units");
+			target.args = ManifestToml.optionalStringArray(bt, "args");
+			target.env = ManifestToml.optionalStringTable(bt, "env");
+			target.bundleName = ManifestToml.optionalString(bt, "bundle_name", "");
+			target.bundleId = ManifestToml.optionalString(bt, "bundle_id", "");
+			target.bundleIcon = ManifestToml.optionalString(bt, "bundle_icon", "");
+			target.bundleInfoPlist = ManifestToml.optionalString(bt, "bundle_info_plist", "");
+			target.bundleEntitlements = ManifestToml.optionalString(bt, "bundle_entitlements", "");
+			target.bundleHelpers = ManifestToml.optionalStringArray(bt, "bundle_helpers");
+			manifest.bins.push(target);
+		}
+
+		// Validate bundle helper references after all bins are loaded.
+		for bin in manifest.bins {
+			for helper in bin.bundleHelpers {
+				if (manifest.findBin(helper) == null) {
+					throw f"{manifestPath}: [bin.{bin.name}].bundle_helpers references unknown binary '{helper}'";
+				}
+			}
+		}
+
+		// Optional [tests.<name>] suites.
+		Vector<NamedTomlTable> testTables = ManifestToml.readNamedSubtables(root, "tests");
+		for named in testTables {
+			TOMLTable tt = named.table;
+			string sectionLabel = f"[tests.{named.name}]";
+			ManifestToml.rejectUnknownKeys(tt, [
+				"glob",
+				"globs",
+				"run",
+				"module_units",
+				"sanitizers",
+				"args",
+				"env",
+				"unset_env",
+				"depends_on",
+				"timeout_seconds",
+			], sectionLabel);
+			string singleGlob = ManifestToml.optionalString(tt, "glob", "").trim();
+			Vector<string> multiGlobs = ManifestToml.optionalStringArray(tt, "globs");
+			string runBin = ManifestToml.optionalString(tt, "run", "").trim();
+			bool hasGlob = !singleGlob.isEmpty() || multiGlobs.length > 0;
+			bool hasRun = !runBin.isEmpty();
+			if (!hasGlob && !hasRun) {
+				throw f"{tt.source}:{tt.line}: {sectionLabel} must declare either 'glob' or 'run'";
+			}
+			if (hasGlob && hasRun) {
+				throw f"{tt.source}:{tt.line}: {sectionLabel} cannot declare both 'glob' and 'run'";
+			}
+			TestSuiteKind kind = hasRun ? TEST_SUITE_RUNNER : TEST_SUITE_GLOB;
+			TestSuiteConfig suite = TestSuiteConfig(named.name, kind);
+			if (!singleGlob.isEmpty()) { suite.globs.push(singleGlob); }
+			for g in multiGlobs {
+				if (!g.trim().isEmpty()) { suite.globs.push(g.trim()); }
+			}
+			if (hasRun) {
+				if (manifest.findBin(runBin) == null) {
+					throw f"{tt.source}:{tt.line}: {sectionLabel}.run references unknown binary '{runBin}'";
+				}
+				suite.runBin = runBin;
+			}
+			suite.moduleUnitsOverride = ManifestToml.optionalBoolTriState(tt, "module_units");
+			Vector<string> rawSanitizers = ManifestToml.optionalStringArray(tt, "sanitizers");
+			for rawSan in rawSanitizers {
+				string normalized = WorkspaceManifest.normalizeSanitizer(rawSan, f"{tt.source}:{tt.line}: {sectionLabel}.sanitizers");
+				bool dup = false;
+				for existing in suite.sanitizers {
+					if (existing == normalized) { dup = true; break; }
+				}
+				if (!dup) { suite.sanitizers.push(normalized); }
+			}
+			suite.args = ManifestToml.optionalStringArray(tt, "args");
+			suite.env = ManifestToml.optionalStringTable(tt, "env");
+			suite.unsetEnv = ManifestToml.optionalStringArray(tt, "unset_env");
+			suite.dependsOn = ManifestToml.optionalStringArray(tt, "depends_on");
+			for depBin in suite.dependsOn {
+				if (manifest.findBin(depBin) == null) {
+					throw f"{tt.source}:{tt.line}: {sectionLabel}.depends_on references unknown binary '{depBin}'";
+				}
+			}
+			suite.timeoutSeconds = ManifestToml.optionalPositiveInt(tt, "timeout_seconds", suite.timeoutSeconds);
+			manifest.tests.push(suite);
+		}
+
+		// Optional [checks] section.
+		TOMLTable? checksTable = ManifestToml.optionalTable(root, "checks");
+		if (checksTable != null) {
+			ManifestToml.rejectUnknownKeys(checksTable, [
+				"format",
+				"pure_btrc",
+				"pure_roots",
+				"pure_allow_paths",
+				"forbid_tokens",
+				"layers",
+				"headless_layers",
+				"layer_prefixes",
+				"max_class_loc",
+				"warn_class_loc",
+				"class_loc_allow_paths",
+			], "[checks]");
+			manifest.checks.present = true;
+			manifest.checks.format = ManifestToml.optionalBool(checksTable, "format", true);
+			manifest.checks.pureBtrc = ManifestToml.optionalBool(checksTable, "pure_btrc", true);
+			manifest.checks.pureRoots = ManifestToml.optionalStringArray(checksTable, "pure_roots");
+			manifest.checks.pureAllowPaths = ManifestToml.optionalStringArray(checksTable, "pure_allow_paths");
+			manifest.checks.forbidTokens = ManifestToml.optionalStringArray(checksTable, "forbid_tokens");
+			manifest.checks.layers = ManifestToml.optionalStringListTable(checksTable, "layers");
+			manifest.checks.headlessLayers = ManifestToml.optionalStringArray(checksTable, "headless_layers");
+			manifest.checks.layerPrefixes = ManifestToml.optionalStringTable(checksTable, "layer_prefixes");
+			manifest.checks.maxClassLoc = ManifestToml.optionalNonNegativeInt(checksTable, "max_class_loc", 2000);
+			manifest.checks.warnClassLoc = ManifestToml.optionalNonNegativeInt(checksTable, "warn_class_loc", 500);
+			manifest.checks.classLocAllowPaths = ManifestToml.optionalStringArray(checksTable, "class_loc_allow_paths");
+		}
+
+		// Optional [task.<name>] custom tasks.
+		Vector<NamedTomlTable> taskTables = ManifestToml.readNamedSubtables(root, "task");
+		for named in taskTables {
+			TOMLTable tk = named.table;
+			string sectionLabel = f"[task.{named.name}]";
+			ManifestToml.rejectUnknownKeys(tk, [
+				"description",
+				"cmd",
+				"cwd",
+				"env",
+			], sectionLabel);
+			Vector<string> cmd = ManifestToml.requireNonEmptyStringArray(tk, "cmd", sectionLabel);
+			TaskConfig task = TaskConfig(named.name, cmd);
+			task.description = ManifestToml.optionalString(tk, "description", "");
+			task.cwd = ManifestToml.optionalString(tk, "cwd", "").trim();
+			if (!task.cwd.isEmpty()) {
+				WorkspaceManifest.validateSafeRelativePath(task.cwd, f"{tk.source}:{tk.line}", f"{sectionLabel}.cwd");
+			}
+			task.env = ManifestToml.optionalStringTable(tk, "env");
+			manifest.tasks.push(task);
+		}
+
+		return manifest;
+	}
+}

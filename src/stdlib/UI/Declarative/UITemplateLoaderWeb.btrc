@@ -1,0 +1,15 @@
+//! Web (`web-wasm32`) portable template reader and version token provider.
+
+import Library.Core.Data.TOML;
+
+/// Provides virtual-filesystem reading and version tokens for `UITemplate` on `web-wasm32`.
+class UITemplateFileProvider {
+	/// Returns a deterministic version token for `path` without requiring native POSIX/Win32 `FileSystem` providers.
+	class string versionToken(string path) {
+		string raw = TOMLDocument.read(path);
+		return f"web:{raw.length}:{raw}";
+	}
+
+	/// Reads the UTF-8 contents of `path` using portable Core C stdio over the web virtual filesystem.
+	class string readText(string path) { return TOMLDocument.read(path); }
+}

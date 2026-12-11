@@ -1,0 +1,326 @@
+//! Cross-platform context-action events and touch long-press recognition.
+//!
+//! Unifies desktop secondary clicks (right-click / two-finger click), macOS
+//! Control+Click, direct-touch 500 ms stationary long-presses, and keyboard
+//! context-menu keys (`Shift+F10` and `Menu`) into one portable
+//! `AppContextActionEvent` stream across all seven platforms.
+
+import Library.Core.Math;
+import Library.System.Platform;
+import Library.UI.Native.App;
+
+/// Identifies which user interaction triggered a portable context action.
+enum ContextActionTriggerKind {
+	/// Mouse right-click or trackpad two-finger secondary click.
+	CONTEXT_TRIGGER_SECONDARY_CLICK = 0,
+	/// Primary click with the Control modifier held (macOS convention).
+	CONTEXT_TRIGGER_CONTROL_CLICK = 1,
+	/// Direct single-finger touch held stationary for the long-press threshold.
+	CONTEXT_TRIGGER_TOUCH_LONG_PRESS = 2,
+	/// Keyboard accessibility context shortcut (`Shift+F10` or `Menu` key).
+	CONTEXT_TRIGGER_KEYBOARD_MENU = 3
+};
+
+/// Portable context-menu / context-action trigger anchored in view-local logical points.
+class AppContextActionEvent {
+	/// Horizontal anchor position in view-local logical points.
+	public double logicalX;
+	/// Vertical anchor position in view-local logical points.
+	public double logicalY;
+	/// Interaction modality that triggered this context action.
+	public ContextActionTriggerKind triggerKind;
+	/// Modifier keys held when the context action triggered.
+	public AppKeyModifiers modifiers;
+	/// Monotonic capture timestamp in nanoseconds, or 0 when unavailable.
+	public unsigned long long timestampNs;
+
+	/// Builds a portable context-action event at a view-local logical anchor.
+	public AppContextActionEvent(double logicalX, double logicalY, ContextActionTriggerKind triggerKind, AppKeyModifiers? modifiers = null, unsigned long long timestampNs = 0ULL) {
+		self.logicalX = logicalX;
+		self.logicalY = logicalY;
+		self.triggerKind = triggerKind;
+		self.modifiers = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+		self.timestampNs = timestampNs;
+	}
+
+	/// Reports whether a direct touchscreen long-press triggered this context action.
+	public bool isTouchTriggered() { return self.triggerKind == CONTEXT_TRIGGER_TOUCH_LONG_PRESS; }
+
+	/// Reports whether a mouse or trackpad click triggered this context action.
+	public bool isPointerTriggered() { return self.triggerKind == CONTEXT_TRIGGER_SECONDARY_CLICK || self.triggerKind == CONTEXT_TRIGGER_CONTROL_CLICK; }
+
+	/// Reports whether a keyboard accessibility shortcut triggered this context action.
+	public bool isKeyboardTriggered() { return self.triggerKind == CONTEXT_TRIGGER_KEYBOARD_MENU; }
+}
+
+/// Recognizes a stationary single-finger direct-touch long-press as a portable
+/// context action, cancelling cleanly on drag beyond `maxMovementPt`, early
+/// release, cancellation, or a second finger landing for multi-touch gestures.
+///
+/// @example Recognize a 500 ms stationary direct touch
+/// ```btrc
+/// import Library.UI.Native.App;
+/// import Library.UI.Native.ContextInteraction;
+///
+/// var recognizer = TouchLongPressRecognizer();
+/// var down = AppTouch(1LL, APP_TOUCH_BEGAN, 0.5, 0.5, 120.0, 80.0, APP_TOUCH_DIRECT);
+/// recognizer.feedTouch(AppTouchEvent(1.0, [down], 390.0, 844.0));
+/// var action = recognizer.pollTimer(1.5);
+/// if (action == null || action.triggerKind != CONTEXT_TRIGGER_TOUCH_LONG_PRESS) { return 1; }
+/// ```
+class TouchLongPressRecognizer {
+	/// Stationary hold duration in seconds required to fire (defaults to 0.5 s / 500 ms).
+	public double holdDurationSeconds = 0.5;
+	/// Maximum finger travel in logical points before cancelling (defaults to 10.0 pt).
+	public double maxMovementPt = 10.0;
+	/// Whether only direct touchscreen contacts (`APP_TOUCH_DIRECT`) arm long-presses.
+	public bool requireDirectTouch = true;
+	private bool _tracking = false;
+	private bool _fired = false;
+	private bool _awaitingAllLift = false;
+	private long long _touchId = 0LL;
+	private double _startX = 0.0;
+	private double _startY = 0.0;
+	private double _currentX = 0.0;
+	private double _currentY = 0.0;
+	private double _startTimestampSec = 0.0;
+	private AppKeyModifiers _modifiers = AppKeyModifiers(false, false, false, false);
+
+	/// Configures long-press hold duration, movement tolerance, and direct-touch filter.
+	public TouchLongPressRecognizer(double holdDurationSeconds = 0.5, double maxMovementPt = 10.0, bool requireDirectTouch = true) {
+		self.holdDurationSeconds = holdDurationSeconds < 0.0 ? 0.0 : holdDurationSeconds;
+		self.maxMovementPt = maxMovementPt < 0.0 ? 0.0 : maxMovementPt;
+		self.requireDirectTouch = requireDirectTouch;
+	}
+
+	/// Clears any pending or fired long-press state.
+	public void reset() {
+		self._tracking = false;
+		self._fired = false;
+		self._awaitingAllLift = false;
+		self._touchId = 0LL;
+		self._startX = 0.0;
+		self._startY = 0.0;
+		self._currentX = 0.0;
+		self._currentY = 0.0;
+		self._startTimestampSec = 0.0;
+		self._modifiers = AppKeyModifiers(false, false, false, false);
+	}
+
+	/// Reports whether a single-finger press is currently armed and waiting for the hold threshold.
+	public bool isPending() { return self._tracking && !self._fired; }
+
+	/// Reports whether the current touch sequence already triggered a long-press context action.
+	public bool hasFired() { return self._fired; }
+
+	/// Monotonic timestamp in seconds when the armed long-press will fire, or -1.0 when idle.
+	public double deadlineSeconds() { return self.isPending() ? self._startTimestampSec + self.holdDurationSeconds : -1.0; }
+
+	/// Remaining seconds until the armed long-press fires at `nowSeconds`, or -1.0 when idle.
+	public double remainingSeconds(double nowSeconds) {
+		if (!self.isPending()) { return -1.0; }
+		double remaining = (self._startTimestampSec + self.holdDurationSeconds) - nowSeconds;
+		return remaining > 0.0 ? remaining : 0.0;
+	}
+
+	/// Current logical X anchor of the tracked touch.
+	public double anchorX() { return self._currentX; }
+
+	/// Current logical Y anchor of the tracked touch.
+	public double anchorY() { return self._currentY; }
+
+	/// Processes a raw touch frame and returns a context action if the hold threshold elapsed.
+	public AppContextActionEvent? feedTouch(AppTouchEvent event) {
+		if (event.gesture != null) {
+			self._tracking = false;
+			self._fired = false;
+			self._awaitingAllLift = true;
+			return null;
+		}
+		if (event.isCancelled()) {
+			self.reset();
+			return null;
+		}
+		int activeCount = 0;
+		AppTouch? sole = null;
+		for touch in event.touches {
+			if (touch.isActive()) {
+				activeCount++;
+				if (activeCount == 1) { sole = touch; }
+			}
+		}
+		if (activeCount == 0) {
+			self.reset();
+			return null;
+		}
+		if (activeCount >= 2 || sole == null) {
+			// A second finger landed: cancel long-press immediately so multi-finger pan/zoom takes over.
+			self._tracking = false;
+			self._fired = false;
+			self._awaitingAllLift = true;
+			return null;
+		}
+		if (self.requireDirectTouch && !sole.isDirectTouch()) {
+			self._tracking = false;
+			self._fired = false;
+			return null;
+		}
+		if (self._awaitingAllLift) { return null; }
+		if (!self._tracking) {
+			if (sole.phase != APP_TOUCH_BEGAN) { return null; }
+			self._tracking = true;
+			self._fired = false;
+			self._touchId = sole.id;
+			self._startX = sole.x;
+			self._startY = sole.y;
+			self._currentX = sole.x;
+			self._currentY = sole.y;
+			self._startTimestampSec = event.timestamp;
+			self._modifiers = event.modifiers;
+			if (self.holdDurationSeconds <= 0.0) { return self.fireAt(event.timestamp); }
+			return null;
+		}
+		if (sole.id != self._touchId) {
+			self._tracking = false;
+			self._fired = false;
+			self._awaitingAllLift = true;
+			return null;
+		}
+		if (self._fired) {
+			self._currentX = sole.x;
+			self._currentY = sole.y;
+			return null;
+		}
+		double dx = sole.x - self._startX;
+		double dy = sole.y - self._startY;
+		if (dx * dx + dy * dy > self.maxMovementPt * self.maxMovementPt) {
+			self._tracking = false;
+			self._fired = false;
+			self._awaitingAllLift = true;
+			return null;
+		}
+		self._currentX = sole.x;
+		self._currentY = sole.y;
+		self._modifiers = event.modifiers;
+		if (event.timestamp - self._startTimestampSec >= self.holdDurationSeconds) {
+			return self.fireAt(event.timestamp);
+		}
+		return null;
+	}
+
+	/// Evaluates the stationary hold timer at monotonic timestamp `nowSeconds`.
+	public AppContextActionEvent? pollTimer(double nowSeconds) {
+		if (!self._tracking || self._fired) { return null; }
+		if (nowSeconds - self._startTimestampSec >= self.holdDurationSeconds) {
+			return self.fireAt(nowSeconds);
+		}
+		return null;
+	}
+
+	private AppContextActionEvent fireAt(double timestampSec) {
+		self._fired = true;
+		self._tracking = false;
+		self._awaitingAllLift = true;
+		unsigned long long timestampNs = timestampSec > 0.0 ? (unsigned long long)(timestampSec * 1000000000.0) : 0ULL;
+		return AppContextActionEvent(self._currentX, self._currentY, CONTEXT_TRIGGER_TOUCH_LONG_PRESS, self._modifiers, timestampNs);
+	}
+
+	/// Matches a pointer press that should immediately trigger a context action on the current platform.
+	class AppContextActionEvent? fromPointer(AppPointerEvent event) { return TouchLongPressRecognizer.fromPointerWithControlClick(event, Platform.isMacOS()); }
+
+	/// Matches a pointer press with explicit control over whether `Control+Primary` counts as a context trigger.
+	class AppContextActionEvent? fromPointerWithControlClick(AppPointerEvent event, bool controlClickEnabled) {
+		if (event.action != APP_POINTER_PRESSED) { return null; }
+		if (event.button == APP_POINTER_BUTTON_SECONDARY) {
+			return AppContextActionEvent(event.logicalX, event.logicalY, CONTEXT_TRIGGER_SECONDARY_CLICK, event.modifiers, event.timestampNs);
+		}
+		if (controlClickEnabled && !event.isDirectTouch && event.button == APP_POINTER_BUTTON_PRIMARY && event.modifiers.control) {
+			return AppContextActionEvent(event.logicalX, event.logicalY, CONTEXT_TRIGGER_CONTROL_CLICK, event.modifiers, event.timestampNs);
+		}
+		return null;
+	}
+
+	/// Matches keyboard accessibility context triggers (`Shift+F10` or the dedicated `Menu` key).
+	class AppContextActionEvent? fromKeyboard(AppKeyboardEvent event, double anchorX = 0.0, double anchorY = 0.0, unsigned long long timestampNs = 0ULL) {
+		if (event.action != APP_KEY_PRESSED) { return null; }
+		bool menuKey = event.key == APP_KEY_MENU;
+		bool shiftF10 = event.key == APP_KEY_F10 && event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.command;
+		if (!menuKey && !shiftF10) { return null; }
+		return AppContextActionEvent(anchorX, anchorY, CONTEXT_TRIGGER_KEYBOARD_MENU, event.modifiers, timestampNs);
+	}
+}
+
+/// Stateful per-view dispatcher unifying pointer secondary clicks, macOS
+/// Control+Click, 500 ms direct-touch long-presses, and `Shift+F10`/`Menu` keys.
+class ContextActionDispatcher {
+	/// Underlying touch long-press recognizer (500 ms, 10 pt drift budget).
+	public TouchLongPressRecognizer longPress;
+	/// Most recent pointer X coordinate observed inside this view.
+	public double lastAnchorX = 0.0;
+	/// Most recent pointer Y coordinate observed inside this view.
+	public double lastAnchorY = 0.0;
+	/// Whether at least one pointer coordinate has been observed inside this view.
+	public bool hasLastAnchor = false;
+
+	/// Creates a context-action dispatcher with optional custom hold duration and movement budget.
+	public ContextActionDispatcher(double holdDurationSeconds = 0.5, double maxMovementPt = 10.0, bool requireDirectTouch = true) { self.longPress = TouchLongPressRecognizer(holdDurationSeconds, maxMovementPt, requireDirectTouch); }
+
+	/// Resets all touch long-press state and cached anchor coordinates.
+	public void reset() {
+		self.longPress.reset();
+		self.lastAnchorX = 0.0;
+		self.lastAnchorY = 0.0;
+		self.hasLastAnchor = false;
+	}
+
+	/// Feeds a view-local pointer event using the active platform's Control+Click convention.
+	public AppContextActionEvent? feedPointer(AppPointerEvent event) { return self.feedPointerWithControlClick(event, Platform.isMacOS()); }
+
+	/// Feeds a view-local pointer event with explicit `Control+Primary` context-trigger control.
+	public AppContextActionEvent? feedPointerWithControlClick(AppPointerEvent event, bool controlClickEnabled) {
+		if (Math.isFinite(event.logicalX) && Math.isFinite(event.logicalY)) {
+			self.lastAnchorX = event.logicalX;
+			self.lastAnchorY = event.logicalY;
+			self.hasLastAnchor = true;
+		}
+		if (!event.isDirectTouch && event.action == APP_POINTER_PRESSED) {
+			self.longPress.reset();
+		}
+		return TouchLongPressRecognizer.fromPointerWithControlClick(event, controlClickEnabled);
+	}
+
+	/// Feeds a view-local touch frame into the long-press recognizer.
+	public AppContextActionEvent? feedTouch(AppTouchEvent event) {
+		var result = self.longPress.feedTouch(event);
+		if (result != null) {
+			self.lastAnchorX = result.logicalX;
+			self.lastAnchorY = result.logicalY;
+			self.hasLastAnchor = true;
+		}
+		return result;
+	}
+
+	/// Polls the stationary touch long-press deadline at monotonic `nowSeconds`.
+	public AppContextActionEvent? pollTimer(double nowSeconds) {
+		var result = self.longPress.pollTimer(nowSeconds);
+		if (result != null) {
+			self.lastAnchorX = result.logicalX;
+			self.lastAnchorY = result.logicalY;
+			self.hasLastAnchor = true;
+		}
+		return result;
+	}
+
+	/// Feeds a keyboard event and anchors any `Shift+F10` / `Menu` trigger at the last pointer position or fallback point.
+	public AppContextActionEvent? feedKeyboard(AppKeyboardEvent event, double fallbackX = 0.0, double fallbackY = 0.0, unsigned long long timestampNs = 0ULL) {
+		double ax = self.hasLastAnchor ? self.lastAnchorX : fallbackX;
+		double ay = self.hasLastAnchor ? self.lastAnchorY : fallbackY;
+		return TouchLongPressRecognizer.fromKeyboard(event, ax, ay, timestampNs);
+	}
+
+	/// Reports whether a direct-touch long-press timer is currently armed.
+	public bool hasPendingLongPress() { return self.longPress.isPending(); }
+
+	/// Monotonic deadline in seconds for the pending long-press, or -1.0 when idle.
+	public double nextLongPressDeadlineSeconds() { return self.longPress.deadlineSeconds(); }
+}

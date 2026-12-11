@@ -1,0 +1,17 @@
+/* Browser preferred language provider via navigator.languages. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Plurals;
+import Library.Core.Text.Strings;
+
+class LocaleProvider {
+	class Vector<string> preferredLanguages() {
+		Vector<string> result = [];
+		string raw = Strings.copy((char*)btrcWebPlatformPreferredLanguage());
+		if (!raw.isEmpty()) {
+			string norm = Plurals.normalizeTag(raw);
+			if (!norm.isEmpty()) { result.push(norm); }
+		}
+		return result;
+	}
+}

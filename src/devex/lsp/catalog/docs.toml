@@ -207,6 +207,636 @@ name = "zeroGradients"
 doc = "Clears accumulated gradients on every tracked parameter."
 
 [[members]]
+type = "AdaptiveBool"
+name = "compact"
+doc = "Sets the `compact` size-class override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "fallback"
+doc = "Sets the fallback value used when no override matches."
+
+[[members]]
+type = "AdaptiveBool"
+name = "fixed"
+doc = "Creates a constant responsive boolean returning `value` on every viewport."
+
+[[members]]
+type = "AdaptiveBool"
+name = "hasAny"
+doc = "Reports whether at least one value or fallback was configured."
+
+[[members]]
+type = "AdaptiveBool"
+name = "hybrid"
+doc = "Sets the `hybrid` modality override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "medium"
+doc = "Sets the `medium` size-class override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "pointer"
+doc = "Sets the `pointer` modality override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "regular"
+doc = "Sets the `regular` size-class override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "resolve"
+doc = "Resolves this responsive map for `metrics`, defaulting to `false` when empty."
+
+[[members]]
+type = "AdaptiveBool"
+name = "resolveWithDefault"
+doc = "Resolves this responsive map for `metrics`, returning `defaultValue` when unset."
+
+[[members]]
+type = "AdaptiveBool"
+name = "tall"
+doc = "Sets the `tall` vertical-monitor override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "touch"
+doc = "Sets the `touch` modality override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "ultrawide"
+doc = "Sets the `ultrawide` size-class override."
+
+[[members]]
+type = "AdaptiveBool"
+name = "wide"
+doc = "Sets the `wide` size-class override."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "compactSpec"
+doc = "Sets the `compact` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "fallbackSpec"
+doc = "Sets the fallback dimension token (for example `\"280\"`, `\"45pct\"`, or `\"sheet_60pct\"`)."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "fixedPoints"
+doc = "Creates a fixed point dimension."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "hasAny"
+doc = "Reports whether any dimension entry has been configured."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "hybridSpec"
+doc = "Sets the `hybrid` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "isSheetHint"
+doc = "Reports whether the resolved token for `metrics` requests sheet presentation (prefix `\"sheet_\"`)."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "mediumSpec"
+doc = "Sets the `medium` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "parseNumber"
+doc = "Parses a decimal number cleanly without raw libc calls."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "pointerSpec"
+doc = "Sets the `pointer` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "regularSpec"
+doc = "Sets the `regular` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "resolvePoints"
+doc = "Resolves this dimension into logical points relative to `referenceExtent`."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "tallSpec"
+doc = "Sets the `tall` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "touchSpec"
+doc = "Sets the `touch` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "ultrawideSpec"
+doc = "Sets the `ultrawide` dimension token."
+
+[[members]]
+type = "AdaptiveDimension"
+name = "wideSpec"
+doc = "Sets the `wide` dimension token."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "compact"
+doc = "Sets the `compact` (`< 600 pt`) size-class override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "fallback"
+doc = "Sets the fallback value used when no breakpoint or modality override matches."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "fixed"
+doc = "Creates a constant responsive double returning `value` on every viewport."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "hasAny"
+doc = "Reports whether at least one value or fallback was configured."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "hasTall"
+doc = "Reports whether an explicit `tall` override was configured."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "hybrid"
+doc = "Sets the `hybrid` (touch + pointer) modality override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "medium"
+doc = "Sets the `medium` (`600-959 pt`) size-class override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "pointer"
+doc = "Sets the `pointer` modality override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "regular"
+doc = "Sets the `regular` (`960-1439 pt`) size-class override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "resolve"
+doc = "Resolves this responsive map for `metrics`, defaulting to `0.0` when empty."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "resolveWithDefault"
+doc = "Resolves this responsive map for `metrics`, returning `defaultValue` when unset."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "tall"
+doc = "Sets the `tall` (`height > 1.2 * width` vertical monitor) override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "touch"
+doc = "Sets the `touch` modality override (also inherited by `hybrid` unless `hybrid` is set)."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "ultrawide"
+doc = "Sets the `ultrawide` (`>= 2200 pt`) size-class override."
+
+[[members]]
+type = "AdaptiveDouble"
+name = "wide"
+doc = "Sets the `wide` (`1440-2199 pt`) size-class override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "compact"
+doc = "Sets the `compact` size-class override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "fallback"
+doc = "Sets the fallback value used when no override matches."
+
+[[members]]
+type = "AdaptiveInt"
+name = "fixed"
+doc = "Creates a constant responsive integer returning `value` on every viewport."
+
+[[members]]
+type = "AdaptiveInt"
+name = "hasAny"
+doc = "Reports whether at least one value or fallback was configured."
+
+[[members]]
+type = "AdaptiveInt"
+name = "hybrid"
+doc = "Sets the `hybrid` modality override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "medium"
+doc = "Sets the `medium` size-class override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "pointer"
+doc = "Sets the `pointer` modality override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "regular"
+doc = "Sets the `regular` size-class override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "resolve"
+doc = "Resolves this responsive map for `metrics`, defaulting to `0` when empty."
+
+[[members]]
+type = "AdaptiveInt"
+name = "resolveWithDefault"
+doc = "Resolves this responsive map for `metrics`, returning `defaultValue` when unset."
+
+[[members]]
+type = "AdaptiveInt"
+name = "tall"
+doc = "Sets the `tall` vertical-monitor override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "touch"
+doc = "Sets the `touch` modality override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "ultrawide"
+doc = "Sets the `ultrawide` size-class override."
+
+[[members]]
+type = "AdaptiveInt"
+name = "wide"
+doc = "Sets the `wide` size-class override."
+
+[[members]]
+type = "AdaptiveLayout"
+name = "estimateTextWidth"
+doc = "Conservative logical width estimate in points so labels like `\"100%\"` or `\"Grid: 1/16\"` never truncate."
+
+[[members]]
+type = "AdaptiveLayout"
+name = "parsePresentationMode"
+doc = "Parses a presentation mode name (`docked`, `overlay`, `sheet`, `tab_page`, `overflow_menu`, `hidden`)."
+
+[[members]]
+type = "AdaptiveLayout"
+name = "presentationModeName"
+doc = "Stable lowercase name for an `AdaptivePresentationMode`."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "assertPassed"
+doc = "Throws a descriptive summary if any responsive layout invariant failed."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "canvasMinShare"
+doc = "Required minimum canvas area share (`0.0 .. 1.0`)."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "canvasShare"
+doc = "Measured canvas area share (`0.0 .. 1.0`)."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "canvasShareOk"
+doc = "Whether `primary_canvas` / `stage_canvas` satisfied `canvasMinShare`."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "hitTargetViolationCount"
+doc = "Number of visible interactive controls below `ViewportMetrics.minHitTargetPt()`."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "outOfBoundsCount"
+doc = "Number of out-of-bounds or safe-area-clipping visible rectangles detected."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "overflowCount"
+doc = "Number of lower-priority `flow_bar` items cleanly routed into the `...` overflow menu."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "overlapCount"
+doc = "Number of overlapping visible sibling rectangle pairs detected."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "passed"
+doc = "True when zero violations were found across overlaps, bounds, hit targets, truncation, and canvas share."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "summary"
+doc = "Concise one-line human-readable audit summary."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "truncationViolationCount"
+doc = "Number of visible widgets narrower than their `minIntrinsicWidth`."
+
+[[members]]
+type = "AdaptiveLayoutAuditResult"
+name = "violations"
+doc = "Detailed list of any violations encountered."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "addRect"
+doc = "Appends a resolved rectangle to this snapshot."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "audit"
+doc = "Verifies zero overlaps, zero clipping, safe-area compliance, hit-target floors, no truncation, and canvas share."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "canvasMinShare"
+doc = "Minimum canvas share required for this viewport."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "canvasShare"
+doc = "Measured canvas area share (`0.0 .. 1.0`)."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "findRect"
+doc = "Finds the first rectangle matching `id`, or null when absent."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "hasCanvas"
+doc = "True when this preset owns a primary canvas or stage subject to `canvasMinShare`."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "metrics"
+doc = "Viewport metrics for which this layout was solved."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "overflowItems"
+doc = "Labels/IDs of items demoted into an automatic `...` overflow menu."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "preset"
+doc = "Preset identifier (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`)."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "rects"
+doc = "All resolved logical rectangles (visible and non-visible presentation states)."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "rectsByRole"
+doc = "Returns all rectangles matching `role`."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "requireRect"
+doc = "Returns the first rectangle matching `id`, throwing when absent."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "resolvedColumns"
+doc = "Resolved column count for `grid`, `gallery`, or `inspector_form`."
+
+[[members]]
+type = "AdaptiveLayoutSnapshot"
+name = "visibleRects"
+doc = "Returns all visibly rendered rectangles in this snapshot."
+
+[[members]]
+type = "AdaptiveLayoutViolation"
+name = "detail"
+doc = "Actionable diagnostic message."
+
+[[members]]
+type = "AdaptiveLayoutViolation"
+name = "kind"
+doc = "Category (`\"overlap\"`, `\"out_of_bounds\"`, `\"canvas_share\"`, `\"hit_target\"`, `\"text_truncation\"`)."
+
+[[members]]
+type = "AdaptiveLayoutViolation"
+name = "rectId"
+doc = "Primary rect identifier involved in the violation."
+
+[[members]]
+type = "AdaptiveRect"
+name = "area"
+doc = "Logical area (`width * height`, clamped to `>= 0`)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "avoidsTruncation"
+doc = "Reports whether a visible rectangle preserves its intrinsic label/content width without clipping."
+
+[[members]]
+type = "AdaptiveRect"
+name = "bottom"
+doc = "Bottom edge coordinate (`y + height`)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "fullBleed"
+doc = "True for full-bleed stage canvases permitted to extend under safe areas while HUD controls stay inside safe insets."
+
+[[members]]
+type = "AdaptiveRect"
+name = "group"
+doc = "Sibling overlap layer (`\"docked\"`, `\"top_bar_items\"`, `\"tab_bar\"`, `\"grid\"`, `\"gallery\"`, `\"hud\"`, `\"form\"`, etc.)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "height"
+doc = "Logical height in points."
+
+[[members]]
+type = "AdaptiveRect"
+name = "hitTargetMinPt"
+doc = "Minimum required hit-target dimension in logical points for this viewport."
+
+[[members]]
+type = "AdaptiveRect"
+name = "id"
+doc = "Unique stable identifier for this slot or control."
+
+[[members]]
+type = "AdaptiveRect"
+name = "interactive"
+doc = "Whether this box represents an interactive user control."
+
+[[members]]
+type = "AdaptiveRect"
+name = "intersects"
+doc = "Reports whether this rectangle strictly overlaps `other` beyond floating-point `epsilon`."
+
+[[members]]
+type = "AdaptiveRect"
+name = "isWithinBounds"
+doc = "Reports whether this rectangle stays within `[minX, maxX] x [minY, maxY]` within `epsilon`."
+
+[[members]]
+type = "AdaptiveRect"
+name = "label"
+doc = "Human-readable label text rendered inside this box (used for audit & text-clipping checks)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "meetsHitTarget"
+doc = "Reports whether an interactive visible rectangle meets `hitTargetMinPt` in both width and height."
+
+[[members]]
+type = "AdaptiveRect"
+name = "minIntrinsicWidth"
+doc = "Minimum horizontal width required to display `label` without truncation (`0.0` when unrestricted)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "presentationMode"
+doc = "Presentation mode assigned by the responsive layout solver."
+
+[[members]]
+type = "AdaptiveRect"
+name = "right"
+doc = "Right edge coordinate (`x + width`)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "role"
+doc = "Semantic layout role (`top_bar`, `primary_canvas`, `leading_drawer`, `toolbar_item`, `grid_cell`, etc.)."
+
+[[members]]
+type = "AdaptiveRect"
+name = "scrollableVertical"
+doc = "True for vertically scrollable grid/gallery/form items whose Y coordinate may scroll below the viewport fold."
+
+[[members]]
+type = "AdaptiveRect"
+name = "visible"
+doc = "Whether this box is visibly rendered in the resolved viewport."
+
+[[members]]
+type = "AdaptiveRect"
+name = "width"
+doc = "Logical width in points."
+
+[[members]]
+type = "AdaptiveRect"
+name = "x"
+doc = "Logical left coordinate from window origin."
+
+[[members]]
+type = "AdaptiveRect"
+name = "y"
+doc = "Logical top coordinate from window origin."
+
+[[members]]
+type = "AdaptiveString"
+name = "compact"
+doc = "Sets the `compact` size-class override."
+
+[[members]]
+type = "AdaptiveString"
+name = "fallback"
+doc = "Sets the fallback value used when no override matches."
+
+[[members]]
+type = "AdaptiveString"
+name = "fixed"
+doc = "Creates a constant responsive string returning `value` on every viewport."
+
+[[members]]
+type = "AdaptiveString"
+name = "hasAny"
+doc = "Reports whether at least one value or fallback was configured."
+
+[[members]]
+type = "AdaptiveString"
+name = "hybrid"
+doc = "Sets the `hybrid` modality override."
+
+[[members]]
+type = "AdaptiveString"
+name = "medium"
+doc = "Sets the `medium` size-class override."
+
+[[members]]
+type = "AdaptiveString"
+name = "pointer"
+doc = "Sets the `pointer` modality override."
+
+[[members]]
+type = "AdaptiveString"
+name = "regular"
+doc = "Sets the `regular` size-class override."
+
+[[members]]
+type = "AdaptiveString"
+name = "resolve"
+doc = "Resolves this responsive map for `metrics`, defaulting to `\"\"` when empty."
+
+[[members]]
+type = "AdaptiveString"
+name = "resolveWithDefault"
+doc = "Resolves this responsive map for `metrics`, returning `defaultValue` when unset."
+
+[[members]]
+type = "AdaptiveString"
+name = "tall"
+doc = "Sets the `tall` vertical-monitor override."
+
+[[members]]
+type = "AdaptiveString"
+name = "touch"
+doc = "Sets the `touch` modality override."
+
+[[members]]
+type = "AdaptiveString"
+name = "ultrawide"
+doc = "Sets the `ultrawide` size-class override."
+
+[[members]]
+type = "AdaptiveString"
+name = "wide"
+doc = "Sets the `wide` size-class override."
+
+[[members]]
 type = "AdvisoryFileLock"
 name = "acquire"
 doc = "Opens or creates the file and takes the exclusive lock."
@@ -272,6 +902,46 @@ name = "exit"
 doc = "Leaves the intentional blocking scope when the target callable exits or throws."
 
 [[members]]
+type = "AppContextActionEvent"
+name = "isKeyboardTriggered"
+doc = "Reports whether a keyboard accessibility shortcut triggered this context action."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "isPointerTriggered"
+doc = "Reports whether a mouse or trackpad click triggered this context action."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "isTouchTriggered"
+doc = "Reports whether a direct touchscreen long-press triggered this context action."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "logicalX"
+doc = "Horizontal anchor position in view-local logical points."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "logicalY"
+doc = "Vertical anchor position in view-local logical points."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "modifiers"
+doc = "Modifier keys held when the context action triggered."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "timestampNs"
+doc = "Monotonic capture timestamp in nanoseconds, or 0 when unavailable."
+
+[[members]]
+type = "AppContextActionEvent"
+name = "triggerKind"
+doc = "Interaction modality that triggered this context action."
+
+[[members]]
 type = "AppError"
 name = "code"
 doc = "Machine-readable code for this result."
@@ -295,6 +965,11 @@ doc = "Command invoked when the tray row is activated."
 type = "AppKeyModifiers"
 name = "control"
 doc = "Whether Control was held."
+
+[[members]]
+type = "AppKeyModifiers"
+name = "primary"
+doc = "Reports whether the platform's primary shortcut modifier (Command on Apple, Control elsewhere) is held."
 
 [[members]]
 type = "AppKeyModifiers"
@@ -378,6 +1053,16 @@ doc = "Number of consecutive clicks reported by the provider."
 
 [[members]]
 type = "AppPointerEvent"
+name = "isContextTrigger"
+doc = "Reports whether this event should open a context menu (secondary button on all platforms, plus Control+Primary on macOS)."
+
+[[members]]
+type = "AppPointerEvent"
+name = "isDirectTouch"
+doc = "Whether this pointer event originated from a direct touchscreen contact rather than a mouse or indirect trackpad."
+
+[[members]]
+type = "AppPointerEvent"
 name = "logicalX"
 doc = "Horizontal pointer position in view-local logical coordinates."
 
@@ -390,6 +1075,11 @@ doc = "Vertical pointer position in view-local logical coordinates."
 type = "AppPointerEvent"
 name = "modifiers"
 doc = "Modifier keys held when this event was captured."
+
+[[members]]
+type = "AppPointerEvent"
+name = "timestampNs"
+doc = "Monotonic event capture timestamp in nanoseconds, or 0 when unavailable."
 
 [[members]]
 type = "AppScanCode"
@@ -450,6 +1140,11 @@ doc = "Identifier used to distinguish this item from others in the model."
 type = "AppTouch"
 name = "isActive"
 doc = "Still on the surface after this frame."
+
+[[members]]
+type = "AppTouch"
+name = "isDirectTouch"
+doc = "Reports whether this contact lies directly on the display surface rather than an indirect trackpad."
 
 [[members]]
 type = "AppTouch"
@@ -928,6 +1623,11 @@ doc = "How opening the buffer went."
 
 [[members]]
 type = "Audio"
+name = "audioBackendName"
+doc = "Canonical audio backend name for the target platform (for example \"CoreAudio\", \"ALSA\", \"WASAPI\", \"AAudio\", \"AVAudioSession\", or \"WebAudio\")."
+
+[[members]]
+type = "Audio"
 name = "createDevice"
 doc = "Opens the device provider for the platform the program was compiled for and reads its first inventory."
 
@@ -1128,6 +1828,11 @@ doc = "The backend the setup created."
 
 [[members]]
 type = "AudioSessionSetup"
+name = "backendName"
+doc = "Canonical backend name reported for this prepared session, or \"\" to use the platform name."
+
+[[members]]
+type = "AudioSessionSetup"
 name = "failed"
 doc = "A failed setup."
 
@@ -1138,13 +1843,28 @@ doc = "The inventory generation the session reports."
 
 [[members]]
 type = "AudioSessionSetup"
+name = "inputLatencyFrames"
+doc = "Negotiated hardware/driver input latency in frames."
+
+[[members]]
+type = "AudioSessionSetup"
 name = "message"
 doc = "What went wrong, for a person."
 
 [[members]]
 type = "AudioSessionSetup"
+name = "outputLatencyFrames"
+doc = "Negotiated hardware/driver output latency in frames."
+
+[[members]]
+type = "AudioSessionSetup"
 name = "prepared"
 doc = "A setup ready to become a session."
+
+[[members]]
+type = "AudioSessionSetup"
+name = "safetyOffsetFrames"
+doc = "Negotiated hardware safety offset in frames."
 
 [[members]]
 type = "AudioSessionSetup"
@@ -3392,6 +4112,166 @@ name = "uninitialize"
 doc = "Leaves the apartment through `CoUninitialize`, after every interface has been released."
 
 [[members]]
+type = "CPUDSP"
+name = "aggregate"
+doc = "Combines arbitrary `in-degree = N` aligned signals according to `mode`."
+
+[[members]]
+type = "CPUDSP"
+name = "applyGainPanRamp"
+doc = "Applies per-sample linearly smoothed stereo gain/pan ramps in place across all tracks."
+
+[[members]]
+type = "CPUDSP"
+name = "backendKind"
+doc = "Returns `DSP_BACKEND_CPU`."
+
+[[members]]
+type = "CPUDSP"
+name = "backendName"
+doc = "Returns `\"CPUDSP (N threads)\"` describing the active worker configuration."
+
+[[members]]
+type = "CPUDSP"
+name = "beginBatch"
+doc = "No-op batch begin on CPUDSP (nestable with `endBatch()`)."
+
+[[members]]
+type = "CPUDSP"
+name = "close"
+doc = "Marks this backend closed. Idempotent."
+
+[[members]]
+type = "CPUDSP"
+name = "computeChromagram"
+doc = "Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time (`numWindows * 12` floats)."
+
+[[members]]
+type = "CPUDSP"
+name = "computePeakLodPyramid"
+doc = "Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid across all tracks."
+
+[[members]]
+type = "CPUDSP"
+name = "computeYinCmndf"
+doc = "Computes YIN Cumulative Mean Normalized Difference Function (`d'(tau)`) across `minLag..maxLag`."
+
+[[members]]
+type = "CPUDSP"
+name = "createSignal"
+doc = "Allocates a new zeroed planar signal buffer."
+
+[[members]]
+type = "CPUDSP"
+name = "crossfade"
+doc = "Applies sample-accurate equal-power or linear crossfade from `a` to `b`."
+
+[[members]]
+type = "CPUDSP"
+name = "delayShift"
+doc = "Applies per-track integer delay alignment (PDC). Safe for in-place `input == output`."
+
+[[members]]
+type = "CPUDSP"
+name = "dynamicsProcessBatch"
+doc = "Runs parallel dynamics processing (Compressor, Limiter, Gate, De-Esser) and returns per-track peak GR in dB (`<= 0`)."
+
+[[members]]
+type = "CPUDSP"
+name = "effectiveThreadCount"
+doc = "Effective thread count used for multi-track batches on this host."
+
+[[members]]
+type = "CPUDSP"
+name = "endBatch"
+doc = "No-op batch end on CPUDSP."
+
+[[members]]
+type = "CPUDSP"
+name = "fdnReverbBatch"
+doc = "Runs sample-rate-invariant 8-line modulated Walsh-Hadamard FDN reverb across all tracks (zero alloc with persistent `state`)."
+
+[[members]]
+type = "CPUDSP"
+name = "fftConvolveBatch"
+doc = "Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse`."
+
+[[members]]
+type = "CPUDSP"
+name = "fftMagnitudeSpectrum"
+doc = "Computes batched Hann-windowed Radix-2 FFT magnitude spectra (`tracks * (fftSize / 2 + 1)` bins)."
+
+[[members]]
+type = "CPUDSP"
+name = "filterTptSvfBatch"
+doc = "Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels."
+
+[[members]]
+type = "CPUDSP"
+name = "firConvolveBatch"
+doc = "Runs causal FIR convolution across all tracks and channels."
+
+[[members]]
+type = "CPUDSP"
+name = "isHardwareAccelerated"
+doc = "Always returns `false`."
+
+[[members]]
+type = "CPUDSP"
+name = "measureLufsAndTruePeak"
+doc = "Measures ITU-R BS.1770-4 K-weighted LUFS and 4x 48-tap polyphase FIR true peak per track."
+
+[[members]]
+type = "CPUDSP"
+name = "measureTrackRmsAndPeak"
+doc = "Measures per-track RMS and absolute peak `[rms0, peak0, rms1, peak1, ...]`."
+
+[[members]]
+type = "CPUDSP"
+name = "modulatedDelayBatch"
+doc = "Runs parallel 1..4 voice modulated Catmull-Rom cubic fractional delay across all tracks (zero alloc with persistent `state`)."
+
+[[members]]
+type = "CPUDSP"
+name = "processChannelStripBatch"
+doc = "Runs a fused L1-cache-resident channel strip (`4-band SVF -> Dynamics -> 4x Tape Drive -> Gain/Pan`) across all tracks."
+
+[[members]]
+type = "CPUDSP"
+name = "renderPolyBlepBatch"
+doc = "Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices across all tracks in parallel."
+
+[[members]]
+type = "CPUDSP"
+name = "resampleHermiteBatch"
+doc = "Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation."
+
+[[members]]
+type = "CPUDSP"
+name = "sanitize"
+doc = "Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place."
+
+[[members]]
+type = "CPUDSP"
+name = "stats"
+doc = "Returns cumulative CPU dispatch statistics."
+
+[[members]]
+type = "CPUDSP"
+name = "tdPsolaShiftBatch"
+doc = "Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis across all tracks."
+
+[[members]]
+type = "CPUDSP"
+name = "waveshapeTanhDrive"
+doc = "Applies tanh drive saturation with optional 4x oversampling and 5 Hz DC blocker."
+
+[[members]]
+type = "CPUDSP"
+name = "workerThreads"
+doc = "Configured thread budget (`0` means auto)."
+
+[[members]]
 type = "CRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
@@ -4110,6 +4990,301 @@ doc = "Index of the item in the current ordering."
 type = "ContainerEdit"
 name = "kind"
 doc = "Discriminator identifying which form of this record is active."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "feedKeyboard"
+doc = "Feeds a keyboard event and anchors any `Shift+F10` / `Menu` trigger at the last pointer position or fallback point."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "feedPointer"
+doc = "Feeds a view-local pointer event using the active platform's Control+Click convention."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "feedPointerWithControlClick"
+doc = "Feeds a view-local pointer event with explicit `Control+Primary` context-trigger control."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "feedTouch"
+doc = "Feeds a view-local touch frame into the long-press recognizer."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "hasLastAnchor"
+doc = "Whether at least one pointer coordinate has been observed inside this view."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "hasPendingLongPress"
+doc = "Reports whether a direct-touch long-press timer is currently armed."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "lastAnchorX"
+doc = "Most recent pointer X coordinate observed inside this view."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "lastAnchorY"
+doc = "Most recent pointer Y coordinate observed inside this view."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "longPress"
+doc = "Underlying touch long-press recognizer (500 ms, 10 pt drift budget)."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "nextLongPressDeadlineSeconds"
+doc = "Monotonic deadline in seconds for the pending long-press, or -1.0 when idle."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "pollTimer"
+doc = "Polls the stationary touch long-press deadline at monotonic `nowSeconds`."
+
+[[members]]
+type = "ContextActionDispatcher"
+name = "reset"
+doc = "Resets all touch long-press state and cached anchor coordinates."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "anchorX"
+doc = "Horizontal anchor point for zoom and rotation in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "anchorY"
+doc = "Vertical anchor point for zoom and rotation in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "deltaX"
+doc = "Incremental horizontal translation for this frame in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "deltaY"
+doc = "Incremental vertical translation for this frame in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "fingerCentroids"
+doc = "Active finger contact coordinates for this frame so N-finger gestures need no custom touch tracking."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "fingerCount"
+doc = "Number of active fingers driving this frame (`0` for discrete mouse-wheel ticks)."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "hasTransform"
+doc = "Reports whether this frame carries non-trivial translation, zoom, rotation or phase transitions."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "isDirectTouch"
+doc = "Whether this frame originated from direct touchscreen contact rather than indirect trackpad or mouse input."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "isMomentum"
+doc = "Whether this frame was produced by post-release momentum decay or OS scroll momentum."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "phase"
+doc = "Lifecycle phase of this continuous transform stream."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "rotationRadians"
+doc = "Incremental angular delta in radians, counterclockwise on screen positive."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "scaleFactor"
+doc = "Incremental multiplicative scale ratio for this frame (`1.0` when unchanged)."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "scaleVelocity"
+doc = "Exponentially smoothed instantaneous log-scale rate per second (`d(ln scale)/dt`)."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "spread"
+doc = "Root-mean-square radial spread of active contacts around their centroid in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "timestampNs"
+doc = "Monotonic capture timestamp in nanoseconds, or `0` when unavailable."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "totalDeltaDistance"
+doc = "Euclidean length of this frame's translation vector in logical points."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "velocityX"
+doc = "Exponentially smoothed horizontal velocity in logical points per second."
+
+[[members]]
+type = "ContinuousTransformFrame"
+name = "velocityY"
+doc = "Exponentially smoothed vertical velocity in logical points per second."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "activeFingerCount"
+doc = "Returns the number of contacts participating in the current active touch session, or `0`."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "cancelMomentum"
+doc = "Stops any active momentum decay without disturbing ongoing touch contacts."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "clearPointerAnchor"
+doc = "Clears any explicit view-local pointer anchor so indirect touches anchor at their own surface centroid."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "currentSpread"
+doc = "Returns the current RMS radial spread around the active touch centroid in logical points."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "discreteWheelPointsPerNotch"
+doc = "Logical points per discrete mouse-wheel notch when `AppScrollEvent.precise` is false."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "feedMagnify"
+doc = "Feeds an OS magnification event into the unified transform stream, suppressed only during an active raw multi-touch session."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "feedScroll"
+doc = "Feeds a mouse-wheel or trackpad scroll event into the unified transform stream."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "feedTouch"
+doc = "Consumes one raw touch contact frame (or compositor gesture) and returns the resulting simultaneous transform frame, or null when inactive."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "isMomentumActive"
+doc = "Reports whether post-release momentum decay is currently running."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "isTouchSessionActive"
+doc = "Reports whether an active raw N-finger touch session is currently driving pan, zoom and rotation."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "magnify"
+doc = "`IViewMagnifyHandler` entry point feeding magnification gestures into this solver."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "minimumFingers"
+doc = "Minimum active fingers required to drive raw touch continuous transforms (default `2`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "minimumSpreadPt"
+doc = "Minimum RMS radial spread in points required before computing spread ratios (default `1.0`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "momentumDecayRate"
+doc = "Exponential velocity decay rate per second during post-release momentum (`v(t) = v0 * exp(-rate * t)`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "momentumStopSpeed"
+doc = "Translation speed threshold in points per second below which momentum settles and ends."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "preciseWheelZoomSensitivity"
+doc = "Log-scale zoom sensitivity per logical point of precise scroll with Primary/Control held."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "reset"
+doc = "Discards all tracked touch contacts, velocities and active momentum."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "rotationNoiseFloor"
+doc = "Angular delta floor in radians suppressing micro-jitter without locking rotation (default `0.001`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "scaleMomentumStopRate"
+doc = "Scale velocity threshold per second below which zoom momentum settles and ends."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "scroll"
+doc = "`IViewScrollHandler` entry point feeding mouse wheel and trackpad scroll events into this solver."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "setHandler"
+doc = "Installs or clears the callback invoked for every emitted `ContinuousTransformFrame`."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "setPointerAnchor"
+doc = "Supplies the current view-local pointer coordinates used as the zoom anchor for indirect trackpad touches."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "spreadNoiseFloor"
+doc = "Fractional spread change floor suppressing micro-jitter without locking zoom (default `0.0005`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "stepMomentum"
+doc = "Advances exponential post-release momentum decay by `dtSec` seconds, returning null once settled or inactive."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "touchGesture"
+doc = "`IViewTouchGestureHandler` entry point feeding compositor gestures into this solver."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "touches"
+doc = "`IViewTouchHandler` entry point feeding raw multi-touch contact frames into this solver."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "velocityRestTimeoutSeconds"
+doc = "Idle rest duration in seconds before release that zeroes fling momentum."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "velocitySmoothingAlpha"
+doc = "Exponential moving average smoothing weight for release velocity estimation (`0 < alpha <= 1`)."
+
+[[members]]
+type = "ContinuousTransformSolver"
+name = "wheelZoomSensitivity"
+doc = "Log-scale zoom sensitivity per discrete mouse-wheel notch with Primary/Control held."
 
 [[members]]
 type = "ControlEventContext"
@@ -4887,6 +6062,31 @@ name = "width"
 doc = "The texture's width."
 
 [[members]]
+type = "DSP"
+name = "create"
+doc = "Creates an `IDSP` instance for the requested backend kind."
+
+[[members]]
+type = "DSP"
+name = "createCpu"
+doc = "Creates a deterministic `CPUDSP` backend (`workerThreads = 0` auto-detects online cores; `1` pins single-threaded execution)."
+
+[[members]]
+type = "DSP"
+name = "createGpu"
+doc = "Creates a hardware-accelerated `GPUDSP` backend directly."
+
+[[members]]
+type = "DSP"
+name = "createHybrid"
+doc = "Creates an adaptive `HybridDspScheduler` with custom live-monitoring and stateful GPU crossover thresholds."
+
+[[members]]
+type = "DSP"
+name = "isGpuAvailable"
+doc = "Reports whether hardware GPU compute is available for `GPUDSP`."
+
+[[members]]
 type = "DaemonControlFiles"
 name = "absent"
 doc = "Whether nothing at all is at a path, not even a dangling symbolic link."
@@ -5497,6 +6697,886 @@ name = "timestampNs"
 doc = "Monotonic frame start timestamp in nanoseconds."
 
 [[members]]
+type = "DspBiquadParams"
+name = "a1"
+doc = "Normalized feedback coefficient for the one-sample-delayed output."
+
+[[members]]
+type = "DspBiquadParams"
+name = "a2"
+doc = "Normalized feedback coefficient for the two-sample-delayed output."
+
+[[members]]
+type = "DspBiquadParams"
+name = "b0"
+doc = "Feedforward coefficient for the current input sample."
+
+[[members]]
+type = "DspBiquadParams"
+name = "b1"
+doc = "Feedforward coefficient for the one-sample-delayed input."
+
+[[members]]
+type = "DspBiquadParams"
+name = "b2"
+doc = "Feedforward coefficient for the two-sample-delayed input."
+
+[[members]]
+type = "DspBiquadParams"
+name = "bypass"
+doc = "Unity passthrough biquad descriptor."
+
+[[members]]
+type = "DspBiquadParams"
+name = "enabled"
+doc = "Whether this biquad stage is active (`false` bypasses it)."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "drive"
+doc = "Input saturation drive multiplier for the waveshaper stage."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "driveMix"
+doc = "Wet/dry saturation blend factor in `[0, 1]`."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "driveOutputGain"
+doc = "Post-waveshaper linear output trim gain."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "driveOversample4x"
+doc = "Whether the saturation stage runs at 4x oversampling to suppress aliasing."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "dynamics"
+doc = "Dynamics stage configuration (compressor, limiter, gate, or de-esser)."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "enableDrive"
+doc = "Whether the tape-drive saturation stage is active."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "enableDynamics"
+doc = "Whether the dynamics stage is enabled."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "enableEq"
+doc = "Whether the EQ stage is enabled."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "endGainL"
+doc = "Per-track ending left-channel linear gain (empty defaults to `1.0`)."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "endGainR"
+doc = "Per-track ending right-channel linear gain (empty defaults to `1.0`)."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "eqBands"
+doc = "Up to 4 Cytomic TPT state-variable EQ bands applied in series."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "setGainPanRamp"
+doc = "Sets per-track stereo gain/pan ramp vectors applied at the output of the fused strip."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "startGainL"
+doc = "Per-track starting left-channel linear gain (empty defaults to `1.0`)."
+
+[[members]]
+type = "DspChannelStripParams"
+name = "startGainR"
+doc = "Per-track starting right-channel linear gain (empty defaults to `1.0`)."
+
+[[members]]
+type = "DspChannelStripState"
+name = "channels"
+doc = "Number of channels per track this streaming state is sized for."
+
+[[members]]
+type = "DspChannelStripState"
+name = "close"
+doc = "Releases any attached GPU ring/state buffers. Idempotent."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayBufLen"
+doc = "Active power-of-two delay ring length in frames per channel."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayCpuInitialized"
+doc = "Whether CPU modulated-delay state has been initialized."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayFallbackRingsCpu"
+doc = "Per-track heap CPU delay rings used when track storage exceeds the inline capacity."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayGpuInitialized"
+doc = "Whether GPU modulated-delay state buffers have been zero-initialized."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayInlineRingsCpu"
+doc = "Per-track inline CPU delay rings used when track storage fits within 8192 floats."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayLpCpu"
+doc = "CPU per-plane one-pole feedback damping filter memory (`tracks * channels` floats)."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayLpGpu"
+doc = "Persistent GPU buffer holding per-plane feedback damping filter states, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayRingGpu"
+doc = "Persistent GPU buffer holding batched modulated delay rings, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delaySampleCursor"
+doc = "Monotonic sample counter keeping modulated delay LFO phases continuous across blocks."
+
+[[members]]
+type = "DspChannelStripState"
+name = "delayWriteIdx"
+doc = "Current circular write index within the modulated delay ring."
+
+[[members]]
+type = "DspChannelStripState"
+name = "requireMatches"
+doc = "Verifies this state matches `spec`'s `(tracks, channels, sampleRate)`."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reset"
+doc = "Resets all filter memories, envelopes, delay lines, reverb rings, and LFO cursors to silence."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbApIdx0"
+doc = "Current write cursor in all-pass diffuser stage 0."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbApIdx1"
+doc = "Current write cursor in all-pass diffuser stage 1."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbApIdx2"
+doc = "Current write cursor in all-pass diffuser stage 2."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbApIdx3"
+doc = "Current write cursor in all-pass diffuser stage 3."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbCpuInitialized"
+doc = "Whether CPU reverb state has been initialized."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFallbackRingsCpu"
+doc = "Per-track heap CPU reverb workspaces used when `reverbStride > 24576`."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx0"
+doc = "Current write cursor in FDN delay line 0."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx1"
+doc = "Current write cursor in FDN delay line 1."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx2"
+doc = "Current write cursor in FDN delay line 2."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx3"
+doc = "Current write cursor in FDN delay line 3."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx4"
+doc = "Current write cursor in FDN delay line 4."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx5"
+doc = "Current write cursor in FDN delay line 5."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx6"
+doc = "Current write cursor in FDN delay line 6."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbFdnIdx7"
+doc = "Current write cursor in FDN delay line 7."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbGpuInitialized"
+doc = "Whether GPU reverb state buffers have been zero-initialized."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbInlineRingsCpu"
+doc = "Per-track inline CPU reverb workspaces used when `reverbStride <= 24576`."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbPreIdx"
+doc = "Current write cursor in the reverb pre-delay ring."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbRingGpu"
+doc = "Persistent GPU buffer holding batched reverb workspaces, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbSampleCursor"
+doc = "Monotonic sample counter keeping reverb LFO modulation continuous across blocks."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbStateCpu"
+doc = "CPU per-track FDN damping and output high-pass state (`tracks * 12` floats)."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbStateGpu"
+doc = "Persistent GPU buffer holding per-track FDN filter states, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "reverbStride"
+doc = "Floats allocated per track in the FDN reverb workspace."
+
+[[members]]
+type = "DspChannelStripState"
+name = "sampleRate"
+doc = "Sample rate in Hz matching the bound signal stream."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripCpuInitialized"
+doc = "Whether CPU channel-strip state arrays have been initialized for the current stream."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripGpuInitialized"
+doc = "Whether GPU channel-strip state buffers have been zero-initialized."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripPlaneCpu"
+doc = "CPU per-plane channel strip filter and DC-blocker state (`tracks * channels * 16` floats)."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripPlaneGpu"
+doc = "Persistent GPU buffer mirroring `stripPlaneCpu`, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripTrackCpu"
+doc = "CPU per-track dynamics envelope and hold state (`tracks * 4` floats)."
+
+[[members]]
+type = "DspChannelStripState"
+name = "stripTrackGpu"
+doc = "Persistent GPU buffer mirroring `stripTrackCpu`, or `null` until allocated."
+
+[[members]]
+type = "DspChannelStripState"
+name = "tracks"
+doc = "Number of tracks this streaming state is sized for."
+
+[[members]]
+type = "DspCpuDelayRing"
+name = "data"
+doc = "Inline per-track delay ring storage (`<= 8192` floats) avoiding ARC traffic on worker threads."
+
+[[members]]
+type = "DspCpuDelayRing"
+name = "processTrack"
+doc = "Runs 1..4 voice modulated Catmull-Rom cubic fractional delay directly against `self.data` with zero ARC retain/release."
+
+[[members]]
+type = "DspCpuDelayRing"
+name = "zero"
+doc = "Zeroes the first `count` floats (capped at 8192) of the inline delay ring."
+
+[[members]]
+type = "DspCpuReverbRing"
+name = "data"
+doc = "Inline per-track FDN reverb ring storage (`<= 24576` floats) avoiding ARC traffic on worker threads."
+
+[[members]]
+type = "DspCpuReverbRing"
+name = "processTrack"
+doc = "Runs 8-line modulated Walsh-Hadamard FDN reverb directly against `self.data` with zero ARC retain/release."
+
+[[members]]
+type = "DspCpuReverbRing"
+name = "zero"
+doc = "Zeroes the first `count` floats (capped at 24576) of the inline reverb ring."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "attackMs"
+doc = "Envelope attack time constant in milliseconds."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "compressor"
+doc = "Soft-knee VCA/FET style compressor preset."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "deEsser"
+doc = "Split-band or sidechain de-esser preset."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "gate"
+doc = "Noise gate with hysteresis and hold time."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "holdMs"
+doc = "Gate hold time before release begins, in milliseconds."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "hysteresisDb"
+doc = "Gate close-threshold offset below `thresholdDb`, in dB."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "isGate"
+doc = "Whether to run in noise-gate mode instead of compressor/limiter mode."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "kneeDb"
+doc = "Soft-knee transition width around `thresholdDb` in dB."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "limiter"
+doc = "Lookahead brickwall limiter preset."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "lookaheadMs"
+doc = "Lookahead buffer length in milliseconds (clamped to `[0, 20]`)."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "makeupDb"
+doc = "Post-gain-reduction makeup gain in dB."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "mix"
+doc = "Parallel wet/dry blend factor in `[0, 1]`."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "ratio"
+doc = "Compression or gating ratio (clamped to at least `1.0`)."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "releaseMs"
+doc = "Envelope release time constant in milliseconds."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "scHpfHz"
+doc = "Sidechain detector high-pass cutoff frequency in Hz (`0` disables filtering)."
+
+[[members]]
+type = "DspDynamicsParams"
+name = "thresholdDb"
+doc = "Detection threshold (or limiter ceiling) in dBFS."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "integratedLufs"
+doc = "ITU-R BS.1770-4 gated integrated loudness in LUFS."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "momentaryLufs"
+doc = "Maximum 400-ms sliding-window momentary loudness in LUFS."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "rmsDb"
+doc = "Track root-mean-square level in dBFS."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "shortTermLufs"
+doc = "Maximum 3-second sliding-window short-term loudness in LUFS."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "truePeakDb"
+doc = "Maximum 4x oversampled true-peak level in dBTP."
+
+[[members]]
+type = "DspLoudnessMetrics"
+name = "truePeakLinear"
+doc = "Maximum 4x oversampled linear true-peak amplitude."
+
+[[members]]
+type = "DspMixSlot"
+name = "delaySamples"
+doc = "Integer plugin delay compensation offset in samples."
+
+[[members]]
+type = "DspMixSlot"
+name = "endGainL"
+doc = "Linear left-channel gain at the end of the block."
+
+[[members]]
+type = "DspMixSlot"
+name = "endGainR"
+doc = "Linear right-channel gain at the end of the block."
+
+[[members]]
+type = "DspMixSlot"
+name = "muted"
+doc = "Whether the track is muted in the mix."
+
+[[members]]
+type = "DspMixSlot"
+name = "solo"
+doc = "Whether the track is soloed in the mix."
+
+[[members]]
+type = "DspMixSlot"
+name = "startGainL"
+doc = "Linear left-channel gain at the start of the block."
+
+[[members]]
+type = "DspMixSlot"
+name = "startGainR"
+doc = "Linear right-channel gain at the start of the block."
+
+[[members]]
+type = "DspMixSlot"
+name = "trackIndex"
+doc = "Zero-based index of the source track in the batched signal."
+
+[[members]]
+type = "DspModDelayParams"
+name = "baseDelayMs"
+doc = "Center delay time in milliseconds (clamped to `[0.1, 2000]`)."
+
+[[members]]
+type = "DspModDelayParams"
+name = "chorus"
+doc = "Multi-voice stereo chorus preset."
+
+[[members]]
+type = "DspModDelayParams"
+name = "dampingHz"
+doc = "One-pole low-pass cutoff in Hz applied inside the feedback loop (`0` disables damping)."
+
+[[members]]
+type = "DspModDelayParams"
+name = "feedback"
+doc = "Feedback gain in `[-0.98, 0.98]` (negative values invert phase)."
+
+[[members]]
+type = "DspModDelayParams"
+name = "flanger"
+doc = "Metallic sweeping flanger preset."
+
+[[members]]
+type = "DspModDelayParams"
+name = "lfoPhaseOffset"
+doc = "Initial LFO phase offset in radians."
+
+[[members]]
+type = "DspModDelayParams"
+name = "lfoRateHz"
+doc = "LFO modulation frequency in Hz."
+
+[[members]]
+type = "DspModDelayParams"
+name = "mix"
+doc = "Wet/dry output blend factor in `[0, 1]`."
+
+[[members]]
+type = "DspModDelayParams"
+name = "modDepthMs"
+doc = "LFO delay-time modulation excursion in milliseconds."
+
+[[members]]
+type = "DspModDelayParams"
+name = "phaser"
+doc = "Short comb/phaser sweep preset."
+
+[[members]]
+type = "DspModDelayParams"
+name = "pingPong"
+doc = "Whether stereo channels cross-feed each other in ping-pong mode."
+
+[[members]]
+type = "DspModDelayParams"
+name = "stereoDelay"
+doc = "Stereo or ping-pong feedback delay preset with HF damping."
+
+[[members]]
+type = "DspModDelayParams"
+name = "stereoSpread"
+doc = "Inter-voice stereo delay spread factor in `[0, 1]`."
+
+[[members]]
+type = "DspModDelayParams"
+name = "voices"
+doc = "Number of phase-distributed modulated delay voices (`1` to `4`)."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "detuneCents"
+doc = "Fine pitch detune offset in cents."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "endFrequencyHz"
+doc = "Ending oscillator frequency in Hz for linear pitch glide across the block."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "endGain"
+doc = "Linear amplitude gain at the end of the block."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "frequencyHz"
+doc = "Starting oscillator frequency in Hz."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "pan"
+doc = "Stereo pan position from `-1.0` (left) to `1.0` (right)."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "phase"
+doc = "Initial normalized phase in `[0, 1)`."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "pulseWidth"
+doc = "Duty cycle for square waves in `[0.05, 0.95]`."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "startGain"
+doc = "Linear amplitude gain at the start of the block."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "trackIndex"
+doc = "Zero-based destination track index in the output signal."
+
+[[members]]
+type = "DspOscVoiceParams"
+name = "waveform"
+doc = "Band-limited oscillator waveform shape."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "byRatio"
+doc = "Creates a fixed-ratio pitch shifter with formant preservation enabled by default."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "mix"
+doc = "Wet/dry output blend factor in `[0, 1]`."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "preserveFormants"
+doc = "Whether to keep the vocal formant envelope invariant during pitch shifting."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "ratioContour"
+doc = "Optional time-varying pitch-ratio contour sampled across the buffer."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "shiftRatio"
+doc = "Fixed pitch multiplier in `[0.25, 4.0]` (`2.0` shifts up one octave)."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "sibilantDryThreshold"
+doc = "Zero-crossing-rate threshold in `[0, 1]` above which unvoiced sibilants blend dry."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "sourceHz"
+doc = "Optional known source fundamental frequency in Hz (`0` uses pitch detection)."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "targetHz"
+doc = "Optional target fundamental frequency in Hz (`0` uses `shiftRatio`)."
+
+[[members]]
+type = "DspPitchShiftParams"
+name = "toFrequency"
+doc = "Creates a target-frequency tuner (`targetHz` derived against detected or supplied `sourceHz`)."
+
+[[members]]
+type = "DspReverbParams"
+name = "dampingHz"
+doc = "High-frequency low-pass damping cutoff inside the FDN feedback loop, in Hz."
+
+[[members]]
+type = "DspReverbParams"
+name = "decaySeconds"
+doc = "RT60 reverb tail decay time in seconds (clamped to `[0.1, 30]`)."
+
+[[members]]
+type = "DspReverbParams"
+name = "diffusion"
+doc = "All-pass diffuser feedback coefficient controlling echo density (`[0, 0.95]`)."
+
+[[members]]
+type = "DspReverbParams"
+name = "hall"
+doc = "Lush concert hall preset."
+
+[[members]]
+type = "DspReverbParams"
+name = "highPassHz"
+doc = "Output wet-signal high-pass cutoff frequency in Hz."
+
+[[members]]
+type = "DspReverbParams"
+name = "mix"
+doc = "Wet/dry output blend factor in `[0, 1]`."
+
+[[members]]
+type = "DspReverbParams"
+name = "modDepthMs"
+doc = "Delay-line LFO modulation depth in milliseconds."
+
+[[members]]
+type = "DspReverbParams"
+name = "modRateHz"
+doc = "Delay-line LFO modulation rate in Hz."
+
+[[members]]
+type = "DspReverbParams"
+name = "plate"
+doc = "Dense studio plate preset."
+
+[[members]]
+type = "DspReverbParams"
+name = "preDelayMs"
+doc = "Pre-delay before early diffusion in milliseconds."
+
+[[members]]
+type = "DspReverbParams"
+name = "room"
+doc = "Tight natural room preset."
+
+[[members]]
+type = "DspReverbParams"
+name = "roomSize"
+doc = "Delay-line length scaling factor (`[0.25, 2.5]`)."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "endGain"
+doc = "Linear amplitude gain at the end of the block."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "endPlaybackRate"
+doc = "Ending playback speed ratio for linear pitch-ramp interpolation."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "loopEnd"
+doc = "Exclusive loop end frame index (`<= loopStart` disables looping)."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "loopStart"
+doc = "Inclusive loop start frame index."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "pan"
+doc = "Stereo pan position from `-1.0` (left) to `1.0` (right)."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "playbackRate"
+doc = "Starting playback speed ratio (`1.0` plays at original pitch)."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "sourceTrack"
+doc = "Zero-based track index to read samples from in the source bank."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "startGain"
+doc = "Linear amplitude gain at the start of the block."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "startPosition"
+doc = "Fractional starting frame offset in the source track."
+
+[[members]]
+type = "DspSampleVoiceParams"
+name = "targetTrack"
+doc = "Zero-based track index to mix rendered audio into in the output signal."
+
+[[members]]
+type = "DspStats"
+name = "backendName"
+doc = "Human-readable description of the active backend and device."
+
+[[members]]
+type = "DspStats"
+name = "copy"
+doc = "Returns an independent copy of these statistics."
+
+[[members]]
+type = "DspStats"
+name = "cpuDispatches"
+doc = "Number of operations executed on the CPU backend."
+
+[[members]]
+type = "DspStats"
+name = "dispatches"
+doc = "Total DSP operations dispatched through this backend."
+
+[[members]]
+type = "DspStats"
+name = "gpuDispatches"
+doc = "Number of operations executed on the GPU backend."
+
+[[members]]
+type = "DspStats"
+name = "isHardwareGpu"
+doc = "Whether this backend executes on a hardware GPU compute device."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "allpass"
+doc = "All-pass phase rotation band at `cutoffHz` with resonance `q`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "bandpass"
+doc = "Band-pass band at `cutoffHz` with resonance `q`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "cutoffHz"
+doc = "Corner or center frequency in Hz."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "enabled"
+doc = "Whether this EQ band is active (`false` bypasses it)."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "gainDb"
+doc = "Boost or cut in dB for peak and shelf modes."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "highShelf"
+doc = "High-shelf EQ band at `cutoffHz`, slope `q`, and `gainDb`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "highpass"
+doc = "High-pass band at `cutoffHz` with resonance `q`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "lowShelf"
+doc = "Low-shelf EQ band at `cutoffHz`, slope `q`, and `gainDb`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "lowpass"
+doc = "Low-pass band at `cutoffHz` with resonance `q`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "mode"
+doc = "Filter response topology for this band."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "notch"
+doc = "Notch band at `cutoffHz` with resonance `q`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "peak"
+doc = "Bell/peaking EQ band at `cutoffHz`, resonance `q`, and `gainDb`."
+
+[[members]]
+type = "DspSvfBandParams"
+name = "q"
+doc = "Resonance or shelf slope factor."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "audioBackendName"
+doc = "Canonical audio backend name (for example \"CoreAudio\", \"ALSA\", \"PipeWire / PulseAudio\", \"WASAPI\", \"AAudio\", \"AVAudioSession\", or \"WebAudio\")."
+
+[[members]]
 type = "DuplexAudioNegotiatedFormat"
 name = "bufferFrames"
 doc = "The most frames one callback block carries."
@@ -5518,6 +7598,11 @@ doc = "The format of the callback's input samples."
 
 [[members]]
 type = "DuplexAudioNegotiatedFormat"
+name = "inputLatencyFrames"
+doc = "Hardware/driver input latency in frames (0 for output-only sessions or when unreported)."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
 name = "inventoryGeneration"
 doc = "The inventory generation the provider reports for the session."
 
@@ -5530,6 +7615,21 @@ doc = "The output device."
 type = "DuplexAudioNegotiatedFormat"
 name = "outputFormat"
 doc = "The format of the callback's output samples."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "outputLatencyFrames"
+doc = "Hardware/driver output latency in frames (0 when unreported)."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "roundTripLatencyMs"
+doc = "Estimated end-to-end audio latency in milliseconds including callback buffering and driver/hardware latency."
+
+[[members]]
+type = "DuplexAudioNegotiatedFormat"
+name = "safetyOffsetFrames"
+doc = "Hardware safety offset in frames reported by the driver (0 when unsupported)."
 
 [[members]]
 type = "DuplexAudioOpenRequest"
@@ -5583,6 +7683,11 @@ doc = "Checks the request against a snapshot, as a provider does before it opens
 
 [[members]]
 type = "DuplexAudioSession"
+name = "audioBackendName"
+doc = "Canonical name of the audio backend serving this session."
+
+[[members]]
+type = "DuplexAudioSession"
 name = "close"
 doc = "Releases the native stream."
 
@@ -5603,8 +7708,28 @@ doc = "The formats the callback sees."
 
 [[members]]
 type = "DuplexAudioSession"
+name = "inputLatencyFrames"
+doc = "Hardware/driver input latency in frames for this session."
+
+[[members]]
+type = "DuplexAudioSession"
 name = "isOpen"
 doc = "Whether the session has not been closed yet."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "outputLatencyFrames"
+doc = "Hardware/driver output latency in frames for this session."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "roundTripLatencyMs"
+doc = "Estimated end-to-end audio latency in milliseconds for this session."
+
+[[members]]
+type = "DuplexAudioSession"
+name = "safetyOffsetFrames"
+doc = "Hardware safety offset in frames for this session."
 
 [[members]]
 type = "DuplexAudioSession"
@@ -5983,8 +8108,18 @@ doc = "Reads a whole file in the directory."
 
 [[members]]
 type = "ExclusiveFileLease"
+name = "removeRegularChildAtomically"
+doc = "Removes a file in the directory without forcing a storage-barrier sync."
+
+[[members]]
+type = "ExclusiveFileLease"
 name = "removeRegularChildDurably"
 doc = "Removes a file in the directory, then syncs the directory."
+
+[[members]]
+type = "ExclusiveFileLease"
+name = "replaceRegularChildAtomically"
+doc = "Atomically replaces a file's contents via temporary file and rename without forcing storage-barrier syncs."
 
 [[members]]
 type = "ExclusiveFileLease"
@@ -8457,6 +10592,171 @@ name = "submitAndWait"
 doc = "Submits and blocks until the work finished. Throws \"GPU work did not finish within <n> ms\" when the time runs out (the work continues) and \"GPU work failed: <message>\" when it failed."
 
 [[members]]
+type = "GPUDSP"
+name = "aggregate"
+doc = "Combines arbitrary `in-degree = N` aligned signals in parallel on the GPU in one command batch."
+
+[[members]]
+type = "GPUDSP"
+name = "applyGainPanRamp"
+doc = "Applies per-sample linearly smoothed stereo gain/pan ramps across all tracks in parallel on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "backendKind"
+doc = "Returns `DSP_BACKEND_GPU`."
+
+[[members]]
+type = "GPUDSP"
+name = "backendName"
+doc = "Returns the active hardware GPU backend description."
+
+[[members]]
+type = "GPUDSP"
+name = "beginBatch"
+doc = "Begins a single-submit GPU command recording batch (nestable)."
+
+[[members]]
+type = "GPUDSP"
+name = "close"
+doc = "Releases all pooled GPU buffers and closes the persistent device. Idempotent."
+
+[[members]]
+type = "GPUDSP"
+name = "computeChromagram"
+doc = "Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time in parallel on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "computePeakLodPyramid"
+doc = "Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid on GPU in one batch."
+
+[[members]]
+type = "GPUDSP"
+name = "computeYinCmndf"
+doc = "Computes the YIN CMNDF difference function across `minLag..maxLag` in parallel on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "createSignal"
+doc = "Allocates a new signal buffer (GPU storage attaches lazily on first dispatch)."
+
+[[members]]
+type = "GPUDSP"
+name = "crossfade"
+doc = "Applies a sample-accurate equal-power or linear crossfade from `a` to `b` on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "delayShift"
+doc = "Applies parallel integer per-track delay shifts on GPU. Safe for in-place `input == output`."
+
+[[members]]
+type = "GPUDSP"
+name = "deviceBufferOf"
+doc = "Returns the underlying `GPUBuffer<float>` currently attached to `signal` on this `GPUDSP`, if any."
+
+[[members]]
+type = "GPUDSP"
+name = "dynamicsProcessBatch"
+doc = "Runs parallel dynamics processing (Compressor, Limiter, Gate, De-Esser) on GPU and returns per-track peak GR in dB."
+
+[[members]]
+type = "GPUDSP"
+name = "endBatch"
+doc = "Ends a GPU command recording batch and submits all accumulated commands with one barrier when depth reaches zero."
+
+[[members]]
+type = "GPUDSP"
+name = "fdnReverbBatch"
+doc = "Runs block-exact 8-line parallel modulated Hadamard FDN reverb on GPU (zero per-block clearing with `state`)."
+
+[[members]]
+type = "GPUDSP"
+name = "fftConvolveBatch"
+doc = "Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse` on GPU in one batch."
+
+[[members]]
+type = "GPUDSP"
+name = "fftMagnitudeSpectrum"
+doc = "Computes parallel batched Radix-2 FFT magnitude spectra on GPU in a single command batch."
+
+[[members]]
+type = "GPUDSP"
+name = "filterTptSvfBatch"
+doc = "Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "firConvolveBatch"
+doc = "Runs parallel causal FIR convolution across all tracks, channels, and frames on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "isAvailable"
+doc = "Reports whether a hardware GPU compute device can be opened on this host. Never throws."
+
+[[members]]
+type = "GPUDSP"
+name = "isHardwareAccelerated"
+doc = "Reports whether operations execute on hardware GPU compute."
+
+[[members]]
+type = "GPUDSP"
+name = "measureLufsAndTruePeak"
+doc = "Measures ITU-R BS.1770-4 K-weighted LUFS and 4x 48-tap polyphase FIR true peak per track on GPU in one batch."
+
+[[members]]
+type = "GPUDSP"
+name = "measureTrackRmsAndPeak"
+doc = "Measures per-track RMS and absolute peak in parallel on GPU via two-pass chunked reduction."
+
+[[members]]
+type = "GPUDSP"
+name = "modulatedDelayBatch"
+doc = "Runs block-exact parallel 1..4 voice modulated Catmull-Rom cubic fractional delay across all tracks on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "processChannelStripBatch"
+doc = "Runs a fused single-pass register-resident channel strip (`4-band SVF -> Dynamics -> 4x Tape Drive -> Gain/Pan`) on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "renderPolyBlepBatch"
+doc = "Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices in parallel on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "resampleHermiteBatch"
+doc = "Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "sanitize"
+doc = "Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "shaderCatalogCount"
+doc = "References every compute shader entry so ahead-of-time shader emitters retain all 57 DSP kernels."
+
+[[members]]
+type = "GPUDSP"
+name = "stats"
+doc = "Returns cumulative GPU dispatch statistics."
+
+[[members]]
+type = "GPUDSP"
+name = "tdPsolaShiftBatch"
+doc = "Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis on GPU."
+
+[[members]]
+type = "GPUDSP"
+name = "waveshapeTanhDrive"
+doc = "Applies parallel tanh saturation (1x or 4x oversampled) + 5 Hz DC removal on GPU in one batch."
+
+[[members]]
 type = "GPUDevice"
 name = "backend"
 doc = "Returns the backend that opened the device."
@@ -10043,6 +12343,11 @@ doc = "Pop a native context menu up over `view` at view-local (x, y), never insi
 
 [[members]]
 type = "GUI"
+name = "supportsSystemSymbol"
+doc = "Reports whether the active GUI provider can render the named system symbol on buttons."
+
+[[members]]
+type = "GUI"
 name = "touchCapability"
 doc = "Which raw touch streams IView.onTouch delivers on this target, and why the others are missing. Needs no initialized application."
 
@@ -11180,6 +13485,161 @@ doc = "Starts a pool of workers that run a handler."
 type = "HostWorkerPools"
 name = "suggestedWorkers"
 doc = "How many workers suit this host when the caller has no preference."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "aggregate"
+doc = "Combines signals on GPU when available (or CPU for tiny single-track buffers / CPU fallback)."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "applyGainPanRamp"
+doc = "Routes small live slices to CPUDSP and larger multi-track buffers to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "backendKind"
+doc = "Returns `DSP_BACKEND_AUTO`."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "backendName"
+doc = "Reports the active hybrid scheduler configuration and underlying GPU device if present."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "beginBatch"
+doc = "Begins a single-submit GPU command recording batch when hardware GPU is active (nestable)."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "close"
+doc = "Closes both underlying backends. Idempotent."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "computeChromagram"
+doc = "Dispatches chromagram extraction to GPUDSP whenever hardware GPU is available."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "computePeakLodPyramid"
+doc = "Dispatches multi-level peak LOD pyramid reduction to GPUDSP whenever hardware GPU is available."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "computeYinCmndf"
+doc = "Dispatches YIN CMNDF pitch analysis to GPUDSP whenever hardware GPU is available."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "createSignal"
+doc = "Allocates a new zeroed planar signal buffer."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "crossfade"
+doc = "Routes small live slices to CPUDSP and larger buffers to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "delayShift"
+doc = "Routes small live slices to CPUDSP and larger buffers to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "dynamicsProcessBatch"
+doc = "Routes low-track-count dynamics to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "endBatch"
+doc = "Ends a GPU command recording batch and flushes pending GPU dispatches."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "fdnReverbBatch"
+doc = "Routes low-track-count FDN reverb to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "fftConvolveBatch"
+doc = "Dispatches partitioned FFT convolution to GPUDSP whenever hardware GPU is available (or CPU for tiny slices)."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "fftMagnitudeSpectrum"
+doc = "Dispatches FFT magnitude analysis to GPUDSP whenever hardware GPU is available."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "filterTptSvfBatch"
+doc = "Routes low-track-count SVF filters to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "firConvolveBatch"
+doc = "Routes small live slices to CPUDSP and multi-track FIR batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "isHardwareAccelerated"
+doc = "Reports whether a hardware GPU compute backend is active for offloaded workloads."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "measureLufsAndTruePeak"
+doc = "Routes low-track-count LUFS/true-peak metering to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "measureTrackRmsAndPeak"
+doc = "Routes small live slices to CPUDSP and multi-track metering to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "modulatedDelayBatch"
+doc = "Routes low-track-count modulated delay to multi-core CPUDSP and wide/GPU-resident batches to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "processChannelStripBatch"
+doc = "Routes fused channel strips to multi-core CPUDSP below crossover and GPUDSP at/above crossover or when GPU-resident."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "renderPolyBlepBatch"
+doc = "Dispatches PolyBLEP oscillator synthesis to GPUDSP for multi-track/large blocks."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "resampleHermiteBatch"
+doc = "Dispatches Hermite sample voice playback to GPUDSP for multi-track/large blocks."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "sanitize"
+doc = "Routes small live slices to CPUDSP and larger buffers to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "statefulGpuTrackThreshold"
+doc = "Empirical track-count crossover at or above which stateful per-track ops offload to GPUDSP."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "stats"
+doc = "Returns combined CPU + GPU dispatch counters."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "tdPsolaShiftBatch"
+doc = "Dispatches TD-PSOLA pitch/formant resynthesis to GPUDSP for multi-track/long blocks."
+
+[[members]]
+type = "HybridDspScheduler"
+name = "waveshapeTanhDrive"
+doc = "Routes small live slices to CPUDSP and larger or oversampled wavefronts to GPUDSP."
 
 [[members]]
 type = "IPv4Address"
@@ -15392,6 +17852,36 @@ name = "choose"
 doc = "Delivers an eligible action to the retained menu handler. Returns false after cancellation or for an unavailable action."
 
 [[members]]
+type = "MerkleWaveScheduler"
+name = "clearCache"
+doc = "Drops all cached signal and LOD entries."
+
+[[members]]
+type = "MerkleWaveScheduler"
+name = "evaluate"
+doc = "Evaluates all dirty nodes in `graph` wave-by-wave on `dsp`, reusing cached `SignalBuffer` and `SignalPeakLod` entries for unchanged subtrees."
+
+[[members]]
+type = "MerkleWaveScheduler"
+name = "invalidate"
+doc = "Drops the cached entry for `nodeId`."
+
+[[members]]
+type = "MerkleWaveScheduler"
+name = "lodOf"
+doc = "Returns the cached `SignalPeakLod` pyramid for `nodeId`, or `null` if not cached."
+
+[[members]]
+type = "MerkleWaveScheduler"
+name = "merkleHashOf"
+doc = "Returns the cached SHA-256 Merkle hash for `nodeId`, or empty string if absent."
+
+[[members]]
+type = "MerkleWaveScheduler"
+name = "outputOf"
+doc = "Returns the cached `SignalBuffer` produced for `nodeId`, or `null` if not cached."
+
+[[members]]
 type = "MonotonicClock"
 name = "before"
 doc = "Whether a deadline is still in the future."
@@ -15425,6 +17915,11 @@ doc = "The current monotonic time in nanoseconds."
 type = "MonotonicClock"
 name = "remaining"
 doc = "The milliseconds left before a deadline."
+
+[[members]]
+type = "MountedWindow"
+name = "applyViewport"
+doc = "Applies `metrics` to every mounted adaptive layout target in this window without rebuilding controls."
 
 [[members]]
 type = "MountedWindow"
@@ -15465,6 +17960,11 @@ doc = "Reports whether this mounted window has been closed."
 type = "MountedWindow"
 name = "labels"
 doc = "Mounted native labels in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "lastViewportMetrics"
+doc = "Most recent `ViewportMetrics` applied to mounted adaptive layouts, or null if none."
 
 [[members]]
 type = "MountedWindow"
@@ -16193,6 +18693,16 @@ doc = "Writes text to the child's standard input."
 
 [[members]]
 type = "Platform"
+name = "altModifierLabel"
+doc = "Display label for the platform's alternate modifier (\"Option\" on Apple, \"Alt\" elsewhere)."
+
+[[members]]
+type = "Platform"
+name = "appConfigDirectory"
+doc = "Per-user application configuration directory path for `appName` without creating it on disk."
+
+[[members]]
+type = "Platform"
 name = "cpuCount"
 doc = "The number of logical CPU cores currently online on this machine."
 
@@ -16210,6 +18720,11 @@ doc = "Stops the system from writing a core file if the process crashes, so secr
 type = "Platform"
 name = "euid"
 doc = "The effective user id of the process: the identity its permissions are checked against."
+
+[[members]]
+type = "Platform"
+name = "hostSummary"
+doc = "Human-readable OS and architecture summary for the running target (for example \"macOS (arm64)\" or \"Linux (x86_64)\")."
 
 [[members]]
 type = "Platform"
@@ -16258,6 +18773,11 @@ doc = "Whether the platform has POSIX paths, permissions and process identity."
 
 [[members]]
 type = "Platform"
+name = "isWeb"
+doc = "Whether the program was compiled for WebAssembly in the browser."
+
+[[members]]
+type = "Platform"
 name = "isWindows"
 doc = "Whether the program was compiled for Windows."
 
@@ -16265,6 +18785,11 @@ doc = "Whether the program was compiled for Windows."
 type = "Platform"
 name = "openPath"
 doc = "Opens a local file or directory with the operating system's default handler."
+
+[[members]]
+type = "Platform"
+name = "osName"
+doc = "Canonical operating-system name for the target (\"macOS\", \"Linux\", \"Windows\", \"Android\", \"iOS\", or \"Web\")."
 
 [[members]]
 type = "Platform"
@@ -16285,6 +18810,16 @@ doc = "First available tag from `preferredLanguages()`, or `fallback` when empty
 type = "Platform"
 name = "preferredLanguages"
 doc = "Ordered BCP-47 tags from OS user settings, most preferred first."
+
+[[members]]
+type = "Platform"
+name = "primaryModifierIsCommand"
+doc = "Whether primary shortcuts use Command (Apple platforms and Apple-browser Web) instead of Control."
+
+[[members]]
+type = "Platform"
+name = "primaryModifierLabel"
+doc = "Display label for the platform's primary shortcut modifier (\"Cmd\" on Apple, \"Ctrl\" elsewhere)."
 
 [[members]]
 type = "Platform"
@@ -16320,6 +18855,11 @@ doc = "The real user id of the process."
 type = "Platform"
 name = "unsetEnv"
 doc = "Removes an environment variable of the running process."
+
+[[members]]
+type = "PlatformAudioDeviceProvider"
+name = "audioBackendName"
+doc = "Canonical name of the audio backend powering this provider."
 
 [[members]]
 type = "PlatformAudioDeviceProvider"
@@ -16713,8 +19253,18 @@ doc = "Package plumbing behind `ExclusiveFileLease.close`; call that instead."
 
 [[members]]
 type = "PrivateDirectory"
+name = "removeRegularChildAtomicallyForLease"
+doc = "Package plumbing behind `ExclusiveFileLease.removeRegularChildAtomically`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
 name = "removeRegularChildDurablyForLease"
 doc = "Package plumbing behind `ExclusiveFileLease.removeRegularChildDurably`; call that instead."
+
+[[members]]
+type = "PrivateDirectory"
+name = "replaceRegularChildAtomicallyForLease"
+doc = "Package plumbing behind `ExclusiveFileLease.replaceRegularChildAtomically`; call that instead."
 
 [[members]]
 type = "PrivateDirectory"
@@ -18720,6 +21270,251 @@ doc = "Throws when the batch is closed/submitted or when a render pass is open."
 type = "RequireUIThread"
 name = "enter"
 doc = "Asserts that the current thread is the native UI thread."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "compactLaptop"
+doc = "Compact laptop geometry: 1280x800 @ 2x pointer (regular, landscape)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "find"
+doc = "Finds a standard profile by its stable name, or returns null when unknown."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "ipadLandscape"
+doc = "iPad landscape geometry: 1024x768 @ 2x hybrid touch + trackpad/pointer (regular, landscape)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "phonePortrait"
+doc = "Phone portrait geometry: 390x844 @ 3x direct touch (compact, tall, iOS-style safe insets)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "pointerProfiles"
+doc = "Returns the subset of standard profiles that support fine pointer input (pointer and hybrid)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "profileCount"
+doc = "Returns the number of standard profiles in the Director stress-test matrix (7)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "standardDesktop"
+doc = "Standard desktop geometry: 1440x900 @ 2x pointer (wide, landscape)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "standardProfiles"
+doc = "Returns all 7 mandatory Director stress-test screen geometries in ascending complexity order."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "sweep"
+doc = "Runs `check` against all 7 standard profiles and returns the aggregated sweep result."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "sweepProfiles"
+doc = "Runs `check` against a custom profile list and returns the aggregated sweep result."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "tabletPortrait"
+doc = "Tablet portrait geometry: 768x1024 @ 2x direct touch (medium, tall)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "tallVertical"
+doc = "Vertical desktop monitor geometry: 1080x1920 @ 2x pointer (regular, portrait, tall)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "touchProfiles"
+doc = "Returns the subset of standard profiles that support direct touch (touch and hybrid)."
+
+[[members]]
+type = "ResponsiveLayoutMatrix"
+name = "wideStudio"
+doc = "Wide studio display geometry: 2560x1440 @ 2x pointer (ultrawide, landscape)."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "assertPassed"
+doc = "Throws an actionable failure message when any profile failed the sweep."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "failedProfiles"
+doc = "Names of profiles whose check returned false."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "passed"
+doc = "True when every profile in the sweep passed verification."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "passedProfiles"
+doc = "Number of viewport profiles that satisfied the check."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "summary"
+doc = "Human-readable one-line summary of the sweep outcome."
+
+[[members]]
+type = "ResponsiveSweepResult"
+name = "totalProfiles"
+doc = "Total number of viewport profiles tested."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "backingScale"
+doc = "Physical pixels per logical point."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "classifyOrientation"
+doc = "Classifies aspect orientation with a 5% square tolerance around 1:1."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "classifySizeClass"
+doc = "Classifies a logical dimension in points into the canonical size class."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "heightClass"
+doc = "Height-based responsive size class."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "isDesktop"
+doc = "Reports whether this profile models a desktop workstation form factor."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "isPhone"
+doc = "Reports whether this profile models a phone form factor."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "isTablet"
+doc = "Reports whether this profile models a tablet form factor."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "isTall"
+doc = "Reports whether height exceeds `1.2 * width`."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "logicalHeight"
+doc = "Logical viewport height in points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "logicalWidth"
+doc = "Logical viewport width in points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "minHitTargetPt"
+doc = "Minimum interactive hit-target size in logical points: 44 pt for touch/hybrid, 24 pt for pointer."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "modality"
+doc = "Primary input modality for this screen geometry."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "modalityCode"
+doc = "Native modality integer (`0 = pointer`, `1 = touch`, `2 = hybrid`) matching `ViewportMetrics.modalityFromNativeCode`."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "modalityName"
+doc = "Stable lowercase name for this profile's input modality."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "name"
+doc = "Stable machine-readable profile name (for example `\"phone_portrait\"`)."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "orientation"
+doc = "Aspect orientation derived from `logicalWidth` and `logicalHeight`."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "orientationName"
+doc = "Stable lowercase name for this profile's orientation."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "pixelHeight"
+doc = "Physical backing height in pixels."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "pixelWidth"
+doc = "Physical backing width in pixels."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "safeAreaBottom"
+doc = "Bottom safe-area inset in logical points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "safeAreaLeft"
+doc = "Left safe-area inset in logical points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "safeAreaRight"
+doc = "Right safe-area inset in logical points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "safeAreaTop"
+doc = "Top safe-area inset in logical points."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "sizeClass"
+doc = "Width-based responsive size class."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "sizeClassName"
+doc = "Stable lowercase name for this profile's width size class."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "supportsPointer"
+doc = "Reports whether this profile includes fine pointer input."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "supportsTouch"
+doc = "Reports whether this profile includes direct touch input."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "usableHeight"
+doc = "Logical height after subtracting vertical safe-area insets."
+
+[[members]]
+type = "ResponsiveViewportProfile"
+name = "usableWidth"
+doc = "Logical width after subtracting horizontal safe-area insets."
 
 [[members]]
 type = "RotateGesture"
@@ -20832,6 +23627,631 @@ name = "redact"
 doc = "Replaces a secret in a command line with \"***\", including the forms shell quoting gives it."
 
 [[members]]
+type = "SignalBuffer"
+name = "at"
+doc = "Reads a single sample at `(track, channel, frame)`."
+
+[[members]]
+type = "SignalBuffer"
+name = "clone"
+doc = "Returns a deep copy of this signal buffer."
+
+[[members]]
+type = "SignalBuffer"
+name = "close"
+doc = "Releases any attached GPU buffer storage. Safe to call repeatedly."
+
+[[members]]
+type = "SignalBuffer"
+name = "cpuDirty"
+doc = "Whether host `data` has newer samples than `gpuBuffer` and must be uploaded before GPU reads."
+
+[[members]]
+type = "SignalBuffer"
+name = "data"
+doc = "Host float32 storage laid out in planar `[track][channel][frame]` order."
+
+[[members]]
+type = "SignalBuffer"
+name = "ensureCpuResident"
+doc = "Synchronizes GPU-resident samples back to CPU `data` when `gpuDirty` is set."
+
+[[members]]
+type = "SignalBuffer"
+name = "fromArray"
+doc = "Constructs a planar signal buffer from a flat `Array<float>` of length `spec.totalSamples()`."
+
+[[members]]
+type = "SignalBuffer"
+name = "fromFlat"
+doc = "Constructs a planar signal buffer from a flat `Vector<float>` of length `spec.totalSamples()`."
+
+[[members]]
+type = "SignalBuffer"
+name = "gpuBuffer"
+doc = "Lazily attached GPU residency handle owned by `GPUDSP`, or `null` when CPU-only."
+
+[[members]]
+type = "SignalBuffer"
+name = "gpuDirty"
+doc = "Whether `gpuBuffer` has newer samples than host `data` and must be read back before CPU reads."
+
+[[members]]
+type = "SignalBuffer"
+name = "markCpuModified"
+doc = "Marks CPU data as the authoritative copy after host mutation."
+
+[[members]]
+type = "SignalBuffer"
+name = "markGpuModified"
+doc = "Marks GPU buffer storage as the authoritative copy after a device write."
+
+[[members]]
+type = "SignalBuffer"
+name = "sampleIndex"
+doc = "Computes the checked flat planar offset for `(track, channel, frame)`."
+
+[[members]]
+type = "SignalBuffer"
+name = "set"
+doc = "Writes a single sample at `(track, channel, frame)`."
+
+[[members]]
+type = "SignalBuffer"
+name = "spec"
+doc = "Dimensions and sample rate of this planar signal buffer."
+
+[[members]]
+type = "SignalBuffer"
+name = "toArray"
+doc = "Copies all planar samples into an independent `Array<float>`."
+
+[[members]]
+type = "SignalBuffer"
+name = "toFlat"
+doc = "Copies all planar samples into a flat `Vector<float>`."
+
+[[members]]
+type = "SignalBuffer"
+name = "zero"
+doc = "Zeroes all samples in the buffer."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "close"
+doc = "Detaches this slot from the owning table and recycles or closes the backing GPU buffer. Idempotent."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "elementCount"
+doc = "Number of float32 elements allocated in the backing GPU buffer, or 0 if closed."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "isOpen"
+doc = "Reports whether the backing GPU buffer allocation is still open."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "ownerToken"
+doc = "Unique backend instance token identifying the owning `GPUDSP` device."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "readInto"
+doc = "Reads `count` float32 samples from the backing GPU buffer into host `destination`."
+
+[[members]]
+type = "SignalGpuBufferSlot"
+name = "slotId"
+doc = "Slot index inside the owning `GPUDSP` signal table, or `-1` after closing."
+
+[[members]]
+type = "SignalGraph"
+name = "addNode"
+doc = "Adds or replaces a node by `node.id`."
+
+[[members]]
+type = "SignalGraph"
+name = "compilePlan"
+doc = "Compiles the graph using Kahn's algorithm, rejecting cycles and computing level-parallel waves, topological PDC delays, and bottom-up SHA-256 Merkle hashes."
+
+[[members]]
+type = "SignalGraph"
+name = "connect"
+doc = "Connects `fromId -> toId` with optional weight and sidechain flag."
+
+[[members]]
+type = "SignalGraph"
+name = "disconnect"
+doc = "Removes all edges matching `fromId -> toId`."
+
+[[members]]
+type = "SignalGraph"
+name = "incomingEdges"
+doc = "Returns all incoming edges targeting `nodeId`."
+
+[[members]]
+type = "SignalGraph"
+name = "node"
+doc = "Returns the node with `id`, or `null` if absent."
+
+[[members]]
+type = "SignalGraph"
+name = "nodeCount"
+doc = "Number of nodes currently in the graph."
+
+[[members]]
+type = "SignalGraph"
+name = "removeNode"
+doc = "Removes a node and any incident edges."
+
+[[members]]
+type = "SignalGraphCacheEntry"
+name = "merkleHash"
+doc = "Transitive SHA-256 Merkle hash that validates this cached output."
+
+[[members]]
+type = "SignalGraphCacheEntry"
+name = "nodeId"
+doc = "Identifier of the cached graph node."
+
+[[members]]
+type = "SignalGraphCacheEntry"
+name = "peakLod"
+doc = "Cached waveform peak/RMS LOD pyramid for `signal`, or `null` if not computed."
+
+[[members]]
+type = "SignalGraphCacheEntry"
+name = "signal"
+doc = "Cached output `SignalBuffer` produced when the node was last evaluated."
+
+[[members]]
+type = "SignalGraphEdge"
+name = "fromId"
+doc = "Identifier of the upstream source node."
+
+[[members]]
+type = "SignalGraphEdge"
+name = "isSidechain"
+doc = "Whether this edge supplies a sidechain detector signal rather than primary audio."
+
+[[members]]
+type = "SignalGraphEdge"
+name = "toId"
+doc = "Identifier of the downstream destination node."
+
+[[members]]
+type = "SignalGraphEdge"
+name = "weight"
+doc = "Linear edge gain weight used during weighted aggregation."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "cacheHits"
+doc = "Number of nodes reused from the Merkle cache without re-execution."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "cacheMisses"
+doc = "Number of nodes that missed cache validation and required evaluation."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "lodsComputed"
+doc = "Number of waveform peak LOD pyramids recomputed during this pass."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "nodesEvaluated"
+doc = "Number of nodes executed on the `IDSP` backend during this pass."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "totalNodes"
+doc = "Total number of nodes in the compiled graph plan."
+
+[[members]]
+type = "SignalGraphEvalStats"
+name = "waveCount"
+doc = "Number of level-parallel wavefronts in the plan."
+
+[[members]]
+type = "SignalGraphNode"
+name = "aggregate"
+doc = "Bus / Track Stack / Alt Lane aggregation node combining arbitrary `in-degree = N` upstream signals."
+
+[[members]]
+type = "SignalGraphNode"
+name = "aggregationMode"
+doc = "Combination strategy used by a `SIGNAL_NODE_AGGREGATE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "bypassed"
+doc = "Whether this node passes its upstream audio through unchanged with zero added latency."
+
+[[members]]
+type = "SignalGraphNode"
+name = "crossfadeEqualPower"
+doc = "Whether `SIGNAL_NODE_CROSSFADE` uses an equal-power curve instead of linear interpolation."
+
+[[members]]
+type = "SignalGraphNode"
+name = "crossfadeFrames"
+doc = "Duration of the crossfade window in frames for a `SIGNAL_NODE_CROSSFADE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "crossfadeStartFrame"
+doc = "Starting frame index of the transition window for a `SIGNAL_NODE_CROSSFADE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "custom"
+doc = "Custom processor node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "customProcessor"
+doc = "User-supplied processor callback for a `SIGNAL_NODE_CUSTOM` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "drive"
+doc = "Saturation drive multiplier for a `SIGNAL_NODE_WAVESHAPE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "dynamics"
+doc = "Dynamics node (Compressor, Lookahead Limiter, Gate, De-Esser)."
+
+[[members]]
+type = "SignalGraphNode"
+name = "dynamicsParams"
+doc = "Dynamics settings for a `SIGNAL_NODE_DYNAMICS` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "endGainL"
+doc = "Per-track ending left-channel gains for a `SIGNAL_NODE_GAIN_PAN` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "endGainR"
+doc = "Per-track ending right-channel gains for a `SIGNAL_NODE_GAIN_PAN` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "fdnReverb"
+doc = "8-line Hadamard FDN reverb node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "fftConvolve"
+doc = "Partitioned FFT convolution node (IR Reverb / Speaker Cab)."
+
+[[members]]
+type = "SignalGraphNode"
+name = "firTaps"
+doc = "Direct FIR convolution kernel taps for a `SIGNAL_NODE_FIR_CONVOLVE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "gainPan"
+doc = "Per-sample stereo gain/pan ramp node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "id"
+doc = "Unique node identifier within the `SignalGraph`."
+
+[[members]]
+type = "SignalGraphNode"
+name = "irBuffer"
+doc = "Impulse response buffer for a `SIGNAL_NODE_FFT_CONVOLVE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "kind"
+doc = "Built-in or custom DSP operation executed by this node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "latencySamples"
+doc = "Inherent processing latency reported by this node for PDC alignment, in samples."
+
+[[members]]
+type = "SignalGraphNode"
+name = "mix"
+doc = "Wet/dry output blend factor in `[0, 1]` for a `SIGNAL_NODE_WAVESHAPE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "modDelay"
+doc = "Modulated fractional delay node (Delay, Ping-Pong, Chorus, Flanger, Phaser)."
+
+[[members]]
+type = "SignalGraphNode"
+name = "modDelayParams"
+doc = "Modulated delay settings for a `SIGNAL_NODE_MOD_DELAY` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "name"
+doc = "Human-readable display name for this node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "outputGain"
+doc = "Post-saturation linear output trim for a `SIGNAL_NODE_WAVESHAPE` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "oversample4x"
+doc = "Whether `SIGNAL_NODE_WAVESHAPE` runs with 4x oversampling."
+
+[[members]]
+type = "SignalGraphNode"
+name = "paramFingerprint"
+doc = "Canonical parameter digest folded into this node's SHA-256 Merkle hash."
+
+[[members]]
+type = "SignalGraphNode"
+name = "pitchParams"
+doc = "TD-PSOLA pitch/formant shift settings for a `SIGNAL_NODE_PITCH_SHIFT` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "pitchShift"
+doc = "TD-PSOLA pitch/formant shift node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "reverbParams"
+doc = "FDN reverb settings for a `SIGNAL_NODE_FDN_REVERB` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "softClipCeiling"
+doc = "Soft-clipping ceiling amplitude used when `aggregationMode` is `DSP_AGG_SUM_SOFT_CLIP`."
+
+[[members]]
+type = "SignalGraphNode"
+name = "source"
+doc = "Source leaf node holding an input `SignalBuffer` and a content revision fingerprint."
+
+[[members]]
+type = "SignalGraphNode"
+name = "sourceBuffer"
+doc = "Input audio signal held by a `SIGNAL_NODE_SOURCE` leaf node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "startGainL"
+doc = "Per-track starting left-channel gains for a `SIGNAL_NODE_GAIN_PAN` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "startGainR"
+doc = "Per-track starting right-channel gains for a `SIGNAL_NODE_GAIN_PAN` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "svfBands"
+doc = "Cytomic SVF EQ band definitions for a `SIGNAL_NODE_SVF_EQ` node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "svfEq"
+doc = "Multi-band Cytomic TPT SVF EQ node."
+
+[[members]]
+type = "SignalGraphNode"
+name = "waveshape"
+doc = "Tanh saturation / drive node (1x or 4x oversampled + DC removal)."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "cumulativeLatency"
+doc = "Total upstream-plus-self latency in samples at each node ID."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "edgeKey"
+doc = "Canonical edge key `\"fromId->toId\"` for PDC lookup."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "edgePdcDelays"
+doc = "Required plugin delay compensation offset in samples keyed by `\"fromId->toId\"`."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "latencyAt"
+doc = "Returns the total upstream+self latency in samples at node `nodeId`."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "merkleHashAt"
+doc = "Returns the bottom-up transitive SHA-256 Merkle fingerprint for `nodeId`."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "merkleHashes"
+doc = "Bottom-up transitive SHA-256 content hashes keyed by node ID."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "pdcDelayForEdge"
+doc = "Returns the sample-accurate PDC compensation delay required on edge `fromId -> toId`."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "topoOrder"
+doc = "Deterministic Kahn topological ordering of all node IDs in the graph."
+
+[[members]]
+type = "SignalGraphPlan"
+name = "waves"
+doc = "Level-parallel execution wavefronts grouped by topological depth."
+
+[[members]]
+type = "SignalPeakLod"
+name = "addLevel"
+doc = "Appends one LOD mipmap level to the pyramid."
+
+[[members]]
+type = "SignalPeakLod"
+name = "channels"
+doc = "Number of channels per track in the source signal."
+
+[[members]]
+type = "SignalPeakLod"
+name = "frames"
+doc = "Number of frames per channel in the source signal."
+
+[[members]]
+type = "SignalPeakLod"
+name = "framesPerBucket"
+doc = "Frame bucket widths for each mipmap level."
+
+[[members]]
+type = "SignalPeakLod"
+name = "levelAt"
+doc = "Returns the mipmap level at index `level`."
+
+[[members]]
+type = "SignalPeakLod"
+name = "levelCount"
+doc = "Number of populated mipmap levels."
+
+[[members]]
+type = "SignalPeakLod"
+name = "levels"
+doc = "Ordered mipmap level descriptors from finest (`0`) to coarsest."
+
+[[members]]
+type = "SignalPeakLod"
+name = "maxVals"
+doc = "Per-level flattened `[track][bucket]` maximum sample amplitudes."
+
+[[members]]
+type = "SignalPeakLod"
+name = "minVals"
+doc = "Per-level flattened `[track][bucket]` minimum sample amplitudes."
+
+[[members]]
+type = "SignalPeakLod"
+name = "rmsVals"
+doc = "Per-level flattened `[track][bucket]` root-mean-square amplitudes."
+
+[[members]]
+type = "SignalPeakLod"
+name = "sampleRate"
+doc = "Sample rate of the source signal in Hz."
+
+[[members]]
+type = "SignalPeakLod"
+name = "tracks"
+doc = "Number of tracks in the source signal."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "bucketsPerTrack"
+doc = "Number of peak/RMS buckets per track at this level."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "framesPerBucket"
+doc = "Number of source frames summarized by each bucket at this level."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "level"
+doc = "Zero-based mipmap level index (`0` is the finest resolution)."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "maxAt"
+doc = "Maximum sample amplitude for `(track, bucket)` at this LOD level."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "maxVals"
+doc = "Flattened `[track][bucket]` maximum sample amplitudes."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "minAt"
+doc = "Minimum sample amplitude for `(track, bucket)` at this LOD level."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "minVals"
+doc = "Flattened `[track][bucket]` minimum sample amplitudes."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "rmsAt"
+doc = "Root-mean-square amplitude for `(track, bucket)` at this LOD level."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "rmsVals"
+doc = "Flattened `[track][bucket]` root-mean-square amplitudes."
+
+[[members]]
+type = "SignalPeakLodLevel"
+name = "tracks"
+doc = "Number of tracks stored in this mipmap level."
+
+[[members]]
+type = "SignalSpec"
+name = "channelStride"
+doc = "Number of samples per channel plane."
+
+[[members]]
+type = "SignalSpec"
+name = "channels"
+doc = "Number of audio channels per track (at least 1)."
+
+[[members]]
+type = "SignalSpec"
+name = "copy"
+doc = "Returns an independent copy of this specification."
+
+[[members]]
+type = "SignalSpec"
+name = "equals"
+doc = "Reports whether two specifications have identical dimensions and sample rate."
+
+[[members]]
+type = "SignalSpec"
+name = "frames"
+doc = "Number of sample frames per channel plane (at least 1)."
+
+[[members]]
+type = "SignalSpec"
+name = "sampleRate"
+doc = "Sample rate in Hz (at least 8000)."
+
+[[members]]
+type = "SignalSpec"
+name = "totalSamples"
+doc = "Total number of float32 samples (`tracks * channels * frames`)."
+
+[[members]]
+type = "SignalSpec"
+name = "trackStride"
+doc = "Number of samples per track (`channels * frames`)."
+
+[[members]]
+type = "SignalSpec"
+name = "tracks"
+doc = "Number of independent tracks in the tensor (at least 1)."
+
+[[members]]
 type = "SigningKey"
 name = "fromOpenSSH"
 doc = "Reads the key from an unencrypted OpenSSH private key file, such as an SSH host key."
@@ -21394,7 +24814,7 @@ doc = "Creates an exclusive candidate on the same filesystem as `destination`. P
 [[members]]
 type = "StagedFile"
 name = "publish"
-doc = "Atomically replaces the destination with this candidate and flushes its directory. A failed replacement can be retried or discarded. A successful rename consumes the candidate even when the following barrier or close reports uncertain durability."
+doc = "Atomically replaces the destination with this candidate, flushing its directory when `durable` is true. A failed replacement can be retried or discarded. A successful rename consumes the candidate even when the following barrier or close reports uncertain durability."
 
 [[members]]
 type = "StateCell"
@@ -23807,6 +27227,96 @@ name = "touches"
 doc = "Takes the whole stream, so the view keeps it from begin to end."
 
 [[members]]
+type = "TouchLongPressRecognizer"
+name = "anchorX"
+doc = "Current logical X anchor of the tracked touch."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "anchorY"
+doc = "Current logical Y anchor of the tracked touch."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "deadlineSeconds"
+doc = "Monotonic timestamp in seconds when the armed long-press will fire, or -1.0 when idle."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "feedTouch"
+doc = "Processes a raw touch frame and returns a context action if the hold threshold elapsed."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "fromKeyboard"
+doc = "Matches keyboard accessibility context triggers (`Shift+F10` or the dedicated `Menu` key)."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "fromPointer"
+doc = "Matches a pointer press that should immediately trigger a context action on the current platform."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "fromPointerWithControlClick"
+doc = "Matches a pointer press with explicit control over whether `Control+Primary` counts as a context trigger."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "hasFired"
+doc = "Reports whether the current touch sequence already triggered a long-press context action."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "holdDurationSeconds"
+doc = "Stationary hold duration in seconds required to fire (defaults to 0.5 s / 500 ms)."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "isPending"
+doc = "Reports whether a single-finger press is currently armed and waiting for the hold threshold."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "maxMovementPt"
+doc = "Maximum finger travel in logical points before cancelling (defaults to 10.0 pt)."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "pollTimer"
+doc = "Evaluates the stationary hold timer at monotonic timestamp `nowSeconds`."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "remainingSeconds"
+doc = "Remaining seconds until the armed long-press fires at `nowSeconds`, or -1.0 when idle."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "requireDirectTouch"
+doc = "Whether only direct touchscreen contacts (`APP_TOUCH_DIRECT`) arm long-presses."
+
+[[members]]
+type = "TouchLongPressRecognizer"
+name = "reset"
+doc = "Clears any pending or fired long-press state."
+
+[[members]]
+type = "TouchPoint2D"
+name = "id"
+doc = "Stable contact identifier preserved across the lifetime of a touch."
+
+[[members]]
+type = "TouchPoint2D"
+name = "x"
+doc = "Horizontal coordinate in logical points."
+
+[[members]]
+type = "TouchPoint2D"
+name = "y"
+doc = "Vertical coordinate in logical points."
+
+[[members]]
 type = "TouchRecording"
 name = "frame"
 doc = "Appends a frame with the supplied timestamp. Following touch calls append contacts to that frame."
@@ -24208,13 +27718,38 @@ doc = "Creates a vertical stack layout with optional children, spacing and unifo
 
 [[members]]
 type = "UI"
+name = "flowBar"
+doc = "Creates a priority-aware adaptive toolbar that overflows lower-priority controls into `...` without clipping labels."
+
+[[members]]
+type = "UI"
 name = "forEach"
 doc = "Renders a keyed reactive list of string items, recycling retained child views across updates."
 
 [[members]]
 type = "UI"
+name = "gallery"
+doc = "Creates a virtualized responsive media grid with pinch-to-scale density support."
+
+[[members]]
+type = "UI"
+name = "gpuCanvas"
+doc = "Creates a declarative GPU canvas (`IGPUView`) with optional frame capture, continuous gestures, and context action."
+
+[[members]]
+type = "UI"
+name = "grid"
+doc = "Creates a Skeleton-style 12-column responsive grid supporting uniform columns or per-child spans."
+
+[[members]]
+type = "UI"
 name = "imageView"
 doc = "Creates an image view from static or reactive pixels or an `IImageHandle`."
+
+[[members]]
+type = "UI"
+name = "inspectorForm"
+doc = "Creates a responsive inspector/settings form (2-column desktop, 1-column 44 pt touch)."
 
 [[members]]
 type = "UI"
@@ -24253,6 +27788,11 @@ doc = "Creates a scrollable viewport wrapping an optional content node."
 
 [[members]]
 type = "UI"
+name = "segmented"
+doc = "Creates a segmented option selector bound to an optional `StateCell<int>`."
+
+[[members]]
+type = "UI"
 name = "select"
 doc = "Creates a native option selector with optional two-way `StateCell<int>` selection binding."
 
@@ -24268,6 +27808,11 @@ doc = "Creates an empty layout spacer of logical dimensions `(width, height)`."
 
 [[members]]
 type = "UI"
+name = "stageHud"
+doc = "Creates a full-bleed 3D / Video / VM stage canvas with safe-area floating HUD controls."
+
+[[members]]
+type = "UI"
 name = "text"
 doc = "Creates a label displaying static string `value`."
 
@@ -24278,6 +27823,11 @@ doc = "Creates an editable text field with optional two-way `StateCell<string>` 
 
 [[members]]
 type = "UI"
+name = "toggle"
+doc = "Creates a two-way bound boolean toggle button."
+
+[[members]]
+type = "UI"
 name = "when"
 doc = "Conditionally displays `node` by toggling `IView.setVisible` in O(1) without rebuilding controls."
 
@@ -24285,6 +27835,11 @@ doc = "Conditionally displays `node` by toggling `IView.setVisible` in O(1) with
 type = "UI"
 name = "window"
 doc = "Creates a declarative window specification with title and logical content dimensions."
+
+[[members]]
+type = "UI"
+name = "workspaceShell"
+doc = "Creates a 5-slot adaptive pro-app shell (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`)."
 
 [[members]]
 type = "UIAppDriver"
@@ -25112,6 +28667,131 @@ name = "frame"
 doc = "Canvas frame associated with the events."
 
 [[members]]
+type = "UIFlowBar"
+name = "applySnapshot"
+doc = "Applies a solved `flow_bar` snapshot onto the mounted native toolbar child views."
+
+[[members]]
+type = "UIFlowBar"
+name = "applyViewport"
+doc = "Re-solves and arranges mounted toolbar controls when `metrics` changes."
+
+[[members]]
+type = "UIFlowBar"
+name = "gap"
+doc = "Sets spacing between adjacent toolbar items."
+
+[[members]]
+type = "UIFlowBar"
+name = "height"
+doc = "Replaces the toolbar's responsive height map."
+
+[[members]]
+type = "UIFlowBar"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIFlowBar"
+name = "item"
+doc = "Appends a priority-tagged toolbar item."
+
+[[members]]
+type = "UIFlowBar"
+name = "items"
+doc = "Configured toolbar items in declaration order."
+
+[[members]]
+type = "UIFlowBar"
+name = "mount"
+doc = "Mounts one native `IContainer`, mounts every item view and an automatic `...` overflow button."
+
+[[members]]
+type = "UIFlowBar"
+name = "padX"
+doc = "Sets horizontal inner bar padding."
+
+[[members]]
+type = "UIFlowBar"
+name = "resolvedHeight"
+doc = "Resolved toolbar height in logical points for `metrics`."
+
+[[members]]
+type = "UIFlowBar"
+name = "solve"
+doc = "Solves this toolbar across the safe-area top strip of `metrics`."
+
+[[members]]
+type = "UIFlowBar"
+name = "solveInBounds"
+doc = "Solves toolbar item placement strictly within logical rectangle `(originX, originY, barWidth, barHeight)`."
+
+[[members]]
+type = "UIFlowBar"
+name = "theme"
+doc = "Applies studio theme tokens."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "effectiveMinWidth"
+doc = "Computes the guaranteed non-truncating intrinsic minimum width in logical points."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "icon"
+doc = "Optional portable system symbol name."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "id"
+doc = "Unique item identifier."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "interactive"
+doc = "Whether this item accepts user pointer/touch interaction."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "kind"
+doc = "Control kind (`button`, `label`, `segmented`, `slider`, `select`, `toggle`, `text_field`)."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "label"
+doc = "Visible label text or icon fallback name."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "minWidth"
+doc = "Explicit minimum logical width (`0.0` derives a safe non-truncating intrinsic width)."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "monoDigits"
+doc = "Whether label typography uses tabular monospaced digits."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "node"
+doc = "Optional underlying declarative node mounted into the native toolbar."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "options"
+doc = "Optional segmented/select item titles for accurate intrinsic width calculation."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "priority"
+doc = "Overflow priority (`1` = highest/pinned, `2` = medium, `3` = lowest/overflows first)."
+
+[[members]]
+type = "UIFlowBarItem"
+name = "resolveNode"
+doc = "Builds a fallback declarative `IUINode` when none was attached explicitly."
+
+[[members]]
 type = "UIForEach"
 name = "gap"
 doc = "Sets logical spacing between rendered items."
@@ -25160,6 +28840,71 @@ doc = "Transient placement flag used during keyed reconciliation."
 type = "UIForEachSlot"
 name = "view"
 doc = "Native root view mounted for this item."
+
+[[members]]
+type = "UIFormField"
+name = "actionName"
+doc = "Optional action key for button fields."
+
+[[members]]
+type = "UIFormField"
+name = "bind"
+doc = "Optional reactive binding key."
+
+[[members]]
+type = "UIFormField"
+name = "controlNode"
+doc = "Optional declarative control node override."
+
+[[members]]
+type = "UIFormField"
+name = "id"
+doc = "Stable field identifier."
+
+[[members]]
+type = "UIFormField"
+name = "kind"
+doc = "Control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`)."
+
+[[members]]
+type = "UIFormField"
+name = "label"
+doc = "Human-readable field label."
+
+[[members]]
+type = "UIFormField"
+name = "maxValue"
+doc = "Slider maximum value."
+
+[[members]]
+type = "UIFormField"
+name = "minValue"
+doc = "Slider minimum value."
+
+[[members]]
+type = "UIFormField"
+name = "options"
+doc = "Optional option labels for `select` or `segmented`."
+
+[[members]]
+type = "UIFormField"
+name = "resolveControl"
+doc = "Builds the default declarative control node when no explicit override was provided."
+
+[[members]]
+type = "UIFormSection"
+name = "field"
+doc = "Appends a field to this section."
+
+[[members]]
+type = "UIFormSection"
+name = "fields"
+doc = "Ordered fields belonging to this section."
+
+[[members]]
+type = "UIFormSection"
+name = "title"
+doc = "Section header title."
 
 [[members]]
 type = "UIFrame"
@@ -25277,6 +29022,126 @@ name = "virtualGrids"
 doc = "Visible data intervals for virtual grids in the frame."
 
 [[members]]
+type = "UIGPUCanvas"
+name = "gestureNames"
+doc = "Configured gesture names declared for this canvas."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "gestures"
+doc = "Declares portable gesture capabilities (`pan_2d`, `pinch_zoom`, `rotate`, `context_action`)."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "hdr"
+doc = "Opts into Extended Dynamic Range presentation before surface initialization."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "mount"
+doc = "Mounts one native `IGPUView` and connects configured continuous gesture and context-action handlers."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "onContextAction"
+doc = "Attaches a portable context-action handler (right-click, Control+Click, 500 ms touch long-press, Shift+F10/Menu)."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "onTransform"
+doc = "Attaches a continuous N-finger pan/zoom/rotate handler driven by `ContinuousTransformSolver`."
+
+[[members]]
+type = "UIGPUCanvas"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIGallery"
+name = "applyTransform"
+doc = "Applies a `ContinuousTransformFrame` pinch scale ratio to update gallery card density smoothly."
+
+[[members]]
+type = "UIGallery"
+name = "applyViewport"
+doc = "Re-solves and arranges mounted media cards when `metrics` or pinch density changes."
+
+[[members]]
+type = "UIGallery"
+name = "aspectRatio"
+doc = "Sets card aspect ratio (`width / height`, for example `1.0` square, `1.5` 3:2 photo, `0.75` box art)."
+
+[[members]]
+type = "UIGallery"
+name = "currentDensityScale"
+doc = "Current pinch-to-scale card density multiplier."
+
+[[members]]
+type = "UIGallery"
+name = "densityScale"
+doc = "Sets pinch-to-scale card density multiplier (clamped to `[0.5, 2.5]`)."
+
+[[members]]
+type = "UIGallery"
+name = "gap"
+doc = "Sets inter-card spacing in logical points."
+
+[[members]]
+type = "UIGallery"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIGallery"
+name = "itemTitles"
+doc = "Sets card titles for declarative or headless preview layouts."
+
+[[members]]
+type = "UIGallery"
+name = "items"
+doc = "Sets explicit declarative card subtrees."
+
+[[members]]
+type = "UIGallery"
+name = "maxColumns"
+doc = "Sets optional responsive maximum column counts (for example `{ compact = 2, ultrawide = 8 }`)."
+
+[[members]]
+type = "UIGallery"
+name = "minCardWidth"
+doc = "Sets the baseline minimum card width in logical points before pinch density scaling."
+
+[[members]]
+type = "UIGallery"
+name = "minColumns"
+doc = "Sets optional responsive minimum column counts (for example `{ compact = 2, ultrawide = 6 }`)."
+
+[[members]]
+type = "UIGallery"
+name = "mount"
+doc = "Mounts a scrollable gallery container wired with `ContinuousTransformSolver` pinch-to-scale support."
+
+[[members]]
+type = "UIGallery"
+name = "pad"
+doc = "Sets outer padding inside safe-area insets."
+
+[[members]]
+type = "UIGallery"
+name = "solve"
+doc = "Computes responsive column count and aspect-preserving card bounds for `metrics`."
+
+[[members]]
+type = "UIGalleryTransformHook"
+name = "transform"
+doc = "Updates gallery card density from pinch `scaleFactor` and triggers immediate re-layout."
+
+[[members]]
 type = "UIGestureDriver"
 name = "click"
 doc = "Dispatches a primary click (press + release) at `(x, y)` to `handler`."
@@ -25325,6 +29190,91 @@ doc = "Dispatches a smooth high-resolution scroll burst (`BEGAN` -> `CHANGED`...
 type = "UIGestureDriver"
 name = "setViewport"
 doc = "Updates the viewport dimensions used for default anchor coordinates and random bursts."
+
+[[members]]
+type = "UIGrid"
+name = "applyViewport"
+doc = "Re-solves and arranges every mounted grid cell when `metrics` changes."
+
+[[members]]
+type = "UIGrid"
+name = "cols"
+doc = "Sets uniform responsive column counts (for example `{ compact = 1, medium = 2, regular = 3, wide = 4, ultrawide = 6 }`)."
+
+[[members]]
+type = "UIGrid"
+name = "gap"
+doc = "Sets uniform logical gap between grid columns and rows."
+
+[[members]]
+type = "UIGrid"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIGrid"
+name = "item"
+doc = "Appends one `UIGridItem` to the grid."
+
+[[members]]
+type = "UIGrid"
+name = "items"
+doc = "Configured grid items."
+
+[[members]]
+type = "UIGrid"
+name = "mount"
+doc = "Mounts a scrollable native grid container and wires live viewport re-layout."
+
+[[members]]
+type = "UIGrid"
+name = "pad"
+doc = "Sets uniform outer padding inside safe-area bounds."
+
+[[members]]
+type = "UIGrid"
+name = "rowHeight"
+doc = "Sets default logical row height for uniform-column cells."
+
+[[members]]
+type = "UIGrid"
+name = "solve"
+doc = "Solves every grid item into exact non-overlapping logical boxes for `metrics`."
+
+[[members]]
+type = "UIGridItem"
+name = "id"
+doc = "Unique item identifier."
+
+[[members]]
+type = "UIGridItem"
+name = "interactive"
+doc = "Whether this grid item is interactive (enforcing `minHitTargetPt`)."
+
+[[members]]
+type = "UIGridItem"
+name = "minHeight"
+doc = "Preferred logical height for this card/cell."
+
+[[members]]
+type = "UIGridItem"
+name = "node"
+doc = "Optional declarative subtree mounted inside this cell."
+
+[[members]]
+type = "UIGridItem"
+name = "resolveNode"
+doc = "Resolves the declarative node mounted for this grid item."
+
+[[members]]
+type = "UIGridItem"
+name = "span"
+doc = "Optional per-item 12-column responsive span (`{ compact = 12, regular = 6, wide = 4 }`)."
+
+[[members]]
+type = "UIGridItem"
+name = "title"
+doc = "Display title for audit reporting."
 
 [[members]]
 type = "UIImageRegion"
@@ -25415,6 +29365,56 @@ doc = "Creates a reactive pixel-image binding for `imageView`."
 type = "UIImageViewEffect"
 name = "onStateChanged"
 doc = "Re-evaluates the image source and patches `IImageView` in O(1)."
+
+[[members]]
+type = "UIInspectorForm"
+name = "applyViewport"
+doc = "Re-solves and arranges form rows (2-column vs 1-column touch) when `metrics` changes."
+
+[[members]]
+type = "UIInspectorForm"
+name = "formTitle"
+doc = "Configured form title."
+
+[[members]]
+type = "UIInspectorForm"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIInspectorForm"
+name = "mount"
+doc = "Mounts a scrollable native inspector form and binds live viewport re-layout."
+
+[[members]]
+type = "UIInspectorForm"
+name = "pad"
+doc = "Sets uniform form outer padding."
+
+[[members]]
+type = "UIInspectorForm"
+name = "section"
+doc = "Appends a `UIFormSection` to the form."
+
+[[members]]
+type = "UIInspectorForm"
+name = "sections"
+doc = "Configured form sections."
+
+[[members]]
+type = "UIInspectorForm"
+name = "solve"
+doc = "Solves every section header, label, and interactive control into exact non-overlapping boxes for `metrics`."
+
+[[members]]
+type = "UIInspectorForm"
+name = "theme"
+doc = "Sets studio theme tokens."
+
+[[members]]
+type = "UIInspectorForm"
+name = "title"
+doc = "Sets the optional form title."
 
 [[members]]
 type = "UILabel"
@@ -26108,6 +30108,11 @@ doc = "Relative selection weight for randomized monkey runs; must be positive."
 
 [[members]]
 type = "UIMountContext"
+name = "applyViewport"
+doc = "Applies `metrics` to every registered adaptive layout target in mount order."
+
+[[members]]
+type = "UIMountContext"
 name = "childContext"
 doc = "Creates a disposable child context for keyed dynamic items such as `UI.forEach`."
 
@@ -26133,8 +30138,23 @@ doc = "Applies all deferred logical size arrangements and clears the queue."
 
 [[members]]
 type = "UIMountContext"
+name = "hasAdaptiveTargets"
+doc = "Reports whether any adaptive layout target is registered on this mount context."
+
+[[members]]
+type = "UIMountContext"
 name = "isDisposed"
 doc = "Reports whether this context has already been disposed."
+
+[[members]]
+type = "UIMountContext"
+name = "lastViewportMetrics"
+doc = "Most recent `ViewportMetrics` applied to this mount context, or null before first layout."
+
+[[members]]
+type = "UIMountContext"
+name = "registerAdaptiveTarget"
+doc = "Registers a mounted adaptive layout target to re-arrange on viewport changes."
 
 [[members]]
 type = "UIMountContext"
@@ -27197,6 +31217,31 @@ name = "visible"
 doc = "Reports whether the control decoration is visible."
 
 [[members]]
+type = "UISegmented"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UISegmented"
+name = "items"
+doc = "Option labels configured on this segmented selector."
+
+[[members]]
+type = "UISegmented"
+name = "mount"
+doc = "Mounts one native `ISelect` backed by two-way selection synchronization."
+
+[[members]]
+type = "UISegmented"
+name = "onChange"
+doc = "Registers a callback invoked when the active segment changes."
+
+[[members]]
+type = "UISegmented"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
 type = "UISelect"
 name = "indexOfValue"
 doc = "Finds the model index for a stable value, or returns -1 when absent."
@@ -27747,6 +31792,61 @@ name = "visible"
 doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
 
 [[members]]
+type = "UIStageHud"
+name = "applyViewport"
+doc = "Re-solves and positions the stage and safe-area HUD layers when `metrics` changes."
+
+[[members]]
+type = "UIStageHud"
+name = "cornerHud"
+doc = "Configures the corner floating HUD badge/cluster anchored inside bottom-right safe insets."
+
+[[members]]
+type = "UIStageHud"
+name = "hudInset"
+doc = "Sets the safe-area margin around floating HUD surfaces."
+
+[[members]]
+type = "UIStageHud"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIStageHud"
+name = "mount"
+doc = "Mounts the full-bleed stage and floating HUD overlays into a native `IContainer`."
+
+[[members]]
+type = "UIStageHud"
+name = "overlayDrawer"
+doc = "Configures the collapsible floating overlay drawer (Studio / Quick-Menu / Tab drawer)."
+
+[[members]]
+type = "UIStageHud"
+name = "solve"
+doc = "Solves full-bleed stage canvas bounds and safe-area floating HUD controls for `metrics`."
+
+[[members]]
+type = "UIStageHud"
+name = "stage"
+doc = "Sets the full-bleed primary stage node (`UIGPUCanvas` or `ISharedFrameView` wrapper)."
+
+[[members]]
+type = "UIStageHud"
+name = "stageMinShare"
+doc = "Sets the minimum viewport share guaranteed for the stage canvas (`0.85` .. `1.0`)."
+
+[[members]]
+type = "UIStageHud"
+name = "topHud"
+doc = "Sets a custom top HUD overlay node."
+
+[[members]]
+type = "UIStageHud"
+name = "topHudFlow"
+doc = "Sets a priority-aware `UIFlowBar` floating inside the top safe area (or docked as a slim top strip)."
+
+[[members]]
 type = "UIStyle"
 name = "checkValue"
 doc = "Checks one property's value against the canvas style grammar."
@@ -28033,6 +32133,11 @@ doc = "Builds a ready-to-mount `UIWindowSpec` from this template and `bindings`.
 
 [[members]]
 type = "UITemplate"
+name = "buildModal"
+doc = "Builds a named `[modals.<modalName>]` adaptive node bound to `bindings`."
+
+[[members]]
+type = "UITemplate"
 name = "buildNode"
 doc = "Builds a declarative `IUINode` subtree from this template and `bindings`."
 
@@ -28043,8 +32148,28 @@ doc = "Builds a `UIWindowSpec` from a `window`-rooted template."
 
 [[members]]
 type = "UITemplate"
+name = "isToml"
+doc = "Reports whether this template was parsed from `.ui.toml` rather than legacy JSON."
+
+[[members]]
+type = "UITemplate"
 name = "isWindow"
 doc = "Reports whether the template root describes a top-level `window`."
+
+[[members]]
+type = "UITemplate"
+name = "loadFile"
+doc = "Reads and parses either a `.ui.toml` / `.toml` or `.json` declarative UI template from disk."
+
+[[members]]
+type = "UITemplate"
+name = "loadTomlFile"
+doc = "Reads and parses a `.ui.toml` file from disk."
+
+[[members]]
+type = "UITemplate"
+name = "modalNames"
+doc = "Declared modal names from `[modals.*]` in `.ui.toml`, or empty for JSON templates."
 
 [[members]]
 type = "UITemplate"
@@ -28053,8 +32178,38 @@ doc = "Parses a JSON declarative UI template string into a reusable `UITemplate`
 
 [[members]]
 type = "UITemplate"
+name = "parseTextSegmentsPublic"
+doc = "Splits a template string into literal and `{key}` / `{key:%}` binding segments."
+
+[[members]]
+type = "UITemplate"
+name = "parseToml"
+doc = "Parses a declarative `.ui.toml` layout string into a reusable `UITemplate`."
+
+[[members]]
+type = "UITemplate"
+name = "presetName"
+doc = "Adaptive layout preset name when parsed from `.ui.toml`, or the JSON root kind otherwise."
+
+[[members]]
+type = "UITemplate"
 name = "root"
 doc = "Root AST node of this parsed template."
+
+[[members]]
+type = "UITemplate"
+name = "solveLayout"
+doc = "Deterministically solves this template's responsive layout for `metrics` without opening an OS window."
+
+[[members]]
+type = "UITemplate"
+name = "solveModal"
+doc = "Deterministically solves a named `[modals.<modalName>]` layout for `metrics`."
+
+[[members]]
+type = "UITemplate"
+name = "tomlDocument"
+doc = "Underlying parsed `.ui.toml` document, or null for JSON templates."
 
 [[members]]
 type = "UITemplateBindings"
@@ -28083,8 +32238,18 @@ doc = "Registers a named `StateCell<string>` for text-field bindings and text in
 
 [[members]]
 type = "UITemplateBindings"
+name = "bindStringList"
+doc = "Registers a named `StateCell<Vector<string>>` for scrollable list or gallery bindings."
+
+[[members]]
+type = "UITemplateBindings"
 name = "boolCell"
 doc = "Looks up a registered `StateCell<bool>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "contextActionHandler"
+doc = "Looks up a registered `IViewContextActionHandler`, or null when absent."
 
 [[members]]
 type = "UITemplateBindings"
@@ -28093,8 +32258,18 @@ doc = "Looks up a registered `StateCell<double>`, or null when absent."
 
 [[members]]
 type = "UITemplateBindings"
+name = "evaluateTextOnce"
+doc = "Evaluates `{key}` interpolations once against current cell values."
+
+[[members]]
+type = "UITemplateBindings"
 name = "intCell"
 doc = "Looks up a registered `StateCell<int>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "makeTextProvider"
+doc = "Creates a reactive `IStringProvider` evaluating `{key}` and `{key:%}` interpolations."
 
 [[members]]
 type = "UITemplateBindings"
@@ -28103,8 +32278,28 @@ doc = "Registers a named `IUIAction` callback for `onClick` and `onClose` bindin
 
 [[members]]
 type = "UITemplateBindings"
+name = "onContextAction"
+doc = "Registers a named `IViewContextActionHandler` for portable context-menu / long-press actions."
+
+[[members]]
+type = "UITemplateBindings"
+name = "onTransform"
+doc = "Registers a named `IContinuousTransformHandler` for continuous N-finger pan/zoom/rotate canvases."
+
+[[members]]
+type = "UITemplateBindings"
 name = "stringCell"
 doc = "Looks up a registered `StateCell<string>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "stringListCell"
+doc = "Looks up a registered `StateCell<Vector<string>>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "transformHandler"
+doc = "Looks up a registered `IContinuousTransformHandler`, or null when absent."
 
 [[members]]
 type = "UITemplateBoolCellProvider"
@@ -28138,6 +32333,11 @@ doc = "Loads and parses `path`, returning the cached AST when the file snapshot 
 
 [[members]]
 type = "UITemplateCache"
+name = "loadToml"
+doc = "Loads and caches a `.ui.toml` file, automatically re-parsing whenever its file snapshot changes."
+
+[[members]]
+type = "UITemplateCache"
 name = "missCount"
 doc = "Number of `load` calls that missed or invalidated stale entries."
 
@@ -28153,13 +32353,13 @@ doc = "Number of cached template entries currently stored."
 
 [[members]]
 type = "UITemplateCacheEntry"
-name = "snapshot"
-doc = "File metadata snapshot (size, device, inode, mtime/ctime nanoseconds) used to detect changes."
+name = "template"
+doc = "Parsed template AST."
 
 [[members]]
 type = "UITemplateCacheEntry"
-name = "template"
-doc = "Parsed template AST."
+name = "versionToken"
+doc = "File metadata version token (device, inode, size, mode, mtime/ctime) used to detect changes."
 
 [[members]]
 type = "UITemplateNode"
@@ -28872,6 +33072,601 @@ name = "textSelection"
 doc = "Background color behind selected text."
 
 [[members]]
+type = "UIThemeTokens"
+name = "accent"
+doc = "Primary accent tint color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "barHeightPt"
+doc = "Recommended top toolbar height for the active input modality."
+
+[[members]]
+type = "UIThemeTokens"
+name = "controlHeightPt"
+doc = "Recommended interactive control height for the active input modality."
+
+[[members]]
+type = "UIThemeTokens"
+name = "hitTargetPt"
+doc = "Minimum interactive hit-target size in logical points: `>= 44.0` for touch/hybrid, `>= 24.0` for pointer."
+
+[[members]]
+type = "UIThemeTokens"
+name = "isDark"
+doc = "Whether this theme uses dark chrome and dark surfaces."
+
+[[members]]
+type = "UIThemeTokens"
+name = "name"
+doc = "Theme identifier (`\"studio-dark\"` or `\"studio-light\"`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "named"
+doc = "Resolves a theme by canonical name (`\"studio-dark\"` or `\"studio-light\"`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "radiusMd"
+doc = "Medium corner radius token in logical points (`8 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "radiusSm"
+doc = "Small corner radius token in logical points (`4 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "spaceLg"
+doc = "Large spacing token in logical points (`20 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "spaceMd"
+doc = "Medium spacing token in logical points (`12 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "spaceSm"
+doc = "Small spacing token in logical points (`8 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "spaceXs"
+doc = "Extra-small spacing token in logical points (`4 pt`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "studioDark"
+doc = "Default dark studio theme (`\"studio-dark\"`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "studioLight"
+doc = "Light studio theme (`\"studio-light\"`)."
+
+[[members]]
+type = "UIThemeTokens"
+name = "surfaceBorder"
+doc = "Subtle separator border color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "surfaceCanvas"
+doc = "Canvas backdrop surface color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "surfaceElevated"
+doc = "Elevated card / floating HUD / modal surface color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "surfacePanel"
+doc = "Docked panel / chrome surface color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "textMuted"
+doc = "Muted secondary text color."
+
+[[members]]
+type = "UIThemeTokens"
+name = "textPrimary"
+doc = "Primary foreground text color."
+
+[[members]]
+type = "UIToggle"
+name = "disabled"
+doc = "Sets static disabled state."
+
+[[members]]
+type = "UIToggle"
+name = "enabled"
+doc = "Binds reactive enabled state evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIToggle"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIToggle"
+name = "mount"
+doc = "Mounts one native `IButton` with two-way `UIToggleBinding` synchronization."
+
+[[members]]
+type = "UIToggle"
+name = "onToggle"
+doc = "Registers a callback invoked after the toggle changes state."
+
+[[members]]
+type = "UIToggle"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIToggleBinding"
+name = "dispose"
+doc = "Unsubscribes from the bound `StateCell<bool>` and releases references."
+
+[[members]]
+type = "UIToggleBinding"
+name = "formattedTitle"
+doc = "Formats the rendered button title for boolean `state`."
+
+[[members]]
+type = "UIToggleBinding"
+name = "invoke"
+doc = "Toggles the boolean state on user button activation."
+
+[[members]]
+type = "UIToggleBinding"
+name = "onStateChanged"
+doc = "Updates the bound native button title when `@state` changes."
+
+[[members]]
+type = "UITomlDocument"
+name = "buildModalNode"
+doc = "Builds a named `[modals.<modalName>]` `IAdaptiveUINode` with optional reactive `bindings`."
+
+[[members]]
+type = "UITomlDocument"
+name = "buildRootNode"
+doc = "Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optional reactive `bindings`."
+
+[[members]]
+type = "UITomlDocument"
+name = "buildWindowSpec"
+doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support."
+
+[[members]]
+type = "UITomlDocument"
+name = "hasModal"
+doc = "Reports whether modal `name` was declared in `[modals.*]`."
+
+[[members]]
+type = "UITomlDocument"
+name = "hasSlot"
+doc = "Reports whether slot `name` was declared in `[slots.*]`."
+
+[[members]]
+type = "UITomlDocument"
+name = "loadFile"
+doc = "Reads and parses a `.ui.toml` file from disk."
+
+[[members]]
+type = "UITomlDocument"
+name = "modalNames"
+doc = "Declared `[modals.*]` names in document order."
+
+[[members]]
+type = "UITomlDocument"
+name = "parse"
+doc = "Parses a `.ui.toml` document string into a validated `UITomlDocument`."
+
+[[members]]
+type = "UITomlDocument"
+name = "presetName"
+doc = "Primary layout preset name (`workspace_shell`, `grid`, `flow_bar`, `gallery`, `stage_hud`, `inspector_form`)."
+
+[[members]]
+type = "UITomlDocument"
+name = "schemaVersion"
+doc = "Schema version declared at the top of the `.ui.toml` file (`1`)."
+
+[[members]]
+type = "UITomlDocument"
+name = "slotNames"
+doc = "Declared `[slots.*]` names in document order."
+
+[[members]]
+type = "UITomlDocument"
+name = "solveLayout"
+doc = "Solves the root adaptive layout deterministically for `metrics` without needing an OS window."
+
+[[members]]
+type = "UITomlDocument"
+name = "solveModal"
+doc = "Solves a named `[modals.<modalName>]` layout deterministically for `metrics`."
+
+[[members]]
+type = "UITomlDocument"
+name = "sourceName"
+doc = "Source filename or label this document was parsed from."
+
+[[members]]
+type = "UITomlDocument"
+name = "themeTokens"
+doc = "Resolved studio theme tokens (`studio-dark` or `studio-light`)."
+
+[[members]]
+type = "UITomlDocument"
+name = "windowGestures"
+doc = "Window-level gesture policy (for example `\"continuous_n_finger\"`)."
+
+[[members]]
+type = "UITomlDocument"
+name = "windowHeight"
+doc = "Default logical window height."
+
+[[members]]
+type = "UITomlDocument"
+name = "windowTitle"
+doc = "Raw window title template (may contain `{key}` interpolations)."
+
+[[members]]
+type = "UITomlDocument"
+name = "windowWidth"
+doc = "Default logical window width."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "actionName"
+doc = "Optional action name for button fields."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "bind"
+doc = "Reactive state cell binding name."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "id"
+doc = "Field identifier."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "kind"
+doc = "Field control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`)."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "label"
+doc = "Human-readable field label."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "maxValue"
+doc = "Slider maximum value."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "minValue"
+doc = "Slider minimum value."
+
+[[members]]
+type = "UITomlFieldSpec"
+name = "options"
+doc = "Optional option labels for `select` or `segmented`."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "items"
+doc = "Optional items for non-form modals."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "name"
+doc = "Modal registry name (for example `\"settings\"` or `\"bounce\"`)."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "pad"
+doc = "Form padding."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "preset"
+doc = "Preset used inside the modal (`inspector_form`, `grid`, `gallery`, `flow_bar`, `stage_hud`, `workspace_shell`)."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "sections"
+doc = "Inspector form sections."
+
+[[members]]
+type = "UITomlModalSpec"
+name = "title"
+doc = "Modal header title."
+
+[[members]]
+type = "UITomlSectionSpec"
+name = "fields"
+doc = "Ordered fields in this section."
+
+[[members]]
+type = "UITomlSectionSpec"
+name = "title"
+doc = "Section header title."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "actionName"
+doc = "Optional action callback name."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "bind"
+doc = "Optional reactive binding name."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "child"
+doc = "Optional nested single child widget."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "docked"
+doc = "Whether a `stage_hud` top bar is docked rather than floating translucent HUD."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "gap"
+doc = "Optional gap override."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "gestures"
+doc = "Optional portable gestures declared on this slot."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "heightDim"
+doc = "Responsive mixed dimension specification (`280`, `\"45pct\"`, `\"sheet_60pct\"`)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "heightNumber"
+doc = "Responsive numeric height specification (for toolbars)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "items"
+doc = "Optional inline toolbar / child items."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "label"
+doc = "Optional slot label / text."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "mode"
+doc = "Responsive presentation mode specification (`docked`, `overlay`, `sheet`)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "name"
+doc = "Slot name (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`, `stage`, `top_hud`, `corner_hud`, `overlay_drawer`)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "open"
+doc = "Whether slot is initially open (true by default for workspace slots, false for overlay drawers unless specified)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "pad"
+doc = "Optional padding override."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "preset"
+doc = "Optional slot preset (`flow_bar`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, `inspector_form`, `gallery`, `grid`, etc.)."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "sections"
+doc = "Optional inspector form sections."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "tabs"
+doc = "Optional tab names for `tabbed_dock`."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "title"
+doc = "Optional slot display title."
+
+[[members]]
+type = "UITomlSlotSpec"
+name = "width"
+doc = "Responsive width specification (for drawers and inspectors)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "actionName"
+doc = "Action callback name (`action` or `on_click`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "bind"
+doc = "Reactive state cell binding name."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "bold"
+doc = "Bold label style flag."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "capture"
+doc = "Capture flag on `gpu_canvas`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "child"
+doc = "Optional single child widget."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "children"
+doc = "Optional nested children widgets."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "fontSize"
+doc = "Font size in points (`0.0` = default)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "gestures"
+doc = "Declared portable gestures (for example `[\"pan_2d\", \"pinch_zoom\", \"context_action\"]`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "hasInitialNumber"
+doc = "Whether static numeric value was provided."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "hdr"
+doc = "HDR swapchain flag on `gpu_canvas`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "height"
+doc = "Explicit height hint (`0.0` = preset default)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "icon"
+doc = "Portable system symbol / icon name."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "id"
+doc = "Stable identifier (explicit or synthesized)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "initialBool"
+doc = "Optional static initial boolean value."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "initialNumber"
+doc = "Optional static initial numeric value."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "itemPreset"
+doc = "Item preset hint for `scrollable` lists (for example `\"list_row\"`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "label"
+doc = "Short label for form fields, sliders, or toggles."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "maxValue"
+doc = "Slider maximum bound."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "minValue"
+doc = "Slider minimum bound."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "minWidth"
+doc = "Explicit minimum logical width (`0.0` = auto intrinsic)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "monoDigits"
+doc = "Monospaced digits flag (`mono_digits = true`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "options"
+doc = "Option titles for `segmented` or `select` or `tabbed_dock`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "placeholder"
+doc = "Placeholder text for `text_field`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "preset"
+doc = "Preset or widget kind (`button`, `label`, `slider`, `select`, `toggle`, `segmented`, `text_field`, `scrollable`, `gpu_canvas`, `shared_frame`, `tabbed_dock`, or one of the 6 adaptive presets)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "primary"
+doc = "Primary button flag."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "priority"
+doc = "Toolbar priority (`1..3`, default `1`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "role"
+doc = "Semantic button role (`primary`, `destructive`, `subtle`)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "search"
+doc = "Search field flag on `scrollable`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "sections"
+doc = "Optional nested inspector sections when inline `preset = \"inspector_form\"`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "selectedIndex"
+doc = "Optional static initial selection index."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "span"
+doc = "Optional 12-column responsive span when nested inside a `grid`."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "step"
+doc = "Slider step increment."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "text"
+doc = "Label text (supports `{key}` reactive interpolation)."
+
+[[members]]
+type = "UITomlWidgetSpec"
+name = "title"
+doc = "Display title for buttons, drawers, or headers."
+
+[[members]]
 type = "UITypography"
 name = "advance"
 doc = "Horizontal step between glyph origins at the given font size."
@@ -29177,6 +33972,11 @@ name = "mount"
 doc = "Mounts the child once and attaches an O(1) reactive visibility observer."
 
 [[members]]
+type = "UIWindowAdaptiveResizeAdapter"
+name = "stateChanged"
+doc = "Re-applies adaptive layout whenever viewport dimensions, safe-area insets, or input modality changed."
+
+[[members]]
 type = "UIWindowCloseAdapter"
 name = "closeRequested"
 doc = "Runs cleanup, authorizes native window close and quits the event loop when requested."
@@ -29228,8 +34028,23 @@ doc = "Optional close callback configured on this specification."
 
 [[members]]
 type = "UIWindowSpec"
+name = "configuredThemeName"
+doc = "Configured studio theme name, or `\"\"` when unset."
+
+[[members]]
+type = "UIWindowSpec"
 name = "dark"
 doc = "Requests dark native window appearance on mount."
+
+[[members]]
+type = "UIWindowSpec"
+name = "gestureMode"
+doc = "Configured gesture policy name, or `\"\"` when unset."
+
+[[members]]
+type = "UIWindowSpec"
+name = "gestures"
+doc = "Records window-level gesture policy (for example `\"continuous_n_finger\"`)."
 
 [[members]]
 type = "UIWindowSpec"
@@ -29288,6 +34103,16 @@ doc = "Restores system-inherited native window appearance."
 
 [[members]]
 type = "UIWindowSpec"
+name = "theme"
+doc = "Applies studio design tokens (`studio-dark` or `studio-light`) and sets matching native window appearance."
+
+[[members]]
+type = "UIWindowSpec"
+name = "themeName"
+doc = "Configures window-level theme name (`\"studio-dark\"` or `\"studio-light\"`)."
+
+[[members]]
+type = "UIWindowSpec"
 name = "title"
 doc = "Window title configured on this specification."
 
@@ -29295,6 +34120,96 @@ doc = "Window title configured on this specification."
 type = "UIWindowSpec"
 name = "width"
 doc = "Logical content width configured on this specification."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "applyViewport"
+doc = "Re-solves and applies slot rectangles onto all mounted native child views without rebuilding them."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "bottomDock"
+doc = "Configures the bottom dock slot (`Mixer`, `Plugin FX`, `Filmstrip`, `Piano Roll`)."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "bottomDockHeight"
+doc = "Sets responsive height/sheet specification for the bottom dock (`280`, `\"45pct\"`, `\"sheet_60pct\"`)."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "canvasMinShare"
+doc = "Sets responsive minimum area share preserved for `primary_canvas`."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "leadingDrawer"
+doc = "Configures the leading drawer slot (`Library`, track list, project browser)."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "leadingDrawerMode"
+doc = "Sets responsive presentation mode (`docked`, `overlay`, `sheet`) for the leading drawer."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "leadingDrawerWidth"
+doc = "Sets responsive width for the leading drawer."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "mount"
+doc = "Mounts the workspace shell onto a single native `IContainer` and wires live viewport re-layout."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "primaryCanvas"
+doc = "Sets the primary canvas node (for example a `UIGPUCanvas` timeline or photo viewport)."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "solve"
+doc = "Deterministically solves the 5-slot workspace shell for any `ViewportMetrics`."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "theme"
+doc = "Applies studio theme tokens."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "topBar"
+doc = "Sets a custom top-bar node."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "topBarFlow"
+doc = "Sets a priority-aware `UIFlowBar` as the top bar slot."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "topBarHeight"
+doc = "Sets responsive height for the top bar slot."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "trailingInspector"
+doc = "Configures the trailing inspector slot."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "trailingInspectorMode"
+doc = "Sets responsive presentation mode (`docked`, `overlay`, `sheet`) for the trailing inspector."
+
+[[members]]
+type = "UIWorkspaceShell"
+name = "trailingInspectorWidth"
+doc = "Sets responsive width for the trailing inspector."
 
 [[members]]
 type = "USBBytes"
@@ -31247,6 +36162,201 @@ name = "stateRevision"
 doc = "Monotonic revision of this state snapshot."
 
 [[members]]
+type = "ViewportMetrics"
+name = "backingScale"
+doc = "Physical pixels per logical point (clamped to at least 1.0)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "classifyOrientation"
+doc = "Classifies aspect orientation with a 5% square band around 1:1."
+
+[[members]]
+type = "ViewportMetrics"
+name = "classifySizeClass"
+doc = "Classifies a logical dimension in points into the canonical `ViewportSizeClass` bucket."
+
+[[members]]
+type = "ViewportMetrics"
+name = "defaultPlatformModality"
+doc = "Default input modality for the compiled target when no dynamic probe overrides it."
+
+[[members]]
+type = "ViewportMetrics"
+name = "heightClass"
+doc = "Height-based responsive size class."
+
+[[members]]
+type = "ViewportMetrics"
+name = "isDesktop"
+doc = "Reports whether the viewport represents a desktop or wide hybrid workstation form factor."
+
+[[members]]
+type = "ViewportMetrics"
+name = "isPhone"
+doc = "Reports whether the viewport represents a phone or compact touch form factor (`shortSide < 600 pt`)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "isTablet"
+doc = "Reports whether the viewport represents a tablet form factor (touch or tablet-width hybrid with `shortSide >= 600 pt`)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "isTall"
+doc = "Reports whether the viewport is noticeably tall (`logicalHeight > logicalWidth * 1.2`)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "logicalHeight"
+doc = "Viewport height in logical points."
+
+[[members]]
+type = "ViewportMetrics"
+name = "logicalWidth"
+doc = "Viewport width in logical points."
+
+[[members]]
+type = "ViewportMetrics"
+name = "minHitTargetPt"
+doc = "Minimum interactive hit-target size in logical points: 44 pt for touch/hybrid, 24 pt for pointer-only."
+
+[[members]]
+type = "ViewportMetrics"
+name = "modality"
+doc = "Active input modality for hit-target sizing and interaction affordances."
+
+[[members]]
+type = "ViewportMetrics"
+name = "modalityFromNativeCode"
+doc = "Decodes the portable native modality integer (`0 = pointer`, `1 = touch`, `2 = hybrid`)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "modalityName"
+doc = "Stable lowercase identifier for an `InputModality`."
+
+[[members]]
+type = "ViewportMetrics"
+name = "orientation"
+doc = "Aspect orientation derived from `logicalWidth` and `logicalHeight`."
+
+[[members]]
+type = "ViewportMetrics"
+name = "orientationName"
+doc = "Stable lowercase identifier for a `ViewportOrientation`."
+
+[[members]]
+type = "ViewportMetrics"
+name = "pixelHeight"
+doc = "Physical backing height in pixels."
+
+[[members]]
+type = "ViewportMetrics"
+name = "pixelWidth"
+doc = "Physical backing width in pixels."
+
+[[members]]
+type = "ViewportMetrics"
+name = "prefersTouchTargets"
+doc = "Reports whether interactive controls should use touch-sized spacing and targets."
+
+[[members]]
+type = "ViewportMetrics"
+name = "safeAreaBottom"
+doc = "Bottom safe-area inset in logical points (home indicator or gesture bar)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "safeAreaLeft"
+doc = "Left safe-area inset in logical points (landscape cutout or rounded corner)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "safeAreaRight"
+doc = "Right safe-area inset in logical points (landscape cutout or rounded corner)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "safeAreaTop"
+doc = "Top safe-area inset in logical points (status bar, notch, or Dynamic Island)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "sizeClass"
+doc = "Width-based responsive size class."
+
+[[members]]
+type = "ViewportMetrics"
+name = "sizeClassName"
+doc = "Stable lowercase identifier for a `ViewportSizeClass` (useful for telemetry and QA logs)."
+
+[[members]]
+type = "ViewportMetrics"
+name = "usableHeight"
+doc = "Logical content height remaining after subtracting top and bottom safe-area insets."
+
+[[members]]
+type = "ViewportMetrics"
+name = "usableWidth"
+doc = "Logical content width remaining after subtracting left and right safe-area insets."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "apply"
+doc = "Applies simultaneous translation, centroid-anchored zoom and rotation from `frame` in one step."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "maxZoom"
+doc = "Upper clamp bound for `zoom`."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "minZoom"
+doc = "Lower clamp bound for `zoom`."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "panX"
+doc = "Horizontal screen-space translation offset in logical points."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "panY"
+doc = "Vertical screen-space translation offset in logical points."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "rotationRadians"
+doc = "Accumulated rotation in radians, counterclockwise positive."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "screenToWorldX"
+doc = "Projects a screen-space horizontal coordinate into world space."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "screenToWorldY"
+doc = "Projects a screen-space vertical coordinate into world space."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "worldToScreenX"
+doc = "Projects a world-space horizontal coordinate into screen space."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "worldToScreenY"
+doc = "Projects a world-space vertical coordinate into screen space."
+
+[[members]]
+type = "ViewportTransform2D"
+name = "zoom"
+doc = "Uniform positive zoom factor (`screen = world * zoom + pan`)."
+
+[[members]]
 type = "Watchdog"
 name = "around"
 doc = "Runs the target callable inside a timed `UIWatchdog` scope without masking thrown exceptions."
@@ -31313,6 +36423,16 @@ doc = "Window content height in logical points, excluding the native frame."
 
 [[members]]
 type = "WindowState"
+name = "inputModality"
+doc = "Active input modality reported by the platform window provider."
+
+[[members]]
+type = "WindowState"
+name = "liveResizing"
+doc = "Whether the user is currently performing an interactive live resize of the window."
+
+[[members]]
+type = "WindowState"
 name = "minimized"
 doc = "Whether the window is minimized."
 
@@ -31343,8 +36463,33 @@ doc = "Visibility requested by application code."
 
 [[members]]
 type = "WindowState"
+name = "safeAreaBottom"
+doc = "Bottom safe-area inset in logical points (home indicator or gesture bar)."
+
+[[members]]
+type = "WindowState"
+name = "safeAreaLeft"
+doc = "Left safe-area inset in logical points."
+
+[[members]]
+type = "WindowState"
+name = "safeAreaRight"
+doc = "Right safe-area inset in logical points."
+
+[[members]]
+type = "WindowState"
+name = "safeAreaTop"
+doc = "Top safe-area inset in logical points (status bar, notch, or Dynamic Island)."
+
+[[members]]
+type = "WindowState"
 name = "stateRevision"
 doc = "Monotonic revision of this state snapshot."
+
+[[members]]
+type = "WindowState"
+name = "viewportMetrics"
+doc = "Computes deterministic responsive size-class, orientation, safe-area, and hit-target metrics for this window snapshot."
 
 [[members]]
 type = "WindowState"

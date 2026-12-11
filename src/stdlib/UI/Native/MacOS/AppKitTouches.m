@@ -5,6 +5,7 @@
 typedef struct BTRCTouchRecord {
 	long long identity;
 	long phase;
+	bool direct;
 	double x;
 	double y;
 } BTRCTouchRecord;
@@ -57,13 +58,33 @@ static long btrcTouchPhase(NSTouchPhase phase) {
 	return 2;
 }
 
+static BOOL btrcEventSupportsTouches(NSEventType type) {
+	switch (type) {
+	case NSEventTypeGesture:
+	case NSEventTypeBeginGesture:
+	case NSEventTypeEndGesture:
+	case NSEventTypeMagnify:
+	case NSEventTypeSmartMagnify:
+	case NSEventTypeSwipe:
+	case NSEventTypeRotate:
+	case NSEventTypeDirectTouch:
+		return YES;
+	default:
+		return NO;
+	}
+}
+
 - (long)captureEvent:(NSEvent *)event inView:(NSView *)view {
 	_count = 0;
 	if (event == nil || view == nil) { return 0; }
+	if (!btrcEventSupportsTouches(event.type)) { return 0; }
 	_timestamp = event.timestamp;
 	NSSet<NSTouch *> *touches = [event touchesMatchingPhase:NSTouchPhaseAny inView:view];
+	if (touches.count == 0) {
+		touches = [event touchesMatchingPhase:NSTouchPhaseAny inView:nil];
+	}
 	for (NSTouch *touch in touches) {
-		if (touch.type != NSTouchTypeIndirect || _count >= BTRC_TOUCH_CAPACITY) { continue; }
+		if ((touch.type != NSTouchTypeIndirect && touch.type != NSTouchTypeDirect) || _count >= BTRC_TOUCH_CAPACITY) { continue; }
 		id<NSObject, NSCopying> key = touch.identity;
 		NSNumber *number = [_identities objectForKey:key];
 		if (number == nil) {
@@ -73,6 +94,7 @@ static long btrcTouchPhase(NSTouchPhase phase) {
 		BTRCTouchRecord *record = &_records[_count++];
 		record->identity = number.longLongValue;
 		record->phase = btrcTouchPhase(touch.phase);
+		record->direct = (touch.type == NSTouchTypeDirect);
 		record->x = touch.normalizedPosition.x;
 		record->y = 1.0 - touch.normalizedPosition.y;
 		_width = touch.deviceSize.width;
@@ -87,6 +109,8 @@ static long btrcTouchPhase(NSTouchPhase phase) {
 - (long long)identityAt:(long)index { return index >= 0 && index < _count ? _records[index].identity : 0; }
 
 - (long)phaseAt:(long)index { return index >= 0 && index < _count ? _records[index].phase : 4; }
+
+- (bool)isDirectAt:(long)index { return index >= 0 && index < _count ? _records[index].direct : false; }
 
 - (double)normalizedXAt:(long)index { return index >= 0 && index < _count ? _records[index].x : 0.0; }
 

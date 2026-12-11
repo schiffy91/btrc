@@ -465,6 +465,7 @@ class FePackageNode {
 	public Vector<FeNativeDeclaration> nativeDeclarations;
 	public Vector<FeNativeBinding> bindings;
 	public Vector<string> exportedModules;
+	public bool dspOnly = false;
 
 	public FePackageNode(string name, string root, Map<string, string> dependencies, string sourcePath, string manifestHash, Vector<FeNativeDeclaration> nativeDeclarations) {
 		self.name = name;
@@ -485,6 +486,7 @@ class FeParsedPackageManifest {
 	public Vector<FeNativeDeclaration> nativeDeclarations;
 	public Vector<FeNativeBinding> bindings;
 	public bool restrictedExports = false;
+	public bool dspOnly = false;
 	public Vector<string> exportedModules;
 	public Vector<string> preludeModules;
 	/* Native blocks, providers and exported module paths finish on demand:
@@ -2640,11 +2642,42 @@ class FePackageManifestParser {
 		return null;
 	}
 
+	private bool isBuildTable(string name) { return name == "workspace" || name.startsWith("workspace.") || name == "defaults" || name.startsWith("defaults.") || name == "bin" || name.startsWith("bin.") || name == "tests" || name.startsWith("tests.") || name == "checks" || name.startsWith("checks.") || name == "task" || name.startsWith("task."); }
+
+	private int bracketDepthDelta(string text) {
+		int delta = 0;
+		bool inDouble = false;
+		bool inSingle = false;
+		int index = 0;
+		while (index < text.length) {
+			char ch = text[index];
+			if (inDouble) {
+				if (ch == '\\' && index + 1 < text.length) { index = index + 2; continue; }
+				if (ch == '"') { inDouble = false; }
+			} else if (inSingle) {
+				if (ch == '\'') { inSingle = false; }
+			} else if (ch == '"') {
+				inDouble = true;
+			} else if (ch == '\'') {
+				inSingle = true;
+			} else if (ch == '[' || ch == '{') {
+				delta = delta + 1;
+			} else if (ch == ']' || ch == '}') {
+				delta = delta - 1;
+			}
+			index++;
+		}
+		return delta;
+	}
+
 	private FeParsedPackageManifest parseManifest(bool deferNative) {
 		string section = "";
+		int ignoredDepth = 0;
 		FeManifestBlock? block = null;
 		var packageFields = FeManifestBlock("package", self.manifestPath);
 		bool restrictedExports = false;
+		bool dspOnly = false;
+		bool sawDspOnly = false;
 		bool sawVersion = false;
 		bool sawName = false;
 		string packageName = "";
@@ -2656,12 +2689,23 @@ class FePackageManifestParser {
 			string line = TOML.stripInlineComment(lines.get(index));
 			index++;
 			if (line.isEmpty()) { continue; }
+			if (section == "__ignored_build__" && ignoredDepth > 0) {
+				ignoredDepth = ignoredDepth + self.bracketDepthDelta(line);
+				if (ignoredDepth < 0) { ignoredDepth = 0; }
+				continue;
+			}
 			/* The line is already comment-free and trimmed, so only a bracketed
 			 * line can open a table and every other line is scanned for its
 			 * key/value separator exactly once. */
 			bool bracketed = line[0] == '[';
 			string tableArray = bracketed ? TOML.tableArrayName(line) : "";
 			if (!tableArray.isEmpty()) {
+				if (self.isBuildTable(tableArray)) {
+					section = "__ignored_build__";
+					ignoredDepth = 0;
+					block = null;
+					continue;
+				}
 				if (!self.nativeTable(tableArray) && tableArray != "package.providers") {
 					FePackageFailure.fail(f"package manifest '{self.manifestPath}' contains " + f"unexpected table array '{tableArray}'");
 				}
@@ -2672,6 +2716,12 @@ class FePackageManifestParser {
 			}
 			string table = bracketed ? TOML.sectionName(line) : "";
 			if (!table.isEmpty()) {
+				if (self.isBuildTable(table)) {
+					section = "__ignored_build__";
+					ignoredDepth = 0;
+					block = null;
+					continue;
+				}
 				string copiedInputPrefix = "native.bindings.copied-inputs.";
 				if (table.startsWith(copiedInputPrefix)) {
 					string name = TOML.unquote(table.substring(copiedInputPrefix.length, table.length - copiedInputPrefix.length));
@@ -2819,6 +2869,11 @@ class FePackageManifestParser {
 				block = null;
 				continue;
 			}
+			if (section == "__ignored_build__") {
+				ignoredDepth = ignoredDepth + self.bracketDepthDelta(line);
+				if (ignoredDepth < 0) { ignoredDepth = 0; }
+				continue;
+			}
 			int separator = TOML.unquotedPosition(line, '=');
 			string key = separator < 0 ? "" : TOML.unquote(line.substring(0, separator).trim());
 			if (key.isEmpty()) {
@@ -2841,6 +2896,20 @@ class FePackageManifestParser {
 				if (key == "exports" || key == "prelude") {
 					packageFields.set(key, raw);
 					if (key == "exports") { restrictedExports = true; }
+					continue;
+				}
+				if (key == "dsp_only") {
+					if (sawDspOnly) {
+						FePackageFailure.fail(f"package manifest '{self.manifestPath}' [package] duplicates field 'dsp_only'");
+					}
+					if (raw == "true") {
+						dspOnly = true;
+					} else if (raw == "false") {
+						dspOnly = false;
+					} else {
+						FePackageFailure.fail(f"package manifest '{self.manifestPath}' package.dsp_only must be a boolean");
+					}
+					sawDspOnly = true;
 					continue;
 				}
 				if (key != "name" || sawName) {
@@ -2876,9 +2945,17 @@ class FePackageManifestParser {
 			aliases.put(alias, true);
 			dependencyIndex++;
 		}
+		if (dspOnly) {
+			for nb in nativeBlocks {
+				if (!nb.isProvider()) {
+					FePackageFailure.fail(f"E_DSP_PACKAGE_NATIVE: package '{packageName}' has dsp_only = true and cannot declare [native] shims in '{self.manifestPath}'");
+				}
+			}
+		}
 		Vector<FeNativeDeclaration> none = [];
 		FeParsedPackageManifest parsed = FeParsedPackageManifest(packageName, dependencies, none);
 		parsed.restrictedExports = restrictedExports;
+		parsed.dspOnly = dspOnly;
 		parsed.nativeBlocks = nativeBlocks;
 		parsed.packageFields = packageFields;
 		parsed.finisher = self;
@@ -3087,11 +3164,13 @@ class FeNativeLinkPlan {
 	 * native headers through one, else empty. The plan never holds the path. */
 	public string sysrootIdentity = "";
 	public Vector<string> retainedRuntimeHelpers = [];
+	/* Prebuilt stdlib archive directory when linked via --stdlib DIR, else empty. */
+	public string stdlibArchiveDirectory = "";
 
 	/* Record one secondary output and the digest of its text. */
 	public void addEmittedUnit(string path, string source) {
 		self.emittedUnits.push(path);
-		self.emittedUnitDigests.push(SHA256.digest(source));
+		self.emittedUnitDigests.push(BtrccFastDigest.digest(source));
 	}
 
 	/* Resolve a complete filename before removing its suffix: '/', '.' and
@@ -3545,7 +3624,7 @@ class FeNativeLinkPlan {
 		fragment.set("kept", JSONValue.makeBool(kept));
 		fragment.set("name", JSONValue.makeString(name));
 		fragment.set("schema", JSONValue.makeInt(1));
-		fragment.set("sha256", JSONValue.makeString(SHA256.digest(source)));
+		fragment.set("sha256", JSONValue.makeString(BtrccFastDigest.digest(source)));
 		return fragment.stringify() + "\n";
 	}
 
@@ -3657,6 +3736,7 @@ class FeNativeLinkPlan {
 		root.set("packages", self.packageRecords());
 		root.set("pkg-config", self.nameRecords("pkg-config"));
 		root.set("schema", JSONValue.makeInt(5));
+		if (!self.stdlibArchiveDirectory.isEmpty()) { root.set("stdlib-archive", JSONValue.makeString(self.stdlibArchiveDirectory)); }
 		root.set("target", self.targetRecord());
 		root.set("toolchain", self.toolchainRecord());
 		root.set("units", self.unitRecords());
@@ -3667,7 +3747,7 @@ class FeNativeLinkPlan {
 /* Files for package state and compiler output share the filesystem's staged
  * publication and cleanup rules. */
 class FePackageFileStore {
-	public StagedFile? stage(string path, string content, int mode = 0o644) { return FileSystem.stageText(path, content, mode); }
+	public StagedFile? stage(string path, string content, int mode = 0o644, bool durable = true) { return FileSystem.stageText(path, content, mode, durable); }
 
 	public bool writeAtomically(string path, string content) {
 		var candidate = self.stage(path, content);
@@ -3958,6 +4038,24 @@ class FeResolvedPackages {
 		return files;
 	}
 
+	public string dspOnlyPackageFor(string sourcePath) {
+		FePackageNode? owner = self.ownerFor(sourcePath);
+		if (owner != null && owner.dspOnly) { return owner.name; }
+		return "";
+	}
+
+	public Map<string, string> dspOnlyRootMap() {
+		Map<string, string> roots = {};
+		for name in self.nodes.keys() {
+			FePackageNode pkg = self.nodes.get(name);
+			if (pkg.dspOnly) {
+				string rootPath = FeCanonicalPath.absolute(pkg.root);
+				roots.put(Platform.isWindows() ? rootPath.toLower() : rootPath, pkg.name);
+			}
+		}
+		return roots;
+	}
+
 	public Vector<string> pathsForImport(string spec, string sourcePath) {
 		Vector<string> result = [];
 		if (!self.versioned) { return result; }
@@ -4106,6 +4204,7 @@ class FePackageGraphResolver {
 		FePackageNode node = FePackageNode(manifest.name, canonical, dependencies, route, SHA256.digest(source), manifest.nativeDeclarations);
 		node.bindings = manifest.bindings;
 		node.exportedModules = manifest.exportedModules;
+		node.dspOnly = manifest.dspOnly;
 		self.nodesByRoot.put(canonical, node);
 		return manifest.name;
 	}

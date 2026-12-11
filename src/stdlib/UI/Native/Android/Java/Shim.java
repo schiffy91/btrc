@@ -88,6 +88,7 @@ public final class Shim {
     /* Shim.h's event types, keys and modifiers: AndroidShim.c asserts each value. */
     static final int WINDOW_SHOWN = 3, WINDOW_HIDDEN = 4, WINDOW_EXPOSED = 5, WINDOW_RESIZED = 6, WINDOW_PIXEL_SIZE_CHANGED = 7;
     static final int WINDOW_MOUSE_ENTER = 11, WINDOW_MOUSE_LEAVE = 12, WINDOW_FOCUS_GAINED = 13, WINDOW_FOCUS_LOST = 14, WINDOW_CLOSE_REQUESTED = 15;
+    static final int WINDOW_LIVE_RESIZE_START = 47, WINDOW_LIVE_RESIZE_END = 48;
     static final int KEY_DOWN = 16, KEY_UP = 17, TEXT_INPUT = 19, MOUSE_MOTION = 20, MOUSE_BUTTON_DOWN = 21, MOUSE_BUTTON_UP = 22, MOUSE_WHEEL = 23;
     static final int CONTROL_ACTIVATED = 24, CONTROL_FOCUS_GAINED = 25, CONTROL_FOCUS_LOST = 26;
     static final int SLIDER_PRESSED = 27, SLIDER_CHANGED = 28, SLIDER_RELEASED = 29, SLIDER_CANCELLED = 30;
@@ -97,6 +98,7 @@ public final class Shim {
     static final int KEY_ESCAPE = 1, KEY_RETURN = 2, KEY_SPACE = 4, KEY_LEFT = 5, KEY_RIGHT = 6, KEY_UP_ARROW = 7, KEY_DOWN_ARROW = 8, KEY_TAB = 9;
     static final int KEY_BACKSPACE = 10, KEY_DELETE = 11, KEY_HOME = 12, KEY_END = 13, KEY_A = 18, KEY_C = 19, KEY_V = 20;
     static final int KEY_LSHIFT = 14, KEY_RSHIFT = 15, KEY_LALT = 16, KEY_RALT = 17, KEY_PAGE_UP = 21, KEY_PAGE_DOWN = 22;
+    static final int KEY_F10 = 23, KEY_MENU = 24;
     static final int MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4, MOD_META = 8;
     private static volatile int heldModifiers;
     static int modState() { return heldModifiers; }
@@ -229,6 +231,8 @@ public final class Shim {
         boolean displayFrameActive;
         long displayFrameSeq;
         Choreographer.FrameCallback frameCallback;
+        boolean liveResizing;
+        Runnable liveResizeEndTask;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -270,14 +274,45 @@ public final class Shim {
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         }
 
+        void notifyLiveResizeBurst() {
+            if (ui == null) { return; }
+            if (!liveResizing) {
+                liveResizing = true;
+                pushWindow(this, WINDOW_LIVE_RESIZE_START);
+            }
+            if (liveResizeEndTask != null) {
+                ui.removeCallbacks(liveResizeEndTask);
+            }
+            liveResizeEndTask = new Runnable() {
+                @Override
+                public void run() {
+                    if (liveResizing) {
+                        liveResizing = false;
+                        pushWindow(Window.this, WINDOW_LIVE_RESIZE_END);
+                    }
+                }
+            };
+            ui.postDelayed(liveResizeEndTask, 120L);
+        }
+
         @Override
         protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
             super.onSizeChanged(width, height, oldWidth, oldHeight);
             if (width > 0 && height > 0) {
+                if (oldWidth > 0 && oldHeight > 0 && (width != oldWidth || height != oldHeight)) {
+                    notifyLiveResizeBurst();
+                }
                 pushWindow(this, WINDOW_RESIZED);
                 pushWindow(this, WINDOW_PIXEL_SIZE_CHANGED);
                 pushWindow(this, WINDOW_EXPOSED);
             }
+        }
+    }
+
+    static void observeConfigurationChanged() {
+        Window top = topWindow();
+        if (top != null) {
+            top.notifyLiveResizeBurst();
         }
     }
 
@@ -422,6 +457,8 @@ public final class Shim {
             case KeyEvent.KEYCODE_ALT_RIGHT: return KEY_RALT;
             case KeyEvent.KEYCODE_PAGE_UP: return KEY_PAGE_UP;
             case KeyEvent.KEYCODE_PAGE_DOWN: return KEY_PAGE_DOWN;
+            case KeyEvent.KEYCODE_F10: return KEY_F10;
+            case KeyEvent.KEYCODE_MENU: return KEY_MENU;
             case KeyEvent.KEYCODE_A: return KEY_A;
             case KeyEvent.KEYCODE_C: return KEY_C;
             case KeyEvent.KEYCODE_V: return KEY_V;
@@ -552,23 +589,38 @@ public final class Shim {
         window.pointerX = x;
         window.pointerY = y;
         int state = modifiers(event.getMetaState());
+        int directTouch = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ? 1 : 0;
+        int pointerButton = 1;
+        if ((event.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) { pointerButton = 3; }
+        else if ((event.getButtonState() & MotionEvent.BUTTON_TERTIARY) != 0) { pointerButton = 2; }
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 if (cancelled != null) {
                     cancelled.cancelledDrag = false;
                     cancelled = null;
                 }
-                push(MOUSE_MOTION, window.id, 0, x, y, 0, 0, 0, 0, 0, 0, state, 0, 0, 0, 0.0, null);
-                push(MOUSE_BUTTON_DOWN, window.id, 0, x, y, 0, 0, 1, 1, 0, 0, state, 0, 0, 1, 0.0, null);
+                push(MOUSE_MOTION, window.id, 0, x, y, 0, 0, 0, 0, 0, 0, state, 0, directTouch, 0, 0.0, null);
+                push(MOUSE_BUTTON_DOWN, window.id, 0, x, y, 0, 0, pointerButton, 1, 0, 0, state, 0, directTouch, 1, 0.0, null);
+                break;
+            case MotionEvent.ACTION_BUTTON_PRESS:
+                if (Build.VERSION.SDK_INT >= 23 && event.getActionButton() == MotionEvent.BUTTON_SECONDARY) {
+                    push(MOUSE_MOTION, window.id, 0, x, y, 0, 0, 0, 0, 0, 0, state, 0, 0, 0, 0.0, null);
+                    push(MOUSE_BUTTON_DOWN, window.id, 0, x, y, 0, 0, 3, 1, 0, 0, state, 0, 0, 1, 0.0, null);
+                }
+                break;
+            case MotionEvent.ACTION_BUTTON_RELEASE:
+                if (Build.VERSION.SDK_INT >= 23 && event.getActionButton() == MotionEvent.BUTTON_SECONDARY) {
+                    push(MOUSE_BUTTON_UP, window.id, 0, x, y, 0, 0, 3, 1, 0, 0, state, 0, 0, 0, 0.0, null);
+                }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                push(MOUSE_BUTTON_UP, window.id, 0, x, y, 0, 0, 1, 1, 0, 0, state, 0, 0, 0, 0.0, null);
+                push(MOUSE_BUTTON_UP, window.id, 0, x, y, 0, 0, pointerButton, 1, 0, 0, state, 0, directTouch, 0, 0.0, null);
                 break;
             case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_HOVER_MOVE:
             case MotionEvent.ACTION_HOVER_ENTER:
-                push(MOUSE_MOTION, window.id, 0, x, y, 0, 0, 0, 0, 0, 0, state, 0, 0, 0, 0.0, null);
+                push(MOUSE_MOTION, window.id, 0, x, y, 0, 0, 0, 0, 0, 0, state, 0, directTouch, 0, 0.0, null);
                 break;
             case MotionEvent.ACTION_SCROLL:
                 push(MOUSE_WHEEL, window.id, 0, x, y, event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL), 0, 0, 0, 0, state, 0, 0, 0, 0.0, null);
@@ -900,6 +952,53 @@ public final class Shim {
         return d != null ? (long)d.getDisplayId() : 0L;
     }
 
+    @SuppressWarnings("deprecation")
+    static float[] windowSafeAreaInsets(final int id) {
+        return onUi(new Callable<float[]>() {
+            @Override
+            public float[] call() {
+                Window w = windows.get(id);
+                if (w == null || Build.VERSION.SDK_INT < 23) {
+                    return new float[] {0.0f, 0.0f, 0.0f, 0.0f};
+                }
+                android.view.WindowInsets insets = w.getRootWindowInsets();
+                if (insets == null) {
+                    return new float[] {0.0f, 0.0f, 0.0f, 0.0f};
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets bars = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                    return new float[] {(float)points(bars.top), (float)points(bars.bottom), (float)points(bars.left), (float)points(bars.right)};
+                }
+                return new float[] {
+                    (float)points(insets.getSystemWindowInsetTop()),
+                    (float)points(insets.getSystemWindowInsetBottom()),
+                    (float)points(insets.getSystemWindowInsetLeft()),
+                    (float)points(insets.getSystemWindowInsetRight())
+                };
+            }
+        });
+    }
+
+    static int inputModality() {
+        boolean hasTouch = false;
+        boolean hasPointer = false;
+        int[] ids = InputDevice.getDeviceIds();
+        if (ids != null) {
+            for (int devId : ids) {
+                InputDevice dev = InputDevice.getDevice(devId);
+                if (dev == null) { continue; }
+                int sources = dev.getSources();
+                if ((sources & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) { hasTouch = true; }
+                if ((sources & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE || (sources & InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD) { hasPointer = true; }
+            }
+        }
+        if (hasTouch && hasPointer) { return 2; }
+        if (hasTouch) { return 1; }
+        if (hasPointer) { return 0; }
+        return 1;
+    }
+
     private static void stopDisplayFrameOnUi(Window window) {
         if (window == null) { return; }
         window.displayFrameActive = false;
@@ -958,6 +1057,13 @@ public final class Shim {
                 case 3: iconType = PointerIcon.TYPE_CROSSHAIR; break;
                 case 4: iconType = PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW; break;
                 case 5: iconType = PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW; break;
+                case 6: iconType = PointerIcon.TYPE_GRAB; break;
+                case 7: iconType = PointerIcon.TYPE_GRABBING; break;
+                case 8: iconType = PointerIcon.TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW; break;
+                case 9: iconType = PointerIcon.TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW; break;
+                case 10: iconType = PointerIcon.TYPE_COPY; break;
+                case 11: iconType = PointerIcon.TYPE_ALL_SCROLL; break;
+                case 12: iconType = PointerIcon.TYPE_NO_DROP; break;
                 default: iconType = PointerIcon.TYPE_ARROW; break;
                 }
                 w.setPointerIcon(PointerIcon.getSystemIcon(act, iconType));
@@ -1040,6 +1146,47 @@ public final class Shim {
         });
         try { dismissed.await(); } catch (InterruptedException ignored) {}
         return chosen[0];
+    }
+
+    static String windowPrompt(final String title, final String message, final String defaultValue, final String placeholder, final String confirmLabel, final String cancelLabel) {
+        final String[] result = new String[] { null };
+        final CountDownLatch dismissed = new CountDownLatch(1);
+        final String okText = (confirmLabel != null && !confirmLabel.isEmpty()) ? confirmLabel : "OK";
+        final String cancelText = (cancelLabel != null && !cancelLabel.isEmpty()) ? cancelLabel : "Cancel";
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                Context ctx = themed();
+                final EditText input = new EditText(ctx);
+                input.setSingleLine(true);
+                if (defaultValue != null && !defaultValue.isEmpty()) {
+                    input.setText(defaultValue);
+                    input.setSelection(defaultValue.length());
+                }
+                if (placeholder != null && !placeholder.isEmpty()) {
+                    input.setHint(placeholder);
+                }
+                new AlertDialog.Builder(ctx)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setView(input)
+                    .setPositiveButton(okText, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) {
+                            CharSequence entered = input.getText();
+                            result[0] = entered != null ? entered.toString() : "";
+                        }
+                    })
+                    .setNegativeButton(cancelText, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) { result[0] = null; }
+                    })
+                    .setOnDismissListener(new DialogInterface.OnDismissListener() {
+                        @Override public void onDismiss(DialogInterface dialog) { dismissed.countDown(); }
+                    })
+                    .show();
+            }
+        });
+        try { dismissed.await(); } catch (InterruptedException ignored) {}
+        return result[0];
     }
 
     static void windowSetExtendedDynamicRange(final int id, final boolean enabled) {

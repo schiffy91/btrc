@@ -865,9 +865,10 @@ void btrcShimWindowPlaceHole(BtrcShimWindow* window, double x, double y, double 
 	btrcUIKitPlace(btrcUIKitWindow(window), nil, x, y, width, height, clipX, clipY, clipWidth, clipHeight);
 }
 
-void btrcShimWindowEndPlacement(BtrcShimWindow* handle) {
-	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+static void btrcUIKitFlushPlacement(BtrcUIKitWindow* window) {
 	btrcUIKitOnMain(^{
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
 		NSMutableArray<BtrcUIKitSlot*>* now = [NSMutableArray array];
 		int holeCount = 0;
 		CGRect* holes = window->placingCount > 0 ? malloc((size_t)window->placingCount * sizeof *holes) : NULL;
@@ -916,7 +917,33 @@ void btrcShimWindowEndPlacement(BtrcShimWindow* handle) {
 			at++;
 		}
 		[window->placed setArray:now];
+		[CATransaction commit];
 	});
+}
+
+void btrcShimWindowEndPlacement(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	if (window->batchDepth > 0) {
+		window->batchPlacementPending = YES;
+		return;
+	}
+	btrcUIKitFlushPlacement(window);
+}
+
+void btrcShimWindowBeginBatchUpdates(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	if (window == nil) { return; }
+	window->batchDepth++;
+}
+
+void btrcShimWindowEndBatchUpdates(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	if (window == nil || window->batchDepth <= 0) { return; }
+	window->batchDepth--;
+	if (window->batchDepth == 0 && window->batchPlacementPending) {
+		window->batchPlacementPending = NO;
+		btrcUIKitFlushPlacement(window);
+	}
 }
 
 /* The controls as UIKit draws them, laid over a picture of the content. */

@@ -94,6 +94,10 @@ struct BtrcWaylandWindow {
     bool activated, configuredActivated;
     bool configuredSuspended;
     bool suspended;
+    bool resizing, configuredResizing;
+    int batchDepth;
+    bool batchCommitPending;
+    bool batchScenePending;
     bool textInput;
     int cursor;
     bool customCursor;
@@ -138,6 +142,7 @@ void btrcWaylandWindowSetEdr(BtrcWaylandWindow *window, bool enabled);
 double btrcWaylandWindowCurrentEdrHeadroom(const BtrcWaylandWindow *window);
 double btrcWaylandWindowPotentialEdrHeadroom(const BtrcWaylandWindow *window);
 bool btrcWaylandPointerPosition(BtrcWaylandDisplay *display, uint32_t window, double *x, double *y);
+int btrcWaylandInputModality(BtrcWaylandDisplay *display);
 void btrcWaylandSeatForget(BtrcWaylandDisplay *display, BtrcWaylandWindow *window);
 void btrcWaylandSeatsClose(BtrcWaylandDisplay *display);
 #endif

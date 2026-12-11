@@ -5,6 +5,7 @@
 - (long long)btrcDisplayId;
 - (void)btrcBeginSheet:(NSWindow *)sheet;
 - (void)btrcEndSheet:(NSWindow *)sheet;
+- (NSString *)btrcPromptTitle:(NSString *)title message:(NSString *)message defaultValue:(NSString *)defaultValue placeholder:(NSString *)placeholder confirmLabel:(NSString *)confirmLabel cancelLabel:(NSString *)cancelLabel;
 @end
 
 @interface NSWindow (BtrcDisplayLink)

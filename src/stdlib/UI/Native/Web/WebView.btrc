@@ -9,6 +9,7 @@ import Library.Media.Image;
 import Library.UI.Canvas.Element;
 import Library.UI.Native.App;
 import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.DriverBridge;
 import Library.UI.Native.IButton;
@@ -76,6 +77,10 @@ interface IWebDomView extends IView {
 	bool dispatchMagnify(AppMagnifyEvent event);
 	/// Delivers a polled DOM touch frame event to any registered touch handler.
 	bool dispatchTouch(AppTouchEvent event);
+	/// Reports whether an active context-action handler is registered on this view.
+	bool hasContextActionHandler();
+	/// Delivers a portable context-action trigger to any registered context-action handler.
+	bool dispatchContextAction(AppContextActionEvent event);
 	/// Delivers a polled DOM button click event.
 	void dispatchClick();
 	/// Delivers a polled DOM text-input draft change event.
@@ -131,6 +136,8 @@ class WebDomView implements IWebDomView {
 	private WebCallbackRegistration? _magnifyRegistration = null;
 	private IViewTouchHandler? _touchHandler = null;
 	private WebCallbackRegistration? _touchRegistration = null;
+	private IViewContextActionHandler? _contextActionHandler = null;
+	private WebCallbackRegistration? _contextActionRegistration = null;
 
 	/// Registers a live view in the element lookup table for DOM event dispatch.
 	class void registerView(IWebDomView view) {
@@ -299,6 +306,9 @@ class WebDomView implements IWebDomView {
 		else if (kind == VIEW_CURSOR_CLOSED_HAND) { cursorKind = BTRC_WEB_DOM_CURSOR_CLOSED_HAND; }
 		else if (kind == VIEW_CURSOR_RESIZE_NWSE) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NWSE; }
 		else if (kind == VIEW_CURSOR_RESIZE_NESW) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NESW; }
+		else if (kind == VIEW_CURSOR_COPY) { cursorKind = BTRC_WEB_DOM_CURSOR_COPY; }
+		else if (kind == VIEW_CURSOR_MOVE) { cursorKind = BTRC_WEB_DOM_CURSOR_MOVE; }
+		else if (kind == VIEW_CURSOR_NOT_ALLOWED) { cursorKind = BTRC_WEB_DOM_CURSOR_NOT_ALLOWED; }
 		btrcWebDomElementSetCursor(self._elementId, cursorKind);
 	}
 
@@ -374,6 +384,16 @@ class WebDomView implements IWebDomView {
 		return registration;
 	}
 
+	/// Registers a scoped handler for portable context actions.
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Context action handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._contextActionHandler = handler;
+		self._contextActionRegistration = registration;
+		return registration;
+	}
+
 	/// Delivers a polled DOM pointer event to any registered pointer handler.
 	public bool dispatchPointer(AppPointerEvent event) {
 		var handler = self._pointerHandler;
@@ -410,6 +430,23 @@ class WebDomView implements IWebDomView {
 		var registration = self._touchRegistration;
 		if (handler != null && registration != null && registration.isOpen()) {
 			return handler.touches(event);
+		}
+		return false;
+	}
+
+	/// Reports whether an active context-action handler is registered on this view.
+	public bool hasContextActionHandler() {
+		var handler = self._contextActionHandler;
+		var registration = self._contextActionRegistration;
+		return handler != null && registration != null && registration.isOpen();
+	}
+
+	/// Delivers a portable context-action trigger to any registered context-action handler.
+	public bool dispatchContextAction(AppContextActionEvent event) {
+		var handler = self._contextActionHandler;
+		var registration = self._contextActionRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.contextAction(event);
 		}
 		return false;
 	}
@@ -457,11 +494,13 @@ class WebDomView implements IWebDomView {
 		if (self._scrollRegistration != null) { self._scrollRegistration.cancel(); }
 		if (self._magnifyRegistration != null) { self._magnifyRegistration.cancel(); }
 		if (self._touchRegistration != null) { self._touchRegistration.cancel(); }
+		if (self._contextActionRegistration != null) { self._contextActionRegistration.cancel(); }
 		self._interactionHandler = null;
 		self._pointerHandler = null;
 		self._scrollHandler = null;
 		self._magnifyHandler = null;
 		self._touchHandler = null;
+		self._contextActionHandler = null;
 		int id = self._elementId;
 		self._elementId = 0;
 		if (id > 0) {
@@ -1124,7 +1163,13 @@ class WebButton extends WebDomView implements IButton {
 		WebDomView.registerView(self);
 	}
 
-	private bool isSupportedSymbol(string name) { return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speaker.slash.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble" || name == "terminal"; }
+	/// Reports whether the browser button renderer supports the named portable symbol.
+	class bool symbolSupported(string name) {
+		if (name == null) { return false; }
+		return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speaker.slash.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble" || name == "terminal" || name == "pianokeys" || name == "scissors" || name == "slider.horizontal.3" || name == "music.note" || name == "plus" || name == "trash" || name == "arrow.uturn.backward" || name == "arrow.uturn.forward" || name == "square.and.arrow.up" || name == "waveform.path.ecg";
+	}
+
+	private bool isSupportedSymbol(string name) { return WebButton.symbolSupported(name); }
 
 	/// Returns the visible title of the button.
 	public string title() { self.requireOpen(); return self._title; }
@@ -1185,7 +1230,23 @@ class WebButton extends WebDomView implements IButton {
 		if (name == "tuningfork") { return head + "<path d=\"M5.5 2v4.5a2.5 2.5 0 0 0 5 0V2M8 9v5\"/>" + tail; }
 		if (name == "quote.bubble") { return head + "<path d=\"M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6A1.5 1.5 0 0 1 12 11.5H7L4 14v-2.5H4A1.5 1.5 0 0 1 2.5 10V4z\"/>" + tail; }
 		if (name == "terminal") { return head + "<rect x=\"1.5\" y=\"2.5\" width=\"13\" height=\"11\" rx=\"1.5\"/><path d=\"M4.5 6l2.5 2-2.5 2M8.5 10h3\"/>" + tail; }
+		if (name == "pianokeys") { return head + "<rect x=\"1.5\" y=\"3\" width=\"13\" height=\"10\" rx=\"1\"/><path d=\"M5.8 3v10M10.2 3v10\"/><rect x=\"4.3\" y=\"3\" width=\"2.6\" height=\"5.8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"8.9\" y=\"3\" width=\"2.6\" height=\"5.8\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "scissors") { return head + "<circle cx=\"4.5\" cy=\"4.5\" r=\"2\"/><circle cx=\"4.5\" cy=\"11.5\" r=\"2\"/><path d=\"M6.2 5.7L13.5 11.5M6.2 10.3L13.5 4.5\"/>" + tail; }
+		if (name == "slider.horizontal.3") { return head + "<path d=\"M2 4h12M2 8h12M2 12h12\"/><circle cx=\"5.5\" cy=\"4\" r=\"1.5\" fill=\"currentColor\"/><circle cx=\"10.5\" cy=\"8\" r=\"1.5\" fill=\"currentColor\"/><circle cx=\"7.5\" cy=\"12\" r=\"1.5\" fill=\"currentColor\"/>" + tail; }
+		if (name == "music.note") { return head + "<path d=\"M9 11V3l4 1.8\"/><circle cx=\"6.8\" cy=\"11.5\" r=\"2.2\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "plus") { return head + "<path d=\"M8 3v10M3 8h10\"/>" + tail; }
+		if (name == "trash") { return head + "<path d=\"M2.5 4.5h11M6 2.5h4M4 4.5l.6 9h6.8l.6-9M6.5 7v4.5M9.5 7v4.5\"/>" + tail; }
+		if (name == "arrow.uturn.backward") { return head + "<path d=\"M3.5 6h6a3.5 3.5 0 1 1 0 7H5.5M6 3.5L3.5 6 6 8.5\"/>" + tail; }
+		if (name == "arrow.uturn.forward") { return head + "<path d=\"M12.5 6h-6a3.5 3.5 0 1 0 0 7h4M10 3.5L12.5 6 10 8.5\"/>" + tail; }
+		if (name == "square.and.arrow.up") { return head + "<path d=\"M8 10V2.5M5.5 5L8 2.5 10.5 5M3 7.5V13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7.5\"/>" + tail; }
+		if (name == "waveform.path.ecg") { return head + "<path d=\"M1.5 8.5h3.2l1.8-5.5 2.5 10 1.8-4.5h3.7\"/>" + tail; }
 		return "";
+	}
+
+	/// Reports whether this browser button can render the named system symbol.
+	public bool supportsSystemSymbol(string name) {
+		self.requireOpen();
+		return WebButton.symbolSupported(name);
 	}
 
 	/// Selects a portable system symbol name and renders its inline vector SVG glyph on the button.

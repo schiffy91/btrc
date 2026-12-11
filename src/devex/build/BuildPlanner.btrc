@@ -1,0 +1,712 @@
+//! Toolchain discovery, host target detection, glob expansion, and build
+//! action planning for `btrc-build`.
+
+import Library.Core.Text.Glob;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.System.Process;
+
+import ./PureChecker.btrc;
+import ./TomlParser.btrc;
+import ./WorkspaceManifest.btrc;
+
+/// An invocable command specification (executable, prefix args, extra env).
+class ToolInvocation {
+	public string executable;
+	public Vector<string> prefixArgs;
+	public Vector<KeyValueEntry> extraEnv;
+
+	public ToolInvocation(string executable) {
+		self.executable = executable;
+		self.prefixArgs = [];
+		self.extraEnv = [];
+	}
+}
+
+/// Concrete child-process invocation planned for execution or `--dry-run`.
+class ProcessCommand {
+	public string label;
+	public string executable;
+	public Vector<string> args;
+	public string cwd;
+	public Vector<KeyValueEntry> envEntries;
+	public Vector<string> unsetEnv;
+	public int timeoutMilliseconds;
+
+	public ProcessCommand(string label, string executable, string cwd = "") {
+		self.label = label;
+		self.executable = executable;
+		self.args = [];
+		self.cwd = cwd;
+		self.envEntries = [];
+		self.unsetEnv = [];
+		self.timeoutMilliseconds = 0;
+	}
+
+	/// Sets or overrides one child environment variable, removing it from `unsetEnv`.
+	public void setEnv(string name, string value) {
+		if (name.isEmpty()) { return; }
+		Vector<string> nextUnset = [];
+		for existing in self.unsetEnv {
+			if (existing != name) { nextUnset.push(existing); }
+		}
+		self.unsetEnv = nextUnset;
+		for entry in self.envEntries {
+			if (entry.key == name) {
+				entry.value = value;
+				return;
+			}
+		}
+		self.envEntries.push(KeyValueEntry(name, value));
+	}
+
+	/// Marks an environment variable to be unset in the child unless set explicitly.
+	public void unsetEnvVar(string name) {
+		if (name.isEmpty()) { return; }
+		for entry in self.envEntries {
+			if (entry.key == name) { return; }
+		}
+		for existing in self.unsetEnv {
+			if (existing == name) { return; }
+		}
+		self.unsetEnv.push(name);
+	}
+
+	/// Returns `NAME=VALUE` environment strings ready for `Process.run` / `BackgroundProcess.start`.
+	public Vector<string> envStrings() {
+		Vector<string> out = [];
+		for entry in self.envEntries {
+			out.push(f"{entry.key}={entry.value}");
+		}
+		return out;
+	}
+
+	/// Renders the shell-quoted command line for `--dry-run` and `--verbose`.
+	public string render() {
+		Vector<string> parts = [];
+		for name in self.unsetEnv {
+			parts.push(f"unset:{name}");
+		}
+		for entry in self.envEntries {
+			parts.push(f"{entry.key}={ShellWords.quote(entry.value)}");
+		}
+		string cmd = ChildProcess.render(self.executable, self.args);
+		if (parts.isEmpty()) { return cmd; }
+		return f"{parts.join(" ")} {cmd}";
+	}
+}
+
+/// Discovered BTRC toolchain paths and host compiler/sanitizer configuration.
+class Toolchain {
+	public ToolInvocation compiler;
+	public ToolInvocation nativePlan;
+	public ToolInvocation formatter;
+	public string btrcHome;
+	public string cc;
+	public string cxx;
+	public string pkgConfig;
+	public string sanitizeCc;
+	public string sanitizeCxx;
+	public bool appleSanitizeHostEnv;
+
+	public Toolchain() {
+		self.compiler = ToolInvocation("btrcc");
+		self.nativePlan = ToolInvocation("btrc-native-plan");
+		self.formatter = ToolInvocation("btrc-format");
+		self.btrcHome = "";
+		self.cc = "clang";
+		self.cxx = "clang++";
+		self.pkgConfig = "pkg-config";
+		self.sanitizeCc = "clang";
+		self.sanitizeCxx = "clang++";
+		self.appleSanitizeHostEnv = false;
+	}
+
+	/// Resolves `btrcc`/`btrcpy`, `btrc-native-plan`, `btrc-format`, `BTRC_HOME`,
+	/// and C/C++/sanitizer compilers from environment, sibling executable directory,
+	/// or `PATH`.
+	class Toolchain discover() {
+		Toolchain tc = Toolchain();
+		string exeDir = Toolchain.selfDirectory();
+		string frontendPref = Environment.get("BTRC_FRONTEND", "selfhost").trim().toLower();
+		string envCompiler = Environment.get("BTRC_COMPILER", "");
+		string envBtrcc = Environment.get("BTRCC", "");
+		string envBtrcpy = Environment.get("BTRCPY", "");
+
+		// 1. Discover compiler executable.
+		string compilerPath = "";
+		if (!envCompiler.isEmpty()) {
+			compilerPath = envCompiler;
+		} else if (frontendPref == "reference") {
+			if (!envBtrcpy.isEmpty()) {
+				compilerPath = envBtrcpy;
+			} else {
+				compilerPath = Toolchain.findTool("btrcpy", exeDir, "");
+				if (compilerPath.isEmpty()) { compilerPath = Toolchain.findTool("btrcc", exeDir, ""); }
+			}
+		} else {
+			if (!envBtrcc.isEmpty()) {
+				compilerPath = envBtrcc;
+			} else {
+				compilerPath = Toolchain.findTool("btrcc", exeDir, "");
+				if (compilerPath.isEmpty() && !envBtrcpy.isEmpty()) { compilerPath = envBtrcpy; }
+				if (compilerPath.isEmpty()) { compilerPath = Toolchain.findTool("btrcpy", exeDir, ""); }
+			}
+		}
+		if (compilerPath.isEmpty()) { compilerPath = "btrcc"; }
+		tc.compiler = ToolInvocation(compilerPath);
+		string compilerDir = Toolchain.dirOfExecutable(compilerPath);
+
+		// 2. Discover BTRC_HOME and optional BTRC repo root.
+		string btrcRoot = "";
+		string envHome = Environment.get("BTRC_HOME", "");
+		if (!envHome.isEmpty()) {
+			tc.btrcHome = envHome;
+			string maybeRoot = PathTools.dirname(envHome);
+			if (FileSystem.isDir(PathTools.join(maybeRoot, "src/runtime/link_plan"))) {
+				btrcRoot = maybeRoot;
+			}
+		}
+		if (btrcRoot.isEmpty() && !compilerDir.isEmpty()) {
+			string parent = PathTools.dirname(compilerDir);
+			if (FileSystem.isDir(PathTools.join(parent, "src/stdlib"))) {
+				btrcRoot = parent;
+				if (tc.btrcHome.isEmpty()) { tc.btrcHome = PathTools.join(parent, "src"); }
+			}
+		}
+		if (btrcRoot.isEmpty() && !exeDir.isEmpty()) {
+			string parent = PathTools.dirname(exeDir);
+			if (FileSystem.isDir(PathTools.join(parent, "src/stdlib"))) {
+				btrcRoot = parent;
+				if (tc.btrcHome.isEmpty()) { tc.btrcHome = PathTools.join(parent, "src"); }
+			}
+		}
+
+		string pythonBin = Environment.get("BTRC_PYTHON", "");
+		if (pythonBin.isEmpty()) {
+			string? foundPy = Process.findExecutable("python3");
+			pythonBin = foundPy ?? "python3";
+		}
+
+		// 3. Discover btrc-native-plan.
+		string envNativePlan = Environment.get("BTRC_NATIVE_PLAN", "");
+		if (!envNativePlan.isEmpty()) {
+			tc.nativePlan = ToolInvocation(envNativePlan);
+		} else {
+			string foundPlan = Toolchain.findTool("btrc-native-plan", exeDir, compilerDir);
+			if (!foundPlan.isEmpty()) {
+				tc.nativePlan = ToolInvocation(foundPlan);
+			} else if (!btrcRoot.isEmpty() && FileSystem.isFile(PathTools.join(btrcRoot, "src/runtime/link_plan/native_plan.py"))) {
+				ToolInvocation pyPlan = ToolInvocation(pythonBin);
+				pyPlan.prefixArgs = ["-P", "-m", "src.runtime.link_plan.native_plan"];
+				pyPlan.extraEnv.push(KeyValueEntry("PYTHONPATH", btrcRoot));
+				tc.nativePlan = pyPlan;
+			} else {
+				tc.nativePlan = ToolInvocation("btrc-native-plan");
+			}
+		}
+
+		// 4. Discover btrc-format.
+		string envFormat = Environment.get("BTRC_FORMAT", "");
+		if (!envFormat.isEmpty()) {
+			tc.formatter = ToolInvocation(envFormat);
+		} else {
+			string foundFmt = Toolchain.findTool("btrc-format", exeDir, compilerDir);
+			if (!foundFmt.isEmpty()) {
+				tc.formatter = ToolInvocation(foundFmt);
+			} else if (!btrcRoot.isEmpty() && FileSystem.isFile(PathTools.join(btrcRoot, "src/devex/formatter/__main__.py"))) {
+				ToolInvocation pyFmt = ToolInvocation(pythonBin);
+				pyFmt.prefixArgs = ["-m", "src.devex.formatter"];
+				pyFmt.extraEnv.push(KeyValueEntry("PYTHONPATH", btrcRoot));
+				tc.formatter = pyFmt;
+			} else {
+				tc.formatter = ToolInvocation("btrc-format");
+			}
+		}
+
+		// 5. Discover C/C++/pkg-config and sanitizer compilers.
+		string envCc = Environment.get("CC", "");
+		if (!envCc.isEmpty()) {
+			tc.cc = envCc;
+		} else {
+			string? foundClang = Process.findExecutable("clang");
+			tc.cc = foundClang ?? "cc";
+		}
+		string envCxx = Environment.get("CXX", "");
+		if (!envCxx.isEmpty()) {
+			tc.cxx = envCxx;
+		} else {
+			string? foundClangxx = Process.findExecutable("clang++");
+			tc.cxx = foundClangxx ?? "c++";
+		}
+		tc.pkgConfig = Environment.get("PKG_CONFIG", "pkg-config");
+		string envSanCc = Environment.get("BTRC_SANITIZE_CC", Environment.get("SANITIZE_CC", ""));
+		string envSanCxx = Environment.get("BTRC_SANITIZE_CXX", Environment.get("SANITIZE_CXX", ""));
+		if (!envSanCc.isEmpty()) {
+			tc.sanitizeCc = envSanCc;
+			tc.sanitizeCxx = !envSanCxx.isEmpty() ? envSanCxx : tc.cxx;
+			tc.appleSanitizeHostEnv = Platform.isMacOS() && envSanCc == "/usr/bin/clang";
+		} else if (Platform.isMacOS() && FileSystem.isFile("/usr/bin/clang")) {
+			// Pin macOS sanitizer builds to Apple's /usr/bin/clang so Nix clang ASan never hangs.
+			tc.sanitizeCc = "/usr/bin/clang";
+			tc.sanitizeCxx = FileSystem.isFile("/usr/bin/clang++") ? "/usr/bin/clang++" : "/usr/bin/clang";
+			tc.appleSanitizeHostEnv = true;
+		} else {
+			tc.sanitizeCc = tc.cc;
+			tc.sanitizeCxx = tc.cxx;
+			tc.appleSanitizeHostEnv = false;
+		}
+		return tc;
+	}
+
+	class string selfDirectory() {
+		string prog = Platform.programName();
+		if (prog.isEmpty()) { return ""; }
+		return Toolchain.dirOfExecutable(prog);
+	}
+
+	class string dirOfExecutable(string executable) {
+		if (executable.isEmpty()) { return ""; }
+		if (executable.contains("/") || executable.contains("\\")) {
+			string absPath = PathTools.absolute(executable);
+			return absPath.isEmpty() ? "" : PathTools.dirname(absPath);
+		}
+		string? resolved = Process.findExecutable(executable);
+		if (resolved == null) { return ""; }
+		string absPath = PathTools.absolute(resolved);
+		return absPath.isEmpty() ? "" : PathTools.dirname(absPath);
+	}
+
+	class string findTool(string toolName, string exeDir, string compilerDir) {
+		if (!exeDir.isEmpty()) {
+			string sibling = PathTools.join(exeDir, toolName);
+			if (FileSystem.isFile(sibling)) { return sibling; }
+		}
+		if (!compilerDir.isEmpty()) {
+			string sibling = PathTools.join(compilerDir, toolName);
+			if (FileSystem.isFile(sibling)) { return sibling; }
+		}
+		string? onPath = Process.findExecutable(toolName);
+		return onPath ?? "";
+	}
+}
+
+/// Physical build directory layout derived from `[workspace].build_dir`.
+class BuildLayout {
+	public string rootDir;
+	public string buildDir;
+	public string stateDir;
+	public string cacheDir;
+	public string objectsDir;
+	public string objectsSanDir;
+	public string generatedDir;
+	public string binDir;
+
+	public BuildLayout(string rootDir, string relBuildDir) {
+		self.rootDir = PathTools.absolute(rootDir);
+		self.buildDir = PathTools.join(self.rootDir, relBuildDir);
+		self.stateDir = PathTools.join(self.buildDir, "btrc-state");
+		self.cacheDir = PathTools.join(self.buildDir, "btrc-cache");
+		self.objectsDir = PathTools.join(self.buildDir, "objects");
+		self.objectsSanDir = PathTools.join(self.buildDir, "objects-san");
+		self.generatedDir = PathTools.join(self.buildDir, "generated");
+		self.binDir = PathTools.join(self.buildDir, "bin");
+	}
+}
+
+/// Resolved CLI + manifest build options for one invocation.
+class BuildOptions {
+	public bool releaseMode;
+	public bool sanitize;
+	public bool noSanitize;
+	public string target;
+	public int jobs;
+	public bool dryRun;
+	public bool verbose;
+	public bool bundle;
+
+	public BuildOptions() {
+		self.releaseMode = false;
+		self.sanitize = false;
+		self.noSanitize = false;
+		self.target = "";
+		self.jobs = 0;
+		self.dryRun = false;
+		self.verbose = false;
+		self.bundle = false;
+	}
+}
+
+/// Planned compile + link step pair for one executable or glob test binary.
+class CompileTargetPlan {
+	public string name;
+	public string entryPath;
+	public string packageDir;
+	public string generatedDir;
+	public string outputBin;
+	public bool sanitized;
+	public ProcessCommand compileCmd;
+	public ProcessCommand linkCmd;
+
+	public CompileTargetPlan(string name, string entryPath, string packageDir, string generatedDir, string outputBin, bool sanitized, ProcessCommand compileCmd, ProcessCommand linkCmd) {
+		self.name = name;
+		self.entryPath = entryPath;
+		self.packageDir = packageDir;
+		self.generatedDir = generatedDir;
+		self.outputBin = outputBin;
+		self.sanitized = sanitized;
+		self.compileCmd = compileCmd;
+		self.linkCmd = linkCmd;
+	}
+}
+
+/// Planned execution of one test case (either compiled from a glob or running a bin).
+class TestRunPlan {
+	public string suiteName;
+	public string testName;
+	public string sourcePath;
+	public CompileTargetPlan? compilePlan;
+	public ProcessCommand runCmd;
+
+	public TestRunPlan(string suiteName, string testName, string sourcePath, CompileTargetPlan? compilePlan, ProcessCommand runCmd) {
+		self.suiteName = suiteName;
+		self.testName = testName;
+		self.sourcePath = sourcePath;
+		self.compilePlan = compilePlan;
+		self.runCmd = runCmd;
+	}
+}
+
+/// Plans concrete compiler, linker, and test invocations from a `WorkspaceManifest`.
+class BuildPlanner {
+	public WorkspaceManifest manifest;
+	public Toolchain toolchain;
+	public BuildLayout layout;
+
+	public BuildPlanner(WorkspaceManifest manifest, Toolchain toolchain) {
+		self.manifest = manifest;
+		self.toolchain = toolchain;
+		self.layout = BuildLayout(manifest.rootDir, manifest.workspace.buildDir);
+	}
+
+	/// Detects the canonical host BTRC target triple via `Library.System.Platform`.
+	class string hostTarget() {
+		string summary = Platform.hostSummary();
+		bool isArm64 = summary.contains("arm64") || summary.contains("aarch64");
+		if (Platform.isMacOS()) {
+			return isArm64 ? "macos-arm64" : "macos-x86_64";
+		}
+		if (Platform.isLinux()) {
+			return isArm64 ? "linux-aarch64" : "linux-x86_64";
+		}
+		if (Platform.isWindows()) {
+			return isArm64 ? "windows-aarch64" : "windows-x86_64";
+		}
+		return "host";
+	}
+
+	/// Resolves the effective compilation target triple (CLI > manifest > host).
+	public string resolveTarget(string cliTarget) {
+		string chosen = !cliTarget.trim().isEmpty() ? cliTarget.trim() : self.manifest.defaults.target;
+		if (chosen.isEmpty() || chosen == "host") {
+			return BuildPlanner.hostTarget();
+		}
+		WorkspaceManifest.validateTargetString(chosen, "--target");
+		return chosen;
+	}
+
+	/// Resolves effective parallelism (CLI `--jobs` > manifest `[defaults].jobs` > `Platform.cpuCount()`).
+	public int resolveJobs(int cliJobs) {
+		int raw = cliJobs > 0 ? cliJobs : self.manifest.defaults.jobs;
+		if (raw <= 0) {
+			raw = Platform.cpuCount();
+		}
+		if (raw < 1) { return 1; }
+		if (raw > 64) { return 64; }
+		return raw;
+	}
+
+	/// Computes inner `--jobs` per active worker slot so concurrent builds do not
+	/// oversubscribe host CPU cores.
+	class int innerJobs(int totalJobs, int activeTargets) {
+		if (totalJobs <= 1 || activeTargets <= 1) { return totalJobs < 1 ? 1 : totalJobs; }
+		int slots = activeTargets < totalJobs ? activeTargets : totalJobs;
+		int inner = totalJobs / slots;
+		return inner < 1 ? 1 : inner;
+	}
+
+	/// Expands a workspace-relative file glob (supporting `*`, `?`, `[...]`, and `**`),
+	/// returning sorted relative POSIX paths.
+	class Vector<string> expandFileGlob(string rootDir, string pattern, string buildDirRel) {
+		string normPat = PureChecker.normalizeRelPath(pattern);
+		Vector<string> matches = [];
+		if (normPat.isEmpty()) { return matches; }
+		Vector<string> allFiles = [];
+		BuildPlanner.walkWorkspaceFiles(rootDir, ".", PureChecker.normalizeRelPath(buildDirRel), allFiles);
+		for rel in allFiles {
+			if (BuildPlanner.matchPathGlob(normPat, rel)) {
+				matches.push(rel);
+			}
+		}
+		matches.sort();
+		return matches;
+	}
+
+	/// Segment-aware glob matcher: `*` matches within one path segment unless `**` is used.
+	class bool matchPathGlob(string pattern, string relPath) {
+		if (pattern.contains("**")) {
+			return Glob.matches(pattern, relPath);
+		}
+		Vector<string> patSegs = Strings.split(pattern, "/");
+		Vector<string> pathSegs = Strings.split(relPath, "/");
+		if (patSegs.length != pathSegs.length) { return false; }
+		for (int i = 0; i < patSegs.length; i++) {
+			if (!Glob.matches(patSegs.get(i), pathSegs.get(i))) { return false; }
+		}
+		return true;
+	}
+
+	class void walkWorkspaceFiles(string rootDir, string relDir, string buildRel, Vector<string> outFiles) {
+		string fullDir = relDir == "." ? rootDir : PathTools.join(rootDir, relDir);
+		if (!FileSystem.isDir(fullDir)) { return; }
+		Vector<string> entries = FileSystem.listDir(fullDir);
+		entries.sort();
+		for name in entries {
+			if (name == ".git" || name == ".btrc-cache" || name == "node_modules" || name == "__pycache__") { continue; }
+			string relPath = relDir == "." ? name : f"{relDir}/{name}";
+			if (relPath == buildRel || relPath == "build") { continue; }
+			string fullPath = PathTools.join(rootDir, relPath);
+			if (FileSystem.isDir(fullPath)) {
+				BuildPlanner.walkWorkspaceFiles(rootDir, relPath, buildRel, outFiles);
+			} else {
+				outFiles.push(relPath);
+			}
+		}
+	}
+
+	/// Builds a `CompileTargetPlan` for a declared `[bin.<name>]` target.
+	public CompileTargetPlan planBinary(BinTarget bin, BuildOptions opts, int innerJobs) {
+		Vector<string> sanitizers = opts.sanitize ? ["address", "undefined"] : [];
+		bool releaseMode = opts.releaseMode || self.manifest.defaults.releaseMode;
+		string target = self.resolveTarget(opts.target);
+		string binName = sanitizers.length > 0 ? f"{bin.name}_san" : bin.name;
+		string genSubdir = PathTools.join(self.layout.generatedDir, binName);
+		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{binName}.exe" : binName);
+		return self.buildCompilePlan(bin.name, bin.entry, genSubdir, binName, outBin, bin.useModuleUnits(self.manifest.defaults), releaseMode, target, innerJobs, sanitizers);
+	}
+
+	/// Builds a `CompileTargetPlan` for one glob-discovered `.btrc` test file.
+	public CompileTargetPlan planGlobTestBinary(TestSuiteConfig suite, string relSource, BuildOptions opts, int innerJobs) {
+		string base = PathTools.basenameFor(relSource, false);
+		string stem = base.endsWith(".btrc") ? base.substring(0, base.length - 5) : base;
+		Vector<string> sanitizers = self.effectiveTestSanitizers(suite, opts);
+		string artifactStem = sanitizers.length > 0 ? f"{suite.name}-{stem}_san" : f"{suite.name}-{stem}";
+		string genSubdir = PathTools.join(PathTools.join(self.layout.generatedDir, "tests"), artifactStem);
+		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{artifactStem}.exe" : artifactStem);
+		string target = self.resolveTarget(opts.target);
+		return self.buildCompilePlan(f"{suite.name}/{stem}", relSource, genSubdir, artifactStem, outBin, suite.useModuleUnits(self.manifest.defaults), false, target, innerJobs, sanitizers);
+	}
+
+	/// Determines active sanitizers for a test suite given manifest + CLI flags.
+	public Vector<string> effectiveTestSanitizers(TestSuiteConfig suite, BuildOptions opts) {
+		if (opts.noSanitize) { return []; }
+		if (opts.sanitize) {
+			return suite.sanitizers.length > 0 ? suite.sanitizers : ["address", "undefined"];
+		}
+		return suite.sanitizers;
+	}
+
+	/// Finds the nearest directory enclosing `absEntry` that contains `btrc.toml`.
+	class string owningPackageDir(string absEntry, string workspaceRoot) {
+		string current = PathTools.dirname(absEntry);
+		while (!current.isEmpty()) {
+			if (FileSystem.isFile(PathTools.join(current, "btrc.toml"))) {
+				return current;
+			}
+			if (current == workspaceRoot) { break; }
+			string parent = PathTools.dirname(current);
+			if (parent == current || parent.isEmpty()) { break; }
+			current = parent;
+		}
+		return "";
+	}
+
+	/// Plans compile + link commands for any `.btrc` entry file.
+	private CompileTargetPlan buildCompilePlan(string displayName, string relEntry, string genSubdir, string fileStem, string outBin, bool useModuleUnits, bool releaseMode, string target, int innerJobs, Vector<string> sanitizers) {
+		string absEntry = PathTools.join(self.layout.rootDir, relEntry);
+		string pkgDir = BuildPlanner.owningPackageDir(absEntry, self.layout.rootDir);
+		string outC = PathTools.join(genSubdir, f"{fileStem}.c");
+		string outPlan = PathTools.join(genSubdir, f"{fileStem}.link.json");
+		string unitsPrefix = PathTools.join(genSubdir, fileStem);
+
+		// 1. Compiler command (btrcc / btrcpy).
+		ProcessCommand compile = ProcessCommand(f"compile {displayName}", self.toolchain.compiler.executable, self.layout.rootDir);
+		for prefix in self.toolchain.compiler.prefixArgs { compile.args.push(prefix); }
+		for envEntry in self.toolchain.compiler.extraEnv { compile.setEnv(envEntry.key, envEntry.value); }
+		if (!self.toolchain.btrcHome.isEmpty()) {
+			compile.setEnv("BTRC_HOME", self.toolchain.btrcHome);
+		}
+		compile.setEnv("BTRC_CACHE_DIR", self.layout.cacheDir);
+		compile.setEnv("BTRC_STATE_DIR", self.layout.stateDir);
+
+		compile.args.push(self.manifest.defaults.strictImports ? "--strict-imports" : "--relaxed-imports");
+		if (!target.isEmpty() && target != "host") {
+			compile.args.push("--target");
+			compile.args.push(target);
+		}
+		if (!releaseMode) {
+			compile.args.push("--debug");
+		}
+		compile.args.push("--emit-link-plan");
+		compile.args.push(outPlan);
+		if (useModuleUnits) {
+			compile.args.push("--emit-units");
+			compile.args.push(unitsPrefix);
+			compile.args.push("--module-units");
+			compile.args.push("--jobs");
+			compile.args.push(Strings.fromInt(innerJobs > 0 ? innerJobs : 1));
+		}
+		compile.args.push(absEntry);
+		compile.args.push("-o");
+		compile.args.push(outC);
+
+		// 2. Native link-plan command (btrc-native-plan).
+		bool hasSanitizers = sanitizers.length > 0;
+		ProcessCommand link = ProcessCommand(f"link {displayName}", self.toolchain.nativePlan.executable, self.layout.rootDir);
+		for prefix in self.toolchain.nativePlan.prefixArgs { link.args.push(prefix); }
+		for envEntry in self.toolchain.nativePlan.extraEnv { link.setEnv(envEntry.key, envEntry.value); }
+		// Never let Make jobserver FDs invalidate native preprocessing receipts.
+		link.unsetEnvVar("MAKEFLAGS");
+		link.unsetEnvVar("MFLAGS");
+		link.unsetEnvVar("GNUMAKEFLAGS");
+		if (hasSanitizers && self.toolchain.appleSanitizeHostEnv) {
+			link.unsetEnvVar("DEVELOPER_DIR");
+			link.unsetEnvVar("SDKROOT");
+			link.unsetEnvVar("NIX_CFLAGS_COMPILE");
+			link.unsetEnvVar("NIX_LDFLAGS");
+		}
+
+		link.args.push("--plan");
+		link.args.push(outPlan);
+		link.args.push("--generated-c");
+		link.args.push(outC);
+		link.args.push("--output");
+		link.args.push(outBin);
+		if (innerJobs > 0) {
+			link.args.push("--jobs");
+			link.args.push(Strings.fromInt(innerJobs));
+		}
+		if (hasSanitizers) {
+			string sanList = sanitizers.join(",");
+			link.args.push("--optimization");
+			link.args.push("1");
+			link.args.push("--debug-info");
+			link.args.push("--compile-flag");
+			link.args.push(f"-fsanitize={sanList}");
+			link.args.push("--compile-flag");
+			link.args.push("-fno-sanitize-recover=all");
+			link.args.push("--link-flag");
+			link.args.push(f"-fsanitize={sanList}");
+			link.args.push("--link-flag");
+			link.args.push("-fno-sanitize-recover=all");
+			link.args.push("--object-cache");
+			link.args.push(self.layout.objectsSanDir);
+			link.args.push("--cc");
+			link.args.push(self.toolchain.sanitizeCc);
+			link.args.push("--cxx");
+			link.args.push(self.toolchain.sanitizeCxx);
+		} else {
+			link.args.push("--optimization");
+			link.args.push(releaseMode ? "2" : "0");
+			if (!releaseMode) { link.args.push("--debug-info"); }
+			link.args.push("--object-cache");
+			link.args.push(self.layout.objectsDir);
+			link.args.push("--cc");
+			link.args.push(self.toolchain.cc);
+			link.args.push("--cxx");
+			link.args.push(self.toolchain.cxx);
+		}
+		link.args.push("--pkg-config");
+		link.args.push(self.toolchain.pkgConfig);
+
+		return CompileTargetPlan(displayName, absEntry, pkgDir, genSubdir, outBin, hasSanitizers, compile, link);
+	}
+
+	/// Builds a `ProcessCommand` to run `btrc-format check <files...>`.
+	public ProcessCommand planFormatCheck(Vector<string> relFiles) {
+		ProcessCommand cmd = ProcessCommand("format check", self.toolchain.formatter.executable, self.layout.rootDir);
+		for prefix in self.toolchain.formatter.prefixArgs { cmd.args.push(prefix); }
+		for envEntry in self.toolchain.formatter.extraEnv { cmd.setEnv(envEntry.key, envEntry.value); }
+		cmd.args.push("check");
+		for rel in relFiles {
+			cmd.args.push(PathTools.join(self.layout.rootDir, rel));
+		}
+		return cmd;
+	}
+
+	/// Builds a `ProcessCommand` for running a compiled binary with merged args and env.
+	public ProcessCommand planRunBinary(BinTarget bin, string binPath, Vector<string> extraArgs) {
+		ProcessCommand cmd = ProcessCommand(f"run {bin.name}", binPath, self.layout.rootDir);
+		for arg in bin.args { cmd.args.push(arg); }
+		for arg in extraArgs { cmd.args.push(arg); }
+		for entry in bin.env { cmd.setEnv(entry.key, entry.value); }
+		return cmd;
+	}
+
+	/// Builds a `ProcessCommand` for executing a `[tests.<name>]` binary.
+	public ProcessCommand planTestExecution(TestSuiteConfig suite, string testName, string binPath) {
+		ProcessCommand cmd = ProcessCommand(f"test {suite.name}/{testName}", binPath, self.layout.rootDir);
+		for arg in suite.args { cmd.args.push(arg); }
+		for name in suite.unsetEnv { cmd.unsetEnvVar(name); }
+		for entry in suite.env { cmd.setEnv(entry.key, entry.value); }
+		cmd.timeoutMilliseconds = suite.timeoutSeconds * 1000;
+		return cmd;
+	}
+
+	/// Builds a `ProcessCommand` for executing a `[task.<name>]`.
+	public ProcessCommand planTask(TaskConfig task) {
+		string cwd = task.cwd.isEmpty() ? self.layout.rootDir : PathTools.join(self.layout.rootDir, task.cwd);
+		ProcessCommand cmd = ProcessCommand(f"task {task.name}", task.cmd.get(0), cwd);
+		for (int i = 1; i < task.cmd.length; i++) {
+			cmd.args.push(task.cmd.get(i));
+		}
+		for entry in task.env { cmd.setEnv(entry.key, entry.value); }
+		return cmd;
+	}
+
+	/// Selects requested `[bin.*]` targets (or all binaries when `requested` is empty).
+	public Vector<BinTarget> selectBins(Vector<string> requested) {
+		if (requested.isEmpty()) { return self.manifest.bins; }
+		Vector<BinTarget> selected = [];
+		Map<string, bool> seen = {};
+		for name in requested {
+			BinTarget? found = self.manifest.findBin(name);
+			if (found == null) {
+				throw f"unknown binary target '{name}' (run 'btrc-build list' to inspect declared targets)";
+			}
+			if (!seen.has(name)) {
+				seen.put(name, true);
+				selected.push(found);
+			}
+		}
+		return selected;
+	}
+
+	/// Selects requested `[tests.*]` suites (or all suites when `requested` is empty).
+	public Vector<TestSuiteConfig> selectTestSuites(Vector<string> requested) {
+		if (requested.isEmpty()) { return self.manifest.tests; }
+		Vector<TestSuiteConfig> selected = [];
+		Map<string, bool> seen = {};
+		for name in requested {
+			TestSuiteConfig? found = self.manifest.findTestSuite(name);
+			if (found == null) {
+				throw f"unknown test suite '{name}' (run 'btrc-build list' to inspect declared suites)";
+			}
+			if (!seen.has(name)) {
+				seen.put(name, true);
+				selected.push(found);
+			}
+		}
+		return selected;
+	}
+}

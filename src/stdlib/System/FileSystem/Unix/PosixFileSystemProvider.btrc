@@ -705,7 +705,7 @@ class FileSystemHostProvider {
 		return unlinkat(directory, name, 0) == 0 || errno == ENOENT;
 	}
 
-	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode) {
+	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode, bool durable = true) {
 		if (!FileSystemHostProvider.protectedStageSource(parent)) { return NativeFileOpen.Err(FileSystemError.changed("validate staging directory", name)); }
 		int directory = parent.publicationSource();
 		int fd = openat(directory, name, (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL | (int)O_CLOEXEC | (int)O_NOFOLLOW, (mode_t)0o600);
@@ -734,7 +734,7 @@ class FileSystemHostProvider {
 			else { code = count < (ssize_t)0 ? errno : EIO; break; }
 		}
 		if (code == 0 && fchmod(fd, (mode_t)mode) != 0) { code = errno; }
-		if (code == 0 && !FileSystemHostProvider.syncDescriptor(fd)) { code = errno; }
+		if (code == 0 && durable && !FileSystemHostProvider.syncDescriptor(fd)) { code = errno; }
 		var closed = FileSystemHostProvider.closeFile(writer, name);
 		if (code == 0 && !closed.ok()) { code = closed.error().nativeCode(); }
 		NativeFileState handle = NativeFileState(pin);
@@ -1617,7 +1617,11 @@ class FileSystemHostProvider {
 		return PrivateFileRead.Data(bytes);
 	}
 
-	class DurableReplaceResult replaceRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) {
+	class DurableReplaceResult replaceRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildForLease(state, basePath, generation, lockName, childName, content, true); }
+
+	class DurableReplaceResult replaceRegularChildAtomicallyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildForLease(state, basePath, generation, lockName, childName, content, false); }
+
+	private class DurableReplaceResult replaceRegularChildForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, Bytes content, bool durable) {
 		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
 			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", basePath));
 		}
@@ -1706,10 +1710,12 @@ class FileSystemHostProvider {
 				return FileSystemHostProvider.abandonTemporary(state, temporaryDescriptor, temporaryName, FileSystemHostProvider.errorFromNative("write durable replacement", childPath, nativeCode));
 			}
 		}
-		errno = 0;
-		if (!FileSystemHostProvider.syncDescriptor(temporaryDescriptor)) {
-			int nativeCode = errno;
-			return FileSystemHostProvider.abandonTemporary(state, temporaryDescriptor, temporaryName, FileSystemHostProvider.errorFromNative("sync durable replacement", childPath, nativeCode));
+		if (durable) {
+			errno = 0;
+			if (!FileSystemHostProvider.syncDescriptor(temporaryDescriptor)) {
+				int nativeCode = errno;
+				return FileSystemHostProvider.abandonTemporary(state, temporaryDescriptor, temporaryName, FileSystemHostProvider.errorFromNative("sync durable replacement", childPath, nativeCode));
+			}
 		}
 		errno = 0;
 		if (close(temporaryDescriptor) != 0) {
@@ -1740,15 +1746,21 @@ class FileSystemHostProvider {
 			int nativeCode = errno;
 			return FileSystemHostProvider.abandonTemporary(state, -1, temporaryName, FileSystemHostProvider.errorFromNative("publish durable replacement", childPath, nativeCode));
 		}
-		errno = 0;
-		if (!FileSystemHostProvider.syncDescriptor(state.leaseDirectoryDescriptor)) {
-			int nativeCode = errno;
-			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync durable replacement directory", childPath, nativeCode));
+		if (durable) {
+			errno = 0;
+			if (!FileSystemHostProvider.syncDescriptor(state.leaseDirectoryDescriptor)) {
+				int nativeCode = errno;
+				return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync durable replacement directory", childPath, nativeCode));
+			}
 		}
 		return DurableReplaceResult.Committed();
 	}
 
-	class DurableReplaceResult removeRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) {
+	class DurableReplaceResult removeRegularChildDurablyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildForLease(state, basePath, generation, lockName, childName, true); }
+
+	class DurableReplaceResult removeRegularChildAtomicallyForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildForLease(state, basePath, generation, lockName, childName, false); }
+
+	private class DurableReplaceResult removeRegularChildForLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName, string childName, bool durable) {
 		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) { return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", basePath)); }
 		if (!FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) { return DurableReplaceResult.Failed(FileSystemError.invalid("remove private file", childName)); }
 		string path = basePath + "/" + childName;
@@ -1760,7 +1772,7 @@ class FileSystemHostProvider {
 			if (!FileSystemHostProvider.secureRegular(&status)) { return DurableReplaceResult.Failed(FileSystemHostProvider.insecureRegular("remove private file", path)); }
 			if (unlinkat(state.leaseDirectoryDescriptor, childName, 0) != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", path, errno)); }
 		} else if (errno != ENOENT) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("inspect removed private file", path, errno)); }
-		if (!FileSystemHostProvider.syncDescriptor(state.leaseDirectoryDescriptor)) { return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync removed private file", path, errno)); }
+		if (durable && !FileSystemHostProvider.syncDescriptor(state.leaseDirectoryDescriptor)) { return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync removed private file", path, errno)); }
 		return DurableReplaceResult.Committed();
 	}
 

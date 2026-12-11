@@ -31,6 +31,7 @@ static bool flush(BtrcWaylandTouchInput *input) {
             /* A popup accepts the same target-relative press and release as a pointer. */
             BtrcShimEvent e = c->event;
             e.button = 1;
+            e.pointerDirectTouch = 1u;
             e.down = e.touchPhase == BTRC_SHIM_TOUCH_BEGAN;
             e.type = e.down ? BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN : e.touchPhase == BTRC_SHIM_TOUCH_ENDED ?
                      BTRC_SHIM_EVENT_MOUSE_BUTTON_UP : BTRC_SHIM_EVENT_MOUSE_MOTION;

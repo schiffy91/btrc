@@ -556,7 +556,7 @@ class CEmitter:
             if part.strip():
                 if self._dbg_enabled:
                     self._emit_line_directive()
-                self._append("    " * self._indent + part)
+                self._append("    " * min(self._indent, 8) + part)
             else:
                 self._append("")
 

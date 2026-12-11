@@ -13,6 +13,8 @@
 #include <time.h>
 #include <unistd.h>
 
+static unsigned long long monotonicTicksNS(void);
+
 struct BtrcWaylandGPUView {
     BtrcWaylandWindow *window;
     BtrcWaylandGPUView *next;
@@ -117,6 +119,7 @@ bool btrcWaylandQueueEvent(BtrcWaylandDisplay *d, BtrcShimEvent event) {
         return false;
     }
     item->value = event;
+    if (item->value.timestampNs == 0ULL) { item->value.timestampNs = monotonicTicksNS(); }
     item->value.text = copy;
     if (d->last) { d->last->next = item; } else { d->first = item; }
     d->last = item;
@@ -149,6 +152,7 @@ bool btrcWaylandDisplayPushDirect(BtrcWaylandDisplay *d, const BtrcShimEvent *ev
         return false;
     }
     item->value = *event;
+    if (item->value.timestampNs == 0ULL) { item->value.timestampNs = monotonicTicksNS(); }
     item->value.text = copy;
     if (d->last) { d->last->next = item; } else { d->first = item; }
     d->last = item;
@@ -809,18 +813,26 @@ static bool displayFrameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWay
         .frameTargetTimestampNs = nowNs + periodNs,
         .frameRefreshRateMillihertz = refreshMhz,
         .frameDisplayScale = scale,
-        .frameSequence = w->displayFrameSeq
+        .frameSequence = w->displayFrameSeq,
+        .timestampNs = nowNs
     };
     if (!btrcWaylandQueueEvent(w->display, frameEv)) { return false; }
     return requestDisplayFrame(w);
 }
 
 static bool requestDisplayFrame(BtrcWaylandWindow *w) {
-    if (!w || !w->displayFrameActive || !w->visible || w->displayFrameCallback != 0u) { return true; }
+    if (!w || !w->displayFrameActive || !w->visible || !w->mapped || w->displayFrameCallback != 0u) { return true; }
+    if (w->batchDepth > 0) {
+        w->batchCommitPending = true;
+        return true;
+    }
     BtrcWaylandWire *wire = w->display->wire;
     w->displayFrameCallback = btrcWaylandObject(wire, "wl_callback", w, displayFrameEvent, 0);
     if (!w->displayFrameCallback) { return false; }
-    if (!btrcWaylandSend(wire, w->surface, 3, "u", w->displayFrameCallback) ||
+    /* Emit minimal damage before wl_surface.frame + commit so compositors always
+     * schedule the next vblank callback even when only a GPU subsurface updated. */
+    if (!btrcWaylandSend(wire, w->surface, 2, "iiii", 0, 0, 1, 1) ||
+        !btrcWaylandSend(wire, w->surface, 3, "u", w->displayFrameCallback) ||
         !btrcWaylandSend(wire, w->surface, 6, "")) {
         btrcWaylandRetire(wire, w->displayFrameCallback);
         w->displayFrameCallback = 0u;
@@ -832,15 +844,33 @@ static bool requestDisplayFrame(BtrcWaylandWindow *w) {
 void btrcWaylandWindowSetDisplayFrameActive(BtrcWaylandWindow *w, bool active) {
     if (!w) { return; }
     if (w->displayFrameActive == active) {
-        if (active && w->visible && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
+        if (active && w->visible && w->mapped && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
         return;
     }
     w->displayFrameActive = active;
     if (active) {
-        if (w->visible && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
+        if (w->visible && w->mapped && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
     } else if (w->displayFrameCallback) {
         btrcWaylandRetire(w->display->wire, w->displayFrameCallback);
         w->displayFrameCallback = 0u;
+    }
+}
+
+void btrcWaylandWindowBeginBatch(BtrcWaylandWindow *w) {
+    if (!w) { return; }
+    w->batchDepth++;
+}
+
+void btrcWaylandWindowEndBatch(BtrcWaylandWindow *w) {
+    if (!w || w->batchDepth <= 0) { return; }
+    w->batchDepth--;
+    if (w->batchDepth == 0) {
+        bool pending = w->batchCommitPending;
+        w->batchCommitPending = false;
+        if (pending) { (void)redraw(w); }
+        if (w->displayFrameActive && w->visible && w->mapped && !w->displayFrameCallback) {
+            (void)requestDisplayFrame(w);
+        }
     }
 }
 
@@ -856,6 +886,7 @@ static bool frameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEve
 
 static bool redraw(BtrcWaylandWindow *w) {
     if (!w->visible || !w->configured || !w->dirty || w->frame) { return true; }
+    if (w->batchDepth > 0) { w->batchCommitPending = true; return true; }
     int width = scaledPixels(w, w->width);
     int barPx = scaledPixels(w, w->barHeight);
     int height = scaledPixels(w, w->height) + barPx;
@@ -891,6 +922,7 @@ static bool redraw(BtrcWaylandWindow *w) {
     b->busy = true;
     if (!w->mapped) {
         w->mapped = true;
+        if (w->displayFrameActive && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
         return windowEvent(w, BTRC_SHIM_EVENT_WINDOW_SHOWN, 0, 0) && windowEvent(w, BTRC_SHIM_EVENT_WINDOW_EXPOSED, 0, 0);
     }
     return true;
@@ -909,6 +941,10 @@ static bool xdgEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent
     if (w->suspended != w->configuredSuspended) {
         w->suspended = w->configuredSuspended;
         if (!windowEvent(w, w->suspended ? BTRC_SHIM_EVENT_WINDOW_MINIMIZED : BTRC_SHIM_EVENT_WINDOW_RESTORED, 0, 0)) { return false; }
+    }
+    if (w->resizing != w->configuredResizing) {
+        w->resizing = w->configuredResizing;
+        if (!windowEvent(w, w->resizing ? BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START : BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END, 0, 0)) { return false; }
     }
     int prevW = w->width;
     int prevH = w->height;
@@ -943,9 +979,11 @@ static bool toplevelEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     if (!event->valid || (size & 3u)) { return false; }
     w->configuredActivated = false;
     w->configuredSuspended = false;
+    w->configuredResizing = false;
     for (size_t offset = 0; offset < size; offset += 4) {
         uint32_t state;
         memcpy(&state, states + offset, sizeof(state));
+        if (state == 3) { w->configuredResizing = true; }  /* xdg_toplevel.state.resizing */
         if (state == 4) { w->configuredActivated = true; } /* xdg_toplevel.state.activated */
         if (state == 9) { w->configuredSuspended = true; } /* xdg_toplevel.state.suspended */
     }

@@ -177,9 +177,11 @@ class ErrorEffectAnalysis {
 	private HostedAbiRepository hostedAbi;
 	private RuntimeHelperCatalog runtimeHelpers;
 	private Map<string, bool> defined = {};
+	private Map<string, IRFunction> errorDefinitions = {};
 	private Map<string, bool> realtimeSafeExternals = {};
 	private Map<string, IRNode> labelHolders = {};
 	private Map<string, int> labelIndexes = {};
+	private Map<string, string> labelTargets = {};
 
 	public ErrorEffectAnalysis(HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers) {
 		self.hostedAbi = hostedAbi;
@@ -207,7 +209,7 @@ class ErrorEffectAnalysis {
 
 	public Vector<ErrorFunctionFlow> flows(IRModule module) {
 		self.defined = {};
-		for name in module.errorDefinitions.keys() { self.defined.put(name, true); }
+		self.errorDefinitions = module.errorDefinitions;
 		self.realtimeSafeExternals = module.realtimeSafeExternals;
 		Vector<IRFunction> definitions = self.functions(module);
 		/* Calls into the separately compiled Objective-C and C++ bridge units enter foreign code. */
@@ -217,9 +219,74 @@ class ErrorEffectAnalysis {
 		return result;
 	}
 
+	private bool isDefined(string name) { return self.defined.has(name) || self.errorDefinitions.has(name); }
+
 	/* Whether any surviving function can enter opaque foreign C/C++/ObjC code.
 	 * C headers and native adapters can call non-static BTRC functions directly
 	 * by C symbol without going through a foreign_entry thunk. */
+	private bool hasOpaqueForeignFuncRef(IRNode? root) {
+		IRNode? cur = root;
+		while (cur != null) {
+			if (cur.kind == IRK_FUNCTION_REF && !self.isDefined(cur.name) && !self.runtimeHelpers.has(cur.name) && !self.hostedAbi.exactFunction(cur.name)) { return true; }
+			if (cur.left != null && self.hasOpaqueForeignFuncRef(cur.left)) { return true; }
+			if (cur.right != null && self.hasOpaqueForeignFuncRef(cur.right)) { return true; }
+			if (cur.expr != null && self.hasOpaqueForeignFuncRef(cur.expr)) { return true; }
+			Vector<IRNode>? args = cur.argsStorage;
+			if (args != null) {
+				for arg in args { if (self.hasOpaqueForeignFuncRef(arg)) { return true; } }
+			}
+			int domain = cur.payloadDomain();
+			IRNode? tail = null;
+			if (domain == IR_PAYLOAD_UNARY) { tail = ((IRUnaryPayload)cur.payload).operand; }
+			else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { tail = ((IRConversionPayload)cur.payload).operand; }
+			else if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+				var proj = (IRProjectionPayload)cur.payload;
+				if (proj.obj != null && self.hasOpaqueForeignFuncRef(proj.obj)) { return true; }
+				if (proj.index != null && self.hasOpaqueForeignFuncRef(proj.index)) { return true; }
+				tail = proj.value;
+			} else if (domain == IR_PAYLOAD_DECLARATION) {
+				var decl = (IRDeclarationPayload)cur.payload;
+				if (decl.arraySize != null && self.hasOpaqueForeignFuncRef(decl.arraySize)) { return true; }
+				tail = decl.init;
+			} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+				var val = (IRValuePayload)cur.payload;
+				if (val.value != null && self.hasOpaqueForeignFuncRef(val.value)) { return true; }
+				tail = val.target;
+			} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				var ctrl = (IRControlPayload)cur.payload;
+				if (ctrl.condition != null && self.hasOpaqueForeignFuncRef(ctrl.condition)) { return true; }
+				if (ctrl.trueExpr != null && self.hasOpaqueForeignFuncRef(ctrl.trueExpr)) { return true; }
+				if (ctrl.falseExpr != null && self.hasOpaqueForeignFuncRef(ctrl.falseExpr)) { return true; }
+				if (ctrl.init != null && self.hasOpaqueForeignFuncRef(ctrl.init)) { return true; }
+				if (ctrl.value != null && self.hasOpaqueForeignFuncRef(ctrl.value)) { return true; }
+				if (ctrl.target != null && self.hasOpaqueForeignFuncRef(ctrl.target)) { return true; }
+				if (ctrl.thenBlock != null && self.hasOpaqueForeignFuncRef(ctrl.thenBlock)) { return true; }
+				if (ctrl.body != null && self.hasOpaqueForeignFuncRef(ctrl.body)) { return true; }
+				if (ctrl.update != null && self.hasOpaqueForeignFuncRef(ctrl.update)) { return true; }
+				if (ctrl.result != null && self.hasOpaqueForeignFuncRef(ctrl.result)) { return true; }
+				Vector<IRNode>? stmts = ctrl.stmtsStorage;
+				if (stmts != null) {
+					int n = stmts.length;
+					for (int i = 0; i < n; i++) {
+						IRNode s = stmts.get(i);
+						if (i + 1 == n && ctrl.elseBlock == null && s.kind == IRK_IF) { tail = s; }
+						else if (self.hasOpaqueForeignFuncRef(s)) { return true; }
+					}
+				}
+				if (ctrl.elseBlock != null) { tail = ctrl.elseBlock; }
+			} else if (domain == IR_PAYLOAD_NATIVE) {
+				var nat = (IRNativePayload)cur.payload;
+				if (nat.obj != null && self.hasOpaqueForeignFuncRef(nat.obj)) { return true; }
+				if (nat.value != null && self.hasOpaqueForeignFuncRef(nat.value)) { return true; }
+				if (nat.thenBlock != null && self.hasOpaqueForeignFuncRef(nat.thenBlock)) { return true; }
+				if (nat.elseBlock != null && self.hasOpaqueForeignFuncRef(nat.elseBlock)) { return true; }
+				tail = nat.body;
+			}
+			cur = tail;
+		}
+		return false;
+	}
+
 	private bool hasDirectForeignCall(Vector<ErrorFunctionFlow> flows) {
 		bool hasREdge = false;
 		for flow in flows {
@@ -235,13 +302,7 @@ class ErrorEffectAnalysis {
 		}
 		if (!hasREdge) { return false; }
 		for flow in flows {
-			IRNode? body = flow.owner.body;
-			if (body == null) { continue; }
-			Vector<IRNode> pending = [body];
-			while (pending.length > 0) {
-				IRNode node = IRNode.nextInPreorder(pending);
-				if (node.kind == IRK_FUNCTION_REF && !self.defined.has(node.name) && !self.runtimeHelpers.has(node.name) && !self.hostedAbi.exactFunction(node.name)) { return true; }
-			}
+			if (self.hasOpaqueForeignFuncRef(flow.owner.body)) { return true; }
 		}
 		return false;
 	}
@@ -409,6 +470,7 @@ class ErrorEffectAnalysis {
 		if (body == null) { return flow; }
 		self.labelHolders = {};
 		self.labelIndexes = {};
+		self.labelTargets = {};
 		Vector<string> landings = [];
 		self.collectLabels(owner, body, false, landings);
 		for (int number = 0; number < landings.length; number++) { flow.handlers.put(landings.get(number), f"L:{owner.name}#{number + 1}"); }
@@ -458,37 +520,122 @@ class ErrorEffectAnalysis {
 	/* A statement whose bodies no jump may leave. */
 	class bool barrier(IRNode statement) { return statement.kind == IRK_OBJECTIVE_C_AUTORELEASE_POOL || statement.kind == IRK_OBJECTIVE_C_EXCEPTION_BOUNDARY || statement.kind == IRK_CXX_EXCEPTION_BOUNDARY; }
 
+	class bool hasNestedHolders(IRNode statement) {
+		int kind = statement.kind;
+		return kind == IRK_BLOCK || kind == IRK_IF || kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_FOR || kind == IRK_SWITCH || ErrorEffectAnalysis.barrier(statement);
+	}
+
 	/* Index every label, and list in body order the ones an error lands on:
 	 * a handler entry, or the pad end that closes a barrier body. */
 	private void collectLabels(IRFunction owner, IRNode holder, bool barrierBody, Vector<string> landings) {
-		Vector<IRNode> statements = holder.stmts();
+		Vector<IRNode>? statements = holder.payloadDomain() == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)holder.payload).stmtsStorage : null;
+		if (statements == null) { return; }
 		for (int index = 0; index < statements.length; index++) {
 			IRNode statement = statements.get(index);
-			if (statement.kind == IRK_LABEL) {
+			int kind = statement.kind;
+			if (kind == IRK_LABEL) {
 				self.labelHolders.put(statement.name, holder);
 				self.labelIndexes.put(statement.name, index);
 				bool closesBarrier = barrierBody && index == statements.length - 1 && statement.name != owner.errorExit;
 				if (ErrorEffectAnalysis.handlerLabel(statement.name) || closesBarrier) { landings.push(statement.name); }
 				continue;
 			}
-			bool nestedBarrier = ErrorEffectAnalysis.barrier(statement);
-			for nested in ErrorEffectAnalysis.nestedHolders(statement) { self.collectLabels(owner, nested, nestedBarrier, landings); }
+			if (kind == IRK_BLOCK) { self.collectLabels(owner, statement, false, landings); }
+			else if (kind == IRK_IF) {
+				var ctrl = (IRControlPayload)statement.payload;
+				if (ctrl.thenBlock != null) { self.collectLabels(owner, ctrl.thenBlock, false, landings); }
+				if (ctrl.elseBlock != null) { self.collectLabels(owner, ctrl.elseBlock, false, landings); }
+			} else if (kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_FOR) {
+				IRNode? body = ((IRControlPayload)statement.payload).body;
+				if (body != null) { self.collectLabels(owner, body, false, landings); }
+			} else if (kind == IRK_SWITCH) {
+				for clause in statement.args() { self.collectLabels(owner, clause, false, landings); }
+			} else if (ErrorEffectAnalysis.barrier(statement)) {
+				var nat = (IRNativePayload)statement.payload;
+				if (nat.body != null) { self.collectLabels(owner, nat.body, true, landings); }
+				if (nat.elseBlock != null) { self.collectLabels(owner, nat.elseBlock, true, landings); }
+				if (nat.thenBlock != null) { self.collectLabels(owner, nat.thenBlock, true, landings); }
+			}
 		}
 	}
 
 	/* Every call paired with a guard, and whether a helper that raises is called. */
-	private void collectCalls(ErrorFunctionFlow flow, IRNode root, Map<IRNode, bool> unwinds, Vector<IRNode> order) {
-		Vector<IRNode> pending = [root];
-		while (pending.length > 0) {
-			IRNode node = IRNode.nextInPreorder(pending);
-			if (node.kind == IRK_CALL) {
-				IRCallPayload payload = (IRCallPayload)node.payload;
+	private void collectCalls(ErrorFunctionFlow flow, IRNode? root, Map<IRNode, bool> unwinds, Vector<IRNode> order) {
+		IRNode? cur = root;
+		while (cur != null) {
+			if (cur.kind == IRK_CALL) {
+				IRCallPayload payload = (IRCallPayload)cur.payload;
 				if (!payload.unwind.isEmpty()) {
-					unwinds.put(node, true);
-					order.push(node);
+					unwinds.put(cur, true);
+					order.push(cur);
 				}
 				if (self.runtimeHelpers.raises(payload.callee)) { flow.raises = true; }
 			}
+			if (cur.left != null) { self.collectCalls(flow, cur.left, unwinds, order); }
+			if (cur.right != null) { self.collectCalls(flow, cur.right, unwinds, order); }
+			int domain = cur.payloadDomain();
+			if (domain == IR_PAYLOAD_UNARY) {
+				IRNode? opnd = ((IRUnaryPayload)cur.payload).operand;
+				if (opnd != null) { self.collectCalls(flow, opnd, unwinds, order); }
+			} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+				IRNode? opnd = ((IRConversionPayload)cur.payload).operand;
+				if (opnd != null) { self.collectCalls(flow, opnd, unwinds, order); }
+			}
+			if (cur.expr != null) { self.collectCalls(flow, cur.expr, unwinds, order); }
+			IRNode? tail = null;
+			if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+				var proj = (IRProjectionPayload)cur.payload;
+				if (proj.obj != null) { self.collectCalls(flow, proj.obj, unwinds, order); }
+				if (proj.index != null) { self.collectCalls(flow, proj.index, unwinds, order); }
+				if (proj.value != null) { self.collectCalls(flow, proj.value, unwinds, order); }
+			} else if (domain == IR_PAYLOAD_DECLARATION) {
+				var decl = (IRDeclarationPayload)cur.payload;
+				if (decl.arraySize != null) { self.collectCalls(flow, decl.arraySize, unwinds, order); }
+				if (decl.init != null) { self.collectCalls(flow, decl.init, unwinds, order); }
+			} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+				var val = (IRValuePayload)cur.payload;
+				if (val.value != null) { self.collectCalls(flow, val.value, unwinds, order); }
+				if (val.target != null) { self.collectCalls(flow, val.target, unwinds, order); }
+			} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				var ctrl = (IRControlPayload)cur.payload;
+				if (ctrl.condition != null) { self.collectCalls(flow, ctrl.condition, unwinds, order); }
+				if (ctrl.trueExpr != null) { self.collectCalls(flow, ctrl.trueExpr, unwinds, order); }
+				if (ctrl.falseExpr != null) { self.collectCalls(flow, ctrl.falseExpr, unwinds, order); }
+				if (ctrl.init != null) { self.collectCalls(flow, ctrl.init, unwinds, order); }
+				if (ctrl.value != null) { self.collectCalls(flow, ctrl.value, unwinds, order); }
+				if (ctrl.target != null) { self.collectCalls(flow, ctrl.target, unwinds, order); }
+				if (ctrl.thenBlock != null) { self.collectCalls(flow, ctrl.thenBlock, unwinds, order); }
+				if (ctrl.elseBlock != null) {
+					if (ctrl.body == null && ctrl.update == null && ctrl.result == null && cur.argsStorage == null && ctrl.stmtsStorage == null) { tail = ctrl.elseBlock; }
+					else { self.collectCalls(flow, ctrl.elseBlock, unwinds, order); }
+				}
+				if (ctrl.body != null) { self.collectCalls(flow, ctrl.body, unwinds, order); }
+				if (ctrl.update != null) { self.collectCalls(flow, ctrl.update, unwinds, order); }
+				if (ctrl.result != null) { self.collectCalls(flow, ctrl.result, unwinds, order); }
+			} else if (domain == IR_PAYLOAD_NATIVE) {
+				var nat = (IRNativePayload)cur.payload;
+				if (nat.obj != null) { self.collectCalls(flow, nat.obj, unwinds, order); }
+				if (nat.value != null) { self.collectCalls(flow, nat.value, unwinds, order); }
+				if (nat.thenBlock != null) { self.collectCalls(flow, nat.thenBlock, unwinds, order); }
+				if (nat.elseBlock != null) { self.collectCalls(flow, nat.elseBlock, unwinds, order); }
+				if (nat.body != null) { self.collectCalls(flow, nat.body, unwinds, order); }
+			}
+			Vector<IRNode>? args = cur.argsStorage;
+			if (args != null) {
+				for arg in args { self.collectCalls(flow, arg, unwinds, order); }
+			}
+			if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				Vector<IRNode>? stmts = ((IRControlPayload)cur.payload).stmtsStorage;
+				if (stmts != null) {
+					int n = stmts.length;
+					for (int i = 0; i < n; i++) {
+						IRNode s = stmts.get(i);
+						if (i + 1 == n && tail == null && s.kind == IRK_IF) { tail = s; }
+						else { self.collectCalls(flow, s, unwinds, order); }
+					}
+				}
+			}
+			cur = tail;
 		}
 	}
 
@@ -548,11 +695,7 @@ class ErrorEffectAnalysis {
 				/* A handler's own code runs only when the handler is reached,
 				 * up to the next label of its list. Code that can fall into the
 				 * label runs either way, so it keeps the enclosing region. */
-				bool entered = false;
-				if (index > 0) {
-					Vector<IRNode> previous = [statements.get(index - 1)];
-					entered = !IRStatementSequence(previous).mayFallThrough();
-				}
+				bool entered = index > 0 && !IRStatementSequence.nodeMayFallThrough(statements.get(index - 1));
 				current = entered && flow.handlers.has(statement.name) ? flow.handlers.get(statement.name) : region;
 				continue;
 			}
@@ -598,15 +741,95 @@ class ErrorEffectAnalysis {
 					continue;
 				}
 			}
-			for nested in ErrorEffectAnalysis.nestedHolders(statement) { self.walk(flow, nested, current, pending, unwinds); }
+			int kind = statement.kind;
+			if (kind == IRK_BLOCK) { self.walk(flow, statement, current, pending, unwinds); }
+			else if (kind == IRK_IF) {
+				var ctrl = (IRControlPayload)statement.payload;
+				if (ctrl.thenBlock != null) { self.walk(flow, ctrl.thenBlock, current, pending, unwinds); }
+				if (ctrl.elseBlock != null) { self.walk(flow, ctrl.elseBlock, current, pending, unwinds); }
+			} else if (kind == IRK_WHILE || kind == IRK_DO_WHILE || kind == IRK_FOR) {
+				IRNode? body = ((IRControlPayload)statement.payload).body;
+				if (body != null) { self.walk(flow, body, current, pending, unwinds); }
+			} else if (kind == IRK_SWITCH) {
+				for clause in statement.args() { self.walk(flow, clause, current, pending, unwinds); }
+			} else if (ErrorEffectAnalysis.barrier(statement)) {
+				var nat = (IRNativePayload)statement.payload;
+				if (nat.body != null) { self.walk(flow, nat.body, current, pending, unwinds); }
+				if (nat.elseBlock != null) { self.walk(flow, nat.elseBlock, current, pending, unwinds); }
+				if (nat.thenBlock != null) { self.walk(flow, nat.thenBlock, current, pending, unwinds); }
+			}
 		}
 	}
 
-	private void matchingCalls(IRNode root, string label, Map<IRNode, bool> unwinds, Vector<IRNode> found) {
-		Vector<IRNode> pending = [root];
-		while (pending.length > 0) {
-			IRNode node = IRNode.nextInPreorder(pending);
-			if (node.kind == IRK_CALL && ((IRCallPayload)node.payload).unwind == label && unwinds.has(node)) { found.push(node); }
+	private void matchingCalls(IRNode? root, string label, Map<IRNode, bool> unwinds, Vector<IRNode> found) {
+		IRNode? cur = root;
+		while (cur != null) {
+			if (cur.kind == IRK_CALL && ((IRCallPayload)cur.payload).unwind == label && unwinds.has(cur)) { found.push(cur); }
+			if (cur.left != null) { self.matchingCalls(cur.left, label, unwinds, found); }
+			if (cur.right != null) { self.matchingCalls(cur.right, label, unwinds, found); }
+			int domain = cur.payloadDomain();
+			if (domain == IR_PAYLOAD_UNARY) {
+				IRNode? opnd = ((IRUnaryPayload)cur.payload).operand;
+				if (opnd != null) { self.matchingCalls(opnd, label, unwinds, found); }
+			} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+				IRNode? opnd = ((IRConversionPayload)cur.payload).operand;
+				if (opnd != null) { self.matchingCalls(opnd, label, unwinds, found); }
+			}
+			if (cur.expr != null) { self.matchingCalls(cur.expr, label, unwinds, found); }
+			IRNode? tail = null;
+			if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+				var proj = (IRProjectionPayload)cur.payload;
+				if (proj.obj != null) { self.matchingCalls(proj.obj, label, unwinds, found); }
+				if (proj.index != null) { self.matchingCalls(proj.index, label, unwinds, found); }
+				if (proj.value != null) { self.matchingCalls(proj.value, label, unwinds, found); }
+			} else if (domain == IR_PAYLOAD_DECLARATION) {
+				var decl = (IRDeclarationPayload)cur.payload;
+				if (decl.arraySize != null) { self.matchingCalls(decl.arraySize, label, unwinds, found); }
+				if (decl.init != null) { self.matchingCalls(decl.init, label, unwinds, found); }
+			} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+				var val = (IRValuePayload)cur.payload;
+				if (val.value != null) { self.matchingCalls(val.value, label, unwinds, found); }
+				if (val.target != null) { self.matchingCalls(val.target, label, unwinds, found); }
+			} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				var ctrl = (IRControlPayload)cur.payload;
+				if (ctrl.condition != null) { self.matchingCalls(ctrl.condition, label, unwinds, found); }
+				if (ctrl.trueExpr != null) { self.matchingCalls(ctrl.trueExpr, label, unwinds, found); }
+				if (ctrl.falseExpr != null) { self.matchingCalls(ctrl.falseExpr, label, unwinds, found); }
+				if (ctrl.init != null) { self.matchingCalls(ctrl.init, label, unwinds, found); }
+				if (ctrl.value != null) { self.matchingCalls(ctrl.value, label, unwinds, found); }
+				if (ctrl.target != null) { self.matchingCalls(ctrl.target, label, unwinds, found); }
+				if (ctrl.thenBlock != null) { self.matchingCalls(ctrl.thenBlock, label, unwinds, found); }
+				if (ctrl.elseBlock != null) {
+					if (ctrl.body == null && ctrl.update == null && ctrl.result == null && cur.argsStorage == null && ctrl.stmtsStorage == null) { tail = ctrl.elseBlock; }
+					else { self.matchingCalls(ctrl.elseBlock, label, unwinds, found); }
+				}
+				if (ctrl.body != null) { self.matchingCalls(ctrl.body, label, unwinds, found); }
+				if (ctrl.update != null) { self.matchingCalls(ctrl.update, label, unwinds, found); }
+				if (ctrl.result != null) { self.matchingCalls(ctrl.result, label, unwinds, found); }
+			} else if (domain == IR_PAYLOAD_NATIVE) {
+				var nat = (IRNativePayload)cur.payload;
+				if (nat.obj != null) { self.matchingCalls(nat.obj, label, unwinds, found); }
+				if (nat.value != null) { self.matchingCalls(nat.value, label, unwinds, found); }
+				if (nat.thenBlock != null) { self.matchingCalls(nat.thenBlock, label, unwinds, found); }
+				if (nat.elseBlock != null) { self.matchingCalls(nat.elseBlock, label, unwinds, found); }
+				if (nat.body != null) { self.matchingCalls(nat.body, label, unwinds, found); }
+			}
+			Vector<IRNode>? args = cur.argsStorage;
+			if (args != null) {
+				for arg in args { self.matchingCalls(arg, label, unwinds, found); }
+			}
+			if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				Vector<IRNode>? stmts = ((IRControlPayload)cur.payload).stmtsStorage;
+				if (stmts != null) {
+					int n = stmts.length;
+					for (int i = 0; i < n; i++) {
+						IRNode s = stmts.get(i);
+						if (i + 1 == n && tail == null && s.kind == IRK_IF) { tail = s; }
+						else { self.matchingCalls(s, label, unwinds, found); }
+					}
+				}
+			}
+			cur = tail;
 		}
 	}
 
@@ -669,7 +892,7 @@ class ErrorEffectAnalysis {
 		}
 		if (self.hostedAbi.exactFunction(callee)) { return self.hostedAbi.callbackCapable(callee) ? "R" : "0"; }
 		if (self.realtimeSafeExternals.has(callee)) { return "0"; }
-		if (self.defined.has(callee)) { return "T:" + callee; }
+		if (self.isDefined(callee)) { return "T:" + callee; }
 		return "R";
 	}
 
@@ -678,6 +901,7 @@ class ErrorEffectAnalysis {
 		IRFunction owner = flow.owner;
 		if (label == owner.errorExit) { return "T"; }
 		if (flow.handlers.has(label)) { return flow.handlers.get(label); }
+		if (self.labelTargets.has(label)) { return self.labelTargets.get(label); }
 		if (!self.labelHolders.has(label)) { throw ErrorEffectAnalysis.unpaired(label, owner); }
 		return self.landing(flow, self.labelHolders.get(label).stmts(), self.labelIndexes.get(label) + 1, label);
 	}
@@ -689,6 +913,9 @@ class ErrorEffectAnalysis {
 		Vector<IRNode> statements = first;
 		int start = from;
 		Map<string, bool> seen = {};
+		Vector<string> visited = [];
+		if (origin != "__btrc_error_raise") { visited.push(origin); }
+		string resolved = "";
 		while (true) {
 			string successor = "";
 			for (int index = start; index < statements.length; index++) {
@@ -698,15 +925,38 @@ class ErrorEffectAnalysis {
 					break;
 				}
 				/* A pad that returns hands the error to the caller. */
-				if (statement.kind == IRK_RETURN) { return "T"; }
-				Vector<IRNode> single = [statement];
-				if (!IRStatementSequence(single).mayFallThrough()) { return ""; }
+				if (statement.kind == IRK_RETURN) {
+					resolved = "T";
+					for label in visited { self.labelTargets.put(label, resolved); }
+					return resolved;
+				}
+				if (!IRStatementSequence.nodeMayFallThrough(statement)) {
+					for label in visited { self.labelTargets.put(label, ""); }
+					return "";
+				}
 			}
-			if (successor.isEmpty()) { return ""; }
-			if (successor == owner.errorExit) { return "T"; }
-			if (flow.handlers.has(successor)) { return flow.handlers.get(successor); }
+			if (successor.isEmpty()) {
+				for label in visited { self.labelTargets.put(label, ""); }
+				return "";
+			}
+			if (successor == owner.errorExit) {
+				resolved = "T";
+				for label in visited { self.labelTargets.put(label, resolved); }
+				return resolved;
+			}
+			if (flow.handlers.has(successor)) {
+				resolved = flow.handlers.get(successor);
+				for label in visited { self.labelTargets.put(label, resolved); }
+				return resolved;
+			}
+			if (self.labelTargets.has(successor)) {
+				resolved = self.labelTargets.get(successor);
+				for label in visited { self.labelTargets.put(label, resolved); }
+				return resolved;
+			}
 			if (seen.has(successor) || !self.labelHolders.has(successor)) { throw ErrorEffectAnalysis.unpaired(origin, owner); }
 			seen.put(successor, true);
+			visited.push(successor);
 			statements = self.labelHolders.get(successor).stmts();
 			start = self.labelIndexes.get(successor) + 1;
 		}

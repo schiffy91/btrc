@@ -10,6 +10,7 @@ class RuntimeReferenceCollector {
 	 * IROptimizer._structured_runtime_headers derives them: <stdatomic.h> for
 	 * atomic types, calls and constants. */
 	private Map<string, bool> structuredHeaders = {};
+	private Map<string, bool> scannedTypes = {};
 
 	public RuntimeReferenceCollector(RuntimeHelperCatalog catalog) { self.catalog = catalog; }
 
@@ -20,6 +21,7 @@ class RuntimeReferenceCollector {
 		Vector<string> canonicalOrder = self.catalog.order();
 		Map<string, bool> used = {};
 		self.structuredHeaders = {};
+		self.scannedTypes = {};
 
 		int functionIndex = 0;
 		while (functionIndex < module.functions.length) {
@@ -77,6 +79,7 @@ class RuntimeReferenceCollector {
 	/* C dependencies exclude comments and quoted data. Module-unit header
 	 * selection uses the same scan without a known helper-name filter. */
 	class void collectIdentifiers(string source, Map<string, bool> references, Map<string, bool>? candidates = null) {
+		if (candidates != null && candidates.length == 0) { return; }
 		int length = source.length;
 		int index = 0;
 		while (index < length) {
@@ -120,7 +123,10 @@ class RuntimeReferenceCollector {
 	}
 
 	private void collectTypeProviderReferences(string cType, Map<string, bool> used) {
+		if (cType.isEmpty() || self.scannedTypes.has(cType)) { return; }
+		self.scannedTypes.put(cType, true);
 		if (cType.contains("_Atomic(") || cType == "memory_order") { self.structuredHeaders.put("stdatomic.h", true); }
+		if (cType.contains("struct termios")) { self.structuredHeaders.put("termios.h", true); }
 		int length = cType.length;
 		int index = 0;
 		while (index < length) {
@@ -155,50 +161,100 @@ class RuntimeReferenceCollector {
 	}
 
 	private void collectNode(IRNode? root, Map<string, bool> used) {
-		if (root == null) { return; }
-		Vector<IRNode> pending = [root];
-		while (pending.length > 0) {
-			IRNode node = IRNode.nextInPreorder(pending);
-			int domain = node.payloadDomain();
+		IRNode? cur = root;
+		while (cur != null) {
+			int domain = cur.payloadDomain();
 			if (domain == IR_PAYLOAD_CALL) {
-				if (((IRCallPayload)node.payload).callee != "" && !used.has(((IRCallPayload)node.payload).callee) && self.catalog.has(((IRCallPayload)node.payload).callee)) {
-					used.put(((IRCallPayload)node.payload).callee, true);
+				var call = (IRCallPayload)cur.payload;
+				if (!call.callee.isEmpty() && !used.has(call.callee) && self.catalog.has(call.callee)) {
+					used.put(call.callee, true);
 				}
-				if (((IRCallPayload)node.payload).helperRef != "" && !used.has(((IRCallPayload)node.payload).helperRef) && self.catalog.has(((IRCallPayload)node.payload).helperRef)) {
-					used.put(((IRCallPayload)node.payload).helperRef, true);
+				if (!call.helperRef.isEmpty() && !used.has(call.helperRef) && self.catalog.has(call.helperRef)) {
+					used.put(call.helperRef, true);
 				}
 			}
-			if (node.kind == IRK_FUNCTION_REF && !used.has(node.name) && self.catalog.has(node.name)) {
-				used.put(node.name, true);
+			if (cur.kind == IRK_FUNCTION_REF && !used.has(cur.name) && self.catalog.has(cur.name)) {
+				used.put(cur.name, true);
 			}
-			if (domain == IR_PAYLOAD_DECLARATION) { self.collectTypeProviderReferences(((IRDeclarationPayload)node.payload).cType, used); }
-			if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { self.collectTypeProviderReferences(((IRConversionPayload)node.payload).targetType, used); }
+			if (domain == IR_PAYLOAD_DECLARATION) { self.collectTypeProviderReferences(((IRDeclarationPayload)cur.payload).cType, used); }
+			if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { self.collectTypeProviderReferences(((IRConversionPayload)cur.payload).targetType, used); }
 			if (domain == IR_PAYLOAD_NATIVE) {
-				self.collectTypeProviderReferences(((IRNativePayload)node.payload).targetType, used);
-				if (((IRNativePayload)node.payload).params != null) {
-					for (int index = 0; index < ((IRNativePayload)node.payload).params.length; index++) { self.collectTypeProviderReferences(((IRNativePayload)node.payload).params.get(index).cType, used); }
+				var nat = (IRNativePayload)cur.payload;
+				self.collectTypeProviderReferences(nat.targetType, used);
+				var parameters = nat.params;
+				if (parameters != null) {
+					for (int index = 0; index < parameters.length; index++) { self.collectTypeProviderReferences(parameters.get(index).cType, used); }
 				}
 			}
-			if (node.kind == IRK_VAR) {
-				self.collectObjectProviderReference(node.name, used);
+			if (cur.kind == IRK_VAR) {
+				self.collectObjectProviderReference(cur.name, used);
 			}
-			self.collectStructuredHeaders(node);
+			self.collectStructuredHeaders(cur);
+			if (cur.left != null) { self.collectNode(cur.left, used); }
+			if (cur.right != null) { self.collectNode(cur.right, used); }
+			if (cur.expr != null) { self.collectNode(cur.expr, used); }
+			Vector<IRNode>? args = cur.argsStorage;
+			if (args != null) {
+				for arg in args { self.collectNode(arg, used); }
+			}
+			IRNode? tail = null;
+			if (domain == IR_PAYLOAD_UNARY) { tail = ((IRUnaryPayload)cur.payload).operand; }
+			else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) { tail = ((IRConversionPayload)cur.payload).operand; }
+			else if (domain == IR_PAYLOAD_PROJECTION_DESIGNATION) {
+				var proj = (IRProjectionPayload)cur.payload;
+				if (proj.obj != null) { self.collectNode(proj.obj, used); }
+				if (proj.index != null) { self.collectNode(proj.index, used); }
+				tail = proj.value;
+			} else if (domain == IR_PAYLOAD_DECLARATION) {
+				var decl = (IRDeclarationPayload)cur.payload;
+				if (decl.arraySize != null) { self.collectNode(decl.arraySize, used); }
+				tail = decl.init;
+			} else if (domain == IR_PAYLOAD_VALUE_FLOW) {
+				var val = (IRValuePayload)cur.payload;
+				if (val.value != null) { self.collectNode(val.value, used); }
+				tail = val.target;
+			} else if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				var ctrl = (IRControlPayload)cur.payload;
+				if (ctrl.condition != null) { self.collectNode(ctrl.condition, used); }
+				if (ctrl.trueExpr != null) { self.collectNode(ctrl.trueExpr, used); }
+				if (ctrl.falseExpr != null) { self.collectNode(ctrl.falseExpr, used); }
+				if (ctrl.init != null) { self.collectNode(ctrl.init, used); }
+				if (ctrl.value != null) { self.collectNode(ctrl.value, used); }
+				if (ctrl.target != null) { self.collectNode(ctrl.target, used); }
+				if (ctrl.thenBlock != null) { self.collectNode(ctrl.thenBlock, used); }
+				if (ctrl.body != null) { self.collectNode(ctrl.body, used); }
+				if (ctrl.update != null) { self.collectNode(ctrl.update, used); }
+				if (ctrl.result != null) { self.collectNode(ctrl.result, used); }
+				Vector<IRNode>? stmts = ctrl.stmtsStorage;
+				if (stmts != null) {
+					int n = stmts.length;
+					for (int i = 0; i < n; i++) {
+						IRNode s = stmts.get(i);
+						if (i + 1 == n && ctrl.elseBlock == null && s.kind == IRK_IF) { tail = s; }
+						else { self.collectNode(s, used); }
+					}
+				}
+				if (ctrl.elseBlock != null) { tail = ctrl.elseBlock; }
+			} else if (domain == IR_PAYLOAD_NATIVE) {
+				var nat = (IRNativePayload)cur.payload;
+				if (nat.obj != null) { self.collectNode(nat.obj, used); }
+				if (nat.value != null) { self.collectNode(nat.value, used); }
+				if (nat.thenBlock != null) { self.collectNode(nat.thenBlock, used); }
+				if (nat.elseBlock != null) { self.collectNode(nat.elseBlock, used); }
+				tail = nat.body;
+			}
+			cur = tail;
 		}
 	}
 
 	private void collectMacroReferences(IRModule module, Vector<string> canonicalOrder, Map<string, bool> used) {
+		Map<string, bool> candidates = {};
+		for name in canonicalOrder { candidates.put(name, true); }
 		int declarationIndex = 0;
 		while (declarationIndex < module.preprocessorDecls.length) {
 			IRPreprocessorDecl declaration = module.preprocessorDecls.get(declarationIndex);
 			if (declaration.kind == IR_PREPROCESSOR_MACRO) {
-				Map<string, bool> macroHelpers = {};
-				self.scanTextForNames(declaration.replacement, canonicalOrder, macroHelpers);
-				Vector<string> names = macroHelpers.keys();
-				int nameIndex = 0;
-				while (nameIndex < names.length) {
-					used.put(names.get(nameIndex), true);
-					nameIndex = nameIndex + 1;
-				}
+				RuntimeReferenceCollector.collectIdentifiers(declaration.replacement, used, candidates);
 			}
 			declarationIndex = declarationIndex + 1;
 		}

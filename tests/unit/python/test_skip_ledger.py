@@ -746,6 +746,61 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         assert rule.id == "native-reader-macos-only" and rule.covered_by == ("macos-hosted",), nodeid
 
 
+@pytest.mark.parametrize("runner", ["linux-devcontainer", "linux"])
+def test_linux_manifests_classify_the_nine_macos_only_unit_tests(runner):
+    manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
+    macos_only_skips = [
+        (
+            "tests/unit/python/test_gpu_fused_pipeline_safety.py::test_metal_fused_pipeline_cache_survives_stack_clobber_under_asan[arc_flag0]",
+            "Metal driver runs on macOS",
+        ),
+        (
+            "tests/unit/python/test_gpu_fused_pipeline_safety.py::test_metal_fused_pipeline_cache_survives_stack_clobber_under_asan[arc_flag1]",
+            "Metal driver runs on macOS",
+        ),
+        (
+            "tests/unit/python/test_native_plan_builder.py::test_native_plan_builder_sanitizes_env_for_darwin_apple_clang_asan",
+            "requires macOS with /usr/bin/clang",
+        ),
+        (
+            "tests/unit/python/test_ui_telemetry_and_driver.py::test_live_appkit_metal_driver_healthy_freeze_and_mcp[reference]",
+            "requires macOS and the explicitly built native header reader",
+        ),
+        (
+            "tests/unit/python/test_ui_telemetry_and_driver.py::test_live_appkit_metal_driver_healthy_freeze_and_mcp[selfhost]",
+            "requires macOS and the explicitly built native header reader",
+        ),
+        (
+            "tests/unit/python/test_ui_telemetry_and_driver.py::test_macos_application_dispatches_ui_destructor_to_main_thread[reference]",
+            "requires macOS and the explicitly built native header reader",
+        ),
+        (
+            "tests/unit/python/test_ui_telemetry_and_driver.py::test_macos_application_dispatches_ui_destructor_to_main_thread[selfhost]",
+            "requires macOS and the explicitly built native header reader",
+        ),
+        (
+            "tests/unit/python/test_wave_f2_displaylink_and_primitives.py::test_macos_live_display_link_retire_scope_clipboard_and_panel",
+            "Live AppKit display-link, scope retirement, and clipboard check",
+        ),
+        (
+            "tests/unit/python/test_wave_f2_displaylink_and_primitives.py::test_macos_text_field_preserves_focus_ring_none",
+            "macOS AppKit focus-ring preservation check",
+        ),
+    ]
+    for nodeid, reason in macos_only_skips:
+        rule = manifest.classify(nodeid, reason)
+        assert rule is not None, f"{runner} failed to classify {nodeid}: {reason}"
+        assert rule.category == "platform", (runner, nodeid, rule.id)
+        assert rule.covered_by == ("macos-hosted",), (runner, nodeid, rule.id)
+    assert (
+        manifest.classify(
+            "tests/unit/python/test_wave_f2_displaylink_and_primitives.py::test_platform_primitives_and_no_framework_leak",
+            "Live AppKit display-link, scope retirement, and clipboard check",
+        )
+        is None
+    )
+
+
 @pytest.mark.parametrize("runner", sorted(EXPECTED_BY_RUNNER))
 def test_each_tracked_manifest_fails_the_gate_on_an_injected_skip(tmp_path, runner):
     """Every qualified runner's real manifest is enforced: its recorded skips pass and an injected one fails."""

@@ -431,19 +431,10 @@ class CallableFlowState implements ICallableAbiEvaluator {
 		return flow;
 	}
 
-	public CallableExceptionalCapture beginExceptionalCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
+	public CallableExceptionalCapture beginExceptionalCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string>? candidateNames = null) {
 		CallableExceptionalCapture capture = CallableExceptionalCapture();
 		capture.scopeDepth = self.scopeStarts.length;
-		Vector<string> names = variableTypes.keys();
-		int index = 0;
-		while (index < names.length) {
-			string name = names.get(index);
-			Node? type = SemanticTypeSystem.resolveTypedefType(variableTypes.get(name), typedefTable);
-			if (type != null && (type.base == "__fn_ptr" || type.base == "__realtime_fn_ptr")) {
-				capture.names.push(name);
-			}
-			index = index + 1;
-		}
+		self.appendCallableNames(variableTypes, typedefTable, capture.names, candidateNames);
 		self.exceptionCaptures.push(capture);
 		self.recordExceptional();
 		return capture;
@@ -477,9 +468,9 @@ class CallableFlowState implements ICallableAbiEvaluator {
 		return capture;
 	}
 
-	public CallableLoopCapture beginLoopCaptureFor(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
+	public CallableLoopCapture beginLoopCaptureFor(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string>? candidateNames = null) {
 		CallableLoopCapture capture = self.beginLoopCapture();
-		self.appendCallableNames(variableTypes, typedefTable, capture.names);
+		self.appendCallableNames(variableTypes, typedefTable, capture.names, candidateNames);
 		return capture;
 	}
 
@@ -495,10 +486,10 @@ class CallableFlowState implements ICallableAbiEvaluator {
 		}
 	}
 
-	public CallableSwitchCapture beginSwitchCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable) {
+	public CallableSwitchCapture beginSwitchCapture(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string>? candidateNames = null) {
 		CallableSwitchCapture capture = CallableSwitchCapture();
 		capture.scopeDepth = self.scopeStarts.length;
-		self.appendCallableNames(variableTypes, typedefTable, capture.names);
+		self.appendCallableNames(variableTypes, typedefTable, capture.names, candidateNames);
 		self.switchCaptures.push(capture);
 		return capture;
 	}
@@ -515,7 +506,19 @@ class CallableFlowState implements ICallableAbiEvaluator {
 		}
 	}
 
-	private void appendCallableNames(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string> names) {
+	private void appendCallableNames(Map<string, Node> variableTypes, Map<string, Node> typedefTable, Vector<string> names, Vector<string>? candidateNames = null) {
+		if (candidateNames != null) {
+			Map<string, bool> seen = {};
+			for name in candidateNames {
+				if (seen.has(name) || !variableTypes.has(name)) { continue; }
+				seen.put(name, true);
+				Node? type = SemanticTypeSystem.resolveTypedefType(variableTypes.get(name), typedefTable);
+				if (type != null && (type.base == "__fn_ptr" || type.base == "__realtime_fn_ptr")) {
+					names.push(name);
+				}
+			}
+			return;
+		}
 		Vector<string> variables = variableTypes.keys();
 		int index = 0;
 		while (index < variables.length) {

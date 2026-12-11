@@ -440,6 +440,19 @@ class ImportResolver:
             graph.add_include(frame.absolute, target)
             frame.pending.append((target, line_number, "include"))
             return
+        if isinstance(directive.payload, LibraryModules):
+            dsp_pkg = packages.dsp_only_package_for(frame.absolute)
+            if dsp_pkg:
+                for mod_name in directive.payload.names:
+                    rel_dot = mod_name.replace(".", "/")
+                    if any(
+                        rel_dot == p.removesuffix("/").removesuffix(".btrc") or rel_dot.startswith(p)
+                        for p in self._DSP_ONLY_FORBIDDEN_STDLIB_PREFIXES
+                    ):
+                        raise IncludeResolutionError(
+                            f"E_DSP_PACKAGE_IMPORT: dsp_only package '{dsp_pkg}' cannot import forbidden module "
+                            f"'Library.{mod_name}'"
+                        )
         frame.pending.extend(
             (path, line_number, "import")
             for path in self.import_paths(
@@ -448,6 +461,42 @@ class ImportResolver:
                 packages,
             )
         )
+
+    _DSP_ONLY_FORBIDDEN_STDLIB_PREFIXES = (
+        "UI/",
+        "System/FileSystem/",
+        "System/FileSystem.btrc",
+        "System/Process/",
+        "System/Process.btrc",
+        "Net/",
+        "Hardware/",
+    )
+
+    def _check_dsp_only_dependency(
+        self,
+        importer_path: str,
+        target_path: str,
+        packages: ResolvedPackages,
+    ) -> None:
+        dsp_pkg = packages.dsp_only_package_for(importer_path)
+        if not dsp_pkg:
+            return
+        if target_path.endswith(".c"):
+            raise IncludeResolutionError(
+                f"E_DSP_PACKAGE_NATIVE: dsp_only package '{dsp_pkg}' cannot import raw C source '{target_path}'"
+            )
+        stdlib_root = os.path.realpath(self.stdlib.directory())
+        target_real = os.path.realpath(target_path)
+        try:
+            if os.path.commonpath((stdlib_root, target_real)) == stdlib_root:
+                rel = os.path.relpath(target_real, stdlib_root).replace("\\", "/")
+                if any(rel == p or rel.startswith(p) for p in self._DSP_ONLY_FORBIDDEN_STDLIB_PREFIXES):
+                    module_name = "Library." + rel[:-5].replace("/", ".") if rel.endswith(".btrc") else rel
+                    raise IncludeResolutionError(
+                        f"E_DSP_PACKAGE_IMPORT: dsp_only package '{dsp_pkg}' cannot import forbidden module '{module_name}'"
+                    )
+        except ValueError:
+            pass
 
     def _enter_dependency(
         self,
@@ -466,6 +515,7 @@ class ImportResolver:
         path, line_number, kind = dependency
         absolute = os.path.abspath(path)
         access.check(frame.absolute, path)
+        self._check_dsp_only_dependency(frame.absolute, absolute, packages)
         if kind == "import":
             graph.add_import(frame.absolute, absolute)
         if path.endswith(".c"):
@@ -954,6 +1004,8 @@ class ImportVisibilityChecker:
             canonical_file = SourceDependencyGraph.canonical_file(source_file)
             if name:
                 symbols.setdefault(name, set()).add(canonical_file)
+                if isinstance(declaration, ast.FunctionDecl) and declaration.dsp_mode in {"elementwise", "per_track"}:
+                    symbols.setdefault(f"{name}__dsp_gpu", set()).add(canonical_file)
                 if (
                     isinstance(declaration, _TYPE_DECLS)
                     and not getattr(declaration, "generic_params", None)

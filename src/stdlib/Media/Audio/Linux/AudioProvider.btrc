@@ -4,4 +4,6 @@ import ./LinuxAudioDevice.btrc;
 
 class AudioProvider {
 	class AudioDeviceProviderOpenResult open() { return LinuxAudioDevice.open(); }
+
+	class string backendName() { return "ALSA"; }
 }

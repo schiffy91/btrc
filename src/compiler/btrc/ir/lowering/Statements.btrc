@@ -128,7 +128,7 @@ class StatementLowerer implements ITryBodyLowering {
 		}
 		/* Type bindings are lexical just like C declarations.  Nested blocks,
          * loop initializers, and shadowing must not mutate the caller's view. */
-		Map<string, Node> scopedVarTypes = TypeValidator.cloneTypes(varTypes);
+		self.context.enterVarScope();
 		Map<string, IRNode> enclosingCapacities = self.snapshotArrayCapacities();
 		CallableFlowSnapshot enclosingCallables = callableFlow.beginScope();
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
@@ -153,7 +153,7 @@ class StatementLowerer implements ITryBodyLowering {
                  * discard so strict C never diagnoses the declaration as
                  * unused. */
 				stmts.push(IRNode.expressionStatement(IRNode.variable(declaration.name)));
-				scopedVarTypes.put(sourceName, bindingType);
+				self.context.bindVar(varTypes, sourceName, bindingType);
 				callableFlow.declare(sourceName);
 				self.context.recordLocal(declaration);
 				Node resolvedBindingType = self.cTypes.resolveBodyType(bindingType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
@@ -193,7 +193,7 @@ class StatementLowerer implements ITryBodyLowering {
 				Node s = block.statements().get(i);
 				int first = stmts.length;
 				int firstSlot = self.managedLifetime.slotCount();
-				self.lowerItemInto(s, scopedVarTypes, stmts, callableFlow);
+				self.lowerItemInto(s, varTypes, stmts, callableFlow);
 				self.exceptions.place(stmts, first, firstSlot);
 				arrays = arrays + self.openArrayScopes(stmts, first);
 				i = i + 1;
@@ -220,6 +220,7 @@ class StatementLowerer implements ITryBodyLowering {
 		self.context.restoreWeakBindings(weakBindings);
 		self.context.restoreSourceBindings(sourceBindings);
 		self.context.restoreArrayCapacities(enclosingCapacities);
+		self.context.leaveVarScope(varTypes);
 		return StatementLowerer.placeArrayPads(IRStatementSequence(stmts).lexicalBlock(), arrayPads);
 	}
 
@@ -449,10 +450,30 @@ class StatementLowerer implements ITryBodyLowering {
 		}
 	}
 
+	public Vector<string>? callableCandidateNames(Map<string, Node> varTypes) {
+		if (!self.context.isPooledVarTypes(varTypes)) { return null; }
+		Vector<string>? globals = self.context.getCachedGlobalCallables();
+		if (globals == null) {
+			Vector<string> computed = [];
+			for name in self.analyzed.globalVarTypes.keys() {
+				Node? type = SemanticTypeSystem.resolveTypedefType(self.analyzed.globalVarTypes.get(name), self.analyzed.typedefTable);
+				if (type != null && (type.base == "__fn_ptr" || type.base == "__realtime_fn_ptr")) {
+					computed.push(name);
+				}
+			}
+			self.context.setCachedGlobalCallables(computed);
+			globals = computed;
+		}
+		Vector<string> candidates = [];
+		for name in globals { candidates.push(name); }
+		for name in self.context.scopedVarKeys() { candidates.push(name); }
+		return candidates;
+	}
+
 	public LoweredCallableLoopBody lowerLoopBodyRaw(Node block, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		LoweredCallableLoopBody lowered = LoweredCallableLoopBody();
 		lowered.head = callableFlow.snapshot();
-		CallableLoopCapture capture = callableFlow.beginLoopCaptureFor(varTypes, self.analyzed.typedefTable);
+		CallableLoopCapture capture = callableFlow.beginLoopCaptureFor(varTypes, self.analyzed.typedefTable, self.callableCandidateNames(varTypes));
 		self.managedLifetime.pushLoopScope();
 		self.managedLifetime.pushControl("loop");
 		lowered.body = self.lowerBlock(block, varTypes, callableFlow);
@@ -468,7 +489,7 @@ class StatementLowerer implements ITryBodyLowering {
 
 	public IRNode lowerLoopBodyWithBindings(Node block, Map<string, Node> varTypes, Vector<IRNode> declarations, Vector<string> sourceNames, Vector<Node> types, Vector<bool> owned, CallableFlowState callableFlow, Vector<bool>? retainOnBind = null) {
 		CallableFlowSnapshot head = callableFlow.snapshot();
-		CallableLoopCapture capture = callableFlow.beginLoopCaptureFor(varTypes, self.analyzed.typedefTable);
+		CallableLoopCapture capture = callableFlow.beginLoopCaptureFor(varTypes, self.analyzed.typedefTable, self.callableCandidateNames(varTypes));
 		self.managedLifetime.pushLoopScope();
 		self.managedLifetime.pushControl("loop");
 		IRNode body = self.lowerBlockWithBindings(block, varTypes, declarations, sourceNames, types, owned, callableFlow, retainOnBind);
@@ -634,7 +655,7 @@ class StatementLowerer implements ITryBodyLowering {
 						ainit = self.expressions.lowerExpr(node.initializer, varTypes, callableFlow);
 					}
 				}
-				if (node.type != null) { varTypes.put(node.name, node.type); }
+				if (node.type != null) { self.context.bindVar(varTypes, node.name, node.type); }
 				self.context.borrowedLocalBindings.remove(node.name);
 				self.context.weakLocalBindings.remove(node.name);
 				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
@@ -754,9 +775,9 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			if (declType != null) {
 				if (node.type != null && (self.context.genericBody || self.context.callDefaultTypeDepth > 0)) {
-					varTypes.put(node.name, node.type);
+					self.context.bindVar(varTypes, node.name, node.type);
 				} else {
-					varTypes.put(node.name, declType);
+					self.context.bindVar(varTypes, node.name, declType);
 				}
 			}
 			/* The initializer resolves in the enclosing scope; only after it
@@ -1420,7 +1441,7 @@ class StatementLowerer implements ITryBodyLowering {
 	public IRNode lowerSwitch(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		IRNode val = self.expressions.lowerExpr(node.valueNode, varTypes, callableFlow);
 		CallableFlowSnapshot incoming = callableFlow.snapshot();
-		CallableSwitchCapture switchCapture = callableFlow.beginSwitchCapture(varTypes, self.analyzed.typedefTable);
+		CallableSwitchCapture switchCapture = callableFlow.beginSwitchCapture(varTypes, self.analyzed.typedefTable, self.callableCandidateNames(varTypes));
 		bool hasDefault = false;
 		Vector<IRNode> cases = [];
 		CallableFlowSnapshot fallthroughFlow = incoming;
@@ -1437,7 +1458,7 @@ class StatementLowerer implements ITryBodyLowering {
 				callableFlow.join(entries);
 			}
 			CallableFlowSnapshot enclosingCase = callableFlow.beginScope();
-			Map<string, Node> caseTypes = TypeValidator.cloneTypes(varTypes);
+			self.context.enterVarScope();
 			Vector<string> caseBorrowedBindings = self.context.snapshotBorrowedBindings();
 			Vector<string> caseWeakBindings = self.context.snapshotWeakBindings();
 			Vector<string> caseSourceBindings = self.context.snapshotSourceBindings();
@@ -1455,7 +1476,7 @@ class StatementLowerer implements ITryBodyLowering {
 			while (j < c.bodyNodeList().length) {
 				int first = body.length;
 				int firstSlot = self.managedLifetime.slotCount();
-				self.lowerItemInto(c.bodyNodeList().get(j), caseTypes, body, callableFlow);
+				self.lowerItemInto(c.bodyNodeList().get(j), varTypes, body, callableFlow);
 				self.exceptions.place(body, first, firstSlot);
 				j = j + 1;
 			}
@@ -1471,6 +1492,7 @@ class StatementLowerer implements ITryBodyLowering {
 			self.unwindPad(fallsThrough, body);
 			if (fallsThrough) { self.controlFlow.markTailLabels(body); }
 			self.managedLifetime.popCleanupScope();
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreBorrowedBindings(caseBorrowedBindings);
 			self.context.restoreWeakBindings(caseWeakBindings);
 			self.context.restoreSourceBindings(caseSourceBindings);
@@ -1549,7 +1571,7 @@ class StatementLowerer implements ITryBodyLowering {
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
 		Vector<string> weakBindings = self.context.snapshotWeakBindings();
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
-		Map<string, Node> loopTypes = TypeValidator.cloneTypes(varTypes);
+		self.context.enterVarScope();
 		Vector<IRNode> prefix = [];
 		bool declarationScope = false;
 		IRNode? init = null;
@@ -1561,20 +1583,20 @@ class StatementLowerer implements ITryBodyLowering {
 				/* Retain/transfer, Thread registration, and exception cleanup
                  * are statement sequences, not valid C for-clause syntax.
                  * Reuse the complete declaration lowering in a lexical block. */
-				for declaration in node.init.declarations() { self.lowerStmtInto(declaration, loopTypes, prefix, callableFlow); }
+				for declaration in node.init.declarations() { self.lowerStmtInto(declaration, varTypes, prefix, callableFlow); }
 			} else if (node.init.kind == NK_FOR_INIT_EXPR) {
-				init = IRNode.expressionStatement(self.lowerDiscardedHeaderExpr(node.init.expression, loopTypes, callableFlow));
+				init = IRNode.expressionStatement(self.lowerDiscardedHeaderExpr(node.init.expression, varTypes, callableFlow));
 			}
 		}
 		/* Condition defaults to literal 1 when absent (matches iterations.py). */
 		IRNode cond = IRNode.literal("1");
 		if (node.condition != null) {
 			CallableFlowSnapshot conditionEntry = callableFlow.snapshot();
-			cond = self.expressions.lowerExpr(node.condition, loopTypes, callableFlow);
+			cond = self.expressions.lowerExpr(node.condition, varTypes, callableFlow);
 			CallableFlowSnapshot conditionExit = callableFlow.snapshot();
 			callableFlow.requireInvariant(conditionEntry, conditionExit, "condition");
 		}
-		LoweredCallableLoopBody loweredBody = self.lowerLoopBodyRaw(node.bodyNode, loopTypes, callableFlow);
+		LoweredCallableLoopBody loweredBody = self.lowerLoopBodyRaw(node.bodyNode, varTypes, callableFlow);
 		bool conditionCanRepeat = self.loopConditionCanRepeat(node.condition);
 		IRNode? update = null;
 		if (node.update != null) {
@@ -1585,7 +1607,7 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			callableFlow.restore(beforeUpdate);
 			/* The update's value is discarded, as Python's materialize_c_for spells it. */
-			update = IRNode.cast("void", self.lowerDiscardedHeaderExpr(node.update, loopTypes, callableFlow));
+			update = IRNode.cast("void", self.lowerDiscardedHeaderExpr(node.update, varTypes, callableFlow));
 			CallableFlowSnapshot updateFlow = callableFlow.snapshot();
 			if (repeated.length > 0 && conditionCanRepeat) {
 				callableFlow.requireInvariant(loweredBody.head, updateFlow, "back-edge");
@@ -1620,6 +1642,7 @@ class StatementLowerer implements ITryBodyLowering {
 			self.managedLifetime.popCleanupScope();
 			lowered = IRNode.block(scopedStatements);
 		}
+		self.context.leaveVarScope(varTypes);
 		self.context.restoreBorrowedBindings(borrowedBindings);
 		self.context.restoreWeakBindings(weakBindings);
 		self.context.restoreSourceBindings(sourceBindings);
@@ -1703,7 +1726,7 @@ class StatementLowerer implements ITryBodyLowering {
 		string nVar = self.context.freshTemporary("__n");
 		Node elemT = iterType.genericArgs().get(0);
 		string elemC = self.iterValueC(elemT);
-		varTypes.put(varName, elemT);
+		self.context.bindVar(varTypes, varName, elemT);
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string varCName = self.context.sourceCName(varName);
 		Vector<IRNode> bindings = [];
@@ -1721,7 +1744,7 @@ class StatementLowerer implements ITryBodyLowering {
 		if (vn2 != "" && iterType.base == "Map" && iterType.genericArgs().length == 2) {
 			Node v2T = iterType.genericArgs().get(1);
 			string vC = self.iterValueC(v2T);
-			varTypes.put(vn2, v2T);
+			self.context.bindVar(varTypes, vn2, v2T);
 			self.context.activateSourceName(vn2, self.lexicalBindingCName(vn2));
 			string secondCName = self.context.sourceCName(vn2);
 			bindings.push(IRNode.variableDeclaration(vC, secondCName, IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable(iterVar), "values", true), IRNode.variable(idx))));
@@ -1760,7 +1783,7 @@ class StatementLowerer implements ITryBodyLowering {
 		nodeType.pointerDepth = 1;
 		nodeType.genericArgsMut().push(elemT);
 		string nodeC = self.iterValueC(nodeType);
-		varTypes.put(varName, elemT);
+		self.context.bindVar(varTypes, varName, elemT);
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string varCName = self.context.sourceCName(varName);
 		Vector<IRNode> bindings = [IRNode.variableDeclaration(elemC, varCName, IRNode.fieldAccess(IRNode.variable(nodeVar), "value", true))];
@@ -1802,31 +1825,34 @@ class StatementLowerer implements ITryBodyLowering {
 	/* Lower for-in to a C-style for loop (mirrors iterations._lower_for_in). */
 	public void lowerForIn(Node node, Map<string, Node> varTypes, Vector<IRNode> out, CallableFlowState callableFlow) {
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
-		Map<string, Node> loopTypes = TypeValidator.cloneTypes(varTypes);
+		self.context.enterVarScope();
 		Node iterable = node.iterable;
 		string varName = node.varName;
 
 		/* range(...) form. */
 		if (iterable.kind == NK_CALL_EXPR && iterable.callee != null && iterable.callee.kind == NK_IDENTIFIER && iterable.callee.name == "range") {
-			self.lowerRangeFor(varName, iterable.args(), node.bodyNode, loopTypes, out, callableFlow);
+			self.lowerRangeFor(varName, iterable.args(), node.bodyNode, varTypes, out, callableFlow);
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
 		}
 
-		Node? iterType = self.expressions.resolvedExpressionType(iterable, loopTypes);
+		Node? iterType = self.expressions.resolvedExpressionType(iterable, varTypes);
 		if (self.analyzed.arrayIterationCapacityKeys.has(AstIdentity.key(iterable))) {
 			if (iterType == null) {
 				fprintf(stderr, "internal compiler error: fixed-array for-in at %d:%d has no resolved iterable type\n", node.line, node.col);
 				exit(1);
 			}
-			self.lowerFixedArrayForIn(node, iterType, loopTypes, out, callableFlow);
+			self.lowerFixedArrayForIn(node, iterType, varTypes, out, callableFlow);
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
 		}
-		IRNode irIter = self.expressions.lowerExpr(iterable, loopTypes, callableFlow);
+		IRNode irIter = self.expressions.lowerExpr(iterable, varTypes, callableFlow);
 
 		if (iterType != null && iterType.base == "Span" && iterType.genericArgs().length == 1) {
-			self.lowerSpanForIn(node, irIter, iterType, varName, loopTypes, out, callableFlow);
+			self.lowerSpanForIn(node, irIter, iterType, varName, varTypes, out, callableFlow);
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
 		}
@@ -1834,12 +1860,14 @@ class StatementLowerer implements ITryBodyLowering {
 		Node? resolvedIterType = self.cTypes.resolveBodyType(iterType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 		if (resolvedIterType != null && node.kind == NK_FOR_IN_STMT) {
 			if (self.isDirectHashTableIterable(resolvedIterType)) {
-				self.lowerHashTableForIn(node, irIter, resolvedIterType, varName, loopTypes, out, callableFlow);
+				self.lowerHashTableForIn(node, irIter, resolvedIterType, varName, varTypes, out, callableFlow);
+				self.context.leaveVarScope(varTypes);
 				self.context.restoreSourceBindings(sourceBindings);
 				return;
 			}
 			if (self.isDirectLinkedListIterable(resolvedIterType)) {
-				self.lowerLinkedListForIn(node, irIter, resolvedIterType, varName, loopTypes, out, callableFlow);
+				self.lowerLinkedListForIn(node, irIter, resolvedIterType, varName, varTypes, out, callableFlow);
+				self.context.leaveVarScope(varTypes);
 				self.context.restoreSourceBindings(sourceBindings);
 				return;
 			}
@@ -1847,18 +1875,21 @@ class StatementLowerer implements ITryBodyLowering {
 
 		/* Iterable protocol: generic class with iterLen + iterGet methods. */
 		if (iterType != null && ControlFlowValidator.iterableMethod(iterType, "iterLen", self.analyzed) != null && ControlFlowValidator.iterableMethod(iterType, "iterGet", self.analyzed) != null) {
-			self.lowerIterableForIn(node, irIter, iterType, varName, loopTypes, out, callableFlow);
+			self.lowerIterableForIn(node, irIter, iterType, varName, varTypes, out, callableFlow);
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
 		}
 
 		/* String iteration: for c in str. */
 		if (TypeComposition.isSemanticScalarString(iterType)) {
-			self.lowerStringForIn(node, irIter, varName, loopTypes, out, callableFlow);
+			self.lowerStringForIn(node, irIter, varName, varTypes, out, callableFlow);
+			self.context.leaveVarScope(varTypes);
 			self.context.restoreSourceBindings(sourceBindings);
 			return;
 		}
 
+		self.context.leaveVarScope(varTypes);
 		self.context.restoreSourceBindings(sourceBindings);
 		print("internal compiler error: unproven for-in iterable reached IR generation");
 		exit(1);
@@ -1869,7 +1900,7 @@ class StatementLowerer implements ITryBodyLowering {
 		string indexName = self.context.freshTemporary("__i");
 		out.push(IRNode.variableDeclaration(self.cTypes.lower(iterType), iterName, irIter));
 		Node elementType = iterType.genericArgs().get(0);
-		varTypes.put(varName, elementType);
+		self.context.bindVar(varTypes, varName, elementType);
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string valueName = self.context.sourceCName(varName);
 		IRNode data = IRNode.fieldAccess(IRNode.variable(iterName), "data", false);
@@ -1907,7 +1938,7 @@ class StatementLowerer implements ITryBodyLowering {
 		}
 		Node elemT = ControlFlowValidator.iterableResolvedTypeFor(getMethod.returnType, iterType, "iterGet", self.analyzed);
 		string elemC = self.iterValueC(elemT);
-		varTypes.put(varName, elemT);
+		self.context.bindVar(varTypes, varName, elemT);
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string varCName = self.context.sourceCName(varName);
 		Vector<IRNode> bindings = [];
@@ -1928,7 +1959,7 @@ class StatementLowerer implements ITryBodyLowering {
 		if (vn2 != "" && valueMethod != null) {
 			Node v2T = ControlFlowValidator.iterableResolvedTypeFor(valueMethod.returnType, iterType, "iterValueAt", self.analyzed);
 			string vC = self.iterValueC(v2T);
-			varTypes.put(vn2, v2T);
+			self.context.bindVar(varTypes, vn2, v2T);
 			self.context.activateSourceName(vn2, self.lexicalBindingCName(vn2));
 			string secondCName = self.context.sourceCName(vn2);
 			Vector<IRNode> vargs = [];
@@ -1963,7 +1994,7 @@ class StatementLowerer implements ITryBodyLowering {
 		out.push(IRNode.variableDeclaration("char*", iterVar, irIter));
 		Node stringType = SemanticTypeSystem.primitive("string");
 		string ownedRuntimeType = self.expressions.beginOwnedIteration(node.iterable, stringType, varTypes, iterVar, out, callableFlow);
-		varTypes.put(varName, SemanticTypeSystem.primitive("char"));
+		self.context.bindVar(varTypes, varName, SemanticTypeSystem.primitive("char"));
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string varCName = self.context.sourceCName(varName);
 		Vector<IRNode> prefix = [];
@@ -2032,7 +2063,7 @@ class StatementLowerer implements ITryBodyLowering {
 				}
 			}
 		}
-		varTypes.put(varName, SemanticTypeSystem.primitive("int"));
+		self.context.bindVar(varTypes, varName, SemanticTypeSystem.primitive("int"));
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
 		string varCName = self.context.sourceCName(varName);
 		IRNode body = self.lowerLoopBody(bodyNode, varTypes, callableFlow);
@@ -2114,7 +2145,7 @@ class StatementLowerer implements ITryBodyLowering {
 
 		Node elementType = TypeShape.withoutOuterArray(arrayType);
 		string sourceName = statement.varName;
-		varTypes.put(sourceName, elementType);
+		self.context.bindVar(varTypes, sourceName, elementType);
 		self.context.activateSourceName(sourceName, self.lexicalBindingCName(sourceName));
 		string bindingName = self.context.sourceCName(sourceName);
 		Vector<IRNode> bindings = [];

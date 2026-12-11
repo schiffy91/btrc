@@ -80,6 +80,8 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { self.requireOpen(); return self.node().onTouch(handler, owner); }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { self.requireOpen(); return self.node().onContextAction(handler, owner); }
+
 	public double backingScale() { self.requireOpen(); return self.scale(); }
 
 	public int pixelWidth() { self.requireOpen(); return (int)Math.ceilDouble(self.node().width * self.scale()); }

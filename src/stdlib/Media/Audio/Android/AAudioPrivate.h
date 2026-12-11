@@ -25,6 +25,7 @@
       (AAudioStream *, aaudio_stream_state_t, aaudio_stream_state_t *, int64_t))                                       \
     X(int32_t, AAudioStream_getXRunCount, (AAudioStream *))                                                            \
     X(int32_t, AAudioStream_getFramesPerBurst, (AAudioStream *))                                                       \
+    X(int32_t, AAudioStream_getBufferSizeInFrames, (AAudioStream *))                                                   \
     X(int32_t, AAudioStream_getSampleRate, (AAudioStream *))                                                           \
     X(int32_t, AAudioStream_getDeviceId, (AAudioStream *))                                                             \
     X(int32_t, AAudioStream_getChannelCount, (AAudioStream *))                                                         \

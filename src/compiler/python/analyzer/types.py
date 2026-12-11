@@ -2179,6 +2179,12 @@ class TypeSystem:
             result = self.substitute_type(result, substitutions)
         return result
 
+    _ALGEBRAIC_BINARY_BASES: ClassVar[dict[str, str]] = {
+        "+": "op_add",
+        "-": "op_sub",
+        "*": "op_mul",
+        "/": "op_div",
+    }
     _BINARY_OVERLOADS: ClassVar[dict[str, str]] = {
         "+": "__add__",
         "-": "__sub__",
@@ -2194,23 +2200,139 @@ class TypeSystem:
     }
     _UNARY_OVERLOADS: ClassVar[dict[str, str]] = {"-": "__neg__"}
 
-    def operator_method(self, receiver_type, operator, *, unary=False):
+    def _operator_match_score(self, expected, actual) -> int | None:
+        canonical_expected = self.canonical_type(expected)
+        canonical_actual = self.canonical_type(actual)
+        if canonical_expected is None or canonical_actual is None:
+            return None
+        if (
+            canonical_expected.base == canonical_actual.base
+            and canonical_expected.pointer_depth == canonical_actual.pointer_depth
+            and canonical_expected.is_array == canonical_actual.is_array
+            and canonical_expected.is_nullable == canonical_actual.is_nullable
+            and len(canonical_expected.generic_args) == len(canonical_actual.generic_args)
+            and all(
+                self._operator_match_score(ea, aa) == 0
+                for ea, aa in zip(canonical_expected.generic_args, canonical_actual.generic_args)
+            )
+        ):
+            return 0
+        if not self.types_compatible(canonical_expected, canonical_actual):
+            return None
+        if self.is_floating_type(canonical_expected) and self.is_floating_type(canonical_actual):
+            return 1
+        if self.is_integral_value(canonical_expected) and self.is_integral_value(canonical_actual):
+            return 1
+        return 2
+
+    def operator_method(self, receiver_type, operator, *, unary=False, right_type=None):
         """Return an overload and its class substitutions, if one exists."""
         receiver_type = self.canonical_type(receiver_type)
         if receiver_type is None:
             return None
         cls = self.index.class_table.get(receiver_type.base)
-        names = self._UNARY_OVERLOADS if unary else self._BINARY_OVERLOADS
-        method = cls.methods.get(names.get(operator, "")) if cls else None
-        if method is None:
+        if cls is None:
             return None
         substitutions = {}
         if cls.generic_params and len(receiver_type.generic_args) == len(cls.generic_params):
             substitutions.update(zip(cls.generic_params, receiver_type.generic_args))
+        if unary:
+            if operator == "-":
+                method = cls.methods.get("op_neg") or cls.methods.get("__neg__")
+                return (method, substitutions) if method is not None else None
+            return None
+        base = self._ALGEBRAIC_BINARY_BASES.get(operator)
+        if base is not None:
+            candidates = [
+                m
+                for m in cls.methods.values()
+                if m.access != "class"
+                and (m.name == base or (m.name.startswith(f"{base}__") and not m.name.startswith(f"{base}__static__")))
+                and len(m.params) == 1
+            ]
+            if candidates:
+                if right_type is None or len(candidates) == 1:
+                    return (candidates[0], substitutions)
+                best = None
+                best_score = 999
+                for candidate in candidates:
+                    expected = (
+                        self.substitute_type(candidate.params[0].type, substitutions)
+                        if substitutions
+                        else candidate.params[0].type
+                    )
+                    score = self._operator_match_score(expected, right_type)
+                    if score is not None and score < best_score:
+                        best = candidate
+                        best_score = score
+                return (best, substitutions) if best is not None else None
+        method = cls.methods.get(self._BINARY_OVERLOADS.get(operator, ""))
+        if method is None:
+            return None
         return (method, substitutions)
 
-    def operator_return_type(self, receiver_type, operator, *, unary=False):
-        resolved = self.operator_method(receiver_type, operator, unary=unary)
+    def reverse_operator_method(self, left_type, right_type, operator):
+        """Return ``(method, substitutions, is_static)`` when ``right_type`` handles ``left_type <op> right_type``."""
+        base = self._ALGEBRAIC_BINARY_BASES.get(operator)
+        if base is None:
+            return None
+        canonical_left = self.canonical_type(left_type)
+        canonical_right = self.canonical_type(right_type)
+        if canonical_left is None or canonical_right is None:
+            return None
+        cls = self.index.class_table.get(canonical_right.base)
+        if cls is None:
+            return None
+        substitutions = {}
+        if cls.generic_params and len(canonical_right.generic_args) == len(cls.generic_params):
+            substitutions.update(zip(cls.generic_params, canonical_right.generic_args))
+        static_prefix = f"{base}__static__"
+        static_candidates = [
+            m
+            for m in cls.methods.values()
+            if m.access == "class" and m.name.startswith(static_prefix) and len(m.params) == 2
+        ]
+        if static_candidates:
+            best = None
+            best_score = 999
+            for candidate in static_candidates:
+                p0 = (
+                    self.substitute_type(candidate.params[0].type, substitutions)
+                    if substitutions
+                    else candidate.params[0].type
+                )
+                p1 = (
+                    self.substitute_type(candidate.params[1].type, substitutions)
+                    if substitutions
+                    else candidate.params[1].type
+                )
+                s0 = self._operator_match_score(p0, canonical_left)
+                s1 = self._operator_match_score(p1, canonical_right)
+                if s0 is not None and s1 is not None and (s0 + s1) < best_score:
+                    best = candidate
+                    best_score = s0 + s1
+            if best is not None:
+                return (best, substitutions, True)
+        if (
+            operator in {"+", "*"}
+            and canonical_left.base not in self.index.class_table
+            and self.is_numeric_value(canonical_left)
+        ):
+            forward = self.operator_method(canonical_right, operator, right_type=canonical_left)
+            if forward is not None:
+                method, subs = forward
+                if method.params:
+                    expected = self.substitute_type(method.params[0].type, subs) if subs else method.params[0].type
+                    if self._operator_match_score(expected, canonical_left) is not None:
+                        return (method, subs, False)
+        return None
+
+    def operator_return_type(self, receiver_type, operator, *, unary=False, right_type=None):
+        resolved = self.operator_method(receiver_type, operator, unary=unary, right_type=right_type)
+        if resolved is None and not unary and right_type is not None:
+            rev = self.reverse_operator_method(receiver_type, right_type, operator)
+            if rev is not None:
+                resolved = (rev[0], rev[1])
         if resolved is None:
             return None
         method, substitutions = resolved

@@ -73,6 +73,10 @@ typedef struct BtrcShimEvent {
 	int frameRefreshRateMillihertz;
 	double frameDisplayScale;
 	unsigned long long frameSequence;
+	/* Monotonic capture timestamp in nanoseconds (0 when not populated by the shim). */
+	unsigned long long timestampNs;
+	/* Non-zero when a mouse motion/button event originated from a direct touchscreen contact. */
+	unsigned int pointerDirectTouch;
 } BtrcShimEvent;
 
 enum BtrcShimEventType {
@@ -136,7 +140,9 @@ enum BtrcShimEventType {
 	BTRC_SHIM_EVENT_MENU_DISMISSED,
 	BTRC_SHIM_EVENT_TOUCH_GESTURE,
 	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED,
-	BTRC_SHIM_EVENT_DISPLAY_FRAME
+	BTRC_SHIM_EVENT_DISPLAY_FRAME,
+	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START,
+	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END
 };
 
 enum BtrcShimTouchPhase {
@@ -198,7 +204,9 @@ enum BtrcShimKey {
 	BTRC_SHIM_KEY_C,
 	BTRC_SHIM_KEY_V,
 	BTRC_SHIM_KEY_PAGE_UP,
-	BTRC_SHIM_KEY_PAGE_DOWN
+	BTRC_SHIM_KEY_PAGE_DOWN,
+	BTRC_SHIM_KEY_F10,
+	BTRC_SHIM_KEY_MENU
 };
 
 enum BtrcShimScancode {
@@ -235,7 +243,10 @@ enum BtrcShimCursor {
 	BTRC_SHIM_CURSOR_OPEN_HAND = 6,
 	BTRC_SHIM_CURSOR_CLOSED_HAND = 7,
 	BTRC_SHIM_CURSOR_RESIZE_NWSE = 8,
-	BTRC_SHIM_CURSOR_RESIZE_NESW = 9
+	BTRC_SHIM_CURSOR_RESIZE_NESW = 9,
+	BTRC_SHIM_CURSOR_COPY = 10,
+	BTRC_SHIM_CURSOR_MOVE = 11,
+	BTRC_SHIM_CURSOR_NOT_ALLOWED = 12
 };
 
 /* Start GTK once for the process; false when no display can be opened. */
@@ -270,6 +281,10 @@ int btrcShimWindowPixelHeight(BtrcShimWindow* window);
 double btrcShimWindowPixelDensity(BtrcShimWindow* window);
 int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* window);
 long long btrcShimWindowDisplayId(BtrcShimWindow* window);
+/* Safe-area insets (top, bottom, left, right) in logical points for notches and system bars. */
+void btrcShimWindowSafeAreaInsets(BtrcShimWindow* window, double* top, double* bottom, double* left, double* right);
+/* Active input modality: 0 = pointer, 1 = touch, 2 = hybrid (touch + fine pointer/trackpad). */
+int btrcShimInputModality(void);
 /* Demand-driven OS display-link toggle (0 Hz idle when false). */
 void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active);
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor);
@@ -279,6 +294,11 @@ bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* r
 void btrcShimWindowShowMessage(BtrcShimWindow* window, const char* title, const char* message);
 /* A modal confirmation dialog with count buttons separated by ASCII 0x1F; returns 0-based index or -1 if dismissed. */
 int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count);
+/* A modal text-input prompt dialog; returns a malloc'd UTF-8 string for btrcShimFree, or NULL when cancelled. */
+char* btrcShimWindowPrompt(BtrcShimWindow* window, const char* title, const char* message, const char* defaultValue, const char* placeholder, const char* confirmLabel, const char* cancelLabel);
+/* Nested view-update batching: defer native layout/placement commits until outermost end. */
+void btrcShimWindowBeginBatchUpdates(BtrcShimWindow* window);
+void btrcShimWindowEndBatchUpdates(BtrcShimWindow* window);
 /* Extended dynamic range (EDR) display capability and preference for GPU views on this window. */
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled);
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window);

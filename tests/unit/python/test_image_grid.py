@@ -684,6 +684,10 @@ class ReentrantCloseWindow implements IWindow {
 	public bool isFocused() { return self._inner.isFocused(); }
 	public void showAlert(string title, string message) { self._inner.showAlert(title, message); }
 	public int confirm(string title, string message, Vector<string> buttons) { return self._inner.confirm(title, message, buttons); }
+	public string? prompt(string title, string message, string defaultValue = "", string placeholder = "", string confirmLabel = "OK", string cancelLabel = "Cancel") { return self._inner.prompt(title, message, defaultValue, placeholder, confirmLabel, cancelLabel); }
+	public void beginBatchUpdates() { self._inner.beginBatchUpdates(); }
+	public void endBatchUpdates() { self._inner.endBatchUpdates(); }
+	public void batchUpdates(IWindowBatchWork work) { self._inner.batchUpdates(work); }
 	public ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner) { return self._inner.onKey(handler, owner); }
 	public CallbackScope scope() { return self._inner.scope(); }
 	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {

@@ -27,6 +27,7 @@ class RecordParseContext {
 class AnnotationBundle {
 	public Node? gpu = null;
 	public bool isRealtime = false;
+	public string dspMode = "";
 	public bool isUi = false;
 	public bool uiBlocking = false;
 	public string uiEffect = "";
@@ -48,15 +49,16 @@ class AnnotationBundle {
 	public AnnotationBundle() {}
 
 	/// Reports whether any function-only annotation is present in the bundle.
-	public bool hasFunctionAnnotations() { return self.gpu != null || self.isRealtime || self.isUi || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
+	public bool hasFunctionAnnotations() { return self.gpu != null || self.isRealtime || !self.dspMode.isEmpty() || self.isUi || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
 
 	/// Reports whether any annotation disallowed on a class declaration is present.
-	public bool hasNonClassAnnotations() { return self.gpu != null || self.isRealtime || self.uiBlocking || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
+	public bool hasNonClassAnnotations() { return self.gpu != null || self.isRealtime || self.dspMode == "elementwise" || self.dspMode == "per_track" || self.uiBlocking || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
 
 	/// Returns the spelling of the first function-only annotation in the bundle.
 	public string firstFunctionAnnotationName() {
 		if (self.gpu != null) { return "@gpu"; }
 		if (self.isRealtime) { return "@realtime"; }
+		if (!self.dspMode.isEmpty()) { return self.dspMode == "graph" ? "@dsp" : f"@dsp({self.dspMode})"; }
 		if (self.isUi) { return "@ui"; }
 		if (!self.uiEffect.isEmpty()) { return "@blocking"; }
 		if (self.isNothrow) { return "@nothrow"; }
@@ -409,7 +411,7 @@ class Parser {
 		return "";
 	}
 
-	private class bool isBundleAnnotationToken(string tt) { return tt == "AT_GPU" || tt == "AT_REALTIME" || tt == "AT_UI" || tt == "AT_BLOCKING" || tt == "AT_NOTHROW" || tt == "AT_NOALLOC" || tt == "AT_ALLOC" || tt == "AT_REQUIRES" || tt == "AT_ENSURES" || tt == "AT_MUST_CLOSE" || tt == "AT_RESOURCE" || tt == "AT_ASPECT" || tt == "AT_SKIP" || tt == "AT_EFFECT" || tt == "AT_STATE" || tt == "AT_CUSTOM"; }
+	private class bool isBundleAnnotationToken(string tt) { return tt == "AT_GPU" || tt == "AT_REALTIME" || tt == "AT_DSP" || tt == "AT_UI" || tt == "AT_BLOCKING" || tt == "AT_NOTHROW" || tt == "AT_NOALLOC" || tt == "AT_ALLOC" || tt == "AT_REQUIRES" || tt == "AT_ENSURES" || tt == "AT_MUST_CLOSE" || tt == "AT_RESOURCE" || tt == "AT_ASPECT" || tt == "AT_SKIP" || tt == "AT_EFFECT" || tt == "AT_STATE" || tt == "AT_CUSTOM"; }
 
 	private void parseEffectNameListInto(Vector<string> target) {
 		self.expect("LBRACKET");
@@ -492,6 +494,12 @@ class Parser {
 		if (bundle.isRealtime && (bundle.uiBlocking || !bundle.uiEffect.isEmpty())) {
 			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", self.peek());
 		}
+		if (!bundle.dspMode.isEmpty() && bundle.gpu != null) {
+			self.failAt("@dsp and @gpu cannot be combined", self.peek());
+		}
+		if (!bundle.dspMode.isEmpty() && (bundle.isUi || !bundle.uiEffect.isEmpty())) {
+			self.failAt("@dsp cannot be combined with @ui or @blocking", self.peek());
+		}
 		self.validateUiBlockingCombo(bundle);
 	}
 
@@ -508,6 +516,23 @@ class Parser {
 				self.advance();
 				bundle.isRealtime = true;
 				if (bundle.gpu != null) { self.failAt("@gpu and @realtime cannot be combined", self.peek()); }
+			} else if (tt == "AT_DSP") {
+				if (!bundle.dspMode.isEmpty()) { self.failAt("Duplicate @dsp annotation", tok); }
+				self.advance();
+				if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
+					self.advance();
+					Token arg = self.peek();
+					if ((arg.type == "IDENT" || arg.type == "OVERRIDE") && (arg.value == "elementwise" || arg.value == "per_track" || arg.value == "override") && self.peekAt(1).type == "RPAREN") {
+						self.advance();
+						self.advance();
+						bundle.dspMode = arg.value;
+					} else {
+						self.failAt("@dsp(...) only accepts 'elementwise', 'per_track', or 'override'", arg);
+					}
+				} else {
+					bundle.dspMode = "graph";
+				}
+				if (bundle.gpu != null) { self.failAt("@dsp and @gpu cannot be combined", self.peek()); }
 			} else if (tt == "AT_UI") {
 				self.advance();
 				if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
@@ -708,6 +733,7 @@ class Parser {
 		if (bundle.mustClose || bundle.isAspect) {
 			if (!noClassDisallowed) {
 				if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
+				if (bundle.dspMode == "elementwise" || bundle.dspMode == "per_track") { self.failAt("@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods", tok); }
 				string ann = bundle.mustClose ? "@must_close" : "@aspect";
 				self.failAt(ann + " cannot be combined with function annotations", tok);
 			}
@@ -717,6 +743,7 @@ class Parser {
 				cls.mustCloseMethods = bundle.mustCloseMethods;
 				cls.isAspect = bundle.isAspect;
 				cls.isUi = bundle.isUi;
+				cls.dspMode = bundle.dspMode;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
@@ -727,6 +754,7 @@ class Parser {
 				cls.mustCloseMethods = bundle.mustCloseMethods;
 				cls.isAspect = bundle.isAspect;
 				cls.isUi = bundle.isUi;
+				cls.dspMode = bundle.dspMode;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
@@ -744,9 +772,11 @@ class Parser {
 
 		if (tok.type == "ABSTRACT" && self.peekAt(1).type == "CLASS") {
 			if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
+			if (bundle.dspMode == "elementwise" || bundle.dspMode == "per_track") { self.failAt("@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods", tok); }
 			if (noClassDisallowed) {
 				Node cls = self.parseClassDecl(true);
 				cls.isUi = bundle.isUi;
+				cls.dspMode = bundle.dspMode;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
@@ -757,9 +787,11 @@ class Parser {
 			string after = self.peekAt(2).type;
 			if (after == "LBRACE" || after == "LT" || after == "EXTENDS" || after == "IMPLEMENTS") {
 				if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
+				if (bundle.dspMode == "elementwise" || bundle.dspMode == "per_track") { self.failAt("@dsp(elementwise) and @dsp(per_track) can only be applied to functions or methods", tok); }
 				if (noClassDisallowed) {
 					Node cls = self.parseClassDecl(false);
 					cls.isUi = bundle.isUi;
+					cls.dspMode = bundle.dspMode;
 					Parser.attachDecorators(cls, bundle.decorators);
 					declarations.push(cls);
 					return;
@@ -901,6 +933,80 @@ class Parser {
 
 	/* ---- Class declaration ---- */
 
+	private class string algebraicOperatorBaseName(string tokenType) {
+		if (tokenType == "PLUS") { return "op_add"; }
+		if (tokenType == "MINUS") { return "op_sub"; }
+		if (tokenType == "STAR") { return "op_mul"; }
+		if (tokenType == "SLASH") { return "op_div"; }
+		return "";
+	}
+
+	private class bool isDisallowedOverloadToken(string tokenType) { return tokenType == "LT_LT" || tokenType == "GT_GT" || tokenType == "ARROW" || tokenType == "COMMA" || tokenType == "AMP_AMP" || tokenType == "PIPE_PIPE" || tokenType == "EQ" || tokenType == "EQ_EQ" || tokenType == "BANG_EQ" || tokenType == "LT" || tokenType == "GT" || tokenType == "LT_EQ" || tokenType == "GT_EQ" || tokenType == "PERCENT" || tokenType == "AMP" || tokenType == "PIPE" || tokenType == "CARET" || tokenType == "TILDE" || tokenType == "BANG" || tokenType == "PLUS_EQ" || tokenType == "MINUS_EQ" || tokenType == "STAR_EQ" || tokenType == "SLASH_EQ" || tokenType == "PERCENT_EQ" || tokenType == "AMP_EQ" || tokenType == "PIPE_EQ" || tokenType == "CARET_EQ" || tokenType == "LT_LT_EQ" || tokenType == "GT_GT_EQ" || tokenType == "PLUS_PLUS" || tokenType == "MINUS_MINUS" || tokenType == "QUESTION_DOT" || tokenType == "QUESTION_QUESTION"; }
+
+	private class string operatorTypeTag(Node? typeExpr) {
+		if (typeExpr == null) { return "anon"; }
+		string raw = typeExpr.base.trim();
+		StringBuilder sb = StringBuilder();
+		bool prevUnderscore = false;
+		for (int i = 0; i < raw.length; i++) {
+			char c = raw[i];
+			if (Strings.isAlnum(c) || c == '_') {
+				sb.append(f"{c}");
+				prevUnderscore = false;
+			} else if (!prevUnderscore) {
+				sb.append("_");
+				prevUnderscore = true;
+			}
+		}
+		string base = sb.toString();
+		while (base.startsWith("_")) { base = base.substring(1, base.length - 1); }
+		while (base.endsWith("_")) { base = base.substring(0, base.length - 1); }
+		if (base.isEmpty()) { base = "anon"; }
+		Vector<Node> gargs = typeExpr.genericArgs();
+		if (gargs.length > 0) {
+			Vector<string> parts = [];
+			for arg in gargs { parts.push(Parser.operatorTypeTag(arg)); }
+			base = base + "_" + Strings.join(parts, "_");
+		}
+		if (typeExpr.isArray) { base = base + "_arr"; }
+		for (int p = 0; p < typeExpr.pointerDepth; p++) { base = base + "_ptr"; }
+		if (typeExpr.isNullable) { base = base + "_opt"; }
+		return base;
+	}
+
+	private void canonicalizeClassOperators(Vector<Node> members) {
+		Map<string, Vector<Node>> binaryGroups = {};
+		bool seenNeg = false;
+		Map<string, bool> seenStatic = {};
+		for member in members {
+			if (member.kind != NK_METHOD_DECL) { continue; }
+			if (member.name == "op_neg" && member.access != "class") {
+				if (seenNeg) { self.failAt("Duplicate unary 'operator-' declaration in class", Token("IDENT", "operator-", member.nameLine, member.nameCol)); return; }
+				seenNeg = true;
+			} else if ((member.name == "op_add" || member.name == "op_sub" || member.name == "op_mul" || member.name == "op_div") && member.access != "class") {
+				if (!binaryGroups.has(member.name)) { binaryGroups.put(member.name, []); }
+				binaryGroups.get(member.name).push(member);
+			} else if (member.name.startsWith("op_add__static__") || member.name.startsWith("op_sub__static__") || member.name.startsWith("op_mul__static__") || member.name.startsWith("op_div__static__")) {
+				if (seenStatic.has(member.name)) { self.failAt(f"Duplicate static algebraic operator declaration '{member.name}' in class", Token("IDENT", member.name, member.nameLine, member.nameCol)); return; }
+				seenStatic.put(member.name, true);
+			}
+		}
+		for baseName in binaryGroups.keys() {
+			Vector<Node> group = binaryGroups.get(baseName);
+			if (group.length <= 1) { continue; }
+			Map<string, bool> seenTags = {};
+			for method in group {
+				string tag = Parser.operatorTypeTag(method.params().get(0).type);
+				if (seenTags.has(tag)) {
+					self.failAt(f"Duplicate algebraic operator overload '{baseName}' for parameter type '{tag}'", Token("IDENT", baseName, method.nameLine, method.nameCol));
+					return;
+				}
+				seenTags.put(tag, true);
+				method.name = baseName + "__" + tag;
+			}
+		}
+	}
+
 	/// Parses a `class` or `abstract class` declaration and its member list.
 	public Node parseClassDecl(bool isAbstract) {
 		if (isAbstract) {
@@ -946,6 +1052,7 @@ class Parser {
 			self.document(doc, members, first);
 		}
 		self.expect("RBRACE");
+		self.canonicalizeClassOperators(n.members());
 		return n;
 	}
 
@@ -1051,7 +1158,7 @@ class Parser {
 			if (isWeak) { self.failAt("weak can only be applied to fields or variables", self.peek()); }
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", self.peek()); }
-			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
+			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, bundle.gpu, bundle.isRealtime, bundle.dspMode, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
 			constructor.isConstructor = true;
 			Parser.attachDecorators(constructor, bundle.decorators);
 			members.push(constructor);
@@ -1061,10 +1168,48 @@ class Parser {
 		Token nameTok = self.expect("IDENT");
 		string name = nameTok.value;
 
+		if (name == "operator") {
+			Token opTok = self.peek();
+			if (opTok.type == "LBRACKET" && self.peekAt(1).type == "RBRACKET" && self.peekAt(2).type == "LPAREN") {
+				self.failAt("Operator overloading is restricted to algebraic operators (+, -, *, /, unary -); 'operator[]' is not allowed", opTok);
+				return;
+			}
+			string baseOpName = Parser.algebraicOperatorBaseName(opTok.type);
+			if (!baseOpName.isEmpty() && self.peekAt(1).type == "LPAREN") {
+				if (isWeak) { self.failAt("weak can only be applied to fields or variables", nameTok); }
+				if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
+				self.advance();
+				Node opMethod = self.parseMethodRest(access, typeExpr, baseOpName, bundle.gpu, bundle.isRealtime, bundle.dspMode, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn);
+				if (access == "class") {
+					if (opMethod.params().length != 2) {
+						self.failAt(f"Static algebraic 'operator{opTok.value}' expects 2 parameters, got {opMethod.params().length}", opTok);
+						return;
+					}
+					string t0 = Parser.operatorTypeTag(opMethod.params().get(0).type);
+					string t1 = Parser.operatorTypeTag(opMethod.params().get(1).type);
+					opMethod.name = baseOpName + "__static__" + t0 + "__" + t1;
+				} else {
+					if (opTok.type == "MINUS" && opMethod.params().length == 0) {
+						opMethod.name = "op_neg";
+					} else if (opMethod.params().length != 1) {
+						self.failAt(f"Algebraic 'operator{opTok.value}' expects 1 parameter (or 0 for unary 'operator-'), got {opMethod.params().length}", opTok);
+						return;
+					}
+				}
+				Parser.attachDecorators(opMethod, bundle.decorators);
+				members.push(opMethod);
+				return;
+			}
+			if (Parser.isDisallowedOverloadToken(opTok.type) && self.peekAt(1).type == "LPAREN") {
+				self.failAt(f"Operator overloading is restricted to algebraic operators (+, -, *, /, unary -); 'operator{opTok.value}' is not allowed", opTok);
+				return;
+			}
+		}
+
 		if (self.check("LT") || self.check("LPAREN")) {
 			if (isWeak) { self.failAt("weak can only be applied to fields or variables", nameTok); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
-			Node method = self.parseMethodRest(access, typeExpr, name, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn);
+			Node method = self.parseMethodRest(access, typeExpr, name, bundle.gpu, bundle.isRealtime, bundle.dspMode, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn);
 			Parser.attachDecorators(method, bundle.decorators);
 			members.push(method);
 			return;
@@ -1110,7 +1255,7 @@ class Parser {
 	}
 
 	/// Parses the parameter list and body of a class method after its name.
-	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector<Node> requiresClauses, Vector<Node> ensuresClauses, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
+	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, string dspMode, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector<Node> requiresClauses, Vector<Node> ensuresClauses, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
 		Node n = Node();
 		n.kind = NK_METHOD_DECL;
 		n.access = access;
@@ -1119,6 +1264,7 @@ class Parser {
 		// Not a GPU entry point: a fresh Node leaves gpu null.
 		if (gpu != null) { n.gpu = gpu; }
 		n.isRealtime = isRealtime;
+		n.dspMode = dspMode;
 		n.isUi = isUi;
 		n.uiBlocking = uiBlocking;
 		n.uiEffect = uiEffect;
@@ -1206,6 +1352,7 @@ class Parser {
 			}
 		}
 		self.expect("RBRACE");
+		self.canonicalizeClassOperators(n.members());
 		return n;
 	}
 
@@ -1524,6 +1671,7 @@ class Parser {
 			self.document(doc, methods, methods.length - 1);
 		}
 		self.expect("RBRACE");
+		self.canonicalizeClassOperators(n.members());
 		return n;
 	}
 
@@ -1646,6 +1794,7 @@ class Parser {
 			if (!self.matchTok("COMMA")) { break; }
 		}
 		self.expect("RBRACE");
+		self.canonicalizeClassOperators(n.members());
 		return n;
 	}
 
@@ -1793,6 +1942,7 @@ class Parser {
 			fn.paramsStorage = params;
 			if (gpu != null) { fn.gpu = gpu; }
 			fn.isRealtime = bundle.isRealtime;
+			fn.dspMode = bundle.dspMode;
 			fn.isUi = bundle.isUi;
 			fn.uiBlocking = bundle.uiBlocking;
 			fn.uiEffect = bundle.uiEffect;
@@ -3418,6 +3568,7 @@ class Parser {
 			n.casesMut().push(c);
 		}
 		self.expect("RBRACE");
+		self.canonicalizeClassOperators(n.members());
 		return n;
 	}
 

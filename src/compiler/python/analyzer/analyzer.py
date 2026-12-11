@@ -18,6 +18,7 @@ from .declarations import (
     SignatureTypePolicy,
     StateAndLambdaLowerer,
 )
+from .dsp import DspAnalyzer, DspLowerer
 from .expressions import ExpressionAnalyzer
 from .flow import ControlFlowAnalyzer
 from .generated_symbols import GeneratedSymbolRegistry
@@ -150,6 +151,7 @@ class SemanticAnalyzer:
         warn_unmarked_blocking: bool = False,
         error_unmarked_blocking: bool = False,
         exported_package_files: frozenset[str] = frozenset(),
+        dsp_only_roots: tuple[tuple[str, str], ...] = (),
         collect_blocking_effects: bool = False,
         external_blocking_effects: Mapping[str, str] | None = None,
         warn_nullable: bool = False,
@@ -164,6 +166,8 @@ class SemanticAnalyzer:
         self.declarations.validate_void_and_unnamed_parameters(program)
         AspectWeaver(self.session, self.index).weave_program(program)
         StateAndLambdaLowerer(self.session, self.index, self.declarations).lower_program(program)
+        dsp_lowerer = DspLowerer(self.session, self.index, self.declarations)
+        dsp_lowerer.lower_program(program)
         self.generated_symbols.configure_unmodeled_includes(program)
         self.types.normalize_declarations(program)
         self.statements.validate_declarations(program)
@@ -189,6 +193,7 @@ class SemanticAnalyzer:
         else:
             self.generics.close_generic_instance_graph()
         self.ownership.validate_native_invocations(program)
+        DspAnalyzer(self.session, self.index, dsp_lowerer).analyze(program, dsp_only_roots=dsp_only_roots)
         realtime_safe_callables = self.realtime.analyze(
             program,
             external_blocking_effects=external_blocking_effects,

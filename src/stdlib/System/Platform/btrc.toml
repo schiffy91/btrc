@@ -17,6 +17,11 @@ module = "Platform"
 implementation = "Windows.PlatformProvider"
 os = ["windows"]
 
+[[package.providers]]
+module = "Platform"
+implementation = "Web.PlatformProvider"
+os = ["web"]
+
 # glibc declares gethostname, O_CLOEXEC, readlink, setenv and unsetenv only under a POSIX/GNU feature macro.
 [[native.defines]]
 name = "_GNU_SOURCE"
@@ -43,6 +48,34 @@ os = ["android"]
 module = "Locale"
 implementation = "Windows.LocaleProvider"
 os = ["windows"]
+
+[[package.providers]]
+module = "Locale"
+implementation = "Web.LocaleProvider"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.PlatformProvider"
+header = "Web/WebPlatform.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWebPlatformIsAppleUserAgent", "btrcWebPlatformCpuCount"]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.LocaleProvider"
+header = "Web/WebPlatform.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWebPlatformPreferredLanguage"]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/WebPlatform.c"
+language = "c"
+standard = "c11"
+modules = ["Web.PlatformProvider", "Web.LocaleProvider"]
+os = ["web"]
 
 [[native.bindings]]
 module = "Android.LocaleProvider"

@@ -66,6 +66,56 @@ class SemanticValidationState {
 	public Map<string, Vector<string>> borrowerTargets;
 	public Map<string, int> bindingOrders;
 	public int nextBindingOrder;
+	/* Shared global-seeded variable-type map with lexical undo-log scopes. */
+	public Map<string, Node>? scopedVars = null;
+	private Vector<string> varScopeKeys = [];
+	private Vector<Node> varScopePrev = [];
+	private Vector<bool> varScopeHadPrev = [];
+	private Vector<int> varScopeMarks = [];
+
+	public Map<string, Node> beginGlobalVarScope() {
+		Map<string, Node>? vars = self.scopedVars;
+		if (vars == null) {
+			vars = TypeValidator.cloneTypes(self.analyzed.globalVarTypes);
+			self.scopedVars = vars;
+		}
+		self.enterVarScope();
+		return vars;
+	}
+
+	public void enterVarScope() { self.varScopeMarks.push(self.varScopeKeys.length); }
+
+	public void bindVar(Map<string, Node> vars, string name, Node type) {
+		if (self.varScopeMarks.length > 0) {
+			self.varScopeKeys.push(name);
+			bool hadPrev = vars.has(name);
+			self.varScopeHadPrev.push(hadPrev);
+			if (hadPrev) { self.varScopePrev.push(vars.get(name)); }
+		}
+		vars.put(name, type);
+	}
+
+	public void unbindVar(Map<string, Node> vars, string name) {
+		if (!vars.has(name)) { return; }
+		if (self.varScopeMarks.length > 0) {
+			self.varScopeKeys.push(name);
+			self.varScopeHadPrev.push(true);
+			self.varScopePrev.push(vars.get(name));
+		}
+		vars.remove(name);
+	}
+
+	public void leaveVarScope(Map<string, Node> vars) {
+		int mark = self.varScopeMarks.pop();
+		while (self.varScopeKeys.length > mark) {
+			string key = self.varScopeKeys.pop();
+			if (self.varScopeHadPrev.pop()) {
+				vars.put(key, self.varScopePrev.pop());
+			} else {
+				vars.remove(key);
+			}
+		}
+	}
 
 	public SemanticValidationState(Analyzed analyzed, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
@@ -1041,20 +1091,7 @@ class TypeValidator implements IGpuArgumentRules {
 
 	public bool contextualAggregateInitializer(Node? initializer) { return initializer != null && (initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_MAP_LITERAL); }
 
-	public Node? binaryOverloadMethod(Node? leftType, string op) {
-		string magic = self.operators.binaryMethodName(op);
-		Node? receiver = self.resolveAliases(leftType);
-		if (magic == "" || receiver == null) { return null; }
-		Node concreteReceiver = receiver;
-		Node? method = null;
-		if (self.state.analyzed.isClass(concreteReceiver.base)) {
-			method = self.state.analyzed.classMethod(concreteReceiver.base, magic);
-		} else if (self.state.analyzed.isGenericClass(concreteReceiver.base)) {
-			method = self.state.analyzed.genericClassMethod(concreteReceiver.base, magic);
-		}
-		if (method == null || method.kind != NK_METHOD_DECL) { return null; }
-		return method;
-	}
+	public Node? binaryOverloadMethod(Node? leftType, string op, Node? rightType = null) { return self.operators.operatorMethod(leftType, op, false, rightType); }
 
 	public Node resolvedBinaryOverloadType(Node declaredType, Node receiverType) {
 		Node resolved = declaredType;
@@ -1070,18 +1107,12 @@ class TypeValidator implements IGpuArgumentRules {
 		return resolved;
 	}
 
-	public bool hasBinaryOverload(Node leftType, string op) { return self.binaryOverloadMethod(leftType, op) != null; }
-
-	public bool hasUnaryOverload(Node operandType, string op) {
-		if (op != "-") { return false; }
-		Node? method = null;
-		if (self.state.analyzed.isClass(operandType.base)) {
-			method = self.state.analyzed.classMethod(operandType.base, "__neg__");
-		} else if (self.state.analyzed.isGenericClass(operandType.base)) {
-			method = self.state.analyzed.genericClassMethod(operandType.base, "__neg__");
-		}
-		return method != null && method.kind == NK_METHOD_DECL;
+	public bool hasBinaryOverload(Node leftType, string op, Node? rightType = null) {
+		if (self.binaryOverloadMethod(leftType, op, rightType) != null) { return true; }
+		return rightType != null && self.operators.reverseOperatorMethod(leftType, rightType, op) != null;
 	}
+
+	public bool hasUnaryOverload(Node operandType, string op) { return self.operators.operatorMethod(operandType, op, true) != null; }
 
 	public void operatorFailure(Node expression, Node left, Node right) { TypeValidator.fail("Operator '" + expression.op + "' is not defined for '" + self.formatType(left) + "' and '" + self.formatType(right) + "'", expression); }
 

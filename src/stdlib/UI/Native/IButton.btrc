@@ -41,8 +41,10 @@ class ButtonTypography {
 /// pause.fill, stop.fill, waveform, folder, paintbrush, metronome, repeat,
 /// speaker.wave.2.fill, speaker.slash.fill, speedometer,
 /// line.3.horizontal.decrease, xmark, magnifyingglass, tuningfork,
-/// quote.bubble and terminal; a name the provider cannot draw throws
-/// "Native button system symbol is unavailable".
+/// quote.bubble, terminal, pianokeys, scissors, slider.horizontal.3,
+/// music.note, plus, trash, arrow.uturn.backward, arrow.uturn.forward,
+/// square.and.arrow.up and waveform.path.ecg; a name the provider cannot
+/// draw throws "Native button system symbol is unavailable".
 ///
 /// @example Configure a native toolbar button
 /// ```btrc no-run
@@ -69,6 +71,8 @@ interface IButton extends IView {
 	void setCentered(bool centered);
 	/// Selects a named system symbol. The provider reports an error for unsupported names.
 	void setSystemSymbol(string name);
+	/// Reports whether the active provider can render the named system symbol.
+	bool supportsSystemSymbol(string name);
 	/// Sets the button's semantic visual role (default, primary, destructive or subtle).
 	void setRole(ButtonRole role);
 	/// Returns the button's current semantic visual role.

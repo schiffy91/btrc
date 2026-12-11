@@ -143,6 +143,7 @@ class Node {
      * through interfaces(), write it through interfacesMut(). */
 	public Vector<string>? interfacesStorage;
 	public string mustCloseMethods;
+	public string dspMode;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `decorators` it never fills. Read it
      * through decorators(), write it through decoratorsMut(). */
@@ -367,6 +368,7 @@ class Node {
 		self.mustCloseMethods = "";
 		self.isAspect = false;
 		self.isUi = false;
+		self.dspMode = "";
 		self.nameLine = 0;
 		self.nameCol = 0;
 		self.isRealtime = false;

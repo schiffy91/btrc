@@ -394,6 +394,14 @@ class OperatorSemantics {
 
 	/* One shared source of truth for overloadable binary operators.  Both semantic
      * validation and IR lowering consume this mapping. */
+	public string algebraicBaseName(string op) {
+		if (op == "+") { return "op_add"; }
+		if (op == "-") { return "op_sub"; }
+		if (op == "*") { return "op_mul"; }
+		if (op == "/") { return "op_div"; }
+		return "";
+	}
+
 	public string binaryMethodName(string op) {
 		if (op == "+") { return "__add__"; }
 		if (op == "-") { return "__sub__"; }
@@ -409,19 +417,119 @@ class OperatorSemantics {
 		return "";
 	}
 
-	public Node? overloadReturnType(Node? receiverType, string op, bool unary) {
-		if (receiverType == null) { return null; }
-		string methodName = unary && op == "-" ? "__neg__" : self.binaryMethodName(op);
-		if (methodName == "") { return null; }
-		Node? method = null;
-		if (self.analyzed.isClass(receiverType.base)) {
-			method = self.analyzed.classMethod(receiverType.base, methodName);
-		} else if (self.analyzed.isGenericClass(receiverType.base)) {
-			method = self.analyzed.genericClassMethod(receiverType.base, methodName);
+	private Node? canonicalOperatorType(Node? typeExpr) {
+		if (typeExpr == null) { return null; }
+		return SemanticTypeSystem.resolveTypedefType(typeExpr, self.analyzed.typedefTable);
+	}
+
+	private int operatorMatchScore(Node? expected, Node? actual) {
+		Node? ce = self.canonicalOperatorType(expected);
+		Node? ca = self.canonicalOperatorType(actual);
+		if (ce == null || ca == null) { return -1; }
+		if (ce.base == ca.base && ce.pointerDepth == ca.pointerDepth && ce.isArray == ca.isArray && ce.isNullable == ca.isNullable && self.genericArgsEqual(ce.genericArgs(), ca.genericArgs())) {
+			return 0;
 		}
-		if (method == null || method.kind != NK_METHOD_DECL) { return null; }
+		if (NumericSemantics.isType(ce, self.analyzed) && NumericSemantics.isType(ca, self.analyzed)) {
+			if (NumericSemantics.isFloating(ce) == NumericSemantics.isFloating(ca)) { return 1; }
+			return 2;
+		}
+		if (self.analyzed.isClass(ce.base) && self.analyzed.isClass(ca.base) && self.analyzed.isSubclass(ca.base, ce.base)) {
+			return 2;
+		}
+		return -1;
+	}
+
+	private Node substitutedParamType(Node receiverType, Node paramType) {
+		if (receiverType.genericArgs().length > 0 && self.analyzed.isGenericClass(receiverType.base)) {
+			return SemanticTypeSystem.resolveGenericType(paramType, SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType), self.analyzed);
+		}
+		return paramType;
+	}
+
+	public Node? operatorMethod(Node? receiverType, string op, bool unary, Node? rightType = null) {
+		Node? recv = self.canonicalOperatorType(receiverType);
+		if (recv == null) { return null; }
+		if (!self.analyzed.isClass(recv.base) && !self.analyzed.isGenericClass(recv.base)) { return null; }
+		if (unary) {
+			if (op != "-") { return null; }
+			Node? algNeg = self.analyzed.isClass(recv.base) ? self.analyzed.classMethod(recv.base, "op_neg") : self.analyzed.genericClassMethod(recv.base, "op_neg");
+			if (algNeg != null && algNeg.kind == NK_METHOD_DECL) { return algNeg; }
+			Node? dunderNeg = self.analyzed.isClass(recv.base) ? self.analyzed.classMethod(recv.base, "__neg__") : self.analyzed.genericClassMethod(recv.base, "__neg__");
+			return dunderNeg != null && dunderNeg.kind == NK_METHOD_DECL ? dunderNeg : null;
+		}
+		string algBase = self.algebraicBaseName(op);
+		if (algBase != "") {
+			string overloadPrefix = algBase + "__";
+			string staticPrefix = algBase + "__static__";
+			Vector<Node> candidates = [];
+			for member in self.analyzed.allClassMethods(recv.base) {
+				if (member.access != "class" && member.params().length == 1 && (member.name == algBase || (member.name.startsWith(overloadPrefix) && !member.name.startsWith(staticPrefix)))) {
+					candidates.push(member);
+				}
+			}
+			if (candidates.length > 0) {
+				if (rightType == null || candidates.length == 1) { return candidates.get(0); }
+				Node? best = null;
+				int bestScore = 999;
+				for cand in candidates {
+					Node expected = self.substitutedParamType(recv, cand.params().get(0).type);
+					int score = self.operatorMatchScore(expected, rightType);
+					if (score >= 0 && score < bestScore) {
+						best = cand;
+						bestScore = score;
+					}
+				}
+				return best;
+			}
+		}
+		string methodName = self.binaryMethodName(op);
+		if (methodName == "") { return null; }
+		Node? method = self.analyzed.isClass(recv.base) ? self.analyzed.classMethod(recv.base, methodName) : self.analyzed.genericClassMethod(recv.base, methodName);
+		return method != null && method.kind == NK_METHOD_DECL ? method : null;
+	}
+
+	public Node? reverseOperatorMethod(Node? leftType, Node? rightType, string op) {
+		string algBase = self.algebraicBaseName(op);
+		if (algBase == "") { return null; }
+		Node? left = self.canonicalOperatorType(leftType);
+		Node? right = self.canonicalOperatorType(rightType);
+		if (left == null || right == null) { return null; }
+		if (!self.analyzed.isClass(right.base) && !self.analyzed.isGenericClass(right.base)) { return null; }
+		string staticPrefix = algBase + "__static__";
+		Node? bestStatic = null;
+		int bestStaticScore = 999;
+		for member in self.analyzed.allClassMethods(right.base) {
+			if (member.access == "class" && member.name.startsWith(staticPrefix) && member.params().length == 2) {
+				int s0 = self.operatorMatchScore(self.substitutedParamType(right, member.params().get(0).type), left);
+				int s1 = self.operatorMatchScore(self.substitutedParamType(right, member.params().get(1).type), right);
+				if (s0 >= 0 && s1 >= 0 && (s0 + s1) < bestStaticScore) {
+					bestStatic = member;
+					bestStaticScore = s0 + s1;
+				}
+			}
+		}
+		if (bestStatic != null) { return bestStatic; }
+		if ((op == "+" || op == "*") && !self.analyzed.isClass(left.base) && !self.analyzed.isGenericClass(left.base) && NumericSemantics.isType(left, self.analyzed)) {
+			Node? forward = self.operatorMethod(right, op, false, left);
+			if (forward != null && forward.params().length == 1) {
+				Node expected = self.substitutedParamType(right, forward.params().get(0).type);
+				if (self.operatorMatchScore(expected, left) >= 0) { return forward; }
+			}
+		}
+		return null;
+	}
+
+	public Node? overloadReturnType(Node? receiverType, string op, bool unary, Node? rightType = null) {
+		Node? method = self.operatorMethod(receiverType, op, unary, rightType);
+		Node? ownerType = receiverType;
+		if (method == null && !unary && rightType != null) {
+			method = self.reverseOperatorMethod(receiverType, rightType, op);
+			ownerType = rightType;
+		}
+		if (method == null || ownerType == null) { return null; }
 		Node concreteMethod = method;
-		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(self.analyzed, receiverType, methodName);
+		Node concreteOwner = ownerType;
+		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(self.analyzed, concreteOwner, concreteMethod.name);
 		if (subs.length > 0) {
 			return SemanticTypeSystem.resolveGenericType(concreteMethod.returnType, subs, self.analyzed);
 		}

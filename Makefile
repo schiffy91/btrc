@@ -157,7 +157,7 @@ btrcc: $(BTRCC_NATIVE) ## Build the self-hosted compiler for THIS machine -> bin
 
 $(BTRCC_NATIVE): $(BTRCC_NATIVE_C) $(BTRCC_NATIVE_C).compiler-build Makefile
 	@mkdir -p bin
-	$(BTRCC_BUILDER) compile --input $(BTRCC_NATIVE_C) --output $(BTRCC_NATIVE) -- $(HOST_CC) $(NATIVE_CFLAGS) -O2 {input} -o {output} -lm -lpthread
+	$(BTRCC_BUILDER) compile --input $(BTRCC_NATIVE_C) --output $(BTRCC_NATIVE) -- $(HOST_CC) $(NATIVE_CFLAGS) -DBTRC_SINGLE_THREADED=1 -DBTRC_BATCH_FAST_RUNTIME=1 -O2 {input} -o {output} -lm -lpthread
 	@echo "Built bin/btrcc (native $$(uname -s) $$(uname -m))"
 
 btrcc-dist: btrcc-macos-arm64 btrcc-macos-x64 btrcc-linux-x64 btrcc-linux-arm64 btrcc-windows-x64 ## Build all relocatable btrcc distributions -> dist/

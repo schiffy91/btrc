@@ -38,7 +38,9 @@ class FeImportReferenceCollector {
 	public Map<string, bool> genericParameters;
 	private Map<string, bool> knownTypes;
 	private Map<string, bool> topLevelValues;
-	public Vector<Map<string, bool>> scopes;
+	private Map<string, int> boundCounts;
+	private Vector<string> scopeKeys;
+	private Vector<int> scopeMarks;
 
 	/* The declaration a written base names: `struct X`, `union X` and
 	 * `enum X` name `X`; any other base names itself. */
@@ -61,8 +63,9 @@ class FeImportReferenceCollector {
 			self.genericParameters.put(genericParameters.get(index), true);
 			index++;
 		}
-		Map<string, bool> root = {};
-		self.scopes = [root];
+		self.boundCounts = {};
+		self.scopeKeys = [];
+		self.scopeMarks = [0];
 	}
 
 	private bool isKnownTypeName(string name) {
@@ -166,303 +169,378 @@ class FeImportReferenceCollector {
 		return true;
 	}
 
-	public bool isBound(string name) {
-		int index = self.scopes.length - 1;
-		while (index >= 0) {
-			if (self.scopes.get(index).has(name)) { return true; }
-			index--;
-		}
-		return false;
-	}
+	public bool isBound(string name) { return self.boundCounts.has(name); }
 
 	public void add(string name, int line, int col, bool typeName, bool tag = false) {
 		if (name == null || name.isEmpty() || self.genericParameters.has(name)) { return; }
-		if (!typeName && self.isBound(name)) { return; }
+		if (!typeName && self.boundCounts.has(name)) { return; }
 		FeImportReference reference = FeImportReference(name, line, col);
 		reference.tag = tag;
 		self.references.push(reference);
 	}
 
+	private void enterScope() { self.scopeMarks.push(self.scopeKeys.length); }
+
 	public void pushScope(Vector<string> names) {
-		Map<string, bool> frame = {};
-		int index = 0;
-		while (index < names.length) {
-			string name = names.get(index);
-			if (name != null && !name.isEmpty()) { frame.put(name, true); }
-			index++;
-		}
-		self.scopes.push(frame);
+		self.scopeMarks.push(self.scopeKeys.length);
+		for (int index = 0; index < names.length; index++) { self.bind(names.get(index)); }
 	}
 
-	public void popScope() { self.scopes.pop(); }
+	public void popScope() {
+		int mark = self.scopeMarks.pop();
+		while (self.scopeKeys.length > mark) {
+			string key = self.scopeKeys.pop();
+			int count = self.boundCounts.get(key) - 1;
+			if (count <= 0) { self.boundCounts.remove(key); } else { self.boundCounts.put(key, count); }
+		}
+	}
 
-	public void bind(string name) {
+	public void bind(string? name) {
 		if (name == null || name.isEmpty()) { return; }
-		Map<string, bool> frame = self.scopes.get(self.scopes.length - 1);
-		frame.put(name, true);
+		self.scopeKeys.push(name);
+		self.boundCounts.put(name, self.boundCounts.has(name) ? self.boundCounts.get(name) + 1 : 1);
 	}
 
 	public void visitParameters(Vector<Node> parameters) {
-		int index = 0;
-		while (index < parameters.length) {
+		for (int index = 0; index < parameters.length; index++) {
 			Node parameter = parameters.get(index);
-			self.visit(parameter.type);
-			self.visit(parameter.default_);
+			if (parameter.type != null) { self.visit(parameter.type); }
+			if (parameter.default_ != null) { self.visit(parameter.default_); }
 			self.bind(parameter.name);
-			index++;
 		}
 	}
 
 	public Vector<string> addGenericParameters(Vector<string> parameters) {
 		Vector<string> added = [];
-		int index = 0;
-		while (index < parameters.length) {
+		for (int index = 0; index < parameters.length; index++) {
 			string name = parameters.get(index);
 			if (!self.genericParameters.has(name)) {
 				self.genericParameters.put(name, true);
 				added.push(name);
 			}
-			index++;
 		}
 		return added;
 	}
 
 	public void removeGenericParameters(Vector<string> parameters) {
-		int index = 0;
-		while (index < parameters.length) {
+		for (int index = 0; index < parameters.length; index++) {
 			self.genericParameters.remove(parameters.get(index));
-			index++;
 		}
 	}
 
 	public void visitList(Vector<Node> nodes) {
-		int index = 0;
-		while (index < nodes.length) {
+		for (int index = 0; index < nodes.length; index++) {
 			self.visit(nodes.get(index));
-			index++;
 		}
 	}
 
 	public void visit(Node? node) {
 		if (node == null) { return; }
-		Vector<Node> pending = [node];
-		while (pending.length > 0) { self.visitReferenceNode(pending.pop(), pending); }
-	}
-
-	private void pushReferenceList(Vector<Node> nodes, Vector<Node> pending) {
-		for (int i = nodes.length - 1; i >= 0; i--) { pending.push(nodes.get(i)); }
-	}
-
-	private void visitReferenceNode(Node node, Vector<Node> pending) {
-		if (node.kind == NK_TYPE_EXPR) {
+		int k = node.kind;
+		if (k == NK_IDENTIFIER) {
+			self.add(node.name, node.line, node.col, false);
+			return;
+		}
+		if (k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_ANNOTATION_DECL || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
+			return;
+		}
+		if (k == NK_TYPE_EXPR) {
 			// `struct X`, `union X` and `enum X` name the declaration `X`
 			// (its C tag alias), so they need X's import like `X` does.
 			string tagged = FeImportReferenceCollector.taggedName(node.base);
 			self.add(tagged, node.line, node.col, true, tagged != node.base);
-			self.visitList(node.genericArgs());
-			self.visit(node.arraySize);
+			if (node.genericArgsStorage != null) { self.visitList(node.genericArgsStorage); }
+			if (node.arraySize != null) { self.visit(node.arraySize); }
 			return;
 		}
-		if (node.kind == NK_IDENTIFIER) {
-			self.add(node.name, node.line, node.col, false);
+		if (k == NK_BINARY_EXPR) {
+			if (node.left != null) { self.visit(node.left); }
+			if (node.right != null) { self.visit(node.right); }
 			return;
 		}
-		if (node.kind == NK_SIZEOF_TYPE) {
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (node.obj != null) { self.visit(node.obj); }
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			if (node.callee != null) { self.visit(node.callee); }
+			if (node.genericArgsStorage != null) { self.visitList(node.genericArgsStorage); }
+			if (node.argsStorage != null) { self.visitList(node.argsStorage); }
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (node.operand != null) { self.visit(node.operand); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (node.valueNode != null) { self.visit(node.valueNode); }
+			if (node.target != null) { self.visit(node.target); }
+			return;
+		}
+		if (k == NK_EXPR_STMT) {
+			if (self.visitAmbiguousFnPtrExpr(node.expr)) { return; }
+			if (node.expr != null) { self.visit(node.expr); }
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			if (node.valueNode != null) { self.visit(node.valueNode); }
+			return;
+		}
+		if (k == NK_BLOCK) {
+			self.enterScope();
+			if (node.statementsStorage != null) { self.visitList(node.statementsStorage); }
+			self.popScope();
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			if (node.type != null) { self.visit(node.type); }
+			if (node.initializer != null) { self.visit(node.initializer); }
+			self.bind(node.name);
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (node.condition != null) { self.visit(node.condition); }
+			if (node.thenBlock != null) { self.visit(node.thenBlock); }
+			if (node.elseBlock != null) { self.visit(node.elseBlock); }
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			if (node.obj != null) { self.visit(node.obj); }
+			if (node.index != null) { self.visit(node.index); }
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			if (node.expr != null) { self.visit(node.expr); }
+			if (node.targetType != null) { self.visit(node.targetType); }
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			if (node.type != null) { self.visit(node.type); }
+			if (node.argsStorage != null) { self.visitList(node.argsStorage); }
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			if (node.condition != null) { self.visit(node.condition); }
+			if (node.trueExpr != null) { self.visit(node.trueExpr); }
+			if (node.falseExpr != null) { self.visit(node.falseExpr); }
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			if (node.partsStorage != null) { self.visitList(node.partsStorage); }
+			return;
+		}
+		if (k == NK_F_STRING_EXPR) {
+			if (node.expression != null) { self.visit(node.expression); }
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			if (node.elementsStorage != null) { self.visitList(node.elementsStorage); }
+			return;
+		}
+		if (k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			if (node.expr != null) { self.visit(node.expr); }
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			if (node.ifStmt != null) { self.visit(node.ifStmt); }
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
+			if (node.condition != null) { self.visit(node.condition); }
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			if (node.type != null) { self.visit(node.type); }
+			if (node.initializer != null) { self.visit(node.initializer); }
+			return;
+		}
+		if (k == NK_SIZEOF_TYPE) {
 			/* `sizeof(x)` parses `x` as a type name; C11 reads it as the object
 			 * when a binding `x` is in scope, and that binding hides any
 			 * top-level symbol of the same name. */
 			string measured = TypeIdentity.ordinaryIdentifier(node.type);
-			if (measured != "" && self.isBound(measured)) { return; }
-		}
-		if (node.kind == NK_DECORATOR) {
-			if (node.name != "skip") { self.add(node.name, node.line, node.col, false); }
-			self.visitList(node.args());
+			if (measured != "" && self.boundCounts.has(measured)) { return; }
+			if (node.type != null) { self.visit(node.type); }
 			return;
 		}
-		if (node.kind == NK_ANNOTATION_DECL) { return; }
-		if (node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL) {
-			self.visitList(node.decorators());
-			Vector<string> added = self.addGenericParameters(node.genericParams());
+		if (k == NK_DECORATOR) {
+			if (node.name != "skip") { self.add(node.name, node.line, node.col, false); }
+			if (node.argsStorage != null) { self.visitList(node.argsStorage); }
+			return;
+		}
+		if (k == NK_CLASS_DECL || k == NK_INTERFACE_DECL) {
+			if (node.decoratorsStorage != null) { self.visitList(node.decoratorsStorage); }
+			Vector<string>? genericParams = node.genericParamsStorage;
+			Vector<string> added = genericParams != null ? self.addGenericParameters(genericParams) : [];
 			if (node.parent != null) {
 				self.add(node.parent, node.line, node.col, true);
 			}
-			if (node.kind == NK_CLASS_DECL) { self.visitList(node.parentGenericArgs()); }
-			int interfaceIndex = 0;
-			while (interfaceIndex < node.interfaces().length) {
-				self.add(node.interfaces().get(interfaceIndex), node.line, node.col, true);
-				interfaceIndex++;
+			if (k == NK_CLASS_DECL && node.parentGenericArgsStorage != null) { self.visitList(node.parentGenericArgsStorage); }
+			Vector<string>? ifaces = node.interfacesStorage;
+			if (ifaces != null) {
+				for (int interfaceIndex = 0; interfaceIndex < ifaces.length; interfaceIndex++) {
+					self.add(ifaces.get(interfaceIndex), node.line, node.col, true);
+				}
 			}
-			if (node.kind == NK_CLASS_DECL) { self.visitList(node.members()); }
-			else { self.visitList(node.methods()); }
-			self.removeGenericParameters(added);
+			if (k == NK_CLASS_DECL) { if (node.membersStorage != null) { self.visitList(node.membersStorage); } }
+			else { if (node.methodsStorage != null) { self.visitList(node.methodsStorage); } }
+			if (added.length > 0) { self.removeGenericParameters(added); }
 			return;
 		}
-		if (node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL || node.kind == NK_METHOD_SIG) {
-			self.visitList(node.decorators());
-			Vector<string> added = self.addGenericParameters(node.genericParams());
-			self.visit(node.returnType);
-			Vector<string> empty = [];
-			self.pushScope(empty);
-			self.visitParameters(node.params());
-			self.visit(node.bodyNode);
+		if (k == NK_FUNCTION_DECL || k == NK_METHOD_DECL || k == NK_METHOD_SIG) {
+			if (node.decoratorsStorage != null) { self.visitList(node.decoratorsStorage); }
+			Vector<string>? genericParams = node.genericParamsStorage;
+			Vector<string> added = genericParams != null ? self.addGenericParameters(genericParams) : [];
+			if (node.returnType != null) { self.visit(node.returnType); }
+			self.enterScope();
+			if (node.paramsStorage != null) { self.visitParameters(node.paramsStorage); }
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
 			self.popScope();
-			self.removeGenericParameters(added);
+			if (added.length > 0) { self.removeGenericParameters(added); }
 			return;
 		}
-		if (node.kind == NK_LAMBDA_EXPR) {
-			self.visit(node.returnType);
-			self.visitList(node.captures());
-			Vector<string> empty = [];
-			self.pushScope(empty);
-			self.visitParameters(node.params());
-			self.visit(node.bodyNode);
-			self.popScope();
-			return;
-		}
-		if (node.kind == NK_PROPERTY_DECL) {
-			self.visitList(node.decorators());
-			self.visit(node.type);
-			self.visit(node.getterBody);
-			Vector<string> setterNames = ["value"];
-			self.pushScope(setterNames);
-			self.visit(node.setterBody);
+		if (k == NK_LAMBDA_EXPR) {
+			if (node.returnType != null) { self.visit(node.returnType); }
+			if (node.capturesStorage != null) { self.visitList(node.capturesStorage); }
+			self.enterScope();
+			if (node.paramsStorage != null) { self.visitParameters(node.paramsStorage); }
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
 			self.popScope();
 			return;
 		}
-		if (node.kind == NK_RICH_ENUM_VARIANT) {
-			Vector<string> empty = [];
-			self.pushScope(empty);
-			self.visitParameters(node.params());
+		if (k == NK_PROPERTY_DECL) {
+			if (node.decoratorsStorage != null) { self.visitList(node.decoratorsStorage); }
+			if (node.type != null) { self.visit(node.type); }
+			if (node.getterBody != null) { self.visit(node.getterBody); }
+			self.enterScope();
+			self.bind("value");
+			if (node.setterBody != null) { self.visit(node.setterBody); }
 			self.popScope();
 			return;
 		}
-		if (node.kind == NK_BLOCK) {
-			Vector<string> empty = [];
-			self.pushScope(empty);
-			self.visitList(node.statements());
+		if (k == NK_RICH_ENUM_VARIANT) {
+			self.enterScope();
+			if (node.paramsStorage != null) { self.visitParameters(node.paramsStorage); }
 			self.popScope();
 			return;
 		}
-		if (node.kind == NK_VAR_DECL_STMT) {
-			self.visit(node.type);
-			self.visit(node.initializer);
-			self.bind(node.name);
+		if (k == NK_FOR_INIT_EXPR) {
+			if (self.visitAmbiguousFnPtrExpr(node.expression)) { return; }
+			if (node.expression != null) { self.visit(node.expression); }
 			return;
 		}
-		if (node.kind == NK_EXPR_STMT && self.visitAmbiguousFnPtrExpr(node.expr)) { return; }
-		if (node.kind == NK_FOR_INIT_EXPR && self.visitAmbiguousFnPtrExpr(node.expression)) { return; }
-		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
-			self.visit(node.iterable);
-			Vector<string> names = [node.varName];
-			if (node.varName2 != null) { names.push(node.varName2); }
-			self.pushScope(names);
-			self.visit(node.bodyNode);
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			if (node.iterable != null) { self.visit(node.iterable); }
+			self.enterScope();
+			self.bind(node.varName);
+			if (node.varName2 != null) { self.bind(node.varName2); }
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
 			self.popScope();
 			return;
 		}
-		if (node.kind == NK_C_FOR_STMT) {
-			Vector<string> empty = [];
-			self.pushScope(empty);
-			self.visit(node.init);
-			self.visit(node.condition);
-			self.visit(node.update);
-			self.visit(node.bodyNode);
+		if (k == NK_C_FOR_STMT) {
+			self.enterScope();
+			if (node.init != null) { self.visit(node.init); }
+			if (node.condition != null) { self.visit(node.condition); }
+			if (node.update != null) { self.visit(node.update); }
+			if (node.bodyNode != null) { self.visit(node.bodyNode); }
 			self.popScope();
 			return;
 		}
-		if (node.kind == NK_SWITCH_STMT) {
-			self.visit(node.valueNode);
-			int caseIndex = 0;
-			while (caseIndex < node.cases().length) {
-				Node clause = node.cases().get(caseIndex);
-				self.visit(clause.valueNode);
-				Vector<string> empty = [];
-				self.pushScope(empty);
-				self.visitList(clause.bodyNodeList());
-				self.popScope();
-				caseIndex++;
+		if (k == NK_SWITCH_STMT) {
+			if (node.valueNode != null) { self.visit(node.valueNode); }
+			Vector<Node>? cases = node.casesStorage;
+			if (cases != null) {
+				for (int caseIndex = 0; caseIndex < cases.length; caseIndex++) {
+					Node clause = cases.get(caseIndex);
+					if (clause.valueNode != null) { self.visit(clause.valueNode); }
+					self.enterScope();
+					if (clause.bodyNodeListStorage != null) { self.visitList(clause.bodyNodeListStorage); }
+					self.popScope();
+				}
 			}
 			return;
 		}
-		if (node.kind == NK_TRY_CATCH_STMT) {
-			self.visit(node.tryBlock);
-			self.visit(node.catchType);
-			Vector<string> names = [node.catchVar];
-			self.pushScope(names);
-			self.visit(node.catchBlock);
+		if (k == NK_TRY_CATCH_STMT) {
+			if (node.tryBlock != null) { self.visit(node.tryBlock); }
+			if (node.catchType != null) { self.visit(node.catchType); }
+			self.enterScope();
+			self.bind(node.catchVar);
+			if (node.catchBlock != null) { self.visit(node.catchBlock); }
 			self.popScope();
-			self.visit(node.finallyBlock);
+			if (node.finallyBlock != null) { self.visit(node.finallyBlock); }
 			return;
 		}
-		if (node.kind == NK_PREPROCESSOR_DIRECTIVE) {
+		if (k == NK_PREPROCESSOR_DIRECTIVE) {
 			SourceMacroDefinition definition = SourceMacroDefinition(node.text);
 			Vector<string> identifiers = definition.replacementIdentifiers();
-			int identifierIndex = 0;
-			while (identifierIndex < identifiers.length) {
+			for (int identifierIndex = 0; identifierIndex < identifiers.length; identifierIndex++) {
 				string identifier = identifiers.get(identifierIndex);
 				if (definition.replacementUsesBareName(identifier)) {
 					self.add(identifier, node.line, node.col, false);
 				}
-				identifierIndex++;
 			}
 			return;
 		}
-
-		/* Every node of the program passes here: skip unset fields and unwritten
-		 * lists without a call. */
-		if (node.bodyNodeListStorage != null) { self.pushReferenceList(node.bodyNodeListStorage, pending); }
-		if (node.capturesStorage != null) { self.pushReferenceList(node.capturesStorage, pending); }
-		if (node.partsStorage != null) { self.pushReferenceList(node.partsStorage, pending); }
-		if (node.entriesStorage != null) { self.pushReferenceList(node.entriesStorage, pending); }
-		if (node.elementsStorage != null) { self.pushReferenceList(node.elementsStorage, pending); }
-		if (node.argsStorage != null) { self.pushReferenceList(node.argsStorage, pending); }
-		if (node.casesStorage != null) { self.pushReferenceList(node.casesStorage, pending); }
-		if (node.statementsStorage != null) { self.pushReferenceList(node.statementsStorage, pending); }
-		if (node.genericArgsStorage != null) { self.pushReferenceList(node.genericArgsStorage, pending); }
-		if (node.parentGenericArgsStorage != null) { self.pushReferenceList(node.parentGenericArgsStorage, pending); }
-		if (node.variantsStorage != null) { self.pushReferenceList(node.variantsStorage, pending); }
-		if (node.valuesStorage != null) { self.pushReferenceList(node.valuesStorage, pending); }
-		if (node.fieldsStorage != null) { self.pushReferenceList(node.fieldsStorage, pending); }
-		if (node.paramsStorage != null) { self.pushReferenceList(node.paramsStorage, pending); }
-		if (node.methodsStorage != null) { self.pushReferenceList(node.methodsStorage, pending); }
-		if (node.membersStorage != null) { self.pushReferenceList(node.membersStorage, pending); }
-		if (node.declarationsStorage != null) { self.pushReferenceList(node.declarationsStorage, pending); }
-		if (node.key != null) { pending.push(node.key); }
-		if (node.fn != null) { pending.push(node.fn); }
-		if (node.target != null) { pending.push(node.target); }
-		if (node.falseExpr != null) { pending.push(node.falseExpr); }
-		if (node.trueExpr != null) { pending.push(node.trueExpr); }
-		if (node.targetType != null) { pending.push(node.targetType); }
-		if (node.index != null) { pending.push(node.index); }
-		if (node.obj != null) { pending.push(node.obj); }
-		if (node.callee != null) { pending.push(node.callee); }
-		if (node.operand != null) { pending.push(node.operand); }
-		if (node.right != null) { pending.push(node.right); }
-		if (node.left != null) { pending.push(node.left); }
-		if (node.expression != null) { pending.push(node.expression); }
-		if (node.ifStmt != null) { pending.push(node.ifStmt); }
-		if (node.finallyBlock != null) { pending.push(node.finallyBlock); }
-		if (node.catchBlock != null) { pending.push(node.catchBlock); }
-		if (node.catchType != null) { pending.push(node.catchType); }
-		if (node.tryBlock != null) { pending.push(node.tryBlock); }
-		if (node.expr != null) { pending.push(node.expr); }
-		if (node.update != null) { pending.push(node.update); }
-		if (node.init != null) { pending.push(node.init); }
-		if (node.iterable != null) { pending.push(node.iterable); }
-		if (node.elseBlock != null) { pending.push(node.elseBlock); }
-		if (node.thenBlock != null) { pending.push(node.thenBlock); }
-		if (node.condition != null) { pending.push(node.condition); }
-		if (node.valueNode != null) { pending.push(node.valueNode); }
-		if (node.setterBody != null) { pending.push(node.setterBody); }
-		if (node.getterBody != null) { pending.push(node.getterBody); }
-		if (node.initializer != null) { pending.push(node.initializer); }
-		if (node.default_ != null) { pending.push(node.default_); }
-		if (node.type != null) { pending.push(node.type); }
-		if (node.arraySize != null) { pending.push(node.arraySize); }
-		if (node.original != null) { pending.push(node.original); }
-		if (node.bodyNode != null) { pending.push(node.bodyNode); }
-		if (node.returnType != null) { pending.push(node.returnType); }
-		if (node.spec != null) { pending.push(node.spec); }
+		/* Every remaining node: exact visitation order matching prior stack order. */
+		if (node.spec != null) { self.visit(node.spec); }
+		if (node.returnType != null) { self.visit(node.returnType); }
+		if (node.bodyNode != null) { self.visit(node.bodyNode); }
+		if (node.original != null) { self.visit(node.original); }
+		if (node.arraySize != null) { self.visit(node.arraySize); }
+		if (node.type != null) { self.visit(node.type); }
+		if (node.default_ != null) { self.visit(node.default_); }
+		if (node.initializer != null) { self.visit(node.initializer); }
+		if (node.getterBody != null) { self.visit(node.getterBody); }
+		if (node.setterBody != null) { self.visit(node.setterBody); }
+		if (node.valueNode != null) { self.visit(node.valueNode); }
+		if (node.condition != null) { self.visit(node.condition); }
+		if (node.thenBlock != null) { self.visit(node.thenBlock); }
+		if (node.elseBlock != null) { self.visit(node.elseBlock); }
+		if (node.iterable != null) { self.visit(node.iterable); }
+		if (node.init != null) { self.visit(node.init); }
+		if (node.update != null) { self.visit(node.update); }
+		if (node.expr != null) { self.visit(node.expr); }
+		if (node.tryBlock != null) { self.visit(node.tryBlock); }
+		if (node.catchType != null) { self.visit(node.catchType); }
+		if (node.catchBlock != null) { self.visit(node.catchBlock); }
+		if (node.finallyBlock != null) { self.visit(node.finallyBlock); }
+		if (node.ifStmt != null) { self.visit(node.ifStmt); }
+		if (node.expression != null) { self.visit(node.expression); }
+		if (node.left != null) { self.visit(node.left); }
+		if (node.right != null) { self.visit(node.right); }
+		if (node.operand != null) { self.visit(node.operand); }
+		if (node.callee != null) { self.visit(node.callee); }
+		if (node.obj != null) { self.visit(node.obj); }
+		if (node.index != null) { self.visit(node.index); }
+		if (node.targetType != null) { self.visit(node.targetType); }
+		if (node.trueExpr != null) { self.visit(node.trueExpr); }
+		if (node.falseExpr != null) { self.visit(node.falseExpr); }
+		if (node.target != null) { self.visit(node.target); }
+		if (node.fn != null) { self.visit(node.fn); }
+		if (node.key != null) { self.visit(node.key); }
+		if (node.declarationsStorage != null) { self.visitList(node.declarationsStorage); }
+		if (node.membersStorage != null) { self.visitList(node.membersStorage); }
+		if (node.methodsStorage != null) { self.visitList(node.methodsStorage); }
+		if (node.paramsStorage != null) { self.visitList(node.paramsStorage); }
+		if (node.fieldsStorage != null) { self.visitList(node.fieldsStorage); }
+		if (node.valuesStorage != null) { self.visitList(node.valuesStorage); }
+		if (node.variantsStorage != null) { self.visitList(node.variantsStorage); }
+		if (node.parentGenericArgsStorage != null) { self.visitList(node.parentGenericArgsStorage); }
+		if (node.genericArgsStorage != null) { self.visitList(node.genericArgsStorage); }
+		if (node.statementsStorage != null) { self.visitList(node.statementsStorage); }
+		if (node.casesStorage != null) { self.visitList(node.casesStorage); }
+		if (node.argsStorage != null) { self.visitList(node.argsStorage); }
+		if (node.elementsStorage != null) { self.visitList(node.elementsStorage); }
+		if (node.entriesStorage != null) { self.visitList(node.entriesStorage); }
+		if (node.partsStorage != null) { self.visitList(node.partsStorage); }
+		if (node.capturesStorage != null) { self.visitList(node.capturesStorage); }
+		if (node.bodyNodeListStorage != null) { self.visitList(node.bodyNodeListStorage); }
 	}
 }
 
@@ -475,6 +553,9 @@ class FeDeclarationSymbolExtractor {
 		Vector<string> names = [];
 		if (self.isNamedDeclaration(declaration)) {
 			names.push(self.declarationName(declaration));
+			if (declaration.kind == NK_FUNCTION_DECL && (declaration.dspMode == "elementwise" || declaration.dspMode == "per_track")) {
+				names.push(declaration.name + "__dsp_gpu");
+			}
 		}
 		if (declaration.kind == NK_ENUM_DECL) {
 			int valueIndex = 0;

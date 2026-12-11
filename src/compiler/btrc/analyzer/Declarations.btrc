@@ -590,29 +590,163 @@ class DeclarationRegistry {
 		}
 	}
 
+	private void normalizeVoidParamList(Vector<Node>? nodes, Map<string, bool> activeTypeParams) {
+		if (nodes == null) { return; }
+		for child in nodes { self.normalizeVoidParamNode(child, activeTypeParams); }
+	}
+
 	private void normalizeVoidParamNode(Node? node, Map<string, bool> activeTypeParams) {
 		if (node == null) { return; }
-		if (node.kind == NK_TYPE_EXPR) {
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
+		if (k == NK_TYPE_EXPR) {
 			if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && node.genericArgs().length == 2) {
 				if (DeclarationRegistry.classifyVoidTypedef(node.genericArgs().get(1), self.analyzed.typedefTable, activeTypeParams) == 2) {
 					node.genericArgsMut().pop();
 				}
 			}
-			for arg in node.genericArgs() { self.normalizeVoidParamNode(arg, activeTypeParams); }
+			self.normalizeVoidParamList(node.genericArgsStorage, activeTypeParams);
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			self.normalizeVoidParamNode(node.left, activeTypeParams);
+			self.normalizeVoidParamNode(node.right, activeTypeParams);
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			self.normalizeVoidParamNode(node.obj, activeTypeParams);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.normalizeVoidParamList(node.argsStorage, activeTypeParams);
+			self.normalizeVoidParamList(node.genericArgsStorage, activeTypeParams);
+			self.normalizeVoidParamNode(node.callee, activeTypeParams);
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			self.normalizeVoidParamNode(node.operand, activeTypeParams);
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			self.normalizeVoidParamNode(node.valueNode, activeTypeParams);
+			self.normalizeVoidParamNode(node.target, activeTypeParams);
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			self.normalizeVoidParamNode(node.type, activeTypeParams);
+			self.normalizeVoidParamNode(node.initializer, activeTypeParams);
+			return;
+		}
+		if (k == NK_PARAM) {
+			self.normalizeVoidParamNode(node.type, activeTypeParams);
+			self.normalizeVoidParamNode(node.default_, activeTypeParams);
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			self.normalizeVoidParamNode(node.expr, activeTypeParams);
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			self.normalizeVoidParamNode(node.valueNode, activeTypeParams);
+			return;
+		}
+		if (k == NK_BLOCK) {
+			self.normalizeVoidParamList(node.statementsStorage, activeTypeParams);
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			self.normalizeVoidParamNode(node.condition, activeTypeParams);
+			self.normalizeVoidParamNode(node.thenBlock, activeTypeParams);
+			self.normalizeVoidParamNode(node.elseBlock, activeTypeParams);
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			self.normalizeVoidParamNode(node.obj, activeTypeParams);
+			self.normalizeVoidParamNode(node.index, activeTypeParams);
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			self.normalizeVoidParamNode(node.expr, activeTypeParams);
+			self.normalizeVoidParamNode(node.targetType, activeTypeParams);
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			self.normalizeVoidParamList(node.argsStorage, activeTypeParams);
+			self.normalizeVoidParamNode(node.type, activeTypeParams);
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			self.normalizeVoidParamNode(node.condition, activeTypeParams);
+			self.normalizeVoidParamNode(node.trueExpr, activeTypeParams);
+			self.normalizeVoidParamNode(node.falseExpr, activeTypeParams);
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			self.normalizeVoidParamList(node.partsStorage, activeTypeParams);
+			return;
+		}
+		if (k == NK_F_STRING_EXPR || k == NK_FOR_INIT_EXPR) {
+			self.normalizeVoidParamNode(node.expression, activeTypeParams);
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			self.normalizeVoidParamList(node.elementsStorage, activeTypeParams);
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			self.normalizeVoidParamNode(node.bodyNode, activeTypeParams);
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			self.normalizeVoidParamNode(node.ifStmt, activeTypeParams);
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			self.normalizeVoidParamNode(node.bodyNode, activeTypeParams);
+			self.normalizeVoidParamNode(node.condition, activeTypeParams);
+			return;
+		}
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			self.normalizeVoidParamNode(node.bodyNode, activeTypeParams);
+			self.normalizeVoidParamNode(node.iterable, activeTypeParams);
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			self.normalizeVoidParamNode(node.bodyNode, activeTypeParams);
+			self.normalizeVoidParamNode(node.condition, activeTypeParams);
+			self.normalizeVoidParamNode(node.init, activeTypeParams);
+			self.normalizeVoidParamNode(node.update, activeTypeParams);
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			self.normalizeVoidParamList(node.decoratorsStorage, activeTypeParams);
+			self.normalizeVoidParamNode(node.type, activeTypeParams);
+			self.normalizeVoidParamNode(node.initializer, activeTypeParams);
 			return;
 		}
 		Map<string, bool> nextParams = activeTypeParams;
-		if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+		if ((k == NK_CLASS_DECL || k == NK_INTERFACE_DECL || k == NK_FUNCTION_DECL || k == NK_METHOD_DECL) && node.genericParams().length > 0) {
 			nextParams = {};
 			for existing in activeTypeParams.keys() { nextParams.put(existing, true); }
 			for gp in node.genericParams() { nextParams.put(gp, true); }
 		}
-		if (node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL || node.kind == NK_LAMBDA_EXPR) {
+		if (k == NK_FUNCTION_DECL || k == NK_METHOD_DECL || k == NK_LAMBDA_EXPR) {
 			self.normalizeCallableVoidParams(node, nextParams);
-		} else if (node.kind == NK_INTERFACE_DECL) {
+		} else if (k == NK_INTERFACE_DECL) {
 			for method in node.methods() { self.normalizeCallableVoidParams(method, nextParams); }
-		} else if (node.kind == NK_RICH_ENUM_DECL) {
+		} else if (k == NK_RICH_ENUM_DECL) {
 			for variant in node.variants() { self.normalizeCallableVoidParams(variant, nextParams); }
+		}
+		if (k == NK_METHOD_DECL) {
+			for child in node.genericValueParams { self.normalizeVoidParamNode(child, nextParams); }
+			self.normalizeVoidParamList(node.decoratorsStorage, nextParams);
+			self.normalizeVoidParamNode(node.returnType, nextParams);
+			self.normalizeVoidParamList(node.paramsStorage, nextParams);
+			self.normalizeVoidParamNode(node.bodyNode, nextParams);
+			self.normalizeVoidParamNode(node.gpu, nextParams);
+			self.normalizeVoidParamList(node.requiresClausesStorage, nextParams);
+			self.normalizeVoidParamList(node.ensuresClausesStorage, nextParams);
+			return;
 		}
 		Vector<Node> children = [];
 		AstStructure.children(node, children);
@@ -651,42 +785,162 @@ class DeclarationRegistry {
 			}
 		}
 		if (unshadowedRecords.length == 0 && shadowedRecords.length == 0) { return; }
-		Vector<Node> stack = [];
-		Vector<Map<string, bool>> scopes = [];
 		Map<string, bool> unshadowed = {};
 		for declaration in program.declarations() {
-			stack.push(declaration);
-			scopes.push(unshadowed);
+			self.normalizeRecordTagsNode(declaration, unshadowedRecords, shadowedRecords, unshadowed);
 		}
-		Vector<Node> children = [];
-		while (stack.length > 0) {
-			Node node = stack.pop();
-			Map<string, bool> shadowed = scopes.pop();
-			if (node.kind == NK_TYPE_EXPR) {
-				self.normalizeRecordTag(node, unshadowedRecords, shadowedRecords, shadowed);
-			} else if (node.kind == NK_TYPEDEF_DECL && (DeclarationRegistry.namesItsOwnTag(node) || (node.original != null && node.original.base == node.alias))) {
-				if (node.original != null) {
-					for argument in node.original.genericArgs() {
-						stack.push(argument);
-						scopes.push(shadowed);
-					}
-				}
-				continue;
+	}
+
+	private void normalizeRecordTagsList(Vector<Node>? nodes, Map<string, string> unshadowedRecords, Map<string, string> shadowedRecords, Map<string, bool> shadowed) {
+		if (nodes == null) { return; }
+		for (int index = 0; index < nodes.length; index++) {
+			self.normalizeRecordTagsNode(nodes.get(index), unshadowedRecords, shadowedRecords, shadowed);
+		}
+	}
+
+	private void normalizeRecordTagsNode(Node? node, Map<string, string> unshadowedRecords, Map<string, string> shadowedRecords, Map<string, bool> shadowed) {
+		if (node == null) { return; }
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) {
+			return;
+		}
+		if (k == NK_TYPE_EXPR) {
+			self.normalizeRecordTag(node, unshadowedRecords, shadowedRecords, shadowed);
+			self.normalizeRecordTagsList(node.genericArgsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			if (node.arraySize != null) { self.normalizeRecordTagsNode(node.arraySize, unshadowedRecords, shadowedRecords, shadowed); }
+			self.normalizeRecordTagsList(node.elementsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			if (node.genericValue != null) { self.normalizeRecordTagsNode(node.genericValue, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			if (node.left != null) { self.normalizeRecordTagsNode(node.left, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.right != null) { self.normalizeRecordTagsNode(node.right, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (node.obj != null) { self.normalizeRecordTagsNode(node.obj, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.normalizeRecordTagsList(node.argsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			self.normalizeRecordTagsList(node.genericArgsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			if (node.callee != null) { self.normalizeRecordTagsNode(node.callee, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (node.operand != null) { self.normalizeRecordTagsNode(node.operand, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (node.valueNode != null) { self.normalizeRecordTagsNode(node.valueNode, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.target != null) { self.normalizeRecordTagsNode(node.target, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			if (node.type != null) { self.normalizeRecordTagsNode(node.type, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.initializer != null) { self.normalizeRecordTagsNode(node.initializer, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_PARAM) {
+			if (node.type != null) { self.normalizeRecordTagsNode(node.type, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.default_ != null) { self.normalizeRecordTagsNode(node.default_, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			if (node.expr != null) { self.normalizeRecordTagsNode(node.expr, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			if (node.valueNode != null) { self.normalizeRecordTagsNode(node.valueNode, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_BLOCK) {
+			self.normalizeRecordTagsList(node.statementsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (node.condition != null) { self.normalizeRecordTagsNode(node.condition, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.thenBlock != null) { self.normalizeRecordTagsNode(node.thenBlock, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.elseBlock != null) { self.normalizeRecordTagsNode(node.elseBlock, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			if (node.obj != null) { self.normalizeRecordTagsNode(node.obj, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.index != null) { self.normalizeRecordTagsNode(node.index, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			if (node.expr != null) { self.normalizeRecordTagsNode(node.expr, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.targetType != null) { self.normalizeRecordTagsNode(node.targetType, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			self.normalizeRecordTagsList(node.argsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			if (node.type != null) { self.normalizeRecordTagsNode(node.type, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			if (node.condition != null) { self.normalizeRecordTagsNode(node.condition, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.trueExpr != null) { self.normalizeRecordTagsNode(node.trueExpr, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.falseExpr != null) { self.normalizeRecordTagsNode(node.falseExpr, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			self.normalizeRecordTagsList(node.partsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			return;
+		}
+		if (k == NK_F_STRING_EXPR || k == NK_FOR_INIT_EXPR) {
+			if (node.expression != null) { self.normalizeRecordTagsNode(node.expression, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			self.normalizeRecordTagsList(node.elementsStorage, unshadowedRecords, shadowedRecords, shadowed);
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			if (node.bodyNode != null) { self.normalizeRecordTagsNode(node.bodyNode, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			if (node.ifStmt != null) { self.normalizeRecordTagsNode(node.ifStmt, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			if (node.bodyNode != null) { self.normalizeRecordTagsNode(node.bodyNode, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.condition != null) { self.normalizeRecordTagsNode(node.condition, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			if (node.bodyNode != null) { self.normalizeRecordTagsNode(node.bodyNode, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.iterable != null) { self.normalizeRecordTagsNode(node.iterable, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			if (node.bodyNode != null) { self.normalizeRecordTagsNode(node.bodyNode, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.condition != null) { self.normalizeRecordTagsNode(node.condition, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.init != null) { self.normalizeRecordTagsNode(node.init, unshadowedRecords, shadowedRecords, shadowed); }
+			if (node.update != null) { self.normalizeRecordTagsNode(node.update, unshadowedRecords, shadowedRecords, shadowed); }
+			return;
+		}
+		if (k == NK_TYPEDEF_DECL && (DeclarationRegistry.namesItsOwnTag(node) || (node.original != null && node.original.base == node.alias))) {
+			if (node.original != null) {
+				self.normalizeRecordTagsList(node.original.genericArgsStorage, unshadowedRecords, shadowedRecords, shadowed);
 			}
-			Map<string, bool> nextShadowed = shadowed;
-			if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+			return;
+		}
+		Map<string, bool> nextShadowed = shadowed;
+		if (shadowedRecords.length > 0 && (k == NK_CLASS_DECL || k == NK_INTERFACE_DECL || k == NK_FUNCTION_DECL || k == NK_METHOD_DECL)) {
+			Vector<string>? gp = node.genericParamsStorage;
+			if (gp != null && gp.length > 0) {
 				Map<string, bool> inner = {};
 				for name in shadowed.keys() { inner.put(name, true); }
-				for name in node.genericParams() { inner.put(name, true); }
+				for name in gp { inner.put(name, true); }
 				nextShadowed = inner;
 			}
-			children.clear();
-			AstStructure.children(node, children);
-			for child in children {
-				stack.push(child);
-				scopes.push(nextShadowed);
-			}
 		}
+		Vector<Node> children = [];
+		AstStructure.children(node, children);
+		self.normalizeRecordTagsList(children, unshadowedRecords, shadowedRecords, nextShadowed);
 	}
 
 	/* Every generic parameter a class, interface, function or method declares. */
@@ -1714,6 +1968,7 @@ class AspectWeaver {
 		c.parent = src.parent;
 		c.mustCloseMethods = src.mustCloseMethods;
 		c.uiEffect = src.uiEffect;
+		c.dspMode = src.dspMode;
 		c.alias = src.alias;
 		c.kind_ = src.kind_;
 		c.path = src.path;
@@ -2106,12 +2361,69 @@ class StateAndLambdaLowerer {
 
 	private void scanNodeNeeds(Node? node, bool* outNeedState, bool* outNeedLambda) {
 		if (node == null || (*outNeedState && *outNeedLambda)) { return; }
-		if (node.kind == NK_LAMBDA_EXPR) {
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_TYPE_EXPR || k == NK_DOC_COMMENT) { return; }
+		if (k == NK_LAMBDA_EXPR) {
 			*outNeedLambda = true;
 			if (*outNeedState) { return; }
-		} else if (node.kind == NK_VAR_DECL_STMT && node.isState) {
+		} else if (k == NK_VAR_DECL_STMT && node.isState) {
 			*outNeedState = true;
 			if (*outNeedLambda) { return; }
+		}
+		if (k == NK_BINARY_EXPR) {
+			if (node.left != null) { self.scanNodeNeeds(node.left, outNeedState, outNeedLambda); }
+			if (node.right != null) { self.scanNodeNeeds(node.right, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (node.obj != null) { self.scanNodeNeeds(node.obj, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			if (node.callee != null) { self.scanNodeNeeds(node.callee, outNeedState, outNeedLambda); }
+			if (node.argsStorage != null) {
+				for a in node.argsStorage {
+					self.scanNodeNeeds(a, outNeedState, outNeedLambda);
+					if (*outNeedState && *outNeedLambda) { return; }
+				}
+			}
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (node.operand != null) { self.scanNodeNeeds(node.operand, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (node.target != null) { self.scanNodeNeeds(node.target, outNeedState, outNeedLambda); }
+			if (node.valueNode != null) { self.scanNodeNeeds(node.valueNode, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_EXPR_STMT) {
+			if (node.expr != null) { self.scanNodeNeeds(node.expr, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_RETURN_STMT || k == NK_THROW_STMT) {
+			if (node.valueNode != null) { self.scanNodeNeeds(node.valueNode, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			if (node.initializer != null) { self.scanNodeNeeds(node.initializer, outNeedState, outNeedLambda); }
+			return;
+		}
+		if (k == NK_BLOCK) {
+			if (node.statementsStorage != null) {
+				for st in node.statementsStorage {
+					self.scanNodeNeeds(st, outNeedState, outNeedLambda);
+					if (*outNeedState && *outNeedLambda) { return; }
+				}
+			}
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (node.condition != null) { self.scanNodeNeeds(node.condition, outNeedState, outNeedLambda); }
+			if (node.thenBlock != null) { self.scanNodeNeeds(node.thenBlock, outNeedState, outNeedLambda); }
+			if (node.elseBlock != null) { self.scanNodeNeeds(node.elseBlock, outNeedState, outNeedLambda); }
+			return;
 		}
 		if (node.bodyNode != null) { self.scanNodeNeeds(node.bodyNode, outNeedState, outNeedLambda); }
 		if (node.initializer != null) { self.scanNodeNeeds(node.initializer, outNeedState, outNeedLambda); }

@@ -23,6 +23,9 @@ static HCURSOR btrcWinResolveCursor(const BtrcShimWindow* window) {
 	case BTRC_SHIM_CURSOR_CLOSED_HAND: id = IDC_SIZEALL; break;
 	case BTRC_SHIM_CURSOR_RESIZE_NWSE: id = IDC_SIZENWSE; break;
 	case BTRC_SHIM_CURSOR_RESIZE_NESW: id = IDC_SIZENESW; break;
+	case BTRC_SHIM_CURSOR_COPY: id = IDC_ARROW; break;
+	case BTRC_SHIM_CURSOR_MOVE: id = IDC_SIZEALL; break;
+	case BTRC_SHIM_CURSOR_NOT_ALLOWED: id = IDC_NO; break;
 	default: id = IDC_ARROW; break;
 	}
 	return LoadCursorW(NULL, id);
@@ -224,6 +227,7 @@ bool btrcWinPush(const BtrcShimEvent* event, const char* text) {
 	if ((accept == NULL || accept(event)) && btrcWinQueue.count < BTRC_WIN_QUEUE) {
 		unsigned int slot = (btrcWinQueue.head + btrcWinQueue.count) % BTRC_WIN_QUEUE;
 		btrcWinQueue.events[slot] = *event;
+		if (btrcWinQueue.events[slot].timestampNs == 0ULL) { btrcWinQueue.events[slot].timestampNs = btrcShimTicksNS(); }
 		btrcWinQueue.events[slot].text = NULL;
 		btrcWinQueue.texts[slot] = btrcWinCopy(text);
 		btrcWinQueue.count++;
@@ -321,6 +325,8 @@ static unsigned int btrcWinKey(WPARAM virtualKey, LPARAM flags) {
 	case VK_DELETE: return BTRC_SHIM_KEY_DELETE;
 	case VK_PRIOR: return BTRC_SHIM_KEY_PAGE_UP;
 	case VK_NEXT: return BTRC_SHIM_KEY_PAGE_DOWN;
+	case VK_F10: return BTRC_SHIM_KEY_F10;
+	case VK_APPS: return BTRC_SHIM_KEY_MENU;
 	case VK_HOME: return BTRC_SHIM_KEY_HOME;
 	case VK_END: return BTRC_SHIM_KEY_END;
 	case VK_SHIFT: return MapVirtualKeyW((UINT)((flags >> 16) & 0xff), MAPVK_VSC_TO_VK_EX) == VK_RSHIFT ? BTRC_SHIM_KEY_RSHIFT : BTRC_SHIM_KEY_LSHIFT;
@@ -404,6 +410,9 @@ void btrcWinPushPointer(BtrcShimWindow* window, HWND source, unsigned int type, 
 	event.clicks = (unsigned int)clicks;
 	event.modifiers = btrcShimModState();
 	event.down = type == BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN ? 1 : 0;
+	event.timestampNs = btrcShimTicksNS();
+	LPARAM extra = GetMessageExtraInfo();
+	if (((unsigned long)extra & 0xFFFFFF00UL) == 0xFF515700UL) { event.pointerDirectTouch = 1u; }
 	window->pointerX = event.x;
 	window->pointerY = event.y;
 	btrcWinPush(&event, NULL);
@@ -507,9 +516,11 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		break;
 	case WM_ENTERSIZEMOVE:
 		window->inSizeMove = true;
+		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START);
 		break;
 	case WM_EXITSIZEMOVE:
 		window->inSizeMove = false;
+		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END);
 		break;
 	case WM_SIZE:
 		if (wide == SIZE_MINIMIZED) {
@@ -923,6 +934,27 @@ long long btrcShimWindowDisplayId(BtrcShimWindow* window) {
 	return (long long)(intptr_t)mon;
 }
 
+void btrcShimWindowSafeAreaInsets(BtrcShimWindow* window, double* top, double* bottom, double* left, double* right) {
+	(void)window;
+	if (top != NULL) { *top = 0.0; }
+	if (bottom != NULL) { *bottom = 0.0; }
+	if (left != NULL) { *left = 0.0; }
+	if (right != NULL) { *right = 0.0; }
+}
+
+int btrcShimInputModality(void) {
+#ifdef SM_DIGITIZER
+	int digitizer = GetSystemMetrics(SM_DIGITIZER);
+	bool hasTouch = (digitizer & (0x01 | 0x02)) != 0 && (digitizer & 0x80) != 0;
+#else
+	bool hasTouch = false;
+#endif
+	bool hasPointer = GetSystemMetrics(SM_MOUSEPRESENT) != 0;
+	if (hasTouch && hasPointer) { return 2; }
+	if (hasTouch) { return 1; }
+	return 0;
+}
+
 static DWORD WINAPI btrcWinDisplayThread(LPVOID param) {
 	BtrcShimWindow* window = (BtrcShimWindow*)param;
 	if (window == NULL) { return 0u; }
@@ -1124,6 +1156,146 @@ int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char*
 	free(heading);
 	free(body);
 	return chosen;
+}
+
+typedef struct BtrcWinPromptState {
+	const wchar_t* title;
+	const wchar_t* message;
+	const wchar_t* defaultValue;
+	const wchar_t* placeholder;
+	const wchar_t* confirmLabel;
+	const wchar_t* cancelLabel;
+	char* result;
+} BtrcWinPromptState;
+
+enum { BTRC_WIN_PROMPT_LABEL = 2001, BTRC_WIN_PROMPT_EDIT = 2002 };
+
+static INT_PTR CALLBACK btrcWinPromptProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
+	BtrcWinPromptState* st = (BtrcWinPromptState*)(LONG_PTR)GetWindowLongPtrW(dlg, DWLP_USER);
+	switch (msg) {
+	case WM_INITDIALOG: {
+		st = (BtrcWinPromptState*)lp;
+		SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)st);
+		if (st != NULL) {
+			SetWindowTextW(dlg, st->title ? st->title : L"");
+			SetDlgItemTextW(dlg, BTRC_WIN_PROMPT_LABEL, st->message ? st->message : L"");
+			HWND edit = GetDlgItem(dlg, BTRC_WIN_PROMPT_EDIT);
+			if (edit != NULL) {
+				SetWindowTextW(edit, st->defaultValue ? st->defaultValue : L"");
+				if (st->placeholder != NULL && st->placeholder[0] != L'\0') {
+					SendMessageW(edit, EM_SETCUEBANNER, (WPARAM)TRUE, (LPARAM)st->placeholder);
+				}
+				SendMessageW(edit, EM_SETSEL, 0, -1);
+				SetFocus(edit);
+			}
+			SetDlgItemTextW(dlg, IDOK, (st->confirmLabel && st->confirmLabel[0] != L'\0') ? st->confirmLabel : L"OK");
+			SetDlgItemTextW(dlg, IDCANCEL, (st->cancelLabel && st->cancelLabel[0] != L'\0') ? st->cancelLabel : L"Cancel");
+		}
+		return FALSE;
+	}
+	case WM_COMMAND: {
+		WORD cid = LOWORD(wp);
+		if (cid == IDOK) {
+			if (st != NULL) {
+				HWND edit = GetDlgItem(dlg, BTRC_WIN_PROMPT_EDIT);
+				int len = edit != NULL ? GetWindowTextLengthW(edit) : 0;
+				wchar_t* wbuf = (wchar_t*)calloc((size_t)(len + 1), sizeof(wchar_t));
+				if (wbuf != NULL) {
+					if (edit != NULL && len > 0) { GetWindowTextW(edit, wbuf, len + 1); }
+					st->result = btrcWinNarrow(wbuf);
+					free(wbuf);
+				}
+			}
+			EndDialog(dlg, IDOK);
+			return TRUE;
+		}
+		if (cid == IDCANCEL) {
+			EndDialog(dlg, IDCANCEL);
+			return TRUE;
+		}
+		break;
+	}
+	case WM_CLOSE:
+		EndDialog(dlg, IDCANCEL);
+		return TRUE;
+	default:
+		break;
+	}
+	return FALSE;
+}
+
+static size_t btrcWinAlign4(size_t offset) { return (offset + 3u) & ~(size_t)3u; }
+
+static void btrcWinEmitWord(unsigned char* buf, size_t* off, WORD v) {
+	memcpy(buf + *off, &v, sizeof(v));
+	*off += sizeof(v);
+}
+
+static void btrcWinEmitItem(unsigned char* buf, size_t* off, DWORD style, short x, short y, short cx, short cy, WORD id, WORD classAtom) {
+	*off = btrcWinAlign4(*off);
+	DLGITEMTEMPLATE item;
+	memset(&item, 0, sizeof(item));
+	item.style = style | WS_CHILD | WS_VISIBLE;
+	item.x = x;
+	item.y = y;
+	item.cx = cx;
+	item.cy = cy;
+	item.id = id;
+	memcpy(buf + *off, &item, sizeof(item));
+	*off += sizeof(item);
+	btrcWinEmitWord(buf, off, 0xFFFFu);
+	btrcWinEmitWord(buf, off, classAtom);
+	btrcWinEmitWord(buf, off, 0u);
+	btrcWinEmitWord(buf, off, 0u);
+}
+
+char* btrcShimWindowPrompt(BtrcShimWindow* window, const char* title, const char* message, const char* defaultValue, const char* placeholder, const char* confirmLabel, const char* cancelLabel) {
+	unsigned char storage[512];
+	memset(storage, 0, sizeof(storage));
+	size_t off = 0u;
+	DLGTEMPLATE header;
+	memset(&header, 0, sizeof(header));
+	header.style = DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU;
+	header.cdit = 4;
+	header.cx = 220;
+	header.cy = 88;
+	memcpy(storage + off, &header, sizeof(header));
+	off += sizeof(header);
+	btrcWinEmitWord(storage, &off, 0u);
+	btrcWinEmitWord(storage, &off, 0u);
+	btrcWinEmitWord(storage, &off, 0u);
+	/* 0x0082 = STATIC, 0x0081 = EDIT, 0x0080 = BUTTON. */
+	btrcWinEmitItem(storage, &off, SS_LEFT, 10, 10, 200, 22, BTRC_WIN_PROMPT_LABEL, 0x0082u);
+	btrcWinEmitItem(storage, &off, WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 10, 36, 200, 14, BTRC_WIN_PROMPT_EDIT, 0x0081u);
+	btrcWinEmitItem(storage, &off, WS_TABSTOP | BS_DEFPUSHBUTTON, 104, 62, 50, 16, IDOK, 0x0080u);
+	btrcWinEmitItem(storage, &off, WS_TABSTOP | BS_PUSHBUTTON, 160, 62, 50, 16, IDCANCEL, 0x0080u);
+
+	BtrcWinPromptState state;
+	memset(&state, 0, sizeof(state));
+	wchar_t* wTitle = btrcWinWide(title ? title : "");
+	wchar_t* wMsg = btrcWinWide(message ? message : "");
+	wchar_t* wDef = btrcWinWide(defaultValue ? defaultValue : "");
+	wchar_t* wPh = btrcWinWide(placeholder ? placeholder : "");
+	wchar_t* wOk = btrcWinWide((confirmLabel && confirmLabel[0] != '\0') ? confirmLabel : "OK");
+	wchar_t* wCancel = btrcWinWide((cancelLabel && cancelLabel[0] != '\0') ? cancelLabel : "Cancel");
+	state.title = wTitle;
+	state.message = wMsg;
+	state.defaultValue = wDef;
+	state.placeholder = wPh;
+	state.confirmLabel = wOk;
+	state.cancelLabel = wCancel;
+	INT_PTR res = DialogBoxIndirectParamW(btrcWinModule(), (LPCDLGTEMPLATEW)(const void*)storage, window ? window->handle : NULL, btrcWinPromptProc, (LPARAM)&state);
+	free(wTitle);
+	free(wMsg);
+	free(wDef);
+	free(wPh);
+	free(wOk);
+	free(wCancel);
+	if (res != IDOK) {
+		free(state.result);
+		return NULL;
+	}
+	return state.result;
 }
 
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled) {

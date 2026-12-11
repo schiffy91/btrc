@@ -72,6 +72,8 @@ class ContainerFaultView implements IMacOSView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler receiver, CallbackScope owner) { return self._view.onTouch(receiver, owner); }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler receiver, CallbackScope owner) { return self._view.onContextAction(receiver, owner); }
+
 	public bool isOpen() { return self._view.isOpen(); }
 
 	public double fittingWidth() { return self._view.fittingWidth(); }

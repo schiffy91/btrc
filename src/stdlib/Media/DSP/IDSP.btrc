@@ -1,0 +1,104 @@
+//! Composable cross-platform signal processing interface shared by CPU, GPU, and hybrid DSP backends.
+
+import Library.Core.Collections.Vector;
+import Library.Media.DSP.Signal;
+
+/// Composable parallel DSP execution contract over planar `SignalBuffer` tensors.
+///
+/// Algorithms written against `IDSP` execute identically on `CPUDSP`, `GPUDSP`,
+/// and `HybridDspScheduler` without platform-specific code.
+interface IDSP {
+	/// Returns the backend kind (`DSP_BACKEND_CPU`, `DSP_BACKEND_GPU`, or `DSP_BACKEND_AUTO`).
+	DspBackendKind backendKind();
+
+	/// Returns a human-readable backend identifier (for example `"CPUDSP"` or `"GPUDSP (Apple M1 Max, Metal)"`).
+	string backendName();
+
+	/// Reports whether compute work executes on hardware GPU acceleration.
+	bool isHardwareAccelerated();
+
+	/// Returns a snapshot of cumulative dispatch counters and backend identity.
+	DspStats stats();
+
+	/// Releases any GPU device handles, pooled buffers, and cached resources.
+	void close();
+
+	/// Begins a single-submit GPU command recording batch (nestable; no-op on CPUDSP).
+	/// All dispatches recorded between `beginBatch()` and the matching `endBatch()` share one command buffer.
+	void beginBatch();
+
+	/// Ends a command recording batch and flushes pending GPU dispatches with a single submission barrier when depth reaches zero.
+	void endBatch();
+
+	/// Allocates a new zero-initialized planar signal buffer for `spec`.
+	SignalBuffer createSignal(SignalSpec spec);
+
+	/// Combines arbitrary `in-degree = N` aligned signals in parallel according to `mode`.
+	SignalBuffer aggregate(Vector<SignalBuffer> inputs, Vector<float> weights, DspAggregationMode mode, float softClipCeiling = 0.98f);
+
+	/// Applies per-sample linearly smoothed stereo gain/pan ramps across all tracks in parallel.
+	void applyGainPanRamp(SignalBuffer signal, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR);
+
+	/// Applies parallel integer per-track delay shifts (Plugin Delay Compensation).
+	void delayShift(SignalBuffer input, SignalBuffer output, Vector<int> delaySamplesPerTrack);
+
+	/// Applies a sample-accurate equal-power or linear crossfade from `a` to `b` starting at `startFrame`.
+	void crossfade(SignalBuffer a, SignalBuffer b, SignalBuffer output, int startFrame, int fadeFrames, bool equalPower = true);
+
+	/// Applies parallel tanh drive saturation with optional 4x oversampling and 5 Hz DC offset removal.
+	void waveshapeTanhDrive(SignalBuffer input, SignalBuffer output, float drive, float outputGain, float mix, bool oversample4x = true);
+
+	/// Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels in parallel.
+	void filterTptSvfBatch(SignalBuffer input, SignalBuffer output, Vector<DspSvfBandParams> bands);
+
+	/// Convolves every track and channel in parallel with a causal FIR tap kernel.
+	void firConvolveBatch(SignalBuffer input, SignalBuffer output, Vector<float> taps);
+
+	/// Computes parallel batched Hann-windowed FFT magnitude spectra (`tracks * (fftSize / 2 + 1)` bins).
+	void fftMagnitudeSpectrum(SignalBuffer input, int fftSize, Vector<float> outMagnitudes);
+
+	/// Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time (`numWindows * 12` values).
+	Vector<float> computeChromagram(SignalBuffer input, int hopFrames, int windowFrames);
+
+	/// Computes the YIN Cumulative Mean Normalized Difference Function (CMNDF) across `minLag..maxLag`.
+	Vector<float> computeYinCmndf(SignalBuffer input, int trackIndex, int startFrame, int windowFrames, int minLag, int maxLag);
+
+	/// Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid across all tracks.
+	SignalPeakLod computePeakLodPyramid(SignalBuffer input, int baseBucketFrames = 64, int levels = 4);
+
+	/// Measures per-track RMS and absolute peak amplitude (`[rms0, peak0, rms1, peak1, ...]`).
+	Vector<float> measureTrackRmsAndPeak(SignalBuffer input);
+
+	/// Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place across all samples.
+	void sanitize(SignalBuffer signal);
+
+	/// Runs parallel dynamics processing (Compressor, Limiter, Noise Gate, De-Esser) with optional sidechain and returns per-track peak gain reduction in dB (`<= 0`).
+	Vector<float> dynamicsProcessBatch(SignalBuffer input, SignalBuffer output, DspDynamicsParams params, SignalBuffer? sidechain = null);
+
+	/// Runs a fused register-resident channel strip (`4-band Cytomic SVF EQ -> Dynamics -> 4x Tape Drive -> Gain/Pan`)
+	/// in a single pass across all tracks, optionally carrying persistent filter/envelope state across blocks.
+	void processChannelStripBatch(SignalBuffer input, SignalBuffer output, DspChannelStripParams params, DspChannelStripState? state = null);
+
+	/// Runs parallel 1..4 voice modulated Catmull-Rom fractional delay lines (Stereo/Ping-Pong Delay, Chorus, Flanger, Phaser),
+	/// optionally using persistent streaming ring buffers in `state` (zero per-block clearing, continuous echoes/LFO phase).
+	void modulatedDelayBatch(SignalBuffer input, SignalBuffer output, DspModDelayParams params, DspChannelStripState? state = null);
+
+	/// Runs sample-rate-invariant 8-line modulated Hadamard FDN reverb with 4-stage allpass diffusion across all tracks in parallel,
+	/// optionally using persistent streaming delay rings in `state` (zero per-block clearing, continuous reverb tails/LFO phase).
+	void fdnReverbBatch(SignalBuffer input, SignalBuffer output, DspReverbParams params, DspChannelStripState? state = null);
+
+	/// Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse` (supporting 1-to-N track/channel broadcast).
+	void fftConvolveBatch(SignalBuffer input, SignalBuffer impulseResponse, SignalBuffer output);
+
+	/// Measures ITU-R BS.1770-4 K-weighted Integrated/Short-Term/Momentary LUFS and 4x 48-tap polyphase FIR true peak per track.
+	Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input);
+
+	/// Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis with optional ratio contour and unvoiced/sibilant dry bypass.
+	void tdPsolaShiftBatch(SignalBuffer input, SignalBuffer output, DspPitchShiftParams params);
+
+	/// Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices in parallel across tracks and frames.
+	void renderPolyBlepBatch(SignalBuffer output, Vector<DspOscVoiceParams> voices, bool additive = false);
+
+	/// Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation with optional looping, glide, and pan.
+	void resampleHermiteBatch(SignalBuffer sourceBank, SignalBuffer output, Vector<DspSampleVoiceParams> voices, bool additive = false);
+}

@@ -135,6 +135,9 @@ class LoweringSession:
     # Whether the body being lowered is a realtime function's: under error
     # returns none of its calls is guarded (section 2.6).
     realtime_body: bool = False
+    # Whether the body being lowered is a @dsp(elementwise)/@dsp(per_track) kernel
+    # (allows direct IEEE-754 floating-point '/' matching GPU semantics).
+    dsp_kernel_body: bool = False
     # Whether the body being lowered is a destructor hook's: under error
     # returns its retains take the try form (section 2.8).
     destructor_body: bool = False
@@ -159,6 +162,8 @@ class LoweringSession:
     # The unit's foreign declarations come from shared program declarations,
     # so this session skips them entirely instead of lowering them bodiless.
     declarations_elsewhere: bool = False
+    shard_index: int = 0
+    shard_count: int = 1
     definition_owners: dict[str, str] = field(default_factory=dict)
     unit_facts: ModuleLoweringFacts | None = None
     # Name index over the append-only `module.function_decls` prefix it covers.

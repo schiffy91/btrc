@@ -2,12 +2,14 @@
 
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
+import Library.Core.Text.Strings;
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.App;
 import Library.UI.Native.DisplayFrameRegistration;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.ViewportMetrics;
 import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.Web.WebView;
 
@@ -95,6 +97,8 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 	private CallbackScope? _ownedScope = null;
 	private bool _displayFrameActive = false;
 	private Vector<DisplayFrameRegistration> _displayFrameRegistrations = [];
+	private bool _liveResizing = false;
+	private int _batchDepth = 0;
 	private IWindowCloseRequestHandler? _closeHandler = null;
 	private WebCallbackRegistration? _closeRegistration = null;
 	private IWindowStateHandler? _stateHandler = null;
@@ -164,6 +168,13 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 		self._height = height;
 		btrcWebDomElementSetRect(self._elementId, 0.0, 0.0, width, height);
 		self.publishState(true);
+	}
+
+	/// Applies a browser live-resize burst start or idle-end notification.
+	public void handleLiveResize(bool active) {
+		if (!self._open || self._liveResizing == active) { return; }
+		self._liveResizing = active;
+		self.publishState(false);
 	}
 
 	/// Applies a browser window focus or blur notification.
@@ -303,6 +314,12 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 		snapshot.notExposedReason = self._open && self._visible ? WINDOW_EXPOSURE_REASON_NONE : WINDOW_EXPOSURE_REASON_HIDDEN;
 		snapshot.presentable = self._open && self._visible && self._width > 0.0 && self._height > 0.0;
 		snapshot.stateRevision = self._stateRevision;
+		snapshot.liveResizing = self._open && self._liveResizing;
+		snapshot.safeAreaTop = btrcWebDomSafeAreaInset(0);
+		snapshot.safeAreaBottom = btrcWebDomSafeAreaInset(1);
+		snapshot.safeAreaLeft = btrcWebDomSafeAreaInset(2);
+		snapshot.safeAreaRight = btrcWebDomSafeAreaInset(3);
+		snapshot.inputModality = ViewportMetrics.modalityFromNativeCode(btrcWebDomInputModality());
 		return snapshot;
 	}
 
@@ -493,15 +510,53 @@ class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 		btrcWebDomAlert(title == null ? "" : title, message == null ? "" : message);
 	}
 
-	/// Displays a browser `window.confirm` dialog and maps confirmation to button index 0.
+	/// Displays a modal HTML `<dialog>` confirmation with all supplied buttons and returns the exact chosen 0-based index, or -1 if dismissed.
 	@ui(allowBlocking)
 	@blocking(threadWait)
 	public int confirm(string title, string message, Vector<string> buttons) {
 		self.requireOpen();
 		if (buttons == null || buttons.isEmpty()) { throw "Confirm dialog requires at least one button"; }
-		int accepted = btrcWebDomConfirm(title == null ? "" : title, message == null ? "" : message);
-		if (accepted == 1) { return 0; }
-		return buttons.length > 1 ? 1 : -1;
+		string packed = "";
+		for (int index = 0; index < buttons.length; index++) {
+			if (index > 0) { packed = packed + "\x1f"; }
+			string label = buttons.get(index);
+			packed = packed + (label == null ? "" : label);
+		}
+		return btrcWebDomConfirmButtons(title == null ? "" : title, message == null ? "" : message, packed, buttons.length);
+	}
+
+	/// Displays a modal HTML `<dialog>` text prompt and returns the entered text on confirm, or null on cancel.
+	@ui(allowBlocking)
+	@blocking(threadWait)
+	public string? prompt(string title, string message, string defaultValue = "", string placeholder = "", string confirmLabel = "OK", string cancelLabel = "Cancel") {
+		self.requireOpen();
+		char* raw = btrcWebDomPrompt(title == null ? "" : title, message == null ? "" : message, defaultValue == null ? "" : defaultValue, placeholder == null ? "" : placeholder, confirmLabel == null || confirmLabel.isEmpty() ? "OK" : confirmLabel, cancelLabel == null || cancelLabel.isEmpty() ? "Cancel" : cancelLabel);
+		if (raw == null) { return null; }
+		string entered = Strings.copy(raw);
+		btrcWebDomFreeString(raw);
+		return entered;
+	}
+
+	/// Begins a nested batch of DOM view updates on this browser window.
+	public void beginBatchUpdates() {
+		self.requireOpen();
+		if (self._batchDepth == 0) { btrcWebDomWindowBeginBatchUpdates(self._elementId); }
+		self._batchDepth++;
+	}
+
+	/// Ends a nested batch of DOM view updates on this browser window.
+	public void endBatchUpdates() {
+		if (self._batchDepth <= 0) { throw "Window batch updates are not active"; }
+		self._batchDepth--;
+		if (self._batchDepth == 0 && self._elementId > 0) { btrcWebDomWindowEndBatchUpdates(self._elementId); }
+	}
+
+	/// Runs `work` inside a balanced `beginBatchUpdates()` / `endBatchUpdates()` transaction.
+	public void batchUpdates(IWindowBatchWork work) {
+		if (work == null) { throw "Window batch work is required"; }
+		self.beginBatchUpdates();
+		try { work.run(); }
+		finally { self.endBatchUpdates(); }
 	}
 
 	/// Registers a scoped keyboard handler on this window.

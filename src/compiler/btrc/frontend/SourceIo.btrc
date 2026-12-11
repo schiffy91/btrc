@@ -8,6 +8,7 @@ import Library.System.Platform;
 import Library.Core.Text.Strings;
 
 import ./Models.btrc;
+import ./Timing.btrc;
 
 /* Canonical absolute paths, memoized for the process. Every realpath walks
  * the whole path (about 15 microseconds on a cloud-synced volume) and the
@@ -300,6 +301,7 @@ class FeSourceFileReader {
 	private Map<string, bool> readPaths = {};
 	private Map<string, FeSourceReadIdentity> readIdentities = {};
 	private Map<string, string> contentDigests = {};
+	private Map<string, string> binaryIdentities = {};
 	private ISHA256Digest? digests = null;
 
 	public FeSourceFileReader() { self.decoder = FeUtf8SourceDecoder(); }
@@ -320,40 +322,49 @@ class FeSourceFileReader {
 	/* Content and requested/canonical names, never modification times. Fresh
 	 * resolution discovers removed imports and newly shadowing files first. */
 	public string contentIdentity() {
-		var digest = SHA256();
+		StringBuilder buf = StringBuilder();
 		var paths = self.contentDigests.keys();
 		paths.sortBy((string left, string right) => Strings.lessThan(left, right));
 		for path in paths {
-			digest.appendText(SHA256.digest(path));
-			digest.appendText(self.contentDigests.get(path));
+			buf.append(BtrccFastDigest.digest(path));
+			buf.append(self.contentDigests.get(path));
 		}
-		return digest.finish();
+		return BtrccFastDigest.digest(buf.toString());
 	}
 
 	/* Optional tool identity: binary bytes are never decoded as source. Missing
 	 * or unstable executables disable reuse; normal execution owns diagnostics. */
 	public string binaryIdentity(string path) {
 		if (path.isEmpty() || Platform.isWindows()) { return ""; }
+		if (self.binaryIdentities.has(path)) { return self.binaryIdentities.get(path); }
 		var opened = RegularFileSnapshot.open(PathTools.absolute(path), 9223372036854775807LL);
 		if (!opened.ok()) { return ""; }
 		var file = opened.value();
 		var identity = FeSourceReadIdentity(path, file.revision());
-		var digest = SHA256();
-		long long offset = 0LL;
 		bool valid = identity.validate().isEmpty();
-		while (valid && offset < file.size()) {
-			int count = file.size() - offset > 65536LL ? 65536 : (int)(file.size() - offset);
-			var part = file.readExactAt(offset, count);
-			if (!part.ok()) { valid = false; break; }
-			digest.appendBytes(part.value());
-			offset = offset + (long long)count;
+		string result = "";
+		if (valid && file.size() <= 134217728LL) {
+			var whole = file.readExactAt(0LL, (int)file.size());
+			if (!whole.ok()) { valid = false; }
+			else { result = BtrccFastDigest.digestBytes(whole.value()); }
+		} else if (valid) {
+			var digest = SHA256();
+			long long offset = 0LL;
+			while (valid && offset < file.size()) {
+				int count = file.size() - offset > 65536LL ? 65536 : (int)(file.size() - offset);
+				var part = file.readExactAt(offset, count);
+				if (!part.ok()) { valid = false; break; }
+				digest.appendBytes(part.value());
+				offset = offset + (long long)count;
+			}
+			if (valid) { result = digest.finish(); }
 		}
 		bool closed = file.close().ok();
 		if (!valid || !closed || !identity.validate().isEmpty()) { return ""; }
 		if (!self.readIdentities.has(path)) { self.readIdentities.put(path, identity); }
 		self.readPaths.put(path, true);
-		string result = digest.finish();
 		self.contentDigests.put(path, self.contentDigest(PathTools.absolute(path)) + result);
+		self.binaryIdentities.put(path, result);
 		return result;
 	}
 
@@ -415,7 +426,7 @@ class FeSourceFileReader {
 
 	/* Native build plans bind raw source bytes, including BOM and newlines. */
 	public string digestRequired(string path) {
-		string digest = SHA256.digestBytes(self.readRequiredBytes(path));
+		string digest = BtrccFastDigest.digestBytes(self.readRequiredBytes(path));
 		self.contentDigests.put(path, self.contentDigest(PathTools.absolute(path)) + digest);
 		return digest;
 	}

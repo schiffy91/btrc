@@ -14,6 +14,8 @@ class CycleSemantics {
 	private ManagedValueSemantics values;
 	private Map<string, bool> runtimeTypeKnown;
 	private Map<string, bool> runtimeTypeMayCycleValues;
+	private Map<string, bool> classVisitorCache = {};
+	private Map<string, bool> genericVisitorCache = {};
 
 	public CycleSemantics(Analyzed analyzed, ManagedValueSemantics values) {
 		self.analyzed = analyzed;
@@ -91,8 +93,8 @@ class CycleSemantics {
 			for runtimeClass in self.analyzed.subclassesOf(resolved.base) {
 				output.push(SemanticTypeSystem.primitive(runtimeClass));
 			}
-			for instance in self.analyzed.genericInstances {
-				if (self.analyzed.isSubclass(instance.base, resolved.base)) { output.push(self.rootType(instance)); }
+			for instance in self.analyzed.genericSubclassesOf(resolved.base) {
+				output.push(self.rootType(instance));
 			}
 			return;
 		}
@@ -104,8 +106,8 @@ class CycleSemantics {
 					output.push(SemanticTypeSystem.primitive(runtimeClass));
 				}
 			}
-			for instance in self.analyzed.genericInstances {
-				if (instance.base != resolved.base && self.analyzed.isSubclass(instance.base, resolved.base) && self.specializationMatchesAncestor(instance.base, instance.args, resolved)) {
+			for instance in self.analyzed.genericSubclassesOf(resolved.base) {
+				if (instance.base != resolved.base && self.specializationMatchesAncestor(instance.base, instance.args, resolved)) {
 					output.push(self.rootType(instance));
 				}
 			}
@@ -274,41 +276,46 @@ class CycleSemantics {
 	public bool genericInstanceIsCyclable(GenInstance instance) { return self.typeIsCyclable(self.rootType(instance)); }
 
 	public bool genericInstanceNeedsVisitor(GenInstance instance) {
+		if (self.genericVisitorCache.has(instance.mangled)) { return self.genericVisitorCache.get(instance.mangled); }
+		bool result = false;
 		if (self.isCollection(instance.base)) {
 			if (instance.base == "List") {
-				return instance.args.length == 1;
-			}
-			int argument = 0;
-			while (argument < instance.args.length) {
-				if (self.isGraphManaged(instance.args.get(argument))) {
-					return true;
+				result = instance.args.length == 1;
+			} else {
+				int argument = 0;
+				while (argument < instance.args.length) {
+					if (self.isGraphManaged(instance.args.get(argument))) {
+						result = true;
+						break;
+					}
+					argument = argument + 1;
 				}
-				argument = argument + 1;
 			}
-			return false;
+		} else if (self.analyzed.isGenericClass(instance.base)) {
+			Vector<Node> fieldTypes = [];
+			Map<string, bool> visited = {};
+			self.collectResolvedFieldTypes(instance.base, instance.args, fieldTypes, visited);
+			for fieldType in fieldTypes {
+				if (self.fieldTypeHasVisitAction(fieldType)) { result = true; break; }
+			}
 		}
-		if (!self.analyzed.isGenericClass(instance.base)) {
-			return false;
-		}
-		Vector<Node> fieldTypes = [];
-		Map<string, bool> visited = {};
-		self.collectResolvedFieldTypes(instance.base, instance.args, fieldTypes, visited);
-		for fieldType in fieldTypes {
-			if (self.fieldTypeHasVisitAction(fieldType)) { return true; }
-		}
-		return false;
+		self.genericVisitorCache.put(instance.mangled, result);
+		return result;
 	}
 
 	public bool classNeedsVisitor(string className) {
+		if (self.classVisitorCache.has(className)) { return self.classVisitorCache.get(className); }
 		if (!self.analyzed.isClass(className)) { return false; }
 		Vector<Node> fieldTypes = [];
 		Vector<Node> emptyArgs = [];
 		Map<string, bool> visited = {};
 		self.collectResolvedFieldTypes(className, emptyArgs, fieldTypes, visited);
+		bool result = false;
 		for fieldType in fieldTypes {
-			if (self.fieldTypeHasVisitAction(fieldType)) { return true; }
+			if (self.fieldTypeHasVisitAction(fieldType)) { result = true; break; }
 		}
-		return false;
+		self.classVisitorCache.put(className, result);
+		return result;
 	}
 
 	public bool emittedTypeNeedsVisitor(string emittedName) {
@@ -318,14 +325,8 @@ class CycleSemantics {
 		if (self.analyzed.isClass(emittedName)) {
 			return self.classNeedsVisitor(emittedName);
 		}
-		int index = 0;
-		while (index < self.analyzed.genericInstances.length) {
-			GenInstance instance = self.analyzed.genericInstances.get(index);
-			if (instance.mangled == emittedName) {
-				return self.genericInstanceNeedsVisitor(instance);
-			}
-			index = index + 1;
-		}
+		GenInstance? instance = self.analyzed.genericInstanceByMangled(emittedName);
+		if (instance != null) { return self.genericInstanceNeedsVisitor(instance); }
 		return false;
 	}
 
@@ -344,14 +345,8 @@ class CycleSemantics {
 			}
 			return false;
 		}
-		int index = 0;
-		while (index < self.analyzed.genericInstances.length) {
-			GenInstance instance = self.analyzed.genericInstances.get(index);
-			if (instance.mangled == runtimeType) {
-				return self.genericInstanceIsCyclable(instance);
-			}
-			index = index + 1;
-		}
+		GenInstance? instance = self.analyzed.genericInstanceByMangled(runtimeType);
+		if (instance != null) { return self.genericInstanceIsCyclable(instance); }
 		/* An emitted managed type outside the analyzed universe is an
          * invariant violation. Conservatively select the full release path so
          * an upstream diagnostic bug cannot become a missed cycle collection. */

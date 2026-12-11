@@ -6,6 +6,7 @@ import contextlib
 import copy
 import gc
 import hashlib
+import json
 import os
 import pickle
 import signal
@@ -26,15 +27,16 @@ from ..backend.c_emitter import CEmitter
 from ..frontend.native.models import NativeHeaderSource
 from ..frontend.packages import NativeLinkPlan
 from ..frontend.sources import CompilationGroups, ResolvedSource, SourceDependencyGraph
+from ..ir.lowering.classes import ClassLowerer
 from ..ir.lowering.session import ModuleLoweringFacts, ProgramLoweringFacts
 from ..ir.lowering.types import CodegenError
-from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRModule, IRNode, IRVar
+from ..ir.nodes import CType, IRCall, IRFunctionRef, IRInclude, IRMacroDef, IRModule, IRNode, IRVar
 from ..ir.optimization.exceptions.effects import ErrorClause, ErrorEffectAnalysis, ErrorEffectSolution
 from ..ir.optimization.optimizer import IROptimizer
 from ..ir.verifier import IRVerifier
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.codec import AstCanonicalRenderer
-from ..syntax.ast.generated import FunctionDecl, MethodDecl
+from ..syntax.ast.generated import ClassDecl, FunctionDecl, MethodDecl
 from .results import CompilerOptions
 
 # The unit that defines every runtime helper of a module-unit program; a
@@ -378,12 +380,158 @@ class ModuleUnitBuild:
 
 
 @dataclass
+class StdlibArchivePartition:
+    """Partition state for module-unit compilations linked against a prebuilt stdlib archive."""
+
+    header_name: str
+    digest: str
+    types: frozenset[str]
+    functions: frozenset[str]
+    function_declarations: frozenset[str]
+    globals: frozenset[str]
+    archive_helpers: frozenset[str]
+    macros: frozenset[tuple[str, tuple[str, ...] | None, str]]
+    effect_clauses: tuple[ErrorClause, ...]
+
+    @classmethod
+    def from_manifest(cls, manifest: dict, header_name: str) -> StdlibArchivePartition:
+        if manifest.get("error_return") is not True:
+            raise CodegenError("precompiled archive uses a different exception ABI; rebuild it for this compilation")
+        macros = frozenset(
+            (
+                record["name"],
+                None if record.get("params") is None else tuple(record["params"]),
+                record["replacement"],
+            )
+            for record in manifest.get("macros", ())
+        )
+        clauses = tuple(ErrorClause.from_row(row) for row in manifest.get("effect_clauses", ()))
+        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode("utf-8")).hexdigest()
+        return cls(
+            header_name=header_name,
+            digest=digest,
+            types=frozenset(manifest.get("types", ())),
+            functions=frozenset(manifest.get("functions", ())),
+            function_declarations=frozenset(manifest.get("function_declarations", ())),
+            globals=frozenset(manifest.get("global_decl_names", ())),
+            archive_helpers=frozenset(manifest.get("helpers", ())) | frozenset(manifest.get("shared_helpers", ())),
+            macros=macros,
+            effect_clauses=clauses,
+        )
+
+    def owns_function(self, name: str) -> bool:
+        return name in self.functions
+
+    @staticmethod
+    def _macro_key(declaration: IRMacroDef) -> tuple[str, tuple[str, ...] | None, str]:
+        return (
+            declaration.name,
+            None if declaration.params is None else tuple(declaration.params),
+            declaration.replacement,
+        )
+
+    @staticmethod
+    def prune_unused_static_globals(module: IRModule, globals_list: list) -> list:
+        referenced: set[str] = set()
+        for definition in module.function_defs:
+            referenced.update(ModuleUnitGraph.references(definition.body))
+        for declaration in module.objective_c_classes:
+            referenced.update(ModuleUnitGraph.references(declaration))
+        for helper in module.helper_decls:
+            referenced.update(IROptimizer.identifier_tokens(helper.c_source))
+        for declaration in module.preprocessor_decls:
+            replacement = getattr(declaration, "replacement", None)
+            if isinstance(replacement, str):
+                referenced.update(IROptimizer.identifier_tokens(replacement))
+        static_by_name: dict[str, list] = {}
+        for entry in globals_list:
+            if entry.is_static and not entry.is_extern:
+                static_by_name.setdefault(entry.name, []).append(entry)
+            else:
+                referenced.update(ModuleUnitGraph.references(entry.init))
+                referenced.update(ModuleUnitGraph.references(entry.array_size))
+        if not static_by_name:
+            return globals_list
+        pending = list(referenced)
+        expanded: set[str] = set()
+        while pending:
+            name = pending.pop()
+            if name in expanded or name not in static_by_name:
+                continue
+            expanded.add(name)
+            for entry in static_by_name[name]:
+                for next_name in (
+                    *ModuleUnitGraph.references(entry.init),
+                    *ModuleUnitGraph.references(entry.array_size),
+                ):
+                    if next_name not in referenced:
+                        referenced.add(next_name)
+                        pending.append(next_name)
+        return [entry for entry in globals_list if not entry.is_static or entry.is_extern or entry.name in referenced]
+
+    def partition(self, module: IRModule, *, include_index: int | None = None) -> int:
+        for ref, entry in module.archive_entry_refs or ():
+            if entry in self.functions:
+                ref.name = entry
+        module.enum_defs = [
+            entry
+            for entry in module.enum_defs
+            if (entry.name not in self.types)
+            and not (entry.name is None and entry.values and all(value.name in self.types for value in entry.values))
+        ]
+        module.typedef_defs = [entry for entry in module.typedef_defs if entry.name not in self.types]
+        module.tagged_union_defs = [entry for entry in module.tagged_union_defs if entry.name not in self.types]
+        module.struct_defs = [entry for entry in module.struct_defs if entry.name not in self.types]
+        original_function_count = len(module.function_defs)
+        module.function_defs = [entry for entry in module.function_defs if entry.name not in self.functions]
+        module.struct_forwards = [entry for entry in module.struct_forwards if entry.name not in self.types]
+        module.function_pointer_typedefs = [
+            entry for entry in module.function_pointer_typedefs if entry.name not in self.types
+        ]
+        drop_named = self.types | self.functions
+        module.function_decls = [
+            entry
+            for entry in module.function_decls
+            if entry.name not in drop_named and entry.name not in self.function_declarations
+        ]
+        global_decls = [entry for entry in module.global_decls if entry.name not in self.globals]
+        if len(module.function_defs) < original_function_count and global_decls:
+            global_decls = self.prune_unused_static_globals(module, global_decls)
+        module.global_decls = global_decls
+        module.helper_decls = [helper for helper in module.helper_decls if helper.name not in self.archive_helpers]
+        kept = [
+            declaration
+            for declaration in module.preprocessor_decls
+            if not (
+                isinstance(declaration, IRInclude)
+                and not declaration.is_system
+                and declaration.header == self.header_name
+            )
+            and not (isinstance(declaration, IRMacroDef) and self._macro_key(declaration) in self.macros)
+        ]
+        archive_include = IRInclude(header=self.header_name, is_system=False)
+        if include_index is not None:
+            insert_at = min(include_index, len(kept))
+        else:
+            insert_at = next(
+                (idx for idx, decl in enumerate(kept) if isinstance(decl, IRInclude)),
+                len(kept),
+            )
+        kept.insert(insert_at, archive_include)
+        module.preprocessor_decls = kept
+        return insert_at + 1
+
+
+@dataclass
 class _GroupState:
     """One group during a module-unit compile. A stale group's unit lives in
     the worker that lowered it; the owner keeps what the worker reported."""
 
     name: str
     key: str
+    base_group: str = ""
+    shard_index: int = 0
+    shard_count: int = 1
     lines: int = 0
     record: ModuleUnitRecord | None = None
     effect_clauses: tuple[ErrorClause, ...] = ()
@@ -964,7 +1112,7 @@ class SharedDeclarations:
         for index in sorted(included):
             field_name, declaration = self._entries[index]
             getattr(unit, field_name).append(declaration)
-        IROptimizer.refresh_type_declarations(unit)
+        IROptimizer.refresh_type_declarations(unit, canonical=True)
         return hashlib.sha256(CEmitter().emit_module_unit(unit).encode("utf-8")).hexdigest()
 
     def merge_into(self, unit: IRModule) -> tuple[str, ...]:
@@ -976,6 +1124,12 @@ class SharedDeclarations:
             for declaration in getattr(unit, field_name):
                 names.update(self._provided(field_name, declaration))
                 roots.update(self._referenced(declaration))
+        for struct_def in unit.struct_defs:
+            if struct_def.name:
+                roots.add(struct_def.name)
+        for check in unit.static_asserts:
+            if check.record_name:
+                roots.add(check.record_name)
         for root in (*unit.function_defs, *unit.objective_c_classes):
             roots.update(self._referenced(root))
         for helper in unit.helper_decls:
@@ -1048,6 +1202,8 @@ class ModuleUnitCompiler:
         self._workers: InlineModuleUnitWorkers | ForkedModuleUnitWorkers | None = None
         # The compile's target row label, set before any worker forks.
         self._target = ""
+        self._stdlib_archive: StdlibArchivePartition | None = None
+        self._declarations_native_units: frozenset[str] = frozenset()
 
     def unavailable_hosted(self) -> frozenset[str]:
         """The hosted names the compile's target row does not declare."""
@@ -1079,7 +1235,13 @@ class ModuleUnitCompiler:
             cls._append_key_field(digest, value)
 
     @classmethod
-    def _cache_context(cls, options: CompilerOptions, target: str, native_defines: Sequence[tuple[str, str]]) -> str:
+    def _cache_context(
+        cls,
+        options: CompilerOptions,
+        target: str,
+        native_defines: Sequence[tuple[str, str]],
+        stdlib_archive_digest: str = "",
+    ) -> str:
         digest = hashlib.sha256(b"btrc-module-context-v1\n")
         for flag in (
             options.debug,
@@ -1102,6 +1264,9 @@ class ModuleUnitCompiler:
         for name, value in sorted(native_defines):
             cls._append_key_field(digest, name)
             cls._append_key_field(digest, value)
+        if stdlib_archive_digest:
+            cls._append_key_field(digest, "stdlib-archive-v1")
+            cls._append_key_field(digest, stdlib_archive_digest)
         return digest.hexdigest()
 
     @classmethod
@@ -1222,6 +1387,71 @@ class ModuleUnitCompiler:
         }
         return cls.program_facts_digest(sections)
 
+    @staticmethod
+    def _plan_shards(
+        analyzed,
+        groups: CompilationGroups,
+        facts: ProgramLoweringFacts,
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        """Deterministically partition large compilation groups into balanced shards."""
+        callables: dict[str, int] = {}
+        stmt_weights: dict[str, int] = {}
+        gen_plans: dict[str, int] = {}
+        reachability = facts.stdlib_reachability
+        for d in analyzed.program.declarations:
+            source_file = getattr(d, "source_file", None)
+            if isinstance(source_file, NativeHeaderSource):
+                continue
+            if reachability is not None and isinstance(d, (ClassDecl, FunctionDecl)) and not reachability.reaches(d):
+                continue
+            group = groups.group_of(source_file)
+            if not group:
+                continue
+            added = 0
+            added_weight = 0
+            if isinstance(d, FunctionDecl) and d.body is not None and d.gpu is None:
+                added = 1
+                added_weight = ClassLowerer.method_shard_weight(d.body)
+            elif isinstance(d, ClassDecl) and not d.generic_params and not d.is_aspect:
+                for mem in d.members:
+                    if (
+                        isinstance(mem, MethodDecl)
+                        and not mem.is_constructor
+                        and mem.name != "__del__"
+                        and not mem.generic_params
+                        and not mem.is_abstract
+                        and mem.body is not None
+                        and mem.gpu is None
+                        and (reachability is None or reachability.reaches_method(d, mem))
+                    ):
+                        added += 1
+                        added_weight += ClassLowerer.method_shard_weight(mem.body)
+            if added > 0:
+                callables[group] = callables.get(group, 0) + added
+                stmt_weights[group] = stmt_weights.get(group, 0) + added_weight
+        for view in facts.class_views or ():
+            group = groups.group_of(getattr(view.declaration, "source_file", None))
+            if group:
+                gen_plans[group] = gen_plans.get(group, 0) + 1
+        for view in facts.method_views or ():
+            group = groups.group_of(getattr(view.declaration, "source_file", None))
+            if group:
+                gen_plans[group] = gen_plans.get(group, 0) + 1
+        group_shards: dict[str, int] = {}
+        for group in groups.names():
+            count = callables.get(group, 0)
+            weight = stmt_weights.get(group, 0)
+            plans = gen_plans.get(group, 0)
+            shards = 1
+            if count >= 120:
+                shards = max(2, min(12, count // 45))
+            elif count >= 8 and weight >= 1200:
+                shards = min(count, max(2, min(6, weight // 650)))
+            elif plans >= 32:
+                shards = max(2, min(8, plans // 16))
+            group_shards[group] = shards
+        return group_shards, gen_plans
+
     def compile(
         self,
         analyzed,
@@ -1232,6 +1462,7 @@ class ModuleUnitCompiler:
         split_source_spaces: bool,
         interface_digest: str,
         interfaces: ProgramInterface,
+        stdlib_archive: StdlibArchivePartition | None = None,
         store: ModuleUnitStore | None = None,
         input_path: str | None = None,
         profile: dict[str, float] | None = None,
@@ -1243,6 +1474,7 @@ class ModuleUnitCompiler:
         timed = timed or (lambda _profile, _label, _start: None)
         self._target = source.native_plan.target.label
         self._native_defines = source.native_plan.preprocessor_definitions()
+        self._stdlib_archive = stdlib_archive
         source_map = source.source_map(split_spaces=split_source_spaces)
         groups = source.graph.compilation_groups(source.root_source_path)
         facts = ProgramLoweringFacts()
@@ -1252,6 +1484,9 @@ class ModuleUnitCompiler:
         declarations = self._lower(
             analyzed, filename, options, source_map, groups, _DECLARATIONS, facts, native_defines=self._native_defines
         )
+        self._declarations_native_units = frozenset(declarations.native_units)
+        if stdlib_archive is not None:
+            stdlib_archive.partition(declarations)
         shared = SharedDeclarations(declarations)
         shared.configure_native_headers(analyzed.program.declarations)
         # The program unit is always lowered: it owns native adapters and
@@ -1267,6 +1502,9 @@ class ModuleUnitCompiler:
             facts,
             unit_facts=program_facts,
         )
+        program_unit.native_units.update(declarations.native_units)
+        if stdlib_archive is not None:
+            stdlib_archive.partition(program_unit)
         shared.merge_into(program_unit)
         program_graph = ModuleUnitGraph.from_unit(program_unit, program_facts)
         program_rules, program_raises, program_mentions = self.error_inputs(program_unit, "unit-program")
@@ -1274,7 +1512,13 @@ class ModuleUnitCompiler:
         dependencies = interfaces.dependencies(source, groups)
         program_digest = self._program_facts_digest(analyzed, facts, source)
         group_sources, group_lines = self._group_sources(source, groups)
-        context = self._cache_context(options, source.native_plan.target.label, self._native_defines)
+        context = self._cache_context(
+            options,
+            source.native_plan.target.label,
+            self._native_defines,
+            stdlib_archive.digest if stdlib_archive is not None else "",
+        )
+        group_shards, group_class_plans = self._plan_shards(analyzed, groups, facts)
         # Preserve both existing semantic authorities until their contents,
         # not just their framing, have converged with the self-hosted owner.
         states: list[_GroupState] = []
@@ -1282,29 +1526,45 @@ class ModuleUnitCompiler:
             program_identity = self.scoped_program_identity(
                 interfaces.scoped_digest(dependencies[name]), program_digest
             )
-            identity = self._cache_key(context, name, group_sources.get(name, ""), program_identity)
-            state = _GroupState(name, identity, lines=group_lines.get(name, 0))
-            payload = store.load_module_artifacts(identity, input_path)
-            state.record = (
-                ModuleUnitRecord.from_text(payload.record, payload.text, name) if payload is not None else None
-            )
-            if state.record is not None and (
-                payload.interface_header != interfaces.group_header(name)
-                or payload.link_plan_fragment
-                != NativeLinkPlan.module_fragment(self.unit_name(name), state.record.text, state.record.kept)
-            ):
-                state.record = None
-            if state.record is not None and state.record.declaration_digest != shared.dependency_digest(
-                state.record.declaration_roots
-            ):
-                state.record = None
-            # A unit that copied another group's bodies or positions is exact
-            # only while that group's source is unchanged.
-            if state.record is not None and any(
-                group_sources.get(group) != digest for group, digest in state.record.consulted_sources.items()
-            ):
-                state.record = None
-            states.append(state)
+            shards = group_shards.get(name, 1)
+            base_lines = group_lines.get(name, 0)
+            gen_weight = group_class_plans.get(name, 0) * 120
+            shard_weight = (base_lines + gen_weight) // shards
+            for shard in range(shards):
+                state_name = name if shard == 0 else f"{name}#shard:{shard}"
+                key_group = f"{name}#shard:{shard}/{shards}" if shards > 1 else name
+                identity = self._cache_key(context, key_group, group_sources.get(name, ""), program_identity)
+                state = _GroupState(
+                    state_name,
+                    identity,
+                    base_group=name,
+                    shard_index=shard,
+                    shard_count=shards,
+                    lines=shard_weight,
+                )
+                payload = store.load_module_artifacts(identity, input_path)
+                state.record = (
+                    ModuleUnitRecord.from_text(payload.record, payload.text, state_name)
+                    if payload is not None
+                    else None
+                )
+                if state.record is not None and (
+                    payload.interface_header != interfaces.group_header(name)
+                    or payload.link_plan_fragment
+                    != NativeLinkPlan.module_fragment(self.unit_name(state_name), state.record.text, state.record.kept)
+                ):
+                    state.record = None
+                if state.record is not None and state.record.declaration_digest != shared.dependency_digest(
+                    state.record.declaration_roots
+                ):
+                    state.record = None
+                # A unit that copied another group's bodies or positions is exact
+                # only while that group's source is unchanged.
+                if state.record is not None and any(
+                    group_sources.get(group) != digest for group, digest in state.record.consulted_sources.items()
+                ):
+                    state.record = None
+                states.append(state)
 
         lowering = (analyzed, filename, options, source_map, groups, facts)
         local = ModuleUnitWorker(self, lowering, shared)
@@ -1331,7 +1591,10 @@ class ModuleUnitCompiler:
                 inputs = [(self.unit_name(state.name), state if state.stale else state.record) for state in states]
                 rules = [("unit-program", program_rules), *((name, row.effect_clauses) for name, row in inputs)]
                 error_solution, owned_entries = self._solve_errors(
-                    rules, program_raises or any(row.has_raise for _, row in inputs), facts
+                    rules,
+                    program_raises or any(row.has_raise for _, row in inputs),
+                    facts,
+                    stdlib_archive=stdlib_archive,
                 )
                 for state in reused:
                     recorded = {name for name in state.record.exports if name.startswith("__btrc_entry_")}
@@ -1404,7 +1667,7 @@ class ModuleUnitCompiler:
                     consulted_sources={
                         group: group_sources[group]
                         for group in reply["sources"]
-                        if group != state.name and group in group_sources
+                        if group != state.base_group and group in group_sources
                     },
                 )
                 # A unit naming a hosted name its row lacks fails the compile
@@ -1416,7 +1679,7 @@ class ModuleUnitCompiler:
                         record.to_text(),
                         record.text,
                         input_path,
-                        interface_header=interfaces.group_header(state.name),
+                        interface_header=interfaces.group_header(state.base_group),
                         link_plan_fragment=NativeLinkPlan.module_fragment(
                             self.unit_name(state.name), record.text, record.kept
                         ),
@@ -1439,6 +1702,8 @@ class ModuleUnitCompiler:
                 self._workers = None
         for state in states:
             helpers.update(state.record.helpers)
+        if stdlib_archive is not None:
+            helpers -= stdlib_archive.archive_helpers
         program_unit.runtime_roots.update(helpers)
         analysis = ErrorEffectAnalysis(program_unit, self._runtime_catalog, HOSTED_ABI)
         program_solution = analysis.unit_solution("unit-program", error_solution.project(program_mentions))
@@ -1447,24 +1712,33 @@ class ModuleUnitCompiler:
         # Only this owner refuses, over every unit's surviving references.
         hosted.extend(IROptimizer.unavailable_hosted_references(program_unit, self.unavailable_hosted()))
         IROptimizer.refuse_unavailable_references(hosted, self._target)
+        if stdlib_archive is not None:
+            stdlib_archive.partition(program_unit)
         self.finalize_unit(program_unit)
         timed(profile, "optimize", start)
 
         start = time.perf_counter()
         emitted = [(self.unit_name(state.name), state.record.text) for state in states if state.record.kept]
         if program_unit.helper_decls:
-            emitted.insert(0, (RUNTIME_UNIT_NAME, CEmitter().emit_runtime_unit(shared.runtime_module(program_unit))))
+            runtime_mod = shared.runtime_module(program_unit)
+            if stdlib_archive is not None:
+                archive_inc = IRInclude(header=stdlib_archive.header_name, is_system=False)
+                if archive_inc not in runtime_mod.preprocessor_decls:
+                    runtime_mod.preprocessor_decls = [archive_inc, *runtime_mod.preprocessor_decls]
+            emitted.insert(0, (RUNTIME_UNIT_NAME, CEmitter().emit_runtime_unit(runtime_mod)))
         if options.debug and options.generated_c_path:
             program_unit.debug_cfile = os.path.abspath(options.generated_c_path)
         primary = CEmitter().emit_module_unit(program_unit)
         timed(profile, "emit", start)
+        lowered_bases = {state.base_group or state.name for state in states if state.name in lowered}
+        all_bases = {state.base_group or state.name for state in states}
         return ModuleUnitBuild(
             program=program_unit,
             primary=primary,
             units=tuple(text for _name, text in emitted),
             unit_names=tuple(name for name, _text in emitted),
-            lowered=tuple(sorted(lowered)),
-            reused=tuple(sorted(state.name for state in states if state.name not in lowered)),
+            lowered=tuple(sorted(lowered_bases)),
+            reused=tuple(sorted(all_bases - lowered_bases)),
             worker_profiles=worker_profiles,
         )
 
@@ -1531,7 +1805,22 @@ class ModuleUnitCompiler:
     def _lower_groups(self, workers, states: Sequence[_GroupState]) -> None:
         """Lower each group on a worker, largest first so none ends the run alone."""
         order = sorted(states, key=lambda state: -state.lines)
-        replies = self._exchange(workers, [(-1, {"op": "lower", "group": state.name}) for state in order])
+        replies = self._exchange(
+            workers,
+            [
+                (
+                    -1,
+                    {
+                        "op": "lower",
+                        "group": state.name,
+                        "base": state.base_group or state.name,
+                        "shard": state.shard_index,
+                        "shards": state.shard_count,
+                    },
+                )
+                for state in order
+            ],
+        )
         for state, (worker, reply) in zip(order, replies, strict=True):
             state.stale = True
             state.worker = worker
@@ -1704,6 +1993,9 @@ class ModuleUnitCompiler:
         facts,
         *,
         unit_facts: ModuleLoweringFacts | None = None,
+        shard_index: int = 0,
+        shard_count: int = 1,
+        unit_key: str | None = None,
     ) -> IRModule:
         """Lower only what one group owns; shared declarations are merged later."""
         unit = self._lower(
@@ -1716,10 +2008,14 @@ class ModuleUnitCompiler:
             facts,
             unit_facts=unit_facts,
             declarations_elsewhere=True,
+            shard_index=shard_index,
+            shard_count=shard_count,
             native_defines=self._native_defines,
         )
         if options.debug and name != CompilationGroups.PROGRAM:
-            unit.debug_cfile = f"{NativeLinkPlan.output_prefix(options.units_prefix or '')}.{self.unit_name(name)}.c"
+            unit.debug_cfile = (
+                f"{NativeLinkPlan.output_prefix(options.units_prefix or '')}.{self.unit_name(unit_key or name)}.c"
+            )
         return unit
 
     @staticmethod
@@ -1728,8 +2024,16 @@ class ModuleUnitCompiler:
             state.record = None
 
     @staticmethod
-    def _solve_errors(units: list[tuple[str, tuple[ErrorClause, ...]]], raises: bool, facts: ProgramLoweringFacts):
+    def _solve_errors(
+        units: list[tuple[str, tuple[ErrorClause, ...]]],
+        raises: bool,
+        facts: ProgramLoweringFacts,
+        *,
+        stdlib_archive: StdlibArchivePartition | None = None,
+    ):
         clauses = [rule for _, rules in units for rule in rules]
+        if stdlib_archive is not None:
+            clauses.extend(stdlib_archive.effect_clauses)
         if raises:
             clauses.append(ErrorClause("E", "1"))
         solution = ErrorEffectAnalysis.solve_units(clauses)
@@ -1745,6 +2049,8 @@ class ModuleUnitCompiler:
                     owners.setdefault(rule.first[2:], owner)
         entries: dict[str, set[str]] = {}
         for target, owner in owners.items():
+            if stdlib_archive is not None and stdlib_archive.owns_function(target):
+                continue
             thunk = "__btrc_entry_" + target
             if solution.may_throw(target) or solution.holds(ErrorEffectAnalysis.entry_handler(thunk)):
                 entries.setdefault(owner, set()).add(thunk)
@@ -1849,7 +2155,12 @@ class ModuleUnitWorker:
         operation = request["op"]
         group = request["group"]
         if operation == "lower":
-            return self._lower(group)
+            return self._lower(
+                group,
+                base_group=request.get("base", group),
+                shard_index=request.get("shard", 0),
+                shard_count=request.get("shards", 1),
+            )
         unit = self._units[group]
         if operation == "realtime":
             return {"pending": IRVerifier.prove_realtime_within(unit, request["names"], request["paths"])}
@@ -1857,18 +2168,30 @@ class ModuleUnitWorker:
             return self._finish(group, unit, request)
         raise CodegenError(f"unknown module-unit request {operation!r}")
 
-    def _lower(self, group: str) -> dict:
+    def _lower(self, group: str, *, base_group: str = "", shard_index: int = 0, shard_count: int = 1) -> dict:
         analyzed, filename, options, source_map, groups, facts = self._lowering
         unit_facts = ModuleLoweringFacts()
         unit = self._compiler.lower_group(
-            analyzed, filename, options, source_map, groups, group, facts, unit_facts=unit_facts
+            analyzed,
+            filename,
+            options,
+            source_map,
+            groups,
+            base_group or group,
+            facts,
+            unit_facts=unit_facts,
+            shard_index=shard_index,
+            shard_count=shard_count,
+            unit_key=group,
         )
-        # Only the program unit's adapter units reach the link plan; one a
-        # group lowered would be dropped and fail the link.
-        if unit.native_units:
+        # Only the program unit's adapter units reach the link plan; declarations
+        # already copied every native sidecar unit into program_unit.native_units.
+        unexpected_native = set(unit.native_units) - self._compiler._declarations_native_units
+        if unexpected_native:
             raise CodegenError(
-                f"native adapters belong to the program unit; group {group!r} lowered {sorted(unit.native_units)}"
+                f"native adapters belong to the program unit; group {group!r} lowered {sorted(unexpected_native)}"
             )
+        unit.native_units.clear()
         self._declaration_roots[group] = self._shared.merge_into(unit)
         self._units[group] = unit
         return {
@@ -1896,7 +2219,24 @@ class ModuleUnitWorker:
         )
         # The owner refuses these over the whole program; a worker only reports.
         hosted = IROptimizer.unavailable_hosted_references(unit, self._compiler.unavailable_hosted())
-        helpers = tuple(sorted(helper.name for helper in unit.helper_decls))
+        archive = self._compiler._stdlib_archive
+        funcs_before = len(unit.function_defs)
+        if archive is not None:
+            archive.partition(unit)
+        if archive is not None and len(unit.function_defs) < funcs_before:
+            helpers = tuple(
+                sorted(
+                    IROptimizer(
+                        unit,
+                        dce=False,
+                        runtime_catalog=self._compiler._runtime_catalog,
+                        freestanding_runtime=self._compiler._freestanding_runtime,
+                    ).referenced_helpers()
+                    - archive.archive_helpers
+                )
+            )
+        else:
+            helpers = tuple(sorted(helper.name for helper in unit.helper_decls))
         self._compiler.finalize_unit(unit)
         # Imported C implementations define symbols outside the btrc AST.
         # Their owning unit must survive even without btrc definitions.

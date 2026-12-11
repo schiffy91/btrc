@@ -725,7 +725,16 @@ class GenericAnalyzer:
             source = self._specialized_node_type(operation.value if compound else operation.right, substitutions)
             if target is None or source is None:
                 continue
-            resolved = self.types.operator_method(target, operation.op[:-1] if compound else operation.op)
+            op = operation.op[:-1] if compound else operation.op
+            resolved = self.types.operator_method(target, op, right_type=source)
+            if resolved is None and not compound:
+                rev = self.types.reverse_operator_method(target, source, op)
+                if rev is not None:
+                    self._select_class_callable(
+                        source,
+                        ClassCallableIdentity.method(source.base, rev[0].name),
+                    )
+                    continue
             if resolved is None:
                 continue
             method, method_substitutions = resolved

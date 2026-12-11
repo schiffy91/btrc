@@ -27,7 +27,7 @@ class KeyChord {
 	}
 
 	/// The modifier menus and shortcuts lead with on this target.
-	class bool primaryIsCommand() { return Platform.isApple(); }
+	class bool primaryIsCommand() { return Platform.primaryModifierIsCommand(); }
 
 	/// A press or a repeat of the key with exactly the chord's modifiers.
 	public bool matches(AppKeyboardEvent event) {
@@ -78,7 +78,7 @@ class KeyChord {
 	}
 
 	/// Returns the canonical names recognized by the key chord parser.
-	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown", "\\"]; }
+	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown", "\\", "F10", "Menu"]; }
 
 	/// Returns the canonical text spelling of a portable key.
 	class string keyName(AppKeyCode key) {

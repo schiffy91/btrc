@@ -23,7 +23,7 @@ import ./Ownership.btrc;
 import ./Storage.btrc;
 import ./Types.btrc;
 
-class SemanticValidator {
+class SemanticValidator implements IParallelBodyTask {
 	private Node program;
 	private SemanticValidationState state;
 	private TypeValidator types;
@@ -37,6 +37,7 @@ class SemanticValidator {
 	private ControlFlowValidator controlFlow;
 	private DeclarationValidator declarations;
 	private IValidationRecords? records = null;
+	private IParallelBodyRunner? parallelRunner = null;
 
 	public SemanticValidator(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceMacroRules macroRules, OperatorSemantics operators, CycleSemantics cycles, SourceRuntimeSymbols sourceRuntimeSymbols, SemanticTypeSystem semanticTypes, DeclarationRegistry declarationRegistry, ExpressionTypeResolver expressionTypes, GpuTypedCalls gpuCalls) {
 		self.program = program;
@@ -136,14 +137,137 @@ class SemanticValidator {
 				self.controlFlow.validateArrayBound(declaration.type, "Global '" + declaration.name + "'", "global", declaration, globals);
 			}
 		}
-		index = 0;
-		while (index < self.program.declarations().length) {
-			Node declaration = self.program.declarations().get(index);
+		self.validateAllBodies(globals);
+		BtrccPhaseTimer.mark("v-bodies");
+	}
+
+	public void useParallelRunner(IParallelBodyRunner? runner) { self.parallelRunner = runner; }
+
+	private bool hasWorkToValidate(Node declaration) {
+		if (declaration.kind == NK_FUNCTION_DECL) {
+			if (declaration.gpu != null) { return false; }
+			return declaration.bodyNode != null && self.state.analyzed.bodyReached(declaration.bodyNode);
+		}
+		if (declaration.kind == NK_CLASS_DECL) {
+			if (declaration.members().length == 0 && declaration.parentGenericArgs().length == 0) { return false; }
+			for member in declaration.members() {
+				if (member.kind == NK_FIELD_DECL && member.initializer != null) { return true; }
+				if (member.kind == NK_METHOD_DECL && member.gpu == null && member.bodyNode != null && self.state.analyzed.bodyReached(member.bodyNode)) { return true; }
+				if (member.kind == NK_PROPERTY_DECL && ((member.getterBody != null && self.state.analyzed.bodyReached(member.getterBody)) || (member.setterBody != null && self.state.analyzed.bodyReached(member.setterBody)))) { return true; }
+			}
+		}
+		return false;
+	}
+
+	private class int memberBodyWeight(Node member) {
+		Node? body = member.bodyNode;
+		if (body == null && member.kind == NK_PROPERTY_DECL) { body = member.getterBody != null ? member.getterBody : member.setterBody; }
+		if (body == null) { return 1; }
+		int weight = 0;
+		Vector<Node> stack = [body];
+		while (stack.length > 0) {
+			Node cur = stack.pop();
+			weight = weight + 1;
+			Vector<Node>? stmts = cur.statementsStorage;
+			if (stmts != null) { for s in stmts { stack.push(s); } }
+			Vector<Node>? cases = cur.casesStorage;
+			if (cases != null) { for c in cases { stack.push(c); } }
+			Vector<Node>? caseBody = cur.bodyNodeListStorage;
+			if (caseBody != null) { for s in caseBody { stack.push(s); } }
+			if (cur.thenBlock != null) { stack.push(cur.thenBlock); }
+			if (cur.elseBlock != null) { stack.push(cur.elseBlock); }
+			if (cur.ifStmt != null) { stack.push(cur.ifStmt); }
+			if (cur.bodyNode != null) { stack.push(cur.bodyNode); }
+			if (cur.tryBlock != null) { stack.push(cur.tryBlock); }
+			if (cur.catchBlock != null) { stack.push(cur.catchBlock); }
+			if (cur.finallyBlock != null) { stack.push(cur.finallyBlock); }
+		}
+		return weight;
+	}
+
+	private void validateAllBodies(Map<string, Node> globals) {
+		IParallelBodyRunner? runner = self.parallelRunner;
+		Vector<Node> allDecls = self.program.declarations();
+		Vector<int> declIndices = [];
+		Vector<int> memberStarts = [];
+		Vector<int> memberEnds = [];
+		Vector<int> weights = [];
+		Map<int, int> firstTask = {};
+		Map<int, int> taskCount = {};
+		bool anySharded = false;
+		if (runner != null) {
+			IValidationRecords? records = self.records;
+			for (int index = 0; index < allDecls.length; index++) {
+				Node declaration = allDecls.get(index);
+				if (declaration.kind != NK_FUNCTION_DECL && declaration.kind != NK_CLASS_DECL) { continue; }
+				if (records != null && records.reusable(declaration)) { continue; }
+				if (!self.hasWorkToValidate(declaration)) { continue; }
+				firstTask.put(index, declIndices.length);
+				if (declaration.kind == NK_CLASS_DECL && declaration.members().length >= 6) {
+					Vector<Node> mems = declaration.members();
+					int total = mems.length;
+					Vector<int> mw = [];
+					int totalWeight = 0;
+					for mem in mems {
+						int w = SemanticValidator.memberBodyWeight(mem);
+						mw.push(w);
+						totalWeight = totalWeight + w;
+					}
+					if (totalWeight >= 180 || total >= 60) {
+						anySharded = true;
+						int targetSlice = totalWeight / 16;
+						if (targetSlice < 35) { targetSlice = 35; }
+						int count = 0;
+						int start = 0;
+						while (start < total) {
+							int end = start + 1;
+							int acc = mw.get(start);
+							while (end < total && acc < targetSlice && acc + mw.get(end) <= targetSlice * 2) {
+								acc = acc + mw.get(end);
+								end = end + 1;
+							}
+							declIndices.push(index);
+							memberStarts.push(start);
+							memberEnds.push(end);
+							weights.push(acc);
+							count = count + 1;
+							start = end;
+						}
+						taskCount.put(index, count);
+					} else {
+						declIndices.push(index);
+						memberStarts.push(0);
+						memberEnds.push(-1);
+						weights.push(totalWeight);
+						taskCount.put(index, 1);
+					}
+				} else {
+					declIndices.push(index);
+					memberStarts.push(0);
+					memberEnds.push(-1);
+					weights.push(declaration.kind == NK_CLASS_DECL ? declaration.members().length + 1 : SemanticValidator.memberBodyWeight(declaration));
+					taskCount.put(index, 1);
+				}
+			}
+		}
+		Vector<ParallelBodyOutcome> outcomes = [];
+		bool ranParallel = false;
+		if (runner != null && (declIndices.length >= 16 || anySharded)) {
+			outcomes = runner.run(self.program, declIndices, memberStarts, memberEnds, weights, self);
+			ranParallel = outcomes.length == declIndices.length;
+		}
+		int index = 0;
+		while (index < allDecls.length) {
+			Node declaration = allDecls.get(index);
 			/* Each declaration's bodies start reachable and know no non-null facts. */
 			self.controlFlow.flow.enterBody();
 			int literals = self.expressions.inferredLiteralMark();
 			if (declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_CLASS_DECL) {
-				self.validateBodies(declaration);
+				if (ranParallel && firstTask.has(index)) {
+					self.applyParallelBodies(declaration, outcomes, firstTask.get(index), taskCount.get(index));
+				} else {
+					self.validateBodies(declaration);
+				}
 			} else if (declaration.kind == NK_VAR_DECL_STMT) {
 				/* Always live: cheap, and it extends `globals` for later
 				 * globals, which a record does not carry. */
@@ -154,7 +278,83 @@ class SemanticValidator {
 			self.expressions.checkInferredLiterals(literals);
 			index = index + 1;
 		}
-		BtrccPhaseTimer.mark("v-bodies");
+	}
+
+	private void applyParallelBodies(Node declaration, Vector<ParallelBodyOutcome> outcomes, int startTask, int count) {
+		bool fallback = false;
+		for (int offset = 0; offset < count; offset++) {
+			ParallelBodyOutcome outcome = outcomes.get(startTask + offset);
+			if (outcome.status == 2) {
+				fprintf(stderr, "%s\n", outcome.error);
+				exit(1);
+			}
+			if (outcome.status != 0) {
+				fallback = true;
+				break;
+			}
+		}
+		if (fallback) {
+			self.validateBodies(declaration);
+			return;
+		}
+		string previousClass = self.state.analyzed.activeValidatedClass;
+		if (declaration.kind == NK_CLASS_DECL) { self.state.analyzed.activeValidatedClass = declaration.name; }
+		int deferredBefore = self.names.deferredReferenceCount();
+		bool replayedAll = true;
+		for (int offset = 0; offset < count; offset++) {
+			if (!self.replay(outcomes.get(startTask + offset).facts)) {
+				replayedAll = false;
+				break;
+			}
+		}
+		if (!replayedAll) {
+			self.names.truncateDeferredReferences(deferredBefore);
+			self.state.analyzed.activeValidatedClass = previousClass;
+			self.validateBodies(declaration);
+			return;
+		}
+		IValidationRecords? records = self.records;
+		if (records != null && records.journals(RECORD_PHASE_VALIDATE, declaration)) {
+			StringBuilder encodedBuf = StringBuilder();
+			Vector<string> foreignFiles = [];
+			for (int offset = 0; offset < count; offset++) {
+				ParallelBodyOutcome item = outcomes.get(startTask + offset);
+				encodedBuf.append(item.encodedText);
+				for file in item.foreignFiles { foreignFiles.push(file); }
+			}
+			if (!records.finishEncoded(RECORD_PHASE_VALIDATE, declaration, encodedBuf.toString(), foreignFiles)) {
+				ValidationJournal combined = ValidationJournal();
+				for (int offset = 0; offset < count; offset++) {
+					for fact in outcomes.get(startTask + offset).facts { combined.facts.push(fact); }
+				}
+				if (!records.finish(RECORD_PHASE_VALIDATE, declaration, combined)) {
+					self.state.analyzed.activeValidatedClass = previousClass;
+					TypeValidator.fail("Validation record disagrees with live validation", declaration);
+				}
+			}
+		}
+		self.state.analyzed.activeValidatedClass = previousClass;
+	}
+
+	public bool runSlice(int declarationIndex, int memberStart, int memberEnd, ValidationJournal journal) {
+		Node declaration = self.program.declarations().get(declarationIndex);
+		string previousClass = self.state.analyzed.activeValidatedClass;
+		if (declaration.kind == NK_CLASS_DECL) { self.state.analyzed.activeValidatedClass = declaration.name; }
+		int beforeGpu = self.state.gpuCalls.count();
+		self.controlFlow.flow.enterBody();
+		int literals = self.expressions.inferredLiteralMark();
+		self.state.analyzed.journal = journal;
+		if (declaration.kind == NK_FUNCTION_DECL) {
+			self.declarations.validateCallableBody(declaration, null);
+		} else if (memberEnd < 0) {
+			self.declarations.validateClassBodies(declaration);
+		} else {
+			self.declarations.validateClassBodiesRange(declaration, memberStart, memberEnd, memberStart == 0);
+		}
+		self.expressions.checkInferredLiterals(literals);
+		self.state.analyzed.journal = null;
+		self.state.analyzed.activeValidatedClass = previousClass;
+		return self.state.gpuCalls.count() == beforeGpu;
 	}
 
 	public void validateExpanded(Node program) {
@@ -176,11 +376,16 @@ class SemanticValidator {
 	 * its group has one, otherwise validated live (and journaled for a
 	 * record when one is wanted). */
 	private void validateBodies(Node declaration) {
+		string previousClass = self.state.analyzed.activeValidatedClass;
+		if (declaration.kind == NK_CLASS_DECL) { self.state.analyzed.activeValidatedClass = declaration.name; }
 		IValidationRecords? records = self.records;
 		if (records != null) {
 			Vector<ValidationFact>? facts = records.recorded(RECORD_PHASE_VALIDATE, declaration);
 			if (facts != null) {
-				if (self.replay(facts)) { return; }
+				if (self.replay(facts)) {
+					self.state.analyzed.activeValidatedClass = previousClass;
+					return;
+				}
 				records.abandon(declaration);
 			}
 			if (records.journals(RECORD_PHASE_VALIDATE, declaration)) {
@@ -189,12 +394,15 @@ class SemanticValidator {
 				self.validateLive(declaration);
 				self.state.analyzed.journal = null;
 				if (!records.finish(RECORD_PHASE_VALIDATE, declaration, journal)) {
+					self.state.analyzed.activeValidatedClass = previousClass;
 					TypeValidator.fail("Validation record disagrees with live validation", declaration);
 				}
+				self.state.analyzed.activeValidatedClass = previousClass;
 				return;
 			}
 		}
 		self.validateLive(declaration);
+		self.state.analyzed.activeValidatedClass = previousClass;
 	}
 
 	private void validateLive(Node declaration) {
@@ -225,6 +433,8 @@ class SemanticValidator {
 			}
 			if (fact.kind == VALIDATION_HOSTED_CALL) {
 				self.state.analyzed.recordHostedCall(node);
+			} else if (fact.kind == VALIDATION_GPU_VALUE_CALL) {
+				self.state.analyzed.recordGpuValueCall(node);
 			} else if (fact.kind == VALIDATION_JUMP_BODY) {
 				if (node.kind != NK_BLOCK) { return false; }
 				self.state.analyzed.recordJumpBody(node);

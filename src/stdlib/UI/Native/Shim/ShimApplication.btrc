@@ -463,8 +463,12 @@ class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetire
 
 	public ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey) {
 		self.requireUIThread();
-		var result = self._scheduler.schedule(work, btrcShimTicksNS(), delaySeconds, policy, replacementKey);
-		if (result != null) { self.signalTurn(); self.updateHostDeadline(); }
+		unsigned long long now = btrcShimTicksNS();
+		var result = self._scheduler.schedule(work, now, delaySeconds, policy, replacementKey);
+		if (result != null) {
+			if (delaySeconds <= 0.0 || self._scheduler.runnable(now)) { self.signalTurn(); }
+			self.updateHostDeadline();
+		}
 		return result;
 	}
 

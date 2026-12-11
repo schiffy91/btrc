@@ -1,0 +1,240 @@
+//! Typed TOML reading helpers for declarative `btrc.toml` workspace manifests.
+//!
+//! Wraps `Library.Core.Data.TOML` (`TOMLDocument`, `TOMLTable`, `TOMLValue`)
+//! with manifest-oriented accessors, key validation, and ordered subtable /
+//! inline-table readers that preserve exact `file:line: path` diagnostics.
+
+import Library.Core.Data.TOML;
+import Library.System.FileSystem;
+
+/// One named subtable extracted from a section such as `[bin.<name>]`,
+/// `[tests.<name>]`, or `[task.<name>]`.
+class NamedTomlTable {
+	public string name;
+	public TOMLTable table;
+
+	public NamedTomlTable(string name, TOMLTable table) {
+		self.name = name;
+		self.table = table;
+	}
+}
+
+/// One ordered key-value string entry from an inline table such as `env = { ... }`.
+class KeyValueEntry {
+	public string key;
+	public string value;
+
+	public KeyValueEntry(string key, string value) {
+		self.key = key;
+		self.value = value;
+	}
+}
+
+/// One ordered key -> string-list entry from an inline table such as `layers = { ... }`.
+class StringListEntry {
+	public string key;
+	public Vector<string> values;
+
+	public StringListEntry(string key, Vector<string> values) {
+		self.key = key;
+		self.values = values;
+	}
+}
+
+/// Manifest-focused TOML 1.0 parser and typed accessor utilities.
+class ManifestToml {
+	/// Loads and parses a TOML manifest from disk.
+	///
+	/// @throws a diagnostic when the file is missing, unreadable, or malformed TOML
+	class TOMLTable loadFile(string path) {
+		if (path == null || path.isEmpty()) {
+			throw "manifest path cannot be empty";
+		}
+		if (!FileSystem.isFile(path)) {
+			throw f"{path}: manifest file does not exist";
+		}
+		return TOMLDocument.load(path);
+	}
+
+	/// Parses TOML text directly under the given source name.
+	class TOMLTable parseText(string content, string source = "btrc.toml") { return TOMLDocument.parse(content, source); }
+
+	/// Rejects any key in `table` that is not in `allowed`, throwing a
+	/// diagnostic pinned to the offending value's file and line number.
+	class void rejectUnknownKeys(TOMLTable table, Vector<string> allowed, string sectionLabel) {
+		for key in table {
+			bool known = false;
+			for candidate in allowed {
+				if (candidate == key) {
+					known = true;
+					break;
+				}
+			}
+			if (!known) {
+				TOMLValue? value = table.entry(key);
+				string where = value != null ? value.location() : f"{table.source}:{table.line}: {key}";
+				throw f"{where}: unexpected key '{key}' in {sectionLabel}";
+			}
+		}
+	}
+
+	/// Reads an optional string directly from `table` without dotted-path splitting.
+	class string optionalString(TOMLTable table, string key, string fallback = "") {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return fallback; }
+		return value.asString();
+	}
+
+	/// Reads a required non-empty string directly from `table`.
+	class string requireNonEmptyString(TOMLTable table, string key, string sectionLabel) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) {
+			throw f"{table.source}:{table.line}: {sectionLabel}: required key '{key}' is missing";
+		}
+		string text = value.asString().trim();
+		if (text.isEmpty()) {
+			throw f"{value.location()}: '{key}' must be a non-empty string";
+		}
+		return text;
+	}
+
+	/// Reads an optional boolean directly from `table`.
+	class bool optionalBool(TOMLTable table, string key, bool fallback) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return fallback; }
+		return value.asBool();
+	}
+
+	/// Reads an optional boolean tri-state: `-1` (unset), `0` (false), `1` (true).
+	class int optionalBoolTriState(TOMLTable table, string key) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return -1; }
+		return value.asBool() ? 1 : 0;
+	}
+
+	/// Reads an optional positive integer directly from `table`.
+	class int optionalPositiveInt(TOMLTable table, string key, int fallback) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return fallback; }
+		int parsed = value.asInt();
+		if (parsed < 1) {
+			throw f"{value.location()}: expected a positive integer, found {parsed}";
+		}
+		return parsed;
+	}
+
+	/// Reads an optional non-negative integer (`>= 0`) directly from `table`.
+	class int optionalNonNegativeInt(TOMLTable table, string key, int fallback) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return fallback; }
+		int parsed = value.asInt();
+		if (parsed < 0) {
+			throw f"{value.location()}: expected a non-negative integer, found {parsed}";
+		}
+		return parsed;
+	}
+
+	/// Reads `jobs` which may be `"auto"` (returns `0`) or an integer `1..64`.
+	class int optionalJobs(TOMLTable table, string key) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return 0; }
+		if (value.kind() == TOMLKind.TOML_STRING) {
+			string text = value.asString().trim();
+			if (text == "auto") { return 0; }
+			throw f"{value.location()}: expected \"auto\" or a positive integer, found \"{text}\"";
+		}
+		if (value.kind() == TOMLKind.TOML_INTEGER) {
+			int count = value.asInt();
+			if (count < 1 || count > 64) {
+				throw f"{value.location()}: jobs must be between 1 and 64, found {count}";
+			}
+			return count;
+		}
+		throw f"{value.location()}: expected \"auto\" or an integer, found {value.describe()}";
+	}
+
+	/// Reads an optional array of strings directly from `table`.
+	class Vector<string> optionalStringArray(TOMLTable table, string key) {
+		Vector<string> result = [];
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return result; }
+		TOMLArray array = value.asArray();
+		for item in array {
+			result.push(item.asString());
+		}
+		return result;
+	}
+
+	/// Reads a required non-empty array of strings directly from `table`.
+	class Vector<string> requireNonEmptyStringArray(TOMLTable table, string key, string sectionLabel) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) {
+			throw f"{table.source}:{table.line}: {sectionLabel}: required key '{key}' is missing";
+		}
+		TOMLArray array = value.asArray();
+		if (array.length == 0) {
+			throw f"{value.location()}: '{key}' must not be empty";
+		}
+		Vector<string> result = [];
+		for item in array {
+			result.push(item.asString());
+		}
+		return result;
+	}
+
+	/// Reads an optional table of `key = "string"` pairs (preserving declaration order).
+	class Vector<KeyValueEntry> optionalStringTable(TOMLTable table, string key) {
+		Vector<KeyValueEntry> entries = [];
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return entries; }
+		TOMLTable sub = value.asTable();
+		for itemKey in sub {
+			TOMLValue? itemVal = sub.entry(itemKey);
+			if (itemVal != null) {
+				entries.push(KeyValueEntry(itemKey, itemVal.asString()));
+			}
+		}
+		return entries;
+	}
+
+	/// Reads an optional table of `key = ["a", "b"]` entries (preserving declaration order).
+	class Vector<StringListEntry> optionalStringListTable(TOMLTable table, string key) {
+		Vector<StringListEntry> entries = [];
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return entries; }
+		TOMLTable sub = value.asTable();
+		for itemKey in sub {
+			TOMLValue? itemVal = sub.entry(itemKey);
+			if (itemVal != null) {
+				TOMLArray array = itemVal.asArray();
+				Vector<string> values = [];
+				for elem in array {
+					values.push(elem.asString());
+				}
+				entries.push(StringListEntry(itemKey, values));
+			}
+		}
+		return entries;
+	}
+
+	/// Reads an optional direct subtable from `table`.
+	class TOMLTable? optionalTable(TOMLTable table, string key) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { return null; }
+		return value.asTable();
+	}
+
+	/// Reads every `[section.<name>]` subtable under `root[section]` in file order.
+	class Vector<NamedTomlTable> readNamedSubtables(TOMLTable root, string section) {
+		Vector<NamedTomlTable> result = [];
+		TOMLTable? container = ManifestToml.optionalTable(root, section);
+		if (container == null) { return result; }
+		for name in container {
+			TOMLValue? entry = container.entry(name);
+			if (entry != null) {
+				result.push(NamedTomlTable(name, entry.asTable()));
+			}
+		}
+		return result;
+	}
+}

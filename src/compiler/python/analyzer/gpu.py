@@ -80,6 +80,7 @@ from src.compiler.python.syntax.ast.generated import (
     WhileStmt,
 )
 
+from .dsp import DSP_CMATH_TO_GPU, DSP_MATH_GPU
 from .value_generics import ValueGenericEvaluator
 
 if TYPE_CHECKING:
@@ -2510,6 +2511,11 @@ class GpuBodyTyper:
     def call(self, call: CallExpr) -> GpuNode | None:
         callee = call.callee
         if isinstance(callee, FieldAccessExpr):
+            if isinstance(callee.obj, Identifier) and callee.obj.name == "Math" and callee.field in DSP_MATH_GPU:
+                arguments = self.arguments(call)
+                if arguments is None:
+                    return None
+                return self.builtin_call(call, DSP_MATH_GPU[callee.field], arguments)
             return self.member_call(call, callee)
         if not isinstance(callee, Identifier):
             self.not_allowed("an indirect call", call)
@@ -2518,6 +2524,11 @@ class GpuBodyTyper:
         if self.lookup(name) is not None:
             self.not_allowed("an indirect call", call)
             return None
+        if name in DSP_CMATH_TO_GPU:
+            arguments = self.arguments(call)
+            if arguments is None:
+                return None
+            return self.builtin_call(call, DSP_CMATH_TO_GPU[name], arguments)
         constructed = self.catalog.value_type(name)
         if (constructed is not None and not constructed.is_scalar) or name in ("Float16", "BFloat16"):
             return self.construct(call, constructed)

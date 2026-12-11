@@ -78,6 +78,7 @@ enum ValidationFactKind {
 	VALIDATION_JUMP_BODY = 18,
 	VALIDATION_GPU_TYPED_CALL = 19,
 	VALIDATION_CALLABLE_METHOD = 20,
+	VALIDATION_GPU_VALUE_CALL = 21,
 };
 
 /* The per-declaration analysis passes a record covers, in program order:
@@ -174,6 +175,36 @@ interface IValidationRecords {
 	Vector<ValidationFact>? recordedInstance(Node template, string section);
 	bool journalsInstance(Node template);
 	bool finishInstance(Node template, string section, ValidationJournal journal);
+	/* Fast paths accepting a worker's already-encoded journal + foreign file list. */
+	bool finishEncoded(int phase, Node declaration, string encoded, Vector<string> foreignFiles);
+	bool finishInstanceEncoded(Node template, string section, string encoded, Vector<string> foreignFiles);
+}
+
+/* Parallel body-validation task callback executed inside forked workers. */
+interface IParallelBodyTask {
+	bool runSlice(int declarationIndex, int memberStart, int memberEnd, ValidationJournal journal);
+}
+
+/* Outcome of one parallel body-validation task: 0 = ok, 1 = inline fallback, 2 = error. */
+class ParallelBodyOutcome {
+	public int status;
+	public Vector<ValidationFact> facts = [];
+	public string encodedText = "";
+	public Vector<string> foreignFiles = [];
+	public string error = "";
+
+	public ParallelBodyOutcome(int status) { self.status = status; }
+}
+
+/* Parallel read-only verification task executed inside forked workers. */
+interface IParallelCheckTask {
+	void runCheck(int index);
+}
+
+/* Optional host worker runner for parallelizing semantic body validation. */
+interface IParallelBodyRunner {
+	Vector<ParallelBodyOutcome> run(Node program, Vector<int> declIndices, Vector<int> memberStarts, Vector<int> memberEnds, Vector<int> weights, IParallelBodyTask task);
+	bool runChecks(int count, IParallelCheckTask task);
 }
 
 /* Where one brace element of a record initializer lands (C11 6.7.9p17).
@@ -415,6 +446,9 @@ class Analyzed {
 	private Map<string, Vector<string>> descendantLists = {};
 	private bool descendantListsBuilt = false;
 	private int inheritanceTableSize = -1;
+	private int genericInstanceIndexCount = -1;
+	private Map<string, GenInstance> genericInstanceByMangledMap = {};
+	private Map<string, Vector<GenInstance>> genericSubclassesByAncestor = {};
 	/* function name -> the function's return TypeExpr node (NK_TYPE_EXPR) */
 	public Map<string, Node> funcRetTypes;
 	/* set of declared function names (value always "1") */
@@ -551,6 +585,11 @@ class Analyzed {
 	public Map<string, Node> aspectTable = {};
 	/* Synthetic SAM adapter class name -> enclosing owner class name. */
 	public Map<string, string> syntheticClassOwners = {};
+	/* Tracks which class bodies received validation-time generic-constructor or
+	 * method-call-argument writes so post-validation generic closure only
+	 * reopens affected templates instead of all closed instances. */
+	public string activeValidatedClass = "";
+	public Map<string, bool> dirtyValidatedClasses = {};
 
 	public Analyzed() {
 		self.nativeDeclarations = [];
@@ -632,7 +671,10 @@ class Analyzed {
 	/* Validation's side-table writes. Each also journals when a record is
 	 * being built, and a replayed record installs its facts through them. */
 	/* Calls of a built-in value constructor or built-in function (gpu-native.md 2.3, 2.4). */
-	public void recordGpuValueCall(Node call) { self.gpuValueCallKeys.put(AstIdentity.key(call), true); }
+	public void recordGpuValueCall(Node call) {
+		self.gpuValueCallKeys.put(AstIdentity.key(call), true);
+		self.journalFact(VALIDATION_GPU_VALUE_CALL, call, null);
+	}
 
 	/* A typed GPU call or shader refinement met while a record is built
 	 * (gpu-native.md 2.10). GpuTypedCalls holds it, which a replayed record
@@ -685,6 +727,7 @@ class Analyzed {
 
 	public void recordGenericConstructorType(Node call, Node type) {
 		self.genericConstructorTypes.put(AstIdentity.key(call), type);
+		if (!self.activeValidatedClass.isEmpty()) { self.dirtyValidatedClasses.put(self.activeValidatedClass, true); }
 		self.journalFact(VALIDATION_GENERIC_CONSTRUCTOR, call, type);
 	}
 
@@ -700,6 +743,7 @@ class Analyzed {
 	}
 
 	public void recordMethodCallArguments(Node call, Vector<Node> arguments) {
+		if (!self.activeValidatedClass.isEmpty()) { self.dirtyValidatedClasses.put(self.activeValidatedClass, true); }
 		if (self.activeInstance.isEmpty()) {
 			self.methodGenCallArgs.put(AstIdentity.key(call), arguments);
 			ValidationFact? fact = self.journalFact(VALIDATION_CALL_ARGUMENTS, call, null);
@@ -911,11 +955,15 @@ class Analyzed {
 
 	/* Nominal ancestry includes class inheritance and implemented interfaces. */
 	public bool isSubclass(string sub, string base) {
-		if (self.nativeClassLanguage(sub) == "objective-c" || self.nativeClassLanguage(sub) == "c") {
-			if (self.nativeClassLanguage(base) != self.nativeClassLanguage(sub)) { return false; }
-			return sub == base || self.nativeClassIndex.get(sub).nativeAncestors.contains(base);
+		if (sub == base) { return true; }
+		if (self.nativeClassIndex.has(sub)) {
+			string subLang = self.nativeClassIndex.get(sub).language;
+			if (subLang == "objective-c" || subLang == "c") {
+				if (self.nativeClassLanguage(base) != subLang) { return false; }
+				return self.nativeClassIndex.get(sub).nativeAncestors.contains(base);
+			}
 		}
-		return sub == base || self.ancestorsOf(sub).has(base);
+		return self.ancestorsOf(sub).has(base);
 	}
 
 	private void refreshInheritanceIndex() {
@@ -925,6 +973,41 @@ class Analyzed {
 		self.ancestorSets = {};
 		self.descendantLists = {};
 		self.descendantListsBuilt = false;
+		self.genericInstanceIndexCount = -1;
+	}
+
+	private void ensureGenericInstanceIndex() {
+		self.refreshInheritanceIndex();
+		if (self.genericInstanceIndexCount == self.genericInstances.length) { return; }
+		self.genericInstanceIndexCount = self.genericInstances.length;
+		self.genericInstanceByMangledMap = {};
+		self.genericSubclassesByAncestor = {};
+		for instance in self.genericInstances {
+			if (!self.genericInstanceByMangledMap.has(instance.mangled)) {
+				self.genericInstanceByMangledMap.put(instance.mangled, instance);
+			}
+			for ancestor in self.ancestorsOf(instance.base).keys() {
+				if (!self.genericSubclassesByAncestor.has(ancestor)) {
+					Vector<GenInstance> fresh = [];
+					self.genericSubclassesByAncestor.put(ancestor, fresh);
+				}
+				self.genericSubclassesByAncestor.get(ancestor).push(instance);
+			}
+		}
+	}
+
+	public GenInstance? genericInstanceByMangled(string mangled) {
+		self.ensureGenericInstanceIndex();
+		return self.genericInstanceByMangledMap.has(mangled) ? self.genericInstanceByMangledMap.get(mangled) : null;
+	}
+
+	public Vector<GenInstance> genericSubclassesOf(string base) {
+		self.ensureGenericInstanceIndex();
+		if (!self.genericSubclassesByAncestor.has(base)) {
+			Vector<GenInstance> none = [];
+			return none;
+		}
+		return self.genericSubclassesByAncestor.get(base);
 	}
 
 	/* Every name the inheritance walk from `sub` visits, itself included; the
@@ -1028,6 +1111,38 @@ class Analyzed {
 			return self.classMethodIndex.get(key);
 		}
 		return null;
+	}
+
+	/* Every MethodDecl visible on class or generic class `cls` (nearest override first). */
+	public Vector<Node> allClassMethods(string cls) {
+		Vector<Node> result = [];
+		Map<string, bool> seen = {};
+		if (self.classTable.has(cls)) {
+			string? current = cls;
+			Map<string, bool> visited = {};
+			while (current != null && !visited.has(current) && self.classTable.has(current)) {
+				visited.put(current, true);
+				Node decl = self.classTable.get(current);
+				for member in decl.members() {
+					if (member.kind == NK_METHOD_DECL && !seen.has(member.name)) {
+						seen.put(member.name, true);
+						result.push(member);
+					}
+				}
+				current = decl.parent;
+			}
+			return result;
+		}
+		if (self.genericClassTable.has(cls)) {
+			Node decl = self.genericClassTable.get(cls);
+			for member in decl.members() {
+				if (member.kind == NK_METHOD_DECL && !seen.has(member.name)) {
+					seen.put(member.name, true);
+					result.push(member);
+				}
+			}
+		}
+		return result;
 	}
 
 	/* The explicitly marked constructor MethodDecl of class `cls`, or null. */

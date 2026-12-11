@@ -189,6 +189,33 @@
           }
         },
         {
+          "comment": "@dsp and the words the grammar lets follow it",
+          "match": "(@dsp)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@dsp(...) and the words the grammar lets open its clause",
+          "match": "(@dsp)\\s*(\\()\\s*(elementwise|per_track)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
           "comment": "@effect(...) and the words the grammar lets open its clause",
           "match": "(@effect)\\s*(\\()\\s*(requiresCaller|forbids)\\b",
           "captures": {
@@ -336,7 +363,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|vertexInput|must_close|specialize|blocking|position|realtime|requires|resource|ensures|noThrow|noalloc|nothrow|aspect|effect|alloc|state|flat|skip|gpu|ui)\\b",
+          "match": "@(?:vertex_input|vertexInput|must_close|specialize|blocking|position|realtime|requires|resource|ensures|noThrow|noalloc|nothrow|aspect|effect|alloc|state|flat|skip|dsp|gpu|ui)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]
@@ -493,6 +520,14 @@
         },
         {
           "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.contextual.btrc"
+            }
+          }
+        },
+        {
+          "match": "\\b(operator)\\b(?=\\s*(?:\\*|\\+|\\-|\\/))",
           "captures": {
             "1": {
               "name": "keyword.other.contextual.btrc"

@@ -46,6 +46,16 @@ class LoweringProgramFacts {
 	public StdlibReachability? reachability = null;
 	public bool alignmentsComputed = false;
 	public Map<string, int> packAlignments = {};
+	public bool moduleIndexComputed = false;
+	public Vector<string> nativeIncludeHeaders = [];
+	public Map<string, bool> externallyDefinedGlobals = {};
+	public Vector<Node> interfaceDecls = [];
+	public Vector<Node> preprocessorDecls = [];
+	public Map<string, Vector<Node>> enumsByGroup = {};
+	public Map<string, Vector<Node>> declsByGroup = {};
+	public Map<string, Vector<FeNativeImportedDeclaration>> nativeDeclsByGroup = {};
+	public Map<string, Vector<int>> classPlanIndicesByGroup = {};
+	public Map<string, Vector<int>> methodPlanIndicesByGroup = {};
 
 	public LoweringProgramFacts() {}
 }
@@ -106,6 +116,7 @@ class LoweringContext {
 	public Node? currentReturnType;
 	public bool currentReturnOwned;
 	public bool genericBody;
+	public bool dspKernelBody = false;
 	public bool batchExplicitReleases;
 	public bool hasBatchedCycleRelease;
 	public bool collectionEdgeKeeps;
@@ -131,7 +142,10 @@ class LoweringContext {
 	 * unit keeps the whole directive list in source order. Every function and global created while
 	 * lowering a declaration records that declaration's group. */
 	public bool moduleUnits;
+	public LoweringProgramFacts? sharedFacts = null;
 	public string ownedGroup;
+	public int shardIndex;
+	public int shardCount;
 	public bool foreignBody;
 	public bool declarationsElsewhere;
 	public Map<string, string> groupOfFile;
@@ -140,6 +154,75 @@ class LoweringContext {
 	/* Functions named by a per-lowering counter (lambdas, spawn wrappers):
 	 * unit-local even when a declaration's body creates them. */
 	public Map<string, bool> localDefinitions;
+	/* Lexical undo-log stack for scoped variable-type maps during lowering. */
+	private Vector<string> varScopeKeys = [];
+	private Vector<Node> varScopePrev = [];
+	private Vector<bool> varScopeHadPrev = [];
+	private Vector<int> varScopeMarks = [];
+	private Map<string, Node>? pooledVarTypes = null;
+	private bool pooledVarTypesInUse = false;
+	private Vector<string>? cachedGlobalCallableNames = null;
+
+	public Map<string, Node> acquireVarTypes(Map<string, Node> globalVarTypes) {
+		if (!self.pooledVarTypesInUse) {
+			Map<string, Node>? pooled = self.pooledVarTypes;
+			if (pooled == null) {
+				Map<string, Node> fresh = {};
+				fresh.merge(globalVarTypes);
+				self.pooledVarTypes = fresh;
+				pooled = fresh;
+			}
+			self.pooledVarTypesInUse = true;
+			self.enterVarScope();
+			return pooled;
+		}
+		Map<string, Node> copy = {};
+		copy.merge(globalVarTypes);
+		return copy;
+	}
+
+	public void releaseVarTypes(Map<string, Node> vt) {
+		Map<string, Node>? pooled = self.pooledVarTypes;
+		if (self.pooledVarTypesInUse && pooled != null && pooled == vt) {
+			self.leaveVarScope(vt);
+			self.pooledVarTypesInUse = false;
+		}
+	}
+
+	public bool isPooledVarTypes(Map<string, Node> vt) {
+		Map<string, Node>? pooled = self.pooledVarTypes;
+		return pooled != null && pooled == vt;
+	}
+
+	public Vector<string> scopedVarKeys() { return self.varScopeKeys; }
+
+	public Vector<string>? getCachedGlobalCallables() { return self.cachedGlobalCallableNames; }
+
+	public void setCachedGlobalCallables(Vector<string> names) { self.cachedGlobalCallableNames = names; }
+
+	public void enterVarScope() { self.varScopeMarks.push(self.varScopeKeys.length); }
+
+	public void bindVar(Map<string, Node> vars, string name, Node type) {
+		if (self.varScopeMarks.length > 0) {
+			self.varScopeKeys.push(name);
+			bool hadPrev = vars.has(name);
+			self.varScopeHadPrev.push(hadPrev);
+			if (hadPrev) { self.varScopePrev.push(vars.get(name)); }
+		}
+		vars.put(name, type);
+	}
+
+	public void leaveVarScope(Map<string, Node> vars) {
+		int mark = self.varScopeMarks.pop();
+		while (self.varScopeKeys.length > mark) {
+			string key = self.varScopeKeys.pop();
+			if (self.varScopeHadPrev.pop()) {
+				vars.put(key, self.varScopePrev.pop());
+			} else {
+				vars.remove(key);
+			}
+		}
+	}
 
 	public LoweringContext() {
 		self.temporaryNameState = IRTemporaryNames();
@@ -181,6 +264,8 @@ class LoweringContext {
 		self.enumMembers = {};
 		self.moduleUnits = false;
 		self.ownedGroup = "";
+		self.shardIndex = 0;
+		self.shardCount = 1;
 		self.foreignBody = false;
 		self.declarationsElsewhere = false;
 		self.groupOfFile = {};
@@ -191,9 +276,11 @@ class LoweringContext {
 
 	/* Lower only `ownedGroup`'s bodies; `groupOfFile` maps each source file to
 	 * its group, and files outside it belong to the program unit (""). */
-	public void configureModuleUnit(string ownedGroup, Map<string, string> groupOfFile, bool declarationsElsewhere) {
+	public void configureModuleUnit(string ownedGroup, Map<string, string> groupOfFile, bool declarationsElsewhere, int shardIndex = 0, int shardCount = 1) {
 		self.moduleUnits = true;
 		self.ownedGroup = ownedGroup;
+		self.shardIndex = shardIndex;
+		self.shardCount = shardCount > 0 ? shardCount : 1;
 		self.groupOfFile = groupOfFile;
 		self.declarationsElsewhere = declarationsElsewhere;
 	}
@@ -202,6 +289,11 @@ class LoweringContext {
 		if (line <= 0) { return ""; }
 		string file = self.sourceFileForLine(line);
 		if (self.groupOfFile.has(file)) { return self.groupOfFile.get(file); }
+		return "";
+	}
+
+	public string groupOfFilePath(string file) {
+		if (!file.isEmpty() && self.groupOfFile.has(file)) { return self.groupOfFile.get(file); }
 		return "";
 	}
 
@@ -248,6 +340,7 @@ class LoweringContext {
 
 	/* Share one program's source map instead of rebuilding it per lowering. */
 	public void shareSource(LoweringProgramFacts facts) {
+		self.sharedFacts = facts;
 		if (facts.sourceConfigured) {
 			self.sourceFile = facts.sourceFile;
 			self.stdlibLineCount = facts.stdlibLineCount;

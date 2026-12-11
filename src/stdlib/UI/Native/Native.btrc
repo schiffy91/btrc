@@ -283,6 +283,9 @@ class GUI {
 	/// why the others are missing. Needs no initialized application.
 	class AppTouchCapability touchCapability() { return GUIProvider.touchCapability(); }
 
+	/// Reports whether the active GUI provider can render the named system symbol on buttons.
+	class bool supportsSystemSymbol(string name) { return GUIProvider.supportsSystemSymbol(name); }
+
 	/// Asks the application's event loop to exit.
 	@RequireUIThread
 	class void requestQuit() { GUIApplicationSlot.require().requestQuit(); }

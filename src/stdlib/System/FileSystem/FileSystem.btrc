@@ -996,9 +996,9 @@ class FileSystem {
 	/// Its open descriptor protects candidate names from other users.
 	/// On Windows, owner-only modes create a protected owner ACL. Other modes
 	/// inherit the directory ACL.
-	class StagedFile? stageText(string path, string text, int mode = 0o644) {
+	class StagedFile? stageText(string path, string text, int mode = 0o644, bool durable = true) {
 		if (path == null || path.isEmpty() || PathTools.isSeparatorFor(path[path.length - 1], Platform.isWindows())) { return null; }
-		return StagedFile.prepare(PathTools.dirname(path), PathTools.basename(path), text, mode);
+		return StagedFile.prepare(PathTools.dirname(path), PathTools.basename(path), text, mode, durable);
 	}
 
 	/// Replaces a file's contents with text, as `writeAtomicBytes` does.

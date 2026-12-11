@@ -75,7 +75,7 @@ void modalProbeDone(void) {
 int modalProbeHasFolderChooser(void) {
 #if defined(__APPLE__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
     return 0;
-#elif defined(__linux__)
+#elif defined(__linux__) && !defined(__ANDROID__)
     /* First-party Wayland delegates folder picking to org.freedesktop.portal.Desktop,
      * which is absent on the private headless CI D-Bus session (tested separately by
      * test_linux_portal_picker.py against a real D-Bus portal peer). */

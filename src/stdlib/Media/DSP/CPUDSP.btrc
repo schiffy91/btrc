@@ -1,0 +1,689 @@
+//! Portable, deterministic, multi-core CPU reference implementation of `IDSP` with zero GPU dependency.
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Media.DSP.DspCpuWorkers;
+import Library.Media.DSP.DspHelpers;
+import Library.Media.DSP.DspKernelMath;
+import Library.Media.DSP.DspKernels;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+
+/// Deterministic multi-core CPU DSP backend implementing every `IDSP` operation with zero GPU dependency.
+///
+/// Small low-latency slices (`tracks <= 2` or `totalSamples < 4096`) run inline
+/// on the calling thread with zero synchronization overhead. Multi-track batches
+/// parallelize cleanly across available CPU cores via `Library.System.Concurrency.Parallel`
+/// while remaining bit-exact between `workerThreads = 1` and `workerThreads = 0` (`auto`).
+class CPUDSP implements IDSP {
+	private int _workerThreads = 0;
+	private long _dispatches = 0L;
+	private long _cpuDispatches = 0L;
+	private bool _closed = false;
+
+	/// Creates a CPU DSP backend (`workerThreads = 0` auto-detects online cores; `1` pins single-threaded execution).
+	public CPUDSP(int workerThreads = 0) { self._workerThreads = workerThreads < 0 ? 0 : workerThreads; }
+
+	/// Configured thread budget (`0` means auto).
+	public int workerThreads() { return self._workerThreads; }
+
+	/// Effective thread count used for multi-track batches on this host.
+	public int effectiveThreadCount() {
+		int cores = DspCpuPool.machineCores();
+		if (self._workerThreads <= 0) { return cores; }
+		return self._workerThreads < cores ? self._workerThreads : cores;
+	}
+
+	private void recordDispatch() {
+		if (self._closed) { throw "CPUDSP backend is closed"; }
+		self._dispatches = self._dispatches + 1L;
+		self._cpuDispatches = self._cpuDispatches + 1L;
+	}
+
+	private void requireSameSpec(SignalSpec a, SignalSpec b, string op) {
+		if (!a.equals(b)) {
+			throw f"CPUDSP.{op}: mismatched SignalSpec ({a.tracks}x{a.channels}x{a.frames}@{a.sampleRate} vs {b.tracks}x{b.channels}x{b.frames}@{b.sampleRate})";
+		}
+	}
+
+	private Vector<float> arrayToVector(Array<float> arr) {
+		Vector<float> out = [];
+		out.reserve(arr.length);
+		for (int i = 0; i < arr.length; i++) { out.push(arr[i]); }
+		return out;
+	}
+
+	private void runIrFftInPlace(Array<float> re, Array<float> im, int offset, int fftSize, int log2N) {
+		int halfStep = 1;
+		for (int stage = 0; stage < log2N; stage++) {
+			int step = halfStep * 2;
+			for (int g = 0; g < fftSize; g = g + step) {
+				for (int pos = 0; pos < halfStep; pos++) {
+					int i0 = offset + g + pos;
+					int i1 = i0 + halfStep;
+					float angle = -DSP_TAU * (float)pos / (float)step;
+					float wr = cos(angle);
+					float wi = sin(angle);
+					float ur = re[i0];
+					float ui = im[i0];
+					float vr = re[i1];
+					float vi = im[i1];
+					float tr = wr * vr - wi * vi;
+					float ti = wr * vi + wi * vr;
+					re[i0] = ur + tr;
+					im[i0] = ui + ti;
+					re[i1] = ur - tr;
+					im[i1] = ui - ti;
+				}
+			}
+			halfStep = step;
+		}
+	}
+
+	/// Returns `DSP_BACKEND_CPU`.
+	public DspBackendKind backendKind() { return DSP_BACKEND_CPU; }
+
+	/// Returns `"CPUDSP (N threads)"` describing the active worker configuration.
+	public string backendName() {
+		int threads = self.effectiveThreadCount();
+		if (threads <= 1) { return "CPUDSP (1 thread)"; }
+		return f"CPUDSP ({threads} threads)";
+	}
+
+	/// Always returns `false`.
+	public bool isHardwareAccelerated() { return false; }
+
+	/// Returns cumulative CPU dispatch statistics.
+	public DspStats stats() { return DspStats(self._dispatches, 0L, self._cpuDispatches, self.backendName(), false); }
+
+	/// Marks this backend closed. Idempotent.
+	public void close() { self._closed = true; }
+
+	/// No-op batch begin on CPUDSP (nestable with `endBatch()`).
+	public void beginBatch() {}
+
+	/// No-op batch end on CPUDSP.
+	public void endBatch() {}
+
+	/// Allocates a new zeroed planar signal buffer.
+	public SignalBuffer createSignal(SignalSpec spec) { return SignalBuffer(spec); }
+
+	/// Combines arbitrary `in-degree = N` aligned signals according to `mode`.
+	public SignalBuffer aggregate(Vector<SignalBuffer> inputs, Vector<float> weights, DspAggregationMode mode, float softClipCeiling = 0.98f) {
+		self.recordDispatch();
+		if (inputs.isEmpty()) { throw "CPUDSP.aggregate: inputs must not be empty"; }
+		SignalSpec spec = inputs[0].spec;
+		for (int k = 0; k < inputs.length; k++) {
+			self.requireSameSpec(spec, inputs[k].spec, "aggregate");
+			inputs[k].ensureCpuResident();
+		}
+		var out = SignalBuffer(spec);
+		DspCpuPool.runStealing(spec.tracks, self._workerThreads, spec.totalSamples(), CpuAggregateWork(inputs, weights, mode, softClipCeiling, out.data, spec.tracks, spec.channels, spec.frames));
+		out.markCpuModified();
+		return out;
+	}
+
+	/// Applies per-sample linearly smoothed stereo gain/pan ramps in place across all tracks.
+	public void applyGainPanRamp(SignalBuffer signal, Vector<float> startGainL, Vector<float> endGainL, Vector<float> startGainR, Vector<float> endGainR) {
+		self.recordDispatch();
+		signal.ensureCpuResident();
+		DspCpuPool.run(signal.spec.tracks, self._workerThreads, signal.spec.totalSamples(), CpuGainPanWork(signal.data, startGainL, endGainL, startGainR, endGainR, signal.spec.channels, signal.spec.frames));
+		signal.markCpuModified();
+	}
+
+	/// Applies per-track integer delay alignment (PDC). Safe for in-place `input == output`.
+	public void delayShift(SignalBuffer input, SignalBuffer output, Vector<int> delaySamplesPerTrack) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "delayShift");
+		input.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		DspCpuPool.run(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuDelayShiftWork(src, output.data, delaySamplesPerTrack, input.spec.channels, input.spec.frames));
+		output.markCpuModified();
+	}
+
+	/// Applies sample-accurate equal-power or linear crossfade from `a` to `b`.
+	public void crossfade(SignalBuffer a, SignalBuffer b, SignalBuffer output, int startFrame, int fadeFrames, bool equalPower = true) {
+		self.recordDispatch();
+		self.requireSameSpec(a.spec, b.spec, "crossfade");
+		self.requireSameSpec(a.spec, output.spec, "crossfade");
+		a.ensureCpuResident();
+		b.ensureCpuResident();
+		Array<float> srcA = a == output ? a.toArray() : a.data;
+		Array<float> srcB = b == output ? b.toArray() : b.data;
+		int planes = a.spec.tracks * a.spec.channels;
+		DspCpuPool.run(planes, self._workerThreads, a.spec.totalSamples(), CpuCrossfadeWork(srcA, srcB, output.data, a.spec.frames, startFrame, fadeFrames, equalPower));
+		output.markCpuModified();
+	}
+
+	/// Applies tanh drive saturation with optional 4x oversampling and 5 Hz DC blocker.
+	public void waveshapeTanhDrive(SignalBuffer input, SignalBuffer output, float drive, float outputGain, float mix, bool oversample4x = true) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "waveshapeTanhDrive");
+		input.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		float safeDrive = max(drive, 1.0e-4f);
+		float safeMix = clamp(mix, 0.0f, 1.0f);
+		float dryMix = 1.0f - safeMix;
+		float wetScale = outputGain * safeMix;
+		float pole = dspDcBlockerPole(input.spec.sampleRate);
+		int planes = input.spec.tracks * input.spec.channels;
+		DspCpuPool.runStealing(planes, self._workerThreads, input.spec.totalSamples(), CpuWaveshapeWork(src, output.data, planes, input.spec.frames, safeDrive, dryMix, wetScale, pole, oversample4x));
+		output.markCpuModified();
+	}
+
+	/// Runs a multi-band Cytomic TPT ZDF state-variable filter cascade across all tracks and channels.
+	public void filterTptSvfBatch(SignalBuffer input, SignalBuffer output, Vector<DspSvfBandParams> bands) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "filterTptSvfBatch");
+		input.ensureCpuResident();
+		Vector<DspSvfCoeffs> active = [];
+		for (int b = 0; b < bands.length; b++) {
+			DspSvfBandParams band = bands[b];
+			if (band.enabled) {
+				active.push(dspComputeSvfCoeffs((int)band.mode, band.cutoffHz, band.q, band.gainDb, input.spec.sampleRate));
+			}
+		}
+		int total = input.spec.totalSamples();
+		if (active.isEmpty()) {
+			if (input != output) { output.data.copyFrom(0, input.data, 0, total); }
+			output.markCpuModified();
+			return;
+		}
+		Array<DspSvfCoeffs> coeffArr = Array(active.length);
+		for (int b = 0; b < active.length; b++) { coeffArr[b] = active[b]; }
+		Array<float> src = input == output ? input.toArray() : input.data;
+		int planes = input.spec.tracks * input.spec.channels;
+		DspCpuPool.runStealing(planes, self._workerThreads, total, CpuSvfWork(src, output.data, coeffArr, planes, input.spec.frames));
+		output.markCpuModified();
+	}
+
+	/// Runs causal FIR convolution across all tracks and channels.
+	public void firConvolveBatch(SignalBuffer input, SignalBuffer output, Vector<float> taps) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "firConvolveBatch");
+		input.ensureCpuResident();
+		if (taps.isEmpty()) {
+			output.zero();
+			return;
+		}
+		Array<float> tapArr = Array(taps.length);
+		for (int k = 0; k < taps.length; k++) { tapArr[k] = taps[k]; }
+		Array<float> src = input == output ? input.toArray() : input.data;
+		int planes = input.spec.tracks * input.spec.channels;
+		DspCpuPool.run(planes, self._workerThreads, input.spec.totalSamples(), CpuFirWork(src, output.data, tapArr, input.spec.frames));
+		output.markCpuModified();
+	}
+
+	/// Computes batched Hann-windowed Radix-2 FFT magnitude spectra (`tracks * (fftSize / 2 + 1)` bins).
+	public void fftMagnitudeSpectrum(SignalBuffer input, int fftSize, Vector<float> outMagnitudes) {
+		self.recordDispatch();
+		int log2N = DspHelpers.powerOfTwoLog2(fftSize, "CPUDSP.fftMagnitudeSpectrum");
+		input.ensureCpuResident();
+		int tracks = input.spec.tracks;
+		int bins = fftSize / 2 + 1;
+		Array<float> outArr = Array(tracks * bins);
+		DspCpuPool.run(tracks, self._workerThreads, tracks * fftSize, CpuFftWork(input.data, outArr, input.spec.channels, input.spec.frames, fftSize, log2N));
+		outMagnitudes.clear();
+		outMagnitudes.reserve(tracks * bins);
+		for (int i = 0; i < outArr.length; i++) { outMagnitudes.push(outArr[i]); }
+	}
+
+	/// Computes a 12-pitch-class (`C..B`) L2-normalized chromagram over time (`numWindows * 12` floats).
+	public Vector<float> computeChromagram(SignalBuffer input, int hopFrames, int windowFrames) {
+		self.recordDispatch();
+		input.ensureCpuResident();
+		int hop = hopFrames < 1 ? 1 : hopFrames;
+		int win = windowFrames < 16 ? 16 : windowFrames;
+		int frames = input.spec.frames;
+		int totalPlanes = input.spec.tracks * input.spec.channels;
+		Array<float> mono = Array(frames);
+		for (int f = 0; f < frames; f++) {
+			DspKahan sum = {0.0f, 0.0f};
+			for (int p = 0; p < totalPlanes; p++) { sum = dspKahanAdd(sum, input.data[p * frames + f]); }
+			mono[f] = sum.total / (float)totalPlanes;
+		}
+		int numWindows = frames <= win ? 1 : 1 + (frames - win) / hop;
+		Array<float> outArr = Array(numWindows * 12);
+		DspCpuPool.run(numWindows, self._workerThreads, numWindows * win, CpuChromaWork(mono, outArr, frames, hop, win, input.spec.sampleRate));
+		return self.arrayToVector(outArr);
+	}
+
+	/// Computes YIN Cumulative Mean Normalized Difference Function (`d'(tau)`) across `minLag..maxLag`.
+	public Vector<float> computeYinCmndf(SignalBuffer input, int trackIndex, int startFrame, int windowFrames, int minLag, int maxLag) {
+		self.recordDispatch();
+		if (trackIndex < 0 || trackIndex >= input.spec.tracks) { throw f"CPUDSP.computeYinCmndf: trackIndex {trackIndex} out of range"; }
+		if (windowFrames < 1) { throw f"CPUDSP.computeYinCmndf: windowFrames must be >= 1, got {windowFrames}"; }
+		if (minLag < 1 || maxLag < minLag) { throw f"CPUDSP.computeYinCmndf: invalid lag range [{minLag}, {maxLag}]"; }
+		input.ensureCpuResident();
+		int safeStart = startFrame < 0 ? 0 : startFrame;
+		int channels = input.spec.channels;
+		int frames = input.spec.frames;
+		int trackBase = trackIndex * channels * frames;
+		float invChannels = 1.0f / (float)channels;
+		Array<float> diff = Array(maxLag + 1);
+		diff[0] = 0.0f;
+		for (int tau = 1; tau <= maxLag; tau++) {
+			DspKahan sum = {0.0f, 0.0f};
+			for (int j = 0; j < windowFrames; j++) {
+				int f0 = safeStart + j;
+				int f1 = f0 + tau;
+				float x0 = 0.0f;
+				float x1 = 0.0f;
+				if (f0 >= 0 && f0 < frames) {
+					for (int c = 0; c < channels; c++) { x0 = x0 + input.data[trackBase + c * frames + f0]; }
+					x0 = x0 * invChannels;
+				}
+				if (f1 >= 0 && f1 < frames) {
+					for (int c = 0; c < channels; c++) { x1 = x1 + input.data[trackBase + c * frames + f1]; }
+					x1 = x1 * invChannels;
+				}
+				float delta = x0 - x1;
+				sum = dspKahanAdd(sum, delta * delta);
+			}
+			diff[tau] = sum.total;
+		}
+		Vector<float> out = [];
+		out.reserve(maxLag - minLag + 1);
+		DspKahan running = {0.0f, 0.0f};
+		for (int tau = 1; tau <= maxLag; tau++) {
+			float d = diff[tau];
+			running = dspKahanAdd(running, d);
+			if (tau >= minLag) {
+				float val = running.total > DSP_DENORMAL_FLOOR ? (d * (float)tau / running.total) : 1.0f;
+				out.push(val);
+			}
+		}
+		return out;
+	}
+
+	/// Computes a multi-level `L0..L(levels-1)` waveform peak and RMS mipmap pyramid across all tracks.
+	public SignalPeakLod computePeakLodPyramid(SignalBuffer input, int baseBucketFrames = 64, int levels = 4) {
+		self.recordDispatch();
+		if (baseBucketFrames < 1) { throw f"CPUDSP.computePeakLodPyramid: baseBucketFrames must be >= 1, got {baseBucketFrames}"; }
+		if (levels < 1) { throw f"CPUDSP.computePeakLodPyramid: levels must be >= 1, got {levels}"; }
+		input.ensureCpuResident();
+		var lod = SignalPeakLod(input.spec);
+		int tracks = input.spec.tracks;
+		int frames = input.spec.frames;
+		int bucketFrames = baseBucketFrames;
+		int bucketsPerTrack = (frames + bucketFrames - 1) / bucketFrames;
+
+		Array<float> min0 = Array(tracks * bucketsPerTrack);
+		Array<float> max0 = Array(tracks * bucketsPerTrack);
+		Array<float> rms0 = Array(tracks * bucketsPerTrack);
+		DspCpuPool.runStealing(tracks, self._workerThreads, input.spec.totalSamples(), CpuLodBaseWork(input.data, min0, max0, rms0, tracks, input.spec.channels, frames, bucketFrames, bucketsPerTrack));
+
+		Vector<float> prevMin = self.arrayToVector(min0);
+		Vector<float> prevMax = self.arrayToVector(max0);
+		Vector<float> prevRms = self.arrayToVector(rms0);
+		lod.addLevel(SignalPeakLodLevel(0, bucketFrames, tracks, bucketsPerTrack, prevMin, prevMax, prevRms));
+
+		int prevBucketFrames = bucketFrames;
+		int prevBuckets = bucketsPerTrack;
+		for (int lvl = 1; lvl < levels; lvl++) {
+			int curBucketFrames = prevBucketFrames * 2;
+			int curBuckets = (prevBuckets + 1) / 2;
+			Vector<float> curMin = [];
+			Vector<float> curMax = [];
+			Vector<float> curRms = [];
+			curMin.reserve(tracks * curBuckets);
+			curMax.reserve(tracks * curBuckets);
+			curRms.reserve(tracks * curBuckets);
+			for (int t = 0; t < tracks; t++) {
+				for (int b = 0; b < curBuckets; b++) {
+					int p0 = b * 2;
+					int p1 = p0 + 1;
+					int i0 = t * prevBuckets + p0;
+					if (p1 >= prevBuckets) {
+						curMin.push(prevMin[i0]);
+						curMax.push(prevMax[i0]);
+						curRms.push(prevRms[i0]);
+					} else {
+						int i1 = t * prevBuckets + p1;
+						int fStart0 = p0 * prevBucketFrames;
+						int fEnd0 = fStart0 + prevBucketFrames;
+						if (fEnd0 > frames) { fEnd0 = frames; }
+						int fStart1 = p1 * prevBucketFrames;
+						int fEnd1 = fStart1 + prevBucketFrames;
+						if (fEnd1 > frames) { fEnd1 = frames; }
+						float w0 = (float)(fEnd0 - fStart0);
+						float w1 = (float)(fEnd1 - fStart1);
+						float r0 = prevRms[i0];
+						float r1 = prevRms[i1];
+						float totalW = w0 + w1;
+						curMin.push(min(prevMin[i0], prevMin[i1]));
+						curMax.push(max(prevMax[i0], prevMax[i1]));
+						curRms.push(totalW > 0.0f ? sqrt((r0 * r0 * w0 + r1 * r1 * w1) / totalW) : 0.0f);
+					}
+				}
+			}
+			lod.addLevel(SignalPeakLodLevel(lvl, curBucketFrames, tracks, curBuckets, curMin, curMax, curRms));
+			prevMin = curMin;
+			prevMax = curMax;
+			prevRms = curRms;
+			prevBucketFrames = curBucketFrames;
+			prevBuckets = curBuckets;
+		}
+		return lod;
+	}
+
+	/// Measures per-track RMS and absolute peak `[rms0, peak0, rms1, peak1, ...]`.
+	public Vector<float> measureTrackRmsAndPeak(SignalBuffer input) {
+		self.recordDispatch();
+		input.ensureCpuResident();
+		Array<float> outArr = Array(input.spec.tracks * 2);
+		DspCpuPool.run(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuMeterWork(input.data, outArr, input.spec.channels, input.spec.frames));
+		return self.arrayToVector(outArr);
+	}
+
+	/// Flushes NaN, +/-Inf, and denormals (`|x| < 1e-20`) to `0.0f` in place.
+	public void sanitize(SignalBuffer signal) {
+		self.recordDispatch();
+		signal.ensureCpuResident();
+		DspCpuPool.run(signal.spec.tracks, self._workerThreads, signal.spec.totalSamples(), CpuSanitizeWork(signal.data, signal.spec.trackStride()));
+		signal.markCpuModified();
+	}
+
+	/// Runs parallel dynamics processing (Compressor, Limiter, Gate, De-Esser) and returns per-track peak GR in dB (`<= 0`).
+	public Vector<float> dynamicsProcessBatch(SignalBuffer input, SignalBuffer output, DspDynamicsParams params, SignalBuffer? sidechain = null) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "dynamicsProcessBatch");
+		input.ensureCpuResident();
+		SignalBuffer sc = sidechain != null ? sidechain : input;
+		self.requireSameSpec(input.spec, sc.spec, "dynamicsProcessBatch(sidechain)");
+		sc.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		Array<float> scData = sc == output ? sc.toArray() : sc.data;
+		DspDynamicsGpuParams gpuParams = DspHelpers.buildDynamicsParams(input.spec, params);
+		Array<float> outGr = Array(input.spec.tracks);
+		DspCpuPool.runStealing(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuDynamicsWork(src, scData, output.data, outGr, gpuParams));
+		output.markCpuModified();
+		return self.arrayToVector(outGr);
+	}
+
+	/// Runs a fused L1-cache-resident channel strip (`4-band SVF -> Dynamics -> 4x Tape Drive -> Gain/Pan`) across all tracks.
+	public void processChannelStripBatch(SignalBuffer input, SignalBuffer output, DspChannelStripParams params, DspChannelStripState? state = null) {
+		self.requireSameSpec(input.spec, output.spec, "processChannelStripBatch");
+		if (state != null) { state.requireMatches(input.spec, "CPUDSP.processChannelStripBatch"); }
+		int activeBands = 0;
+		if (params.enableEq) {
+			for (int i = 0; i < params.eqBands.length; i++) {
+				if (params.eqBands[i].enabled) { activeBands = activeBands + 1; }
+			}
+		}
+		// Fallback composition only for exotic multichannel / lookahead / >4-band strips
+		if (input.spec.channels > 2 || (params.enableDynamics && params.dynamics.lookaheadMs > 0.0f) || activeBands > 4) {
+			var tmp = SignalBuffer(input.spec);
+			if (params.enableEq && activeBands > 0) {
+				self.filterTptSvfBatch(input, tmp, params.eqBands);
+			} else {
+				input.ensureCpuResident();
+				tmp.data.copyFrom(0, input.data, 0, input.spec.totalSamples());
+				tmp.markCpuModified();
+			}
+			if (params.enableDynamics) {
+				self.dynamicsProcessBatch(tmp, output, params.dynamics);
+			} else {
+				output.data.copyFrom(0, tmp.data, 0, input.spec.totalSamples());
+				output.markCpuModified();
+			}
+			if (params.enableDrive) {
+				self.waveshapeTanhDrive(output, output, params.drive, params.driveOutputGain, params.driveMix, params.driveOversample4x);
+			}
+			if (!params.startGainL.isEmpty() || !params.endGainL.isEmpty() || !params.startGainR.isEmpty() || !params.endGainR.isEmpty()) {
+				self.applyGainPanRamp(output, params.startGainL, params.endGainL, params.startGainR, params.endGainR);
+			}
+			return;
+		}
+		self.recordDispatch();
+		input.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		DspChannelStripGpuParams gpuParams = DspHelpers.buildChannelStripParams(input.spec, params, state);
+		Array<float> gains = Array(4);
+		if (gpuParams.hasGainRamp != 0) { gains = DspHelpers.packGainPanRamps(input.spec.tracks, params.startGainL, params.endGainL, params.startGainR, params.endGainR); }
+		Array<float> planeState = Array(0);
+		Array<float> trackState = Array(0);
+		if (state != null) {
+			int needPlane = input.spec.tracks * input.spec.channels * 16;
+			int needTrack = input.spec.tracks * 4;
+			if (state.stripPlaneCpu.length != needPlane) { state.stripPlaneCpu = Array(needPlane); }
+			if (state.stripTrackCpu.length != needTrack) { state.stripTrackCpu = Array(needTrack); }
+			planeState = state.stripPlaneCpu;
+			trackState = state.stripTrackCpu;
+			state.stripCpuInitialized = true;
+		}
+		DspCpuPool.runStealing(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuChannelStripWork(src, output.data, gains, planeState, trackState, gpuParams));
+		output.markCpuModified();
+	}
+
+	/// Runs parallel 1..4 voice modulated Catmull-Rom cubic fractional delay across all tracks (zero alloc with persistent `state`).
+	public void modulatedDelayBatch(SignalBuffer input, SignalBuffer output, DspModDelayParams params, DspChannelStripState? state = null) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "modulatedDelayBatch");
+		if (state != null) { state.requireMatches(input.spec, "CPUDSP.modulatedDelayBatch"); }
+		input.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		DspModDelayGpuParams gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
+		Vector<DspCpuDelayRing> inlineRings = [];
+		Vector<Array<float>> fallbackRings = [];
+		Array<float> lp = Array(0);
+		if (state != null) {
+			int tracks = input.spec.tracks;
+			int trackRingStride = input.spec.channels * gpuParams.bufLen;
+			int needLp = tracks * input.spec.channels;
+			bool useInline = trackRingStride <= 8192 && input.spec.channels <= 2;
+			bool ringsReady = useInline ? state.delayInlineRingsCpu.length == tracks : state.delayFallbackRingsCpu.length == tracks;
+			if (state.delayBufLen != gpuParams.bufLen || !ringsReady || state.delayLpCpu.length != needLp) {
+				state.delayBufLen = gpuParams.bufLen;
+				state.delayWriteIdx = 0;
+				state.delaySampleCursor = 0L;
+				state.delayInlineRingsCpu = [];
+				state.delayFallbackRingsCpu = [];
+				if (useInline) {
+					state.delayInlineRingsCpu.reserve(tracks);
+					for (int t = 0; t < tracks; t++) { state.delayInlineRingsCpu.push(DspCpuDelayRing()); }
+				} else {
+					state.delayFallbackRingsCpu.reserve(tracks);
+					for (int t = 0; t < tracks; t++) { state.delayFallbackRingsCpu.push(Array(trackRingStride)); }
+				}
+				state.delayLpCpu = Array(needLp);
+				gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
+			}
+			inlineRings = state.delayInlineRingsCpu;
+			fallbackRings = state.delayFallbackRingsCpu;
+			lp = state.delayLpCpu;
+			state.delayCpuInitialized = true;
+		}
+		DspCpuPool.runStealing(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuModDelayWork(src, output.data, inlineRings, fallbackRings, lp, gpuParams));
+		if (state != null) { DspHelpers.advanceModDelayState(state, gpuParams, input.spec.frames); }
+		output.markCpuModified();
+	}
+
+	/// Runs sample-rate-invariant 8-line modulated Walsh-Hadamard FDN reverb across all tracks (zero alloc with persistent `state`).
+	public void fdnReverbBatch(SignalBuffer input, SignalBuffer output, DspReverbParams params, DspChannelStripState? state = null) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "fdnReverbBatch");
+		if (state != null) { state.requireMatches(input.spec, "CPUDSP.fdnReverbBatch"); }
+		input.ensureCpuResident();
+		Array<float> src = input == output ? input.toArray() : input.data;
+		DspReverbGpuParams gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
+		Vector<DspCpuReverbRing> inlineRings = [];
+		Vector<Array<float>> fallbackRings = [];
+		Array<float> revState = Array(0);
+		if (state != null) {
+			int tracks = input.spec.tracks;
+			int stride = gpuParams.trackWorkspaceStride;
+			int needState = tracks * 12;
+			bool useInline = stride <= 24576;
+			bool ringsReady = useInline ? state.reverbInlineRingsCpu.length == tracks : state.reverbFallbackRingsCpu.length == tracks;
+			if (state.reverbStride != stride || !ringsReady || state.reverbStateCpu.length != needState) {
+				state.reverbStride = stride;
+				state.reverbPreIdx = 0;
+				state.reverbApIdx0 = 0;
+				state.reverbApIdx1 = 0;
+				state.reverbApIdx2 = 0;
+				state.reverbApIdx3 = 0;
+				state.reverbFdnIdx0 = 0;
+				state.reverbFdnIdx1 = 0;
+				state.reverbFdnIdx2 = 0;
+				state.reverbFdnIdx3 = 0;
+				state.reverbFdnIdx4 = 0;
+				state.reverbFdnIdx5 = 0;
+				state.reverbFdnIdx6 = 0;
+				state.reverbFdnIdx7 = 0;
+				state.reverbSampleCursor = 0L;
+				state.reverbInlineRingsCpu = [];
+				state.reverbFallbackRingsCpu = [];
+				if (useInline) {
+					state.reverbInlineRingsCpu.reserve(tracks);
+					for (int t = 0; t < tracks; t++) { state.reverbInlineRingsCpu.push(DspCpuReverbRing()); }
+				} else {
+					state.reverbFallbackRingsCpu.reserve(tracks);
+					for (int t = 0; t < tracks; t++) { state.reverbFallbackRingsCpu.push(Array(stride)); }
+				}
+				state.reverbStateCpu = Array(needState);
+				gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
+			}
+			inlineRings = state.reverbInlineRingsCpu;
+			fallbackRings = state.reverbFallbackRingsCpu;
+			revState = state.reverbStateCpu;
+			state.reverbCpuInitialized = true;
+		}
+		DspCpuPool.runStealing(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuFdnReverbWork(src, output.data, inlineRings, fallbackRings, revState, gpuParams));
+		if (state != null) { DspHelpers.advanceReverbState(state, gpuParams, input.spec.frames); }
+		output.markCpuModified();
+	}
+
+	/// Runs partitioned overlap-add FFT convolution of batched `input` against `impulseResponse`.
+	public void fftConvolveBatch(SignalBuffer input, SignalBuffer impulseResponse, SignalBuffer output) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "fftConvolveBatch");
+		input.ensureCpuResident();
+		impulseResponse.ensureCpuResident();
+		DspPartConvParams p = DspHelpers.buildPartConvParams(input.spec, impulseResponse.spec);
+		int irPlanes = p.irTracks * p.irChannels;
+		int irComplexTotal = irPlanes * p.numIrParts * p.fftSize;
+		Array<float> irRe = Array(irComplexTotal);
+		Array<float> irIm = Array(irComplexTotal);
+		for (int irPlane = 0; irPlane < irPlanes; irPlane++) {
+			for (int part = 0; part < p.numIrParts; part++) {
+				int off = (irPlane * p.numIrParts + part) * p.fftSize;
+				for (int n = 0; n < p.fftSize; n++) {
+					float sample = 0.0f;
+					if (n < p.blockSize) {
+						int f = part * p.blockSize + n;
+						if (f < p.irFrames) { sample = impulseResponse.data[irPlane * p.irFrames + f]; }
+					}
+					int rev = dspBitReverse(n, p.log2N);
+					irRe[off + rev] = sample;
+					irIm[off + rev] = 0.0f;
+				}
+				self.runIrFftInPlace(irRe, irIm, off, p.fftSize, p.log2N);
+			}
+		}
+		Array<float> src = input == output ? input.toArray() : input.data;
+		int planes = input.spec.tracks * input.spec.channels;
+		DspCpuPool.run(planes, self._workerThreads, input.spec.totalSamples(), CpuPartConvWork(src, irRe, irIm, output.data, p));
+		output.markCpuModified();
+	}
+
+	/// Measures ITU-R BS.1770-4 K-weighted LUFS and 4x 48-tap polyphase FIR true peak per track.
+	public Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input) {
+		self.recordDispatch();
+		input.ensureCpuResident();
+		DspLufsGpuParams p = DspHelpers.buildLufsParams(input.spec);
+		Array<float> raw = Array(input.spec.tracks * 6);
+		DspCpuPool.runStealing(input.spec.tracks, self._workerThreads, input.spec.totalSamples(), CpuLufsWork(input.data, raw, p));
+		Vector<DspLoudnessMetrics> out = [];
+		out.reserve(input.spec.tracks);
+		for (int t = 0; t < input.spec.tracks; t++) {
+			int b = t * 6;
+			out.push(DspLoudnessMetrics(raw[b + 0], raw[b + 1], raw[b + 2], raw[b + 3], raw[b + 4], raw[b + 5]));
+		}
+		return out;
+	}
+
+	/// Runs asymmetric-COLA TD-PSOLA pitch/formant resynthesis across all tracks.
+	public void tdPsolaShiftBatch(SignalBuffer input, SignalBuffer output, DspPitchShiftParams params) {
+		self.recordDispatch();
+		self.requireSameSpec(input.spec, output.spec, "tdPsolaShiftBatch");
+		input.ensureCpuResident();
+		int tracks = input.spec.tracks;
+		int frames = input.spec.frames;
+		int sr = input.spec.sampleRate;
+		float srF = (float)sr;
+
+		Vector<Vector<float>> perTrackMarks = [];
+		perTrackMarks.reserve(tracks);
+		Array<float> trackInfo = Array(tracks * 4);
+		int maxMarks = 2;
+		for (int t = 0; t < tracks; t++) {
+			float period = 0.0f;
+			if (params.sourceHz > 0.0f) {
+				period = srF / params.sourceHz;
+			} else {
+				int minLag = max(8, sr / 1000);
+				int maxLag = min(frames / 2 - 1, sr / 60);
+				if (maxLag > minLag + 2) {
+					int yinWin = min(2048, frames - maxLag - 1);
+					if (yinWin < 64) { yinWin = max(1, frames - maxLag - 1); }
+					Vector<float> cmndf = self.computeYinCmndf(input, t, 0, yinWin, minLag, maxLag);
+					period = DspHelpers.refineYinPeriod(cmndf, minLag);
+				} else {
+					period = srF / 220.0f;
+				}
+			}
+			float detectedHz = srF / max(period, 2.0f);
+			float baseRatio = params.targetHz > 0.0f ? clamp(params.targetHz / max(detectedHz, 20.0f), 0.25f, 4.0f) : params.shiftRatio;
+			float peakOffset = DspHelpers.findTrackPeakOffset(input, t, period);
+			Vector<float> marks = DspHelpers.buildTrackPsolaMarks(frames, period, peakOffset, params, baseRatio);
+			if (marks.length > maxMarks) { maxMarks = marks.length; }
+			perTrackMarks.push(marks);
+			trackInfo[t * 4 + 0] = period;
+			trackInfo[t * 4 + 1] = peakOffset;
+			trackInfo[t * 4 + 2] = (float)marks.length;
+			trackInfo[t * 4 + 3] = baseRatio;
+		}
+		Array<float> flatMarks = Array(tracks * maxMarks);
+		for (int t = 0; t < tracks; t++) {
+			Vector<float> m = perTrackMarks[t];
+			int mBase = t * maxMarks;
+			for (int k = 0; k < m.length; k++) { flatMarks[mBase + k] = m[k]; }
+		}
+		Array<float> src = input == output ? input.toArray() : input.data;
+		DspPsolaGpuParams p = {tracks, input.spec.channels, frames, maxMarks, params.preserveFormants ? 1 : 0, params.sibilantDryThreshold, params.mix};
+		DspCpuPool.run(tracks, self._workerThreads, input.spec.totalSamples(), CpuPsolaWork(src, output.data, trackInfo, flatMarks, p));
+		output.markCpuModified();
+	}
+
+	/// Synthesizes anti-aliased PolyBLEP/PolyBLAMP oscillator voices across all tracks in parallel.
+	public void renderPolyBlepBatch(SignalBuffer output, Vector<DspOscVoiceParams> voices, bool additive = false) {
+		self.recordDispatch();
+		if (additive) { output.ensureCpuResident(); }
+		Array<DspOscVoiceGpu> packed = DspHelpers.packOscVoices(voices);
+		DspOscBatchParams p = {output.spec.tracks, output.spec.channels, output.spec.frames, output.spec.sampleRate, voices.length, additive ? 1 : 0};
+		DspCpuPool.run(output.spec.tracks, self._workerThreads, output.spec.totalSamples(), CpuPolyBlepWork(output.data, packed, p));
+		output.markCpuModified();
+	}
+
+	/// Resamples audio voices from `sourceBank` using 4-point Catmull-Rom Hermite interpolation.
+	public void resampleHermiteBatch(SignalBuffer sourceBank, SignalBuffer output, Vector<DspSampleVoiceParams> voices, bool additive = false) {
+		self.recordDispatch();
+		sourceBank.ensureCpuResident();
+		if (additive) { output.ensureCpuResident(); }
+		Array<DspSampleVoiceGpu> packed = DspHelpers.packSampleVoices(voices);
+		Array<float> src = sourceBank == output ? sourceBank.toArray() : sourceBank.data;
+		DspSampleBatchParams p = {
+			sourceBank.spec.tracks,
+			sourceBank.spec.channels,
+			sourceBank.spec.frames,
+			output.spec.tracks,
+			output.spec.channels,
+			output.spec.frames,
+			voices.length,
+			additive ? 1 : 0
+		};
+		DspCpuPool.run(output.spec.tracks, self._workerThreads, output.spec.totalSamples(), CpuResampleHermiteWork(src, output.data, packed, p));
+		output.markCpuModified();
+	}
+}

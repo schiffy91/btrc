@@ -768,26 +768,15 @@ class OwnershipValidator {
 		}
 		if (expression.kind == NK_BINARY_EXPR && managedResult) {
 			if (expression.op == "+" && SemanticTypeSystem.isString(result)) { return true; }
-			Node? left = self.types.inferType(expression.left,  vars);
-			if (left == null) { return false; }
-			string magic = self.operators.binaryMethodName(expression.op);
-			if (magic == "") { return false; }
-			if (self.state.analyzed.isClass(left.base)) {
-				return self.state.analyzed.classMethod(left.base, magic) != null;
-			}
-			if (self.state.analyzed.isGenericClass(left.base)) {
-				return self.state.analyzed.genericClassMethod(left.base, magic) != null;
-			}
+			Node? left = self.types.inferType(expression.left, vars);
+			Node? right = self.types.inferType(expression.right, vars);
+			if (left != null && self.operators.operatorMethod(left, expression.op, false, right) != null) { return true; }
+			if (left != null && right != null && self.operators.reverseOperatorMethod(left, right, expression.op) != null) { return true; }
+			return false;
 		}
 		if (expression.kind == NK_UNARY_EXPR && managedResult && expression.op == "-") {
-			Node? operand = self.types.inferType(expression.operand,  vars);
-			if (operand == null) { return false; }
-			if (self.state.analyzed.isClass(operand.base)) {
-				return self.state.analyzed.classMethod(operand.base, "__neg__") != null;
-			}
-			if (self.state.analyzed.isGenericClass(operand.base)) {
-				return self.state.analyzed.genericClassMethod(operand.base, "__neg__") != null;
-			}
+			Node? operand = self.types.inferType(expression.operand, vars);
+			return operand != null && self.operators.operatorMethod(operand, "-", true) != null;
 		}
 		return false;
 	}
@@ -1375,21 +1364,22 @@ class OwnershipValidator {
 	private void validateSpecializedCallableBody(Node body, Vector<Node> params, Node? selfType, Map<string, Node> subs) {
 		if (subs.length == 0) { return; }
 		Analyzed analyzed = self.state.analyzed;
-		Map<string, Node> vars = TypeValidator.cloneTypes(analyzed.globalVarTypes);
+		Map<string, Node> vars = self.state.beginGlobalVarScope();
 		Map<string, bool> localNames = {};
 		if (selfType != null) {
-			vars.put("self", selfType);
+			self.state.bindVar(vars, "self", selfType);
 			localNames.put("self", true);
 		}
 		for param in params {
 			if (!param.name.isEmpty() && param.type != null) {
 				Node resolved = SemanticTypeSystem.resolveGenericType(param.type, subs, analyzed);
 				Node? binding = self.storage.parameterBindingType(resolved);
-				vars.put(param.name, binding != null ? binding : resolved);
+				self.state.bindVar(vars, param.name, binding != null ? binding : resolved);
 				localNames.put(param.name, true);
 			}
 		}
 		self.validateSpecializedStmt(body, vars, localNames, subs);
+		self.state.leaveVarScope(vars);
 	}
 
 	private Node? specializedExprType(Node? expr, Map<string, Node> vars, Map<string, Node> subs) {
@@ -1401,11 +1391,12 @@ class OwnershipValidator {
 
 	private void validateSpecializedBlock(Node? block, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
 		if (block == null) { return; }
-		Map<string, Node> innerVars = TypeValidator.cloneTypes(vars);
+		self.state.enterVarScope();
 		Map<string, bool> innerLocals = self.types.cloneFlags(localNames);
 		for stmt in block.statements() {
-			self.validateSpecializedStmt(stmt, innerVars, innerLocals, subs);
+			self.validateSpecializedStmt(stmt, vars, innerLocals, subs);
 		}
+		self.state.leaveVarScope(vars);
 	}
 
 	private void validateSpecializedStmt(Node? stmt, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
@@ -1421,7 +1412,7 @@ class OwnershipValidator {
 				declared = self.specializedExprType(stmt.initializer, vars, subs);
 			}
 			if (declared != null && !stmt.name.isEmpty()) {
-				vars.put(stmt.name, declared);
+				self.state.bindVar(vars, stmt.name, declared);
 				localNames.put(stmt.name, true);
 			}
 		} else if (stmt.kind == NK_EXPR_STMT) {
@@ -1440,53 +1431,57 @@ class OwnershipValidator {
 			self.validateSpecializedExpr(stmt.condition, vars, localNames, subs);
 			self.validateSpecializedBlock(stmt.bodyNode, vars, localNames, subs);
 		} else if (stmt.kind == NK_C_FOR_STMT) {
-			Map<string, Node> forVars = TypeValidator.cloneTypes(vars);
+			self.state.enterVarScope();
 			Map<string, bool> forLocals = self.types.cloneFlags(localNames);
 			if (stmt.init != null) {
 				if (stmt.init.kind == NK_FOR_INIT_VAR) {
-					for decl in stmt.init.declarations() { self.validateSpecializedStmt(decl, forVars, forLocals, subs); }
+					for decl in stmt.init.declarations() { self.validateSpecializedStmt(decl, vars, forLocals, subs); }
 				} else if (stmt.init.kind == NK_FOR_INIT_EXPR) {
-					self.validateSpecializedExpr(stmt.init.expression, forVars, forLocals, subs);
+					self.validateSpecializedExpr(stmt.init.expression, vars, forLocals, subs);
 				}
 			}
-			self.validateSpecializedExpr(stmt.condition, forVars, forLocals, subs);
-			self.validateSpecializedExpr(stmt.update, forVars, forLocals, subs);
-			self.validateSpecializedBlock(stmt.bodyNode, forVars, forLocals, subs);
+			self.validateSpecializedExpr(stmt.condition, vars, forLocals, subs);
+			self.validateSpecializedExpr(stmt.update, vars, forLocals, subs);
+			self.validateSpecializedBlock(stmt.bodyNode, vars, forLocals, subs);
+			self.state.leaveVarScope(vars);
 		} else if (stmt.kind == NK_FOR_IN_STMT || stmt.kind == NK_PARALLEL_FOR_STMT) {
 			self.validateSpecializedExpr(stmt.iterable, vars, localNames, subs);
-			Map<string, Node> loopVars = TypeValidator.cloneTypes(vars);
-			Map<string, bool> loopLocals = self.types.cloneFlags(localNames);
 			Node? iterType = self.specializedExprType(stmt.iterable, vars, subs);
+			self.state.enterVarScope();
+			Map<string, bool> loopLocals = self.types.cloneFlags(localNames);
 			if (iterType != null && !stmt.varName.isEmpty()) {
 				Node? elemType = null;
 				if (SemanticTypeSystem.isString(iterType)) { elemType = SemanticTypeSystem.primitive("char"); }
 				else if (iterType.isArray) { elemType = TypeShape.withoutOuterArray(iterType); }
 				else if (iterType.genericArgs().length > 0) { elemType = iterType.genericArgs().get(0); }
 				else { elemType = SemanticTypeSystem.primitive("int"); }
-				loopVars.put(stmt.varName, elemType);
+				self.state.bindVar(vars, stmt.varName, elemType);
 				loopLocals.put(stmt.varName, true);
 			}
-			self.validateSpecializedBlock(stmt.bodyNode, loopVars, loopLocals, subs);
+			self.validateSpecializedBlock(stmt.bodyNode, vars, loopLocals, subs);
+			self.state.leaveVarScope(vars);
 		} else if (stmt.kind == NK_TRY_CATCH_STMT) {
 			self.validateSpecializedBlock(stmt.tryBlock, vars, localNames, subs);
 			if (stmt.catchBlock != null) {
-				Map<string, Node> catchVars = TypeValidator.cloneTypes(vars);
+				self.state.enterVarScope();
 				Map<string, bool> catchLocals = self.types.cloneFlags(localNames);
 				if (!stmt.catchVar.isEmpty()) {
 					Node catchT = stmt.catchType != null ? SemanticTypeSystem.resolveGenericType(stmt.catchType, subs, self.state.analyzed) : SemanticTypeSystem.primitive("string");
-					catchVars.put(stmt.catchVar, catchT);
+					self.state.bindVar(vars, stmt.catchVar, catchT);
 					catchLocals.put(stmt.catchVar, true);
 				}
-				self.validateSpecializedBlock(stmt.catchBlock, catchVars, catchLocals, subs);
+				self.validateSpecializedBlock(stmt.catchBlock, vars, catchLocals, subs);
+				self.state.leaveVarScope(vars);
 			}
 			self.validateSpecializedBlock(stmt.finallyBlock, vars, localNames, subs);
 		} else if (stmt.kind == NK_SWITCH_STMT) {
 			self.validateSpecializedExpr(stmt.valueNode, vars, localNames, subs);
 			for clause in stmt.cases() {
 				self.validateSpecializedExpr(clause.valueNode, vars, localNames, subs);
-				Map<string, Node> caseVars = TypeValidator.cloneTypes(vars);
+				self.state.enterVarScope();
 				Map<string, bool> caseLocals = self.types.cloneFlags(localNames);
-				for s in clause.bodyNodeList() { self.validateSpecializedStmt(s, caseVars, caseLocals, subs); }
+				for s in clause.bodyNodeList() { self.validateSpecializedStmt(s, vars, caseLocals, subs); }
+				self.state.leaveVarScope(vars);
 			}
 		} else if (stmt.kind == NK_DELETE_STMT || stmt.kind == NK_KEEP_STMT || stmt.kind == NK_RELEASE_STMT) {
 			self.validateSpecializedExpr(stmt.expr, vars, localNames, subs);
@@ -1552,16 +1547,6 @@ class OwnershipValidator {
 				TypeValidator.fail("A lambda cannot copy Atomic owner '" + name + "'; capture an Atomic<T>*", expr);
 			}
 		}
-		Map<string, Node> lambdaVars = TypeValidator.cloneTypes(vars);
-		Map<string, bool> lambdaLocals = self.types.cloneFlags(localNames);
-		for param in expr.params() {
-			if (!param.name.isEmpty() && param.type != null) {
-				Node resolved = SemanticTypeSystem.resolveGenericType(param.type, subs, self.state.analyzed);
-				Node? binding = self.storage.parameterBindingType(resolved);
-				lambdaVars.put(param.name, binding != null ? binding : resolved);
-				lambdaLocals.put(param.name, true);
-			}
-		}
 		if (!spawned) {
 			Node? rawRet = expr.returnType;
 			if (rawRet == null) {
@@ -1575,11 +1560,22 @@ class OwnershipValidator {
 				self.types.validateNonescapingStructRole(canonicalRet, "Lambda return type", "return", expr);
 			}
 		}
-		if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_BLOCK) {
-			self.validateSpecializedBlock(expr.bodyNode.bodyNode, lambdaVars, lambdaLocals, subs);
-		} else if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
-			self.validateSpecializedExpr(expr.bodyNode.expression, lambdaVars, lambdaLocals, subs);
+		self.state.enterVarScope();
+		Map<string, bool> lambdaLocals = self.types.cloneFlags(localNames);
+		for param in expr.params() {
+			if (!param.name.isEmpty() && param.type != null) {
+				Node resolved = SemanticTypeSystem.resolveGenericType(param.type, subs, self.state.analyzed);
+				Node? binding = self.storage.parameterBindingType(resolved);
+				self.state.bindVar(vars, param.name, binding != null ? binding : resolved);
+				lambdaLocals.put(param.name, true);
+			}
 		}
+		if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_BLOCK) {
+			self.validateSpecializedBlock(expr.bodyNode.bodyNode, vars, lambdaLocals, subs);
+		} else if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
+			self.validateSpecializedExpr(expr.bodyNode.expression, vars, lambdaLocals, subs);
+		}
+		self.state.leaveVarScope(vars);
 	}
 
 	private void validateSpecializedSpawn(Node expr, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {

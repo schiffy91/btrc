@@ -6,6 +6,9 @@ import Library.Core.Reactive.StateCell;
 import Library.Interop.Callback;
 import Library.Media.Image.Pixels;
 import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ContextInteraction;
+import Library.UI.Native.ViewportMetrics;
 
 /// Supplies reactive text evaluated inside a `ReactiveScope`.
 interface IStringProvider {
@@ -71,6 +74,36 @@ interface IIntHandler {
 interface IUIDisposable {
 	/// Tears down the binding so no future state change touches a closed control.
 	void dispose();
+}
+
+/// Mounted adaptive layout target notified whenever window `ViewportMetrics` change.
+interface IAdaptiveLayoutTarget {
+	/// Re-solves and arranges mounted native child views for `metrics`.
+	void applyViewport(ViewportMetrics metrics);
+}
+
+/// Abstract reactive binding registry consumed by both JSON and `.ui.toml` template builders.
+interface IUITemplateBindingSource {
+	/// Looks up a registered `StateCell<double>`, or null when absent.
+	StateCell<double>? doubleCell(string name);
+	/// Looks up a registered `StateCell<string>`, or null when absent.
+	StateCell<string>? stringCell(string name);
+	/// Looks up a registered `StateCell<bool>`, or null when absent.
+	StateCell<bool>? boolCell(string name);
+	/// Looks up a registered `StateCell<int>`, or null when absent.
+	StateCell<int>? intCell(string name);
+	/// Looks up a registered `StateCell<Vector<string>>`, or null when absent.
+	StateCell<Vector<string>>? stringListCell(string name);
+	/// Looks up a registered `IUIAction`, or null when absent.
+	IUIAction? action(string name);
+	/// Looks up a registered `IContinuousTransformHandler`, or null when absent.
+	IContinuousTransformHandler? transformHandler(string name);
+	/// Looks up a registered `IViewContextActionHandler`, or null when absent.
+	IViewContextActionHandler? contextActionHandler(string name);
+	/// Creates a reactive text provider evaluating `{key}` interpolations against registered state cells.
+	IStringProvider makeTextProvider(string templateText);
+	/// Evaluates a template string once against current bound cell values (useful for initial window titles).
+	string evaluateTextOnce(string templateText);
 }
 
 /// Counters proving a declarative window mounts once and patches controls in O(1).
@@ -229,6 +262,8 @@ class UIMountContext implements IUIDisposable {
 	private UIMountRegistry _registry;
 	private Vector<IUIDisposable> _disposables = [];
 	private Vector<UIPendingArrange> _pendingArranges = [];
+	private Vector<IAdaptiveLayoutTarget> _adaptiveTargets = [];
+	private ViewportMetrics? _lastViewport = null;
 	private bool _disposed = false;
 	private bool _isRoot = true;
 
@@ -247,6 +282,27 @@ class UIMountContext implements IUIDisposable {
 		child._isRoot = false;
 		return child;
 	}
+
+	/// Registers a mounted adaptive layout target to re-arrange on viewport changes.
+	public void registerAdaptiveTarget(IAdaptiveLayoutTarget target) {
+		if (self._disposed) { return; }
+		self._adaptiveTargets.push(target);
+	}
+
+	/// Applies `metrics` to every registered adaptive layout target in mount order.
+	public void applyViewport(ViewportMetrics metrics) {
+		if (self._disposed) { return; }
+		self._lastViewport = metrics;
+		for (int i = 0; i < self._adaptiveTargets.length; i++) {
+			self._adaptiveTargets.get(i).applyViewport(metrics);
+		}
+	}
+
+	/// Most recent `ViewportMetrics` applied to this mount context, or null before first layout.
+	public ViewportMetrics? lastViewportMetrics() { return self._lastViewport; }
+
+	/// Reports whether any adaptive layout target is registered on this mount context.
+	public bool hasAdaptiveTargets() { return self._adaptiveTargets.length > 0; }
 
 	/// Callback scope owning native control event registrations in this subtree.
 	public CallbackScope scope() { return self._scope; }
@@ -293,6 +349,8 @@ class UIMountContext implements IUIDisposable {
 		if (self._disposed) { return; }
 		self._disposed = true;
 		self._pendingArranges = [];
+		self._adaptiveTargets = [];
+		self._lastViewport = null;
 		for (int i = self._disposables.length - 1; i >= 0; i--) {
 			self._disposables.get(i).dispose();
 		}
@@ -977,6 +1035,93 @@ class UISelectBinding implements IReactiveObserver, ISelectionControlEventHandle
 		self._select = null;
 		self._cell = null;
 		self._onChange = null;
+		self._stats = null;
+	}
+}
+
+/// Two-way toggle binding between an `IButton` and a `StateCell<bool>`.
+class UIToggleBinding implements IReactiveObserver, IButtonAction, IUIDisposable {
+	private IButton? _button;
+	private StateCell<bool>? _cell;
+	private string _label;
+	private IUIAction? _onToggle;
+	private UIMountStats? _stats;
+	private int _subscriptionId = 0;
+	private bool _value = false;
+	private bool _syncing = false;
+	private bool _disposed = false;
+
+	/// Creates a toggle binding for `button` backed by optional `cell`.
+	public UIToggleBinding(IButton button, string label, StateCell<bool>? cell, bool initialValue, IUIAction? onToggle, UIMountStats stats) {
+		self._button = button;
+		self._label = label;
+		self._cell = cell;
+		self._onToggle = onToggle;
+		self._stats = stats;
+		self._value = cell != null ? cell.peek() : initialValue;
+		if (cell != null) {
+			self._subscriptionId = cell.subscribe(self);
+		}
+	}
+
+	/// Formats the rendered button title for boolean `state`.
+	public string formattedTitle(bool state) {
+		string suffix = state ? "On" : "Off";
+		if (self._label.isEmpty()) { return suffix; }
+		return f"{self._label}: {suffix}";
+	}
+
+	/// Updates the bound native button title when `@state` changes.
+	public void onStateChanged() {
+		if (self._disposed || self._syncing) { return; }
+		IButton? button = self._button;
+		StateCell<bool>? cell = self._cell;
+		if (button == null || cell == null || !button.isOpen()) { return; }
+		self._value = cell.peek();
+		self._syncing = true;
+		try {
+			button.setTitle(self.formattedTitle(self._value));
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+		} finally {
+			self._syncing = false;
+		}
+	}
+
+	/// Toggles the boolean state on user button activation.
+	@ui
+	public void invoke() {
+		if (self._disposed || self._syncing) { return; }
+		bool next = !self._value;
+		self._value = next;
+		StateCell<bool>? cell = self._cell;
+		IButton? button = self._button;
+		self._syncing = true;
+		try {
+			if (cell != null) { cell.set(next); }
+			if (button != null && button.isOpen()) {
+				button.setTitle(self.formattedTitle(next));
+				UIMountStats? stats = self._stats;
+				if (stats != null) { stats.recordPatch(); }
+			}
+		} finally {
+			self._syncing = false;
+		}
+		IUIAction? action = self._onToggle;
+		if (action != null) { action.invoke(); }
+	}
+
+	/// Unsubscribes from the bound `StateCell<bool>` and releases references.
+	public void dispose() {
+		self._disposed = true;
+		StateCell<bool>? cell = self._cell;
+		if (cell != null && self._subscriptionId > 0) {
+			cell.unsubscribe(self._subscriptionId);
+			self._subscriptionId = 0;
+		}
+		self._button = null;
+		self._cell = null;
+		self._onToggle = null;
 		self._stats = null;
 	}
 }

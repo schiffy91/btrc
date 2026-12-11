@@ -1,0 +1,313 @@
+//! Canonical 7-geometry responsive viewport stress-test matrix for BTRC QA suites.
+//!
+//! Zero UI dependencies so headless engine, layout, and QA suites can sweep all
+//! mandatory Director screen geometries and input modalities without linking
+//! native window toolkits. Breakpoints and hit-target rules match
+//! `Library.UI.Native.ViewportMetrics` identically.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+
+/// Responsive size-class buckets matching `Library.UI.Native.ViewportMetrics`.
+enum ResponsiveSizeClass {
+	/// Narrow viewports (`< 600 pt`).
+	RESPONSIVE_COMPACT = 0,
+	/// Medium viewports (`600 <= dim < 960 pt`).
+	RESPONSIVE_MEDIUM = 1,
+	/// Regular viewports (`960 <= dim < 1440 pt`).
+	RESPONSIVE_REGULAR = 2,
+	/// Wide desktop viewports (`1440 <= dim < 2200 pt`).
+	RESPONSIVE_WIDE = 3,
+	/// Ultrawide studio viewports (`>= 2200 pt`).
+	RESPONSIVE_ULTRAWIDE = 4
+};
+
+/// Aspect orientation matching `Library.UI.Native.ViewportMetrics`.
+enum ResponsiveOrientation {
+	/// Portrait orientation (`height > width` outside 5% square tolerance).
+	RESPONSIVE_PORTRAIT = 0,
+	/// Landscape orientation (`width > height` outside 5% square tolerance).
+	RESPONSIVE_LANDSCAPE = 1,
+	/// Square orientation (within 5% of 1:1).
+	RESPONSIVE_SQUARE = 2
+};
+
+/// Input modality matching `Library.UI.Native.ViewportMetrics`.
+enum ResponsiveModality {
+	/// Fine pointer input (24 pt minimum hit target).
+	RESPONSIVE_MODALITY_POINTER = 0,
+	/// Direct touch input (44 pt minimum hit target).
+	RESPONSIVE_MODALITY_TOUCH = 1,
+	/// Hybrid touch + fine pointer input (44 pt minimum hit target).
+	RESPONSIVE_MODALITY_HYBRID = 2
+};
+
+/// Single stress-test viewport profile defining logical bounds, DPI scale, modality, and safe insets.
+class ResponsiveViewportProfile {
+	/// Stable machine-readable profile name (for example `"phone_portrait"`).
+	public string name;
+	/// Logical viewport width in points.
+	public double logicalWidth;
+	/// Logical viewport height in points.
+	public double logicalHeight;
+	/// Physical pixels per logical point.
+	public double backingScale;
+	/// Primary input modality for this screen geometry.
+	public ResponsiveModality modality;
+	/// Top safe-area inset in logical points.
+	public double safeAreaTop;
+	/// Bottom safe-area inset in logical points.
+	public double safeAreaBottom;
+	/// Left safe-area inset in logical points.
+	public double safeAreaLeft;
+	/// Right safe-area inset in logical points.
+	public double safeAreaRight;
+	/// Width-based responsive size class.
+	public ResponsiveSizeClass sizeClass;
+	/// Height-based responsive size class.
+	public ResponsiveSizeClass heightClass;
+	/// Aspect orientation derived from `logicalWidth` and `logicalHeight`.
+	public ResponsiveOrientation orientation;
+
+	/// Creates a responsive stress-test profile and computes its size classes and orientation.
+	public ResponsiveViewportProfile(string name, double logicalWidth, double logicalHeight, double backingScale, ResponsiveModality modality, double safeAreaTop = 0.0, double safeAreaBottom = 0.0, double safeAreaLeft = 0.0, double safeAreaRight = 0.0) {
+		self.name = name;
+		self.logicalWidth = logicalWidth > 0.0 ? logicalWidth : 0.0;
+		self.logicalHeight = logicalHeight > 0.0 ? logicalHeight : 0.0;
+		self.backingScale = backingScale >= 1.0 ? backingScale : 1.0;
+		self.modality = modality;
+		self.safeAreaTop = safeAreaTop > 0.0 ? safeAreaTop : 0.0;
+		self.safeAreaBottom = safeAreaBottom > 0.0 ? safeAreaBottom : 0.0;
+		self.safeAreaLeft = safeAreaLeft > 0.0 ? safeAreaLeft : 0.0;
+		self.safeAreaRight = safeAreaRight > 0.0 ? safeAreaRight : 0.0;
+		self.sizeClass = ResponsiveViewportProfile.classifySizeClass(self.logicalWidth);
+		self.heightClass = ResponsiveViewportProfile.classifySizeClass(self.logicalHeight);
+		self.orientation = ResponsiveViewportProfile.classifyOrientation(self.logicalWidth, self.logicalHeight);
+	}
+
+	/// Minimum interactive hit-target size in logical points: 44 pt for touch/hybrid, 24 pt for pointer.
+	public double minHitTargetPt() { return self.modality == RESPONSIVE_MODALITY_POINTER ? 24.0 : 44.0; }
+
+	/// Native modality integer (`0 = pointer`, `1 = touch`, `2 = hybrid`) matching `ViewportMetrics.modalityFromNativeCode`.
+	public int modalityCode() {
+		if (self.modality == RESPONSIVE_MODALITY_TOUCH) { return 1; }
+		if (self.modality == RESPONSIVE_MODALITY_HYBRID) { return 2; }
+		return 0;
+	}
+
+	/// Reports whether this profile includes direct touch input.
+	public bool supportsTouch() { return self.modality != RESPONSIVE_MODALITY_POINTER; }
+
+	/// Reports whether this profile includes fine pointer input.
+	public bool supportsPointer() { return self.modality != RESPONSIVE_MODALITY_TOUCH; }
+
+	/// Reports whether this profile models a phone form factor.
+	public bool isPhone() {
+		if (self.modality == RESPONSIVE_MODALITY_POINTER) { return false; }
+		return Math.minDouble(self.logicalWidth, self.logicalHeight) < 600.0;
+	}
+
+	/// Reports whether this profile models a tablet form factor.
+	public bool isTablet() {
+		if (self.modality == RESPONSIVE_MODALITY_POINTER) { return false; }
+		if (Math.minDouble(self.logicalWidth, self.logicalHeight) < 600.0) { return false; }
+		if (self.modality == RESPONSIVE_MODALITY_TOUCH) { return true; }
+		return self.logicalWidth < 1440.0;
+	}
+
+	/// Reports whether this profile models a desktop workstation form factor.
+	public bool isDesktop() {
+		if (self.modality == RESPONSIVE_MODALITY_POINTER) { return true; }
+		return self.modality == RESPONSIVE_MODALITY_HYBRID && Math.minDouble(self.logicalWidth, self.logicalHeight) >= 600.0 && self.logicalWidth >= 1440.0;
+	}
+
+	/// Reports whether height exceeds `1.2 * width`.
+	public bool isTall() { return self.logicalHeight > self.logicalWidth * 1.2; }
+
+	/// Logical width after subtracting horizontal safe-area insets.
+	public double usableWidth() { return Math.maxDouble(0.0, self.logicalWidth - self.safeAreaLeft - self.safeAreaRight); }
+
+	/// Logical height after subtracting vertical safe-area insets.
+	public double usableHeight() { return Math.maxDouble(0.0, self.logicalHeight - self.safeAreaTop - self.safeAreaBottom); }
+
+	/// Physical backing width in pixels.
+	public double pixelWidth() { return self.logicalWidth * self.backingScale; }
+
+	/// Physical backing height in pixels.
+	public double pixelHeight() { return self.logicalHeight * self.backingScale; }
+
+	/// Stable lowercase name for this profile's width size class.
+	public string sizeClassName() {
+		if (self.sizeClass == RESPONSIVE_COMPACT) { return "compact"; }
+		if (self.sizeClass == RESPONSIVE_MEDIUM) { return "medium"; }
+		if (self.sizeClass == RESPONSIVE_REGULAR) { return "regular"; }
+		if (self.sizeClass == RESPONSIVE_WIDE) { return "wide"; }
+		return "ultrawide";
+	}
+
+	/// Stable lowercase name for this profile's orientation.
+	public string orientationName() {
+		if (self.orientation == RESPONSIVE_PORTRAIT) { return "portrait"; }
+		if (self.orientation == RESPONSIVE_LANDSCAPE) { return "landscape"; }
+		return "square";
+	}
+
+	/// Stable lowercase name for this profile's input modality.
+	public string modalityName() {
+		if (self.modality == RESPONSIVE_MODALITY_TOUCH) { return "touch"; }
+		if (self.modality == RESPONSIVE_MODALITY_HYBRID) { return "hybrid"; }
+		return "pointer";
+	}
+
+	/// Classifies a logical dimension in points into the canonical size class.
+	class ResponsiveSizeClass classifySizeClass(double dimensionPt) {
+		if (dimensionPt < 600.0) { return RESPONSIVE_COMPACT; }
+		if (dimensionPt < 960.0) { return RESPONSIVE_MEDIUM; }
+		if (dimensionPt < 1440.0) { return RESPONSIVE_REGULAR; }
+		if (dimensionPt < 2200.0) { return RESPONSIVE_WIDE; }
+		return RESPONSIVE_ULTRAWIDE;
+	}
+
+	/// Classifies aspect orientation with a 5% square tolerance around 1:1.
+	class ResponsiveOrientation classifyOrientation(double widthPt, double heightPt) {
+		double longest = Math.maxDouble(widthPt, heightPt);
+		if (longest <= 0.0 || Math.absDouble(widthPt - heightPt) <= longest * 0.05) {
+			return RESPONSIVE_SQUARE;
+		}
+		return heightPt > widthPt ? RESPONSIVE_PORTRAIT : RESPONSIVE_LANDSCAPE;
+	}
+}
+
+/// Callback invoked for each viewport profile during a responsive layout sweep.
+interface IResponsiveViewportCheck {
+	/// Evaluates layout and hit-target invariants for `profile`, returning true when valid.
+	bool verify(ResponsiveViewportProfile profile);
+}
+
+/// Summary of a responsive viewport sweep across all tested profiles.
+class ResponsiveSweepResult {
+	/// True when every profile in the sweep passed verification.
+	public bool passed;
+	/// Total number of viewport profiles tested.
+	public int totalProfiles;
+	/// Number of viewport profiles that satisfied the check.
+	public int passedProfiles;
+	/// Names of profiles whose check returned false.
+	public Vector<string> failedProfiles;
+
+	/// Builds an immutable sweep summary.
+	public ResponsiveSweepResult(bool passed, int totalProfiles, int passedProfiles, Vector<string> failedProfiles) {
+		self.passed = passed;
+		self.totalProfiles = totalProfiles;
+		self.passedProfiles = passedProfiles;
+		self.failedProfiles = failedProfiles;
+	}
+
+	/// Throws an actionable failure message when any profile failed the sweep.
+	public void assertPassed() {
+		if (!self.passed) { throw self.summary(); }
+	}
+
+	/// Human-readable one-line summary of the sweep outcome.
+	public string summary() {
+		var sb = StringBuilder();
+		sb.append(f"ResponsiveLayoutMatrix: {self.passedProfiles}/{self.totalProfiles} profiles passed");
+		if (self.failedProfiles.length > 0) {
+			sb.append(" (failed: ");
+			for (int i = 0; i < self.failedProfiles.length; i++) {
+				if (i > 0) { sb.append(", "); }
+				sb.append(self.failedProfiles.get(i));
+			}
+			sb.append(")");
+		}
+		return sb.toString();
+	}
+}
+
+/// Canonical 7-geometry Director responsive viewport matrix for cross-platform QA suites.
+///
+/// Covers `phone_portrait` (390x844@3x touch), `tablet_portrait` (768x1024@2x touch),
+/// `ipad_landscape` (1024x768@2x hybrid), `compact_laptop` (1280x800@2x pointer),
+/// `standard_desktop` (1440x900@2x pointer), `wide_studio` (2560x1440@2x pointer),
+/// and `tall_vertical` (1080x1920@2x pointer).
+///
+/// @example Sweep a layout invariant across all 7 canonical screen geometries
+/// ```btrc
+/// import Library.Testing.ResponsiveMatrix;
+///
+/// var result = ResponsiveLayoutMatrix.sweep((ResponsiveViewportProfile p) => p.usableWidth() > 0.0 && p.minHitTargetPt() >= 24.0);
+/// result.assertPassed();
+/// ```
+class ResponsiveLayoutMatrix {
+	/// Phone portrait geometry: 390x844 @ 3x direct touch (compact, tall, iOS-style safe insets).
+	class ResponsiveViewportProfile phonePortrait() { return ResponsiveViewportProfile("phone_portrait", 390.0, 844.0, 3.0, RESPONSIVE_MODALITY_TOUCH, 59.0, 34.0, 0.0, 0.0); }
+
+	/// Tablet portrait geometry: 768x1024 @ 2x direct touch (medium, tall).
+	class ResponsiveViewportProfile tabletPortrait() { return ResponsiveViewportProfile("tablet_portrait", 768.0, 1024.0, 2.0, RESPONSIVE_MODALITY_TOUCH, 24.0, 20.0, 0.0, 0.0); }
+
+	/// iPad landscape geometry: 1024x768 @ 2x hybrid touch + trackpad/pointer (regular, landscape).
+	class ResponsiveViewportProfile ipadLandscape() { return ResponsiveViewportProfile("ipad_landscape", 1024.0, 768.0, 2.0, RESPONSIVE_MODALITY_HYBRID, 24.0, 20.0, 0.0, 0.0); }
+
+	/// Compact laptop geometry: 1280x800 @ 2x pointer (regular, landscape).
+	class ResponsiveViewportProfile compactLaptop() { return ResponsiveViewportProfile("compact_laptop", 1280.0, 800.0, 2.0, RESPONSIVE_MODALITY_POINTER); }
+
+	/// Standard desktop geometry: 1440x900 @ 2x pointer (wide, landscape).
+	class ResponsiveViewportProfile standardDesktop() { return ResponsiveViewportProfile("standard_desktop", 1440.0, 900.0, 2.0, RESPONSIVE_MODALITY_POINTER); }
+
+	/// Wide studio display geometry: 2560x1440 @ 2x pointer (ultrawide, landscape).
+	class ResponsiveViewportProfile wideStudio() { return ResponsiveViewportProfile("wide_studio", 2560.0, 1440.0, 2.0, RESPONSIVE_MODALITY_POINTER); }
+
+	/// Vertical desktop monitor geometry: 1080x1920 @ 2x pointer (regular, portrait, tall).
+	class ResponsiveViewportProfile tallVertical() { return ResponsiveViewportProfile("tall_vertical", 1080.0, 1920.0, 2.0, RESPONSIVE_MODALITY_POINTER); }
+
+	/// Returns all 7 mandatory Director stress-test screen geometries in ascending complexity order.
+	class Vector<ResponsiveViewportProfile> standardProfiles() { return [ResponsiveLayoutMatrix.phonePortrait(), ResponsiveLayoutMatrix.tabletPortrait(), ResponsiveLayoutMatrix.ipadLandscape(), ResponsiveLayoutMatrix.compactLaptop(), ResponsiveLayoutMatrix.standardDesktop(), ResponsiveLayoutMatrix.wideStudio(), ResponsiveLayoutMatrix.tallVertical()]; }
+
+	/// Returns the number of standard profiles in the Director stress-test matrix (7).
+	class int profileCount() { return 7; }
+
+	/// Finds a standard profile by its stable name, or returns null when unknown.
+	class ResponsiveViewportProfile? find(string name) {
+		var profiles = ResponsiveLayoutMatrix.standardProfiles();
+		for profile in profiles {
+			if (profile.name == name) { return profile; }
+		}
+		return null;
+	}
+
+	/// Returns the subset of standard profiles that support direct touch (touch and hybrid).
+	class Vector<ResponsiveViewportProfile> touchProfiles() {
+		Vector<ResponsiveViewportProfile> out = [];
+		for profile in ResponsiveLayoutMatrix.standardProfiles() {
+			if (profile.supportsTouch()) { out.push(profile); }
+		}
+		return out;
+	}
+
+	/// Returns the subset of standard profiles that support fine pointer input (pointer and hybrid).
+	class Vector<ResponsiveViewportProfile> pointerProfiles() {
+		Vector<ResponsiveViewportProfile> out = [];
+		for profile in ResponsiveLayoutMatrix.standardProfiles() {
+			if (profile.supportsPointer()) { out.push(profile); }
+		}
+		return out;
+	}
+
+	/// Runs `check` against all 7 standard profiles and returns the aggregated sweep result.
+	class ResponsiveSweepResult sweep(IResponsiveViewportCheck check) { return ResponsiveLayoutMatrix.sweepProfiles(ResponsiveLayoutMatrix.standardProfiles(), check); }
+
+	/// Runs `check` against a custom profile list and returns the aggregated sweep result.
+	class ResponsiveSweepResult sweepProfiles(Vector<ResponsiveViewportProfile> profiles, IResponsiveViewportCheck check) {
+		Vector<string> failed = [];
+		int passedCount = 0;
+		for profile in profiles {
+			if (check.verify(profile)) {
+				passedCount++;
+			} else {
+				failed.push(profile.name);
+			}
+		}
+		return ResponsiveSweepResult(failed.length == 0, profiles.length, passedCount, failed);
+	}
+}

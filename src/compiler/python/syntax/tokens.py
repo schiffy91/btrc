@@ -92,6 +92,7 @@ class TokenKind(Enum):
     # Annotations (validated against grammar @annotations section)
     AT_GPU = auto()
     AT_REALTIME = auto()
+    AT_DSP = auto()
     AT_UI = auto()
     AT_BLOCKING = auto()
     AT_NOTHROW = auto()

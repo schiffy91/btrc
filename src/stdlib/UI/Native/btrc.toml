@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "Clipboard", "ContinuousGesture", "ContextInteraction", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -89,13 +89,13 @@ symbols = [
 	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowPresentSheet", "btrcShimWindowHide",
 	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize", "btrcShimWindowSetDarkAppearance", "btrcShimWindowInheritAppearance",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
-	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetDisplayFrameActive", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
+	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSafeAreaInsets", "btrcShimInputModality", "btrcShimWindowSetDisplayFrameActive", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowPrompt", "btrcShimWindowBeginBatchUpdates", "btrcShimWindowEndBatchUpdates", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
 	"btrcShimWindowStopTextInput", "btrcShimWindowTextInputActive", "btrcShimWindowClearComposition", "btrcShimWindowSetTextInputArea",
 	"btrcShimModState", "btrcShimSetClipboardText", "btrcShimHasClipboardText", "btrcShimRasterizeText", "btrcShimFreePixels",
 	"btrcShimGetClipboardText", "btrcShimFree", "btrcShimPollEvent", "btrcShimWaitEvent", "btrcShimPushWake", "btrcShimFolderDialogOpen",
 	"btrcShimFolderDialogState", "btrcShimFolderDialogPath", "btrcShimFolderDialogRelease", "btrcShimFileDialogOpen", "btrcShimFileDialogState", "btrcShimFileDialogPathCount", "btrcShimFileDialogPathAt", "btrcShimFileDialogRelease", "BTRC_SHIM_EVENT_NONE", "BTRC_SHIM_EVENT_QUIT",
 	"BTRC_SHIM_EVENT_USER", "BTRC_SHIM_EVENT_WINDOW_SHOWN", "BTRC_SHIM_EVENT_WINDOW_HIDDEN", "BTRC_SHIM_EVENT_WINDOW_EXPOSED",
-	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED", "BTRC_SHIM_EVENT_DISPLAY_FRAME",
+	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED", "BTRC_SHIM_EVENT_DISPLAY_FRAME", "BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START", "BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END",
 	"BTRC_SHIM_EVENT_WINDOW_MINIMIZED", "BTRC_SHIM_EVENT_WINDOW_RESTORED", "BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER", "BTRC_SHIM_EVENT_WINDOW_MOUSE_LEAVE",
 	"BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED", "BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST", "BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED", "BTRC_SHIM_EVENT_KEY_DOWN",
 	"BTRC_SHIM_EVENT_KEY_UP", "BTRC_SHIM_EVENT_TEXT_EDITING", "BTRC_SHIM_EVENT_TEXT_INPUT", "BTRC_SHIM_EVENT_MOUSE_MOTION",
@@ -112,7 +112,7 @@ symbols = [
 	"BTRC_SHIM_SLIDER_PAGE_BACKWARD", "BTRC_SHIM_SLIDER_PAGE_FORWARD", "BTRC_SHIM_SLIDER_START", "BTRC_SHIM_SLIDER_END", "BTRC_SHIM_SLIDER_ASSISTIVE_VALUE", "BTRC_SHIM_SLIDER_RESET_DEFAULT", "BTRC_SHIM_KEY_UNKNOWN",
 	"BTRC_SHIM_KEY_ESCAPE", "BTRC_SHIM_KEY_RETURN", "BTRC_SHIM_KEY_KP_ENTER", "BTRC_SHIM_KEY_SPACE", "BTRC_SHIM_KEY_LEFT", "BTRC_SHIM_KEY_RIGHT",
 	"BTRC_SHIM_KEY_UP", "BTRC_SHIM_KEY_DOWN", "BTRC_SHIM_KEY_TAB", "BTRC_SHIM_KEY_BACKSPACE", "BTRC_SHIM_KEY_DELETE", "BTRC_SHIM_KEY_HOME",
-	"BTRC_SHIM_KEY_END", "BTRC_SHIM_KEY_PAGE_UP", "BTRC_SHIM_KEY_PAGE_DOWN", "BTRC_SHIM_KEY_LSHIFT", "BTRC_SHIM_KEY_RSHIFT", "BTRC_SHIM_KEY_LALT", "BTRC_SHIM_KEY_RALT", "BTRC_SHIM_KEY_A",
+	"BTRC_SHIM_KEY_END", "BTRC_SHIM_KEY_PAGE_UP", "BTRC_SHIM_KEY_PAGE_DOWN", "BTRC_SHIM_KEY_F10", "BTRC_SHIM_KEY_MENU", "BTRC_SHIM_KEY_LSHIFT", "BTRC_SHIM_KEY_RSHIFT", "BTRC_SHIM_KEY_LALT", "BTRC_SHIM_KEY_RALT", "BTRC_SHIM_KEY_A",
 	"BTRC_SHIM_KEY_C", "BTRC_SHIM_KEY_V", "BTRC_SHIM_SCANCODE_A", "BTRC_SHIM_SCANCODE_C", "BTRC_SHIM_SCANCODE_D", "BTRC_SHIM_SCANCODE_Q",
 	"BTRC_SHIM_SCANCODE_S", "BTRC_SHIM_SCANCODE_V", "BTRC_SHIM_SCANCODE_W", "BTRC_SHIM_SCANCODE_X", "BTRC_SHIM_SCANCODE_Z",
 	"BTRC_SHIM_SCANCODE_LEFTBRACKET", "BTRC_SHIM_SCANCODE_RIGHTBRACKET", "BTRC_SHIM_SCANCODE_BACKSPACE", "BTRC_SHIM_SCANCODE_LEFT",
@@ -122,7 +122,7 @@ symbols = [
 	"btrcShimInjectClick", "btrcShimInjectDrag", "btrcShimInjectScroll", "btrcShimInjectTwoFingerSwipe",
 	"btrcShimInjectPinch", "btrcShimInjectKey", "btrcShimCaptureWindowRgba"
 ]
-read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowConfirm.title", "btrcShimWindowConfirm.message", "btrcShimWindowConfirm.packedButtons", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters", "btrcShimInjectKey.keyName", "btrcShimInjectKey.text"]
+read-only-borrows = ["btrcShimMenuAdd.title", "btrcShimMenuAdd.key", "btrcShimMenuAdd.shortcut", "btrcShimWindowCreate.title", "btrcShimWindowSetTitle.title", "btrcShimWindowShowMessage.title", "btrcShimWindowShowMessage.message", "btrcShimWindowConfirm.title", "btrcShimWindowConfirm.message", "btrcShimWindowConfirm.packedButtons", "btrcShimWindowPrompt.title", "btrcShimWindowPrompt.message", "btrcShimWindowPrompt.defaultValue", "btrcShimWindowPrompt.placeholder", "btrcShimWindowPrompt.confirmLabel", "btrcShimWindowPrompt.cancelLabel", "btrcShimWindowShowPicture.pixels", "btrcShimSetClipboardText.text", "btrcShimRasterizeText.text", "btrcShimFolderDialogOpen.initialDirectory", "btrcShimFolderDialogOpen.title", "btrcShimFileDialogOpen.title", "btrcShimFileDialogOpen.initialDirectory", "btrcShimFileDialogOpen.defaultName", "btrcShimFileDialogOpen.filters", "btrcShimInjectKey.keyName", "btrcShimInjectKey.text"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.bindings]]
@@ -870,9 +870,9 @@ header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
 symbols = [
-	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow btrcBeginSheet:]", "-[NSWindow btrcEndSheet:]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
+	"-[NSWindow isMiniaturized]", "-[NSWindow inLiveResize]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow btrcBeginSheet:]", "-[NSWindow btrcEndSheet:]", "-[NSWindow btrcPromptTitle:message:defaultValue:placeholder:confirmLabel:cancelLabel:]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
 	"-[NSWindow btrcSetDisplayFrameActive:wakeNotification:]", "-[NSWindow btrcRefreshDisplayFrameScreen]", "-[NSWindow btrcTakeDisplayFrame]", "-[NSWindow btrcDisplayFrameTimestampNs]", "-[NSWindow btrcDisplayFrameTargetTimestampNs]", "-[NSWindow btrcDisplayFrameRefreshRateMillihertz]", "-[NSWindow btrcDisplayFrameDisplayScale]", "-[NSWindow btrcDisplayFrameSequence]",
-	"-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]",
+	"-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowWillStartLiveResize:]", "-[NSWindowDelegate windowDidEndLiveResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]",
 	"+[NSThread isMainThread]", "+[NSWindow new]", "-[NSWindow setReleasedWhenClosed:]",
 	"-[NSWindow setDelegate:]", "-[NSWindow delegate]", "-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindow endEditingFor:]",
 	"-[NSWindow setStyleMask:]", "NSWindowStyleMaskTitled", "NSWindowStyleMaskClosable", "NSWindowStyleMaskMiniaturizable", "NSWindowStyleMaskResizable",
@@ -891,7 +891,7 @@ failure = "abort"
 executor = "caller"
 unregister = "-[NSWindow setDelegate:]"
 slot-getter = "-[NSWindow delegate]"
-methods = ["-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]"]
+methods = ["-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowWillStartLiveResize:]", "-[NSWindowDelegate windowDidEndLiveResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]"]
 activation-failure = "abort"
 cancellation = "entry-barrier"
 
@@ -1158,7 +1158,7 @@ symbols = [
 	"kVK_Control", "kVK_RightControl", "kVK_Command", "kVK_RightCommand", "kVK_CapsLock", "kVK_Function",
 	"NX_DEVICELCTLKEYMASK", "NX_DEVICERCTLKEYMASK", "NX_DEVICELCMDKEYMASK", "NX_DEVICERCMDKEYMASK", "NSEventModifierFlagCapsLock", "NSEventModifierFlagFunction",
 	"NX_DEVICELALTKEYMASK", "NX_DEVICERALTKEYMASK", "NX_DEVICELSHIFTKEYMASK", "NX_DEVICERSHIFTKEYMASK",
-	"kVK_Escape", "kVK_Return", "kVK_LeftArrow", "kVK_RightArrow", "kVK_UpArrow", "kVK_DownArrow", "kVK_Tab", "kVK_Delete", "kVK_ForwardDelete", "kVK_Home", "kVK_End", "kVK_PageUp", "kVK_PageDown",
+	"kVK_Escape", "kVK_Return", "kVK_LeftArrow", "kVK_RightArrow", "kVK_UpArrow", "kVK_DownArrow", "kVK_Tab", "kVK_Delete", "kVK_ForwardDelete", "kVK_Home", "kVK_End", "kVK_PageUp", "kVK_PageDown", "kVK_F10",
 	"kVK_ANSI_A", "kVK_ANSI_D", "kVK_ANSI_S", "kVK_ANSI_W", "kVK_ANSI_C", "kVK_ANSI_V", "kVK_ANSI_X", "kVK_ANSI_Z", "kVK_ANSI_Q", "kVK_ANSI_LeftBracket", "kVK_ANSI_RightBracket", "kVK_Shift", "kVK_RightShift",
 	"kVK_ANSI_B", "kVK_ANSI_E", "kVK_ANSI_F", "kVK_ANSI_G", "kVK_ANSI_H", "kVK_ANSI_I", "kVK_ANSI_J", "kVK_ANSI_K", "kVK_ANSI_L", "kVK_ANSI_M", "kVK_ANSI_N", "kVK_ANSI_O", "kVK_ANSI_P", "kVK_ANSI_R", "kVK_ANSI_T", "kVK_ANSI_U", "kVK_ANSI_Y", "kVK_ANSI_0", "kVK_ANSI_1", "kVK_ANSI_2", "kVK_ANSI_3", "kVK_ANSI_4", "kVK_ANSI_5", "kVK_ANSI_6", "kVK_ANSI_7", "kVK_ANSI_8", "kVK_ANSI_9", "kVK_ANSI_Minus", "kVK_ANSI_Equal", "kVK_ANSI_Comma", "kVK_ANSI_Period", "kVK_ANSI_Slash", "kVK_ANSI_Backslash",
 	"+[NSEvent addLocalMonitorForEventsMatchingMask:handler:]", "+[NSEvent removeMonitor:]", "NSEventMaskKeyDown", "NSEventMaskKeyUp", "NSEventMaskFlagsChanged"
@@ -1182,10 +1182,11 @@ standard = "c11"
 os = ["macos"]
 symbols = [
 	"+[NSThread isMainThread]", "-[NSView convertPoint:fromView:]", "-[NSView hitTest:]", "-[NSView superview]", "-[NSView visibleRect]", "-[NSView isHiddenOrHasHiddenAncestor]", "-[NSView window]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView isDescendantOf:]",
-	"-[NSWindow setAcceptsMouseMovedEvents:]", "-[NSWindow contentView]",
-	"-[NSEvent locationInWindow]", "-[NSEvent buttonNumber]", "-[NSEvent clickCount]", "-[NSEvent scrollingDeltaX]", "-[NSEvent scrollingDeltaY]", "-[NSEvent hasPreciseScrollingDeltas]", "-[NSEvent magnification]", "-[NSEvent phase]", "-[NSEvent momentumPhase]", "-[NSEvent trackingArea]",
-	"NSEventTypeMouseMoved", "NSEventTypeMouseExited", "NSEventTypeLeftMouseDown", "NSEventTypeLeftMouseUp", "NSEventTypeLeftMouseDragged", "NSEventTypeRightMouseDown", "NSEventTypeRightMouseUp", "NSEventTypeRightMouseDragged", "NSEventTypeOtherMouseDown", "NSEventTypeOtherMouseUp", "NSEventTypeOtherMouseDragged", "NSEventTypeScrollWheel", "NSEventTypeMagnify", "NSEventTypeGesture",
-	"NSEventMaskMouseMoved", "NSEventMaskMouseEntered", "NSEventMaskMouseExited", "NSEventMaskLeftMouseDown", "NSEventMaskLeftMouseUp", "NSEventMaskLeftMouseDragged", "NSEventMaskRightMouseDown", "NSEventMaskRightMouseUp", "NSEventMaskRightMouseDragged", "NSEventMaskOtherMouseDown", "NSEventMaskOtherMouseUp", "NSEventMaskOtherMouseDragged", "NSEventMaskScrollWheel", "NSEventMaskMagnify", "NSEventMaskGesture",
+	"-[NSWindow setAcceptsMouseMovedEvents:]", "-[NSWindow contentView]", "-[NSWindow firstResponder]",
+	"-[NSEvent locationInWindow]", "-[NSEvent buttonNumber]", "-[NSEvent clickCount]", "-[NSEvent keyCode]", "-[NSEvent scrollingDeltaX]", "-[NSEvent scrollingDeltaY]", "-[NSEvent hasPreciseScrollingDeltas]", "-[NSEvent magnification]", "-[NSEvent phase]", "-[NSEvent momentumPhase]", "-[NSEvent trackingArea]",
+	"kVK_F10",
+	"NSEventTypeKeyDown", "NSEventTypeMouseMoved", "NSEventTypeMouseExited", "NSEventTypeLeftMouseDown", "NSEventTypeLeftMouseUp", "NSEventTypeLeftMouseDragged", "NSEventTypeRightMouseDown", "NSEventTypeRightMouseUp", "NSEventTypeRightMouseDragged", "NSEventTypeOtherMouseDown", "NSEventTypeOtherMouseUp", "NSEventTypeOtherMouseDragged", "NSEventTypeScrollWheel", "NSEventTypeMagnify", "NSEventTypeGesture", "NSEventTypeBeginGesture", "NSEventTypeEndGesture",
+	"NSEventMaskKeyDown", "NSEventMaskMouseMoved", "NSEventMaskMouseEntered", "NSEventMaskMouseExited", "NSEventMaskLeftMouseDown", "NSEventMaskLeftMouseUp", "NSEventMaskLeftMouseDragged", "NSEventMaskRightMouseDown", "NSEventMaskRightMouseUp", "NSEventMaskRightMouseDragged", "NSEventMaskOtherMouseDown", "NSEventMaskOtherMouseUp", "NSEventMaskOtherMouseDragged", "NSEventMaskScrollWheel", "NSEventMaskMagnify", "NSEventMaskGesture", "NSEventMaskBeginGesture", "NSEventMaskEndGesture",
 	"NSEventPhaseBegan", "NSEventPhaseChanged", "NSEventPhaseEnded", "NSEventPhaseCancelled", "NSEventPhaseMayBegin", "NSEventPhaseStationary",
 	"-[NSTrackingArea initWithRect:options:owner:userInfo:]", "-[NSView addTrackingArea:]", "-[NSView removeTrackingArea:]", "NSTrackingMouseEnteredAndExited", "NSTrackingMouseMoved", "NSTrackingActiveInKeyWindow", "NSTrackingInVisibleRect",
 	"NSWindowDidResignKeyNotification", "NSApplicationDidResignActiveNotification", "NSWindowWillEnterFullScreenNotification", "NSWindowDidEnterFullScreenNotification", "NSWindowWillExitFullScreenNotification", "NSWindowDidExitFullScreenNotification", "-[NSNotification name]", "-[NSNotification object]"
@@ -1200,7 +1201,7 @@ standard = "c11"
 os = ["macos"]
 symbols = [
 	"+[BTRCTouchTracker tracker]", "-[BTRCTouchTracker attachToView:]", "-[BTRCTouchTracker captureEvent:inView:]", "-[BTRCTouchTracker timestamp]",
-	"-[BTRCTouchTracker identityAt:]", "-[BTRCTouchTracker phaseAt:]", "-[BTRCTouchTracker normalizedXAt:]", "-[BTRCTouchTracker normalizedYAt:]",
+	"-[BTRCTouchTracker identityAt:]", "-[BTRCTouchTracker phaseAt:]", "-[BTRCTouchTracker isDirectAt:]", "-[BTRCTouchTracker normalizedXAt:]", "-[BTRCTouchTracker normalizedYAt:]",
 	"-[BTRCTouchTracker surfaceWidth]", "-[BTRCTouchTracker surfaceHeight]", "-[BTRCTouchTracker forget]"
 ]
 
@@ -1703,7 +1704,8 @@ symbols = [
 	"BTRC_WEB_DOM_CURSOR_DEFAULT", "BTRC_WEB_DOM_CURSOR_TEXT", "BTRC_WEB_DOM_CURSOR_POINTER",
 	"BTRC_WEB_DOM_CURSOR_CROSSHAIR", "BTRC_WEB_DOM_CURSOR_RESIZE_EW", "BTRC_WEB_DOM_CURSOR_RESIZE_NS",
 	"BTRC_WEB_DOM_CURSOR_OPEN_HAND", "BTRC_WEB_DOM_CURSOR_CLOSED_HAND", "BTRC_WEB_DOM_CURSOR_RESIZE_NWSE",
-	"BTRC_WEB_DOM_CURSOR_RESIZE_NESW",
+	"BTRC_WEB_DOM_CURSOR_RESIZE_NESW", "BTRC_WEB_DOM_CURSOR_COPY", "BTRC_WEB_DOM_CURSOR_MOVE",
+	"BTRC_WEB_DOM_CURSOR_NOT_ALLOWED",
 	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementAppendChild",
 	"btrcWebDomElementInsertBefore", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
 	"btrcWebDomElementSetVisible", "btrcWebDomElementSetEnabled", "btrcWebDomElementSetCursor",
@@ -1765,17 +1767,22 @@ header = "Web/WebDom.h"
 language = "c"
 standard = "c11"
 symbols = [
-	"BTRC_WEB_DOM_ELEMENT_WINDOW", "btrcWebDomDevicePixelRatio", "btrcWebDomSetDocumentTitle",
+	"BTRC_WEB_DOM_ELEMENT_WINDOW", "btrcWebDomDevicePixelRatio", "btrcWebDomInputModality", "btrcWebDomSafeAreaInset", "btrcWebDomSetDocumentTitle",
 	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementMountRoot",
 	"btrcWebDomElementAppendChild", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
 	"btrcWebDomElementSetVisible", "btrcWebDomElementSetText", "btrcWebDomAlert", "btrcWebDomConfirm",
+	"btrcWebDomConfirmButtons", "btrcWebDomPrompt", "btrcWebDomFreeString",
 	"btrcWebDomWindowPresentSheet", "btrcWebDomWindowDismissSheet", "btrcWebDomWindowIsSheet",
 	"btrcWebDomWindowSetAppearance", "btrcWebDomWindowSetDisplayFrameActive", "btrcWebDomWindowRefreshRateMillihertz",
+	"btrcWebDomWindowBeginBatchUpdates", "btrcWebDomWindowEndBatchUpdates",
 	"btrcWebDomCaptureElement", "btrcWebDomFreePixels"
 ]
 read-only-borrows = [
 	"btrcWebDomSetDocumentTitle.title", "btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text",
-	"btrcWebDomAlert.title", "btrcWebDomAlert.message", "btrcWebDomConfirm.title", "btrcWebDomConfirm.message"
+	"btrcWebDomAlert.title", "btrcWebDomAlert.message", "btrcWebDomConfirm.title", "btrcWebDomConfirm.message",
+	"btrcWebDomConfirmButtons.title", "btrcWebDomConfirmButtons.message", "btrcWebDomConfirmButtons.packedButtons",
+	"btrcWebDomPrompt.title", "btrcWebDomPrompt.message", "btrcWebDomPrompt.defaultValue",
+	"btrcWebDomPrompt.placeholder", "btrcWebDomPrompt.confirmLabel", "btrcWebDomPrompt.cancelLabel"
 ]
 os = ["web"]
 
@@ -1950,10 +1957,11 @@ symbols = [
 	"BTRC_WEB_DOM_EVENT_MENU_CHOSEN", "BTRC_WEB_DOM_EVENT_MENU_DISMISSED",
 	"BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE", "BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE",
 	"BTRC_WEB_DOM_EVENT_DISPLAY_FRAME", "BTRC_WEB_DOM_EVENT_MAGNIFY", "BTRC_WEB_DOM_EVENT_TOUCH", "BTRC_WEB_DOM_EVENT_SLIDER_RESET",
+	"BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START", "BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END",
 	"BTRC_WEB_DOM_PICKER_PENDING", "BTRC_WEB_DOM_PICKER_SELECTED", "BTRC_WEB_DOM_PICKER_CANCELLED",
 	"BTRC_WEB_DOM_PICKER_FAILED", "BTRC_WEB_DOM_PICKER_UNAVAILABLE",
 	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
-	"btrcWebDomRequestWake", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
+	"btrcWebDomRequestWake", "btrcWebDomScheduleWakeAt", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
 	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomClipboardHasText", "btrcWebDomPollEvent",
 	"btrcWebDomEventTarget", "btrcWebDomEventX", "btrcWebDomEventY", "btrcWebDomEventDeltaX",
 	"btrcWebDomEventDeltaY", "btrcWebDomEventButton", "btrcWebDomEventKey", "btrcWebDomEventModifiers",

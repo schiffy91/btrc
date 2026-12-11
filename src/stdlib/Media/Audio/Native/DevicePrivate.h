@@ -32,6 +32,7 @@ struct BtrcAudioDeviceSession {
     unsigned long long epoch;
     atomic_int fault;
     int rate, frames, inputs, outputs;
+    int inputLatencyFrames, outputLatencyFrames, safetyOffsetFrames;
 };
 
 int btrcAudioAppend(BtrcAudioInventory devices, const BtrcAudioDeviceRow *row);

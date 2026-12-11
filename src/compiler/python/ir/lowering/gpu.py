@@ -940,12 +940,16 @@ class GpuModuleBuilder:
         unchecked: bool = False,
         groups: CompilationGroups | None = None,
         owned_group: str | None = None,
+        declarations_elsewhere: bool = False,
+        shard_index: int = 0,
         source_map: SourceMap | None = None,
     ) -> None:
         self.program = program
         self.unchecked = unchecked
         self._groups = groups
         self._owned_group = owned_group
+        self._declarations_elsewhere = declarations_elsewhere
+        self._shard_index = shard_index
         self.source_map = source_map
         self.catalog = GpuCatalog.shared()
         self.module = IRGpuModule()
@@ -955,11 +959,11 @@ class GpuModuleBuilder:
         self._types: dict[GpuType, IRGpuType] = {}
 
     def _owns_entry(self, entry: GpuEntryInfo) -> bool:
-        return (
-            self._groups is None
-            or self._owned_group is None
-            or self._groups.group_of(entry.source_file) == self._owned_group
-        )
+        if self._groups is None or self._owned_group is None:
+            return True
+        if self._declarations_elsewhere and self._shard_index > 0:
+            return False
+        return self._groups.group_of(entry.source_file) == self._owned_group
 
     def build(self) -> IRGpuModule | None:
         """The module, or None when the program has no entry point."""
@@ -1256,6 +1260,8 @@ class GpuLowerer:
             unchecked=self._unchecked,
             groups=groups,
             owned_group=self._session.owned_group,
+            declarations_elsewhere=self._session.declarations_elsewhere,
+            shard_index=self._session.shard_index,
             source_map=self._session.source_map,
         ).build()
         if module is not None:

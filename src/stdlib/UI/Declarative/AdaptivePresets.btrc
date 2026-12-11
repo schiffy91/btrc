@@ -1,0 +1,1652 @@
+//! Six built-in responsive declarative UI presets with deterministic layout solving and native view mounting.
+//!
+//! 1. `UIWorkspaceShell` (`workspace_shell`): 5-slot pro-app shell with `canvas_min_share` enforcement.
+//! 2. `UIGrid` (`grid`): Skeleton-style 12-column responsive grid (uniform `cols` or per-child `span`).
+//! 3. `UIFlowBar` (`flow_bar`): priority-aware adaptive toolbar with zero label clipping and `...` overflow.
+//! 4. `UIGallery` (`gallery`): virtualized responsive media grid with pinch-to-scale density hook.
+//! 5. `UIStageHud` (`stage_hud`): full-bleed 3D / Video / VM stage with safe-area floating HUD.
+//! 6. `UIInspectorForm` (`inspector_form`): 2-column aligned desktop form stacking to 1-column 44 pt touch form.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Reactive.StateCell;
+import Library.Core.Text.Strings;
+import Library.Media.Image.Pixels;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ViewportMetrics;
+
+/// Declarative node capable of pure headless responsive solving and live viewport re-layout.
+interface IAdaptiveUINode extends IUINode {
+	/// Computes deterministic resolved logical rectangles for `metrics` without requiring an OS window.
+	AdaptiveLayoutSnapshot solve(ViewportMetrics metrics);
+	/// Re-solves and arranges mounted native child views for `metrics`.
+	void applyViewport(ViewportMetrics metrics);
+}
+
+// ============================================================================
+// Preset 3: Priority-Aware Adaptive Toolbar (`flow_bar`)
+// ============================================================================
+
+/// One priority-tagged control inside a `UIFlowBar`.
+class UIFlowBarItem {
+	/// Unique item identifier.
+	public string id;
+	/// Control kind (`button`, `label`, `segmented`, `slider`, `select`, `toggle`, `text_field`).
+	public string kind;
+	/// Visible label text or icon fallback name.
+	public string label;
+	/// Optional portable system symbol name.
+	public string icon;
+	/// Overflow priority (`1` = highest/pinned, `2` = medium, `3` = lowest/overflows first).
+	public int priority;
+	/// Explicit minimum logical width (`0.0` derives a safe non-truncating intrinsic width).
+	public double minWidth;
+	/// Whether this item accepts user pointer/touch interaction.
+	public bool interactive;
+	/// Whether label typography uses tabular monospaced digits.
+	public bool monoDigits = false;
+	/// Optional segmented/select item titles for accurate intrinsic width calculation.
+	public Vector<string> options = [];
+	/// Optional underlying declarative node mounted into the native toolbar.
+	public IUINode? node = null;
+
+	/// Creates a priority-aware toolbar item descriptor.
+	public UIFlowBarItem(string id, string kind, string label, int priority = 1, double minWidth = 0.0, bool interactive = true, IUINode? node = null, string icon = "") {
+		self.id = id;
+		self.kind = kind;
+		self.label = label;
+		self.icon = icon;
+		self.priority = Math.clamp(priority, 1, 3);
+		self.minWidth = minWidth > 0.0 ? minWidth : 0.0;
+		self.interactive = interactive;
+		self.node = node;
+	}
+
+	/// Computes the guaranteed non-truncating intrinsic minimum width in logical points.
+	public double effectiveMinWidth(double minHitPt) {
+		double floor = self.interactive ? minHitPt : 0.0;
+		if (self.minWidth > 0.0) {
+			return Math.maxDouble(self.minWidth, floor);
+		}
+		if (self.kind == "label") {
+			double textW = AdaptiveLayout.estimateTextWidth(self.label, 13.0, self.monoDigits);
+			return Math.maxDouble(textW, 24.0);
+		}
+		if (self.kind == "segmented") {
+			double total = 16.0;
+			if (self.options.length > 0) {
+				for (int i = 0; i < self.options.length; i++) {
+					total += Math.maxDouble(36.0, AdaptiveLayout.estimateTextWidth(self.options.get(i), 12.0, false) + 12.0);
+				}
+			} else {
+				total = 120.0;
+			}
+			return Math.maxDouble(total, floor);
+		}
+		if (self.kind == "slider") {
+			double labelW = self.label.isEmpty() ? 0.0 : AdaptiveLayout.estimateTextWidth(self.label, 12.0, false) + 8.0;
+			return Math.maxDouble(labelW + 96.0, floor);
+		}
+		if (self.kind == "select") {
+			double best = AdaptiveLayout.estimateTextWidth(self.label, 13.0, false);
+			for (int i = 0; i < self.options.length; i++) {
+				best = Math.maxDouble(best, AdaptiveLayout.estimateTextWidth(self.options.get(i), 13.0, false));
+			}
+			return Math.maxDouble(best + 28.0, Math.maxDouble(96.0, floor));
+		}
+		if (self.kind == "text_field") {
+			return Math.maxDouble(140.0, floor);
+		}
+		if (self.kind == "toggle") {
+			string sample = self.label.isEmpty() ? "Off" : f"{self.label}: Off";
+			return Math.maxDouble(AdaptiveLayout.estimateTextWidth(sample, 13.0, false) + 16.0, floor);
+		}
+		// Default button (icon-only or text button)
+		if (self.label.isEmpty() && !self.icon.isEmpty()) {
+			return Math.maxDouble(32.0, floor);
+		}
+		double btnW = AdaptiveLayout.estimateTextWidth(self.label, 13.0, self.monoDigits) + 16.0;
+		return Math.maxDouble(btnW, floor);
+	}
+
+	/// Builds a fallback declarative `IUINode` when none was attached explicitly.
+	public IUINode resolveNode() {
+		IUINode? existing = self.node;
+		if (existing != null) { return existing; }
+		if (self.kind == "label") {
+			var lbl = UILabel(null, self.label);
+			if (self.monoDigits) { lbl.font(13.0, false, true); }
+			return lbl.id(self.id);
+		}
+		if (self.kind == "slider") {
+			return UISlider(0.0, 1.0).id(self.id);
+		}
+		if (self.kind == "select" || self.kind == "segmented") {
+			Vector<string> opts = self.options.length > 0 ? self.options : [self.label.isEmpty() ? "Option" : self.label];
+			return UISelectNode(opts).id(self.id);
+		}
+		if (self.kind == "toggle") {
+			return UIToggle(self.label).id(self.id);
+		}
+		if (self.kind == "text_field") {
+			return UITextField(null, self.label, "").id(self.id);
+		}
+		var btn = UIButton(self.label.isEmpty() ? self.icon : self.label);
+		if (!self.icon.isEmpty()) { btn.symbol(self.icon); }
+		return btn.id(self.id);
+	}
+}
+
+/// Priority-aware adaptive horizontal toolbar that never clips labels and overflows lower-priority items into `...`.
+class UIFlowBar implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private Vector<UIFlowBarItem> _items = [];
+	private AdaptiveDouble _height;
+	private double _gap = 8.0;
+	private double _padX = 8.0;
+	private UIThemeTokens _theme = UIThemeTokens.studioDark();
+	private UINodeStyle _style = UINodeStyle();
+	private IContainer? _mountedContainer = null;
+	private Vector<IView> _mountedItemViews = [];
+	private IButton? _mountedOverflowButton = null;
+
+	/// Creates a priority-aware adaptive toolbar with optional initial items.
+	public UIFlowBar(Vector<UIFlowBarItem>? items = null) {
+		self._height = AdaptiveDouble().pointer(44.0).touch(52.0).fallback(44.0);
+		if (items != null) { self._items = items; }
+	}
+
+	/// Appends a priority-tagged toolbar item.
+	public UIFlowBar item(UIFlowBarItem entry) {
+		self._items.push(entry);
+		return self;
+	}
+
+	/// Replaces the toolbar's responsive height map.
+	public UIFlowBar height(AdaptiveDouble heightMap) {
+		self._height = heightMap;
+		return self;
+	}
+
+	/// Sets spacing between adjacent toolbar items.
+	public UIFlowBar gap(double spacing) {
+		self._gap = spacing >= 0.0 ? spacing : 0.0;
+		return self;
+	}
+
+	/// Sets horizontal inner bar padding.
+	public UIFlowBar padX(double padding) {
+		self._padX = padding >= 0.0 ? padding : 0.0;
+		return self;
+	}
+
+	/// Applies studio theme tokens.
+	public UIFlowBar theme(UIThemeTokens tokens) {
+		self._theme = tokens;
+		return self;
+	}
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIFlowBar id(string value) {
+		self._style.setId(value);
+		return self;
+	}
+
+	/// Configured toolbar items in declaration order.
+	public Vector<UIFlowBarItem> items() { return self._items; }
+
+	/// Resolved toolbar height in logical points for `metrics`.
+	public double resolvedHeight(ViewportMetrics metrics) {
+		double minHit = metrics.minHitTargetPt();
+		return Math.maxDouble(self._height.resolveWithDefault(metrics, self._theme.barHeightPt(metrics)), minHit);
+	}
+
+	/// Solves toolbar item placement strictly within logical rectangle `(originX, originY, barWidth, barHeight)`.
+	public AdaptiveLayoutSnapshot solveInBounds(ViewportMetrics metrics, double originX, double originY, double barWidth, double barHeight, string groupName = "flow_bar") {
+		var snapshot = AdaptiveLayoutSnapshot("flow_bar", metrics);
+		double minHit = metrics.minHitTargetPt();
+		double effectiveBarH = Math.maxDouble(barHeight, minHit);
+		double itemH = Math.minDouble(effectiveBarH, Math.maxDouble(minHit, self._theme.controlHeightPt(metrics)));
+		double itemY = originY + (effectiveBarH - itemH) * 0.5;
+		double availW = Math.maxDouble(0.0, barWidth - self._padX * 2.0);
+		int count = self._items.length;
+
+		Vector<double> widths = [];
+		double totalAll = 0.0;
+		for (int i = 0; i < count; i++) {
+			double w = self._items.get(i).effectiveMinWidth(minHit);
+			widths.push(w);
+			totalAll += w;
+			if (i > 0) { totalAll += self._gap; }
+		}
+
+		Vector<bool> kept = [];
+		for (int i = 0; i < count; i++) { kept.push(false); }
+
+		bool needsOverflow = totalAll > availW + 0.01;
+		double overflowW = Math.maxDouble(minHit, 36.0);
+
+		if (!needsOverflow) {
+			for (int i = 0; i < count; i++) { kept.set(i, true); }
+		} else {
+			double budget = Math.maxDouble(0.0, availW - overflowW - self._gap);
+			double used = 0.0;
+			int keptCount = 0;
+			bool higherPriorityOverflowed = false;
+			for (int prio = 1; prio <= 3; prio++) {
+				if (higherPriorityOverflowed) { break; }
+				bool anyOverflowedAtPrio = false;
+				for (int i = 0; i < count; i++) {
+					UIFlowBarItem entry = self._items.get(i);
+					if (entry.priority != prio) { continue; }
+					double need = widths.get(i) + (keptCount > 0 ? self._gap : 0.0);
+					if (used + need <= budget + 0.01) {
+						kept.set(i, true);
+						used += need;
+						keptCount++;
+					} else {
+						anyOverflowedAtPrio = true;
+					}
+				}
+				if (anyOverflowedAtPrio) { higherPriorityOverflowed = true; }
+			}
+		}
+
+		double cursorX = originX + self._padX;
+		for (int i = 0; i < count; i++) {
+			UIFlowBarItem entry = self._items.get(i);
+			double w = widths.get(i);
+			if (kept.get(i)) {
+				var r = AdaptiveRect(entry.id, "toolbar_item", entry.label.isEmpty() ? entry.icon : entry.label, cursorX, itemY, w, itemH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, entry.interactive, w, groupName);
+				snapshot.addRect(r);
+				cursorX += w + self._gap;
+			} else {
+				string overflowLabel = entry.label.isEmpty() ? (entry.icon.isEmpty() ? entry.id : entry.icon) : entry.label;
+				snapshot.overflowItems.push(overflowLabel);
+				var hiddenRect = AdaptiveRect(entry.id, "toolbar_item", overflowLabel, originX + barWidth - self._padX - overflowW, itemY, w, itemH, false, ADAPTIVE_PRESENTATION_OVERFLOW_MENU, minHit, entry.interactive, w, "overflow_menu");
+				snapshot.addRect(hiddenRect);
+			}
+		}
+
+		if (snapshot.overflowItems.length > 0 && availW >= overflowW) {
+			double ovX = originX + barWidth - self._padX - overflowW;
+			var ovRect = AdaptiveRect("flow_bar_overflow", "overflow_button", "...", ovX, itemY, overflowW, itemH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, true, overflowW, groupName);
+			snapshot.addRect(ovRect);
+		}
+		return snapshot;
+	}
+
+	/// Solves this toolbar across the safe-area top strip of `metrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		double barH = self.resolvedHeight(metrics);
+		return self.solveInBounds(metrics, metrics.safeAreaLeft, metrics.safeAreaTop, metrics.usableWidth(), barH, "flow_bar");
+	}
+
+	/// Mounts one native `IContainer`, mounts every item view and an automatic `...` overflow button.
+	public IView mount(UIMountContext context) {
+		IContainer box = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedContainer = box;
+		self._mountedItemViews = [];
+		for (int i = 0; i < self._items.length; i++) {
+			IView childView = self._items.get(i).resolveNode().mount(context);
+			box.attach(childView);
+			self._mountedItemViews.push(childView);
+		}
+		IButton overflowBtn = GUI.createButton("...");
+		context.stats().recordNativeControl();
+		overflowBtn.setVisible(false);
+		box.attach(overflowBtn);
+		self._mountedOverflowButton = overflowBtn;
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(box, context);
+	}
+
+	/// Applies a solved `flow_bar` snapshot onto the mounted native toolbar child views.
+	public void applySnapshot(AdaptiveLayoutSnapshot snap, double offsetX = 0.0, double offsetY = 0.0) {
+		IContainer? container = self._mountedContainer;
+		if (container == null || !container.isOpen()) { return; }
+		for (int i = 0; i < self._mountedItemViews.length && i < self._items.length; i++) {
+			IView view = self._mountedItemViews.get(i);
+			if (!view.isOpen()) { continue; }
+			AdaptiveRect? rect = snap.findRect(self._items.get(i).id);
+			if (rect == null || !rect.visible) {
+				view.setVisible(false);
+			} else {
+				view.setVisible(true);
+				view.arrange(rect.x - offsetX, rect.y - offsetY, rect.width, rect.height);
+			}
+		}
+		IButton? ov = self._mountedOverflowButton;
+		if (ov != null && ov.isOpen()) {
+			AdaptiveRect? ovRect = snap.findRect("flow_bar_overflow");
+			if (ovRect != null && ovRect.visible) {
+				ov.setVisible(true);
+				ov.arrange(ovRect.x - offsetX, ovRect.y - offsetY, ovRect.width, ovRect.height);
+			} else {
+				ov.setVisible(false);
+			}
+		}
+	}
+
+	/// Re-solves and arranges mounted toolbar controls when `metrics` changes.
+	public void applyViewport(ViewportMetrics metrics) {
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		self.applySnapshot(snap, metrics.safeAreaLeft, metrics.safeAreaTop);
+	}
+}
+
+// ============================================================================
+// Preset 1: Pro-App Workspace Shell (`workspace_shell`)
+// ============================================================================
+
+/// Five-slot pro-app adaptive shell (`top_bar`, `primary_canvas`, `leading_drawer`, `trailing_inspector`, `bottom_dock`).
+class UIWorkspaceShell implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private IUINode? _topBarNode = null;
+	private UIFlowBar? _topBarFlow = null;
+	private AdaptiveDouble _topBarHeight;
+	private IUINode? _primaryCanvas = null;
+	private IUINode? _leadingDrawer = null;
+	private string _leadingTitle = "Library";
+	private AdaptiveDouble _leadingWidth;
+	private AdaptiveString _leadingMode;
+	private bool _leadingOpen = true;
+	private IUINode? _trailingInspector = null;
+	private string _trailingTitle = "Inspector";
+	private AdaptiveDouble _trailingWidth;
+	private AdaptiveString _trailingMode;
+	private bool _trailingOpen = true;
+	private IUINode? _bottomDock = null;
+	private string _bottomTitle = "Dock";
+	private Vector<string> _bottomTabs = [];
+	private AdaptiveDimension _bottomHeight;
+	private bool _bottomOpen = true;
+	private AdaptiveDouble _canvasMinShare;
+	private UIThemeTokens _theme = UIThemeTokens.studioDark();
+	private UINodeStyle _style = UINodeStyle();
+	private IContainer? _mountedRoot = null;
+	private IView? _mountedTopBar = null;
+	private IView? _mountedCanvas = null;
+	private IView? _mountedLeading = null;
+	private IView? _mountedTrailing = null;
+	private IView? _mountedBottom = null;
+
+	/// Creates an empty 5-slot adaptive workspace shell with studio defaults.
+	public UIWorkspaceShell() {
+		self._topBarHeight = AdaptiveDouble().pointer(44.0).touch(52.0).fallback(44.0);
+		self._leadingWidth = AdaptiveDouble().regular(240.0).wide(280.0).fallback(240.0);
+		self._leadingMode = AdaptiveString().compact("sheet").medium("overlay").regular("docked").tall("overlay").fallback("docked");
+		self._trailingWidth = AdaptiveDouble().regular(260.0).wide(300.0).fallback(260.0);
+		self._trailingMode = AdaptiveString().compact("sheet").medium("overlay").regular("docked").wide("docked").tall("overlay").fallback("docked");
+		self._bottomHeight = AdaptiveDimension().compactSpec("sheet_60pct").mediumSpec("sheet_45pct").regularSpec("260").wideSpec("280").tallSpec("45pct").fallbackSpec("260");
+		self._canvasMinShare = AdaptiveDouble().compact(1.0).medium(0.70).regular(0.65).wide(0.70).ultrawide(0.70).fallback(0.65);
+	}
+
+	/// Sets a custom top-bar node.
+	public UIWorkspaceShell topBar(IUINode node) { self._topBarNode = node; return self; }
+
+	/// Sets a priority-aware `UIFlowBar` as the top bar slot.
+	public UIWorkspaceShell topBarFlow(UIFlowBar bar) {
+		self._topBarFlow = bar;
+		self._topBarNode = bar;
+		return self;
+	}
+
+	/// Sets responsive height for the top bar slot.
+	public UIWorkspaceShell topBarHeight(AdaptiveDouble height) { self._topBarHeight = height; return self; }
+
+	/// Sets the primary canvas node (for example a `UIGPUCanvas` timeline or photo viewport).
+	public UIWorkspaceShell primaryCanvas(IUINode node) { self._primaryCanvas = node; return self; }
+
+	/// Configures the leading drawer slot (`Library`, track list, project browser).
+	public UIWorkspaceShell leadingDrawer(IUINode node, string title = "Library", bool open = true) {
+		self._leadingDrawer = node;
+		self._leadingTitle = title;
+		self._leadingOpen = open;
+		return self;
+	}
+
+	/// Sets responsive width for the leading drawer.
+	public UIWorkspaceShell leadingDrawerWidth(AdaptiveDouble width) { self._leadingWidth = width; return self; }
+
+	/// Sets responsive presentation mode (`docked`, `overlay`, `sheet`) for the leading drawer.
+	public UIWorkspaceShell leadingDrawerMode(AdaptiveString mode) { self._leadingMode = mode; return self; }
+
+	/// Configures the trailing inspector slot.
+	public UIWorkspaceShell trailingInspector(IUINode node, string title = "Inspector", bool open = true) {
+		self._trailingInspector = node;
+		self._trailingTitle = title;
+		self._trailingOpen = open;
+		return self;
+	}
+
+	/// Sets responsive width for the trailing inspector.
+	public UIWorkspaceShell trailingInspectorWidth(AdaptiveDouble width) { self._trailingWidth = width; return self; }
+
+	/// Sets responsive presentation mode (`docked`, `overlay`, `sheet`) for the trailing inspector.
+	public UIWorkspaceShell trailingInspectorMode(AdaptiveString mode) { self._trailingMode = mode; return self; }
+
+	/// Configures the bottom dock slot (`Mixer`, `Plugin FX`, `Filmstrip`, `Piano Roll`).
+	public UIWorkspaceShell bottomDock(IUINode node, string title = "Dock", Vector<string>? tabs = null, bool open = true) {
+		self._bottomDock = node;
+		self._bottomTitle = title;
+		if (tabs != null) { self._bottomTabs = tabs; }
+		self._bottomOpen = open;
+		return self;
+	}
+
+	/// Sets responsive height/sheet specification for the bottom dock (`280`, `"45pct"`, `"sheet_60pct"`).
+	public UIWorkspaceShell bottomDockHeight(AdaptiveDimension height) { self._bottomHeight = height; return self; }
+
+	/// Sets responsive minimum area share preserved for `primary_canvas`.
+	public UIWorkspaceShell canvasMinShare(AdaptiveDouble share) { self._canvasMinShare = share; return self; }
+
+	/// Applies studio theme tokens.
+	public UIWorkspaceShell theme(UIThemeTokens tokens) { self._theme = tokens; return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIWorkspaceShell id(string value) { self._style.setId(value); return self; }
+
+	private void emitDockTabs(AdaptiveLayoutSnapshot snapshot, ViewportMetrics metrics, double dockX, double dockY, double dockW, double dockH) {
+		if (self._bottomTabs.length == 0 || dockW <= 0.0 || dockH <= 0.0) { return; }
+		double minHit = metrics.minHitTargetPt();
+		double headerH = Math.minDouble(dockH, Math.maxDouble(minHit, 32.0));
+		double gap = 6.0;
+		double padX = 8.0;
+		double availW = Math.maxDouble(0.0, dockW - padX * 2.0);
+		double cursorX = dockX + padX;
+		double overflowW = Math.maxDouble(minHit, 36.0);
+
+		double totalTabsW = 0.0;
+		Vector<double> tabWidths = [];
+		for (int i = 0; i < self._bottomTabs.length; i++) {
+			double tw = Math.maxDouble(minHit, AdaptiveLayout.estimateTextWidth(self._bottomTabs.get(i), 12.0, false) + 16.0);
+			tabWidths.push(tw);
+			totalTabsW += tw;
+			if (i > 0) { totalTabsW += gap; }
+		}
+
+		bool overflowNeeded = totalTabsW > availW + 0.01;
+		double budget = overflowNeeded ? Math.maxDouble(0.0, availW - overflowW - gap) : availW;
+		double used = 0.0;
+		bool anyOverflow = false;
+		for (int i = 0; i < self._bottomTabs.length; i++) {
+			string title = self._bottomTabs.get(i);
+			double tw = tabWidths.get(i);
+			double need = tw + (i > 0 && used > 0.0 ? gap : 0.0);
+			if (!anyOverflow && used + need <= budget + 0.01) {
+				snapshot.addRect(AdaptiveRect(f"bottom_dock_tab_{i}", "dock_tab", title, cursorX, dockY, tw, headerH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, true, tw, "dock_tabs"));
+				cursorX += tw + gap;
+				used += need;
+			} else {
+				anyOverflow = true;
+				snapshot.addRect(AdaptiveRect(f"bottom_dock_tab_{i}", "dock_tab", title, dockX + dockW - padX - overflowW, dockY, tw, headerH, false, ADAPTIVE_PRESENTATION_OVERFLOW_MENU, minHit, true, tw, "overflow_menu"));
+			}
+		}
+		if (anyOverflow && availW >= overflowW) {
+			snapshot.addRect(AdaptiveRect("bottom_dock_tabs_overflow", "overflow_button", "...", dockX + dockW - padX - overflowW, dockY, overflowW, headerH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, true, overflowW, "dock_tabs"));
+		}
+	}
+
+	/// Deterministically solves the 5-slot workspace shell for any `ViewportMetrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		var snapshot = AdaptiveLayoutSnapshot("workspace_shell", metrics);
+		snapshot.hasCanvas = true;
+
+		double minHit = metrics.minHitTargetPt();
+		double ux = metrics.safeAreaLeft;
+		double uy = metrics.safeAreaTop;
+		double uw = metrics.usableWidth();
+		double uh = metrics.usableHeight();
+
+		double bodyY = uy;
+		double bodyH = uh;
+
+		// 1. Top bar
+		bool hasTop = self._topBarNode != null || self._topBarFlow != null;
+		if (hasTop && uw > 0.0 && uh > 0.0) {
+			double topH = self._topBarFlow != null ? self._topBarFlow.resolvedHeight(metrics) : Math.maxDouble(self._topBarHeight.resolveWithDefault(metrics, self._theme.barHeightPt(metrics)), minHit);
+			topH = Math.minDouble(topH, Math.maxDouble(minHit, uh * 0.25));
+			snapshot.addRect(AdaptiveRect("top_bar", "top_bar", "Top Bar", ux, uy, uw, topH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			UIFlowBar? flow = self._topBarFlow;
+			if (flow != null) {
+				AdaptiveLayoutSnapshot flowSnap = flow.solveInBounds(metrics, ux, uy, uw, topH, "top_bar_items");
+				for (int i = 0; i < flowSnap.rects.length; i++) {
+					snapshot.addRect(flowSnap.rects.get(i));
+				}
+				for (int i = 0; i < flowSnap.overflowItems.length; i++) {
+					snapshot.overflowItems.push(flowSnap.overflowItems.get(i));
+				}
+			}
+			bodyY = uy + topH;
+			bodyH = Math.maxDouble(0.0, uh - topH);
+		}
+
+		bool hasLeading = self._leadingDrawer != null;
+		bool hasTrailing = self._trailingInspector != null;
+		bool hasBottom = self._bottomDock != null;
+		bool isVerticalMonitor = metrics.isTall() && metrics.sizeClass != VIEWPORT_COMPACT && !metrics.isTablet();
+
+		// 2. Compact (Phone: < 600 pt) -> full-bleed canvas + compact bottom tab switcher (>= 44 pt touch targets)
+		if (metrics.sizeClass == VIEWPORT_COMPACT) {
+			double minShare = self._canvasMinShare.resolveWithDefault(metrics, 1.0);
+			snapshot.canvasMinShare = minShare;
+			bool needTabs = hasLeading || hasTrailing || hasBottom;
+			double tabBarH = needTabs ? Math.maxDouble(48.0, minHit) : 0.0;
+			double canvasH = Math.maxDouble(0.0, bodyH - tabBarH);
+			snapshot.addRect(AdaptiveRect("primary_canvas", "primary_canvas", "Canvas", ux, bodyY, uw, canvasH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			snapshot.canvasShare = 1.0;
+
+			if (needTabs && uw > 0.0) {
+				double tabY = bodyY + canvasH;
+				snapshot.addRect(AdaptiveRect("compact_tab_bar", "tab_bar", "Tabs", ux, tabY, uw, tabBarH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+				Vector<string> tabIds = ["tab_canvas"];
+				Vector<string> tabTitles = ["Canvas"];
+				if (hasLeading) { tabIds.push("tab_leading"); tabTitles.push(self._leadingTitle); }
+				if (hasTrailing) { tabIds.push("tab_trailing"); tabTitles.push(self._trailingTitle); }
+				if (hasBottom) { tabIds.push("tab_bottom"); tabTitles.push(self._bottomTitle); }
+				double tabW = uw / (double)tabIds.length;
+				for (int i = 0; i < tabIds.length; i++) {
+					snapshot.addRect(AdaptiveRect(tabIds.get(i), "tab_item", tabTitles.get(i), ux + (double)i * tabW, tabY, tabW, tabBarH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, true, 0.0, "tab_bar"));
+				}
+			}
+
+			double sheetH = Math.minDouble(canvasH, self._bottomHeight.resolvePoints(metrics, bodyH, bodyH * 0.6));
+			if (hasLeading) {
+				snapshot.addRect(AdaptiveRect("leading_drawer", "leading_drawer", self._leadingTitle, ux, bodyY, uw, canvasH, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+			if (hasTrailing) {
+				snapshot.addRect(AdaptiveRect("trailing_inspector", "trailing_inspector", self._trailingTitle, ux, bodyY, uw, canvasH, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+			if (hasBottom) {
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + canvasH - sheetH, uw, sheetH, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+			return snapshot;
+		}
+
+		// 3. Tall vertical monitor (e.g. 1080x1920) -> primary_canvas stacked cleanly above generous bottom_dock (45% height); side drawers become overlays
+		if (isVerticalMonitor) {
+			double minShare = self._canvasMinShare.hasTall() ? self._canvasMinShare.resolveWithDefault(metrics, 0.50) : 0.50;
+			snapshot.canvasMinShare = minShare;
+			double dockH = 0.0;
+			if (hasBottom && self._bottomOpen) {
+				double desiredDock = self._bottomHeight.resolvePoints(metrics, bodyH, bodyH * 0.45);
+				double maxDock = bodyH * Math.maxDouble(0.0, 1.0 - minShare);
+				dockH = Math.clampDouble(desiredDock, 0.0, maxDock);
+			}
+			double canvasH = Math.maxDouble(0.0, bodyH - dockH);
+			snapshot.addRect(AdaptiveRect("primary_canvas", "primary_canvas", "Canvas", ux, bodyY, uw, canvasH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			if (hasBottom && dockH > 0.0) {
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + canvasH, uw, dockH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+				self.emitDockTabs(snapshot, metrics, ux, bodyY + canvasH, uw, dockH);
+			} else if (hasBottom) {
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + bodyH * 0.55, uw, bodyH * 0.45, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+			if (hasLeading) {
+				double lw = Math.minDouble(uw * 0.4, self._leadingWidth.resolveWithDefault(metrics, 280.0));
+				snapshot.addRect(AdaptiveRect("leading_drawer", "leading_drawer", self._leadingTitle, ux, bodyY, lw, canvasH, false, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "overlay"));
+			}
+			if (hasTrailing) {
+				double rw = Math.minDouble(uw * 0.4, self._trailingWidth.resolveWithDefault(metrics, 280.0));
+				snapshot.addRect(AdaptiveRect("trailing_inspector", "trailing_inspector", self._trailingTitle, ux + uw - rw, bodyY, rw, canvasH, false, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "overlay"));
+			}
+			snapshot.canvasShare = bodyH > 0.0 ? canvasH / bodyH : 1.0;
+			return snapshot;
+		}
+
+		// 4. Medium (Tablet portrait: 600-959 pt) -> full primary_canvas + overlay drawers + snap-height bottom sheet
+		if (metrics.sizeClass == VIEWPORT_MEDIUM) {
+			double minShare = self._canvasMinShare.resolveWithDefault(metrics, 0.70);
+			snapshot.canvasMinShare = minShare;
+			snapshot.addRect(AdaptiveRect("primary_canvas", "primary_canvas", "Canvas", ux, bodyY, uw, bodyH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			snapshot.canvasShare = 1.0;
+			if (hasLeading) {
+				double lw = Math.minDouble(uw * 0.45, self._leadingWidth.resolveWithDefault(metrics, 260.0));
+				snapshot.addRect(AdaptiveRect("leading_drawer", "leading_drawer", self._leadingTitle, ux, bodyY, lw, bodyH, false, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "overlay"));
+			}
+			if (hasTrailing) {
+				double rw = Math.minDouble(uw * 0.45, self._trailingWidth.resolveWithDefault(metrics, 280.0));
+				snapshot.addRect(AdaptiveRect("trailing_inspector", "trailing_inspector", self._trailingTitle, ux + uw - rw, bodyY, rw, bodyH, false, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "overlay"));
+			}
+			if (hasBottom) {
+				double sh = Math.minDouble(bodyH * 0.55, self._bottomHeight.resolvePoints(metrics, bodyH, bodyH * 0.45));
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + bodyH - sh, uw, sh, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+			return snapshot;
+		}
+
+		// 5. Regular (960-1439 pt), Wide (1440-2199 pt), Ultrawide (>= 2200 pt)
+		double defaultMinShare = metrics.sizeClass == VIEWPORT_REGULAR ? 0.65 : 0.70;
+		double minShare = self._canvasMinShare.resolveWithDefault(metrics, defaultMinShare);
+		snapshot.canvasMinShare = minShare;
+
+		AdaptivePresentationMode leadingReq = AdaptiveLayout.parsePresentationMode(self._leadingMode.resolveWithDefault(metrics, "docked"));
+		AdaptivePresentationMode trailingReq = AdaptiveLayout.parsePresentationMode(self._trailingMode.resolveWithDefault(metrics, "docked"));
+		bool wantLeadingDocked = hasLeading && self._leadingOpen && leadingReq == ADAPTIVE_PRESENTATION_DOCKED;
+		bool wantTrailingDocked = hasTrailing && self._trailingOpen && trailingReq == ADAPTIVE_PRESENTATION_DOCKED;
+		bool wantBottomDocked = hasBottom && self._bottomOpen && !self._bottomHeight.isSheetHint(metrics);
+
+		// On regular viewports (e.g. 1280x800 / iPad landscape), dock at most 1 side pane so canvas stays >= 65%
+		if (metrics.sizeClass == VIEWPORT_REGULAR && wantLeadingDocked && wantTrailingDocked) {
+			wantTrailingDocked = false;
+		}
+
+		double leftW = wantLeadingDocked ? self._leadingWidth.resolveWithDefault(metrics, 240.0) : 0.0;
+		double rightW = wantTrailingDocked ? self._trailingWidth.resolveWithDefault(metrics, 260.0) : 0.0;
+
+		// Guarantee horizontal canvas share alone satisfies minShare (with breathing room for dock when possible)
+		double maxSideTotal = uw * Math.maxDouble(0.0, 1.0 - minShare);
+		if (leftW + rightW > maxSideTotal) {
+			if (wantLeadingDocked && wantTrailingDocked) {
+				double minBoth = 360.0;
+				if (maxSideTotal >= minBoth) {
+					double scale = maxSideTotal / (leftW + rightW);
+					leftW = Math.floorDouble(leftW * scale);
+					rightW = Math.floorDouble(rightW * scale);
+				} else {
+					wantTrailingDocked = false;
+					rightW = 0.0;
+					leftW = Math.minDouble(leftW, maxSideTotal);
+				}
+			} else if (wantLeadingDocked) {
+				leftW = Math.minDouble(leftW, maxSideTotal);
+			} else if (wantTrailingDocked) {
+				rightW = Math.minDouble(rightW, maxSideTotal);
+			}
+		}
+
+		double canvasW = Math.maxDouble(0.0, uw - leftW - rightW);
+		double widthRatio = uw > 0.0 ? canvasW / uw : 1.0;
+
+		// Fit bottom_dock while enforcing canvasShare = (canvasW * canvasH) / (uw * bodyH) >= minShare
+		double dockH = 0.0;
+		if (wantBottomDocked && bodyH > 0.0 && widthRatio > 0.001) {
+			double desiredDock = self._bottomHeight.resolvePoints(metrics, bodyH, 260.0);
+			double maxHeightFraction = Math.maxDouble(0.0, 1.0 - (minShare / widthRatio));
+			double maxDock = Math.floorDouble(bodyH * maxHeightFraction);
+			if (maxDock >= 120.0) {
+				dockH = Math.minDouble(desiredDock, maxDock);
+			} else {
+				wantBottomDocked = false;
+				dockH = 0.0;
+			}
+		}
+
+		double canvasH = Math.maxDouble(0.0, bodyH - dockH);
+
+		if (hasLeading) {
+			if (wantLeadingDocked && leftW > 0.0) {
+				snapshot.addRect(AdaptiveRect("leading_drawer", "leading_drawer", self._leadingTitle, ux, bodyY, leftW, canvasH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			} else {
+				double ovW = Math.minDouble(uw * 0.35, self._leadingWidth.resolveWithDefault(metrics, 260.0));
+				AdaptivePresentationMode fallbackMode = leadingReq == ADAPTIVE_PRESENTATION_SHEET ? ADAPTIVE_PRESENTATION_SHEET : ADAPTIVE_PRESENTATION_OVERLAY;
+				snapshot.addRect(AdaptiveRect("leading_drawer", "leading_drawer", self._leadingTitle, ux, bodyY, ovW, canvasH, false, fallbackMode, minHit, false, 0.0, "overlay"));
+			}
+		}
+
+		snapshot.addRect(AdaptiveRect("primary_canvas", "primary_canvas", "Canvas", ux + leftW, bodyY, canvasW, canvasH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+
+		if (hasTrailing) {
+			if (wantTrailingDocked && rightW > 0.0) {
+				snapshot.addRect(AdaptiveRect("trailing_inspector", "trailing_inspector", self._trailingTitle, ux + leftW + canvasW, bodyY, rightW, canvasH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+			} else {
+				double ovW = Math.minDouble(uw * 0.35, self._trailingWidth.resolveWithDefault(metrics, 280.0));
+				AdaptivePresentationMode fallbackMode = trailingReq == ADAPTIVE_PRESENTATION_SHEET ? ADAPTIVE_PRESENTATION_SHEET : ADAPTIVE_PRESENTATION_OVERLAY;
+				snapshot.addRect(AdaptiveRect("trailing_inspector", "trailing_inspector", self._trailingTitle, ux + uw - ovW, bodyY, ovW, canvasH, false, fallbackMode, minHit, false, 0.0, "overlay"));
+			}
+		}
+
+		if (hasBottom) {
+			if (wantBottomDocked && dockH > 0.0) {
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + canvasH, uw, dockH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+				self.emitDockTabs(snapshot, metrics, ux, bodyY + canvasH, uw, dockH);
+			} else {
+				double sh = Math.minDouble(bodyH * 0.5, self._bottomHeight.resolvePoints(metrics, bodyH, 260.0));
+				snapshot.addRect(AdaptiveRect("bottom_dock", "bottom_dock", self._bottomTitle, ux, bodyY + bodyH - sh, uw, sh, false, ADAPTIVE_PRESENTATION_SHEET, minHit, false, 0.0, "sheet"));
+			}
+		}
+
+		double totalBodyArea = uw * bodyH;
+		snapshot.canvasShare = totalBodyArea > 0.0 ? (canvasW * canvasH) / totalBodyArea : 1.0;
+		return snapshot;
+	}
+
+	/// Mounts the workspace shell onto a single native `IContainer` and wires live viewport re-layout.
+	public IView mount(UIMountContext context) {
+		IContainer root = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedRoot = root;
+		IUINode? topNode = self._topBarNode;
+		if (topNode != null) {
+			IView v = topNode.mount(context);
+			root.attach(v);
+			self._mountedTopBar = v;
+		}
+		IUINode? canvasNode = self._primaryCanvas;
+		if (canvasNode != null) {
+			IView v = canvasNode.mount(context);
+			root.attach(v);
+			self._mountedCanvas = v;
+		} else {
+			IPanel bg = GUI.createPanel(self._theme.surfaceCanvas, 0.0);
+			context.stats().recordNativeControl();
+			root.attach(bg);
+			self._mountedCanvas = bg;
+		}
+		IUINode? leadingNode = self._leadingDrawer;
+		if (leadingNode != null) {
+			IView v = leadingNode.mount(context);
+			root.attach(v);
+			self._mountedLeading = v;
+		}
+		IUINode? trailingNode = self._trailingInspector;
+		if (trailingNode != null) {
+			IView v = trailingNode.mount(context);
+			root.attach(v);
+			self._mountedTrailing = v;
+		}
+		IUINode? bottomNode = self._bottomDock;
+		if (bottomNode != null) {
+			IView v = bottomNode.mount(context);
+			root.attach(v);
+			self._mountedBottom = v;
+		}
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(root, context);
+	}
+
+	private void arrangeSlot(IView? view, AdaptiveRect? rect) {
+		if (view == null || !view.isOpen()) { return; }
+		if (rect == null || !rect.visible) {
+			view.setVisible(false);
+		} else {
+			view.setVisible(true);
+			view.arrange(rect.x, rect.y, rect.width, rect.height);
+		}
+	}
+
+	/// Re-solves and applies slot rectangles onto all mounted native child views without rebuilding them.
+	public void applyViewport(ViewportMetrics metrics) {
+		IContainer? root = self._mountedRoot;
+		if (root == null || !root.isOpen()) { return; }
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		AdaptiveRect? topRect = snap.findRect("top_bar");
+		self.arrangeSlot(self._mountedTopBar, topRect);
+		UIFlowBar? flow = self._topBarFlow;
+		if (flow != null && topRect != null && topRect.visible) {
+			AdaptiveLayoutSnapshot flowSnap = flow.solveInBounds(metrics, topRect.x, topRect.y, topRect.width, topRect.height, "top_bar_items");
+			flow.applySnapshot(flowSnap, topRect.x, topRect.y);
+		}
+		self.arrangeSlot(self._mountedCanvas, snap.findRect("primary_canvas"));
+		self.arrangeSlot(self._mountedLeading, snap.findRect("leading_drawer"));
+		self.arrangeSlot(self._mountedTrailing, snap.findRect("trailing_inspector"));
+		self.arrangeSlot(self._mountedBottom, snap.findRect("bottom_dock"));
+	}
+}
+
+// ============================================================================
+// Preset 2: Skeleton-Style 12-Column Responsive Grid (`grid`)
+// ============================================================================
+
+/// One cell inside a `UIGrid` with optional 12-column responsive span.
+class UIGridItem {
+	/// Unique item identifier.
+	public string id;
+	/// Display title for audit reporting.
+	public string title;
+	/// Optional per-item 12-column responsive span (`{ compact = 12, regular = 6, wide = 4 }`).
+	public AdaptiveInt span;
+	/// Preferred logical height for this card/cell.
+	public double minHeight;
+	/// Whether this grid item is interactive (enforcing `minHitTargetPt`).
+	public bool interactive;
+	/// Optional declarative subtree mounted inside this cell.
+	public IUINode? node;
+
+	/// Creates a responsive grid item descriptor.
+	public UIGridItem(string id, string title = "", AdaptiveInt? span = null, double minHeight = 120.0, bool interactive = true, IUINode? node = null) {
+		self.id = id;
+		self.title = title.isEmpty() ? id : title;
+		self.span = span != null ? span : AdaptiveInt();
+		self.minHeight = minHeight > 0.0 ? minHeight : 120.0;
+		self.interactive = interactive;
+		self.node = node;
+	}
+
+	/// Resolves the declarative node mounted for this grid item.
+	public IUINode resolveNode() {
+		IUINode? existing = self.node;
+		if (existing != null) { return existing; }
+		return UIPanel(UILabel(null, self.title), null, 8.0, 12.0).id(self.id);
+	}
+}
+
+/// Skeleton-style 12-column responsive grid supporting both uniform column counts and per-child column spans.
+class UIGrid implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private Vector<UIGridItem> _items = [];
+	private AdaptiveInt _cols = AdaptiveInt();
+	private double _gap = 12.0;
+	private double _pad = 16.0;
+	private double _rowHeight = 140.0;
+	private UINodeStyle _style = UINodeStyle();
+	private IScrollView? _mountedScroll = null;
+	private IContainer? _mountedContent = null;
+	private Vector<IView> _mountedViews = [];
+
+	/// Creates a responsive grid with optional initial items.
+	public UIGrid(Vector<UIGridItem>? items = null) {
+		if (items != null) { self._items = items; }
+	}
+
+	/// Sets uniform responsive column counts (for example `{ compact = 1, medium = 2, regular = 3, wide = 4, ultrawide = 6 }`).
+	public UIGrid cols(AdaptiveInt colMap) { self._cols = colMap; return self; }
+
+	/// Sets uniform logical gap between grid columns and rows.
+	public UIGrid gap(double spacing) { self._gap = spacing >= 0.0 ? spacing : 0.0; return self; }
+
+	/// Sets uniform outer padding inside safe-area bounds.
+	public UIGrid pad(double padding) { self._pad = padding >= 0.0 ? padding : 0.0; return self; }
+
+	/// Sets default logical row height for uniform-column cells.
+	public UIGrid rowHeight(double height) { self._rowHeight = height > 0.0 ? height : 120.0; return self; }
+
+	/// Appends one `UIGridItem` to the grid.
+	public UIGrid item(UIGridItem entry) { self._items.push(entry); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIGrid id(string value) { self._style.setId(value); return self; }
+
+	/// Configured grid items.
+	public Vector<UIGridItem> items() { return self._items; }
+
+	/// Solves every grid item into exact non-overlapping logical boxes for `metrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		var snapshot = AdaptiveLayoutSnapshot("grid", metrics);
+		double minHit = metrics.minHitTargetPt();
+		double startX = metrics.safeAreaLeft + self._pad;
+		double startY = metrics.safeAreaTop + self._pad;
+		double innerW = Math.maxDouble(minHit, metrics.usableWidth() - self._pad * 2.0);
+		bool hasSpans = false;
+		for (int i = 0; i < self._items.length; i++) {
+			if (self._items.get(i).span.hasAny()) {
+				hasSpans = true;
+				break;
+			}
+		}
+
+		if (!hasSpans) {
+			int colCount = self._cols.hasAny() ? self._cols.resolveWithDefault(metrics, 1) : AdaptiveInt().compact(1).medium(2).regular(3).wide(4).ultrawide(6).resolve(metrics);
+			colCount = Math.max(1, colCount);
+			while (colCount > 1 && (innerW - self._gap * (double)(colCount - 1)) / (double)colCount < minHit) {
+				colCount--;
+			}
+			snapshot.resolvedColumns = colCount;
+			double cellW = (innerW - self._gap * (double)(colCount - 1)) / (double)colCount;
+			double curY = startY;
+			double rowMaxH = 0.0;
+			int col = 0;
+			for (int i = 0; i < self._items.length; i++) {
+				UIGridItem entry = self._items.get(i);
+				double cellH = Math.maxDouble(entry.interactive ? minHit : 20.0, entry.minHeight > 0.0 ? entry.minHeight : self._rowHeight);
+				double x = startX + (double)col * (cellW + self._gap);
+				var rect = AdaptiveRect(entry.id, "grid_cell", entry.title, x, curY, cellW, cellH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, entry.interactive, 0.0, "grid");
+				rect.scrollableVertical = true;
+				snapshot.addRect(rect);
+				rowMaxH = Math.maxDouble(rowMaxH, cellH);
+				col++;
+				if (col >= colCount) {
+					col = 0;
+					curY += rowMaxH + self._gap;
+					rowMaxH = 0.0;
+				}
+			}
+			return snapshot;
+		}
+
+		// 12-column Skeleton span mode
+		snapshot.resolvedColumns = 12;
+		double colW = (innerW - self._gap * 11.0) / 12.0;
+		int curCol = 0;
+		double curY = startY;
+		double rowMaxH = 0.0;
+		for (int i = 0; i < self._items.length; i++) {
+			UIGridItem entry = self._items.get(i);
+			int defaultSpan = metrics.sizeClass == VIEWPORT_COMPACT ? 12 : (metrics.sizeClass == VIEWPORT_MEDIUM ? 6 : 4);
+			int span = Math.clamp(entry.span.hasAny() ? entry.span.resolveWithDefault(metrics, defaultSpan) : defaultSpan, 1, 12);
+			// Ensure cell width meets interactive hit target by widening span if needed
+			while (span < 12 && (double)span * colW + (double)(span - 1) * self._gap < minHit) {
+				span++;
+			}
+			if (curCol + span > 12) {
+				curCol = 0;
+				curY += rowMaxH + self._gap;
+				rowMaxH = 0.0;
+			}
+			double x = startX + (double)curCol * (colW + self._gap);
+			double w = (double)span * colW + (double)(span - 1) * self._gap;
+			double h = Math.maxDouble(entry.interactive ? minHit : 20.0, entry.minHeight > 0.0 ? entry.minHeight : self._rowHeight);
+			var rect = AdaptiveRect(entry.id, "grid_cell", entry.title, x, curY, w, h, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, entry.interactive, 0.0, "grid");
+			rect.scrollableVertical = true;
+			snapshot.addRect(rect);
+			curCol += span;
+			rowMaxH = Math.maxDouble(rowMaxH, h);
+		}
+		return snapshot;
+	}
+
+	/// Mounts a scrollable native grid container and wires live viewport re-layout.
+	public IView mount(UIMountContext context) {
+		IScrollView scroll = GUI.createScrollView();
+		context.stats().recordNativeControl();
+		IContainer content = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedScroll = scroll;
+		self._mountedContent = content;
+		self._mountedViews = [];
+		for (int i = 0; i < self._items.length; i++) {
+			IView v = self._items.get(i).resolveNode().mount(context);
+			content.attach(v);
+			self._mountedViews.push(v);
+		}
+		scroll.attach(content);
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(scroll, context);
+	}
+
+	/// Re-solves and arranges every mounted grid cell when `metrics` changes.
+	public void applyViewport(ViewportMetrics metrics) {
+		IScrollView? scroll = self._mountedScroll;
+		IContainer? content = self._mountedContent;
+		if (scroll == null || content == null || !scroll.isOpen()) { return; }
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		double maxBottom = 0.0;
+		for (int i = 0; i < self._mountedViews.length && i < self._items.length; i++) {
+			IView view = self._mountedViews.get(i);
+			if (!view.isOpen()) { continue; }
+			AdaptiveRect? r = snap.findRect(self._items.get(i).id);
+			if (r != null && r.visible) {
+				view.setVisible(true);
+				view.arrange(r.x, r.y, r.width, r.height);
+				maxBottom = Math.maxDouble(maxBottom, r.bottom() + self._pad);
+			}
+		}
+		scroll.setContentSize(metrics.logicalWidth, Math.maxDouble(metrics.logicalHeight, maxBottom));
+	}
+}
+
+// ============================================================================
+// Preset 4: Virtualized Responsive Media Grid (`gallery`)
+// ============================================================================
+
+/// Bridges `ContinuousTransformSolver` pinch-to-scale frames directly into a `UIGallery`.
+class UIGalleryTransformHook implements IContinuousTransformHandler {
+	private UIGallery _gallery;
+	private UIMountContext _context;
+
+	/// Creates a pinch-to-scale density hook targeting `gallery`.
+	public UIGalleryTransformHook(UIGallery gallery, UIMountContext context) {
+		self._gallery = gallery;
+		self._context = context;
+	}
+
+	/// Updates gallery card density from pinch `scaleFactor` and triggers immediate re-layout.
+	@ui
+	public void transform(ContinuousTransformFrame frame) {
+		if (frame.scaleFactor == 1.0) { return; }
+		self._gallery.applyTransform(frame);
+		ViewportMetrics? last = self._context.lastViewportMetrics();
+		if (last != null) {
+			self._gallery.applyViewport(last);
+		}
+	}
+}
+
+/// Virtualized responsive media grid computing column counts and aspect-preserving card bounds with pinch-to-scale density.
+class UIGallery implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private double _minCardWidth = 160.0;
+	private double _aspectRatio = 1.0;
+	private double _gap = 12.0;
+	private double _pad = 16.0;
+	private double _densityScale = 1.0;
+	private AdaptiveInt _minColumns = AdaptiveInt();
+	private AdaptiveInt _maxColumns = AdaptiveInt();
+	private Vector<string> _itemTitles = [];
+	private Vector<IUINode> _itemNodes = [];
+	private UINodeStyle _style = UINodeStyle();
+	private IScrollView? _mountedScroll = null;
+	private IContainer? _mountedContent = null;
+	private Vector<IView> _mountedCards = [];
+
+	/// Creates a responsive media gallery with target `minCardWidth` and `aspectRatio` (`width / height`).
+	public UIGallery(double minCardWidth = 160.0, double aspectRatio = 1.0) {
+		self._minCardWidth = minCardWidth > 44.0 ? minCardWidth : 160.0;
+		self._aspectRatio = aspectRatio > 0.1 ? aspectRatio : 1.0;
+	}
+
+	/// Sets the baseline minimum card width in logical points before pinch density scaling.
+	public UIGallery minCardWidth(double width) { self._minCardWidth = width > 44.0 ? width : 44.0; return self; }
+
+	/// Sets card aspect ratio (`width / height`, for example `1.0` square, `1.5` 3:2 photo, `0.75` box art).
+	public UIGallery aspectRatio(double ratio) { self._aspectRatio = ratio > 0.1 ? ratio : 1.0; return self; }
+
+	/// Sets inter-card spacing in logical points.
+	public UIGallery gap(double spacing) { self._gap = spacing >= 0.0 ? spacing : 0.0; return self; }
+
+	/// Sets outer padding inside safe-area insets.
+	public UIGallery pad(double padding) { self._pad = padding >= 0.0 ? padding : 0.0; return self; }
+
+	/// Sets optional responsive minimum column counts (for example `{ compact = 2, ultrawide = 6 }`).
+	public UIGallery minColumns(AdaptiveInt cols) { self._minColumns = cols; return self; }
+
+	/// Sets optional responsive maximum column counts (for example `{ compact = 2, ultrawide = 8 }`).
+	public UIGallery maxColumns(AdaptiveInt cols) { self._maxColumns = cols; return self; }
+
+	/// Sets card titles for declarative or headless preview layouts.
+	public UIGallery itemTitles(Vector<string> titles) { self._itemTitles = titles; return self; }
+
+	/// Sets explicit declarative card subtrees.
+	public UIGallery items(Vector<IUINode> nodes) { self._itemNodes = nodes; return self; }
+
+	/// Sets pinch-to-scale card density multiplier (clamped to `[0.5, 2.5]`).
+	public UIGallery densityScale(double scale) {
+		self._densityScale = Math.clampDouble(scale, 0.5, 2.5);
+		return self;
+	}
+
+	/// Current pinch-to-scale card density multiplier.
+	public double currentDensityScale() { return self._densityScale; }
+
+	/// Applies a `ContinuousTransformFrame` pinch scale ratio to update gallery card density smoothly.
+	public double applyTransform(ContinuousTransformFrame frame) {
+		if (frame != null && frame.scaleFactor > 0.0 && Math.isFinite(frame.scaleFactor)) {
+			self._densityScale = Math.clampDouble(self._densityScale * frame.scaleFactor, 0.5, 2.5);
+		}
+		return self._densityScale;
+	}
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIGallery id(string value) { self._style.setId(value); return self; }
+
+	/// Computes responsive column count and aspect-preserving card bounds for `metrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		var snapshot = AdaptiveLayoutSnapshot("gallery", metrics);
+		double minHit = metrics.minHitTargetPt();
+		double startX = metrics.safeAreaLeft + self._pad;
+		double startY = metrics.safeAreaTop + self._pad;
+		double innerW = Math.maxDouble(minHit, metrics.usableWidth() - self._pad * 2.0);
+		double targetW = Math.maxDouble(minHit, self._minCardWidth * self._densityScale);
+
+		int cols = Math.max(1, (int)Math.floorDouble((innerW + self._gap) / (targetW + self._gap)));
+		if (self._minColumns.hasAny()) {
+			cols = Math.max(cols, self._minColumns.resolveWithDefault(metrics, 1));
+		}
+		if (self._maxColumns.hasAny()) {
+			int cap = self._maxColumns.resolveWithDefault(metrics, cols);
+			if (cap >= 1) { cols = Math.min(cols, cap); }
+		}
+		while (cols > 1 && (innerW - self._gap * (double)(cols - 1)) / (double)cols < minHit) {
+			cols--;
+		}
+		snapshot.resolvedColumns = cols;
+
+		double cardW = (innerW - self._gap * (double)(cols - 1)) / (double)cols;
+		double cardH = Math.maxDouble(minHit, cardW / self._aspectRatio);
+
+		int count = self._itemNodes.length > 0 ? self._itemNodes.length : self._itemTitles.length;
+		if (count == 0) { count = cols * 2; }
+
+		for (int i = 0; i < count; i++) {
+			int col = i % cols;
+			int row = i / cols;
+			double x = startX + (double)col * (cardW + self._gap);
+			double y = startY + (double)row * (cardH + self._gap);
+			string title = i < self._itemTitles.length ? self._itemTitles.get(i) : f"Item {i + 1}";
+			var rect = AdaptiveRect(f"gallery_card_{i}", "gallery_card", title, x, y, cardW, cardH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, true, 0.0, "gallery");
+			rect.scrollableVertical = true;
+			snapshot.addRect(rect);
+		}
+		return snapshot;
+	}
+
+	/// Mounts a scrollable gallery container wired with `ContinuousTransformSolver` pinch-to-scale support.
+	public IView mount(UIMountContext context) {
+		IScrollView scroll = GUI.createScrollView();
+		context.stats().recordNativeControl();
+		IContainer content = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedScroll = scroll;
+		self._mountedContent = content;
+		self._mountedCards = [];
+
+		int count = self._itemNodes.length > 0 ? self._itemNodes.length : self._itemTitles.length;
+		for (int i = 0; i < count; i++) {
+			IUINode cardNode = i < self._itemNodes.length ? self._itemNodes.get(i) : UIPanel(UILabel(null, self._itemTitles.get(i)), null, 6.0, 8.0);
+			IView v = cardNode.mount(context);
+			content.attach(v);
+			self._mountedCards.push(v);
+		}
+		scroll.attach(content);
+
+		var solver = ContinuousTransformSolver(UIGalleryTransformHook(self, context));
+		scroll.onTouch(solver, context.scope());
+		scroll.onMagnify(solver, context.scope());
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(scroll, context);
+	}
+
+	/// Re-solves and arranges mounted media cards when `metrics` or pinch density changes.
+	public void applyViewport(ViewportMetrics metrics) {
+		IScrollView? scroll = self._mountedScroll;
+		IContainer? content = self._mountedContent;
+		if (scroll == null || content == null || !scroll.isOpen()) { return; }
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		double maxBottom = 0.0;
+		for (int i = 0; i < self._mountedCards.length; i++) {
+			IView card = self._mountedCards.get(i);
+			if (!card.isOpen()) { continue; }
+			AdaptiveRect? r = snap.findRect(f"gallery_card_{i}");
+			if (r != null && r.visible) {
+				card.setVisible(true);
+				card.arrange(r.x, r.y, r.width, r.height);
+				maxBottom = Math.maxDouble(maxBottom, r.bottom() + self._pad);
+			}
+		}
+		scroll.setContentSize(metrics.logicalWidth, Math.maxDouble(metrics.logicalHeight, maxBottom));
+	}
+}
+
+// ============================================================================
+// Preset 5: Full-Bleed 3D / Video / VM Stage + Safe-Area Floating HUD (`stage_hud`)
+// ============================================================================
+
+/// Full-bleed GPU or shared-frame stage allocating 85-100% of the viewport with safe-area floating HUD controls.
+class UIStageHud implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private IUINode? _stage = null;
+	private UIFlowBar? _topHudFlow = null;
+	private IUINode? _topHudNode = null;
+	private bool _topStripDocked = false;
+	private IUINode? _cornerHudNode = null;
+	private string _cornerHudLabel = "HUD";
+	private double _cornerHudWidth = 180.0;
+	private double _cornerHudHeight = 44.0;
+	private IUINode? _overlayDrawer = null;
+	private string _overlayDrawerTitle = "Quick Menu";
+	private AdaptiveDouble _overlayDrawerWidth;
+	private bool _overlayDrawerOpen = false;
+	private double _stageMinShare = 0.85;
+	private double _hudInset = 12.0;
+	private UIThemeTokens _theme = UIThemeTokens.studioDark();
+	private UINodeStyle _style = UINodeStyle();
+	private IContainer? _mountedRoot = null;
+	private IView? _mountedStage = null;
+	private IView? _mountedTopHud = null;
+	private IView? _mountedCornerHud = null;
+	private IView? _mountedDrawer = null;
+
+	/// Creates a full-bleed stage HUD layout preset.
+	public UIStageHud(IUINode? stage = null) {
+		self._stage = stage;
+		self._overlayDrawerWidth = AdaptiveDouble().compact(300.0).regular(320.0).wide(360.0).fallback(320.0);
+	}
+
+	/// Sets the full-bleed primary stage node (`UIGPUCanvas` or `ISharedFrameView` wrapper).
+	public UIStageHud stage(IUINode node) { self._stage = node; return self; }
+
+	/// Sets a priority-aware `UIFlowBar` floating inside the top safe area (or docked as a slim top strip).
+	public UIStageHud topHudFlow(UIFlowBar bar, bool docked = false) {
+		self._topHudFlow = bar;
+		self._topHudNode = bar;
+		self._topStripDocked = docked;
+		return self;
+	}
+
+	/// Sets a custom top HUD overlay node.
+	public UIStageHud topHud(IUINode node, bool docked = false) {
+		self._topHudNode = node;
+		self._topStripDocked = docked;
+		return self;
+	}
+
+	/// Configures the corner floating HUD badge/cluster anchored inside bottom-right safe insets.
+	public UIStageHud cornerHud(IUINode node, string label = "HUD", double width = 180.0, double height = 44.0) {
+		self._cornerHudNode = node;
+		self._cornerHudLabel = label;
+		self._cornerHudWidth = width > 44.0 ? width : 44.0;
+		self._cornerHudHeight = height > 24.0 ? height : 24.0;
+		return self;
+	}
+
+	/// Configures the collapsible floating overlay drawer (Studio / Quick-Menu / Tab drawer).
+	public UIStageHud overlayDrawer(IUINode node, string title = "Quick Menu", bool open = false) {
+		self._overlayDrawer = node;
+		self._overlayDrawerTitle = title;
+		self._overlayDrawerOpen = open;
+		return self;
+	}
+
+	/// Sets the minimum viewport share guaranteed for the stage canvas (`0.85` .. `1.0`).
+	public UIStageHud stageMinShare(double share) {
+		self._stageMinShare = Math.clampDouble(share, 0.85, 1.0);
+		return self;
+	}
+
+	/// Sets the safe-area margin around floating HUD surfaces.
+	public UIStageHud hudInset(double inset) {
+		self._hudInset = inset >= 0.0 ? inset : 0.0;
+		return self;
+	}
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIStageHud id(string value) { self._style.setId(value); return self; }
+
+	/// Solves full-bleed stage canvas bounds and safe-area floating HUD controls for `metrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		var snapshot = AdaptiveLayoutSnapshot("stage_hud", metrics);
+		snapshot.hasCanvas = true;
+		snapshot.canvasMinShare = self._stageMinShare;
+
+		double minHit = metrics.minHitTargetPt();
+		double ux = metrics.safeAreaLeft;
+		double uy = metrics.safeAreaTop;
+		double uw = metrics.usableWidth();
+		double uh = metrics.usableHeight();
+		double fullArea = metrics.logicalWidth * metrics.logicalHeight;
+
+		bool hasTopHud = self._topHudNode != null || self._topHudFlow != null;
+		double topHudH = 0.0;
+		double topHudBottom = uy;
+
+		if (hasTopHud && self._topStripDocked) {
+			double desiredStrip = self._topHudFlow != null ? self._topHudFlow.resolvedHeight(metrics) : self._theme.barHeightPt(metrics);
+			double maxStrip = Math.floorDouble(uh * Math.maxDouble(0.0, 1.0 - self._stageMinShare));
+			if (maxStrip >= minHit) {
+				topHudH = Math.minDouble(Math.maxDouble(minHit, desiredStrip), maxStrip);
+				snapshot.addRect(AdaptiveRect("top_hud", "top_hud", "Top Strip", ux, uy, uw, topHudH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked"));
+				UIFlowBar? flow = self._topHudFlow;
+				if (flow != null) {
+					AdaptiveLayoutSnapshot fSnap = flow.solveInBounds(metrics, ux, uy, uw, topHudH, "top_hud_items");
+					for (int i = 0; i < fSnap.rects.length; i++) { snapshot.addRect(fSnap.rects.get(i)); }
+					for (int i = 0; i < fSnap.overflowItems.length; i++) { snapshot.overflowItems.push(fSnap.overflowItems.get(i)); }
+				}
+				topHudBottom = uy + topHudH;
+				var stageRect = AdaptiveRect("primary_canvas", "stage_canvas", "Stage", ux, topHudBottom, uw, Math.maxDouble(0.0, uh - topHudH), true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "docked");
+				snapshot.addRect(stageRect);
+				double bodyArea = uw * uh;
+				snapshot.canvasShare = bodyArea > 0.0 ? stageRect.area() / bodyArea : 1.0;
+			} else {
+				// Cannot dock without breaching stageMinShare -> float transparently inside safe area!
+				var stageRect = AdaptiveRect("primary_canvas", "stage_canvas", "Stage", 0.0, 0.0, metrics.logicalWidth, metrics.logicalHeight, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "stage");
+				stageRect.fullBleed = true;
+				snapshot.addRect(stageRect);
+				snapshot.canvasShare = fullArea > 0.0 ? 1.0 : 0.0;
+				topHudH = Math.maxDouble(minHit, desiredStrip);
+				double hudW = Math.maxDouble(0.0, uw - self._hudInset * 2.0);
+				double hudX = ux + self._hudInset;
+				double hudY = uy + self._hudInset;
+				snapshot.addRect(AdaptiveRect("top_hud", "top_hud", "Top HUD", hudX, hudY, hudW, topHudH, true, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "hud"));
+				UIFlowBar? flow = self._topHudFlow;
+				if (flow != null) {
+					AdaptiveLayoutSnapshot fSnap = flow.solveInBounds(metrics, hudX, hudY, hudW, topHudH, "top_hud_items");
+					for (int i = 0; i < fSnap.rects.length; i++) { snapshot.addRect(fSnap.rects.get(i)); }
+					for (int i = 0; i < fSnap.overflowItems.length; i++) { snapshot.overflowItems.push(fSnap.overflowItems.get(i)); }
+				}
+				topHudBottom = hudY + topHudH;
+			}
+		} else {
+			var stageRect = AdaptiveRect("primary_canvas", "stage_canvas", "Stage", 0.0, 0.0, metrics.logicalWidth, metrics.logicalHeight, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "stage");
+			stageRect.fullBleed = true;
+			snapshot.addRect(stageRect);
+			snapshot.canvasShare = fullArea > 0.0 ? 1.0 : 0.0;
+
+			if (hasTopHud && uw > 0.0) {
+				double desiredH = self._topHudFlow != null ? self._topHudFlow.resolvedHeight(metrics) : self._theme.barHeightPt(metrics);
+				topHudH = Math.minDouble(Math.maxDouble(minHit, desiredH), Math.maxDouble(minHit, uh * 0.2));
+				double hudW = Math.maxDouble(0.0, uw - self._hudInset * 2.0);
+				double hudX = ux + self._hudInset;
+				double hudY = uy + self._hudInset;
+				snapshot.addRect(AdaptiveRect("top_hud", "top_hud", "Top HUD", hudX, hudY, hudW, topHudH, true, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "hud"));
+				UIFlowBar? flow = self._topHudFlow;
+				if (flow != null) {
+					AdaptiveLayoutSnapshot fSnap = flow.solveInBounds(metrics, hudX, hudY, hudW, topHudH, "top_hud_items");
+					for (int i = 0; i < fSnap.rects.length; i++) { snapshot.addRect(fSnap.rects.get(i)); }
+					for (int i = 0; i < fSnap.overflowItems.length; i++) { snapshot.overflowItems.push(fSnap.overflowItems.get(i)); }
+				}
+				topHudBottom = hudY + topHudH;
+			}
+		}
+
+		if (self._cornerHudNode != null && uw > 0.0 && uh > 0.0) {
+			double maxW = Math.maxDouble(minHit, uw - self._hudInset * 2.0);
+			double cw = Math.minDouble(maxW, Math.maxDouble(minHit, self._cornerHudWidth));
+			double ch = Math.maxDouble(minHit, self._cornerHudHeight);
+			double cx = ux + uw - self._hudInset - cw;
+			double cy = Math.maxDouble(topHudBottom + self._hudInset, uy + uh - self._hudInset - ch);
+			if (cy + ch <= uy + uh + 0.01) {
+				snapshot.addRect(AdaptiveRect("corner_hud", "corner_hud", self._cornerHudLabel, cx, cy, cw, ch, true, ADAPTIVE_PRESENTATION_OVERLAY, minHit, true, 0.0, "hud"));
+			}
+		}
+
+		if (self._overlayDrawer != null && uw > 0.0 && uh > 0.0) {
+			double maxW = Math.maxDouble(minHit, uw - self._hudInset * 2.0);
+			double dw = Math.minDouble(maxW, self._overlayDrawerWidth.resolveWithDefault(metrics, 320.0));
+			double dy = topHudBottom + self._hudInset;
+			double dh = Math.maxDouble(minHit, (uy + uh - self._hudInset) - dy);
+			double dx = ux + uw - self._hudInset - dw;
+			snapshot.addRect(AdaptiveRect("overlay_drawer", "overlay_drawer", self._overlayDrawerTitle, dx, dy, dw, dh, self._overlayDrawerOpen, ADAPTIVE_PRESENTATION_OVERLAY, minHit, false, 0.0, "overlay_drawer"));
+		}
+		return snapshot;
+	}
+
+	/// Mounts the full-bleed stage and floating HUD overlays into a native `IContainer`.
+	public IView mount(UIMountContext context) {
+		IContainer root = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedRoot = root;
+		IUINode? stageNode = self._stage;
+		if (stageNode != null) {
+			IView v = stageNode.mount(context);
+			root.attach(v);
+			self._mountedStage = v;
+		} else {
+			IPanel bg = GUI.createPanel(self._theme.surfaceCanvas, 0.0);
+			context.stats().recordNativeControl();
+			root.attach(bg);
+			self._mountedStage = bg;
+		}
+		IUINode? topNode = self._topHudNode;
+		if (topNode != null) {
+			IView v = topNode.mount(context);
+			root.attach(v);
+			self._mountedTopHud = v;
+		}
+		IUINode? cornerNode = self._cornerHudNode;
+		if (cornerNode != null) {
+			IView v = cornerNode.mount(context);
+			root.attach(v);
+			self._mountedCornerHud = v;
+		}
+		IUINode? drawerNode = self._overlayDrawer;
+		if (drawerNode != null) {
+			IView v = drawerNode.mount(context);
+			root.attach(v);
+			self._mountedDrawer = v;
+		}
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(root, context);
+	}
+
+	private void arrangePart(IView? view, AdaptiveRect? rect) {
+		if (view == null || !view.isOpen()) { return; }
+		if (rect == null || !rect.visible) {
+			view.setVisible(false);
+		} else {
+			view.setVisible(true);
+			view.arrange(rect.x, rect.y, rect.width, rect.height);
+		}
+	}
+
+	/// Re-solves and positions the stage and safe-area HUD layers when `metrics` changes.
+	public void applyViewport(ViewportMetrics metrics) {
+		IContainer? root = self._mountedRoot;
+		if (root == null || !root.isOpen()) { return; }
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		self.arrangePart(self._mountedStage, snap.findRect("primary_canvas"));
+		AdaptiveRect? topRect = snap.findRect("top_hud");
+		self.arrangePart(self._mountedTopHud, topRect);
+		UIFlowBar? flow = self._topHudFlow;
+		if (flow != null && topRect != null && topRect.visible) {
+			AdaptiveLayoutSnapshot fSnap = flow.solveInBounds(metrics, topRect.x, topRect.y, topRect.width, topRect.height, "top_hud_items");
+			flow.applySnapshot(fSnap, topRect.x, topRect.y);
+		}
+		self.arrangePart(self._mountedCornerHud, snap.findRect("corner_hud"));
+		self.arrangePart(self._mountedDrawer, snap.findRect("overlay_drawer"));
+	}
+}
+
+// ============================================================================
+// Preset 6: Responsive Inspector Form (`inspector_form`)
+// ============================================================================
+
+/// One labeled field row inside a `UIFormSection`.
+class UIFormField {
+	/// Stable field identifier.
+	public string id;
+	/// Control kind (`select`, `toggle`, `slider`, `text_field`, `segmented`, `button`, `label`).
+	public string kind;
+	/// Human-readable field label.
+	public string label;
+	/// Optional reactive binding key.
+	public string bind;
+	/// Optional action key for button fields.
+	public string actionName = "";
+	/// Optional option labels for `select` or `segmented`.
+	public Vector<string> options = [];
+	/// Slider minimum value.
+	public double minValue = 0.0;
+	/// Slider maximum value.
+	public double maxValue = 1.0;
+	/// Optional declarative control node override.
+	public IUINode? controlNode = null;
+
+	/// Creates a responsive inspector form field descriptor.
+	public UIFormField(string id, string kind, string label, string bind = "", IUINode? controlNode = null) {
+		self.id = id;
+		self.kind = kind;
+		self.label = label;
+		self.bind = bind;
+		self.controlNode = controlNode;
+	}
+
+	/// Builds the default declarative control node when no explicit override was provided.
+	public IUINode resolveControl() {
+		IUINode? existing = self.controlNode;
+		if (existing != null) { return existing; }
+		if (self.kind == "slider") { return UISlider(self.minValue, self.maxValue).id(self.id); }
+		if (self.kind == "select" || self.kind == "segmented") {
+			Vector<string> opts = self.options.length > 0 ? self.options : ["Default"];
+			return UISelectNode(opts).id(self.id);
+		}
+		if (self.kind == "toggle") { return UIToggle(self.label).id(self.id); }
+		if (self.kind == "text_field") { return UITextField(null, self.label, "").id(self.id); }
+		if (self.kind == "button") { return UIButton(self.label).id(self.id); }
+		return UILabel(null, self.label).id(self.id);
+	}
+}
+
+/// Logical grouping of fields inside a `UIInspectorForm`.
+class UIFormSection {
+	/// Section header title.
+	public string title;
+	/// Ordered fields belonging to this section.
+	public Vector<UIFormField> fields = [];
+
+	/// Creates a named form section with optional fields.
+	public UIFormSection(string title, Vector<UIFormField>? fields = null) {
+		self.title = title;
+		if (fields != null) { self.fields = fields; }
+	}
+
+	/// Appends a field to this section.
+	public UIFormSection field(UIFormField entry) {
+		self.fields.push(entry);
+		return self;
+	}
+}
+
+/// Responsive settings/inspector form: 2-column aligned `label | control` on regular/wide/ultrawide,
+/// stacking automatically to 1-column vertical label-over-control with `>= 44 pt` controls on `compact` or touch.
+class UIInspectorForm implements IAdaptiveUINode, IAdaptiveLayoutTarget {
+	private string _title = "";
+	private Vector<UIFormSection> _sections = [];
+	private double _pad = 16.0;
+	private double _rowGap = 10.0;
+	private double _sectionGap = 18.0;
+	private double _columnGap = 12.0;
+	private UIThemeTokens _theme = UIThemeTokens.studioDark();
+	private UINodeStyle _style = UINodeStyle();
+	private IScrollView? _mountedScroll = null;
+	private IContainer? _mountedContent = null;
+	private Vector<string> _mountedRectIds = [];
+	private Vector<IView> _mountedViews = [];
+
+	/// Creates a responsive inspector form with optional header `title`.
+	public UIInspectorForm(string title = "") { self._title = title; }
+
+	/// Sets the optional form title.
+	public UIInspectorForm title(string value) { self._title = value; return self; }
+
+	/// Appends a `UIFormSection` to the form.
+	public UIInspectorForm section(UIFormSection sec) { self._sections.push(sec); return self; }
+
+	/// Sets uniform form outer padding.
+	public UIInspectorForm pad(double padding) { self._pad = padding >= 0.0 ? padding : 0.0; return self; }
+
+	/// Sets studio theme tokens.
+	public UIInspectorForm theme(UIThemeTokens tokens) { self._theme = tokens; return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIInspectorForm id(string value) { self._style.setId(value); return self; }
+
+	/// Configured form sections.
+	public Vector<UIFormSection> sections() { return self._sections; }
+
+	/// Configured form title.
+	public string formTitle() { return self._title; }
+
+	/// Solves every section header, label, and interactive control into exact non-overlapping boxes for `metrics`.
+	public AdaptiveLayoutSnapshot solve(ViewportMetrics metrics) {
+		var snapshot = AdaptiveLayoutSnapshot("inspector_form", metrics);
+		double minHit = metrics.minHitTargetPt();
+		double startX = metrics.safeAreaLeft + self._pad;
+		double curY = metrics.safeAreaTop + self._pad;
+		double innerW = Math.maxDouble(minHit, metrics.usableWidth() - self._pad * 2.0);
+
+		bool stacked = metrics.sizeClass == VIEWPORT_COMPACT || metrics.modality == INPUT_MODALITY_TOUCH || (metrics.sizeClass == VIEWPORT_MEDIUM && innerW < 420.0);
+		snapshot.resolvedColumns = stacked ? 1 : 2;
+		double controlH = Math.maxDouble(minHit, stacked || metrics.prefersTouchTargets() ? 44.0 : 28.0);
+		double labelH = 22.0;
+
+		if (!self._title.isEmpty()) {
+			var titleRect = AdaptiveRect("form_title", "form_title", self._title, startX, curY, innerW, 28.0, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "form");
+			titleRect.scrollableVertical = true;
+			snapshot.addRect(titleRect);
+			curY += 28.0 + self._rowGap;
+		}
+
+		double maxLabelW = 120.0;
+		for (int s = 0; s < self._sections.length; s++) {
+			UIFormSection sec = self._sections.get(s);
+			for (int f = 0; f < sec.fields.length; f++) {
+				double lw = AdaptiveLayout.estimateTextWidth(sec.fields.get(f).label, 13.0, false);
+				maxLabelW = Math.maxDouble(maxLabelW, lw);
+			}
+		}
+		double labelColW = Math.minDouble(maxLabelW, innerW * 0.42);
+		double controlColW = Math.maxDouble(minHit, innerW - labelColW - self._columnGap);
+		if (!stacked && labelColW + self._columnGap + controlColW > innerW + 0.01) {
+			labelColW = Math.maxDouble(60.0, innerW - self._columnGap - controlColW);
+		}
+
+		for (int s = 0; s < self._sections.length; s++) {
+			UIFormSection sec = self._sections.get(s);
+			if (s > 0) { curY += self._sectionGap - self._rowGap; }
+			if (!sec.title.isEmpty()) {
+				var hdr = AdaptiveRect(f"section_{s}", "form_section", sec.title, startX, curY, innerW, 24.0, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "form");
+				hdr.scrollableVertical = true;
+				snapshot.addRect(hdr);
+				curY += 24.0 + self._rowGap;
+			}
+			for (int f = 0; f < sec.fields.length; f++) {
+				UIFormField field = sec.fields.get(f);
+				bool isInteractive = field.kind != "label";
+				if (stacked) {
+					var lblRect = AdaptiveRect(f"{field.id}_label", "form_label", field.label, startX, curY, innerW, labelH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "form");
+					lblRect.scrollableVertical = true;
+					snapshot.addRect(lblRect);
+					curY += labelH + 4.0;
+					var ctrlRect = AdaptiveRect(field.id, "form_control", field.label, startX, curY, innerW, controlH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, isInteractive, 0.0, "form");
+					ctrlRect.scrollableVertical = true;
+					snapshot.addRect(ctrlRect);
+					curY += controlH + self._rowGap;
+				} else {
+					double rowH = Math.maxDouble(controlH, labelH);
+					double lblY = curY + (rowH - labelH) * 0.5;
+					var lblRect = AdaptiveRect(f"{field.id}_label", "form_label", field.label, startX, lblY, labelColW, labelH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, false, 0.0, "form");
+					lblRect.scrollableVertical = true;
+					snapshot.addRect(lblRect);
+					double ctrlY = curY + (rowH - controlH) * 0.5;
+					var ctrlRect = AdaptiveRect(field.id, "form_control", field.label, startX + labelColW + self._columnGap, ctrlY, controlColW, controlH, true, ADAPTIVE_PRESENTATION_DOCKED, minHit, isInteractive, 0.0, "form");
+					ctrlRect.scrollableVertical = true;
+					snapshot.addRect(ctrlRect);
+					curY += rowH + self._rowGap;
+				}
+			}
+		}
+		return snapshot;
+	}
+
+	/// Mounts a scrollable native inspector form and binds live viewport re-layout.
+	public IView mount(UIMountContext context) {
+		IScrollView scroll = GUI.createScrollView();
+		context.stats().recordNativeControl();
+		IContainer content = GUI.createContainer();
+		context.stats().recordNativeControl();
+		self._mountedScroll = scroll;
+		self._mountedContent = content;
+		self._mountedRectIds = [];
+		self._mountedViews = [];
+
+		if (!self._title.isEmpty()) {
+			IView tv = UILabel(null, self._title).font(17.0, true).mount(context);
+			content.attach(tv);
+			self._mountedRectIds.push("form_title");
+			self._mountedViews.push(tv);
+		}
+		for (int s = 0; s < self._sections.length; s++) {
+			UIFormSection sec = self._sections.get(s);
+			if (!sec.title.isEmpty()) {
+				IView sv = UILabel(null, sec.title).font(14.0, true).secondary(true).mount(context);
+				content.attach(sv);
+				self._mountedRectIds.push(f"section_{s}");
+				self._mountedViews.push(sv);
+			}
+			for (int f = 0; f < sec.fields.length; f++) {
+				UIFormField field = sec.fields.get(f);
+				IView lv = UILabel(null, field.label).mount(context);
+				content.attach(lv);
+				self._mountedRectIds.push(f"{field.id}_label");
+				self._mountedViews.push(lv);
+				IView cv = field.resolveControl().mount(context);
+				content.attach(cv);
+				self._mountedRectIds.push(field.id);
+				self._mountedViews.push(cv);
+			}
+		}
+		scroll.attach(content);
+		context.registerAdaptiveTarget(self);
+		return self._style.apply(scroll, context);
+	}
+
+	/// Re-solves and arranges form rows (2-column vs 1-column touch) when `metrics` changes.
+	public void applyViewport(ViewportMetrics metrics) {
+		IScrollView? scroll = self._mountedScroll;
+		IContainer? content = self._mountedContent;
+		if (scroll == null || content == null || !scroll.isOpen()) { return; }
+		AdaptiveLayoutSnapshot snap = self.solve(metrics);
+		double maxBottom = 0.0;
+		for (int i = 0; i < self._mountedViews.length; i++) {
+			IView view = self._mountedViews.get(i);
+			if (!view.isOpen()) { continue; }
+			AdaptiveRect? r = snap.findRect(self._mountedRectIds.get(i));
+			if (r != null && r.visible) {
+				view.setVisible(true);
+				view.arrange(r.x, r.y, r.width, r.height);
+				maxBottom = Math.maxDouble(maxBottom, r.bottom() + self._pad);
+			}
+		}
+		scroll.setContentSize(metrics.logicalWidth, Math.maxDouble(metrics.logicalHeight, maxBottom));
+	}
+}

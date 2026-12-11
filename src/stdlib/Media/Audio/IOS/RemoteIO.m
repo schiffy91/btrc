@@ -306,6 +306,20 @@ int btrcPlatformAudioOpen(BtrcAudioSession stream, const char *inputId, const ch
                    selector:@selector(mediaLost:)
                        name:AVAudioSessionMediaServicesWereLostNotification
                      object:s];
+        double outputSec = s.outputLatency;
+        if (outputSec > 0.0)
+            stream->outputLatencyFrames = (int)llround(outputSec * (double)stream->rate);
+        if (stream->inputs) {
+            double inputSec = s.inputLatency;
+            if (inputSec > 0.0)
+                stream->inputLatencyFrames = (int)llround(inputSec * (double)stream->rate);
+        }
+        double ioSec = s.IOBufferDuration;
+        if (ioSec > 0.0) {
+            int ioFrames = (int)llround(ioSec * (double)stream->rate);
+            if (ioFrames > stream->frames)
+                stream->safetyOffsetFrames = ioFrames - stream->frames;
+        }
         return AudioOK;
     }
 }

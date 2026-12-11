@@ -57,7 +57,7 @@ class StagedFile {
 
 	/// Creates an exclusive candidate on the same filesystem as `destination`.
 	/// Package plumbing for `FileSystem.stageText`.
-	class StagedFile? prepare(string parentPath, string destination, string text, int mode) {
+	class StagedFile? prepare(string parentPath, string destination, string text, int mode, bool durable = true) {
 		if (parentPath == null || parentPath.isEmpty() || !FileSystemHostProvider.validPublicationName(destination) || text == null || mode < 0 || mode > 0o7777) { return null; }
 		string directory = FileSystemHostProvider.absolutePublicationDirectory(parentPath);
 		if (directory.isEmpty()) { return null; }
@@ -67,7 +67,7 @@ class StagedFile {
 		for attempt in range(128) {
 			string temporary = prefix + Strings.fromInt(attempt);
 			if (temporary == destination.toLower()) { continue; }
-			var file = FileSystemHostProvider.stageTextAt(parent.state(), temporary, text, mode);
+			var file = FileSystemHostProvider.stageTextAt(parent.state(), temporary, text, mode, durable);
 			if (file.ok()) { return StagedFile(parent, file, directory, destination, temporary); }
 			if (!FileSystemHostProvider.isStageCollision(file.error().nativeCode())) { break; }
 		}
@@ -93,16 +93,17 @@ class StagedFile {
 		return null;
 	}
 
-	/// Atomically replaces the destination with this candidate and flushes its directory.
-	/// A failed replacement can be retried or discarded. A successful rename consumes
-	/// the candidate even when the following barrier or close reports uncertain durability.
-	public DurableReplaceResult publish() {
+	/// Atomically replaces the destination with this candidate, flushing its
+	/// directory when `durable` is true. A failed replacement can be retried or
+	/// discarded. A successful rename consumes the candidate even when the
+	/// following barrier or close reports uncertain durability.
+	public DurableReplaceResult publish(bool durable = true) {
 		if (self.temporary.isEmpty()) { return DurableReplaceResult.Failed(FileSystemError.closed("publish candidate", self.destination)); }
 		var before = self.validateDirectory();
 		if (before != null) { return DurableReplaceResult.Failed(before); }
 		var published = FileSystemHostProvider.publishStageAt(self.parent, self.temporary, self.identity, self.destination);
 		if (published.isFailed()) { return published; }
-		var barrier = FileSystemHostProvider.flushPublicationDirectory(self.parent, self.directory);
+		FileSystemError? barrier = durable ? FileSystemHostProvider.flushPublicationDirectory(self.parent, self.directory) : null;
 		var after = self.validateDirectory();
 		var closed = self.releaseHandles();
 		if (published.isDurabilityUncertain()) { return published; }
@@ -852,6 +853,9 @@ class RegularFileSnapshot {
 			return ExactBytesRead.Err(beforeMismatch);
 		}
 		Bytes content = Bytes();
+		if (byteCount > 0) {
+			content.reserve(byteCount);
+		}
 		long long remaining = (long long)byteCount;
 		long long cursor = offset;
 		while (remaining > 0LL) {
@@ -864,9 +868,7 @@ class RegularFileSnapshot {
 				return ExactBytesRead.Err(FileSystemError.changed("read regular file snapshot", self._path));
 			}
 			Bytes piece = chunk.bytes();
-			for (int i = 0; i < piece.length; i++) {
-				content.push(piece.get(i));
-			}
+			content.appendBytes(piece);
 			cursor = cursor + (long long)piece.length;
 			remaining = remaining - (long long)piece.length;
 		}
@@ -1391,6 +1393,15 @@ class PrivateDirectory {
 	/// current one
 	public DurableReplaceResult replaceRegularChildDurablyForLease(int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName, content); }
 
+	/// Package plumbing behind `ExclusiveFileLease.replaceRegularChildAtomically`;
+	/// call that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the result, failed with `FS_CLOSED` when the lease is not the
+	/// current one
+	public DurableReplaceResult replaceRegularChildAtomicallyForLease(int generation, string lockName, string childName, Bytes content) { return FileSystemHostProvider.replaceRegularChildAtomicallyForLease(self._state, self._path, generation, lockName, childName, content); }
+
 	/// Package plumbing behind `ExclusiveFileLease.removeRegularChildDurably`; call
 	/// that instead.
 	///
@@ -1399,6 +1410,15 @@ class PrivateDirectory {
 	/// @returns the result, failed with `FS_CLOSED` when the lease is not the
 	/// current one
 	public DurableReplaceResult removeRegularChildDurablyForLease(int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildDurablyForLease(self._state, self._path, generation, lockName, childName); }
+
+	/// Package plumbing behind `ExclusiveFileLease.removeRegularChildAtomically`;
+	/// call that instead.
+	///
+	/// @param generation the lease's generation
+	/// @param lockName the lease's lock file name
+	/// @returns the result, failed with `FS_CLOSED` when the lease is not the
+	/// current one
+	public DurableReplaceResult removeRegularChildAtomicallyForLease(int generation, string lockName, string childName) { return FileSystemHostProvider.removeRegularChildAtomicallyForLease(self._state, self._path, generation, lockName, childName); }
 
 	/// Package plumbing behind `ExclusiveFileLease.validate`; call that instead.
 	///
@@ -1504,6 +1524,21 @@ class ExclusiveFileLease {
 		return self._owner.removeRegularChildDurablyForLease(self._generation, self._lockName, childName);
 	}
 
+	/// Removes a file in the directory without forcing a storage-barrier sync.
+	///
+	/// Use for reconstructible caches where atomic visibility matters more than
+	/// power-loss durability.
+	///
+	/// @param childName the file's name: one component, not the lock file's
+	/// @returns committed when the file is gone, including when it never existed;
+	/// otherwise failed
+	public DurableReplaceResult removeRegularChildAtomically(string childName) {
+		if (!self._open) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("remove private file", childName));
+		}
+		return self._owner.removeRegularChildAtomicallyForLease(self._generation, self._lockName, childName);
+	}
+
 	/// Replaces a file's contents so a crash leaves the old contents or the new,
 	/// never a mix.
 	///
@@ -1524,6 +1559,24 @@ class ExclusiveFileLease {
 			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childName));
 		}
 		return self._owner.replaceRegularChildDurablyForLease(self._generation, self._lockName, childName, content);
+	}
+
+	/// Atomically replaces a file's contents via temporary file and rename without
+	/// forcing storage-barrier syncs.
+	///
+	/// Preserves owner-only permissions, symlink rejection, and concurrent readers'
+	/// all-or-nothing view, without paying per-file `F_FULLFSYNC`/`fsync` barriers
+	/// for reconstructible caches.
+	///
+	/// @param childName the file's name: one component, not the lock file's
+	/// @param content the replacement bytes
+	/// @returns committed, or failed with the old file untouched and the temporary
+	/// file removed
+	public DurableReplaceResult replaceRegularChildAtomically(string childName, Bytes content) {
+		if (!self._open) {
+			return DurableReplaceResult.Failed(FileSystemError.closed("replace private file", childName));
+		}
+		return self._owner.replaceRegularChildAtomicallyForLease(self._generation, self._lockName, childName, content);
 	}
 
 	/// Releases the lock and the lease's handles; the lock file stays.

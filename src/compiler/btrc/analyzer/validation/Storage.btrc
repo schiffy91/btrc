@@ -557,7 +557,7 @@ class StorageValidator {
 			if (expression.op == "+" && SemanticTypeSystem.isString(leftType) && SemanticTypeSystem.isString(rightType)) {
 				return true;
 			}
-			return leftType != null && self.types.hasBinaryOverload(leftType, expression.op);
+			return leftType != null && self.types.hasBinaryOverload(leftType, expression.op, rightType);
 		}
 		if (expression.kind == NK_UNARY_EXPR && managedResult) {
 			Node? operandType = self.types.inferType(expression.operand, vars);
@@ -1396,7 +1396,8 @@ class StorageValidator {
 		}
 		if (expression.kind == NK_BINARY_EXPR) {
 			Node? receiver = SemanticTypeSystem.resolveOuterTypedefType(self.qualifierDeclaredType(expression.left, vars), self.state.analyzed.typedefTable);
-			return self.operators.overloadReturnType(receiver, expression.op, false);
+			Node? rhs = SemanticTypeSystem.resolveOuterTypedefType(self.qualifierDeclaredType(expression.right, vars), self.state.analyzed.typedefTable);
+			return self.operators.overloadReturnType(receiver, expression.op, false, rhs);
 		}
 		return null;
 	}
@@ -1671,7 +1672,7 @@ class StorageValidator {
 		if (valueTarget.base == valueSource.base && self.state.typeParams.has(valueTarget.base)) {
 			return;
 		}
-		Node? overload = self.types.binaryOverloadMethod(valueTarget, op);
+		Node? overload = self.types.binaryOverloadMethod(valueTarget, op, valueSource);
 		if (overload != null) {
 			Node concreteOverload = overload;
 			if (concreteOverload.params().length > 0) {

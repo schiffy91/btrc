@@ -1,4 +1,24 @@
+import Library.Core.Bytes;
 import Library.Core.Text.Strings;
+import Library.Crypto.Hash.SHA256;
+
+/* Optional host-accelerated one-shot SHA-256 (e.g. CommonCrypto NativeSHA256
+ * on macOS), falling back to portable SHA256.digest when unset. */
+class BtrccFastDigest {
+	class ISHA256Digest? provider = null;
+
+	class void configure(ISHA256Digest? provider) { BtrccFastDigest.provider = provider; }
+
+	class string digest(string text) {
+		ISHA256Digest? active = BtrccFastDigest.provider;
+		return active != null ? active.digest(text) : SHA256.digest(text);
+	}
+
+	class string digestBytes(Bytes data) {
+		ISHA256Digest? active = BtrccFastDigest.provider;
+		return active != null ? active.digestBytes(data) : SHA256.digestBytes(data);
+	}
+}
 
 /* Opt-in phase timing for the self-hosted compiler: with BTRC_TIMING set,
  * one line per compile reports each phase's wall time in microseconds on

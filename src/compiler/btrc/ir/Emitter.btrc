@@ -1,6 +1,7 @@
 import Library.Crypto.Hash.SHA256;
 import Library.Core.Text.Strings;
 
+import ../frontend/Timing.btrc;
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
 import ./gpu/CpuStage.btrc;
@@ -132,7 +133,7 @@ class CEmitter {
 	public string emitModuleUnit(IRModule m) {
 		self.lineFilenames = {};
 		self.moduleUnitState = 0;
-		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m), -1, 0, m.functions.length);
+		string text = self.emitUnit(m, IRTypeDeclarationPlanner.plan(m, true), -1, 0, m.functions.length);
 		self.moduleUnitState = -1;
 		return text;
 	}
@@ -502,7 +503,7 @@ class CEmitter {
 					/* A unit includes each header once, so the guard changes
 					 * nothing unless a precompiled prelude already included
 					 * the header. */
-					string guard = "BTRC_INCLUDE_" + SHA256.digest(declaration.header).substring(0, 16).toUpper();
+					string guard = "BTRC_INCLUDE_" + BtrccFastDigest.digest(declaration.header).substring(0, 16).toUpper();
 					out.push("#ifndef " + guard);
 					out.push("#define " + guard);
 					out.push("#include \"" + declaration.header + "\"");
@@ -1806,9 +1807,11 @@ class CEmitter {
      * the original ended with a separator, matching Python str.split("\n")). */
 	private Vector<string> splitLines(string s) { return Strings.split(s, "\n"); }
 
-	/* Four spaces per depth, built once for each depth. */
+	/* Four spaces per depth (capped at 8 levels to prevent quadratic
+	 * whitespace bloat on deep if/else chains), built once per depth. */
 	private string indentation(int n) {
 		if (n <= 0) { return ""; }
+		if (n > 8) { n = 8; }
 		while (self.indents.length <= n) {
 			self.indents.push(self.indents.isEmpty() ? "" : self.indents.get(self.indents.length - 1) + "    ");
 		}

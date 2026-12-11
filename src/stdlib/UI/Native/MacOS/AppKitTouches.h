@@ -9,13 +9,16 @@
 + (instancetype)tracker;
 /* Let `view` receive indirect (trackpad) touches. Resting touches stay off. */
 - (void)attachToView:(NSView *)view;
-/* Snapshot the indirect touches of `event` that target `view`; returns how
- * many were taken (at most 16). */
+/* Snapshot the indirect or direct touches of `event` that target `view`;
+ * falls back to window-wide indirect trackpad touches when the pointer sits
+ * over a descendant subview. Returns how many were taken (at most 16). */
 - (long)captureEvent:(NSEvent *)event inView:(NSView *)view;
 - (double)timestamp;
 - (long long)identityAt:(long)index;
 /* An AppTouchPhase: 0 began, 1 moved, 2 stationary, 3 ended, 4 cancelled. */
 - (long)phaseAt:(long)index;
+/* True when the contact is a direct screen/TouchBar touch, false for trackpad. */
+- (bool)isDirectAt:(long)index;
 /* Normalized position with the origin at the trackpad's top-left. */
 - (double)normalizedXAt:(long)index;
 - (double)normalizedYAt:(long)index;

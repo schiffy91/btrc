@@ -229,6 +229,8 @@ class MacOSGrid implements IGrid, IMacOSView {
 
 	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._container.onTouch(handler, owner); }
 
+	public ICallbackRegistration onContextAction(IViewContextActionHandler handler, CallbackScope owner) { return self._container.onContextAction(handler, owner); }
+
 	public void cancelPointerCapture() { self._container.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._container.setVisible(visible); }

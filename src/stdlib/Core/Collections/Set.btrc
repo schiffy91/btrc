@@ -67,7 +67,7 @@ class Set<T> implements Iterable {
 	/* The probe start for one element. */
 	private unsigned int slotOf(T key) {
 		unsigned int mixed = __btrc_hash(key) * 2654435769u;
-		return (mixed ^ (mixed >> 16)) % (unsigned int)self.cap;
+		return (mixed ^ (mixed >> 16)) & (unsigned int)(self.cap - 1);
 	}
 
 	/// Doubles the number of slots and re-inserts every element, in
@@ -105,10 +105,11 @@ class Set<T> implements Iterable {
 	}
 
 	private void addMoved(T key) {
-		var index = self.slotOf(key);
+		unsigned int mask = (unsigned int)(self.cap - 1);
+		unsigned int index = self.slotOf(key);
 		while (self.occupied[index]) {
 			if (__btrc_eq(self.keys[index], key)) { return; }
-			index = (index + 1) % self.cap;
+			index = (index + 1u) & mask;
 		}
 		self.keys[index] = key;
 		self.occupied[index] = true;
@@ -116,10 +117,11 @@ class Set<T> implements Iterable {
 	}
 
 	private void addRetained(T key) {
-		var index = self.slotOf(key);
+		unsigned int mask = (unsigned int)(self.cap - 1);
+		unsigned int index = self.slotOf(key);
 		while (self.occupied[index]) {
 			if (__btrc_eq(self.keys[index], key)) { return; }
-			index = (index + 1) % self.cap;
+			index = (index + 1u) & mask;
 		}
 		keep key;
 		self.keys[index] = key;
@@ -132,10 +134,11 @@ class Set<T> implements Iterable {
 	/// @param key the element to look for
 	/// @returns true when the element is present
 	public bool contains(T key) {
-		var index = self.slotOf(key);
+		unsigned int mask = (unsigned int)(self.cap - 1);
+		unsigned int index = self.slotOf(key);
 		while (self.occupied[index]) {
 			if (__btrc_eq(self.keys[index], key)) { return true; }
-			index = (index + 1) % self.cap;
+			index = (index + 1u) & mask;
 		}
 		return false;
 	}
@@ -153,23 +156,24 @@ class Set<T> implements Iterable {
 	///
 	/// @param key the element to remove; a missing element changes nothing
 	public void remove(T key) {
-		var index = self.slotOf(key);
+		unsigned int mask = (unsigned int)(self.cap - 1);
+		unsigned int index = self.slotOf(key);
 		while (self.occupied[index]) {
 			if (__btrc_eq(self.keys[index], key)) {
 				release self.keys[index];
 				self.occupied[index] = false;
 				self.len--;
-				var next = (index + 1) % self.cap;
+				unsigned int next = (index + 1u) & mask;
 				while (self.occupied[next]) {
 					T rehashedKey = self.keys[next];
 					self.occupied[next] = false;
 					self.len--;
 					self.addMoved(rehashedKey);
-					next = (next + 1) % self.cap;
+					next = (next + 1u) & mask;
 				}
 				return;
 			}
-			index = (index + 1) % self.cap;
+			index = (index + 1u) & mask;
 		}
 	}
 

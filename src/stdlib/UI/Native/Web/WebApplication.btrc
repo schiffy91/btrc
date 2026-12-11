@@ -11,6 +11,7 @@ import Library.UI.Native.ApplicationNativeWake;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
 import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.DriverBridge;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
@@ -635,6 +636,10 @@ class WebApplication implements IApplication, IScopeRetirer {
 	private bool _quitRequested = false;
 	private bool _closed = false;
 	private string _appName = "";
+	private ContextActionDispatcher _contextDispatcher = ContextActionDispatcher();
+	private int _longPressViewId = 0;
+	private bool _longPressConsumedTouch = false;
+	private int _lastPointerViewId = 0;
 
 	/// Creates a browser application with a bounded UI work queue.
 	public WebApplication(int workCapacity) {
@@ -705,6 +710,8 @@ class WebApplication implements IApplication, IScopeRetirer {
 		if (keyCode == 35) { return APP_KEY_END; }
 		if (keyCode == 33) { return APP_KEY_PAGE_UP; }
 		if (keyCode == 34) { return APP_KEY_PAGE_DOWN; }
+		if (keyCode == 121) { return APP_KEY_F10; }
+		if (keyCode == 93) { return APP_KEY_MENU; }
 		if (keyCode == 48) { return APP_KEY_0; }
 		if (keyCode == 49) { return APP_KEY_1; }
 		if (keyCode == 50) { return APP_KEY_2; }
@@ -875,6 +882,11 @@ class WebApplication implements IApplication, IScopeRetirer {
 				if (window != null) { window.handleResize(btrcWebDomEventX(), btrcWebDomEventY()); }
 				continue;
 			}
+			if (kind == BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START || kind == BTRC_WEB_DOM_EVENT_LIVE_RESIZE_END) {
+				var window = self.findWindow(targetId);
+				if (window != null) { window.handleLiveResize(kind == BTRC_WEB_DOM_EVENT_LIVE_RESIZE_START); }
+				continue;
+			}
 			if (kind == BTRC_WEB_DOM_EVENT_FOCUS_GAINED || kind == BTRC_WEB_DOM_EVENT_FOCUS_LOST) {
 				var window = self.findWindow(targetId);
 				if (window != null) { window.handleFocus(kind == BTRC_WEB_DOM_EVENT_FOCUS_GAINED); }
@@ -903,7 +915,19 @@ class WebApplication implements IApplication, IScopeRetirer {
 				if (window != null) {
 					var action = kind == BTRC_WEB_DOM_EVENT_KEY_DOWN ? APP_KEY_PRESSED : APP_KEY_RELEASED;
 					var keyEvent = AppKeyboardEvent(action, self.decodeKeyCode(rawKey), self.decodeModifiers(rawMods));
-					window.handleKey(keyEvent);
+					if (!window.handleKey(keyEvent) && action == APP_KEY_PRESSED) {
+						var ctxAction = self._contextDispatcher.feedKeyboard(keyEvent, window.contentWidth() * 0.5, window.contentHeight() * 0.5, (unsigned long long)btrcWebDomMonotonicNowNs());
+						if (ctxAction != null) {
+							var ctxView = self._lastPointerViewId > 0 ? WebDomView.findById(self._lastPointerViewId) : null;
+							if (ctxView == null) {
+								var rootView = window.root();
+								ctxView = rootView != null ? (IWebDomView?)rootView : null;
+							}
+							if (ctxView != null && ctxView.hasContextActionHandler()) {
+								ctxView.dispatchContextAction(ctxAction);
+							}
+						}
+					}
 				}
 				continue;
 			}
@@ -942,7 +966,25 @@ class WebApplication implements IApplication, IScopeRetirer {
 				double surfaceW = btrcWebDomEventX();
 				double surfaceH = btrcWebDomEventY();
 				var touches = self.decodeTouches(Strings.copy((char*)btrcWebDomEventText()), surfaceW, surfaceH);
-				var touchEvent = AppTouchEvent(btrcWebDomEventValue(), touches, surfaceW, surfaceH, self.decodeModifiers(btrcWebDomEventModifiers()));
+				var mods = self.decodeModifiers(btrcWebDomEventModifiers());
+				var touchEvent = AppTouchEvent(btrcWebDomEventValue(), touches, surfaceW, surfaceH, mods);
+				if (view.hasContextActionHandler()) {
+					if (self._longPressViewId != 0 && self._longPressViewId != targetId) {
+						self._contextDispatcher.reset();
+						self._longPressConsumedTouch = false;
+					}
+					self._longPressViewId = targetId;
+					double nowSec = (double)btrcWebDomMonotonicNowNs() / 1000000000.0;
+					var synced = AppTouchEvent(nowSec, touches, surfaceW, surfaceH, mods);
+					var ctxAction = self._contextDispatcher.feedTouch(synced);
+					if (ctxAction != null && view.dispatchContextAction(ctxAction)) {
+						self._longPressConsumedTouch = true;
+					}
+					if (touchEvent.activeCount() == 0) {
+						self._longPressViewId = 0;
+						self._longPressConsumedTouch = false;
+					}
+				}
 				view.dispatchTouch(touchEvent);
 			} else if (kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_POINTER_LEAVE) {
 				var action = APP_POINTER_MOVED;
@@ -950,7 +992,19 @@ class WebApplication implements IApplication, IScopeRetirer {
 				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_UP) { action = APP_POINTER_RELEASED; }
 				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_ENTER) { action = APP_POINTER_ENTERED; }
 				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_LEAVE) { action = APP_POINTER_EXITED; }
-				var pointerEvent = AppPointerEvent(action, self.decodeButton(btrcWebDomEventButton()), btrcWebDomEventX(), btrcWebDomEventY(), self.decodeModifiers(btrcWebDomEventModifiers()));
+				unsigned long long ts = (unsigned long long)btrcWebDomEventTimestampNs();
+				if (ts == 0ULL) { ts = (unsigned long long)btrcWebDomMonotonicNowNs(); }
+				bool isDirectTouch = btrcWebDomEventIntData() != 0;
+				var pointerEvent = AppPointerEvent(action, self.decodeButton(btrcWebDomEventButton()), btrcWebDomEventX(), btrcWebDomEventY(), self.decodeModifiers(btrcWebDomEventModifiers()), 1, ts, isDirectTouch);
+				self._lastPointerViewId = targetId;
+				var ctxAction = self._contextDispatcher.feedPointer(pointerEvent);
+				if (self._longPressConsumedTouch && isDirectTouch && action == APP_POINTER_RELEASED) {
+					self._longPressConsumedTouch = false;
+					continue;
+				}
+				if (ctxAction != null && view.hasContextActionHandler() && view.dispatchContextAction(ctxAction)) {
+					continue;
+				}
 				view.dispatchPointer(pointerEvent);
 			}
 		}
@@ -965,12 +1019,52 @@ class WebApplication implements IApplication, IScopeRetirer {
 			if (publisher.isOpen() && publisher.pending()) { publisher.deliverOne(); }
 		}
 		unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
+		self.pollLongPress(now);
 		self._scheduler.beginRound();
 		for (int step = 0; step < 64; step++) {
 			if (!self._scheduler.runOne(now)) { break; }
 		}
 		self._retiring.drain();
 		btrcWebUiDrainDestructors(64);
+		self.updateDeadline();
+	}
+
+	private void pollLongPress(unsigned long long nowNs) {
+		if (!self._contextDispatcher.hasPendingLongPress() || self._longPressViewId <= 0) { return; }
+		var view = WebDomView.findById(self._longPressViewId);
+		if (view == null || !view.isOpen() || !view.hasContextActionHandler()) {
+			self._contextDispatcher.reset();
+			self._longPressViewId = 0;
+			return;
+		}
+		var ctxAction = self._contextDispatcher.pollTimer((double)nowNs / 1000000000.0);
+		if (ctxAction != null && view.dispatchContextAction(ctxAction)) {
+			self._longPressConsumedTouch = true;
+		}
+	}
+
+	private void updateDeadline() {
+		if (self._closed) {
+			btrcWebDomScheduleWakeAt(-1.0);
+			return;
+		}
+		unsigned long long deadline = self._scheduler.nextDeadline();
+		if (self._contextDispatcher.hasPendingLongPress()) {
+			double lpSec = self._contextDispatcher.nextLongPressDeadlineSeconds();
+			if (lpSec >= 0.0) {
+				unsigned long long lpNs = (unsigned long long)(lpSec * 1000000000.0);
+				if (deadline == 0ULL || lpNs < deadline) { deadline = lpNs; }
+			}
+		}
+		if (deadline == 0ULL) {
+			btrcWebDomScheduleWakeAt(-1.0);
+		} else {
+			unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
+			double delayMs = deadline > now ? (double)(deadline - now) / 1000000.0 : 0.0;
+			btrcWebDomScheduleWakeAt(delayMs);
+		}
+		var host = self._host;
+		if (host != null) { host.scheduleTurn(deadline); }
 	}
 
 	/// Transitions the application scheduler and open windows to a new activity state.
@@ -980,6 +1074,7 @@ class WebApplication implements IApplication, IScopeRetirer {
 		self._scheduler.suspend(suspended);
 		for publisher in self._publishers { publisher.suspend(suspended); }
 		for window in self._windows { window.setActivity(activity); }
+		self.updateDeadline();
 	}
 
 	/// Detaches an external host driver from this application.
@@ -1060,9 +1155,12 @@ class WebApplication implements IApplication, IScopeRetirer {
 		unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
 		var registration = self._scheduler.schedule(work, now, delaySeconds, policy, replacementKey);
 		if (registration != null) {
-			btrcWebDomRequestWake();
-			var host = self._host;
-			if (host != null) { host.requestTurn(); }
+			self.updateDeadline();
+			if (delaySeconds <= 0.0 || self._scheduler.runnable(now)) {
+				btrcWebDomRequestWake();
+				var host = self._host;
+				if (host != null) { host.requestTurn(); }
+			}
 		}
 		return registration;
 	}
@@ -1251,6 +1349,7 @@ class WebApplication implements IApplication, IScopeRetirer {
 		if (self._closed) { return self.pollClose(); }
 		self._closed = true;
 		self._quitRequested = true;
+		btrcWebDomScheduleWakeAt(-1.0);
 		UITelemetry.finishApplicationSession();
 		var driverHost = self._driverHost;
 		self._driverHost = null;
@@ -1304,6 +1403,9 @@ class GUIProvider {
 
 	/// Reports direct touch availability in the browser DOM.
 	class AppTouchCapability touchCapability() { return AppTouchCapability(false, true, "Browser DOM reports direct touch via Pointer Events"); }
+
+	/// Reports whether the browser button renderer supports the named portable symbol.
+	class bool supportsSystemSymbol(string name) { return WebButton.symbolSupported(name); }
 
 	/// Opens the browser directory picker via Asyncify and returns the MEMFS directory path, or null on cancel.
 	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) {

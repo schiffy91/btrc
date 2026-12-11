@@ -179,6 +179,14 @@
           type = "app";
           program = "${self.packages.${system}.btrcdoc}/bin/btrcdoc";
         };
+        btrc-build = {
+          type = "app";
+          program = "${self.packages.${system}.btrc-build}/bin/btrc-build";
+        };
+        btrc-ui-preview = {
+          type = "app";
+          program = "${self.packages.${system}.btrc-ui-preview}/bin/btrc-ui-preview";
+        };
         btrc-native-plan = {
           type = "app";
           program = "${self.packages.${system}.btrc-native-plan}/bin/btrc-native-plan";
@@ -307,7 +315,7 @@
                   || lib.hasInfix "/__pycache__/" pathPrefix
                   || lib.hasInfix "/.pytest_cache/" pathPrefix
                   || lib.hasInfix "/.venv/" pathPrefix
-                  || lib.hasInfix "/build/" pathPrefix
+                  || (lib.hasInfix "/build/" pathPrefix && !lib.hasPrefix "src/devex/build/" pathPrefix)
                   || lib.hasInfix "/node_modules/" pathPrefix
                   || lib.hasSuffix "/.DS_Store" relativePath
                   || lib.any (suffix: lib.hasSuffix suffix relativePath) [
@@ -456,7 +464,7 @@
             btrcpy --strict-imports --no-cache \
               --target ${if isDarwin then "macos" else "linux"}-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64"} \
               src/compiler/btrc/${if isDarwin then "cli/MacOSMain.btrc" else "BtrccMain.btrc"} -o btrcc.c
-            $CC -std=c11 -Wall -Wextra -Werror -pedantic -O2 \
+            $CC -std=c11 -Wall -Wextra -Werror -pedantic -DBTRC_SINGLE_THREADED=1 -DBTRC_BATCH_FAST_RUNTIME=1 -O2 \
               btrcc.c -o btrcc -lm -lpthread
             runHook postBuild
           '';
@@ -673,9 +681,75 @@
             runHook postInstall
           '';
         };
+        buildToolSource = sourceSubset {
+          prefixes = [
+            "src/devex/build/"
+            "src/language/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
+            "src/stdlib/"
+          ];
+          excludedPrefixes = [ ];
+        };
+        btrc-build = pkgs.stdenv.mkDerivation {
+          pname = "btrc-build";
+          version = "0";
+          src = buildToolSource;
+          strictDeps = true;
+          nativeBuildInputs = [ btrcpy nativePlan pkgs.makeWrapper ];
+          buildPhase = ''
+            runHook preBuild
+            export BTRC_STATE_DIR="$TMPDIR/btrc-state"
+            export BTRC_CACHE_DIR="$TMPDIR/btrc-cache"
+            mkdir -p -m 0700 "$BTRC_STATE_DIR" "$BTRC_CACHE_DIR"
+            btrcpy --strict-imports --no-cache --emit-link-plan btrc-build.plan.json \
+              src/devex/build/Main.btrc -o btrc-build.c
+            btrc-native-plan --plan btrc-build.plan.json --generated-c btrc-build.c --output btrc-build
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -D -m 0755 btrc-build "$out/bin/btrc-build"
+            wrapProgram "$out/bin/btrc-build" \
+              --prefix PATH : ${lib.makeBinPath [ btrcc btrcpy nativePlan btrc-format ]}
+            runHook postInstall
+          '';
+        };
+        uiPreviewSource = sourceSubset {
+          prefixes = [
+            "src/devex/ui_preview/"
+            "src/language/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
+            "src/stdlib/"
+          ];
+          excludedPrefixes = [ ];
+        };
+        btrc-ui-preview = pkgs.stdenv.mkDerivation {
+          pname = "btrc-ui-preview";
+          version = "0";
+          src = uiPreviewSource;
+          strictDeps = true;
+          nativeBuildInputs = [ btrcpy nativePlan ];
+          buildPhase = ''
+            runHook preBuild
+            export BTRC_STATE_DIR="$TMPDIR/btrc-state"
+            export BTRC_CACHE_DIR="$TMPDIR/btrc-cache"
+            mkdir -p -m 0700 "$BTRC_STATE_DIR" "$BTRC_CACHE_DIR"
+            btrcpy --strict-imports --no-cache --emit-link-plan btrc-ui-preview.plan.json \
+              src/devex/ui_preview/Main.btrc -o btrc-ui-preview.c
+            btrc-native-plan --plan btrc-ui-preview.plan.json --generated-c btrc-ui-preview.c --output btrc-ui-preview
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -D -m 0755 btrc-ui-preview "$out/bin/btrc-ui-preview"
+            runHook postInstall
+          '';
+        };
         btrc = pkgs.symlinkJoin {
           name = "btrc-tools";
-          paths = [ btrcpy btrcc btrc-format btrcdoc nativePlan ];
+          paths = [ btrcpy btrcc btrc-format btrcdoc btrc-build btrc-ui-preview nativePlan ];
         };
         devcontainerFiles = name: generated: pkgs.linkFarm name
           (lib.mapAttrsToList (name: content: {
@@ -721,7 +795,7 @@
           };
         };
       in {
-        inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc;
+        inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc btrc-build btrc-ui-preview;
         btrc-gpu = btrcGpu;
         btrc-native-plan = nativePlan;
         btrc-native-header = nativeHeaderReader;

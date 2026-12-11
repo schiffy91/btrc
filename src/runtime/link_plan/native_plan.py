@@ -239,6 +239,8 @@ class NativeBuildPlan:
     # System libraries the executable links (schema 5's optional `libraries`).
     libraries: tuple[str, ...] = ()
     auxiliary: NativeAuxiliaryExecutable | None = None
+    # Precompiled stdlib archive directory when linked via --stdlib DIR.
+    stdlib_archive: Path | None = None
 
     @property
     def operating_system(self) -> str:
@@ -349,7 +351,14 @@ class NativePlanReader:
             fields = ROOT_FIELDS
             if isinstance(payload, dict):
                 fields = fields | (
-                    {"generated-units", "emitted-units", "emitted-unit-digests", "libraries", "auxiliary-executables"}
+                    {
+                        "generated-units",
+                        "emitted-units",
+                        "emitted-unit-digests",
+                        "libraries",
+                        "auxiliary-executables",
+                        "stdlib-archive",
+                    }
                     & payload.keys()
                 )
         root = PlanJson.exact_mapping(payload, fields, "native link plan")
@@ -465,6 +474,11 @@ class NativePlanReader:
             libraries,
             self._auxiliary(root["auxiliary-executables"], package_roots, row)
             if "auxiliary-executables" in root
+            else None,
+            PlanPaths.real_directory(
+                PlanJson.text(root["stdlib-archive"], "native link plan stdlib-archive"), "stdlib archive directory"
+            )
+            if "stdlib-archive" in root
             else None,
         )
 
@@ -876,6 +890,43 @@ class RuntimeObjects:
         return cls._ROWS
 
     @classmethod
+    def helper_prefix_bytes(cls) -> tuple[bytes, ...]:
+        rows = cls.rows()
+        wanted = [name for row in rows for name in row.helpers]
+        if not wanted:
+            return ()
+        common = os.path.commonprefix(wanted)
+        if len(common) >= 6:
+            return (common.encode("ascii"),)
+        prefix_len = min(10, min(len(name) for name in wanted))
+        return tuple({name[:prefix_len].encode("ascii") for name in wanted}) if prefix_len >= 4 else ()
+
+    @classmethod
+    def selected_bytes(cls, buffers: Sequence[bytes]) -> tuple:
+        """Byte-buffer fast path of `selected()` that avoids decoding units whose
+        raw bytes contain none of the external-object helper prefixes."""
+        rows = cls.rows()
+        wanted = {name for row in rows for name in row.helpers}
+        if not wanted:
+            return ()
+        byte_prefixes = cls.helper_prefix_bytes()
+        matched_texts: list[str] = []
+        for raw in buffers:
+            if byte_prefixes and not any(prefix in raw for prefix in byte_prefixes):
+                continue
+            matched_texts.append(raw.decode("utf-8", errors="replace"))
+        if not matched_texts:
+            return ()
+        return cls.selected(matched_texts)
+
+    @classmethod
+    def gpu_include_directories_bytes(cls, buffers: Sequence[bytes]) -> tuple[Path, ...]:
+        needle = f'"{cls.GPU_HEADER}"'.encode("ascii")
+        if cls.GPU_DIRECTORY.is_dir() and any(needle in raw for raw in buffers):
+            return (cls.GPU_DIRECTORY,)
+        return ()
+
+    @classmethod
     def selected(cls, texts: Sequence[str]) -> tuple:
         """The object rows any of these emitted units retains, in manifest order:
         a row is retained when a unit's code (not a comment or literal) names
@@ -884,8 +935,17 @@ class RuntimeObjects:
         these are whole object files, not order-sensitive static archives."""
         rows = cls.rows()
         wanted = {name for row in rows for name in row.helpers}
+        if not wanted:
+            return ()
+        # Fast coarse pre-filter: avoid scanning every unit against every
+        # helper name when a short shared prefix (e.g. "__btrc_windows_") is
+        # absent from the unit altogether.
+        prefix_len = min(15, min(len(name) for name in wanted))
+        prefixes = tuple({name[:prefix_len] for name in wanted}) if prefix_len >= 4 else ()
         present: set[str] = set()
         for text in texts:
+            if prefixes and not any(prefix in text for prefix in prefixes):
+                continue
             if any(name in text for name in wanted):
                 present.update(wanted.intersection(cls._IDENTIFIER.findall(cls._NON_CODE.sub(" ", text))))
         by_source = {row.source: row for row in rows}
@@ -1390,11 +1450,62 @@ class _PreludeAccelerator:
     # Only a unit's first lines are read for its prologue.
     _PROLOGUE_LINES = 512
 
-    def __init__(self, runner: Callable[..., subprocess.CompletedProcess[str]], directory: Path) -> None:
+    def __init__(
+        self,
+        runner: Callable[..., subprocess.CompletedProcess[str]],
+        directory: Path,
+        stdlib_store: _StdlibObjectStore | None = None,
+    ) -> None:
         self._runner = runner
         self._directory = directory
+        self._stdlib_store = stdlib_store
         self.status = "none"
         self.seconds = 0.0
+
+    @classmethod
+    def _parse_prologue_lines(cls, lines: list[str]) -> tuple[str, ...]:
+        prologue: list[str] = []
+        index = 0
+        while index < len(lines):
+            if cls._SYSTEM.fullmatch(lines[index]):
+                prologue.append(lines[index])
+                index += 1
+                continue
+            block = lines[index : index + 4]
+            guard = cls._GUARD.fullmatch(block[0]) if block else None
+            quoted = cls._QUOTED.fullmatch(block[2]) if len(block) == 4 else None
+            if not (
+                guard
+                and quoted
+                and block[1] == f"#define {guard.group(1)}"
+                and block[3] == "#endif"
+                and (os.path.isabs(quoted.group(1)) or quoted.group(1) == "btrc_stdlib.h")
+            ):
+                break
+            prologue.extend(block)
+            index += 4
+        return tuple(prologue)
+
+    @classmethod
+    def prologue_bytes(cls, raw: bytes) -> tuple[str, ...]:
+        """In-memory fast path of `prologue()` operating on already-read unit bytes."""
+        lines: list[str] = []
+        start = 0
+        limit = len(raw)
+        while start < limit and len(lines) < cls._PROLOGUE_LINES:
+            end = raw.find(b"\n", start)
+            if end < 0:
+                chunk = raw[start:limit]
+                start = limit
+            else:
+                chunk = raw[start:end]
+                start = end + 1
+            if chunk.endswith(b"\r"):
+                chunk = chunk[:-1]
+            line = chunk.decode("utf-8", errors="surrogateescape")
+            if lines or not (line.startswith(("/*", "#pragma ")) or not line):
+                lines.append(line)
+        return cls._parse_prologue_lines(lines)
 
     @classmethod
     def prologue(cls, source: Path) -> tuple[str, ...]:
@@ -1415,43 +1526,43 @@ class _PreludeAccelerator:
                         break
         except OSError:
             return ()
-        prologue: list[str] = []
-        index = 0
-        while index < len(lines):
-            if cls._SYSTEM.fullmatch(lines[index]):
-                prologue.append(lines[index])
-                index += 1
-                continue
-            block = lines[index : index + 4]
-            guard = cls._GUARD.fullmatch(block[0]) if block else None
-            quoted = cls._QUOTED.fullmatch(block[2]) if len(block) == 4 else None
-            if not (
-                guard
-                and quoted
-                and block[1] == f"#define {guard.group(1)}"
-                and block[3] == "#endif"
-                and os.path.isabs(quoted.group(1))
-            ):
-                break
-            prologue.extend(block)
-            index += 4
-        return tuple(prologue)
+        return cls._parse_prologue_lines(lines)
 
     @classmethod
     def _system_prefix(cls, prologue: tuple[str, ...]) -> tuple[str, ...]:
-        """A prologue's leading feature macros and system includes."""
+        """A prologue's leading feature macros, system includes, and btrc_stdlib.h."""
         length = 0
-        while length < len(prologue) and cls._SYSTEM.fullmatch(prologue[length]):
-            length += 1
+        while length < len(prologue):
+            if cls._SYSTEM.fullmatch(prologue[length]):
+                length += 1
+                continue
+            block = prologue[length : length + 4]
+            quoted = cls._QUOTED.fullmatch(block[2]) if len(block) == 4 else None
+            if quoted and quoted.group(1) == "btrc_stdlib.h":
+                length += 4
+                continue
+            break
         return prologue[:length]
 
-    def arguments(self, commands: Sequence[tuple[list[str], Path]], jobs: int) -> dict[Path, list[str]]:
+    def arguments(
+        self,
+        commands: Sequence[tuple[list[str], Path]],
+        jobs: int,
+        precomputed_prologues: Mapping[Path, tuple[str, ...]] | None = None,
+    ) -> dict[Path, list[str]]:
         """The extra compile arguments for each unit a prelude serves.
 
         `commands` are the C compiles that will run. Every prologue at least
         MINIMUM_UNITS of them share is a prelude, and so is the system prefix
         that enough of the rest share."""
-        prologues = {source: self.prologue(source) for _, source in commands}
+        prologues = {
+            source: (
+                precomputed_prologues[source]
+                if precomputed_prologues is not None and source in precomputed_prologues
+                else self.prologue(source)
+            )
+            for _, source in commands
+        }
         counts = Counter(prologue for prologue in prologues.values() if prologue)
         candidates = {prologue for prologue, count in counts.items() if count >= self.MINIMUM_UNITS}
         prefixes = Counter(
@@ -1469,13 +1580,29 @@ class _PreludeAccelerator:
         preludes = sorted(set(chosen.values()))
         command = next(iter(commands))[0]
         started = time.perf_counter()
-        if not self._clang(command[0]):
-            self.status = "unsupported-driver"
-            return {}
-        from concurrent.futures import ThreadPoolExecutor
+        headers: dict[tuple[str, ...], Path | None] = {}
+        to_build: list[tuple[int, tuple[str, ...]]] = []
+        for index, prologue in enumerate(preludes):
+            cached = self._lookup_cached_pch(command, prologue)
+            if cached is not None:
+                headers[prologue] = cached
+            else:
+                to_build.append((index, prologue))
+        if to_build:
+            if not self._clang(command[0]):
+                self.status = "unsupported-driver"
+                return {}
+            from concurrent.futures import ThreadPoolExecutor
 
-        with ThreadPoolExecutor(max_workers=max(1, min(jobs, len(preludes)))) as pool:
-            headers = dict(zip(preludes, pool.map(lambda item: self._build(command, *item), enumerate(preludes))))
+            with ThreadPoolExecutor(max_workers=max(1, min(jobs, len(to_build)))) as pool:
+                built_map = dict(
+                    zip(
+                        (item[1] for item in to_build),
+                        pool.map(lambda item: self._build(command, *item), to_build),
+                        strict=True,
+                    )
+                )
+            headers.update(built_map)
         self.seconds = time.perf_counter() - started
         built = sum(header is not None for header in headers.values())
         self.status = f"built-{built}" if built == len(preludes) else f"built-{built}-of-{len(preludes)}"
@@ -1485,24 +1612,23 @@ class _PreludeAccelerator:
             if headers[prelude] is not None
         }
 
-    def _clang(self, driver: str) -> bool:
-        version = self._runner([driver, "--version"], capture_output=True, text=True, check=False, shell=False)
-        return version.returncode == 0 and "clang" in version.stdout.lower()
-
-    def _build(self, command: list[str], index: int, prologue: tuple[str, ...]) -> Path | None:
-        source = self._directory / f"prelude-{index}.h"
-        header = self._directory / f"prelude-{index}.pch"
-        # The unit defines its feature macros again after the header, which
-        # therefore ends with each as the prologue spells it.
+    def _prologue_text(self, prologue: tuple[str, ...]) -> str:
         restored = [
             text
             for line in prologue
             if line.startswith("#define _")
             for text in (line.replace("define", "undef", 1), line)
         ]
-        source.write_text("\n".join((*prologue, *restored)) + "\n", encoding="utf-8")
-        # The unit's own flags, so the header is compatible with every compile;
-        # only the input language, source and output change.
+        return "\n".join((*prologue, *restored)) + "\n"
+
+    def _is_stdlib_only_prologue(self, prologue: tuple[str, ...]) -> bool:
+        for line in prologue:
+            quoted = self._QUOTED.fullmatch(line)
+            if quoted and quoted.group(1) != "btrc_stdlib.h":
+                return False
+        return True
+
+    def _pch_arguments(self, command: list[str]) -> list[str]:
         arguments = command[1:]
         output = arguments.index("-o")
         arguments = [*arguments[:output], *arguments[output + 2 :]]
@@ -1510,8 +1636,58 @@ class _PreludeAccelerator:
         arguments = arguments[:-1]
         if arguments[:2] == ["-x", "c"]:
             arguments = arguments[2:]
+        return arguments
+
+    def _lookup_cached_pch(self, command: list[str], prologue: tuple[str, ...]) -> Path | None:
+        store = self._stdlib_store
+        if store is None or not self._is_stdlib_only_prologue(prologue):
+            return None
+        key = store.pch_key(command[0], self._pch_arguments(command), self._prologue_text(prologue))
+        if key is None:
+            return None
+        cached = store.directory / f"pch-{key}.pch"
+        return cached if cached.is_file() else None
+
+    def _clang(self, driver: str) -> bool:
+        version = self._runner([driver, "--version"], capture_output=True, text=True, check=False, shell=False)
+        return version.returncode == 0 and "clang" in version.stdout.lower()
+
+    def _build(self, command: list[str], index: int, prologue: tuple[str, ...]) -> Path | None:
+        pch_text = self._prologue_text(prologue)
+        arguments = self._pch_arguments(command)
+        store = self._stdlib_store
+        populate_key = (
+            store.pch_key(command[0], arguments, pch_text)
+            if store is not None
+            and os.environ.get("BTRC_POPULATE_STDLIB_OBJECTS") == "1"
+            and self._is_stdlib_only_prologue(prologue)
+            else None
+        )
+        if populate_key is not None and store is not None:
+            source = store.directory / f"pch-{populate_key}.h"
+            final_header = store.directory / f"pch-{populate_key}.pch"
+            temp_header = store.directory / f".pch-{populate_key}.{os.getpid()}.{index}.pch"
+            source.write_text(pch_text, encoding="utf-8")
+            pch_command = [command[0], "-x", "c-header", *arguments, str(source), "-o", str(temp_header)]
+            run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+            env = TargetToolchain.darwin_asan_environment(pch_command)
+            if env is not None:
+                run_kwargs["env"] = env
+            built = self._runner(pch_command, **run_kwargs)
+            if built.returncode == 0:
+                try:
+                    os.replace(temp_header, final_header)
+                    return final_header
+                except OSError:
+                    temp_header.unlink(missing_ok=True)
+            else:
+                temp_header.unlink(missing_ok=True)
+            return None
+        source = self._directory / f"prelude-{index}.h"
+        header = self._directory / f"prelude-{index}.pch"
+        source.write_text(pch_text, encoding="utf-8")
         pch_command = [command[0], "-x", "c-header", *arguments, str(source), "-o", str(header)]
-        run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+        run_kwargs = {"capture_output": True, "text": True, "check": False, "shell": False}
         env = TargetToolchain.darwin_asan_environment(pch_command)
         if env is not None:
             run_kwargs["env"] = env
@@ -2212,15 +2388,72 @@ class NativePlanBuilder:
             )
             generated = self._reader.generated_input(str(generated_c.absolute()), "generated C input")
             emitted = self._reader.emitted_sources(plan)
-            for unit in emitted:
-                if unit.samefile(generated) or any(unit.samefile(native.path) for native in plan.units):
-                    raise NativePlanError("emitted translation units must differ from primary and native source inputs")
+            if emitted:
+
+                def _file_id(path: Path) -> tuple[int, int]:
+                    st = path.stat()
+                    return (st.st_dev, st.st_ino)
+
+                protected_ids = {_file_id(generated), *(_file_id(native.path) for native in plan.units)}
+                for unit in emitted:
+                    if _file_id(unit) in protected_ids:
+                        raise NativePlanError(
+                            "emitted translation units must differ from primary and native source inputs"
+                        )
             if not output.is_absolute():
                 output = output.absolute()
             parent = PlanPaths.real_directory(str(output.parent), "native output directory")
-            emitted_texts = [path.read_text(encoding="utf-8", errors="replace") for path in (generated, *emitted)]
-            runtime_objects = RuntimeObjects.selected(emitted_texts)
-            gpu_include_dirs = RuntimeObjects.gpu_include_directories(emitted_texts)
+            emitted_paths = (generated, *emitted)
+            emitted_hashes: dict[Path, str] = {}
+            emitted_prologues: dict[Path, tuple[str, ...]] = {}
+            gpu_needle = f'"{RuntimeObjects.GPU_HEADER}"'.encode("ascii")
+            gpu_dir_exists = RuntimeObjects.GPU_DIRECTORY.is_dir()
+            matched_runtime_texts: list[str] = []
+            uses_gpu_header = False
+            if jobs > 1 and len(emitted_paths) > 4:
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(max_workers=min(jobs, 8)) as io_pool:
+                    prefixes_future = io_pool.submit(RuntimeObjects.helper_prefix_bytes)
+
+                    def _scan_unit(path: Path) -> tuple[Path, str, tuple[str, ...], bool, bytes]:
+                        raw = path.read_bytes()
+                        digest = hashlib.sha256(raw).hexdigest()
+                        prologue = _PreludeAccelerator.prologue_bytes(raw)
+                        has_gpu = gpu_dir_exists and (gpu_needle in raw)
+                        return path, digest, prologue, has_gpu, raw
+
+                    scanned = list(io_pool.map(_scan_unit, emitted_paths))
+                    byte_prefixes = prefixes_future.result()
+
+                    def _match_runtime(entry: tuple[Path, str, tuple[str, ...], bool, bytes]) -> str | None:
+                        raw = entry[4]
+                        if byte_prefixes and not any(prefix in raw for prefix in byte_prefixes):
+                            return None
+                        return raw.decode("utf-8", errors="replace")
+
+                    matched_results = list(io_pool.map(_match_runtime, scanned))
+                for (path, digest, prologue, has_gpu, _), matched_text in zip(scanned, matched_results, strict=True):
+                    emitted_hashes[path] = digest
+                    emitted_prologues[path] = prologue
+                    if has_gpu:
+                        uses_gpu_header = True
+                    if matched_text is not None:
+                        matched_runtime_texts.append(matched_text)
+                del scanned, matched_results
+            else:
+                byte_prefixes = RuntimeObjects.helper_prefix_bytes()
+                for path in emitted_paths:
+                    raw = path.read_bytes()
+                    emitted_hashes[path] = hashlib.sha256(raw).hexdigest()
+                    emitted_prologues[path] = _PreludeAccelerator.prologue_bytes(raw)
+                    if gpu_dir_exists and gpu_needle in raw:
+                        uses_gpu_header = True
+                    if not byte_prefixes or any(prefix in raw for prefix in byte_prefixes):
+                        matched_runtime_texts.append(raw.decode("utf-8", errors="replace"))
+            runtime_objects = RuntimeObjects.selected(matched_runtime_texts) if matched_runtime_texts else ()
+            gpu_include_dirs = (RuntimeObjects.GPU_DIRECTORY,) if uses_gpu_header else ()
+            del matched_runtime_texts
             compile_runtime_objects = tuple(
                 row for row in runtime_objects if row.source not in excluded_runtime_sources
             )
@@ -2288,6 +2521,24 @@ class NativePlanBuilder:
                 if any(lib.suffix == ".a" for lib in archive_libraries):
                     package_link = [*package_link, *extra_link]
             extra_includes = list(archive_include_dirs)
+            stdlib_c_source: Path | None = None
+            stdlib_object_store: _StdlibObjectStore | None = None
+            if plan.stdlib_archive is not None:
+                if plan.stdlib_archive not in extra_includes:
+                    extra_includes.insert(0, plan.stdlib_archive)
+                stdlib_static_lib = plan.stdlib_archive / "btrc_stdlib.a"
+                if stdlib_static_lib.is_file():
+                    archive_libraries = [*archive_libraries, stdlib_static_lib]
+                elif (plan.stdlib_archive / "btrc_stdlib.c").is_file():
+                    stdlib_c_source = plan.stdlib_archive / "btrc_stdlib.c"
+                stdlib_objects_dir = plan.stdlib_archive / "objects"
+                if stdlib_objects_dir.is_dir():
+                    stdlib_object_store = _StdlibObjectStore(
+                        stdlib_objects_dir,
+                        plan.stdlib_archive / "btrc_stdlib.h",
+                        target=f"{plan.label}+{plan.sysroot_identity}" if plan.sysroot_identity else plan.label,
+                        source_hashes=emitted_hashes,
+                    )
             if output_kind in {"static", "shared"}:
                 generated_dir = generated.parent.resolve()
                 if generated_dir not in extra_includes:
@@ -2445,15 +2696,80 @@ class NativePlanBuilder:
                         )
                     )
                     objects.append(object_path)
+                if stdlib_c_source is not None:
+                    stdlib_object = temporary / "btrc_stdlib.o"
+                    commands.append(
+                        (
+                            [
+                                *generated_cc,
+                                "-x",
+                                "c",
+                                "-std=c11",
+                                *toolchain.arguments,
+                                *toolchain.generated_arguments,
+                                *pic_flags,
+                                *strict,
+                                *includes,
+                                *defines,
+                                *package_compile,
+                                f"-O{optimization}",
+                                *compile_flags,
+                                "-c",
+                                str(stdlib_c_source),
+                                "-o",
+                                str(stdlib_object),
+                            ],
+                            stdlib_c_source,
+                            stdlib_object,
+                        )
+                    )
+                    objects.append(stdlib_object)
+                # Prebuilt stdlib object lookup (read-only, content-addressed) runs
+                # before preprocessing/clang so unchanged stdlib units skip both.
+                total_commands = len(commands)
+                unit_results: list[NativeCompileResult | None] = [None] * total_commands
+                active_indices: list[int] = []
+                if stdlib_object_store is not None:
+                    # Pre-warm compiler binary hashes once on the main thread
+                    # so parallel try_restore workers share them lock-free.
+                    for driver in {command[0] for command, _, _ in commands}:
+                        stdlib_object_store._compiler_sha(driver)
+                    if jobs > 1 and len(commands) > 4:
+                        from concurrent.futures import ThreadPoolExecutor
+
+                        with ThreadPoolExecutor(max_workers=min(jobs, 8)) as restore_pool:
+                            restored = list(
+                                restore_pool.map(
+                                    lambda entry: stdlib_object_store.try_restore(*entry),
+                                    commands,
+                                )
+                            )
+                        for idx, hit in enumerate(restored):
+                            if hit is not None:
+                                unit_results[idx] = hit
+                            else:
+                                active_indices.append(idx)
+                    else:
+                        for idx, (command, source, obj_path) in enumerate(commands):
+                            hit = stdlib_object_store.try_restore(command, source, obj_path)
+                            if hit is not None:
+                                unit_results[idx] = hit
+                                continue
+                            active_indices.append(idx)
+                else:
+                    active_indices = list(range(total_commands))
+                active_commands = [commands[idx] for idx in active_indices]
                 # Shared receipt validation precedes the bounded compile pool.
                 # Only each job's own manifest crosses a process boundary.
-                prepared = [None] * len(commands)
-                if cache is not None:
+                prepared = [None] * len(active_commands)
+                if cache is not None and active_commands:
                     preparation = time.perf_counter()
                     # Missing receipts are captured here too, in the same chunked
                     # sessions: a cold build otherwise started one driver
                     # expansion and one reader session per unit, twice.
-                    prepared = cache.prepare([(command, source) for command, source, _ in commands], jobs, capture=True)
+                    prepared = cache.prepare(
+                        [(command, source) for command, source, _ in active_commands], jobs, capture=True
+                    )
                     report.preprocessing_s = time.perf_counter() - preparation
                     report.preprocessing_provider = cache.preprocessing_provider
                 # Units the cache does not already hold may share a
@@ -2461,15 +2777,30 @@ class NativePlanBuilder:
                 emitted_count = 1 + len(emitted)
                 pending = [
                     (command, source)
-                    for index, ((command, source, _), probe) in enumerate(zip(commands, prepared, strict=True))
-                    if index < emitted_count and (cache is None or probe is None or not cache.holds(probe.key))
+                    for orig_idx, (command, source, _), probe in zip(
+                        active_indices, active_commands, prepared, strict=True
+                    )
+                    if orig_idx < emitted_count and (cache is None or probe is None or not cache.holds(probe.key))
                 ]
-                accelerator = _PreludeAccelerator(self._runner, temporary)
-                preludes = accelerator.arguments(pending, jobs) if pending else {}
+                accelerator = _PreludeAccelerator(self._runner, temporary, stdlib_store=stdlib_object_store)
+                preludes = (
+                    accelerator.arguments(pending, jobs, precomputed_prologues=emitted_prologues) if pending else {}
+                )
                 report.prelude_status, report.prelude_s = accelerator.status, accelerator.seconds
                 work = [
-                    (*entry, probe, preludes.get(entry[1], [])) for entry, probe in zip(commands, prepared, strict=True)
+                    (*entry, probe, preludes.get(entry[1], []))
+                    for entry, probe in zip(active_commands, prepared, strict=True)
                 ]
+
+                # Schedule largest source files first (LPT) so one large unit
+                # never tails the compile pool alone, while preserving order.
+                def _source_size(item: tuple[list[str], Path, Path, object, list[str]]) -> int:
+                    try:
+                        return item[1].stat().st_size
+                    except OSError:
+                        return 0
+
+                lpt_order = sorted(range(len(work)), key=lambda i: -_source_size(work[i]))
                 # Fully prepared receipts leave file copying/hashing and native
                 # subprocesses, so threads avoid redundant interpreter startup.
                 # Ordinary Python validation still uses the process pool.
@@ -2478,7 +2809,7 @@ class NativePlanBuilder:
                     self._process_workers
                     and cache is not None
                     and jobs > 1
-                    and len(commands) > jobs
+                    and len(work) > jobs
                     and any(probe is None for probe in prepared)
                 ):
                     from concurrent.futures import ProcessPoolExecutor
@@ -2494,18 +2825,30 @@ class NativePlanBuilder:
                             mp_context=get_context("spawn"),
                             initializer=self._initialize_compile_worker,
                         ) as pool:
-                            pending = [pool.submit(self._compile, cache, *job) for job in work]
-                            report.units.extend(result.result() for result in pending)
+                            futures = [(pos, pool.submit(self._compile, cache, *work[pos])) for pos in lpt_order]
+                            for pos, future in futures:
+                                unit_results[active_indices[pos]] = future.result()
                     except BrokenProcessPool as error:
                         raise NativePlanError("native compile worker exited unexpectedly") from error
-                elif jobs > 1 and len(commands) > 1:
+                elif jobs > 1 and len(work) > 1:
                     from concurrent.futures import ThreadPoolExecutor
 
-                    with ThreadPoolExecutor(max_workers=min(jobs, len(commands))) as pool:
-                        report.units.extend(pool.map(compile_one, work))
+                    with ThreadPoolExecutor(max_workers=min(jobs, len(work))) as pool:
+                        ordered_work = [work[pos] for pos in lpt_order]
+                        for pos, res in zip(lpt_order, pool.map(compile_one, ordered_work), strict=True):
+                            unit_results[active_indices[pos]] = res
                 else:
-                    for job in work:
-                        report.units.append(compile_one(job))
+                    for pos in lpt_order:
+                        unit_results[active_indices[pos]] = compile_one(work[pos])
+                report.units.extend(res for res in unit_results if res is not None)
+                if (
+                    stdlib_object_store is not None
+                    and active_indices
+                    and os.environ.get("BTRC_POPULATE_STDLIB_OBJECTS") == "1"
+                ):
+                    for idx in active_indices:
+                        command, source, obj_path = commands[idx]
+                        stdlib_object_store.store(command, source, obj_path)
                 from concurrent.futures import ThreadPoolExecutor
 
                 # The deferred units' second validation is a reader session of
@@ -2513,8 +2856,14 @@ class NativePlanBuilder:
                 # neither waits for the other.
                 with ThreadPoolExecutor(max_workers=2) as deferral:
                     deferred = (
-                        deferral.submit(self._publish_deferred, cache, commands, report, jobs)
-                        if cache is not None
+                        deferral.submit(
+                            self._publish_deferred,
+                            cache,
+                            commands,
+                            report,
+                            jobs,
+                        )
+                        if cache is not None and active_commands
                         else None
                     )
                     if debug_info and apple and output_kind != "static":
@@ -3757,6 +4106,205 @@ class _PreprocessingReceipts:
             return empty
 
 
+class _StdlibObjectStore:
+    """Content-addressed read-only precompiled object store inside `--stdlib DIR/objects`."""
+
+    SCHEMA = 1
+
+    def __init__(
+        self,
+        directory: Path,
+        stdlib_header: Path,
+        *,
+        target: str,
+        source_hashes: dict[Path, str] | None = None,
+    ) -> None:
+        self.directory = directory
+        self._target = target
+        self._header_sha = self._file_digest(stdlib_header) if stdlib_header.is_file() else ""
+        self._compiler_hashes: dict[str, str] = {}
+        self._header_cache: dict[str, str] = {}
+        self._source_hashes: dict[Path, str] = source_hashes if source_hashes is not None else {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _file_digest(path: Path) -> str:
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    @staticmethod
+    def _strip_io_flags(command: list[str], source: Path, obj_path: Path) -> list[str]:
+        flags: list[str] = []
+        skip = False
+        src_str = str(source)
+        obj_str = str(obj_path)
+        for token in command[1:]:
+            if skip:
+                skip = False
+                continue
+            if token in {"-o", "-I"}:
+                skip = True
+                continue
+            if token in {src_str, obj_str}:
+                continue
+            if token.startswith("-I"):
+                continue
+            flags.append(token)
+        return flags
+
+    def _compiler_sha(self, driver: str) -> str:
+        cached = self._compiler_hashes.get(driver)
+        if cached is not None:
+            return cached
+        resolved = shutil.which(driver) or driver
+        try:
+            digest = self._file_digest(Path(resolved).resolve())
+        except OSError:
+            digest = ""
+        self._compiler_hashes[driver] = digest
+        return digest
+
+    def pch_key(self, driver: str, arguments: list[str], pch_text: str) -> str | None:
+        if not self._header_sha:
+            return None
+        comp_sha = self._compiler_sha(driver)
+        if not comp_sha:
+            return None
+        flags: list[str] = []
+        skip = False
+        for token in arguments:
+            if skip:
+                skip = False
+                continue
+            if token == "-I":
+                skip = True
+                continue
+            if token.startswith("-I"):
+                continue
+            flags.append(token)
+        payload = json.dumps(
+            {
+                "schema": self.SCHEMA,
+                "kind": "pch",
+                "target": self._target,
+                "compiler": comp_sha,
+                "stdlib_header": self._header_sha,
+                "flags": flags,
+                "pch_text": hashlib.sha256(pch_text.encode("utf-8")).hexdigest(),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("ascii")
+        return hashlib.sha256(payload).hexdigest()
+
+    def key_for(self, command: list[str], source: Path, obj_path: Path) -> str | None:
+        if not self._header_sha:
+            return None
+        comp_sha = self._compiler_sha(command[0])
+        if not comp_sha:
+            return None
+        src_sha = self._source_hashes.get(source)
+        if src_sha is None:
+            try:
+                src_sha = self._file_digest(source)
+            except OSError:
+                return None
+        payload = json.dumps(
+            {
+                "schema": self.SCHEMA,
+                "target": self._target,
+                "compiler": comp_sha,
+                "stdlib_header": self._header_sha,
+                "flags": self._strip_io_flags(command, source, obj_path),
+                "source": src_sha,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("ascii")
+        return hashlib.sha256(payload).hexdigest()
+
+    def try_restore(self, command: list[str], source: Path, obj_path: Path) -> NativeCompileResult | None:
+        key = self.key_for(command, source, obj_path)
+        if key is None:
+            return None
+        cached_obj = self.directory / f"{key}.o"
+        meta_path = self.directory / f"{key}.json"
+        if not cached_obj.is_file() or not meta_path.is_file():
+            return None
+        try:
+            meta = json.loads(meta_path.read_bytes())
+            if not isinstance(meta, dict) or meta.get("schema") != self.SCHEMA or meta.get("key") != key:
+                return None
+            for dep in meta.get("headers", ()):
+                dep_path = str(dep["path"])
+                expected = str(dep["sha256"])
+                with self._lock:
+                    actual = self._header_cache.get(dep_path)
+                if actual is None:
+                    actual = self._file_digest(Path(dep_path))
+                    with self._lock:
+                        self._header_cache[dep_path] = actual
+                if actual != expected:
+                    return None
+            try:
+                os.link(cached_obj, obj_path)
+            except OSError:
+                shutil.copyfile(cached_obj, obj_path)
+            if self._file_digest(obj_path) != meta.get("object-sha256"):
+                obj_path.unlink(missing_ok=True)
+                return None
+        except OSError, ValueError, KeyError:
+            obj_path.unlink(missing_ok=True)
+            return None
+        result = NativeCompileResult(str(source), command)
+        result.cache_key = key
+        result.cache_status = "hit"
+        return result
+
+    _ABS_INCLUDE = re.compile(r'^\s*#\s*include\s+"(/[^"]+)"', re.MULTILINE)
+
+    def store(self, command: list[str], source: Path, obj_path: Path) -> None:
+        if not obj_path.is_file() or not source.is_file():
+            return
+        key = self.key_for(command, source, obj_path)
+        if key is None:
+            return
+        cached_obj = self.directory / f"{key}.o"
+        meta_path = self.directory / f"{key}.json"
+        if cached_obj.is_file() and meta_path.is_file():
+            return
+        try:
+            headers: list[dict[str, str]] = []
+            seen: set[str] = set()
+            text = source.read_text(encoding="utf-8", errors="ignore")
+            for inc in self._ABS_INCLUDE.findall(text):
+                if inc in seen:
+                    continue
+                seen.add(inc)
+                inc_path = Path(inc)
+                if inc_path.is_file():
+                    digest = self._header_cache.get(inc)
+                    if digest is None:
+                        digest = self._file_digest(inc_path)
+                        self._header_cache[inc] = digest
+                    headers.append({"path": inc, "sha256": digest})
+            obj_sha = self._file_digest(obj_path)
+            tmp_obj = self.directory / f".tmp-{os.getpid()}-{key}.o"
+            tmp_meta = self.directory / f".tmp-{os.getpid()}-{key}.json"
+            shutil.copyfile(obj_path, tmp_obj)
+            tmp_meta.write_text(
+                json.dumps(
+                    {"schema": self.SCHEMA, "key": key, "object-sha256": obj_sha, "headers": headers},
+                    separators=(",", ":"),
+                ),
+                encoding="utf-8",
+            )
+            os.replace(tmp_obj, cached_obj)
+            os.replace(tmp_meta, meta_path)
+        except OSError:
+            pass
+
+
 class _ObjectCache:
     """Validate current preprocessing before reusing a native object.
 
@@ -3787,6 +4335,11 @@ class _ObjectCache:
             directory, tuple(dict.fromkeys(driver[0] for driver in drivers)), runner
         )
         self._manifests: dict[str, dict[str, object]] = {}
+        self._probe_lock = threading.Lock()
+        self._version_cache: dict[tuple[str, ...], tuple[int, str]] = {}
+        self._digest_cache: dict[tuple[str, int, int, int], str] = {}
+        self._gch_cache: dict[str, bool] = {}
+        self._default_env_digest: str | None = None
         # Each restored object's verified SHA-256, by its build path, so the
         # debug-object inventory does not read it again.
         self.digests: dict[str, str] = {}
@@ -3794,10 +4347,53 @@ class _ObjectCache:
         with contextlib.suppress(OSError):
             directory.mkdir(parents=True, exist_ok=True)
 
+    def __getstate__(self) -> dict[str, object]:
+        state = self.__dict__.copy()
+        state.pop("_probe_lock", None)
+        return state
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self.__dict__.update(state)
+        self._probe_lock = threading.Lock()
+
     @staticmethod
     def _file_digest(path: Path) -> str:
         with path.open("rb") as stream:
             return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    def _cached_file_digest(self, path: Path) -> str:
+        st = path.stat()
+        key = (str(path), st.st_ino, st.st_size, st.st_mtime_ns)
+        with self._probe_lock:
+            digest = self._digest_cache.get(key)
+        if digest is not None:
+            return digest
+        digest = self._file_digest(path)
+        with self._probe_lock:
+            self._digest_cache[key] = digest
+        return digest
+
+    def _has_gch(self, path: Path) -> bool:
+        key = str(path)
+        with self._probe_lock:
+            cached = self._gch_cache.get(key)
+        if cached is not None:
+            return cached
+        exists = Path(f"{key}.gch").exists()
+        with self._probe_lock:
+            self._gch_cache[key] = exists
+        return exists
+
+    def _driver_version(self, driver: tuple[str, ...]) -> tuple[int, str]:
+        with self._probe_lock:
+            cached = self._version_cache.get(driver)
+        if cached is not None:
+            return cached
+        version = self._runner([*driver, "--version"], capture_output=True, text=True, check=False, shell=False)
+        value = (version.returncode, version.stdout)
+        with self._probe_lock:
+            self._version_cache[driver] = value
+        return value
 
     @staticmethod
     def _encoded(value: object) -> bytes:
@@ -3913,8 +4509,8 @@ class _ObjectCache:
                 return result
             tool = Path(command[0])
             driver = next((prefix for prefix in self._drivers if tuple(command[: len(prefix)]) == prefix), (str(tool),))
-            version = self._runner([*driver, "--version"], capture_output=True, text=True, check=False, shell=False)
-            if version.returncode:
+            version_rc, version_stdout = self._driver_version(driver)
+            if version_rc:
                 result.reason = "compiler-identity-unavailable"
                 return result
             with tempfile.TemporaryDirectory(prefix=".scan-", dir=self.directory) as temporary:
@@ -3923,7 +4519,7 @@ class _ObjectCache:
                 headers = Path(temporary) / "headers.txt"
                 # This spelling contract is for the POSIX Clang driver. Other
                 # providers retain their own Make dependency path.
-                clang_headers = os.name != "nt" and "clang" in version.stdout.lower()
+                clang_headers = os.name != "nt" and "clang" in version_stdout.lower()
                 header_arguments = (
                     ["-Xclang", "-header-include-file", "-Xclang", str(headers), "-Xclang", "-fshow-skipped-includes"]
                     if clang_headers
@@ -3963,31 +4559,41 @@ class _ObjectCache:
                 if source.absolute() not in dependencies:
                     result.reason = "invalid-dependencies"
                     return result
-                if any(Path(f"{path}.gch").exists() for path in dependencies):
+                if any(self._has_gch(path) for path in dependencies):
                     result.reason = "unsupported-input"
                     return result
+                if scan_env is None:
+                    with self._probe_lock:
+                        env_digest = self._default_env_digest
+                    if env_digest is None:
+                        env_digest = hashlib.sha256(self._encoded(NativeToolEnvironment.view(os.environ))).hexdigest()
+                        with self._probe_lock:
+                            self._default_env_digest = env_digest
+                else:
+                    env_digest = hashlib.sha256(self._encoded(NativeToolEnvironment.view(scan_env))).hexdigest()
                 manifest = {
                     "schema": self.SCHEMA,
                     "target": self._target,
                     "driver": str(tool),
                     "compiler": {
                         "path": str(tool.resolve()),
-                        "sha256": self._file_digest(tool),
-                        "version": version.stdout,
+                        "sha256": self._cached_file_digest(tool),
+                        "version": version_stdout,
                     },
                     "arguments": arguments,
                     "cwd": str(Path.cwd()),
                     # Compiler wrappers and drivers observe environment beyond
                     # CPATH and SDKROOT; hash every variable the tools can read
                     # (NativeToolEnvironment) without persisting their values.
-                    "environment": hashlib.sha256(
-                        self._encoded(NativeToolEnvironment.view(scan_env if scan_env is not None else os.environ))
-                    ).hexdigest(),
+                    "environment": env_digest,
                     "preprocessed": self._file_digest(preprocessed),
-                    "dependencies": [{"path": str(path), "sha256": self._file_digest(path)} for path in dependencies],
+                    "dependencies": [
+                        {"path": str(path), "sha256": self._cached_file_digest(path)} for path in dependencies
+                    ],
                 }
             key = hashlib.sha256(self._encoded(manifest)).hexdigest()
-            self._manifests[key] = manifest
+            with self._probe_lock:
+                self._manifests[key] = manifest
             result.key = key
             result.reason = "validated"
         except OSError, ValueError:
@@ -4109,13 +4715,39 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         metavar="ARCHIVE_DIR=LIB_PATH",
         help="link against a precompiled package archive directory and its compiled library binary (repeatable)",
     )
+    parser.add_argument(
+        "--compile-flag",
+        action="append",
+        default=[],
+        help="additional flag passed to the C/C++/ObjC compiler (repeatable)",
+    )
+    parser.add_argument(
+        "--link-flag",
+        action="append",
+        default=[],
+        help="additional flag passed to the linker (repeatable)",
+    )
     parser.add_argument("--codesign-identity", help="Darwin signing certificate name or SHA-1; '-' for ad-hoc")
     parser.add_argument("--codesign-keychain", type=Path, help="already-unlocked signing keychain")
     parser.add_argument(
         "--codesign-identifier", help="explicit signature identifier; otherwise preserve codesign defaults"
     )
     parser.add_argument("--codesign-tool", default="/usr/bin/codesign", help="Darwin signing executable")
-    arguments = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    normalized_argv: list[str] = []
+    index = 0
+    while index < len(raw_argv):
+        token = raw_argv[index]
+        if token == "--":
+            normalized_argv.extend(raw_argv[index:])
+            break
+        if token in {"--compile-flag", "--link-flag"} and index + 1 < len(raw_argv):
+            normalized_argv.append(f"{token}={raw_argv[index + 1]}")
+            index += 2
+            continue
+        normalized_argv.append(token)
+        index += 1
+    arguments = parser.parse_args(normalized_argv)
     if arguments.codesign_identity is None and (
         arguments.codesign_keychain is not None
         or arguments.codesign_identifier is not None
@@ -4159,6 +4791,8 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
                 object_cache=arguments.object_cache,
                 report_path=arguments.report_json,
                 signing=signing,
+                compile_flags=arguments.compile_flag,
+                link_flags=arguments.link_flag,
                 package_archives=package_archives,
             )
         else:
@@ -4175,6 +4809,8 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
                 object_cache=arguments.object_cache,
                 report_path=arguments.report_json,
                 signing=signing,
+                compile_flags=arguments.compile_flag,
+                link_flags=arguments.link_flag,
                 package_archives=package_archives,
                 frontend=shlex.split(arguments.frontend_command) if arguments.frontend_command is not None else None,
             )

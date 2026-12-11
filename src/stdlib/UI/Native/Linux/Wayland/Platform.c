@@ -142,6 +142,14 @@ int btrcShimWindowHeight(BtrcShimWindow *w) { return btrcWaylandWindowHeight(w->
 int btrcShimWindowPixelWidth(BtrcShimWindow *w) { return btrcWaylandWindowPixelWidth(w->native); }
 int btrcShimWindowPixelHeight(BtrcShimWindow *w) { return btrcWaylandWindowPixelHeight(w->native); }
 double btrcShimWindowPixelDensity(BtrcShimWindow *w) { return btrcWaylandWindowPixelDensity(w->native); }
+void btrcShimWindowSafeAreaInsets(BtrcShimWindow *w, double *top, double *bottom, double *left, double *right) {
+    (void)w;
+    if (top) { *top = 0.0; }
+    if (bottom) { *bottom = 0.0; }
+    if (left) { *left = 0.0; }
+    if (right) { *right = 0.0; }
+}
+int btrcShimInputModality(void) { return btrcWaylandInputModality(display); }
 bool btrcShimWindowSupportsSoftware(BtrcShimWindow *w) { return w != NULL; }
 bool btrcShimWindowShowsPictures(BtrcShimWindow *w) { return w->gpu == NULL; }
 
@@ -197,6 +205,24 @@ void btrcShimWindowShowMessage(BtrcShimWindow *window, const char *title, const 
 
 int btrcShimWindowConfirm(BtrcShimWindow *window, const char *title, const char *message, const char *packedButtons, int count) {
     return btrcWaylandShowConfirm(window, title, message, packedButtons, count);
+}
+
+char *btrcShimWindowPrompt(BtrcShimWindow *window, const char *title, const char *message, const char *defaultValue, const char *placeholder, const char *confirmLabel, const char *cancelLabel) {
+    return btrcWaylandShowPrompt(window, title, message, defaultValue, placeholder, confirmLabel, cancelLabel);
+}
+
+void btrcShimWindowBeginBatchUpdates(BtrcShimWindow *window) {
+    if (!window || !window->native) { return; }
+    btrcWaylandWindowBeginBatch(window->native);
+}
+
+void btrcShimWindowEndBatchUpdates(BtrcShimWindow *window) {
+    if (!window || !window->native) { return; }
+    if (window->native->batchDepth == 1 && window->native->batchScenePending) {
+        window->native->batchScenePending = false;
+        btrcWaylandScenePresent(window);
+    }
+    btrcWaylandWindowEndBatch(window->native);
 }
 
 /* Directory selection on Linux uses org.freedesktop.portal.FileChooser via

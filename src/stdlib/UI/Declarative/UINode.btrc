@@ -6,6 +6,8 @@ import Library.Core.Text.Strings;
 import Library.Media.Image.Pixels;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ContextInteraction;
 
 /// Common contract implemented by every declarative UI node.
 ///
@@ -1387,5 +1389,154 @@ class UIForEach implements IUINode {
 		reconciler.mountInitial();
 		context.track(reconciler);
 		return self._style.apply(stack, context);
+	}
+}
+
+/// Declarative GPU presentation surface backed by a native `IGPUView` with optional continuous gesture and context-action bindings.
+class UIGPUCanvas implements IUINode {
+	private bool _capture = false;
+	private bool _hdr = false;
+	private Vector<string> _gestures = [];
+	private IContinuousTransformHandler? _onTransform = null;
+	private IViewContextActionHandler? _onContextAction = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a GPU canvas view node with optional frame capture support.
+	public UIGPUCanvas(bool capture = false) { self._capture = capture; }
+
+	/// Opts into Extended Dynamic Range presentation before surface initialization.
+	public UIGPUCanvas hdr(bool enabled = true) { self._hdr = enabled; return self; }
+
+	/// Declares portable gesture capabilities (`pan_2d`, `pinch_zoom`, `rotate`, `context_action`).
+	public UIGPUCanvas gestures(Vector<string> names) { self._gestures = names; return self; }
+
+	/// Attaches a continuous N-finger pan/zoom/rotate handler driven by `ContinuousTransformSolver`.
+	public UIGPUCanvas onTransform(IContinuousTransformHandler handler) { self._onTransform = handler; return self; }
+
+	/// Attaches a portable context-action handler (right-click, Control+Click, 500 ms touch long-press, Shift+F10/Menu).
+	public UIGPUCanvas onContextAction(IViewContextActionHandler handler) { self._onContextAction = handler; return self; }
+
+	/// Sets an explicit logical size.
+	public UIGPUCanvas size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIGPUCanvas id(string value) { self._style.setId(value); return self; }
+
+	/// Configured gesture names declared for this canvas.
+	public Vector<string> gestureNames() { return self._gestures; }
+
+	/// Mounts one native `IGPUView` and connects configured continuous gesture and context-action handlers.
+	public IView mount(UIMountContext context) {
+		IGPUView view = GUI.createGPUView(self._capture);
+		context.stats().recordNativeControl();
+		if (self._hdr) {
+			view.setExtendedDynamicRange(true);
+		}
+		IContinuousTransformHandler? transformHandler = self._onTransform;
+		if (transformHandler != null) {
+			var solver = ContinuousTransformSolver(transformHandler);
+			view.onTouch(solver, context.scope());
+			view.onScroll(solver, context.scope());
+			view.onMagnify(solver, context.scope());
+		}
+		IViewContextActionHandler? ctxHandler = self._onContextAction;
+		if (ctxHandler != null) {
+			view.onContextAction(ctxHandler, context.scope());
+		}
+		return self._style.apply(view, context);
+	}
+}
+
+/// Declarative boolean toggle control backed by a native `IButton` and optional `StateCell<bool>`.
+class UIToggle implements IUINode {
+	private string _label;
+	private StateCell<bool>? _valueCell;
+	private bool _initialValue;
+	private IUIAction? _onToggle = null;
+	private IBoolProvider? _enabledFn = null;
+	private bool _disabled = false;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a toggle button labeled `label`, optionally two-way bound to `value`.
+	public UIToggle(string label, StateCell<bool>? value = null, bool initialValue = false, IUIAction? onToggle = null) {
+		self._label = label;
+		self._valueCell = value;
+		self._initialValue = initialValue;
+		self._onToggle = onToggle;
+	}
+
+	/// Registers a callback invoked after the toggle changes state.
+	public UIToggle onToggle(IUIAction handler) { self._onToggle = handler; return self; }
+
+	/// Binds reactive enabled state evaluated inside `ReactiveScope`.
+	public UIToggle enabled(IBoolProvider enabledFn) { self._enabledFn = enabledFn; return self; }
+
+	/// Sets static disabled state.
+	public UIToggle disabled(bool value = true) { self._disabled = value; return self; }
+
+	/// Sets an explicit logical size.
+	public UIToggle size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIToggle id(string value) { self._style.setId(value); return self; }
+
+	/// Mounts one native `IButton` with two-way `UIToggleBinding` synchronization.
+	public IView mount(UIMountContext context) {
+		StateCell<bool>? cell = self._valueCell;
+		bool start = cell != null ? cell.peek() : self._initialValue;
+		string suffix = start ? "On" : "Off";
+		string title = self._label.isEmpty() ? suffix : f"{self._label}: {suffix}";
+		IButton button = GUI.createButton(title);
+		context.stats().recordNativeControl();
+		var binding = UIToggleBinding(button, self._label, cell, self._initialValue, self._onToggle, context.stats());
+		button.onAction(binding, context.scope());
+		context.track(binding);
+		IBoolProvider? enabledProvider = self._enabledFn;
+		if (enabledProvider != null) {
+			var enabledEffect = UIControlEnabledEffect.forButton(button, enabledProvider, context.stats());
+			enabledEffect.applyInitial();
+			context.track(enabledEffect);
+		} else if (self._disabled) {
+			button.setEnabled(false);
+		}
+		context.registry().registerButton(button);
+		return self._style.apply(button, context);
+	}
+}
+
+/// Declarative segmented option selector backed by `ISelect` with two-way `StateCell<int>` binding.
+class UISegmented implements IUINode {
+	private Vector<string> _items;
+	private StateCell<int>? _selectedCell;
+	private int _initialIndex;
+	private IIntHandler? _onChange = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a segmented option selector over `items`, optionally bound to `selected`.
+	public UISegmented(Vector<string> items, StateCell<int>? selected = null, int initialIndex = 0) {
+		self._items = items;
+		self._selectedCell = selected;
+		self._initialIndex = initialIndex;
+	}
+
+	/// Registers a callback invoked when the active segment changes.
+	public UISegmented onChange(IIntHandler handler) { self._onChange = handler; return self; }
+
+	/// Sets an explicit logical size.
+	public UISegmented size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UISegmented id(string value) { self._style.setId(value); return self; }
+
+	/// Option labels configured on this segmented selector.
+	public Vector<string> items() { return self._items; }
+
+	/// Mounts one native `ISelect` backed by two-way selection synchronization.
+	public IView mount(UIMountContext context) {
+		var inner = UISelectNode(self._items, self._selectedCell, self._initialIndex);
+		IIntHandler? handler = self._onChange;
+		if (handler != null) { inner.onChange(handler); }
+		IView mounted = inner.mount(context);
+		return self._style.apply(mounted, context);
 	}
 }

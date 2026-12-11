@@ -570,7 +570,7 @@ class ExpressionTypeResolver {
 		}
 		Node? leftType = self.gpuValues.readType(leftOperandType);
 		Node? rightType = self.gpuValues.readType(rightOperandType);
-		Node? overloaded = operators.overloadReturnType(leftType, expression.op, false);
+		Node? overloaded = operators.overloadReturnType(leftType, expression.op, false, rightType);
 		if (overloaded != null) { return overloaded; }
 		if (SemanticTypeSystem.isComparisonOperator(expression.op)) {
 			return SemanticTypeSystem.primitive("bool");

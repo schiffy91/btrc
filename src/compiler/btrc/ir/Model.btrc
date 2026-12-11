@@ -199,6 +199,10 @@ class IRValuePayload extends IRNodePayload {
 	public IRValuePayload() { self.domain = IR_PAYLOAD_VALUE_FLOW; }
 }
 
+interface IIRNodeVisitor {
+	void visit(IRNode node);
+}
+
 class IRNode {
 	/* Stable tagged identity, hot expression fields and cross-kind provenance.
 	 * The constructor alone chooses the concrete payload layout. Consumers
@@ -218,6 +222,7 @@ class IRNode {
 	public bool storageRootKnown;
 	public bool arrayStorageKnown;
 	public bool canFallThrough;
+	public bool guardClean;
 
 	public IRNode(int kind = IRK_NONE) {
 		self.kind = kind;
@@ -318,6 +323,92 @@ class IRNode {
 		if (IRNode.sharedEmptyStrings == null) { Vector<string> fresh = []; IRNode.sharedEmptyStrings = fresh; return fresh; }
 		if ((IRNode.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: IRNode.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
 		return IRNode.sharedEmptyStrings;
+	}
+
+	public void walkPreorder(IIRNodeVisitor visitor, bool initializerFirst = false) {
+		IRNode? current = self;
+		while (current != null) {
+			visitor.visit(current);
+			if (initializerFirst && current.kind == IRK_VAR_DECL) {
+				var decl = (IRDeclarationPayload)current.payload;
+				if (decl.init != null) { decl.init.walkPreorder(visitor, initializerFirst); }
+				if (decl.arraySize != null) { decl.arraySize.walkPreorder(visitor, initializerFirst); }
+				return;
+			}
+			if (current.left != null) { current.left.walkPreorder(visitor, initializerFirst); }
+			if (current.right != null) { current.right.walkPreorder(visitor, initializerFirst); }
+			int domain = current.payloadDomain();
+			if (domain == IR_PAYLOAD_UNARY) {
+				IRNode? opnd = ((IRUnaryPayload)current.payload).operand;
+				if (opnd != null) { opnd.walkPreorder(visitor, initializerFirst); }
+			} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+				IRNode? opnd = ((IRConversionPayload)current.payload).operand;
+				if (opnd != null) { opnd.walkPreorder(visitor, initializerFirst); }
+			}
+			if (current.expr != null) { current.expr.walkPreorder(visitor, initializerFirst); }
+			IRNode? tail = null;
+			switch (domain) {
+				case IR_PAYLOAD_PROJECTION_DESIGNATION: {
+					var proj = (IRProjectionPayload)current.payload;
+					if (proj.obj != null) { proj.obj.walkPreorder(visitor, initializerFirst); }
+					if (proj.index != null) { proj.index.walkPreorder(visitor, initializerFirst); }
+					if (proj.value != null) { proj.value.walkPreorder(visitor, initializerFirst); }
+					break;
+				}
+				case IR_PAYLOAD_DECLARATION: {
+					var decl = (IRDeclarationPayload)current.payload;
+					if (decl.arraySize != null) { decl.arraySize.walkPreorder(visitor, initializerFirst); }
+					if (decl.init != null) { decl.init.walkPreorder(visitor, initializerFirst); }
+					break;
+				}
+				case IR_PAYLOAD_VALUE_FLOW: {
+					var val = (IRValuePayload)current.payload;
+					if (val.value != null) { val.value.walkPreorder(visitor, initializerFirst); }
+					if (val.target != null) { val.target.walkPreorder(visitor, initializerFirst); }
+					break;
+				}
+				case IR_PAYLOAD_CONTROL_SEQUENCE: {
+					var ctrl = (IRControlPayload)current.payload;
+					if (ctrl.condition != null) { ctrl.condition.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.trueExpr != null) { ctrl.trueExpr.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.falseExpr != null) { ctrl.falseExpr.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.init != null) { ctrl.init.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.value != null) { ctrl.value.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.target != null) { ctrl.target.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.thenBlock != null) { ctrl.thenBlock.walkPreorder(visitor, initializerFirst); }
+					if (current.kind == IRK_IF && ctrl.elseBlock != null && current.argsStorage == null && ctrl.stmtsStorage == null) {
+						tail = ctrl.elseBlock;
+					} else {
+						if (ctrl.elseBlock != null) { ctrl.elseBlock.walkPreorder(visitor, initializerFirst); }
+					}
+					if (ctrl.body != null) { ctrl.body.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.update != null) { ctrl.update.walkPreorder(visitor, initializerFirst); }
+					if (ctrl.result != null) { ctrl.result.walkPreorder(visitor, initializerFirst); }
+					break;
+				}
+				case IR_PAYLOAD_NATIVE: {
+					var nat = (IRNativePayload)current.payload;
+					if (nat.obj != null) { nat.obj.walkPreorder(visitor, initializerFirst); }
+					if (nat.value != null) { nat.value.walkPreorder(visitor, initializerFirst); }
+					if (nat.thenBlock != null) { nat.thenBlock.walkPreorder(visitor, initializerFirst); }
+					if (nat.elseBlock != null) { nat.elseBlock.walkPreorder(visitor, initializerFirst); }
+					if (nat.body != null) { nat.body.walkPreorder(visitor, initializerFirst); }
+					break;
+				}
+				default: break;
+			}
+			Vector<IRNode>? args = current.argsStorage;
+			if (args != null) {
+				for argument in args { argument.walkPreorder(visitor, initializerFirst); }
+			}
+			if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+				Vector<IRNode>? stmts = ((IRControlPayload)current.payload).stmtsStorage;
+				if (stmts != null) {
+					for statement in stmts { statement.walkPreorder(visitor, initializerFirst); }
+				}
+			}
+			current = tail;
+		}
 	}
 
 	/* Pop the next node in field order. Reuse the worklist for child storage. */

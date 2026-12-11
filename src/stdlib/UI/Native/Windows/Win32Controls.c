@@ -937,6 +937,7 @@ void btrcShimWindowEndPlacement(BtrcShimWindow* window) {
 		above = next;
 	}
 	(void)previous;
+	HDWP hdwp = BeginDeferWindowPos(count);
 	for (index = 0; index < count; index++) {
 		BtrcShimControl* control = ordered[index];
 		if (control == NULL) { continue; }
@@ -956,13 +957,49 @@ void btrcShimWindowEndPlacement(BtrcShimWindow* window) {
 		}
 		UINT flags = SWP_NOACTIVATE | (reorder ? 0u : SWP_NOZORDER);
 		if (!control->shownOnce || !EqualRect(&control->frame, &control->shownFrame)) {
-			SetWindowPos(control->handle, HWND_TOP, control->frame.left, control->frame.top, width, given, flags);
+			if (hdwp != NULL) {
+				hdwp = DeferWindowPos(hdwp, control->handle, HWND_TOP, control->frame.left, control->frame.top, width, given, flags);
+			} else {
+				SetWindowPos(control->handle, HWND_TOP, control->frame.left, control->frame.top, width, given, flags);
+			}
 			control->shownFrame = control->frame;
-		} else if (reorder) { SetWindowPos(control->handle, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+		} else if (reorder) {
+			if (hdwp != NULL) {
+				hdwp = DeferWindowPos(hdwp, control->handle, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+			} else {
+				SetWindowPos(control->handle, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+			}
+		}
+	}
+	if (hdwp != NULL) { EndDeferWindowPos(hdwp); }
+	for (index = 0; index < count; index++) {
+		BtrcShimControl* control = ordered[index];
+		if (control == NULL) { continue; }
 		btrcWinShape(window, control);
 		if (!control->shownOnce) { control->shownOnce = true; ShowWindow(control->handle, SW_SHOWNA); }
 	}
+	if (window->batchDepth > 0) { window->batchRedrawPending = true; }
 	free(ordered);
+}
+
+void btrcShimWindowBeginBatchUpdates(BtrcShimWindow* window) {
+	if (window == NULL) { return; }
+	if (window->batchDepth == 0 && window->handle != NULL) {
+		SendMessageW(window->handle, WM_SETREDRAW, FALSE, 0);
+	}
+	window->batchDepth++;
+}
+
+void btrcShimWindowEndBatchUpdates(BtrcShimWindow* window) {
+	if (window == NULL || window->batchDepth <= 0) { return; }
+	window->batchDepth--;
+	if (window->batchDepth == 0 && window->handle != NULL) {
+		SendMessageW(window->handle, WM_SETREDRAW, TRUE, 0);
+		if (window->batchRedrawPending) {
+			window->batchRedrawPending = false;
+			RedrawWindow(window->handle, NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
+		}
+	}
 }
 
 /* The controls as the system draws them, over a picture of the content:

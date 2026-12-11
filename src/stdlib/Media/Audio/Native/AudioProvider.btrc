@@ -83,6 +83,12 @@ class NativeAudioBackend implements IAudioSessionBackend {
 
 	public unsigned long long epoch() { return self._epoch; }
 
+	public int inputLatencyFrames() { return self._stream != null ? btrcAudioInputLatencyFrames(self._stream) : 0; }
+
+	public int outputLatencyFrames() { return self._stream != null ? btrcAudioOutputLatencyFrames(self._stream) : 0; }
+
+	public int safetyOffsetFrames() { return self._stream != null ? btrcAudioSafetyOffsetFrames(self._stream) : 0; }
+
 	public AudioDeviceStatus start() {
 		if (self._stream == null) { return AUDIO_DEVICE_WRONG_STATE; }
 		if (self._scope == null) {
@@ -137,7 +143,7 @@ class NativeAudioPlatform implements IAudioDevicePlatform {
 #elif defined(__ANDROID__)
 		return "AAudio";
 #else
-		return "RemoteIO";
+		return "AVAudioSession";
 #endif
 	}
 
@@ -183,10 +189,20 @@ class NativeAudioPlatform implements IAudioDevicePlatform {
 		if (status != AUDIO_DEVICE_OK) { return AudioSessionSetup.failed(status, backend); }
 		var refreshed = self.inventory();
 		if (!refreshed.succeeded()) { return AudioSessionSetup.failed(refreshed.status(), backend, refreshed.message()); }
-		return AudioSessionSetup.prepared(backend, refreshed.inventory().generation());
+		return AudioSessionSetup.prepared(backend, refreshed.inventory().generation(), backend.inputLatencyFrames(), backend.outputLatencyFrames(), backend.safetyOffsetFrames(), self.name());
 	}
 }
 
 class AudioProvider {
 	class AudioDeviceProviderOpenResult open() { return PlatformAudioDeviceProvider.open(NativeAudioPlatform()); }
+
+	class string backendName() {
+#if defined(_WIN32)
+		return "WASAPI";
+#elif defined(__ANDROID__)
+		return "AAudio";
+#else
+		return "AVAudioSession";
+#endif
+	}
 }

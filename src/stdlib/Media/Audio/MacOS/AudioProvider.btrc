@@ -4,4 +4,6 @@ import ./MacOSAudioDevice.btrc;
 
 class AudioProvider {
 	class AudioDeviceProviderOpenResult open() { return MacOSAudioDevice.open(); }
+
+	class string backendName() { return "CoreAudio"; }
 }

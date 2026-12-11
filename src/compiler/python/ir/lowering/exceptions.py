@@ -875,6 +875,10 @@ class ExceptionLowerer:
         self._native_slots: dict[int, tuple[IRBlock, IRVarDecl, TypeExpr | None, str]] = {}
         self._native_handlers: dict[int, tuple[IRBlock, IRBlock, IRBlock]] = {}
 
+    def pending_native_handler_bodies(self) -> list[IRBlock]:
+        """Guarded callback handler bodies awaiting placement in finish_error_frames."""
+        return [body for _marker, body, _failure in self._native_handlers.values()]
+
     # -- error returns: scopes, frames, program entries ----------------------
 
     def place(self, statements: list[IRStmt], start: int = 0, first_slot: int | None = None) -> None:

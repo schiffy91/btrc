@@ -199,6 +199,8 @@ class BtrccCompilationResult {
 	public Vector<string> unitPaths = [];
 	/* Per unit, the module-unit identity whose stored text it is, or empty. */
 	public Vector<string> unitKeys = [];
+	/* Per unit, precomputed SHA-256 hex digest of `units`, if available. */
+	public Vector<string> unitDigests = [];
 	/* Module units: groups lowered by this compile and those reused unchanged. */
 	public Vector<string> moduleUnitsLowered = [];
 	public Vector<string> moduleUnitsReused = [];

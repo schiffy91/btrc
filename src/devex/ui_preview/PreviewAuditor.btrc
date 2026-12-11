@@ -1,0 +1,345 @@
+//! Multi-screen `.ui.toml` responsive layout auditor, wireframe previewer, and JSON report emitter.
+//!
+//! Evaluates any `.ui.toml` layout and all declared `[modals.*]` across the 7 canonical
+//! `Library.Testing.ResponsiveMatrix` screen geometries with zero OS window overhead.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.Testing.ResponsiveMatrix;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.UITemplate;
+import Library.UI.Declarative.UITomlTemplate;
+import Library.UI.Native.ViewportMetrics;
+
+/// Solved layout and invariant audit report for one canonical viewport profile.
+class ProfileAuditReport {
+	/// Canonical screen geometry profile tested.
+	public ResponsiveViewportProfile profile;
+	/// Corresponding `ViewportMetrics` passed to the adaptive solver.
+	public ViewportMetrics metrics;
+	/// Deterministic solved layout snapshot.
+	public AdaptiveLayoutSnapshot snapshot;
+	/// Invariant audit result (overlaps, bounds, safe-area, hit targets, truncation, canvas share).
+	public AdaptiveLayoutAuditResult audit;
+
+	/// Records the solved layout and audit outcome for one screen profile.
+	public ProfileAuditReport(ResponsiveViewportProfile profile, ViewportMetrics metrics, AdaptiveLayoutSnapshot snapshot, AdaptiveLayoutAuditResult audit) {
+		self.profile = profile;
+		self.metrics = metrics;
+		self.snapshot = snapshot;
+		self.audit = audit;
+	}
+}
+
+/// Multi-screen audit report for one declared `[modals.<name>]` definition.
+class ModalAuditReport {
+	/// Modal name from `[modals.<name>]`.
+	public string modalName;
+	/// Per-profile solved and audited reports for this modal.
+	public Vector<ProfileAuditReport> profiles;
+	/// True when every selected profile passed all invariants for this modal.
+	public bool passed;
+
+	/// Records a multi-screen audit summary for one modal.
+	public ModalAuditReport(string modalName, Vector<ProfileAuditReport> profiles, bool passed) {
+		self.modalName = modalName;
+		self.profiles = profiles;
+		self.passed = passed;
+	}
+}
+
+/// Complete multi-screen preview and audit report for a `.ui.toml` template.
+class PreviewDocumentReport {
+	/// Path to the audited `.ui.toml` file.
+	public string filePath;
+	/// Schema version declared in the template (`1`).
+	public int schemaVersion;
+	/// Root layout preset name.
+	public string preset;
+	/// Declared window title template.
+	public string windowTitle;
+	/// Resolved theme token set name.
+	public string themeName;
+	/// True when the root layout and every audited modal passed across every selected screen profile.
+	public bool passed;
+	/// Total profile evaluations performed (root + modals).
+	public int totalChecks;
+	/// Number of profile evaluations that passed with zero violations.
+	public int passedChecks;
+	/// Root layout audit reports across all selected screen profiles.
+	public Vector<ProfileAuditReport> profiles;
+	/// Modal audit reports across all selected screen profiles.
+	public Vector<ModalAuditReport> modals;
+
+	/// Creates an aggregated multi-screen preview audit report.
+	public PreviewDocumentReport(string filePath, int schemaVersion, string preset, string windowTitle, string themeName, bool passed, int totalChecks, int passedChecks, Vector<ProfileAuditReport> profiles, Vector<ModalAuditReport> modals) {
+		self.filePath = filePath;
+		self.schemaVersion = schemaVersion;
+		self.preset = preset;
+		self.windowTitle = windowTitle;
+		self.themeName = themeName;
+		self.passed = passed;
+		self.totalChecks = totalChecks;
+		self.passedChecks = passedChecks;
+		self.profiles = profiles;
+		self.modals = modals;
+	}
+
+	private class string escapeJson(string text) {
+		var sb = StringBuilder();
+		for (int i = 0; i < text.length; i++) {
+			char c = text[i];
+			if (c == '"') { sb.append("\\\""); }
+			else if (c == '\\') { sb.append("\\\\"); }
+			else if (c == '\n') { sb.append("\\n"); }
+			else if (c == '\r') { sb.append("\\r"); }
+			else if (c == '\t') { sb.append("\\t"); }
+			else { sb.appendChar(c); }
+		}
+		return sb.toString();
+	}
+
+	private class string formatRectSummary(AdaptiveLayoutSnapshot snap) {
+		var sb = StringBuilder();
+		int shown = 0;
+		for (int i = 0; i < snap.rects.length; i++) {
+			AdaptiveRect r = snap.rects.get(i);
+			if (r.role == "toolbar_item" || r.role == "tab_item" || r.role == "dock_tab" || r.role == "form_label") { continue; }
+			if (shown >= 6) { break; }
+			if (shown > 0) { sb.append(", "); }
+			string mode = AdaptiveLayout.presentationModeName(r.presentationMode);
+			sb.append(f"{r.id}:{mode}({(int)r.width}x{(int)r.height})");
+			shown++;
+		}
+		if (snap.rects.length > shown && shown > 0) {
+			sb.append(f", +{snap.rects.length - shown} more");
+		}
+		return sb.toString();
+	}
+
+	/// Renders a crisp human-readable multi-screen table and optional slot summary.
+	public string renderHuman(bool showSlots = true) {
+		var sb = StringBuilder();
+		string status = self.passed ? "PASS" : "FAIL";
+		sb.append(f"btrc-ui-preview [{status}] {self.filePath}\n");
+		sb.append(f"  schema={self.schemaVersion} preset={self.preset} theme={self.themeName} title=\"{self.windowTitle}\" checks={self.passedChecks}/{self.totalChecks}\n");
+		sb.append("  ----------------------------------------------------------------------------\n");
+		for (int i = 0; i < self.profiles.length; i++) {
+			ProfileAuditReport rep = self.profiles.get(i);
+			string tag = rep.audit.passed ? "PASS" : "FAIL";
+			string tallTag = rep.profile.isTall() ? "+tall" : "";
+			int canvasPct = (int)Math.roundDouble(rep.audit.canvasShare * 100.0);
+			int minPct = (int)Math.roundDouble(rep.audit.canvasMinShare * 100.0);
+			sb.append(f"  [{tag}] {rep.profile.name} ({(int)rep.profile.logicalWidth}x{(int)rep.profile.logicalHeight}@{(int)rep.profile.backingScale}x, {rep.profile.sizeClassName()}{tallTag}, {rep.profile.modalityName()}, hit>={(int)rep.profile.minHitTargetPt()}pt)");
+			if (rep.snapshot.hasCanvas) {
+				sb.append(f" canvas={canvasPct}% (min {minPct}%)");
+			} else {
+				sb.append(f" cols={rep.snapshot.resolvedColumns}");
+			}
+			sb.append(f" overflow={rep.audit.overflowCount} overlaps={rep.audit.overlapCount} oob={rep.audit.outOfBoundsCount} hitErr={rep.audit.hitTargetViolationCount} trunc={rep.audit.truncationViolationCount}\n");
+			if (showSlots) {
+				string slots = PreviewDocumentReport.formatRectSummary(rep.snapshot);
+				if (!slots.isEmpty()) {
+					sb.append(f"         layout: {slots}\n");
+				}
+				if (rep.snapshot.overflowItems.length > 0) {
+					sb.append(f"         overflow(...): {rep.snapshot.overflowItems.join(", ")}\n");
+				}
+			}
+			if (!rep.audit.passed) {
+				for (int v = 0; v < rep.audit.violations.length; v++) {
+					AdaptiveLayoutViolation viol = rep.audit.violations.get(v);
+					sb.append(f"         VIOLATION [{viol.kind}] {viol.rectId}: {viol.detail}\n");
+				}
+			}
+		}
+		for (int m = 0; m < self.modals.length; m++) {
+			ModalAuditReport mod = self.modals.get(m);
+			string mStatus = mod.passed ? "PASS" : "FAIL";
+			int mPass = 0;
+			for (int p = 0; p < mod.profiles.length; p++) {
+				if (mod.profiles.get(p).audit.passed) { mPass++; }
+			}
+			sb.append(f"  [modal:{mod.modalName}] {mStatus} ({mPass}/{mod.profiles.length} screens)\n");
+			if (!mod.passed) {
+				for (int p = 0; p < mod.profiles.length; p++) {
+					ProfileAuditReport rep = mod.profiles.get(p);
+					if (!rep.audit.passed) {
+						sb.append(f"         {rep.profile.name}: {rep.audit.summary()}\n");
+					}
+				}
+			}
+		}
+		return sb.toString();
+	}
+
+	private class void appendProfileJson(StringBuilder sb, ProfileAuditReport rep) {
+		sb.append("{");
+		sb.append(f"\"name\":\"{PreviewDocumentReport.escapeJson(rep.profile.name)}\",");
+		sb.append(f"\"width\":{rep.profile.logicalWidth},\"height\":{rep.profile.logicalHeight},");
+		sb.append(f"\"backingScale\":{rep.profile.backingScale},");
+		sb.append(f"\"sizeClass\":\"{rep.profile.sizeClassName()}\",");
+		sb.append(f"\"modality\":\"{rep.profile.modalityName()}\",");
+		sb.append(f"\"tall\":{(rep.profile.isTall() ? "true" : "false")},");
+		sb.append(f"\"minHitTargetPt\":{rep.profile.minHitTargetPt()},");
+		sb.append(f"\"passed\":{(rep.audit.passed ? "true" : "false")},");
+		sb.append(f"\"overlapCount\":{rep.audit.overlapCount},");
+		sb.append(f"\"outOfBoundsCount\":{rep.audit.outOfBoundsCount},");
+		sb.append(f"\"hitTargetViolationCount\":{rep.audit.hitTargetViolationCount},");
+		sb.append(f"\"truncationViolationCount\":{rep.audit.truncationViolationCount},");
+		sb.append(f"\"canvasShareOk\":{(rep.audit.canvasShareOk ? "true" : "false")},");
+		sb.append(f"\"canvasShare\":{rep.audit.canvasShare},");
+		sb.append(f"\"canvasMinShare\":{rep.audit.canvasMinShare},");
+		sb.append(f"\"resolvedColumns\":{rep.snapshot.resolvedColumns},");
+		sb.append(f"\"overflowCount\":{rep.audit.overflowCount},");
+		sb.append("\"overflowItems\":[");
+		for (int i = 0; i < rep.snapshot.overflowItems.length; i++) {
+			if (i > 0) { sb.append(","); }
+			sb.append(f"\"{PreviewDocumentReport.escapeJson(rep.snapshot.overflowItems.get(i))}\"");
+		}
+		sb.append("],\"rects\":[");
+		for (int i = 0; i < rep.snapshot.rects.length; i++) {
+			if (i > 0) { sb.append(","); }
+			AdaptiveRect r = rep.snapshot.rects.get(i);
+			sb.append("{");
+			sb.append(f"\"id\":\"{PreviewDocumentReport.escapeJson(r.id)}\",");
+			sb.append(f"\"role\":\"{PreviewDocumentReport.escapeJson(r.role)}\",");
+			sb.append(f"\"x\":{r.x},\"y\":{r.y},\"width\":{r.width},\"height\":{r.height},");
+			sb.append(f"\"visible\":{(r.visible ? "true" : "false")},");
+			sb.append(f"\"interactive\":{(r.interactive ? "true" : "false")},");
+			sb.append(f"\"presentationMode\":\"{AdaptiveLayout.presentationModeName(r.presentationMode)}\"");
+			sb.append("}");
+		}
+		sb.append("],\"violations\":[");
+		for (int i = 0; i < rep.audit.violations.length; i++) {
+			if (i > 0) { sb.append(","); }
+			AdaptiveLayoutViolation v = rep.audit.violations.get(i);
+			sb.append(f"{{\"kind\":\"{PreviewDocumentReport.escapeJson(v.kind)}\",\"rectId\":\"{PreviewDocumentReport.escapeJson(v.rectId)}\",\"detail\":\"{PreviewDocumentReport.escapeJson(v.detail)}\"}}");
+		}
+		sb.append("]}");
+	}
+
+	/// Emits a structured JSON audit report consumable by CI gates and automated tests.
+	public string renderJson() {
+		var sb = StringBuilder();
+		sb.append("{");
+		sb.append(f"\"file\":\"{PreviewDocumentReport.escapeJson(self.filePath)}\",");
+		sb.append(f"\"schema\":{self.schemaVersion},");
+		sb.append(f"\"preset\":\"{PreviewDocumentReport.escapeJson(self.preset)}\",");
+		sb.append(f"\"title\":\"{PreviewDocumentReport.escapeJson(self.windowTitle)}\",");
+		sb.append(f"\"theme\":\"{PreviewDocumentReport.escapeJson(self.themeName)}\",");
+		sb.append(f"\"passed\":{(self.passed ? "true" : "false")},");
+		sb.append(f"\"totalChecks\":{self.totalChecks},");
+		sb.append(f"\"passedChecks\":{self.passedChecks},");
+		sb.append("\"profiles\":[");
+		for (int i = 0; i < self.profiles.length; i++) {
+			if (i > 0) { sb.append(","); }
+			PreviewDocumentReport.appendProfileJson(sb, self.profiles.get(i));
+		}
+		sb.append("],\"modals\":[");
+		for (int m = 0; m < self.modals.length; m++) {
+			if (m > 0) { sb.append(","); }
+			ModalAuditReport mod = self.modals.get(m);
+			sb.append("{");
+			sb.append(f"\"name\":\"{PreviewDocumentReport.escapeJson(mod.modalName)}\",");
+			sb.append(f"\"passed\":{(mod.passed ? "true" : "false")},");
+			sb.append("\"profiles\":[");
+			for (int p = 0; p < mod.profiles.length; p++) {
+				if (p > 0) { sb.append(","); }
+				PreviewDocumentReport.appendProfileJson(sb, mod.profiles.get(p));
+			}
+			sb.append("]}");
+		}
+		sb.append("]}");
+		return sb.toString();
+	}
+}
+
+/// Multi-screen `.ui.toml` layout solver and invariant auditor over `ResponsiveLayoutMatrix`.
+class PreviewAuditor {
+	/// Converts a `ResponsiveViewportProfile` into an exact `ViewportMetrics` instance.
+	class ViewportMetrics toViewportMetrics(ResponsiveViewportProfile profile) { return ViewportMetrics(profile.logicalWidth, profile.logicalHeight, profile.backingScale, ViewportMetrics.modalityFromNativeCode(profile.modalityCode()), profile.safeAreaTop, profile.safeAreaBottom, profile.safeAreaLeft, profile.safeAreaRight); }
+
+	/// Maps a single profile name or short alias (`phone`, `tablet`, `ipad`, `laptop`, `desktop`, `wide`, `tall`) to its profile.
+	class ResponsiveViewportProfile? resolveSingleProfile(string rawName) {
+		string key = rawName.trim().toLower();
+		if (key == "phone" || key == "phone_portrait" || key == "compact") { return ResponsiveLayoutMatrix.phonePortrait(); }
+		if (key == "tablet" || key == "tablet_portrait" || key == "medium") { return ResponsiveLayoutMatrix.tabletPortrait(); }
+		if (key == "ipad" || key == "ipad_landscape") { return ResponsiveLayoutMatrix.ipadLandscape(); }
+		if (key == "laptop" || key == "compact_laptop" || key == "regular") { return ResponsiveLayoutMatrix.compactLaptop(); }
+		if (key == "desktop" || key == "standard_desktop" || key == "wide") { return ResponsiveLayoutMatrix.standardDesktop(); }
+		if (key == "studio" || key == "wide_studio" || key == "ultrawide") { return ResponsiveLayoutMatrix.wideStudio(); }
+		if (key == "tall" || key == "tall_vertical" || key == "vertical") { return ResponsiveLayoutMatrix.tallVertical(); }
+		return ResponsiveLayoutMatrix.find(key);
+	}
+
+	/// Parses `--sizes all|phone,tablet,...` into an ordered list of canonical viewport profiles.
+	class Vector<ResponsiveViewportProfile> resolveProfiles(string sizesSpec) {
+		string trimmed = sizesSpec.trim().toLower();
+		if (trimmed.isEmpty() || trimmed == "all") {
+			return ResponsiveLayoutMatrix.standardProfiles();
+		}
+		Vector<ResponsiveViewportProfile> selected = [];
+		for token in Strings.split(trimmed, ",") {
+			string item = token.trim();
+			if (item.isEmpty()) { continue; }
+			ResponsiveViewportProfile? prof = PreviewAuditor.resolveSingleProfile(item);
+			if (prof == null) {
+				throw f"unknown screen profile '{item}' (expected all or phone,tablet,ipad,laptop,desktop,wide,ultrawide,tall)";
+			}
+			selected.push(prof);
+		}
+		if (selected.length == 0) {
+			return ResponsiveLayoutMatrix.standardProfiles();
+		}
+		return selected;
+	}
+
+	/// Solves and audits a parsed `UITemplate` (root layout + declared modals) across every profile in `profiles`.
+	class PreviewDocumentReport auditTemplate(string filePath, UITemplate tpl, Vector<ResponsiveViewportProfile> profiles, bool includeModals = true) {
+		Vector<ProfileAuditReport> rootReports = [];
+		bool allPassed = true;
+		int totalChecks = 0;
+		int passedChecks = 0;
+		for (int i = 0; i < profiles.length; i++) {
+			ResponsiveViewportProfile prof = profiles.get(i);
+			ViewportMetrics metrics = PreviewAuditor.toViewportMetrics(prof);
+			AdaptiveLayoutSnapshot snap = tpl.solveLayout(metrics);
+			AdaptiveLayoutAuditResult res = snap.audit();
+			totalChecks++;
+			if (res.passed) { passedChecks++; }
+			else { allPassed = false; }
+			rootReports.push(ProfileAuditReport(prof, metrics, snap, res));
+		}
+
+		Vector<ModalAuditReport> modalReports = [];
+		if (includeModals && tpl.isToml()) {
+			Vector<string> names = tpl.modalNames();
+			for (int m = 0; m < names.length; m++) {
+				string mName = names.get(m);
+				Vector<ProfileAuditReport> mProfiles = [];
+				bool mPassed = true;
+				for (int i = 0; i < profiles.length; i++) {
+					ResponsiveViewportProfile prof = profiles.get(i);
+					ViewportMetrics metrics = PreviewAuditor.toViewportMetrics(prof);
+					AdaptiveLayoutSnapshot snap = tpl.solveModal(mName, metrics);
+					AdaptiveLayoutAuditResult res = snap.audit();
+					totalChecks++;
+					if (res.passed) { passedChecks++; }
+					else { mPassed = false; allPassed = false; }
+					mProfiles.push(ProfileAuditReport(prof, metrics, snap, res));
+				}
+				modalReports.push(ModalAuditReport(mName, mProfiles, mPassed));
+			}
+		}
+
+		UITomlDocument? doc = tpl.tomlDocument();
+		int schemaVer = doc != null ? doc.schemaVersion() : 0;
+		string preset = tpl.presetName();
+		string title = doc != null ? doc.windowTitle() : tpl.root().title;
+		string theme = doc != null ? doc.themeTokens().name : (tpl.root().dark ? "studio-dark" : "studio-light");
+		return PreviewDocumentReport(filePath, schemaVer, preset, title, theme, allPassed, totalChecks, passedChecks, rootReports, modalReports);
+	}
+}

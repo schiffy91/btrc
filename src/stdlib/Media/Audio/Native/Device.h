@@ -32,5 +32,8 @@ int btrcAudioStart(BtrcAudioSession stream);
 int btrcAudioStop(BtrcAudioSession stream);
 int btrcAudioFault(BtrcAudioSession stream);
 unsigned long long btrcAudioEpoch(BtrcAudioSession stream);
+int btrcAudioInputLatencyFrames(BtrcAudioSession stream);
+int btrcAudioOutputLatencyFrames(BtrcAudioSession stream);
+int btrcAudioSafetyOffsetFrames(BtrcAudioSession stream);
 int btrcAudioClose(BtrcAudioSession stream);
 #endif

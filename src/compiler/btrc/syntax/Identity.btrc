@@ -21,6 +21,146 @@ class AstIdentity {
  * declaration. */
 class AstStructure {
 	class void children(Node node, Vector<Node> out) {
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
+		if (k == NK_TYPE_EXPR) {
+			if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
+			if (node.arraySize != null) { out.push(node.arraySize); }
+			if (node.elementsStorage != null) { for child in node.elementsStorage { out.push(child); } }
+			if (node.genericValue != null) { out.push(node.genericValue); }
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			if (node.left != null) { out.push(node.left); }
+			if (node.right != null) { out.push(node.right); }
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			if (node.obj != null) { out.push(node.obj); }
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			if (node.argsStorage != null) { for child in node.argsStorage { out.push(child); } }
+			if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { out.push(child); } }
+			if (node.callee != null) { out.push(node.callee); }
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			if (node.operand != null) { out.push(node.operand); }
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			if (node.valueNode != null) { out.push(node.valueNode); }
+			if (node.target != null) { out.push(node.target); }
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			if (node.type != null) { out.push(node.type); }
+			if (node.initializer != null) { out.push(node.initializer); }
+			return;
+		}
+		if (k == NK_PARAM) {
+			if (node.type != null) { out.push(node.type); }
+			if (node.default_ != null) { out.push(node.default_); }
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			if (node.expr != null) { out.push(node.expr); }
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			if (node.valueNode != null) { out.push(node.valueNode); }
+			return;
+		}
+		if (k == NK_BLOCK) {
+			if (node.statementsStorage != null) { for child in node.statementsStorage { out.push(child); } }
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			if (node.condition != null) { out.push(node.condition); }
+			if (node.thenBlock != null) { out.push(node.thenBlock); }
+			if (node.elseBlock != null) { out.push(node.elseBlock); }
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			if (node.obj != null) { out.push(node.obj); }
+			if (node.index != null) { out.push(node.index); }
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			if (node.expr != null) { out.push(node.expr); }
+			if (node.targetType != null) { out.push(node.targetType); }
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			if (node.argsStorage != null) { for child in node.argsStorage { out.push(child); } }
+			if (node.type != null) { out.push(node.type); }
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			if (node.condition != null) { out.push(node.condition); }
+			if (node.trueExpr != null) { out.push(node.trueExpr); }
+			if (node.falseExpr != null) { out.push(node.falseExpr); }
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			if (node.partsStorage != null) { for child in node.partsStorage { out.push(child); } }
+			return;
+		}
+		if (k == NK_F_STRING_EXPR || k == NK_FOR_INIT_EXPR) {
+			if (node.expression != null) { out.push(node.expression); }
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			if (node.elementsStorage != null) { for child in node.elementsStorage { out.push(child); } }
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			if (node.bodyNode != null) { out.push(node.bodyNode); }
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			if (node.ifStmt != null) { out.push(node.ifStmt); }
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			if (node.bodyNode != null) { out.push(node.bodyNode); }
+			if (node.condition != null) { out.push(node.condition); }
+			return;
+		}
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			if (node.bodyNode != null) { out.push(node.bodyNode); }
+			if (node.iterable != null) { out.push(node.iterable); }
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			if (node.bodyNode != null) { out.push(node.bodyNode); }
+			if (node.condition != null) { out.push(node.condition); }
+			if (node.init != null) { out.push(node.init); }
+			if (node.update != null) { out.push(node.update); }
+			return;
+		}
+		if (k == NK_FOR_INIT_VAR) {
+			if (node.declarationsStorage != null) { for child in node.declarationsStorage { out.push(child); } }
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			if (node.decoratorsStorage != null) { for child in node.decoratorsStorage { out.push(child); } }
+			if (node.type != null) { out.push(node.type); }
+			if (node.initializer != null) { out.push(node.initializer); }
+			return;
+		}
+		if (k == NK_METHOD_DECL) {
+			for child in node.genericValueParams { out.push(child); }
+			if (node.decoratorsStorage != null) { for child in node.decoratorsStorage { out.push(child); } }
+			if (node.returnType != null) { out.push(node.returnType); }
+			if (node.paramsStorage != null) { for child in node.paramsStorage { out.push(child); } }
+			if (node.bodyNode != null) { out.push(node.bodyNode); }
+			if (node.gpu != null) { out.push(node.gpu); }
+			if (node.requiresClausesStorage != null) { for child in node.requiresClausesStorage { out.push(child); } }
+			if (node.ensuresClausesStorage != null) { for child in node.ensuresClausesStorage { out.push(child); } }
+			return;
+		}
 		if (node.declarationsStorage != null) { for child in node.declarationsStorage { out.push(child); } }
 		if (node.docCommentsStorage != null) { for child in node.docCommentsStorage { out.push(child); } }
 		if (node.spec != null) { out.push(node.spec); }
@@ -98,20 +238,167 @@ class AstStructure {
 		while (first < last) { pending.swap(first, last); first++; last--; }
 	}
 
+	class void visitPreorderList(Vector<Node>? nodes, Vector<Node> result, Map<Node, bool> seen) {
+		if (nodes == null) { return; }
+		for child in nodes { AstStructure.visitPreorder(child, result, seen); }
+	}
+
+	class void visitPreorder(Node? node, Vector<Node> result, Map<Node, bool> seen) {
+		if (node == null || seen.has(node)) { return; }
+		seen.put(node, true);
+		result.push(node);
+		int k = node.kind;
+		if (k == NK_IDENTIFIER || k == NK_INT_LITERAL || k == NK_FLOAT_LITERAL || k == NK_STRING_LITERAL || k == NK_CHAR_LITERAL || k == NK_BOOL_LITERAL || k == NK_NULL_LITERAL || k == NK_SELF_EXPR || k == NK_SUPER_EXPR || k == NK_BREAK_STMT || k == NK_CONTINUE_STMT || k == NK_F_STRING_TEXT || k == NK_DOC_COMMENT || k == NK_GOTO_STMT || k == NK_LABEL_STMT) { return; }
+		if (k == NK_TYPE_EXPR) {
+			AstStructure.visitPreorderList(node.genericArgsStorage, result, seen);
+			AstStructure.visitPreorder(node.arraySize, result, seen);
+			AstStructure.visitPreorderList(node.elementsStorage, result, seen);
+			AstStructure.visitPreorder(node.genericValue, result, seen);
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			AstStructure.visitPreorder(node.left, result, seen);
+			AstStructure.visitPreorder(node.right, result, seen);
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			AstStructure.visitPreorder(node.obj, result, seen);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			AstStructure.visitPreorderList(node.argsStorage, result, seen);
+			AstStructure.visitPreorderList(node.genericArgsStorage, result, seen);
+			AstStructure.visitPreorder(node.callee, result, seen);
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			AstStructure.visitPreorder(node.operand, result, seen);
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			AstStructure.visitPreorder(node.valueNode, result, seen);
+			AstStructure.visitPreorder(node.target, result, seen);
+			return;
+		}
+		if (k == NK_VAR_DECL_STMT) {
+			AstStructure.visitPreorder(node.type, result, seen);
+			AstStructure.visitPreorder(node.initializer, result, seen);
+			return;
+		}
+		if (k == NK_PARAM) {
+			AstStructure.visitPreorder(node.type, result, seen);
+			AstStructure.visitPreorder(node.default_, result, seen);
+			return;
+		}
+		if (k == NK_EXPR_STMT || k == NK_THROW_STMT || k == NK_DELETE_STMT || k == NK_KEEP_STMT || k == NK_RELEASE_STMT) {
+			AstStructure.visitPreorder(node.expr, result, seen);
+			return;
+		}
+		if (k == NK_RETURN_STMT) {
+			AstStructure.visitPreorder(node.valueNode, result, seen);
+			return;
+		}
+		if (k == NK_BLOCK) {
+			AstStructure.visitPreorderList(node.statementsStorage, result, seen);
+			return;
+		}
+		if (k == NK_IF_STMT) {
+			AstStructure.visitPreorder(node.condition, result, seen);
+			AstStructure.visitPreorder(node.thenBlock, result, seen);
+			AstStructure.visitPreorder(node.elseBlock, result, seen);
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			AstStructure.visitPreorder(node.obj, result, seen);
+			AstStructure.visitPreorder(node.index, result, seen);
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			AstStructure.visitPreorder(node.expr, result, seen);
+			AstStructure.visitPreorder(node.targetType, result, seen);
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			AstStructure.visitPreorderList(node.argsStorage, result, seen);
+			AstStructure.visitPreorder(node.type, result, seen);
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			AstStructure.visitPreorder(node.condition, result, seen);
+			AstStructure.visitPreorder(node.trueExpr, result, seen);
+			AstStructure.visitPreorder(node.falseExpr, result, seen);
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			AstStructure.visitPreorderList(node.partsStorage, result, seen);
+			return;
+		}
+		if (k == NK_F_STRING_EXPR || k == NK_FOR_INIT_EXPR) {
+			AstStructure.visitPreorder(node.expression, result, seen);
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			AstStructure.visitPreorderList(node.elementsStorage, result, seen);
+			return;
+		}
+		if (k == NK_ELSE_BLOCK) {
+			AstStructure.visitPreorder(node.bodyNode, result, seen);
+			return;
+		}
+		if (k == NK_ELSE_IF) {
+			AstStructure.visitPreorder(node.ifStmt, result, seen);
+			return;
+		}
+		if (k == NK_WHILE_STMT || k == NK_DO_WHILE_STMT) {
+			AstStructure.visitPreorder(node.bodyNode, result, seen);
+			AstStructure.visitPreorder(node.condition, result, seen);
+			return;
+		}
+		if (k == NK_FOR_IN_STMT || k == NK_PARALLEL_FOR_STMT) {
+			AstStructure.visitPreorder(node.bodyNode, result, seen);
+			AstStructure.visitPreorder(node.iterable, result, seen);
+			return;
+		}
+		if (k == NK_C_FOR_STMT) {
+			AstStructure.visitPreorder(node.bodyNode, result, seen);
+			AstStructure.visitPreorder(node.condition, result, seen);
+			AstStructure.visitPreorder(node.init, result, seen);
+			AstStructure.visitPreorder(node.update, result, seen);
+			return;
+		}
+		if (k == NK_FOR_INIT_VAR) {
+			AstStructure.visitPreorderList(node.declarationsStorage, result, seen);
+			return;
+		}
+		if (k == NK_FIELD_DECL) {
+			AstStructure.visitPreorderList(node.decoratorsStorage, result, seen);
+			AstStructure.visitPreorder(node.type, result, seen);
+			AstStructure.visitPreorder(node.initializer, result, seen);
+			return;
+		}
+		if (k == NK_METHOD_DECL) {
+			for child in node.genericValueParams { AstStructure.visitPreorder(child, result, seen); }
+			AstStructure.visitPreorderList(node.decoratorsStorage, result, seen);
+			AstStructure.visitPreorder(node.returnType, result, seen);
+			AstStructure.visitPreorderList(node.paramsStorage, result, seen);
+			AstStructure.visitPreorder(node.bodyNode, result, seen);
+			AstStructure.visitPreorder(node.gpu, result, seen);
+			AstStructure.visitPreorderList(node.requiresClausesStorage, result, seen);
+			AstStructure.visitPreorderList(node.ensuresClausesStorage, result, seen);
+			return;
+		}
+		Vector<Node> fallback = [];
+		AstStructure.children(node, fallback);
+		for child in fallback { AstStructure.visitPreorder(child, result, seen); }
+	}
+
 	/* Every node reachable from `root` once, in pre-order: a node's index is
 	 * its position. A node reached again (a shared subtree) keeps its first
 	 * position. */
 	class Vector<Node> preorder(Node root) {
 		Vector<Node> result = [];
 		Map<Node, bool> seen = {};
-		Vector<Node> pending = [root];
-		while (pending.length > 0) {
-			Node node = pending.pop();
-			if (seen.has(node)) { continue; }
-			seen.put(node, true);
-			result.push(node);
-			AstStructure.pushChildrenInReverse(node, pending);
-		}
+		AstStructure.visitPreorder(root, result, seen);
 		return result;
 	}
 
@@ -190,11 +477,15 @@ class AstCanonicalRenderer {
 	private string renderAtDepth(Node node, int d) {
 		if (node.kind == NK_PROGRAM) {
 			string out = "(Program";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "declarations=" + self.canonNodeList(node.declarations(), d + 1);
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "declarations=" + self.canonNodeList(node.declarations(), d + 1));
 			/* The side table renders only when it holds a block, so a program
 			 * without doc comments keeps its text; an identity never holds it. */
-			if (self.positions && node.docComments().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "doc_comments=" + self.canonNodeList(node.docComments(), d + 1); }
-			return out + ")";
+			if (self.positions && node.docComments().length > 0) { sb.append(pad + "doc_comments=" + self.canonNodeList(node.docComments(), d + 1)); }
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_PREPROCESSOR_DIRECTIVE) {
 			string out = "(PreprocessorDirective";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "text=" + self.canonStr(node.text);
@@ -211,66 +502,86 @@ class AstCanonicalRenderer {
 			return out + ")";
 		} else if (node.kind == NK_CLASS_DECL) {
 			string out = "(ClassDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "generic_params=" + self.canonStrList(node.genericParams(), d + 1));
+			sb.append(pad + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1));
 			self.enterMembers(node.genericParams().length > 0);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "members=" + self.canonNodeList(node.members(), d + 1);
+			sb.append(pad + "members=" + self.canonNodeList(node.members(), d + 1));
 			self.leaveMembers(node.genericParams().length > 0);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent_generic_args=" + self.canonNodeList(node.parentGenericArgs(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "interfaces=" + self.canonStrList(node.interfaces(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close=" + self.canonBool(node.mustClose);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close_methods=" + self.canonStr(node.mustCloseMethods);
-			if (node.isAspect) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_aspect=" + self.canonBool(node.isAspect); }
-			if (node.isUi) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi); }
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
-			return out + ")";
+			sb.append(pad + "parent=" + self.canonOptStr(node.parent));
+			sb.append(pad + "parent_generic_args=" + self.canonNodeList(node.parentGenericArgs(), d + 1));
+			sb.append(pad + "interfaces=" + self.canonStrList(node.interfaces(), d + 1));
+			sb.append(pad + "is_abstract=" + self.canonBool(node.isAbstract));
+			sb.append(pad + "must_close=" + self.canonBool(node.mustClose));
+			sb.append(pad + "must_close_methods=" + self.canonStr(node.mustCloseMethods));
+			if (node.isAspect) { sb.append(pad + "is_aspect=" + self.canonBool(node.isAspect)); }
+			if (node.isUi) { sb.append(pad + "is_ui=" + self.canonBool(node.isUi)); }
+			if (!node.dspMode.isEmpty()) { sb.append(pad + "dsp_mode=" + self.canonStr(node.dspMode)); }
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+				sb.append(pad + "source_file=" + self.canonOptStr(node.sourceFile));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_INTERFACE_DECL) {
 			string out = "(InterfaceDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "methods=" + self.canonNodeList(node.methods(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "methods=" + self.canonNodeList(node.methods(), d + 1));
+			sb.append(pad + "parent=" + self.canonOptStr(node.parent));
+			sb.append(pad + "generic_params=" + self.canonStrList(node.genericParams(), d + 1));
+			sb.append(pad + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1));
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+				sb.append(pad + "source_file=" + self.canonOptStr(node.sourceFile));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_FUNCTION_DECL) {
 			string out = "(FunctionDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "return_type=" + self.canonNode(node.returnType, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "return_type=" + self.canonNode(node.returnType, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "params=" + self.canonNodeList(node.params(), d + 1));
 			self.beginBody(node, node.bodyNode, false);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "gpu=" + self.canonNode(node.gpu, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_realtime=" + self.canonBool(node.isRealtime);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_blocking=" + self.canonBool(node.uiBlocking);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_effect=" + self.canonStr(node.uiEffect);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_nothrow=" + self.canonBool(node.isNothrow);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_noalloc=" + self.canonBool(node.isNoalloc);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1);
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
-			return out + ")";
+			sb.append(pad + "body=" + self.canonNode(node.bodyNode, d + 1));
+			sb.append(pad + "gpu=" + self.canonNode(node.gpu, d + 1));
+			sb.append(pad + "is_realtime=" + self.canonBool(node.isRealtime));
+			if (!node.dspMode.isEmpty()) { sb.append(pad + "dsp_mode=" + self.canonStr(node.dspMode)); }
+			sb.append(pad + "is_ui=" + self.canonBool(node.isUi));
+			sb.append(pad + "ui_blocking=" + self.canonBool(node.uiBlocking));
+			sb.append(pad + "ui_effect=" + self.canonStr(node.uiEffect));
+			sb.append(pad + "is_nothrow=" + self.canonBool(node.isNothrow));
+			sb.append(pad + "is_noalloc=" + self.canonBool(node.isNoalloc));
+			sb.append(pad + "is_alloc_arena=" + self.canonBool(node.isAllocArena));
+			sb.append(pad + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1));
+			sb.append(pad + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1));
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			sb.append(pad + "keep_return=" + self.canonBool(node.keepReturn));
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+				sb.append(pad + "source_file=" + self.canonOptStr(node.sourceFile));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_STRUCT_DECL) {
 			string out = "(StructDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
@@ -364,122 +675,165 @@ class AstCanonicalRenderer {
 			return out + ")";
 		} else if (node.kind == NK_TYPE_EXPR) {
 			string out = "(TypeExpr";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "base=" + self.canonStr(node.base);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_args=" + self.canonNodeList(node.genericArgs(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "pointer_depth=" + self.canonInt(node.pointerDepth);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_array=" + self.canonBool(node.isArray);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_register=" + self.canonBool(node.isRegister);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_auto=" + self.canonBool(node.isAuto);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "array_size=" + self.canonNode(node.arraySize, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "elements=" + self.canonNodeList(node.elements(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_const=" + self.canonBool(node.isConst);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_nullable=" + self.canonBool(node.isNullable);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "nullable_outer_depth=" + self.canonInt(node.nullableOuterDepth);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_static=" + self.canonBool(node.isStatic);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_extern=" + self.canonBool(node.isExtern);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_volatile=" + self.canonBool(node.isVolatile);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "array_pointer_depth=" + self.canonInt(node.arrayPointerDepth);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value=" + self.canonNode(node.genericValue, d + 1);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "base=" + self.canonStr(node.base));
+			sb.append(pad + "generic_args=" + self.canonNodeList(node.genericArgs(), d + 1));
+			sb.append(pad + "pointer_depth=" + self.canonInt(node.pointerDepth));
+			sb.append(pad + "is_array=" + self.canonBool(node.isArray));
+			sb.append(pad + "is_register=" + self.canonBool(node.isRegister));
+			sb.append(pad + "is_auto=" + self.canonBool(node.isAuto));
+			sb.append(pad + "array_size=" + self.canonNode(node.arraySize, d + 1));
+			sb.append(pad + "elements=" + self.canonNodeList(node.elements(), d + 1));
+			sb.append(pad + "is_const=" + self.canonBool(node.isConst));
+			sb.append(pad + "is_nullable=" + self.canonBool(node.isNullable));
+			sb.append(pad + "nullable_outer_depth=" + self.canonInt(node.nullableOuterDepth));
+			sb.append(pad + "is_static=" + self.canonBool(node.isStatic));
+			sb.append(pad + "is_extern=" + self.canonBool(node.isExtern));
+			sb.append(pad + "is_volatile=" + self.canonBool(node.isVolatile));
+			sb.append(pad + "array_pointer_depth=" + self.canonInt(node.arrayPointerDepth));
+			sb.append(pad + "generic_value=" + self.canonNode(node.genericValue, d + 1));
+			if (self.positions) {
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_GENERIC_PARAM) {
 			string out = "(GenericParam";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "value_type=" + self.canonNode(node.valueType, d + 1);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "value_type=" + self.canonNode(node.valueType, d + 1));
+			if (self.positions) {
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_PARAM) {
 			string out = "(Param";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "default=" + self.canonNode(node.default_, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep=" + self.canonBool(node.keep_);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "vertex_input=" + self.canonStr(node.vertexInput);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "specialize=" + self.canonBool(node.specialize);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "type=" + self.canonNode(node.type, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "default=" + self.canonNode(node.default_, d + 1));
+			sb.append(pad + "keep=" + self.canonBool(node.keep_));
+			sb.append(pad + "vertex_input=" + self.canonStr(node.vertexInput));
+			sb.append(pad + "specialize=" + self.canonBool(node.specialize));
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_FIELD_DECL) {
 			string out = "(FieldDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
-			if (node.isState) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_state=" + self.canonBool(node.isState); }
-			if (node.isWeak) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_weak=" + self.canonBool(node.isWeak); }
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "access=" + self.canonStr(node.access));
+			sb.append(pad + "is_private_static=" + self.canonBool(node.isPrivateStatic));
+			sb.append(pad + "type=" + self.canonNode(node.type, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "initializer=" + self.canonNode(node.initializer, d + 1));
+			if (node.isState) { sb.append(pad + "is_state=" + self.canonBool(node.isState)); }
+			if (node.isWeak) { sb.append(pad + "is_weak=" + self.canonBool(node.isWeak)); }
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_METHOD_DECL) {
 			string out = "(MethodDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "return_type=" + self.canonNode(node.returnType, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_constructor=" + self.canonBool(node.isConstructor);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "access=" + self.canonStr(node.access));
+			sb.append(pad + "is_private_static=" + self.canonBool(node.isPrivateStatic));
+			sb.append(pad + "return_type=" + self.canonNode(node.returnType, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "is_constructor=" + self.canonBool(node.isConstructor));
+			sb.append(pad + "generic_params=" + self.canonStrList(node.genericParams(), d + 1));
+			sb.append(pad + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1));
+			sb.append(pad + "params=" + self.canonNodeList(node.params(), d + 1));
 			self.beginBody(node, node.bodyNode, node.genericParams().length > 0);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "body=" + self.canonNode(node.bodyNode, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "gpu=" + self.canonNode(node.gpu, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_realtime=" + self.canonBool(node.isRealtime);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_blocking=" + self.canonBool(node.uiBlocking);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_effect=" + self.canonStr(node.uiEffect);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_nothrow=" + self.canonBool(node.isNothrow);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_noalloc=" + self.canonBool(node.isNoalloc);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1);
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_override=" + self.canonBool(node.isOverride);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			sb.append(pad + "body=" + self.canonNode(node.bodyNode, d + 1));
+			sb.append(pad + "gpu=" + self.canonNode(node.gpu, d + 1));
+			sb.append(pad + "is_realtime=" + self.canonBool(node.isRealtime));
+			if (!node.dspMode.isEmpty()) { sb.append(pad + "dsp_mode=" + self.canonStr(node.dspMode)); }
+			sb.append(pad + "is_ui=" + self.canonBool(node.isUi));
+			sb.append(pad + "ui_blocking=" + self.canonBool(node.uiBlocking));
+			sb.append(pad + "ui_effect=" + self.canonStr(node.uiEffect));
+			sb.append(pad + "is_nothrow=" + self.canonBool(node.isNothrow));
+			sb.append(pad + "is_noalloc=" + self.canonBool(node.isNoalloc));
+			sb.append(pad + "is_alloc_arena=" + self.canonBool(node.isAllocArena));
+			sb.append(pad + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1));
+			sb.append(pad + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1));
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			sb.append(pad + "is_abstract=" + self.canonBool(node.isAbstract));
+			sb.append(pad + "is_override=" + self.canonBool(node.isOverride));
+			sb.append(pad + "keep_return=" + self.canonBool(node.keepReturn));
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_PROPERTY_DECL) {
 			string out = "(PropertyDecl";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "access=" + self.canonStr(node.access);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_private_static=" + self.canonBool(node.isPrivateStatic);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "has_getter=" + self.canonBool(node.hasGetter);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "has_setter=" + self.canonBool(node.hasSetter);
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "access=" + self.canonStr(node.access));
+			sb.append(pad + "is_private_static=" + self.canonBool(node.isPrivateStatic));
+			sb.append(pad + "type=" + self.canonNode(node.type, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "has_getter=" + self.canonBool(node.hasGetter));
+			sb.append(pad + "has_setter=" + self.canonBool(node.hasSetter));
 			self.beginBody(node, node.getterBody, false);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "getter_body=" + self.canonNode(node.getterBody, d + 1);
+			sb.append(pad + "getter_body=" + self.canonNode(node.getterBody, d + 1));
 			self.beginBody(node, node.setterBody, false);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "setter_body=" + self.canonNode(node.setterBody, d + 1);
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			sb.append(pad + "setter_body=" + self.canonNode(node.setterBody, d + 1));
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_METHOD_SIG) {
 			string out = "(MethodSig";
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "return_type=" + self.canonNode(node.returnType, d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
-			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
-			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
-			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
-			return out + ")";
+			StringBuilder sb = StringBuilder();
+			string pad = "\n" + self.spaces(2 * (d + 1));
+			sb.append(out);
+			sb.append(pad + "return_type=" + self.canonNode(node.returnType, d + 1));
+			sb.append(pad + "name=" + self.canonStr(node.name));
+			sb.append(pad + "params=" + self.canonNodeList(node.params(), d + 1));
+			sb.append(pad + "is_ui=" + self.canonBool(node.isUi));
+			if (node.decorators().length > 0) { sb.append(pad + "decorators=" + self.canonNodeList(node.decorators(), d + 1)); }
+			sb.append(pad + "keep_return=" + self.canonBool(node.keepReturn));
+			if (self.positions) {
+				sb.append(pad + "name_line=" + self.canonInt(node.nameLine));
+				sb.append(pad + "name_col=" + self.canonInt(node.nameCol));
+				sb.append(pad + "line=" + self.canonInt(node.line));
+				sb.append(pad + "col=" + self.canonInt(node.col));
+			}
+			sb.append(")");
+			return sb.toString();
 		} else if (node.kind == NK_ENUM_VALUE) {
 			string out = "(EnumValue";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
@@ -941,11 +1295,15 @@ class AstCanonicalRenderer {
 		return "(Unknown)";
 	}
 
+	private Vector<string> spaceCache = [];
+
 	private string spaces(int n) {
-		string s = "";
-		int i = 0;
-		while (i < n) { s = s + " "; i = i + 1; }
-		return s;
+		if (n <= 0) { return ""; }
+		while (self.spaceCache.length <= n) {
+			if (self.spaceCache.length == 0) { self.spaceCache.push(""); }
+			else { self.spaceCache.push(self.spaceCache.get(self.spaceCache.length - 1) + " "); }
+		}
+		return self.spaceCache.get(n);
 	}
 
 	private string canonInt(int v, string raw = "") {
@@ -1018,26 +1376,38 @@ class AstCanonicalRenderer {
 
 	private string canonNodeList(Vector<Node> xs, int d) {
 		if (xs.length == 0) { return "[]"; }
-		string out = "[\n";
+		StringBuilder out = StringBuilder();
+		out.append("[\n");
+		string childIndent = self.spaces(2 * (d + 1));
 		int i = 0;
 		while (i < xs.length) {
-			out = out + self.spaces(2 * (d + 1)) + self.renderAtDepth(xs.get(i), d + 1);
-			if (i < xs.length - 1) { out = out + "\n"; }
+			out.append(childIndent);
+			out.append(self.renderAtDepth(xs.get(i), d + 1));
+			if (i < xs.length - 1) { out.append("\n"); }
 			i = i + 1;
 		}
-		return out + "\n" + self.spaces(2 * d) + "]";
+		out.append("\n");
+		out.append(self.spaces(2 * d));
+		out.append("]");
+		return out.toString();
 	}
 
 	private string canonStrList(Vector<string> xs, int d) {
 		if (xs.length == 0) { return "[]"; }
-		string out = "[\n";
+		StringBuilder out = StringBuilder();
+		out.append("[\n");
+		string childIndent = self.spaces(2 * (d + 1));
 		int i = 0;
 		while (i < xs.length) {
-			out = out + self.spaces(2 * (d + 1)) + self.canonStr(xs.get(i));
-			if (i < xs.length - 1) { out = out + "\n"; }
+			out.append(childIndent);
+			out.append(self.canonStr(xs.get(i)));
+			if (i < xs.length - 1) { out.append("\n"); }
 			i = i + 1;
 		}
-		return out + "\n" + self.spaces(2 * d) + "]";
+		out.append("\n");
+		out.append(self.spaces(2 * d));
+		out.append("]");
+		return out.toString();
 	}
 }
 

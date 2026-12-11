@@ -3006,9 +3006,52 @@ class GpuBodyTyper {
 		return complete ? values : null;
 	}
 
+	private class string dspMathGpuName(string field) {
+		if (field == "tanh" || field == "sin" || field == "cos" || field == "tan" || field == "asin" || field == "acos" || field == "atan" || field == "atan2" || field == "sinh" || field == "cosh" || field == "exp" || field == "log" || field == "log2" || field == "sqrt" || field == "floor" || field == "ceil" || field == "pow") { return field; }
+		if (field == "fabs") { return "abs"; }
+		if (field == "fmax") { return "max"; }
+		if (field == "fmin") { return "min"; }
+		if (field == "fclamp") { return "clamp"; }
+		return "";
+	}
+
+	private class string dspCMathToGpu(string name) {
+		if (name == "tanhf") { return "tanh"; }
+		if (name == "sinf") { return "sin"; }
+		if (name == "cosf") { return "cos"; }
+		if (name == "tanf") { return "tan"; }
+		if (name == "asinf") { return "asin"; }
+		if (name == "acosf") { return "acos"; }
+		if (name == "atanf") { return "atan"; }
+		if (name == "atan2f") { return "atan2"; }
+		if (name == "sinhf") { return "sinh"; }
+		if (name == "coshf") { return "cosh"; }
+		if (name == "expf") { return "exp"; }
+		if (name == "logf") { return "log"; }
+		if (name == "log2f") { return "log2"; }
+		if (name == "sqrtf") { return "sqrt"; }
+		if (name == "fabsf") { return "abs"; }
+		if (name == "fmaxf") { return "max"; }
+		if (name == "fminf") { return "min"; }
+		if (name == "floorf") { return "floor"; }
+		if (name == "ceilf") { return "ceil"; }
+		if (name == "powf") { return "pow"; }
+		return "";
+	}
+
 	private GpuNode? call(Node call) {
 		Node callee = call.callee;
-		if (callee.kind == NK_FIELD_ACCESS_EXPR) { return self.memberCall(call, callee); }
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (callee.obj != null && callee.obj.kind == NK_IDENTIFIER && callee.obj.name == "Math") {
+				string mappedMath = GpuBodyTyper.dspMathGpuName(callee.field);
+				if (!mappedMath.isEmpty()) {
+					Vector<GpuNode>? mathArgs = self.arguments(call);
+					if (mathArgs == null) { return null; }
+					return self.builtinCall(call, mappedMath, mathArgs);
+				}
+			}
+			return self.memberCall(call, callee);
+		}
 		if (callee.kind != NK_IDENTIFIER) {
 			self.notAllowed("an indirect call", call);
 			return null;
@@ -3017,6 +3060,12 @@ class GpuBodyTyper {
 		if (self.lookup(name) != null) {
 			self.notAllowed("an indirect call", call);
 			return null;
+		}
+		string mappedC = GpuBodyTyper.dspCMathToGpu(name);
+		if (!mappedC.isEmpty()) {
+			Vector<GpuNode>? cArgs = self.arguments(call);
+			if (cArgs == null) { return null; }
+			return self.builtinCall(call, mappedC, cArgs);
 		}
 		GpuType? constructed = self.catalog.valueType(name);
 		if ((constructed != null && !constructed.isScalar()) || name == "Float16" || name == "BFloat16") { return self.construct(call, constructed); }
@@ -3519,6 +3568,9 @@ class GpuTypedCalls {
 		self.analyzed = analyzed;
 		self.catalog = GpuCatalog.shared();
 	}
+
+	/* Total recorded typed GPU calls, refinements, and pipeline pairings. */
+	public int count() { return self.calls.length + self.refinements.length + self.pairings.length; }
 
 	/* The run-time check of an IGPUBuffer bound to a buffer parameter. */
 	class string elementSizeText(string parameter, string entry, int size) { return f"GPU argument '{parameter}' of '{entry}' needs elements of {size} bytes"; }

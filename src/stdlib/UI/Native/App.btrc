@@ -1,6 +1,7 @@
 //! Portable native input records and provider-reported touch capabilities for the user-interface executor.
 
 import Library.Core.Collections.Vector;
+import Library.System.Platform;
 
 /// Portable input-event and application-error values. Native application
 /// lifecycle and windows are owned by Library.UI.Native.
@@ -43,6 +44,9 @@ class AppKeyModifiers {
 		self.alt = alt;
 		self.command = command;
 	}
+
+	/// Reports whether the platform's primary shortcut modifier (Command on Apple, Control elsewhere) is held.
+	public bool primary() { return Platform.primaryModifierIsCommand() ? self.command : self.control; }
 }
 
 /// Describes the phase of a native pointer interaction.
@@ -81,9 +85,13 @@ class AppPointerEvent {
 	public AppKeyModifiers modifiers;
 	/// Number of consecutive clicks reported by the provider.
 	public int clickCount;
+	/// Monotonic event capture timestamp in nanoseconds, or 0 when unavailable.
+	public unsigned long long timestampNs = 0ULL;
+	/// Whether this pointer event originated from a direct touchscreen contact rather than a mouse or indirect trackpad.
+	public bool isDirectTouch = false;
 
-	/// Captures the button action and position, with modifiers and a click count.
-	public AppPointerEvent(AppPointerAction action, AppPointerButton button, double logicalX, double logicalY, AppKeyModifiers modifiers, int clickCount = 1) {
+	/// Captures the button action and position, with modifiers, click count, optional monotonic timestamp and direct-touch flag.
+	public AppPointerEvent(AppPointerAction action, AppPointerButton button, double logicalX, double logicalY, AppKeyModifiers modifiers, int clickCount = 1, unsigned long long timestampNs = 0ULL, bool isDirectTouch = false) {
 		self.action = action;
 		self.button = button;
 		self.logicalX = logicalX;
@@ -91,6 +99,14 @@ class AppPointerEvent {
 		self.modifiers = modifiers;
 		bool clicking = action == APP_POINTER_PRESSED || action == APP_POINTER_RELEASED || action == APP_POINTER_DRAGGED;
 		self.clickCount = clicking ? (clickCount < 1 ? 1 : clickCount) : 0;
+		self.timestampNs = timestampNs;
+		self.isDirectTouch = isDirectTouch;
+	}
+
+	/// Reports whether this event should open a context menu (secondary button on all platforms, plus Control+Primary on macOS).
+	public bool isContextTrigger() {
+		if (self.button == APP_POINTER_BUTTON_SECONDARY) { return true; }
+		return Platform.isMacOS() && !self.isDirectTouch && self.button == APP_POINTER_BUTTON_PRIMARY && self.modifiers.control;
 	}
 }
 
@@ -222,6 +238,9 @@ class AppTouch {
 
 	/// Still on the surface after this frame.
 	public bool isActive() { return self.phase != APP_TOUCH_ENDED && self.phase != APP_TOUCH_CANCELLED; }
+
+	/// Reports whether this contact lies directly on the display surface rather than an indirect trackpad.
+	public bool isDirectTouch() { return self.kind == APP_TOUCH_DIRECT; }
 }
 
 /// Distinguishes the native touch recognizer that produced a gesture.
@@ -403,7 +422,9 @@ enum AppKeyCode {
 	APP_KEY_SLASH = 59,
 	APP_KEY_PAGE_UP = 60,
 	APP_KEY_PAGE_DOWN = 61,
-	APP_KEY_BACKSLASH = 62
+	APP_KEY_BACKSLASH = 62,
+	APP_KEY_F10 = 63,
+	APP_KEY_MENU = 64
 };
 
 /// Physical key identity supplied by the host. XKB uses the hardware keycode

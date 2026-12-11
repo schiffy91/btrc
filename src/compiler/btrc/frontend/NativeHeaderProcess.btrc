@@ -1,10 +1,38 @@
 /* Unix host's bounded SDK-reader execution; no native semantics live here. */
 
 import Library.Crypto.Hash.SHA256;
+import Library.Core.Text.Strings;
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.WorkerPools;
 import Library.System.FileSystem;
 import Library.System.Process;
 
 import ./Models.btrc;
+import ./Timing.btrc;
+
+class FeNativeHeaderReadWorker implements IWorkerRequestHandler {
+	private FeNativeHeaderBatch batch;
+
+	public FeNativeHeaderReadWorker(FeNativeHeaderBatch batch) { self.batch = batch; }
+
+	public string handle(string request) {
+		int index = 0;
+		for (int i = 0; i < request.length; i++) {
+			int ch = (int)request[i];
+			if (ch < '0' || ch > '9') { return "Einvalid native header worker request"; }
+			index = index * 10 + (ch - '0');
+		}
+		if (index < 0 || index >= self.batch.size()) { return "Einvalid native header worker index"; }
+		var item = self.batch.get(index);
+		FeNativeHeaderProcess.readOne(item);
+		var outcome = item.result();
+		if (outcome.isOk()) {
+			string? value = outcome.value;
+			return "O" + (value == null ? "" : value);
+		}
+		return "E" + outcome.error;
+	}
+}
 
 class FeNativeHeaderProcess {
 	/* Per-shell scratch locations and btrc's own phase-timing switch: the
@@ -12,20 +40,75 @@ class FeNativeHeaderProcess {
 	 * so it runs without them, as the native plan runs it. */
 	class Vector<string> scratchEnvironment() { return ["TMPDIR", "TMP", "TEMP", "TEMPDIR", "NIX_BUILD_TOP", "BTRC_TIMING"]; }
 
-	class void read(FeNativeHeaderBatch batch) { FeNativeHeaderProcess.readRange(batch, 0, batch.size()); }
-
-	/* Thread handles remain unique local owners. A balanced split uses at
-	 * most three workers plus the calling thread for the four admitted reads. */
-	class int readRange(FeNativeHeaderBatch batch, int begin, int end) {
-		if (begin >= end) { return 0; }
-		if (end - begin == 1) {
-			FeNativeHeaderProcess.readOne(batch.get(begin));
-			return 0;
+	/* Runs uncached reads in parallel via forked worker processes so btrcc
+	 * never creates OS threads. Cache hits resolve inline without forking. */
+	class void read(FeNativeHeaderBatch batch) {
+		int total = batch.size();
+		if (total <= 0) { return; }
+		Vector<int> pending = [];
+		for (int index = 0; index < total; index++) {
+			var request = batch.get(index);
+			if (!request.captureStderr && !request.cacheDirectory.isEmpty()) {
+				var hit = FeNativeHeaderProcess.cached(request);
+				if (hit.isOk()) {
+					request.complete(hit);
+					continue;
+				}
+			}
+			pending.push(index);
 		}
-		int middle = begin + (end - begin) / 2;
-		Thread<int> first = spawn(() => FeNativeHeaderProcess.readRange(batch, begin, middle));
-		FeNativeHeaderProcess.readRange(batch, middle, end);
-		return first.join();
+		if (pending.length == 0) { return; }
+		if (pending.length == 1) {
+			FeNativeHeaderProcess.readOne(batch.get(pending.get(0)));
+			return;
+		}
+		IWorkerPool? pool = HostWorkerPools().open(pending.length, FeNativeHeaderReadWorker(batch));
+		if (pool == null) {
+			for index in pending { FeNativeHeaderProcess.readOne(batch.get(index)); }
+			return;
+		}
+		Vector<bool> completed = [];
+		for (int i = 0; i < pending.length; i++) { completed.push(false); }
+		bool dispatched = true;
+		for (int slot = 0; slot < pending.length; slot++) {
+			if (!pool.send(slot, Strings.fromInt(pending.get(slot)))) {
+				dispatched = false;
+				break;
+			}
+		}
+		if (dispatched) {
+			for (int received = 0; received < pending.length; received++) {
+				WorkerReply reply = pool.awaitReply();
+				if (reply.kind == WorkerReplyKind.WORKER_REPLY_READY) {
+					int slot = reply.worker;
+					if (slot >= 0 && slot < pending.length) {
+						completed.set(slot, true);
+						int reqIndex = pending.get(slot);
+						if (reply.payload.startsWith("O")) {
+							batch.get(reqIndex).complete(FeNativeReadResult(reply.payload.substring(1, reply.payload.length - 1)));
+						} else if (reply.payload.startsWith("E")) {
+							batch.get(reqIndex).complete(FeNativeReadResult(null, reply.payload.substring(1, reply.payload.length - 1)));
+						} else {
+							batch.get(reqIndex).complete(FeNativeReadResult(null, "malformed native header worker reply"));
+						}
+					}
+				} else if (reply.kind == WorkerReplyKind.WORKER_REPLY_RAISED) {
+					int slot = reply.worker;
+					if (slot >= 0 && slot < pending.length) {
+						completed.set(slot, true);
+						batch.get(pending.get(slot)).complete(FeNativeReadResult(null, reply.error));
+					}
+				} else {
+					break;
+				}
+			}
+		}
+		pool.close();
+		for (int slot = 0; slot < pending.length; slot++) {
+			if (!completed.get(slot)) {
+				FeNativeHeaderProcess.readOne(batch.get(pending.get(slot)));
+			}
+		}
 	}
 
 	class FeNativeReadResult cachedStream(string directory, JSONValue descriptor, int maximumBytes) {
@@ -33,7 +116,10 @@ class FeNativeHeaderProcess {
 		if (!descriptor.isObject() || !descriptor.get("sha256").isString() || !descriptor.get("bytes").isInt()) { return missing; }
 		string hash = descriptor.get("sha256").asString();
 		if (hash.length != 64) { return missing; }
-		for index in range(64) { if (!"0123456789abcdef".contains(hash.substring(index, 1))) { return missing; } }
+		for index in range(64) {
+			char ch = hash[index];
+			if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) { return missing; }
+		}
 		int size = descriptor.get("bytes").asInt();
 		if (size < 0 || size > maximumBytes) { return missing; }
 		string path = PathTools.join(directory, "blob-" + hash);
@@ -46,12 +132,13 @@ class FeNativeHeaderProcess {
 		bool closed = file.close().ok();
 		if (!read.ok() || !closed) { return missing; }
 		var bytes = read.value();
-		if (SHA256.digestBytes(bytes) != hash || !bytes.isNulFreeUtf8()) { return missing; }
+		if (BtrccFastDigest.digestBytes(bytes) != hash || !bytes.isNulFreeUtf8()) { return missing; }
 		return FeNativeReadResult(bytes.toStringLossy());
 	}
 
 	class FeNativeReadResult cached(FeNativeHeaderRead request) {
-		var response = JSONValue.parse(request.cachedResponse);
+		JSONValue? parsed = request.cachedResponseJson;
+		JSONValue response = parsed != null ? parsed : (request.cachedResponse.isEmpty() ? JSONValue.makeNull() : JSONValue.parse(request.cachedResponse));
 		if (response.isObject()) {
 			var diagnostic = FeNativeHeaderProcess.cachedStream(request.cacheDirectory, response.get("stderr"), 8388608);
 			if (diagnostic.isOk()) { return FeNativeHeaderProcess.cachedStream(request.cacheDirectory, response.get("stdout"), request.maxStdoutBytes); }

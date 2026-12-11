@@ -39,7 +39,14 @@ class ShimButtonSymbol implements IShimStrokes {
  * centered in a square of `size` points at (x, y) top-left. */
 class ShimSymbols {
 	class int symbol(string name) {
-		Vector<string> names = ["gearshape", "chevron.left", "chevron.right", "play.fill", "pause.fill", "stop.fill", "waveform", "folder", "paintbrush", "metronome", "repeat", "speaker.wave.2.fill", "speedometer", "line.3.horizontal.decrease", "xmark", "magnifyingglass", "tuningfork", "quote.bubble", "speaker.slash.fill", "terminal"];
+		Vector<string> names = [
+			"gearshape", "chevron.left", "chevron.right", "play.fill", "pause.fill", "stop.fill", "waveform",
+			"folder", "paintbrush", "metronome", "repeat", "speaker.wave.2.fill", "speedometer",
+			"line.3.horizontal.decrease", "xmark", "magnifyingglass", "tuningfork", "quote.bubble",
+			"speaker.slash.fill", "terminal", "pianokeys", "scissors", "slider.horizontal.3",
+			"music.note", "plus", "trash", "arrow.uturn.backward", "arrow.uturn.forward",
+			"square.and.arrow.up", "waveform.path.ecg"
+		];
 		if (name == null) { return -1; }
 		for (int index = 0; index < names.length; index++) { if (names.get(index) == name) { return index; } }
 		return -1;
@@ -134,6 +141,62 @@ class ShimSymbols {
 			painter.line(cx - r * 0.5, cy - r * 0.25, cx - r * 0.15, cy, stroke, color);
 			painter.line(cx - r * 0.15, cy, cx - r * 0.5, cy + r * 0.25, stroke, color);
 			painter.line(cx + r * 0.05, cy + r * 0.25, cx + r * 0.5, cy + r * 0.25, stroke, color);
+		} else if (symbol == 20) {  // pianokeys
+			painter.strokeRect(cx - r * 0.85, cy - r * 0.65, r * 1.7, r * 1.3, color, r * 0.12, stroke);
+			painter.line(cx - r * 0.28, cy - r * 0.65, cx - r * 0.28, cy + r * 0.65, stroke * 0.8, color);
+			painter.line(cx + r * 0.28, cy - r * 0.65, cx + r * 0.28, cy + r * 0.65, stroke * 0.8, color);
+			painter.fillRect(cx - r * 0.45, cy - r * 0.65, r * 0.34, r * 0.78, color, r * 0.05);
+			painter.fillRect(cx + r * 0.11, cy - r * 0.65, r * 0.34, r * 0.78, color, r * 0.05);
+		} else if (symbol == 21) {  // scissors
+			painter.strokeCircle(cx - r * 0.5, cy - r * 0.48, r * 0.28, color, stroke);
+			painter.strokeCircle(cx - r * 0.5, cy + r * 0.48, r * 0.28, color, stroke);
+			painter.line(cx - r * 0.25, cy - r * 0.32, cx + r * 0.78, cy + r * 0.48, stroke, color);
+			painter.line(cx - r * 0.25, cy + r * 0.32, cx + r * 0.78, cy - r * 0.48, stroke, color);
+		} else if (symbol == 22) {  // slider.horizontal.3
+			painter.line(cx - r * 0.82, cy - r * 0.52, cx + r * 0.82, cy - r * 0.52, stroke, color);
+			painter.line(cx - r * 0.82, cy, cx + r * 0.82, cy, stroke, color);
+			painter.line(cx - r * 0.82, cy + r * 0.52, cx + r * 0.82, cy + r * 0.52, stroke, color);
+			painter.fillCircle(cx - r * 0.3, cy - r * 0.52, stroke * 1.35, color);
+			painter.fillCircle(cx + r * 0.32, cy, stroke * 1.35, color);
+			painter.fillCircle(cx - r * 0.05, cy + r * 0.52, stroke * 1.35, color);
+		} else if (symbol == 23) {  // music.note
+			painter.line(cx + r * 0.15, cy - r * 0.78, cx + r * 0.15, cy + r * 0.45, stroke, color);
+			painter.line(cx + r * 0.15, cy - r * 0.78, cx + r * 0.72, cy - r * 0.52, stroke * 1.2, color);
+			painter.fillCircle(cx - r * 0.12, cy + r * 0.48, r * 0.3, color);
+		} else if (symbol == 24) {  // plus
+			painter.line(cx - r * 0.68, cy, cx + r * 0.68, cy, stroke * 1.15, color);
+			painter.line(cx, cy - r * 0.68, cx, cy + r * 0.68, stroke * 1.15, color);
+		} else if (symbol == 25) {  // trash
+			painter.line(cx - r * 0.75, cy - r * 0.55, cx + r * 0.75, cy - r * 0.55, stroke, color);
+			painter.line(cx - r * 0.3, cy - r * 0.78, cx + r * 0.3, cy - r * 0.78, stroke, color);
+			painter.strokeRect(cx - r * 0.58, cy - r * 0.55, r * 1.16, r * 1.35, color, r * 0.12, stroke);
+			painter.line(cx - r * 0.2, cy - r * 0.25, cx - r * 0.2, cy + r * 0.5, stroke * 0.85, color);
+			painter.line(cx + r * 0.2, cy - r * 0.25, cx + r * 0.2, cy + r * 0.5, stroke * 0.85, color);
+		} else if (symbol == 26) {  // arrow.uturn.backward
+			painter.line(cx - r * 0.62, cy - r * 0.32, cx + r * 0.22, cy - r * 0.32, stroke, color);
+			ShimSymbols.arc(painter, cx + r * 0.22, cy + r * 0.16, r * 0.48, -1.5707963267948966, 1.5707963267948966, stroke, color);
+			painter.line(cx + r * 0.22, cy + r * 0.64, cx - r * 0.35, cy + r * 0.64, stroke, color);
+			painter.line(cx - r * 0.62, cy - r * 0.32, cx - r * 0.26, cy - r * 0.66, stroke, color);
+			painter.line(cx - r * 0.62, cy - r * 0.32, cx - r * 0.26, cy + r * 0.02, stroke, color);
+		} else if (symbol == 27) {  // arrow.uturn.forward
+			painter.line(cx + r * 0.62, cy - r * 0.32, cx - r * 0.22, cy - r * 0.32, stroke, color);
+			ShimSymbols.arc(painter, cx - r * 0.22, cy + r * 0.16, r * 0.48, 1.5707963267948966, 4.71238898038469, stroke, color);
+			painter.line(cx - r * 0.22, cy + r * 0.64, cx + r * 0.35, cy + r * 0.64, stroke, color);
+			painter.line(cx + r * 0.62, cy - r * 0.32, cx + r * 0.26, cy - r * 0.66, stroke, color);
+			painter.line(cx + r * 0.62, cy - r * 0.32, cx + r * 0.26, cy + r * 0.02, stroke, color);
+		} else if (symbol == 28) {  // square.and.arrow.up
+			painter.line(cx, cy + r * 0.28, cx, cy - r * 0.78, stroke, color);
+			painter.line(cx, cy - r * 0.78, cx - r * 0.34, cy - r * 0.44, stroke, color);
+			painter.line(cx, cy - r * 0.78, cx + r * 0.34, cy - r * 0.44, stroke, color);
+			painter.line(cx - r * 0.68, cy - r * 0.12, cx - r * 0.68, cy + r * 0.78, stroke, color);
+			painter.line(cx + r * 0.68, cy - r * 0.12, cx + r * 0.68, cy + r * 0.78, stroke, color);
+			painter.line(cx - r * 0.68, cy + r * 0.78, cx + r * 0.68, cy + r * 0.78, stroke, color);
+		} else if (symbol == 29) {  // waveform.path.ecg
+			painter.line(cx - r * 0.88, cy + r * 0.05, cx - r * 0.42, cy + r * 0.05, stroke, color);
+			painter.line(cx - r * 0.42, cy + r * 0.05, cx - r * 0.18, cy - r * 0.75, stroke, color);
+			painter.line(cx - r * 0.18, cy - r * 0.75, cx + r * 0.16, cy + r * 0.75, stroke, color);
+			painter.line(cx + r * 0.16, cy + r * 0.75, cx + r * 0.42, cy + r * 0.05, stroke, color);
+			painter.line(cx + r * 0.42, cy + r * 0.05, cx + r * 0.88, cy + r * 0.05, stroke, color);
 		}
 	}
 

@@ -1,0 +1,11 @@
+manifest-version = 1
+
+[package]
+name = "btrc_build"
+exports = [
+	"TomlParser",
+	"WorkspaceManifest",
+	"PureChecker",
+	"BuildPlanner",
+	"BuildRunner",
+]

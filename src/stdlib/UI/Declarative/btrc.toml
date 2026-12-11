@@ -2,7 +2,17 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_declarative"
-exports = ["Declarative", "UI", "UIBindings", "UINode", "UITemplate", "UIWindow"]
+exports = [
+	"AdaptiveLayout",
+	"AdaptivePresets",
+	"Declarative",
+	"UI",
+	"UIBindings",
+	"UINode",
+	"UITemplate",
+	"UITomlTemplate",
+	"UIWindow",
+]
 
 [dependencies]
 core = { path = "../../Core" }
@@ -10,3 +20,13 @@ interop_callback = { path = "../../Interop/Callback" }
 media_image = { path = "../../Media/Image" }
 system_filesystem = { path = "../../System/FileSystem" }
 ui_native = { path = "../Native" }
+
+[[package.providers]]
+module = "UITemplate"
+implementation = "UITemplateLoaderNative"
+os = ["macos", "ios", "linux", "android", "windows"]
+
+[[package.providers]]
+module = "UITemplate"
+implementation = "UITemplateLoaderWeb"
+os = ["web"]

@@ -1,0 +1,33 @@
+//! Factory entry points for constructing CPU, GPU, or hybrid `Library.Media.DSP` processors.
+
+import Library.Media.DSP.CPUDSP;
+import Library.Media.DSP.GPUDSP;
+import Library.Media.DSP.HybridDspScheduler;
+import Library.Media.DSP.IDSP;
+import Library.Media.DSP.Signal;
+
+/// Entry point factory for creating portable `IDSP` backends.
+class DSP {
+	/// Reports whether hardware GPU compute is available for `GPUDSP`.
+	class bool isGpuAvailable() { return GPUDSP.isAvailable(); }
+
+	/// Creates an `IDSP` instance for the requested backend kind.
+	///
+	/// - `DSP_BACKEND_CPU`: deterministic multi-core `CPUDSP` (zero GPU dependency)
+	/// - `DSP_BACKEND_GPU`: hardware `GPUDSP` (throws when no GPU is available)
+	/// - `DSP_BACKEND_AUTO`: `HybridDspScheduler` (CPU for tiny live slices, GPU for parallel wavefronts, automatic CPU fallback)
+	class IDSP create(DspBackendKind kind = DSP_BACKEND_AUTO) {
+		if (kind == DSP_BACKEND_CPU) { return CPUDSP(0); }
+		if (kind == DSP_BACKEND_GPU) { return GPUDSP(); }
+		return HybridDspScheduler();
+	}
+
+	/// Creates a deterministic `CPUDSP` backend (`workerThreads = 0` auto-detects online cores; `1` pins single-threaded execution).
+	class CPUDSP createCpu(int workerThreads = 0) { return CPUDSP(workerThreads); }
+
+	/// Creates a hardware-accelerated `GPUDSP` backend directly.
+	class GPUDSP createGpu() { return GPUDSP(); }
+
+	/// Creates an adaptive `HybridDspScheduler` with custom live-monitoring and stateful GPU crossover thresholds.
+	class HybridDspScheduler createHybrid(int smallFrameThreshold = 128, int smallTrackThreshold = 8, int statefulGpuTrackThreshold = 0) { return HybridDspScheduler(smallFrameThreshold, smallTrackThreshold, statefulGpuTrackThreshold); }
+}

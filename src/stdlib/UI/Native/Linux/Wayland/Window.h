@@ -33,6 +33,8 @@ double btrcWaylandWindowPixelDensity(const BtrcWaylandWindow *window);
 int btrcWaylandWindowPixelWidth(const BtrcWaylandWindow *window);
 int btrcWaylandWindowPixelHeight(const BtrcWaylandWindow *window);
 void btrcWaylandWindowSetDisplayFrameActive(BtrcWaylandWindow *window, bool active);
+void btrcWaylandWindowBeginBatch(BtrcWaylandWindow *window);
+void btrcWaylandWindowEndBatch(BtrcWaylandWindow *window);
 void btrcWaylandWindowTextInput(BtrcWaylandWindow *window, bool active);
 bool btrcWaylandWindowMapped(const BtrcWaylandWindow *window);
 bool btrcWaylandWindowPaint(BtrcWaylandWindow *window, const uint32_t *pixels, int width, int height, size_t strideBytes);
