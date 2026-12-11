@@ -1471,7 +1471,7 @@ os = ["ios"]
 
 [[native.frameworks]]
 name = "UIKit"
-modules = ["Shim.Shim", "Shim.ShimWeb"]
+modules = ["Shim.Shim", "Shim.ShimWeb", "Shim.ShimMaterialView"]
 os = ["ios"]
 
 [[native.frameworks]]
@@ -2190,9 +2190,14 @@ standard = "c11"
 modules = ["Web.WebCanvas2DView"]
 os = ["web"]
 
-# Native translucent materials (MaterialView): AppKit's on macOS. Elsewhere
-# the GPU content is opaque and sits above any native view a material could
-# be, so the caller draws a frosted fill instead.
+# Native translucent materials (MaterialView): AppKit's on macOS. The shim
+# platforms put the system's material beneath the window's drawn content and
+# present that content with premultiplied alpha (Shim/Material.h): UIKit's
+# effect views on iOS, the compositor's blur on Wayland, the system's blur
+# behind a translucent activity on Android. On the web a backdrop-filter
+# <div> lies beneath a premultiplied canvas. A Win32 Vulkan surface
+# composites opaque frames only, so on Windows the caller draws a frosted
+# fill instead.
 [[package.providers]]
 module = "MaterialView"
 implementation = "MacOS.MaterialViewProvider"
@@ -2200,8 +2205,65 @@ os = ["macos"]
 
 [[package.providers]]
 module = "MaterialView"
+implementation = "Shim.MaterialViewProvider"
+os = ["ios", "linux", "android"]
+
+[[package.providers]]
+module = "MaterialView"
+implementation = "Web.WebMaterialView"
+os = ["web"]
+
+[[package.providers]]
+module = "MaterialView"
 implementation = "Unavailable.MaterialViewProvider"
-os = ["ios", "linux", "windows", "android", "web"]
+os = ["windows"]
+
+[[native.bindings]]
+module = "Web.WebMaterialView"
+header = "Web/WebDomMaterial.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWebDomMaterialLimitation", "btrcWebDomMaterialCreate", "btrcWebDomMaterialRelease",
+	"btrcWebDomMaterialSetTint", "btrcWebDomMaterialSetCornerRadius"
+]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/WebDomMaterial.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebMaterialView"]
+os = ["web"]
+
+[[native.bindings]]
+module = "Shim.ShimMaterialView"
+header = "Shim/Material.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcShimMaterialLimitation", "btrcShimMaterialCreate", "btrcShimMaterialIsGlass", "btrcShimMaterialSetTint", "btrcShimMaterialSetCornerRadius"]
+os = ["ios", "linux", "android"]
+
+[[native.sources]]
+modules = ["Shim.ShimMaterialView"]
+path = "IOS/UIKitMaterial.m"
+language = "objective-c"
+standard = "c11"
+os = ["ios"]
+
+[[native.sources]]
+modules = ["Shim.ShimMaterialView"]
+path = "Linux/Wayland/Material.c"
+language = "c"
+standard = "c11"
+os = ["linux"]
+
+[[native.sources]]
+modules = ["Shim.ShimMaterialView"]
+path = "Android/AndroidMaterial.c"
+language = "c"
+standard = "c11"
+os = ["android"]
 
 [[native.bindings]]
 module = "MacOS.MacOSMaterialView"

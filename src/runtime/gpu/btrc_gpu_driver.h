@@ -707,6 +707,9 @@ typedef struct BtrcGpuSurfaceConfiguration {
     uint32_t presentMode; /* BtrcGpuPresentMode */
     bool extendedRange;   /* ask for an HDR swapchain format; only with colorSpace DEFAULT */
     bool readable;        /* acquired textures may be copy sources */
+    /* Present with premultiplied alpha, so what is beneath the surface shows
+     * where a frame is transparent. Only where the capabilities say so. */
+    bool transparent;
     uint32_t colorSpace;  /* BtrcGpuColorSpace */
 } BtrcGpuSurfaceConfiguration;
 
@@ -724,7 +727,9 @@ typedef struct BtrcGpuSurfaceCapabilities {
     /* Bit (1u << space) is set for each BtrcGpuColorSpace `surface_configure`
      * accepts. DEFAULT and SRGB are always set. */
     uint32_t colorSpaces;
-    uint32_t reserved; /* zero */
+    /* Nonzero when `surface_configure` accepts `transparent`: the window
+     * system composites the surface's frames with premultiplied alpha. */
+    uint32_t transparent;
 } BtrcGpuSurfaceCapabilities;
 
 /* Vendor GEMM: C = alpha * op(A) * op(B) + beta * C, row-major, repeated

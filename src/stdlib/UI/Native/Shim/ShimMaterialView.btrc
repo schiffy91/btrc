@@ -1,0 +1,62 @@
+import Library.Interop.Callback;
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.Shim.ShimContext;
+import Library.UI.Native.Shim.ShimPainter;
+import Library.UI.Native.Shim.ShimControls;
+
+/* A system material beneath the window's drawn content (Material.h). Painting
+ * it places the platform's material and clears the frame over it, so it
+ * shows where the GPU views painted after it are transparent. */
+@RequireNodeOpen(self.node())
+class ShimMaterialView extends ShimNodeView implements IMaterialView {
+	private BtrcShimControl* _control;
+	private MaterialViewKind _kind;
+	private double _radius = 0.0;
+
+	public ShimMaterialView(ShimContext context, MaterialViewKind kind) {
+		self.adoptNode(ShimViewNode(context));
+		self._kind = kind;
+		self._control = btrcShimMaterialCreate((unsigned int)self.node().id, (int)kind);
+		if (self._control == null) { throw "Cannot create native material view"; }
+	}
+
+	/* Why windows here cannot show materials now, or null when they can. */
+	class string? limitation() {
+		const char* reason = btrcShimMaterialLimitation();
+		if (reason == null) { return null; }
+		return Strings.copy((char*)reason);
+	}
+
+	private BtrcShimControl* control() { if (self._control == null) { throw "Material view is closed"; } return self._control; }
+
+	@skip(RequireNodeOpen)
+	public void paint(ShimPlacer painter, double x, double y) { painter.material(self.control(), x, y, self.node().width, self.node().height, self._radius); }
+
+	public MaterialViewKind kind() { return self._kind; }
+
+	public bool isGlass() { return btrcShimMaterialIsGlass(self.control()); }
+
+	public bool setTint(double red, double green, double blue, double alpha) { return btrcShimMaterialSetTint(self.control(), red, green, blue, alpha); }
+
+	public void setCornerRadius(double radius) {
+		if (!Math.isFinite(radius) || radius < 0.0 || radius > 4096.0) { throw "Invalid material corner radius"; }
+		self._radius = radius;
+		btrcShimMaterialSetCornerRadius(self.control(), radius);
+		self.node().invalidate();
+	}
+
+	public void setAccessibilityLabel(string label) { self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
+	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
+
+	@skip(RequireNodeOpen)
+	public CallbackCancellation close() { var state = self.node().close(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
+
+	@skip(RequireNodeOpen)
+	public CallbackCancellation pollClose() { var state = self.node().pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
+
+	public void __del__() { self.releaseNative(); }
+}

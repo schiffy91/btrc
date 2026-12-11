@@ -1,0 +1,93 @@
+//! Material view for `web-wasm32`: a `<div>` whose CSS `backdrop-filter` blurs what the page paints behind it.
+
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.Web.WebGPUCanvas;
+import Library.UI.Native.Web.WebView;
+
+/// Browser `<div>` implementing `IMaterialView` with CSS `backdrop-filter`
+/// (see `WebDomMaterial.h`). It takes no pointer input. The page paints the
+/// views attached after it over it, so a WebGPU canvas there must present
+/// with premultiplied alpha (`MaterialView.showThrough`).
+class WebMaterialView extends WebDomView implements IMaterialView {
+	private MaterialViewKind _kind;
+
+	/// Creates the material `<div>` for `kind`. Throws when the page cannot
+	/// make it.
+	public WebMaterialView(MaterialViewKind kind) {
+		self._kind = kind;
+		self.adoptElement(btrcWebDomMaterialCreate((int)kind));
+	}
+
+	/// Why the page cannot show materials, or null when it can.
+	class string? limitation() {
+		const char* reason = btrcWebDomMaterialLimitation();
+		if (reason == null) { return null; }
+		return Strings.copy((char*)reason);
+	}
+
+	/// The kind the view was made for.
+	public MaterialViewKind kind() { return self._kind; }
+
+	/// False: the browser blurs; it has no Liquid Glass.
+	public bool isGlass() { return false; }
+
+	/// Fills the material with the tint over its blur. True: the material
+	/// applies the tint itself.
+	public bool setTint(double red, double green, double blue, double alpha) {
+		self.requireOpen();
+		btrcWebDomMaterialSetTint(self.elementId(), WebMaterialView.byte(red), WebMaterialView.byte(green), WebMaterialView.byte(blue), WebMaterialView.byte(alpha));
+		return true;
+	}
+
+	/// Rounds the material's corners, in points.
+	public void setCornerRadius(double radius) {
+		self.requireOpen();
+		if (!Math.isFinite(radius) || radius < 0.0 || radius > 4096.0) { throw "Invalid material corner radius"; }
+		btrcWebDomMaterialSetCornerRadius(self.elementId(), radius);
+	}
+
+	private class int byte(double value) {
+		if (!Math.isFinite(value) || value <= 0.0) { return 0; }
+		if (value >= 1.0) { return 255; }
+		return (int)Math.roundDouble(value * 255.0);
+	}
+
+	/// Forgets the material before the `<div>` goes.
+	public void closeSubtree() {
+		if (self.isOpen()) { btrcWebDomMaterialRelease(self.elementId()); }
+		self.closeOwnElement();
+	}
+
+	/// Closes a detached view. A view still in a container is closed with it.
+	public CallbackCancellation close() {
+		if (!self.isOpen()) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self.isAttached()) { throw "Detach a view from its parent before closing it"; }
+		self.closeSubtree();
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}
+
+/// Package provider behind `Library.UI.Native.MaterialView` on `web-wasm32`.
+class MaterialViewProvider {
+	/// A material `<div>` for the active GUI application, or null when the
+	/// browser has no `backdrop-filter`.
+	class IMaterialView? tryCreate(MaterialViewKind kind) {
+		GUIApplicationSlot.require();
+		if (WebMaterialView.limitation() != null) { return null; }
+		return WebMaterialView(kind);
+	}
+
+	/// Has the WebGPU canvas `view` present with premultiplied alpha.
+	class bool showThrough(IGPUView view) {
+		if (WebMaterialView.limitation() != null) { return false; }
+		IWebGPUCanvas? canvas = (IWebGPUCanvas?)view;
+		if (canvas == null) { throw "GPU view has no browser canvas implementation"; }
+		canvas.showThrough();
+		return true;
+	}
+}

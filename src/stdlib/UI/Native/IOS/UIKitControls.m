@@ -885,6 +885,7 @@ static void btrcUIKitFlushPlacement(BtrcUIKitWindow* window) {
 				continue;
 			}
 			BtrcUIKitSlot* slot = control->slot;
+			BOOL beneath = control->kind == BTRC_UIKIT_MATERIAL;
 			if (control->window != window) {
 				if (control->window != nil) {
 					[control->window->placed removeObject:slot];
@@ -895,8 +896,10 @@ static void btrcUIKitFlushPlacement(BtrcUIKitWindow* window) {
 			if (!CGRectEqualToRect(slot.frame, frame)) { slot.frame = frame; }
 			CGRect inside = CGRectMake(0.0, 0.0, frame.size.width, frame.size.height);
 			if (!CGRectEqualToRect(control->view.frame, inside)) { control->view.frame = inside; }
-			for (int hole = 0; hole < holeCount; hole++) { local[hole] = CGRectOffset(holes[hole], -frame.origin.x, -frame.origin.y); }
-			[slot showWithin:CGRectOffset(clip, -frame.origin.x, -frame.origin.y) cutting:local count:holeCount];
+			/* Drawn content cuts the controls over it; a material lies beneath it. */
+			int cuts = beneath ? 0 : holeCount;
+			for (int hole = 0; hole < cuts; hole++) { local[hole] = CGRectOffset(holes[hole], -frame.origin.x, -frame.origin.y); }
+			[slot showWithin:CGRectOffset(clip, -frame.origin.x, -frame.origin.y) cutting:local count:cuts];
 			[now insertObject:slot atIndex:0];
 		}
 		free(holes);
@@ -910,11 +913,16 @@ static void btrcUIKitFlushPlacement(BtrcUIKitWindow* window) {
 				[slot removeFromSuperview];
 			}
 		}
-		/* The content's first subview is the drawn frame; the slots lie over it in order. */
-		NSUInteger at = 1;
-		for (BtrcUIKitSlot* slot in now) {
-			if (slot.superview != window->content || [window->content.subviews indexOfObjectIdenticalTo:slot] != at) { [window->content insertSubview:slot atIndex:(NSInteger)at]; }
-			at++;
+		/* Materials lie beneath the drawn frame and the controls over it, each in order. */
+		NSUInteger at = 0;
+		for (int pass = 0; pass < 2; pass++) {
+			for (BtrcUIKitSlot* slot in now) {
+				if ((slot->owner != nil && slot->owner->kind == BTRC_UIKIT_MATERIAL) != (pass == 0)) { continue; }
+				if (slot.superview != window->content || [window->content.subviews indexOfObjectIdenticalTo:slot] != at) { [window->content insertSubview:slot atIndex:(NSInteger)at]; }
+				at++;
+			}
+			/* The drawn frame. */
+			if (pass == 0) { at++; }
 		}
 		[window->placed setArray:now];
 		[CATransaction commit];
@@ -965,6 +973,8 @@ bool btrcShimWindowDrawControls(BtrcShimWindow* handle, unsigned char* pixels, i
 		UIGraphicsPushContext(context);
 		[window->native.traitCollection performAsCurrentTraitCollection:^{
 			for (BtrcUIKitSlot* slot in window->placed) {
+				/* A material lies beneath the frame: the picture already shows what is over it. */
+				if (slot->owner != nil && slot->owner->kind == BTRC_UIKIT_MATERIAL) { continue; }
 				CGContextSaveGState(context);
 				CGContextTranslateCTM(context, slot.frame.origin.x, slot.frame.origin.y);
 				[slot layoutIfNeeded];

@@ -1742,6 +1742,7 @@ static bool btrcMetalSurfaceCapabilities(BtrcGpuSurface* surface, BtrcGpuSurface
 		}
 #endif
 		capabilities->colorSpaces = spaces;
+		capabilities->transparent = 1u;
 		return true;
 	}
 }
@@ -1805,6 +1806,10 @@ static bool btrcMetalSurfaceConfigure(BtrcGpuSurface* surface, const BtrcGpuSurf
 		if (!surface->configured || !layer.allowsNextDrawableTimeout) {
 			layer.allowsNextDrawableTimeout = YES;
 		}
+		/* Core Animation composites a layer that is not opaque with
+		 * premultiplied alpha. An opaque configuration leaves the layer as
+		 * its owner made it. */
+		if (configuration->transparent && layer.opaque) { layer.opaque = NO; }
 #if TARGET_OS_OSX
 		if (!surface->configured || layer.displaySyncEnabled != displaySync) {
 			layer.displaySyncEnabled = displaySync;

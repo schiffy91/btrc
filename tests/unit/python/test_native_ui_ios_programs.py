@@ -145,3 +145,82 @@ def test_uikit_menu_tree_on_simulator(simulators, request, device_class, fronten
     runner = simulators.runner(device_class, "menus", source, frontend, False, request)
     status, stdout, stderr = runner.run([device_class], {}, 60)
     assert status == 0 and "PASS UIKit menus" in stdout, stdout + stderr
+
+
+MATERIAL = REPO / "tests/native/gui/material/ios"
+MATERIAL_PROBE = ", ".join(
+    f'"+[MaterialProbe {name}]"'
+    for name in (
+        "materialViews",
+        "glassViews",
+        "visibleMaterials",
+        "materialsBelowMetal",
+        "transparentMetalLayers",
+        "describe",
+    )
+)
+MATERIAL_MANIFEST = f"""manifest-version = 1
+[package]
+name = "materialProbe"
+[[native.bindings]]
+module = "Probe"
+header = "MaterialProbe.h"
+language = "objective-c"
+standard = "c11"
+os = ["ios"]
+symbols = [{MATERIAL_PROBE}]
+[[native.sources]]
+path = "MaterialProbe.m"
+language = "objective-c"
+standard = "c11"
+os = ["ios"]
+[[native.frameworks]]
+name = "UIKit"
+os = ["ios"]
+[[native.frameworks]]
+name = "QuartzCore"
+os = ["ios"]
+"""
+
+
+@pytest.mark.parametrize("frontend", FRONTENDS)
+def test_materials_sit_beneath_a_transparent_metal_layer_on_the_simulator(
+    simulators,  # noqa: F811
+    request,
+    tmp_path_factory,
+    frontend,
+):
+    """tests/native/gui/material/ios/Main.btrc: five MaterialSurfaces over UIKit's materials.
+
+    The program reads back its GPU view and, through a probe that reads only
+    its own views, UIKit's hierarchy: every material's effect view beneath
+    the view whose CAMetalLayer presents the frame, and that layer no longer
+    opaque. The screen is captured while the materials show; the frame is
+    transparent there, so the material's pixels differ from the window's
+    background beside them.
+    """
+    package = tmp_path_factory.mktemp("material-package")
+    (package / "btrc.toml").write_text(MATERIAL_MANIFEST)
+    for name in ("MaterialProbe.h", "MaterialProbe.m"):
+        (package / name).write_text((MATERIAL / name).read_text())
+    (package / "Probe.btrc").write_text("")
+    source = package / "Main.btrc"
+    source.write_text((MATERIAL / "Main.btrc").read_text())
+    runner = simulators.runner("iphone", "material", source, frontend, False, request)
+    picture = package / "material.bmp"
+    status, stdout, stderr = runner.run([], {}, 120, observe=(5.0, lambda: simulators.screenshot(picture)))
+    report = f"materials on {simulators.host.provenance()['device']} ({frontend})\n{stdout}{stderr}"
+    if status == 77:
+        pytest.skip("requires a system font for UIFontSet")
+    assert status == 0, report
+    assert "FAIL" not in stdout, report
+    for line in (
+        "beneath a transparent Metal layer",
+        "the engine leaves the materials translucent",
+        "reduced transparency swaps every material for an opaque fill",
+        "materials return when transparency is allowed again",
+    ):
+        assert line in stdout, report
+    hierarchy = [line for line in stdout.splitlines() if line.startswith("HIERARCHY")]
+    assert "HIERARCHY materials=5 metal=1" in hierarchy, report
+    assert picture.is_file(), f"the program ended before the screen was read\n{report}"

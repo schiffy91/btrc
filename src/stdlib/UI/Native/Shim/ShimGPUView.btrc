@@ -27,7 +27,12 @@ import Library.GPU.GPUReadback;
  * display presents, and the window's painter is told which. A view that was
  * never configured makes its target and renderer exactly as it did before
  * configurations existed. */
-class ShimGPUView extends ShimNodeView implements IGPUView {
+interface IShimGPUView extends IGPUView {
+	/* Composite this view's frames with premultiplied alpha from now on. */
+	void showThrough();
+}
+
+class ShimGPUView extends ShimNodeView implements IShimGPUView {
 	private GPUTexture2D? _target = null;
 	private GPUDevice? _targetDevice = null;
 	private GPUTextureFormat _targetFormat = GPU_FORMAT_BGRA8_UNORM;
@@ -46,8 +51,15 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 	private bool _closing = false;
 	private bool _closeFailed = false;
 	private string _error = "";
+	/* Its frames are premultiplied and let the views beneath show through
+	 * (MaterialView.showThrough), so the painter composites them as such. */
+	private bool _showsThrough = false;
 
 	public ShimGPUView(ShimContext context, bool capture) { self.adoptNode(ShimViewNode(context)); self._capture = capture; }
+
+	/* Composite this view's frames with premultiplied alpha from now on, so
+	 * a material placed before it shows where they are transparent. */
+	public void showThrough() { self._showsThrough = true; self.node().invalidate(); }
 
 	public void attachTo(ShimViewHost? host) { self.node().setHost(host); }
 
@@ -71,7 +83,7 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		/* The window presents in the widest space its painted views render in. */
 		host.paintsSpace(self._space);
 		if (renderer.presentedCount() == 0ULL) { return; }
-		gpu.texture(target, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255), 0.0, self._space);
+		gpu.texture(target, x, y, self.node().width, self.node().height, RGBA(255, 255, 255, 255), 0.0, self._space, self._showsThrough);
 		/* Its pixels are drawn content: they show through the controls behind it. */
 		painter.hole(x, y, self.node().width, self.node().height);
 	}

@@ -138,6 +138,19 @@ static bool bvk_surface_formats(BtrcGpuSurface* surface, VkSurfaceFormatKHR** fo
     return true;
 }
 
+/* How a swapchain composites transparent frames, or 0 when it cannot.
+ * Premultiplied alpha where the surface offers it, as Wayland's do. Android
+ * offers only INHERIT, which leaves composition to the window system: a
+ * SurfaceView whose format has alpha is blended premultiplied. A Win32
+ * surface usually offers OPAQUE alone. */
+static VkCompositeAlphaFlagBitsKHR bvk_transparent_alpha(VkCompositeAlphaFlagsKHR supported) {
+    if ((supported & (VkCompositeAlphaFlagsKHR)VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0) { return VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR; }
+#if defined(__ANDROID__)
+    if ((supported & (VkCompositeAlphaFlagsKHR)VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) != 0) { return VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR; }
+#endif
+    return (VkCompositeAlphaFlagBitsKHR)0;
+}
+
 /* The color spaces `surface_configure` accepts on the display the surface is
  * on now. The front adds DEFAULT and SRGB. */
 static bool bvk_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
@@ -146,6 +159,10 @@ static bool bvk_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapa
     if (!bvk_surface_formats(surface, &formats, &count, error)) { return false; }
     capabilities->colorSpaces = bvk_surface_spaces(formats, count, bvk.extendedColorSpace);
     free(formats);
+    VkSurfaceCapabilitiesKHR surfaceCapabilities;
+    VkResult result = bvk.GetPhysicalDeviceSurfaceCapabilitiesKHR(surface->device->physical, surface->surface, &surfaceCapabilities);
+    if (!bvk_check(surface->device, result, "querying the surface", error)) { return false; }
+    capabilities->transparent = bvk_transparent_alpha(surfaceCapabilities.supportedCompositeAlpha) != 0 ? 1u : 0u;
     return true;
 }
 
@@ -254,8 +271,12 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
     }
     uint32_t images = capabilities.minImageCount + 1;
     if (capabilities.maxImageCount != 0 && images > capabilities.maxImageCount) { images = capabilities.maxImageCount; }
-    VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-    if ((capabilities.supportedCompositeAlpha & (VkCompositeAlphaFlagsKHR)alpha) == 0) {
+    VkCompositeAlphaFlagBitsKHR alpha = configuration->transparent ? bvk_transparent_alpha(capabilities.supportedCompositeAlpha) : VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if (configuration->transparent && alpha == 0) {
+        bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: the surface composites opaque frames only (supportedCompositeAlpha 0x%x)", (unsigned)capabilities.supportedCompositeAlpha);
+        return false;
+    }
+    if (!configuration->transparent && (capabilities.supportedCompositeAlpha & (VkCompositeAlphaFlagsKHR)alpha) == 0) {
         alpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
         if ((capabilities.supportedCompositeAlpha & (VkCompositeAlphaFlagsKHR)alpha) == 0) { alpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR; }
     }

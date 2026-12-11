@@ -170,6 +170,7 @@ class GPUSurfaceRenderer {
 	 * between frames and remade when the frame's size or format changes. */
 	private GPUTexture2D? _multisample = null;
 	private GPUTexture2D? _depth = null;
+	private bool _transparent = false;
 
 	private GPUSurfaceRenderer(GPUDevice device, bool capture, bool preferHDR) {
 		device.driverRetain();
@@ -273,6 +274,42 @@ class GPUSurfaceRenderer {
 		if (self._surface == null) { return false; }
 		return (self.presentableSpaces() & (1u << ((uint32_t)colorSpace + 1u))) != 0u;
 	}
+
+	/// Whether the window system can composite this surface's frames with
+	/// premultiplied alpha, so what lies beneath the surface shows where a
+	/// frame is transparent. An offscreen target always keeps its alpha.
+	///
+	/// @returns true when setTransparent(true) can take effect
+	public bool supportsTransparency() {
+		self.requireOpen();
+		if (self._surface == null) { return true; }
+		BtrcGpuSurfaceCapabilities capabilities;
+		memset(&capabilities, 0, sizeof(BtrcGpuSurfaceCapabilities));
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_surface_capabilities(self._surface, &capabilities, &error)) { throw GPUDriver.describe(error); }
+		return capabilities.transparent != 0u;
+	}
+
+	/// Presents the frames that follow with premultiplied alpha, or opaque
+	/// again. Call it between frames; the surface is configured anew.
+	///
+	/// @param transparent whether frames composite with what is beneath them
+	/// @returns false, changing nothing, when the surface presents opaque
+	/// frames only (see supportsTransparency)
+	public bool setTransparent(bool transparent) {
+		self.requireOpen();
+		if (self.frameOpen()) { throw "GPU frame is already active"; }
+		if (transparent == self._transparent) { return true; }
+		if (transparent && !self.supportsTransparency()) { return false; }
+		self._transparent = transparent;
+		if (self._surface != null) { self._needsConfigure = true; }
+		return true;
+	}
+
+	/// Whether frames are presented with premultiplied alpha.
+	///
+	/// @returns the setting setTransparent last took
+	public bool isTransparent() { return self._transparent; }
 
 	/// A render state that matches this renderer's frames: one color target of
 	/// format() with `blend`, the configured depth format compared with
@@ -419,6 +456,7 @@ class GPUSurfaceRenderer {
 			configuration.extendedRange = self._preferHDR;
 		}
 		configuration.readable = self._capture || self._captureRequested;
+		configuration.transparent = self._transparent;
 		BtrcGpuError error = GPUDriver.noError();
 		bool configured = false;
 		while (true) {

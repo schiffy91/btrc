@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum ControlType { FILL, PICTURE, LEVEL, SPINNER, SCROLLBAR, BUTTON, SLIDER, LABEL, TEXT_FIELD, SELECT_MENU, EXTERNAL, DRAWN };
+enum ControlType { FILL, PICTURE, LEVEL, SPINNER, SCROLLBAR, BUTTON, SLIDER, LABEL, TEXT_FIELD, SELECT_MENU, EXTERNAL, DRAWN, MATERIAL };
 enum { LEVEL_HEIGHT = 11, SPINNER_SIZE = 16, FRAME_MS = 70 };
 static bool darkTheme = true;
 static unsigned long long accessibilityRevision = 1;
@@ -487,6 +487,70 @@ void btrcShimScrollbarSet(BtrcShimControl *bar, double offset, double viewport, 
 
 BtrcShimControl *btrcShimFillCreate(unsigned id) { return createControl(FILL, id); }
 
+/* A material (Material.c): nothing is drawn for it, and the compositor blurs
+ * what is behind the window in its rectangle, rounded by `radius`. */
+BtrcShimControl *btrcWaylandMaterialCreate(unsigned id) { return createControl(MATERIAL, id); }
+
+void btrcWaylandMaterialSetRadius(BtrcShimControl *material, double radius) {
+    material->radius = radius > 0 ? radius : 0;
+    btrcWaylandControlChanged(material);
+}
+
+/* The rectangles of the window's content, in whole points, that the
+ * materials it shows now cover: one per row of a rounded corner and one for
+ * the straight middle, so the blur follows the corners to the point. Four
+ * numbers each; the caller frees the list. */
+static int *materialRegion(const BtrcShimWindow *w, size_t *count) {
+    size_t capacity = 0, used = 0;
+    int *rectangles = NULL;
+    *count = 0;
+    for (size_t i = 0; i < w->visible.count; i++) {
+        const BtrcWaylandPlacement *p = &w->visible.items[i];
+        const BtrcShimControl *c = p->control;
+        if (!c || c->closed || c->type != MATERIAL) { continue; }
+        double left = fmax(p->frame.x, p->clip.x), top = fmax(p->frame.y, p->clip.y);
+        double right = fmin(p->frame.x + p->frame.width, p->clip.x + p->clip.width);
+        double bottom = fmin(p->frame.y + p->frame.height, p->clip.y + p->clip.height);
+        int x0 = (int)ceil(left), y0 = (int)ceil(top), x1 = (int)floor(right), y1 = (int)floor(bottom);
+        if (x1 <= x0 || y1 <= y0) { continue; }
+        int radius = (int)floor(fmin(c->radius, fmin(p->frame.width, p->frame.height) / 2));
+        if (radius > 256) { radius = 256; }
+        size_t needed = used + 4 * ((size_t)y1 - (size_t)y0 < 2 * (size_t)radius + 1 ? (size_t)y1 - (size_t)y0 : 2 * (size_t)radius + 1);
+        if (needed > capacity) {
+            size_t grown = needed * 2;
+            int *more = realloc(rectangles, grown * sizeof *more);
+            if (!more) { free(rectangles); return NULL; }
+            rectangles = more;
+            capacity = grown;
+        }
+        /* Rows within a radius of the frame's top or bottom are inset where
+         * its rounded corner is; the rows between are one rectangle. */
+        int frameLeft = (int)ceil(p->frame.x), frameRight = (int)floor(p->frame.x + p->frame.width);
+        int frameTop = (int)ceil(p->frame.y), frameBottom = (int)floor(p->frame.y + p->frame.height);
+        int middleTop = frameTop + radius > y0 ? frameTop + radius : y0;
+        int middleBottom = frameBottom - radius < y1 ? frameBottom - radius : y1;
+        for (int y = y0; y < y1; y++) {
+            if (y >= middleTop && y < middleBottom) { continue; }
+            int edge = y < middleTop ? y - frameTop : frameBottom - 1 - y;
+            double dy = radius - edge - 0.5;
+            int inset = (int)ceil(radius - sqrt(fmax(0.0, (double)radius * radius - dy * dy)));
+            int rowLeft = frameLeft + inset > x0 ? frameLeft + inset : x0;
+            int rowRight = frameRight - inset < x1 ? frameRight - inset : x1;
+            if (rowRight <= rowLeft) { continue; }
+            int *r = rectangles + used;
+            r[0] = rowLeft; r[1] = y; r[2] = rowRight - rowLeft; r[3] = 1;
+            used += 4;
+        }
+        if (middleBottom > middleTop) {
+            int *r = rectangles + used;
+            r[0] = x0; r[1] = middleTop; r[2] = x1 - x0; r[3] = middleBottom - middleTop;
+            used += 4;
+        }
+    }
+    *count = used / 4;
+    return rectangles;
+}
+
 void btrcShimFillSet(BtrcShimControl *fill, int red, int green, int blue, int alpha, double radius) {
     fill->color[0] = (unsigned char)red;
     fill->color[1] = (unsigned char)green;
@@ -625,6 +689,10 @@ void btrcShimWindowEndPlacement(BtrcShimWindow *window) {
         }
     }
     clearPlacements(&window->pending);
+    size_t blurs = 0;
+    int *region = materialRegion(window, &blurs);
+    if (region || !blurs) { btrcWaylandWindowSetBlur(window->native, region, blurs); }
+    free(region);
     if (window->native->batchDepth > 0) {
         window->native->batchScenePending = true;
     } else {
@@ -1065,7 +1133,7 @@ void btrcWaylandPaintPixel(const BtrcWaylandControlCanvas *canvas, int x, int y,
 
 static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned char *pixels, int width, int height, double scale) {
     BtrcShimControl *c = p->control;
-    if (c && (c->closed || (c->type == PICTURE && !c->image))) { return; }
+    if (c && (c->closed || c->type == MATERIAL || (c->type == PICTURE && !c->image))) { return; }
     BtrcWaylandRect frame = p->frame;
     if (frame.width <= 0 || frame.height <= 0 || p->clip.width <= 0 || p->clip.height <= 0) { return; }
     if (c && c->type == EXTERNAL) {

@@ -20,7 +20,9 @@ enum {
 	BTRC_UIKIT_PICTURE,
 	BTRC_UIKIT_FILL,
 	BTRC_UIKIT_SCROLLBAR,
-	BTRC_UIKIT_WEB
+	BTRC_UIKIT_WEB,
+	/* A system material (UIKitMaterial.m): placed beneath the drawn frame. */
+	BTRC_UIKIT_MATERIAL
 };
 
 @class BtrcUIKitWindow;
@@ -106,9 +108,9 @@ enum {
 	BtrcUIKitWindow* sheetParent;
 	UIViewController* sheetController;
 	UIWindow* native;
-	/* The content's view: its first subview holds the CAMetalLayer drawn
-	 * content is presented on, and the controls' slots are the subviews after
-	 * it, back to front. */
+	/* The content's view: the materials' slots come first, back to front,
+	 * then the subview holding the CAMetalLayer drawn content is presented
+	 * on, then the controls' slots, back to front. */
 	UIView* content;
 	NSMutableArray<BtrcUIKitSlot*>* placed;
 	BOOL pointerInside;

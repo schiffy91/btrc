@@ -57,6 +57,12 @@ class WebCanvasFrames {
 }
 #endif
 
+/// A browser canvas's GPU view, as the web's material provider reaches it.
+interface IWebGPUCanvas extends IGPUView {
+	/// Presents frames with premultiplied alpha from the next frame on.
+	void showThrough();
+}
+
 /// A browser `<canvas>` implementing `IGPUView`.
 ///
 /// Where the browser opens a WebGPU device, the view owns that device and a
@@ -72,7 +78,7 @@ class WebCanvasFrames {
 /// The provider's host build, which the test suite runs against an in-memory
 /// DOM, has no canvas to present on: there the view renders into an
 /// offscreen texture on the host's device.
-class WebGPUCanvas extends WebDomView implements IGPUView {
+class WebGPUCanvas extends WebDomView implements IWebGPUCanvas {
 	private GPUDevice? _device = null;
 	private GPUTexture2D? _target = null;
 	private GPUSurfaceRenderer? _renderer = null;
@@ -86,6 +92,7 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 	private bool _captureRequested = false;
 	private bool _preferHDR = false;
 	private bool _webGPUReady = false;
+	private bool _showsThrough = false;
 	private string _error = "";
 
 	/// Creates a `<canvas>` element sized for WebGPU or 2D canvas rendering.
@@ -115,7 +122,9 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 	/* Gives a renderer the configuration asked for before it existed, or
 	 * since its last frame. */
 	private void applyConfiguration(GPUSurfaceRenderer renderer) {
-		if (!self._configurationPending || renderer.frameActive(renderer.frameNumber())) { return; }
+		if (renderer.frameActive(renderer.frameNumber())) { return; }
+		if (self._showsThrough && !renderer.isTransparent()) { renderer.setTransparent(true); }
+		if (!self._configurationPending) { return; }
 		renderer.configure(self._configuration.copy());
 		self._configurationPending = false;
 	}
@@ -163,6 +172,16 @@ class WebGPUCanvas extends WebDomView implements IGPUView {
 			 * The host build still has the 2D path. */
 			if (WebCanvasFrames.onCanvas()) { self._error = failure; }
 		}
+	}
+
+	/// Presents frames with premultiplied alpha from the next frame on, so
+	/// what the page paints beneath the canvas, a material among it, shows
+	/// where they are transparent. The 2D fallback is transparent already.
+	public void showThrough() {
+		self.requireOpen();
+		self._showsThrough = true;
+		var renderer = self._renderer;
+		if (renderer != null && renderer.isOpen()) { self.applyConfiguration(renderer); }
 	}
 
 	/* Whether frames reach the canvas through a WebGPU surface. Otherwise

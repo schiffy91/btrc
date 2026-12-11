@@ -23,6 +23,16 @@ uint32_t btrcWaylandWindowId(const BtrcWaylandWindow *window);
 bool btrcWaylandWindowShow(BtrcWaylandWindow *window);
 bool btrcWaylandWindowHide(BtrcWaylandWindow *window);
 bool btrcWaylandWindowMakeDialog(BtrcWaylandWindow *window, BtrcWaylandWindow *parent);
+/* Which protocol blurs what is behind a window here: 2 for
+ * ext_background_effect_manager_v1 offering blur, 1 for
+ * org_kde_kwin_blur_manager, 0 when the compositor offers neither. */
+int btrcWaylandDisplayBlur(const BtrcWaylandDisplay *display);
+/* Asks the compositor to blur what is behind the window in `count`
+ * rectangles of its content, each four numbers (x, y, width, height) in
+ * logical points; none removes the blur. A region the compositor already
+ * has is not sent again. The window's next commit applies it. False when a
+ * blur is asked for and the compositor offers none, or a request fails. */
+bool btrcWaylandWindowSetBlur(BtrcWaylandWindow *window, const int *rectangles, size_t count);
 bool btrcWaylandWindowTitle(BtrcWaylandWindow *window, const char *title);
 bool btrcWaylandWindowResize(BtrcWaylandWindow *window, int width, int height);
 bool btrcWaylandWindowMinimum(BtrcWaylandWindow *window, int width, int height);

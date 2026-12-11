@@ -12,9 +12,10 @@ import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainterShaders;
 import Library.UI.Native.Shim.ShimControls;
 
-/* Draw-list segment: a vertex range sharing one texture and scissor. */
+/* Draw-list segment: a vertex range sharing one texture, scissor and blend. */
 class ShimDrawRun {
 	public GPUTexture2D texture;
+	public GPUBlend blend;
 	public int first;
 	public int count;
 	public int clipX;
@@ -22,8 +23,9 @@ class ShimDrawRun {
 	public int clipWidth;
 	public int clipHeight;
 
-	public ShimDrawRun(GPUTexture2D texture, int first, int clipX, int clipY, int clipWidth, int clipHeight) {
+	public ShimDrawRun(GPUTexture2D texture, GPUBlend blend, int first, int clipX, int clipY, int clipWidth, int clipHeight) {
 		self.texture = texture;
+		self.blend = blend;
 		self.first = first;
 		self.count = 0;
 		self.clipX = clipX;
@@ -46,7 +48,8 @@ class ShimClip {
 /* Where one native control goes this frame: its frame and the clip of the
  * views around it, in logical points from the window's top-left. With no
  * control it is a hole: a rectangle of drawn content (a GPU view) that shows
- * through the controls placed before it. */
+ * through the controls placed before it. A material is a control the
+ * platform puts beneath the drawn content (ShimMaterial.h). */
 class ShimPlacement {
 	public BtrcShimControl* control;
 	public double x;
@@ -76,6 +79,12 @@ class ShimPainter {
 	private GPUDevice _device;
 	private GPUTextureFormat _format;
 	private GPURenderPipeline<shimPainterVertex, shimPainterPixel> _pipeline;
+	/* For a transparent GPU view's premultiplied texture, and for clearing
+	 * a material's rectangle. */
+	private GPURenderPipeline<shimPainterVertex, shimPainterPixel> _premultiplied;
+	private GPURenderPipeline<shimPainterVertex, shimPainterPixel> _replace;
+	/* What a clear quad samples and ignores: every run names a texture. */
+	private GPUTexture2D? _blank = null;
 	private GPUSampler _sampler;
 	private GPUFrameStream<ShimPainterVertex> _vertices;
 	private Array<ShimPainterVertex> _stream;
@@ -94,14 +103,23 @@ class ShimPainter {
 		Array<ShimPainterVertex> stream = Array(6 * 1024);
 		self._stream = stream;
 		self._pipeline = ShimPainter.createPipeline(device, format);
+		self._premultiplied = ShimPainter.createPipeline(device, format, GPU_BLEND_PREMULTIPLIED);
+		self._replace = ShimPainter.createPipeline(device, format, GPU_BLEND_NONE);
 		self._sampler = GPUSampler.create(device, GPU_FILTER_LINEAR, GPU_ADDRESS_CLAMP_TO_EDGE, GPU_FILTER_NEAREST, 1);
 		self._vertices = new GPUFrameStream<ShimPainterVertex>(device, 1024, GPU_BUFFER_USE_VERTEX);
 	}
 
-	/* Straight-alpha source-over blending into one color target of `format`. */
-	class GPURenderPipeline<shimPainterVertex, shimPainterPixel> createPipeline(GPUDevice device, GPUTextureFormat format) {
-		var state = GPURenderState().colorTarget(format, GPU_BLEND_ALPHA).topology(GPU_TOPOLOGY_TRIANGLE_LIST).cull(GPU_CULL_NONE);
+	/* `blend` into one color target of `format`: straight-alpha source-over
+	 * unless a run asks for another. */
+	class GPURenderPipeline<shimPainterVertex, shimPainterPixel> createPipeline(GPUDevice device, GPUTextureFormat format, GPUBlend blend = GPU_BLEND_ALPHA) {
+		var state = GPURenderState().colorTarget(format, blend).topology(GPU_TOPOLOGY_TRIANGLE_LIST).cull(GPU_CULL_NONE);
 		return GPURenderPipeline.create(device, shimPainterVertex, shimPainterPixel, state);
+	}
+
+	private GPURenderPipeline<shimPainterVertex, shimPainterPixel> pipeline(GPUBlend blend) {
+		if (blend == GPU_BLEND_PREMULTIPLIED) { return self._premultiplied; }
+		if (blend == GPU_BLEND_NONE) { return self._replace; }
+		return self._pipeline;
 	}
 
 	public void beginFrame(int pixelWidth, int pixelHeight, double scale) {
@@ -126,7 +144,7 @@ class ShimPainter {
 
 	public void popClip() { if (self._clips.length > 1) { self._clips.pop(); } }
 
-	private ShimDrawRun run(GPUTexture2D texture) {
+	private ShimDrawRun run(GPUTexture2D texture, GPUBlend blend) {
 		var clip = self._clips.last();
 		int clipX = (int)Math.floorDouble(clip.x * self._scale);
 		int clipY = (int)Math.floorDouble(clip.y * self._scale);
@@ -142,9 +160,9 @@ class ShimPainter {
 		if (clipHeight < 0) { clipHeight = 0; }
 		if (!self._runs.isEmpty()) {
 			var last = self._runs.last();
-			if (last.texture == texture && last.clipX == clipX && last.clipY == clipY && last.clipWidth == clipWidth && last.clipHeight == clipHeight) { return last; }
+			if (last.texture == texture && last.blend == blend && last.clipX == clipX && last.clipY == clipY && last.clipWidth == clipWidth && last.clipHeight == clipHeight) { return last; }
 		}
-		var created = ShimDrawRun(texture, self._vertexCount, clipX, clipY, clipWidth, clipHeight);
+		var created = ShimDrawRun(texture, blend, self._vertexCount, clipX, clipY, clipWidth, clipHeight);
 		self._runs.push(created);
 		return created;
 	}
@@ -173,11 +191,11 @@ class ShimPainter {
 	}
 
 	/* Emit one axis-aligned quad in pixel space with the given uv rectangle. */
-	private void quad(GPUTexture2D texture, double px, double py, double pw, double ph, double u0, double v0, double u1, double v1, RGBA color, double radius, int mode, double inset, int space) {
+	private void quad(GPUTexture2D texture, GPUBlend blend, double px, double py, double pw, double ph, double u0, double v0, double u1, double v1, RGBA color, double radius, int mode, double inset, int space) {
 		if (pw <= 0.0 || ph <= 0.0 || color.alpha == 0) { return; }
 		var clip = self._clips.last();
 		if (clip.width <= 0.0 || clip.height <= 0.0) { return; }
-		var run = self.run(texture);
+		var run = self.run(texture, blend);
 		self.reserve(6);
 		var tint = Float4((float)color.red / 255.0f, (float)color.green / 255.0f, (float)color.blue / 255.0f, (float)color.alpha / 255.0f);
 		var rect = Float4((float)px, (float)py, (float)pw, (float)ph);
@@ -195,9 +213,25 @@ class ShimPainter {
 	/* Draw a texture stretched to a logical rectangle, optionally rounded. The
 	 * texture is borrowed until the frame is presented. `space` is the color
 	 * space its texels are in. */
-	public void texture(GPUTexture2D texture, double x, double y, double width, double height, RGBA tint, double radius = 0.0, GPUColorSpace space = GPU_COLOR_SPACE_SRGB) {
+	public void texture(GPUTexture2D texture, double x, double y, double width, double height, RGBA tint, double radius = 0.0, GPUColorSpace space = GPU_COLOR_SPACE_SRGB, bool premultiplied = false) {
 		double s = self._scale;
-		self.quad(texture, x * s, y * s, width * s, height * s, 0.0, 0.0, 1.0, 1.0, tint, radius * s, radius > 0.0 ? SHIM_PAINT_ROUNDED_TEXTURE : SHIM_PAINT_TEXTURE, 0.0, (int)space);
+		self.quad(texture, premultiplied ? GPU_BLEND_PREMULTIPLIED : GPU_BLEND_ALPHA, x * s, y * s, width * s, height * s, 0.0, 0.0, 1.0, 1.0, tint, radius * s, radius > 0.0 ? SHIM_PAINT_ROUNDED_TEXTURE : SHIM_PAINT_TEXTURE, 0.0, (int)space);
+	}
+
+	/* Clears a logical rectangle to transparent, keeping `outside` in the
+	 * corners a radius rounds off. What was drawn there before is replaced. */
+	public void clear(double x, double y, double width, double height, double radius, RGBA outside) {
+		var blank = self._blank;
+		if (blank == null) {
+			var made = GPUTexture2D.create(self._device, 1, 1, GPU_FORMAT_RGBA8_UNORM);
+			Array<unsigned char> zero = Array(4);
+			for (int index = 0; index < 4; index++) { zero.set(index, (unsigned char)0); }
+			made.uploadBytes(zero, 4);
+			self._blank = made;
+			blank = made;
+		}
+		double s = self._scale;
+		self.quad(blank, GPU_BLEND_NONE, x * s, y * s, width * s, height * s, 0.0, 0.0, 1.0, 1.0, outside, radius * s, SHIM_PAINT_CLEAR, 0.0, (int)GPU_COLOR_SPACE_SRGB);
 	}
 
 	/* An sRGB color as the frame color of `space`: what a frame in that space
@@ -220,7 +254,11 @@ class ShimPainter {
 		var format = renderer.format();
 		if (format != self._format) {
 			self._pipeline.close();
+			self._premultiplied.close();
+			self._replace.close();
 			self._pipeline = ShimPainter.createPipeline(self._device, format);
+			self._premultiplied = ShimPainter.createPipeline(self._device, format, GPU_BLEND_PREMULTIPLIED);
+			self._replace = ShimPainter.createPipeline(self._device, format, GPU_BLEND_NONE);
 			self._format = format;
 		}
 		var vertices = self._vertices.upload(self._stream, self._vertexCount);
@@ -230,7 +268,7 @@ class ShimPainter {
 			if (run.count == 0 || run.clipWidth <= 0 || run.clipHeight <= 0) { continue; }
 			pass.setScissor(run.clipX, run.clipY, run.clipWidth, run.clipHeight);
 			pass.setVertexBuffer(0, vertices, (long)run.first * (long)sizeof(ShimPainterVertex));
-			pass.draw(self._pipeline, run.count, 1, viewport, run.texture, self._sampler, (int)frameSpace);
+			pass.draw(self.pipeline(run.blend), run.count, 1, viewport, run.texture, self._sampler, (int)frameSpace);
 		}
 	}
 
@@ -241,6 +279,10 @@ class ShimPainter {
 		self._vertices.close();
 		self._sampler.close();
 		self._pipeline.close();
+		self._premultiplied.close();
+		self._replace.close();
+		var blank = self._blank;
+		if (blank != null) { blank.close(); self._blank = null; }
 	}
 
 	public void __del__() { self.close(); }
@@ -256,6 +298,13 @@ class ShimPlacer {
 	private Vector<ShimClip> _clips = [];
 	private Vector<ShimPlacement> _placements = [];
 	public ShimPainter? gpu;
+	/* How many materials this pass placed. */
+	public int materials = 0;
+	/* Whether the frame is presented with transparency, so a material's
+	 * rectangle may be cleared; and the window's background, kept in a
+	 * material's rounded corners. */
+	public bool transparent = false;
+	public RGBA background = RGBA(0, 0, 0, 255);
 
 	public ShimPlacer(double width, double height, ShimPainter? gpu) {
 		self.gpu = gpu;
@@ -288,6 +337,16 @@ class ShimPlacer {
 	/* Drawn content that must show among the native controls: what was placed
 	 * before it lies under it, what is placed after lies over it. */
 	public void hole(double x, double y, double width, double height) { self.place(null, x, y, width, height); }
+
+	/* A system material: the platform puts `control` beneath the drawn
+	 * content, and when the frame is presented with transparency it is
+	 * cleared over the material, keeping the background in its corners. */
+	public void material(BtrcShimControl* control, double x, double y, double width, double height, double radius) {
+		self.materials++;
+		self.place(control, x, y, width, height);
+		var gpu = self.gpu;
+		if (self.transparent && gpu != null) { gpu.clear(x, y, width, height, radius, self.background); }
+	}
 
 	/* The native controls and holes of this pass, back to front. */
 	public Vector<ShimPlacement> placements() { return self._placements; }

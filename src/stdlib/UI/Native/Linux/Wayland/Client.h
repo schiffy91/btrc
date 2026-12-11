@@ -40,6 +40,10 @@ struct BtrcWaylandDisplay {
     uint32_t gestures, gesturesName, gestureVersion;
     uint32_t exporterName[2], exporter[2];
     uint32_t dataManager, dataVersion;
+    /* Background blur: ext_background_effect_manager_v1 and the
+     * capabilities it last sent, and org_kde_kwin_blur_manager. */
+    uint32_t effectManager, effectManagerName, effectCapabilities;
+    uint32_t blurManager, blurManagerName;
     BtrcClipboardTransfer *transfers;
     uint32_t textManager;
     BtrcWaylandWindow *windows;
@@ -112,6 +116,12 @@ struct BtrcWaylandWindow {
     unsigned frames;
     uint32_t *pixels;
     BtrcWaylandGPUView *gpuViews;
+    /* The blur behind the window's materials: the protocol object (an
+     * ext_background_effect_surface_v1 or an org_kde_kwin_blur) and the
+     * rectangles last sent, four numbers each, in surface points. */
+    uint32_t backgroundEffect, blur;
+    int *blurRectangles;
+    size_t blurCount;
     BtrcWaylandBuffer *buffers;
     BtrcWaylandEntered *entered;
 };

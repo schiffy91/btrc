@@ -613,6 +613,15 @@ static void removeOutput(BtrcWaylandDisplay *d, uint32_t name) {
     free(out);
 }
 
+/* ext_background_effect_manager_v1.capabilities: which effects it applies now. */
+static bool effectManagerEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
+    (void)id;
+    BtrcWaylandDisplay *d = owner;
+    if (opcode != 0) { return false; }
+    d->effectCapabilities = btrcWaylandUint(event);
+    return event->valid;
+}
+
 static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
     (void)id;
     BtrcWaylandDisplay *d = owner;
@@ -626,6 +635,14 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
             else btrcWaylandRetire(d->wire,manager);
         }
         if (name == d->dialogManagerName) { d->dialogManagerName = 0; }
+        if (name == d->effectManagerName) {
+            destroyRequest(d->wire, d->effectManager, 0);
+            d->effectManager = d->effectManagerName = d->effectCapabilities = 0;
+        }
+        if (name == d->blurManagerName) {
+            btrcWaylandRetire(d->wire, d->blurManager);
+            d->blurManager = d->blurManagerName = 0;
+        }
         if (name == d->subcompositorName) { d->subcompositorName = 0; }
         for (int i = 0; i < 2; ++i) {
             if (name == d->exporterName[i]) {
@@ -701,7 +718,78 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
         return true;
     }
     if (!strcmp(interface, "wl_seat")) { return btrcWaylandSeatBind(d, name, version); }
+    if (!strcmp(interface, "ext_background_effect_manager_v1") && !d->effectManager) {
+        d->effectManagerName = name;
+        return (d->effectManager = bindGlobal(d, name, interface, 1, d, effectManagerEvent)) != 0;
+    }
+    if (!strcmp(interface, "org_kde_kwin_blur_manager") && !d->blurManager) {
+        d->blurManagerName = name;
+        return (d->blurManager = bindGlobal(d, name, interface, 1, d, NULL)) != 0;
+    }
     return true;
+}
+
+int btrcWaylandDisplayBlur(const BtrcWaylandDisplay *d) {
+    if (!d) { return 0; }
+    if (d->effectManager && (d->effectCapabilities & 1u)) { return 2; }
+    return d->blurManager ? 1 : 0;
+}
+
+/* Drops the window's blur object; the next commit removes the blur. */
+static void releaseBlur(BtrcWaylandWindow *w) {
+    BtrcWaylandDisplay *d = w->display;
+    destroyRequest(d->wire, w->backgroundEffect, 0);
+    /* KWin keeps a released blur until the manager unsets it. */
+    if (w->blur && d->blurManager) { btrcWaylandSend(d->wire, d->blurManager, 1, "u", w->surface); }
+    destroyRequest(d->wire, w->blur, 2);
+    w->backgroundEffect = w->blur = 0;
+    free(w->blurRectangles);
+    w->blurRectangles = NULL;
+    w->blurCount = 0;
+}
+
+bool btrcWaylandWindowSetBlur(BtrcWaylandWindow *w, const int *rectangles, size_t count) {
+    BtrcWaylandDisplay *d = w->display;
+    BtrcWaylandWire *wire = d->wire;
+    int protocol = btrcWaylandDisplayBlur(d);
+    if (count == w->blurCount && (count == 0 || !memcmp(rectangles, w->blurRectangles, count * 4 * sizeof *rectangles))) { return true; }
+    if (count == 0) {
+        releaseBlur(w);
+        return btrcWaylandSend(wire, w->surface, 6, "");
+    }
+    if (!protocol || count > SIZE_MAX / (4 * sizeof *rectangles)) { return false; }
+    int *kept = malloc(count * 4 * sizeof *kept);
+    if (!kept) { return false; }
+    memcpy(kept, rectangles, count * 4 * sizeof *kept);
+    /* The region is in the surface's points, below the title bar this client draws. */
+    uint32_t region = btrcWaylandObject(wire, "wl_region", NULL, NULL, 0);
+    bool ok = region && btrcWaylandSend(wire, d->compositor, 1, "u", region);
+    for (size_t i = 0; ok && i < count; i++) {
+        const int *r = rectangles + i * 4;
+        ok = btrcWaylandSend(wire, region, 1, "iiii", r[0], r[1] + w->barHeight, r[2], r[3]);
+    }
+    if (ok && protocol == 2) {
+        if (w->blur) { destroyRequest(wire, w->blur, 2); w->blur = 0; }
+        if (!w->backgroundEffect) {
+            w->backgroundEffect = btrcWaylandObject(wire, "ext_background_effect_surface_v1", NULL, NULL, 0);
+            ok = w->backgroundEffect && btrcWaylandSend(wire, d->effectManager, 1, "uu", w->backgroundEffect, w->surface);
+        }
+        ok = ok && btrcWaylandSend(wire, w->backgroundEffect, 1, "u", region);
+    } else if (ok) {
+        if (w->backgroundEffect) { destroyRequest(wire, w->backgroundEffect, 0); w->backgroundEffect = 0; }
+        if (!w->blur) {
+            w->blur = btrcWaylandObject(wire, "org_kde_kwin_blur", NULL, NULL, 0);
+            ok = w->blur && btrcWaylandSend(wire, d->blurManager, 0, "uu", w->blur, w->surface);
+        }
+        ok = ok && btrcWaylandSend(wire, w->blur, 1, "u", region) && btrcWaylandSend(wire, w->blur, 0, "");
+    }
+    if (region) { destroyRequest(wire, region, 0); }
+    ok = ok && btrcWaylandSend(wire, w->surface, 6, "");
+    free(w->blurRectangles);
+    w->blurRectangles = ok ? kept : NULL;
+    w->blurCount = ok ? count : 0;
+    if (!ok) { free(kept); }
+    return ok;
 }
 
 BtrcWaylandDisplay *btrcWaylandDisplayOpen(void) {
@@ -1450,6 +1538,7 @@ void btrcWaylandWindowDestroy(BtrcWaylandWindow *w) {
     btrcWaylandWindowClosePopup(w);
     while (w->exports) { revokeExport(w->exports); }
     while (w->gpuViews) { btrcWaylandGPUViewDestroy(w->gpuViews); }
+    releaseBlur(w);
     btrcWaylandSeatForget(d, w);
     w->displayFrameActive = false;
     if (w->displayFrameCallback) { btrcWaylandRetire(d->wire, w->displayFrameCallback); w->displayFrameCallback = 0u; }
@@ -1472,6 +1561,8 @@ void btrcWaylandDisplayClose(BtrcWaylandDisplay *d) {
     while (d->windows) { btrcWaylandWindowDestroy(d->windows); }
     while (d->outputs) { removeOutput(d, d->outputs->name); }
     destroyRequest(d->wire, d->colorManager, 0);
+    destroyRequest(d->wire, d->effectManager, 0);
+    btrcWaylandRetire(d->wire, d->blurManager);
     destroyRequest(d->wire, d->fractionalScaleManager, 0);
     destroyRequest(d->wire, d->viewporter, 0);
     btrcWaylandSeatsClose(d);

@@ -1,0 +1,27 @@
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IMaterialView;
+import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Shim.ShimGPUView;
+import Library.UI.Native.Shim.ShimMaterialView;
+
+/* Materials beneath the window's drawn content where the platform has one
+ * that can show through it (Material.h). */
+class MaterialViewProvider {
+	class IMaterialView? tryCreate(MaterialViewKind kind) {
+		var application = (IShimApplication?)GUIApplicationSlot.require();
+		if (application == null) { throw "Material views require an active GUI application"; }
+		if (ShimMaterialView.limitation() != null) { return null; }
+		var view = ShimMaterialView(application.context(), kind);
+		application.adopt(view);
+		return view;
+	}
+
+	class bool showThrough(IGPUView view) {
+		if (ShimMaterialView.limitation() != null) { return false; }
+		IShimGPUView? shim = (IShimGPUView?)view;
+		if (shim == null) { throw "GPU view has no shim implementation"; }
+		shim.showThrough();
+		return true;
+	}
+}

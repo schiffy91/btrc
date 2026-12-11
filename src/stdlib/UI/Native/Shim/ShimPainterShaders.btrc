@@ -16,6 +16,10 @@ const int SHIM_PAINT_ROUNDED = 3;
 const int SHIM_PAINT_BORDER = 4;
 /* The tint times the texture inside a rounded rectangle. */
 const int SHIM_PAINT_ROUNDED_TEXTURE = 5;
+/* Nothing inside a rounded rectangle and the tint outside it, written
+ * premultiplied. Drawn without blending, it clears a material's rectangle to
+ * transparent and keeps the tint, the window's background, in its corners. */
+const int SHIM_PAINT_CLEAR = 6;
 
 /* The color space of a quad's color (ShimPainterVertex.space) and of the
  * frame it is drawn into (shimPainterPixel's frameSpace). The four values
@@ -141,10 +145,13 @@ Float3 shimPainterColor(Float3 light, int space) {
 	} else if (mode == SHIM_PAINT_ROUNDED_TEXTURE) {
 		color = color * sampled;
 		color.a = color.a * shimPainterCoverage(pixel, varyings.rect, varyings.radius);
+	} else if (mode == SHIM_PAINT_CLEAR) {
+		color.a = color.a * (1.0f - shimPainterCoverage(pixel, varyings.rect, varyings.radius));
 	}
 	if (varyings.space != frameSpace) {
 		Float3 converted = shimPainterColor(shimPainterLight(color.xyz, varyings.space), frameSpace);
 		color = Float4(converted.x, converted.y, converted.z, color.a);
 	}
+	if (mode == SHIM_PAINT_CLEAR) { color = Float4(color.x * color.a, color.y * color.a, color.z * color.a, color.a); }
 	return color;
 }

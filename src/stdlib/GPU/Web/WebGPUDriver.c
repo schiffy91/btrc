@@ -1178,7 +1178,7 @@ EM_JS(void, btrcWgInstallSurfaces, (void), {
 EM_JS(void, btrcWgInstallSurfaceConfigure, (void), {
 	var G = Module.btrcGpu;
 	G.surfaceFrame = function(id) { return G.get(id).frameId; };
-	G.surfaceConfigure = function(id, width, height, format, presentMode, extendedRange, readable, colorSpace, errorPtr) {
+	G.surfaceConfigure = function(id, width, height, format, presentMode, extendedRange, readable, transparent, colorSpace, errorPtr) {
 		var surface = G.get(id);
 		var dev = surface.dev;
 		if (dev.lost) { return G.fail(errorPtr, 6, dev.lost); }
@@ -1197,7 +1197,9 @@ EM_JS(void, btrcWgInstallSurfaceConfigure, (void), {
 		/* Extended range is linear sRGB in 16-bit float: 1.0 is SDR white
 		 * and the browser maps values above it to the display's headroom. */
 		var configuration = {
-			device: dev.device, format: canvasFormat, alphaMode: "opaque",
+			/* A transparent canvas lets the page beneath it show through: its
+			 * pixels are premultiplied, as the frames drawn into it are. */
+			device: dev.device, format: canvasFormat, alphaMode: transparent ? "premultiplied" : "opaque",
 			usage: GPUTextureUsage.RENDER_ATTACHMENT | (readable ? GPUTextureUsage.COPY_SRC : 0),
 			colorSpace: extended ? "srgb-linear" : colorSpace === 2 ? "display-p3" : "srgb"
 		};
@@ -1284,7 +1286,7 @@ EM_ASYNC_JS(int, btrcWgFenceWait, (int fence, double milliseconds), { return awa
 EM_JS(void, btrcWgFenceError, (int fence, BtrcGpuError* error), { Module.btrcGpu.fenceError(fence, error); })
 EM_JS(int, btrcWgSurfaceCreate, (int device, const char* selector, BtrcGpuError* error), { return Module.btrcGpu.surfaceCreate(device, selector, error); })
 EM_JS(int, btrcWgSurfaceFrame, (int surface), { return Module.btrcGpu.surfaceFrame(surface); })
-EM_JS(int, btrcWgSurfaceConfigure, (int surface, int width, int height, int format, int presentMode, int extendedRange, int readable, int colorSpace, BtrcGpuError* error), { return Module.btrcGpu.surfaceConfigure(surface, width, height, format, presentMode, extendedRange, readable, colorSpace, error); })
+EM_JS(int, btrcWgSurfaceConfigure, (int surface, int width, int height, int format, int presentMode, int extendedRange, int readable, int transparent, int colorSpace, BtrcGpuError* error), { return Module.btrcGpu.surfaceConfigure(surface, width, height, format, presentMode, extendedRange, readable, transparent, colorSpace, error); })
 EM_JS(int, btrcWgSurfaceAcquire, (int surface, uint32_t* frame, BtrcGpuError* error), { return Module.btrcGpu.surfaceAcquire(surface, frame, error); })
 EM_JS(int, btrcWgSurfaceSpaces, (int surface), { return Module.btrcGpu.canvasSpaces(Module.btrcGpu.get(surface).dev); })
 EM_JS(void, btrcWgSurfaceDestroy, (int surface), { Module.btrcGpu.surfaceDestroy(surface); })
@@ -1917,7 +1919,7 @@ static BtrcGpuSurface* wg_surface_create(BtrcGpuDevice* device, const BtrcGpuSur
 }
 
 static bool wg_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceConfiguration* configuration, BtrcGpuError* error) {
-    return btrcWgSurfaceConfigure(surface->id, (int)configuration->width, (int)configuration->height, (int)configuration->format, (int)configuration->presentMode, configuration->extendedRange ? 1 : 0, configuration->readable ? 1 : 0, (int)configuration->colorSpace, error) != 0;
+    return btrcWgSurfaceConfigure(surface->id, (int)configuration->width, (int)configuration->height, (int)configuration->format, (int)configuration->presentMode, configuration->extendedRange ? 1 : 0, configuration->readable ? 1 : 0, configuration->transparent ? 1 : 0, (int)configuration->colorSpace, error) != 0;
 }
 
 static bool wg_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
@@ -1946,7 +1948,8 @@ static void wg_surface_destroy(BtrcGpuSurface* surface) {
 static bool wg_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
     if (btrcWgDeviceLost(surface->device->id, error) != 0) { return false; }
     capabilities->colorSpaces = (uint32_t)btrcWgSurfaceSpaces(surface->id);
-    capabilities->reserved = 0u;
+    /* Every WebGPU canvas takes alphaMode "premultiplied". */
+    capabilities->transparent = 1u;
     return true;
 }
 

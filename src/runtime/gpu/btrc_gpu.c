@@ -2325,6 +2325,13 @@ bool btrc_gpu_surface_configure(BtrcGpuSurface* handle, const BtrcGpuSurfaceConf
     if (configuration->colorSpace > BTRC_GPU_COLOR_SPACE_SRGB && surface->device->driver->surface_capabilities == NULL) {
         return front_fail(error, BTRC_GPU_UNSUPPORTED, "the %s backend presents sRGB only; color space %u is unavailable", front_backend_name(surface->device->driver->backend), (unsigned)configuration->colorSpace);
     }
+    if (configuration->transparent) {
+        BtrcGpuSurfaceCapabilities capabilities;
+        memset(&capabilities, 0, sizeof capabilities);
+        if (surface->device->driver->surface_capabilities == NULL || !surface->device->driver->surface_capabilities(surface->backend, &capabilities, error) || capabilities.transparent == 0u) {
+            return front_fail(error, BTRC_GPU_UNSUPPORTED, "the %s backend's surface here presents opaque frames only", front_backend_name(surface->device->driver->backend));
+        }
+    }
     front_retire_frame(surface, true);
     if (!surface->device->driver->surface_configure(surface->backend, configuration, error)) {
         surface->configured = false;

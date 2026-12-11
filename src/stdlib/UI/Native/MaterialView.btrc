@@ -1,11 +1,11 @@
 //! Creates native translucent materials where the system has them.
 //!
 //! @platform macos full NSGlassEffectView (Liquid Glass) for bars, popovers and sheets on macOS 26 and later; NSVisualEffectView for every other kind and on older systems.
-//! @platform ios partial The window's content is one GPU surface beneath every native control, so a material cannot sit behind GPU content; `tryCreate` returns null.
-//! @platform linux partial The GPU swapchain is opaque, so a compositor blur behind the window cannot show; `tryCreate` returns null.
-//! @platform windows partial The GPU swapchain is opaque, so a DWM system backdrop cannot show through the client area; `tryCreate` returns null.
-//! @platform android partial The window's content is one GPU surface beneath every native control; `tryCreate` returns null.
-//! @platform web partial The canvas is opaque, so a backdrop filter behind it has nothing to show; `tryCreate` returns null.
+//! @platform ios full UIGlassEffect (Liquid Glass) for bars, popovers and sheets on iOS 26 and later; a UIBlurEffect system material for every other kind and on older systems. Both lie beneath the window's Metal layer, which then presents with premultiplied alpha.
+//! @platform linux partial The compositor's blur behind the window (ext-background-effect-v1, or KWin's org_kde_kwin_blur) under a premultiplied Vulkan swapchain. Where the compositor offers neither, `tryCreate` returns null.
+//! @platform windows partial A Win32 Vulkan surface composites opaque frames only, so a DWM system backdrop cannot show through the client area; `tryCreate` returns null.
+//! @platform android partial The system's blur behind the window (API 31 and later), in an activity whose theme is translucent and while the system allows cross-window blur; otherwise `tryCreate` returns null. Kinds that blend within the window blur what is behind it too.
+//! @platform web full A `<div>` with CSS `backdrop-filter` beneath the canvas, which then presents with premultiplied alpha. Where the browser has no `backdrop-filter`, `tryCreate` returns null.
 
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.IMaterialView;

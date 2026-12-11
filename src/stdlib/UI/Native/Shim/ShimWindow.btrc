@@ -207,6 +207,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	private string _title;
 	private bool _software = false;
 	private bool _showingSoftware = false;
+	/* How many system materials the last pass placed. While there are any,
+	 * the window presents with premultiplied alpha where it can, and each
+	 * material's rectangle of the frame is cleared so the material beneath
+	 * shows through. */
+	private int _materials = 0;
 	private bool _visible = false;
 	private bool _requestedVisible = false;
 	private bool _focusObserved = false;
@@ -726,6 +731,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			green = (double)cleared.y;
 			blue = (double)cleared.z;
 		}
+		/* A material placed in the last pass needs a transparent frame, and the
+		 * frame stays opaque where the surface cannot present one. */
+		if (!offscreen) { presenter.setTransparent(self._materials > 0); }
 		var availability = renderer.beginFrame(red, green, blue, 1.0);
 		if (availability == GPU_SURFACE_FRAME_UNAVAILABLE) {
 			self._frameFailures++;
@@ -748,7 +756,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		}
 		painter.beginFrame(surface.pixelWidth(), surface.pixelHeight(), scale);
 		self._host.paintedSpace = GPU_COLOR_SPACE_SRGB;
-		self.place(painter);
+		self.place(painter, offscreen || presenter.isTransparent());
 		self._wakeAt = self._host.wakeSeconds >= 0.0 ? ShimClock.after(self._host.wakeSeconds) : 0ULL;
 		painter.render(renderer, frameSpace);
 		/* The views painted now render in another space than the swapchain
@@ -780,11 +788,17 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 
 	/* One pass over the views: every native control is handed to GTK with its
 	 * frame, back to front, and with `gpu` the drawn content is composed. */
-	private void place(ShimPainter? gpu) {
+	private void place(ShimPainter? gpu, bool transparent = false) {
 		if (self._window == null) { return; }
 		var placer = ShimPlacer(self._host.width, self._host.height, gpu);
+		placer.transparent = transparent;
+		placer.background = self.background();
 		var root = self._root;
 		if (root != null && root.node().visible) { root.paint(placer, root.node().x, root.node().y); }
+		/* A material came or went: the next frame presents with or without
+		 * transparency, and clears or keeps its rectangle accordingly. */
+		if ((placer.materials > 0) != (self._materials > 0)) { self._host.invalidation.mark(); }
+		self._materials = placer.materials;
 		btrcShimWindowBeginPlacement(self._window);
 		for placement in placer.placements() {
 			var clip = placement.clip;

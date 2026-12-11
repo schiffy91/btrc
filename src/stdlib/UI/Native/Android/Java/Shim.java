@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.res.TypedArray;
 import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.view.PointerIcon;
@@ -35,6 +36,7 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.SurfaceTexture;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -54,6 +56,7 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -103,7 +106,9 @@ public final class Shim {
     private static volatile int heldModifiers;
     static int modState() { return heldModifiers; }
 
-    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12, CANVAS = 13;
+    static final int BUTTON = 1, LABEL = 2, SPINNER = 3, LEVEL = 4, SLIDER = 5, SELECT = 6, TEXT = 7, PICTURE = 8, FILL = 9, SCROLLBAR = 10, WEB = 11, FRAME = 12, CANVAS = 13, MATERIAL = 14;
+    /* How far the screen behind a window with materials is blurred, in points. */
+    static final float MATERIAL_BLUR = 30.0f;
 
     private static ShimActivity activity;
     private static Handler ui;
@@ -218,7 +223,7 @@ public final class Shim {
     static final class Window extends FrameLayout {
         final int id;
         String title;
-        final SurfaceView content;
+        final View content;
         volatile Surface surface;
         final CountDownLatch surfaceReady = new CountDownLatch(1);
         final ArrayList<Slot> placedSlots = new ArrayList<>();
@@ -233,6 +238,7 @@ public final class Shim {
         Choreographer.FrameCallback frameCallback;
         boolean liveResizing;
         Runnable liveResizeEndTask;
+        boolean materialsShown;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -240,27 +246,67 @@ public final class Shim {
             this.title = title;
             setFocusable(true);
             setFocusableInTouchMode(true);
-            content = new SurfaceView(context);
-            content.getHolder().setFormat(PixelFormat.RGBA_8888);
-            content.getHolder().addCallback(new SurfaceHolder.Callback() {
-                @Override
-                public void surfaceCreated(SurfaceHolder holder) {
-                    surface = holder.getSurface();
-                    surfaceReady.countDown();
-                }
+            /* A SurfaceView's surface lies behind the window, so a blur of
+             * what is behind the window would blur it too. In an activity
+             * that can show materials the content is a TextureView, which
+             * draws within the window and lets its alpha through. */
+            if (translucentAbove31(context)) {
+                TextureView texture = new TextureView(context);
+                texture.setOpaque(false);
+                texture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                    @Override
+                    public void onSurfaceTextureAvailable(SurfaceTexture frames, int width, int height) {
+                        surface = new Surface(frames);
+                        surfaceReady.countDown();
+                        pushWindow(Window.this, WINDOW_PIXEL_SIZE_CHANGED);
+                        pushWindow(Window.this, WINDOW_EXPOSED);
+                    }
 
-                @Override
-                public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                    surface = holder.getSurface();
-                    pushWindow(Window.this, WINDOW_PIXEL_SIZE_CHANGED);
-                    pushWindow(Window.this, WINDOW_EXPOSED);
-                }
+                    @Override
+                    public void onSurfaceTextureSizeChanged(SurfaceTexture frames, int width, int height) {
+                        pushWindow(Window.this, WINDOW_PIXEL_SIZE_CHANGED);
+                        pushWindow(Window.this, WINDOW_EXPOSED);
+                    }
 
-                @Override
-                public void surfaceDestroyed(SurfaceHolder holder) {
-                    surface = null;
-                }
-            });
+                    @Override
+                    public boolean onSurfaceTextureDestroyed(SurfaceTexture frames) {
+                        Surface gone = surface;
+                        surface = null;
+                        if (gone != null) {
+                            gone.release();
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public void onSurfaceTextureUpdated(SurfaceTexture frames) {
+                    }
+                });
+                content = texture;
+            } else {
+                SurfaceView view = new SurfaceView(context);
+                view.getHolder().setFormat(PixelFormat.RGBA_8888);
+                view.getHolder().addCallback(new SurfaceHolder.Callback() {
+                    @Override
+                    public void surfaceCreated(SurfaceHolder holder) {
+                        surface = holder.getSurface();
+                        surfaceReady.countDown();
+                    }
+
+                    @Override
+                    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                        surface = holder.getSurface();
+                        pushWindow(Window.this, WINDOW_PIXEL_SIZE_CHANGED);
+                        pushWindow(Window.this, WINDOW_EXPOSED);
+                    }
+
+                    @Override
+                    public void surfaceDestroyed(SurfaceHolder holder) {
+                        surface = null;
+                    }
+                });
+                content = view;
+            }
             addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         }
 
@@ -1788,6 +1834,12 @@ public final class Shim {
                     case CANVAS:
                         control.view = new ShimCanvas(activity);
                         break;
+                    case MATERIAL:
+                        /* It draws nothing and takes no touch: the blur is the
+                         * screen's behind the window, seen where the frame on
+                         * the surface below the window is transparent. */
+                        control.view = new View(activity);
+                        break;
                     case FILL:
                         control.view = new View(activity);
                         break;
@@ -2147,6 +2199,7 @@ public final class Shim {
                 ArrayList<Slot> before = new ArrayList<>(window.placedSlots);
                 ArrayList<Slot> now = new ArrayList<>();
                 ArrayList<Rect> holes = new ArrayList<>();
+                boolean materials = false;
                 /* Holes cut the controls placed before them: walk front to back. */
                 for (int index = handles.length - 1; index >= 0; index--) {
                     int base = index * 8;
@@ -2163,6 +2216,7 @@ public final class Shim {
                     if (control == null) {
                         continue;
                     }
+                    materials |= control.kind == MATERIAL;
                     Slot slot = control.slot;
                     if (control.window != window) {
                         if (control.window != null) {
@@ -2209,8 +2263,70 @@ public final class Shim {
                 }
                 window.placedSlots.clear();
                 window.placedSlots.addAll(now);
+                showMaterials(window, materials);
             }
         });
+    }
+
+    /** Why the activity's windows cannot show materials now, or null. A
+     * material is the screen behind the activity's window, blurred: a view
+     * has no blur of what is drawn beneath it (RenderEffect blurs a view's
+     * own drawing), so the window must be translucent and the system must
+     * blur across windows (API 31 and later). */
+    static String materialLimitation() {
+        return onUi(new Callable<String>() {
+            @Override
+            public String call() {
+                return materialLimitation(activity);
+            }
+        });
+    }
+
+    private static String materialLimitation(Context context) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return "blurring the screen behind a window needs Android 12 (API 31)";
+        }
+        if (!translucentAbove31(context)) {
+            return "the activity's theme is not translucent (windowIsTranslucent), so nothing behind its window shows";
+        }
+        WindowManager manager = context.getSystemService(WindowManager.class);
+        return manager != null && manager.isCrossWindowBlurEnabled() ? null : "the system has cross-window blur off";
+    }
+
+    /* Whether windows here can blur what is behind them when the system
+     * allows it, which can change while they are open (battery saving). */
+    private static boolean translucentAbove31(Context context) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return false;
+        }
+        TypedArray attributes = context.getTheme().obtainStyledAttributes(new int[] {android.R.attr.windowIsTranslucent});
+        boolean translucent = attributes.getBoolean(0, false);
+        attributes.recycle();
+        return translucent;
+    }
+
+    /* While the shown window has a material placed, everything behind the
+     * activity's window is blurred. UI thread. */
+    private static void showMaterials(Window window, boolean shown) {
+        /* A blur behind the window would blur a SurfaceView's content too. */
+        shown &= window.content instanceof TextureView;
+        if (window.materialsShown == shown || Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        window.materialsShown = shown;
+        boolean any = false;
+        for (int index = 0; index < windows.size(); index++) {
+            any |= windows.valueAt(index).materialsShown;
+        }
+        android.view.Window system = activity.getWindow();
+        WindowManager.LayoutParams attributes = system.getAttributes();
+        if (any) {
+            attributes.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+        } else {
+            attributes.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+        }
+        attributes.setBlurBehindRadius(any ? pixels(MATERIAL_BLUR) : 0);
+        system.setAttributes(attributes);
     }
 
     /** The window's controls as the system draws them, over nothing: RGBA rows, premultiplied. */
