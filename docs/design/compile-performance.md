@@ -6718,7 +6718,10 @@ the reference took 7:20 wall, 420 s user, 1.98 GB peak PSS (optimize
 3.29 GB peak PSS (optimize 124.7 s). The BtrccMain C was the same once each
 tree's own path was normalized, and all 1,147 programs of the C output
 parity manifest gave the same C through both compilers, the head at one
-worker and at four.
+worker and at four. On the Mac, on a quieter machine, MacOSMain with no
+cache: the reference took 422.8 s wall, 407 s user, 6.49e12 instructions,
+2.45 GB max RSS; the head took 280.7 s wall, 300 s user, 4.00e12
+instructions, 2.45 GB max RSS for the owner, with the same C.
 
 ### What remains
 
