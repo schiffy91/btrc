@@ -182,6 +182,7 @@ def test_webgpu_driver_is_a_web_only_source_of_the_driver_module() -> None:
         # Its EM_JS blocks end with the semicolon Emscripten documents, which
         # the link plan allows on the Web.
         ("src/stdlib/UI/Native/Web/WebDom.c", ("-Wno-extra-semi",)),
+        ("src/stdlib/UI/Native/Web/WebDomMaterial.c", ("-Wno-extra-semi",)),
     ],
 )
 def test_web_sources_compile_as_strict_c11_with_emscripten(tmp_path: Path, source: str, extra: tuple[str, ...]) -> None:

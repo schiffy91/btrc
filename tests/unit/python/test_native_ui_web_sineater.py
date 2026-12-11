@@ -695,8 +695,9 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
         "WebDom.h",
         "WebDomCanvas2D.h",
         "WebDomFrame.h",
+        "WebDomMaterial.h",
     ]
-    assert len(web_bindings) == 6
+    assert len(web_bindings) == 7
     for binding in web_bindings:
         header_text = (ui_root / binding.header).read_text(encoding="utf-8")
         for sym in binding.symbols:

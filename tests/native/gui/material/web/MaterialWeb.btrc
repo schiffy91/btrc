@@ -1,0 +1,46 @@
+// What the Web's material stands on: a canvas presenting with premultiplied
+// alpha (GPUSurfaceRenderer.setTransparent) over a <div> whose CSS
+// backdrop-filter blurs the stripes beneath it, as WebDomMaterial.c styles
+// a material. The page lays out the stripes, the material and the canvas.
+// The program presents a transparent frame, then half-transparent green,
+// then opaque green, and the test's DevTools driver captures the page at
+// each BTRC_WEB_PROBE. Defines webMain for tests/harness/webgpu_browser.py.
+
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.Web.WebCanvasSurface;
+
+import ./Probe.btrc;
+
+/* One frame of premultiplied `green` at `alpha`, presented, then a pause in
+ * which the browser composites it and the test captures the page. */
+bool show(GPUSurfaceRenderer renderer, string tag, double green, double alpha) {
+	if (renderer.beginFrame(0.0, green * alpha, 0.0, alpha) != GPU_SURFACE_FRAME_READY) {
+		print(f"FAIL {tag}: no frame: {renderer.error()}");
+		return false;
+	}
+	if (!renderer.present()) {
+		print(f"FAIL {tag}: not presented: {renderer.error()}");
+		return false;
+	}
+	materialProbeWait(300);
+	print(f"BTRC_WEB_PROBE {tag}");
+	materialProbeWait(1500);
+	return true;
+}
+
+int webMain() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	var renderer = GPUSurfaceRenderer.forSurface(device, WebCanvasSurface.source("#view"), false);
+	renderer.resize(320, 200);
+	print(f"supports transparency {renderer.supportsTransparency()}");
+	print(f"set transparent {renderer.setTransparent(true)}");
+	bool shown = show(renderer, "clear", 0.0, 0.0) && show(renderer, "half", 1.0, 0.5) && show(renderer, "opaque", 1.0, 1.0);
+	renderer.close();
+	device.close();
+	return shown ? 0 : 1;
+}

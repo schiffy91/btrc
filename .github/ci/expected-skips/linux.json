@@ -867,6 +867,7 @@
       "files": [
         "tests/unit/python/test_gpu_webgpu_driver.py",
         "tests/unit/python/test_media_dsp_parity.py",
+        "tests/unit/python/test_native_ui_material_web.py",
         "tests/unit/python/test_native_ui_theme_appearance_web.py"
       ],
       "nodes": [
