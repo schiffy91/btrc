@@ -1,0 +1,442 @@
+//! The command buffer a frame records into.
+//!
+//! Storage is allocated up front and only grows in `reset`, after a frame
+//! that outgrew it, so recording allocates nothing in the steady state.
+//!
+//! @example
+//!     import Library.UI.Layout.BoundingBox;
+//!     import Library.UI.Render.UIRenderCommand;
+//!     import Library.UI.Render.UIRenderCommandBuffer;
+//!
+//!     var commands = UIRenderCommandBuffer();
+//!     commands.reset();
+//!     var card = BoundingBoxes.of(10.0f, 10.0f, 120.0f, 80.0f);
+//!     commands.rectangle(card, UIColors.hex(0x1C1C1EFF), 12.0f, 1);
+//!     commands.shadow(card, UIColors.hex(0x00000066), 16.0f, 12.0f, 0.0f, 4.0f, 0);
+//!     commands.sortByZ();
+//!     if (commands.length != 2 || commands.command(0).kind != UI_COMMAND_SHADOW) { return 1; }
+
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Render.UIRenderCommand;
+
+/// A growable flat array of `UIRenderCommand` values for one frame.
+class UIRenderCommandBuffer {
+	private UIRenderCommand* _commands = null;
+	private UIRenderCommand* _scratch = null;
+	private int _capacity = 0;
+	private int _count = 0;
+	private int _wanted = 0;
+	private int _clipDepth = 0;
+	private char* _textBytes = null;
+	private int _textCapacity = 0;
+	private int _textUsed = 0;
+	private int _wantedText = 0;
+	/// Commands left out of the last frame because the buffer was full; the
+	/// next `reset` grows the buffer to fit them.
+	public int dropped = 0;
+
+	/// A buffer for `capacity` commands.
+	///
+	/// @param capacity commands per frame before the buffer grows
+	public UIRenderCommandBuffer(int capacity = 16384) {
+		self.allocate(capacity < 16 ? 16 : capacity);
+		self.allocateText(capacity < 16 ? 512 : capacity * 32);
+	}
+
+	private void allocateText(int capacity) {
+		free(self._textBytes);
+		self._textCapacity = capacity;
+		self._textBytes = (char*)__btrc_safe_calloc((size_t)capacity, sizeof(char));
+	}
+
+	private void allocate(int capacity) {
+		free(self._commands);
+		free(self._scratch);
+		self._capacity = capacity;
+		self._commands = (UIRenderCommand*)__btrc_safe_calloc((size_t)capacity, sizeof(UIRenderCommand));
+		self._scratch = (UIRenderCommand*)__btrc_safe_calloc((size_t)capacity, sizeof(UIRenderCommand));
+	}
+
+	/// Empties the buffer for a new frame, growing it first if the last
+	/// frame recorded more than it held.
+	public void reset() {
+		if (self._wanted > self._capacity) {
+			int capacity = self._capacity;
+			while (capacity < self._wanted) { capacity *= 2; }
+			self.allocate(capacity);
+		}
+		if (self._wantedText > self._textCapacity) {
+			int capacity = self._textCapacity;
+			while (capacity < self._wantedText) { capacity *= 2; }
+			self.allocateText(capacity);
+		}
+		self.clear();
+	}
+
+	/// Empties the buffer without growing it. O(1).
+	@alloc(none)
+	public void clear() {
+		self._count = 0;
+		self._wanted = 0;
+		self._clipDepth = 0;
+		self._textUsed = 0;
+		self._wantedText = 0;
+		self.dropped = 0;
+	}
+
+	/// A command of `kind` in `box` with every other field zero.
+	///
+	/// @param kind what it draws
+	/// @param box where, in points
+	/// @param z its draw order
+	/// @returns the command, for the caller to fill and `add`
+	@alloc(none)
+	class UIRenderCommand blank(UIRenderCommandKind kind, BoundingBox box, int z) {
+		UIRenderCommand command;
+		memset(&command, 0, sizeof(UIRenderCommand));
+		command.kind = kind;
+		command.box = box;
+		command.z = z;
+		command.shape = UI_SHAPE_ROUNDED;
+		command.uv = Float4(0.0f, 0.0f, 1.0f, 1.0f);
+		command.image = -1;
+		return command;
+	}
+
+	/// Appends a command as it is; the recording methods below build one
+	/// and call this.
+	///
+	/// @param command the command
+	/// @returns its index, or -1 when the buffer is full this frame
+	@alloc(none)
+	public int add(UIRenderCommand command) {
+		self._wanted++;
+		if (self._count >= self._capacity) {
+			self.dropped++;
+			return -1;
+		}
+		command.order = self._count;
+		self._commands[self._count] = command;
+		self._count++;
+		return self._count - 1;
+	}
+
+	/// A filled rectangle of one colour with the same radius at every corner.
+	///
+	/// @param box where, in points
+	/// @param color the fill
+	/// @param radius the corner radius in points
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int rectangle(BoundingBox box, Float4 color, float radius = 0.0f, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_RECTANGLE, box, z);
+		command.color = color;
+		command.endColor = color;
+		command.radii = Float4(radius, radius, radius, radius);
+		return self.add(command);
+	}
+
+	/// A filled rectangle with its own radius at each corner and a corner shape.
+	///
+	/// @param box where, in points
+	/// @param color the fill
+	/// @param radii top-left, top-right, bottom-right and bottom-left radii
+	/// @param shape rounded or squircle corners
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int shapedRectangle(BoundingBox box, Float4 color, Float4 radii, UIShape shape, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_RECTANGLE, box, z);
+		command.color = color;
+		command.endColor = color;
+		command.radii = radii;
+		command.shape = shape;
+		return self.add(command);
+	}
+
+	/// A rectangle filled with a linear gradient.
+	///
+	/// @param box where, in points
+	/// @param from the colour where the gradient starts
+	/// @param to the colour where it ends
+	/// @param angle the direction in radians; 0 runs left to right, pi/2 top to bottom
+	/// @param radius the corner radius in points
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int gradient(BoundingBox box, Float4 from, Float4 to, float angle, float radius = 0.0f, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_RECTANGLE, box, z);
+		command.color = from;
+		command.endColor = to;
+		command.gradientAngle = angle;
+		command.radii = Float4(radius, radius, radius, radius);
+		return self.add(command);
+	}
+
+	/// An outline inside the box.
+	///
+	/// @param box the outer edge, in points
+	/// @param color the stroke colour
+	/// @param width the stroke width in points
+	/// @param radius the outer corner radius in points
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int border(BoundingBox box, Float4 color, float width, float radius = 0.0f, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_BORDER, box, z);
+		command.color = color;
+		command.endColor = color;
+		command.borderWidth = width;
+		command.radii = Float4(radius, radius, radius, radius);
+		return self.add(command);
+	}
+
+	/// A soft shadow of a rounded rectangle.
+	///
+	/// @param box the rectangle that casts it, in points
+	/// @param color the shadow colour at its darkest
+	/// @param blur the blur radius in points
+	/// @param radius the rectangle's corner radius in points
+	/// @param offsetX how far right the shadow falls
+	/// @param offsetY how far down the shadow falls
+	/// @param z the draw order; usually below the rectangle's
+	/// @param spread how far the shadow grows past the rectangle
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int shadow(BoundingBox box, Float4 color, float blur, float radius, float offsetX, float offsetY, int z = 0, float spread = 0.0f) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_SHADOW, box, z);
+		command.color = color;
+		command.endColor = color;
+		command.blur = blur;
+		command.spread = spread;
+		command.offsetX = offsetX;
+		command.offsetY = offsetY;
+		command.radii = Float4(radius, radius, radius, radius);
+		return self.add(command);
+	}
+
+	/// One line of text, its top-left at the box's corner. The buffer copies
+	/// the line's bytes.
+	///
+	/// @param box the line's box; text is drawn from its left edge, its
+	/// baseline placed from the font's ascent below the top
+	/// @param text the string
+	/// @param start the line's first byte
+	/// @param length the line's length in bytes
+	/// @param font the font's number in the glyph atlas
+	/// @param size the font size in points
+	/// @param color the text colour
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int text(BoundingBox box, string text, int start, int length, int font, float size, Float4 color, int z = 0) {
+		if (start < 0 || length < 0) { throw "UIRenderCommandBuffer: text range is negative"; }
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_TEXT, box, z);
+		self._wantedText += length + 1;
+		if (self._textUsed + length + 1 > self._textCapacity) {
+			self._wanted++;
+			self.dropped++;
+			return -1;
+		}
+		for (int offset = 0; offset < length; offset++) { self._textBytes[self._textUsed + offset] = text[start + offset]; }
+		self._textBytes[self._textUsed + length] = (char)0;
+		command.textStart = self._textUsed;
+		command.textLength = length;
+		self._textUsed += length + 1;
+		command.font = font;
+		command.fontSize = size;
+		command.color = color;
+		command.endColor = color;
+		return self.add(command);
+	}
+
+	/// Every line of a solved text element, each placed by its alignment.
+	///
+	/// @param arena the arena that solved the element
+	/// @param element the text element's index in the solved frame
+	/// @param color the text colour
+	/// @param z the draw order
+	/// @returns how many line commands were recorded
+	@alloc(none)
+	public int textElement(UILayoutArena arena, int element, Float4 color, int z = 0) {
+		var solved = arena.element(element);
+		if (!solved.isText) { return 0; }
+		string content = arena.textAt(element);
+		float lineHeight = arena.lineHeight(element);
+		int recorded = 0;
+		for (int index = 0; index < solved.lineCount; index++) {
+			var line = arena.line(element, index);
+			float left = solved.x;
+			float free = solved.width - line.width;
+			if (free > 0.0f && solved.textAlign == UI_ALIGN_CENTER) { left += free * 0.5f; }
+			if (free > 0.0f && solved.textAlign == UI_ALIGN_END) { left += free; }
+			var box = BoundingBoxes.of(left, solved.y + (float)index * lineHeight, line.width, lineHeight);
+			if (self.text(box, content, line.start, line.length, solved.font, solved.fontSize, color, z) >= 0) { recorded++; }
+		}
+		return recorded;
+	}
+
+	/// An image registered with the renderer, stretched to the box.
+	///
+	/// @param box where, in points
+	/// @param image the image's number from `UIGPURenderer.addImage`
+	/// @param tint multiplies the image; white leaves it as it is
+	/// @param radius the corner radius in points
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int image(BoundingBox box, int image, Float4 tint, float radius = 0.0f, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_IMAGE, box, z);
+		command.image = image;
+		command.color = tint;
+		command.endColor = tint;
+		command.radii = Float4(radius, radius, radius, radius);
+		return self.add(command);
+	}
+
+	/// A single-colour icon registered with the renderer.
+	///
+	/// @param box where, in points
+	/// @param icon the icon's number from `UIGPURenderer.addIcon`
+	/// @param color the icon colour
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int icon(BoundingBox box, int icon, Float4 color, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_ICON, box, z);
+		command.image = icon;
+		command.color = color;
+		command.endColor = color;
+		return self.add(command);
+	}
+
+	/// Starts clipping to the box, inside any clip already active, with
+	/// optional rounded corners.
+	///
+	/// @param box the clip region, in points
+	/// @param radius the clip's corner radius in points
+	/// @param z the draw order; the clip applies to commands recorded until
+	/// `clipEnd`, whatever their z
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int clipBegin(BoundingBox box, float radius = 0.0f, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_CLIP_BEGIN, box, z);
+		command.radii = Float4(radius, radius, radius, radius);
+		self._clipDepth++;
+		return self.add(command);
+	}
+
+	/// Ends the innermost clip.
+	///
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int clipEnd(int z = 0) {
+		if (self._clipDepth == 0) { throw "UIRenderCommandBuffer: clipEnd without clipBegin"; }
+		self._clipDepth--;
+		return self.add(UIRenderCommandBuffer.blank(UI_COMMAND_CLIP_END, BoundingBoxes.empty(), z));
+	}
+
+	/// Hands the box to the renderer's custom drawer, with a key that says
+	/// what to draw.
+	///
+	/// @param box where, in points
+	/// @param key the caller's number for the content
+	/// @param z the draw order
+	/// @returns the command's index, or -1 when the buffer is full
+	@alloc(none)
+	public int custom(BoundingBox box, int key, int z = 0) {
+		var command = UIRenderCommandBuffer.blank(UI_COMMAND_CUSTOM, box, z);
+		command.custom = key;
+		return self.add(command);
+	}
+
+	/// Sorts the commands by z, keeping recording order among equal z: a
+	/// stable merge sort through a preallocated scratch array. Clip
+	/// commands keep their recording position relative to the commands they
+	/// enclose only when those share their z.
+	@alloc(none)
+	public void sortByZ() {
+		bool sorted = true;
+		for (int index = 1; index < self._count; index++) {
+			if (self._commands[index].z < self._commands[index - 1].z) {
+				sorted = false;
+				break;
+			}
+		}
+		if (sorted) { return; }
+		UIRenderCommand* source = self._commands;
+		UIRenderCommand* target = self._scratch;
+		for (int width = 1; width < self._count; width *= 2) {
+			for (int left = 0; left < self._count; left += 2 * width) {
+				int middle = left + width < self._count ? left + width : self._count;
+				int right = left + 2 * width < self._count ? left + 2 * width : self._count;
+				int a = left;
+				int b = middle;
+				int out = left;
+				while (a < middle && b < right) {
+					if (source[b].z < source[a].z) {
+						target[out] = source[b];
+						b++;
+					} else {
+						target[out] = source[a];
+						a++;
+					}
+					out++;
+				}
+				while (a < middle) {
+					target[out] = source[a];
+					a++;
+					out++;
+				}
+				while (b < right) {
+					target[out] = source[b];
+					b++;
+					out++;
+				}
+			}
+			UIRenderCommand* swap = source;
+			source = target;
+			target = swap;
+		}
+		self._commands = source;
+		self._scratch = target;
+	}
+
+	/// A text command's string: a copy in the buffer, valid until `reset`.
+	///
+	/// @param command a command from this buffer
+	/// @returns its text, or "" for another kind
+	@alloc(none)
+	public string textOf(UIRenderCommand command) {
+		if (command.kind != UI_COMMAND_TEXT || command.textStart < 0 || command.textStart + command.textLength >= self._textCapacity) { return ""; }
+		return (string)(self._textBytes + command.textStart);
+	}
+
+	/// How many commands the buffer holds.
+	public int length {
+		get { return self._count; }
+	}
+
+	/// One command.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns a copy of the command
+	@alloc(none)
+	public UIRenderCommand command(int index) {
+		if (index < 0 || index >= self._count) { throw "UIRenderCommandBuffer: command index out of range"; }
+		return self._commands[index];
+	}
+
+	/// Frees the storage.
+	public void __del__() {
+		free(self._commands);
+		free(self._scratch);
+		free(self._textBytes);
+		self._commands = null;
+		self._scratch = null;
+		self._textBytes = null;
+	}
+}

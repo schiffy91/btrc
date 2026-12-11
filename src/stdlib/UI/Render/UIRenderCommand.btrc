@@ -1,0 +1,130 @@
+//! Render commands: flat values that say what to draw in a box.
+//!
+//! A frame's commands live in a `UIRenderCommandBuffer`. Each one carries
+//! its box in logical points, its z order, colours (straight alpha, sRGB
+//! components from 0 to 1, in a `Float4` of red, green, blue and alpha),
+//! corner radii and, for text, images and icons, what to sample.
+//!
+//! @example
+//!     import Library.UI.Render.UIRenderCommand;
+//!
+//!     Float4 accent = UIColors.hex(0x0A84FFFF);
+//!     if (accent.w != 1.0f || UIColors.rgba(255, 0, 0, 255).x != 1.0f) { return 1; }
+
+import Library.UI.Layout.BoundingBox;
+
+/// What a command draws.
+enum UIRenderCommandKind {
+	/// A filled rectangle: square, rounded or squircle corners, a solid
+	/// colour or a linear gradient.
+	UI_COMMAND_RECTANGLE,
+	/// The outline of a rectangle, `borderWidth` points wide, inside the box.
+	UI_COMMAND_BORDER,
+	/// A soft shadow under a rectangle, offset and blurred.
+	UI_COMMAND_SHADOW,
+	/// One line of text from a string, through the glyph atlas.
+	UI_COMMAND_TEXT,
+	/// An image registered with the renderer, stretched to the box.
+	UI_COMMAND_IMAGE,
+	/// A single-colour icon registered with the renderer, tinted.
+	UI_COMMAND_ICON,
+	/// Starts clipping later commands to the box (intersected with any
+	/// clip already active) until the matching clip end.
+	UI_COMMAND_CLIP_BEGIN,
+	/// Ends the innermost clip.
+	UI_COMMAND_CLIP_END,
+	/// Asks the renderer's custom drawer to draw into the box. It splits
+	/// the batch.
+	UI_COMMAND_CUSTOM
+};
+
+/// The outline a rectangle follows at its corners.
+enum UIShape {
+	/// Circular arcs of the corner radii.
+	UI_SHAPE_ROUNDED,
+	/// A continuous-curvature superellipse corner, as macOS and iOS draw
+	/// app icons and controls.
+	UI_SHAPE_SQUIRCLE
+};
+
+/// One drawing instruction. Fields a kind does not use are zero.
+struct UIRenderCommand {
+	/// What to draw.
+	UIRenderCommandKind kind;
+	/// Where, in logical points.
+	BoundingBox box;
+	/// Draw order: lower first. Commands with equal z keep recording order.
+	int z;
+	/// Recording order, set by the buffer.
+	int order;
+	/// The fill, border, shadow, text or tint colour.
+	Float4 color;
+	/// The gradient's end colour; equal to `color` for a solid fill.
+	Float4 endColor;
+	/// The gradient's direction in radians, 0 running left to right.
+	float gradientAngle;
+	/// Corner radii in points: top-left, top-right, bottom-right, bottom-left.
+	Float4 radii;
+	/// The corner outline.
+	UIShape shape;
+	/// A border's width in points.
+	float borderWidth;
+	/// A shadow's blur radius in points.
+	float blur;
+	/// How far a shadow grows past the box on every side, in points.
+	float spread;
+	/// A shadow's horizontal offset in points.
+	float offsetX;
+	/// A shadow's vertical offset in points.
+	float offsetY;
+	/// A text command's first byte in its buffer's text pool; read the text
+	/// with `UIRenderCommandBuffer.textOf`.
+	int textStart;
+	/// The text's length in bytes.
+	int textLength;
+	/// The font's number in the renderer's glyph atlas.
+	int font;
+	/// The font size in points.
+	float fontSize;
+	/// The image or icon's number in the renderer.
+	int image;
+	/// The part of the image to draw: left, top, right, bottom from 0 to 1.
+	Float4 uv;
+	/// A custom command's key, passed to the custom drawer.
+	int custom;
+};
+
+/// Builds colours as `Float4` values of straight-alpha sRGB components from
+/// 0 to 1. Every member is static and allocates nothing.
+class UIColors {
+	/// A colour from 8-bit components.
+	///
+	/// @param red from 0 to 255
+	/// @param green from 0 to 255
+	/// @param blue from 0 to 255
+	/// @param alpha from 0 to 255
+	/// @returns the colour
+	@alloc(none)
+	class Float4 rgba(int red, int green, int blue, int alpha = 255) { return Float4((float)red / 255.0f, (float)green / 255.0f, (float)blue / 255.0f, (float)alpha / 255.0f); }
+
+	/// A colour from a 0xRRGGBBAA number.
+	///
+	/// @param value the colour, alpha in the low byte
+	/// @returns the colour
+	@alloc(none)
+	class Float4 hex(uint32_t value) { return UIColors.rgba((int)((value >> 24u) & 0xFFu), (int)((value >> 16u) & 0xFFu), (int)((value >> 8u) & 0xFFu), (int)(value & 0xFFu)); }
+
+	/// The same colour with another alpha.
+	///
+	/// @param color the colour
+	/// @param alpha the new alpha from 0 to 1
+	/// @returns the colour with `alpha`
+	@alloc(none)
+	class Float4 withAlpha(Float4 color, float alpha) { return Float4(color.x, color.y, color.z, alpha); }
+
+	/// Fully transparent black.
+	///
+	/// @returns the colour
+	@alloc(none)
+	class Float4 clear() { return Float4(0.0f, 0.0f, 0.0f, 0.0f); }
+}

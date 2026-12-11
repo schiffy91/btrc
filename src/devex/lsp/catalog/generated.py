@@ -1779,6 +1779,29 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontWidth", "int", "method", (("Font", "font"), ("string", "text"),), "Measures the widest line using the supplied font's advances."),
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
+    ("BoundingBoxes", (
+        BuiltinMemberSpec("of", "BoundingBox", "method", (("float", "x"), ("float", "y"), ("float", "width"), ("float", "height"),), "of"),
+        BuiltinMemberSpec("empty", "BoundingBox", "method", (), "empty"),
+        BuiltinMemberSpec("contains", "bool", "method", (("BoundingBox", "box"), ("float", "x"), ("float", "y"),), "contains"),
+        BuiltinMemberSpec("intersection", "BoundingBox", "method", (("BoundingBox", "a"), ("BoundingBox", "b"),), "intersection"),
+        BuiltinMemberSpec("same", "bool", "method", (("BoundingBox", "a"), ("BoundingBox", "b"),), "same"),
+        BuiltinMemberSpec("isEmpty", "bool", "method", (("BoundingBox", "box"),), "isEmpty"),
+    )),
+    ("UIIds", (
+        BuiltinMemberSpec("of", "UIId", "method", (("string", "name"), ("int", "index"),), "of"),
+        BuiltinMemberSpec("child", "UIId", "method", (("UIId", "parent"), ("string", "name"), ("int", "index"),), "child"),
+        BuiltinMemberSpec("ordinal", "UIId", "method", (("UIId", "parent"), ("int", "ordinal"),), "ordinal"),
+        BuiltinMemberSpec("none", "UIId", "method", (), "none"),
+        BuiltinMemberSpec("isNone", "bool", "method", (("UIId", "id"),), "isNone"),
+        BuiltinMemberSpec("same", "bool", "method", (("UIId", "a"), ("UIId", "b"),), "same"),
+    )),
+    ("UISizing", (
+        BuiltinMemberSpec("unbounded", "float", "method", (), "unbounded"),
+        BuiltinMemberSpec("fit", "UIAxisSizing", "method", (("float", "min"), ("float", "max"),), "fit"),
+        BuiltinMemberSpec("grow", "UIAxisSizing", "method", (("float", "min"), ("float", "max"),), "grow"),
+        BuiltinMemberSpec("fixed", "UIAxisSizing", "method", (("float", "points"),), "fixed"),
+        BuiltinMemberSpec("percent", "UIAxisSizing", "method", (("float", "fraction"), ("float", "min"), ("float", "max"),), "percent"),
+    )),
     ("GUIBackgroundSlot", (
         BuiltinMemberSpec("shutdown", "void", "method", (), "Tears down the active background dispatcher when `GUI.close()` runs."),
     )),
@@ -1931,6 +1954,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("EmbeddedWeb", (
         BuiltinMemberSpec("install", "void", "method", (), "Installs the embedded web provider used by the native UI facade."),
         BuiltinMemberSpec("create", "IWebView", "method", (), "Creates a web view through the installed embedded web provider."),
+    )),
+    ("UIColors", (
+        BuiltinMemberSpec("rgba", "Float4", "method", (("int", "red"), ("int", "green"), ("int", "blue"), ("int", "alpha"),), "rgba"),
+        BuiltinMemberSpec("hex", "Float4", "method", (("uint32_t", "value"),), "hex"),
+        BuiltinMemberSpec("withAlpha", "Float4", "method", (("Float4", "color"), ("float", "alpha"),), "withAlpha"),
+        BuiltinMemberSpec("clear", "Float4", "method", (), "clear"),
     )),
 )
 

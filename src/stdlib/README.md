@@ -17,7 +17,7 @@ The library has twelve top-level domains.
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
-| `UI` | `Canvas`, `Declarative`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, tray, embedded web view |
+| `UI` | `Canvas`, `Declarative`, `Fonts`, `Layout`, `Native`, `Native/Tray`, `Native/WebView`, `Render` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, the layout arena and solver, render commands, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |

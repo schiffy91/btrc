@@ -1,0 +1,1300 @@
+//! The layout arena: one bump region of elements per surface, rebuilt every
+//! frame and solved in a fixed number of linear passes.
+//!
+//! A frame is `beginFrame`, then `open` and `close` (and `text` for text
+//! leaves) in tree order, then `endFrame`, which measures text through the
+//! cache and solves: fit widths, grow and shrink widths, wrap text, fit
+//! heights, grow and shrink heights, then positions and clips. Every pass
+//! walks the flat element array once, with no recursion and no allocation.
+//! Storage only grows in `beginFrame`, after a frame that outgrew it, and a
+//! text the cache has not seen is measured in `endFrame`; neither happens in
+//! the steady state.
+//!
+//! The solved frame stays readable until the next `endFrame`: hit testing,
+//! boxes by identity and the changes since the frame before.
+//!
+//! @example
+//!     import Library.UI.Layout;
+//!
+//!     var arena = UILayoutArena();
+//!     var column = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withPadding(10.0f).withGap(5.0f);
+//!     var bar = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(20.0f));
+//!     arena.beginFrame(200.0f, 100.0f);
+//!     arena.open(UIIds.of("page"), column);
+//!     arena.leaf(UIIds.of("bar", 0), bar);
+//!     arena.leaf(UIIds.of("bar", 1), bar);
+//!     arena.close();
+//!     arena.endFrame();
+//!     BoundingBox second = arena.boxOf(UIIds.of("bar", 1));
+//!     if (second.x != 10.0f || second.y != 35.0f || second.width != 180.0f || second.height != 20.0f) { return 1; }
+//!     if (!UIIds.same(arena.hitTest(50.0f, 40.0f), UIIds.of("bar", 1))) { return 1; }
+
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.IUITextMeasure;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Layout.UITextMeasureCache;
+import Library.UI.Layout.UITextStyle;
+
+/// One element of a frame, as the arena stores it: tree links, the copied
+/// style, text references and the solved geometry.
+struct UILayoutElement {
+	/// The element's identity.
+	UIId id;
+	/// The parent's index, -1 for the root.
+	int parent;
+	/// The first child's index, -1 when there is none.
+	int firstChild;
+	/// The last child's index, -1 when there is none.
+	int lastChild;
+	/// The next sibling's index, -1 for the last child.
+	int nextSibling;
+	/// How many children the element has.
+	int childCount;
+	/// The distance from the root, which is 0.
+	int depth;
+	/// The horizontal sizing rule.
+	UIAxisSizing widthSizing;
+	/// The vertical sizing rule.
+	UIAxisSizing heightSizing;
+	/// Space inside the left edge.
+	float paddingLeft;
+	/// Space inside the top edge.
+	float paddingTop;
+	/// Space inside the right edge.
+	float paddingRight;
+	/// Space inside the bottom edge.
+	float paddingBottom;
+	/// Space between children.
+	float gap;
+	/// The axis children follow.
+	UILayoutDirection direction;
+	/// Horizontal placement of children.
+	UIAlignment alignX;
+	/// Vertical placement of children.
+	UIAlignment alignY;
+	/// Width over height, or 0.
+	float aspectRatio;
+	/// Whether children clip horizontally.
+	bool clipX;
+	/// Whether children clip vertically.
+	bool clipY;
+	/// How far the children are shifted right, such as by scrolling.
+	float childOffsetX;
+	/// How far the children are shifted down, such as by scrolling.
+	float childOffsetY;
+	/// Whether the element is a text leaf.
+	bool isText;
+	/// The text's first byte in the frame's text pool.
+	int textOffset;
+	/// The text's length in bytes.
+	int textLength;
+	/// The text's cache entry, valid during `endFrame`.
+	int textEntry;
+	/// The text's font.
+	int font;
+	/// The text's size.
+	float fontSize;
+	/// The text's line height, 0 for the font's own.
+	float lineHeight;
+	/// Where the text may break.
+	UITextWrap wrap;
+	/// How each line sits across the element.
+	UIAlignment textAlign;
+	/// The first wrapped line in the frame's line pool.
+	int firstLine;
+	/// How many lines the text wrapped to.
+	int lineCount;
+	/// The solved width.
+	float width;
+	/// The solved height.
+	float height;
+	/// The narrowest the element can be: its widest word, or its fixed size.
+	float minWidth;
+	/// The shortest the element can be.
+	float minHeight;
+	/// The solved left edge.
+	float x;
+	/// The solved top edge.
+	float y;
+	/// The left edge of the region the element is visible in.
+	float clipLeft;
+	/// The top edge of the visible region.
+	float clipTop;
+	/// The right edge of the visible region.
+	float clipRight;
+	/// The bottom edge of the visible region.
+	float clipBottom;
+};
+
+/// One wrapped line of a text element.
+struct UITextLine {
+	/// The line's first byte in the element's text.
+	int start;
+	/// The line's length in bytes, trailing spaces excluded.
+	int length;
+	/// The line's width in points.
+	float width;
+};
+
+/// How one identity's box changed between the frame before and this one.
+struct UILayoutChange {
+	/// The element's identity.
+	UIId id;
+	/// The element's index in this frame, -1 when it disappeared.
+	int element;
+	/// It is in this frame and was not in the one before.
+	bool appeared;
+	/// It was in the frame before and is not in this one.
+	bool disappeared;
+	/// Its position changed.
+	bool moved;
+	/// Its size changed.
+	bool resized;
+	/// Its box in the frame before (empty when it appeared).
+	BoundingBox from;
+	/// Its box in this frame (empty when it disappeared).
+	BoundingBox to;
+};
+
+/// A surface's layout region. Build a frame between `beginFrame` and
+/// `endFrame`; read the solved frame afterwards. One thread owns an arena.
+///
+/// The arena keeps two element buffers, the frame being built and the frame
+/// last solved, and swaps them at `endFrame`. Each holds the elements in
+/// tree order (the root is element 0), the wrapped lines, an
+/// open-addressed identity table, and a pool that holds a copy of each
+/// text element's string.
+class UILayoutArena {
+	private UILayoutElement* _elements = null;
+	private char* _textBytes = null;
+	private UITextLine* _lines = null;
+	private int* _table = null;
+	private int* _stamps = null;
+	private int _capacity = 0;
+	private int _lineCapacity = 0;
+	private int _textCapacity = 0;
+	private int _textUsed = 0;
+	private int _slots = 0;
+	private int _count = 0;
+	private int _lineCount = 0;
+	private int _builtFrame = 0;
+	private UILayoutElement* _solvedElements = null;
+	private char* _solvedTextBytes = null;
+	private UITextLine* _solvedLines = null;
+	private int* _solvedTable = null;
+	private int* _solvedStamps = null;
+	private int _solvedCapacity = 0;
+	private int _solvedLineCapacity = 0;
+	private int _solvedTextCapacity = 0;
+	private int _solvedTextUsed = 0;
+	private int _solvedSlots = 0;
+	private int _solvedCount = 0;
+	private int _solvedLineCount = 0;
+	private int _solvedFrame = 0;
+	private int* _stack = null;
+	private int* _misses = null;
+	private UILayoutChange* _changes = null;
+	private int _changeCapacity = 0;
+	private int _changeCount = 0;
+	private int _depth = 0;
+	private int _droppedDepth = 0;
+	private int _frame = 0;
+	private int _wanted = 0;
+	private int _wantedLines = 0;
+	private int _wantedText = 0;
+	private int _missCount = 0;
+	private IUITextMeasure _measure;
+	private UITextMeasureCache _cache;
+	private float _viewportWidth = 0.0f;
+	private float _viewportHeight = 0.0f;
+	private bool _building = false;
+	/// Whether `endFrame` compares boxes with the frame before and records
+	/// the changes.
+	public bool trackChanges = true;
+	/// Identities opened twice in the last frame; the second element keeps
+	/// its place in the tree but cannot be found by identity.
+	public int duplicates = 0;
+	/// Elements left out of the last frame because the arena was full. The
+	/// next `beginFrame` grows the arena to fit them.
+	public int dropped = 0;
+
+	/// An arena for `capacity` elements, measuring text through `measure`
+	/// (an estimate when null).
+	///
+	/// @param capacity elements per frame before the arena grows
+	/// @param measure the text measure; null uses `UIEstimatedTextMeasure`
+	public UILayoutArena(int capacity = 8192, IUITextMeasure? measure = null) {
+		int elements = capacity < 16 ? 16 : capacity;
+		self.allocateWork(elements, elements * 2, elements * 32);
+		self.swapBuffers();
+		self.allocateWork(elements, elements * 2, elements * 32);
+		self.allocateScratch(elements);
+		self._cache = UITextMeasureCache();
+		if (measure != null) {
+			self._measure = measure;
+		} else {
+			self._measure = UIEstimatedTextMeasure();
+		}
+	}
+
+	/* Frees the work buffer and allocates one for `capacity` elements. */
+	private void allocateWork(int capacity, int lineCapacity, int textCapacity) {
+		self.freeWork();
+		self._capacity = capacity;
+		self._lineCapacity = lineCapacity;
+		self._textCapacity = textCapacity;
+		self._textUsed = 0;
+		int slots = 16;
+		while (slots < capacity * 2) { slots *= 2; }
+		self._slots = slots;
+		self._elements = (UILayoutElement*)__btrc_safe_calloc((size_t)capacity, sizeof(UILayoutElement));
+		self._textBytes = (char*)__btrc_safe_calloc((size_t)textCapacity, sizeof(char));
+		self._lines = (UITextLine*)__btrc_safe_calloc((size_t)lineCapacity, sizeof(UITextLine));
+		self._table = (int*)__btrc_safe_calloc((size_t)slots, sizeof(int));
+		self._stamps = (int*)__btrc_safe_calloc((size_t)slots, sizeof(int));
+		self._count = 0;
+		self._lineCount = 0;
+		self._builtFrame = 0;
+	}
+
+	private void freeWork() {
+		free(self._elements);
+		free(self._textBytes);
+		free(self._lines);
+		free(self._table);
+		free(self._stamps);
+		self._elements = null;
+		self._textBytes = null;
+		self._lines = null;
+		self._table = null;
+		self._stamps = null;
+	}
+
+	private void allocateScratch(int capacity) {
+		free(self._stack);
+		free(self._misses);
+		free(self._changes);
+		self._stack = (int*)__btrc_safe_calloc((size_t)(capacity + 1), sizeof(int));
+		self._misses = (int*)__btrc_safe_calloc((size_t)capacity, sizeof(int));
+		self._changeCapacity = capacity * 2;
+		self._changes = (UILayoutChange*)__btrc_safe_calloc((size_t)self._changeCapacity, sizeof(UILayoutChange));
+	}
+
+	/* Exchanges the work and solved buffers. */
+	@alloc(none)
+	private void swapBuffers() {
+		UILayoutElement* elements = self._elements;
+		char* textBytes = self._textBytes;
+		int textCapacity = self._textCapacity;
+		int textUsed = self._textUsed;
+		UITextLine* lines = self._lines;
+		int* table = self._table;
+		int* stamps = self._stamps;
+		int capacity = self._capacity;
+		int lineCapacity = self._lineCapacity;
+		int slots = self._slots;
+		int count = self._count;
+		int lineCount = self._lineCount;
+		int frame = self._builtFrame;
+		self._elements = self._solvedElements;
+		self._textBytes = self._solvedTextBytes;
+		self._textCapacity = self._solvedTextCapacity;
+		self._textUsed = self._solvedTextUsed;
+		self._lines = self._solvedLines;
+		self._table = self._solvedTable;
+		self._stamps = self._solvedStamps;
+		self._capacity = self._solvedCapacity;
+		self._lineCapacity = self._solvedLineCapacity;
+		self._slots = self._solvedSlots;
+		self._count = self._solvedCount;
+		self._lineCount = self._solvedLineCount;
+		self._builtFrame = self._solvedFrame;
+		self._solvedElements = elements;
+		self._solvedTextBytes = textBytes;
+		self._solvedTextCapacity = textCapacity;
+		self._solvedTextUsed = textUsed;
+		self._solvedLines = lines;
+		self._solvedTable = table;
+		self._solvedStamps = stamps;
+		self._solvedCapacity = capacity;
+		self._solvedLineCapacity = lineCapacity;
+		self._solvedSlots = slots;
+		self._solvedCount = count;
+		self._solvedLineCount = lineCount;
+		self._solvedFrame = frame;
+	}
+
+	/// Replaces the text measure and empties the measurement cache.
+	///
+	/// @param measure the new measure
+	public void setTextMeasure(IUITextMeasure measure) {
+		self._measure = measure;
+		self._cache.clear();
+	}
+
+	/// The text measure in use.
+	///
+	/// @returns the measure
+	public IUITextMeasure textMeasure() { return self._measure; }
+
+	/// The measurement cache, for its hit and miss counts.
+	///
+	/// @returns the cache
+	public UITextMeasureCache textCache() { return self._cache; }
+
+	/// The identity of every arena's root element.
+	///
+	/// @returns the root's identity
+	@alloc(none)
+	class UIId rootId() { return UIIds.of("UILayoutArena.root"); }
+
+	/// How many elements a frame holds before the arena grows.
+	public int capacity {
+		get { return self._capacity > self._solvedCapacity ? self._capacity : self._solvedCapacity; }
+	}
+
+	/// Starts a frame for a viewport of `width` by `height` points. The root
+	/// element (index 0) is a fixed column of that size; elements opened
+	/// before any other are its children. Grows storage if the last frame
+	/// outgrew it, then resets in O(1).
+	///
+	/// @param width the viewport width in points
+	/// @param height the viewport height in points
+	public void beginFrame(float width, float height) {
+		int capacity = self._capacity > self._solvedCapacity ? self._capacity : self._solvedCapacity;
+		int lineCapacity = self._lineCapacity > self._solvedLineCapacity ? self._lineCapacity : self._solvedLineCapacity;
+		int textCapacity = self._textCapacity > self._solvedTextCapacity ? self._textCapacity : self._solvedTextCapacity;
+		if (self._wanted > capacity) {
+			while (capacity < self._wanted) { capacity *= 2; }
+			self.allocateScratch(capacity);
+		}
+		while (lineCapacity < self._wantedLines || lineCapacity < capacity * 2) { lineCapacity *= 2; }
+		while (textCapacity < self._wantedText) { textCapacity *= 2; }
+		if (self._capacity < capacity || self._lineCapacity < lineCapacity || self._textCapacity < textCapacity) { self.allocateWork(capacity, lineCapacity, textCapacity); }
+		self.reset(width, height);
+	}
+
+	/// Empties the frame being built and opens its root. O(1): nothing is
+	/// freed and no slot is cleared.
+	///
+	/// @param width the viewport width in points
+	/// @param height the viewport height in points
+	@alloc(none)
+	public void reset(float width, float height) {
+		self._frame++;
+		self._viewportWidth = width;
+		self._viewportHeight = height;
+		self._count = 0;
+		self._lineCount = 0;
+		self._textUsed = 0;
+		self._builtFrame = self._frame;
+		self._depth = 0;
+		self._droppedDepth = 0;
+		self._wanted = 0;
+		self._wantedLines = 0;
+		self._wantedText = 0;
+		self._missCount = 0;
+		self.duplicates = 0;
+		self.dropped = 0;
+		self._building = true;
+		self.push(UILayoutArena.rootId(), UISizing.fixed(width), UISizing.fixed(height), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, UI_DIRECTION_COLUMN, UI_ALIGN_START, UI_ALIGN_START, 0.0f, true, true);
+	}
+
+	/* The index under `id` in a table, or -1. */
+	@alloc(none)
+	private class int lookup(UILayoutElement* elements, int* table, int* stamps, int slots, int frame, UIId id) {
+		if (frame == 0 || slots == 0) { return -1; }
+		int mask = slots - 1;
+		int slot = (int)(id.value & (uint64_t)mask);
+		while (stamps[slot] == frame) {
+			int index = table[slot];
+			if (elements[index].id.value == id.value) { return index; }
+			slot = (slot + 1) & mask;
+		}
+		return -1;
+	}
+
+	@alloc(none)
+	private bool insert(UIId id, int index) {
+		int mask = self._slots - 1;
+		int slot = (int)(id.value & (uint64_t)mask);
+		while (self._stamps[slot] == self._builtFrame) {
+			if (self._elements[self._table[slot]].id.value == id.value) { return false; }
+			slot = (slot + 1) & mask;
+		}
+		self._stamps[slot] = self._builtFrame;
+		self._table[slot] = index;
+		return true;
+	}
+
+	@alloc(none)
+	private int push(UIId id, UIAxisSizing width, UIAxisSizing height, float paddingLeft, float paddingTop, float paddingRight, float paddingBottom, float gap, UILayoutDirection direction, UIAlignment alignX, UIAlignment alignY, float aspectRatio, bool clipX, bool clipY) {
+		if (!self._building) { throw "UILayoutArena: open an element between beginFrame and endFrame"; }
+		self._wanted++;
+		int parent = self._depth > 0 ? self._stack[self._depth - 1] : -1;
+		if (self._droppedDepth > 0 || self._count >= self._capacity) {
+			self.dropped++;
+			self._droppedDepth++;
+			return -1;
+		}
+		int index = self._count;
+		UILayoutElement element;
+		element.id = id;
+		element.parent = parent;
+		element.firstChild = -1;
+		element.lastChild = -1;
+		element.nextSibling = -1;
+		element.childCount = 0;
+		element.depth = self._depth;
+		element.widthSizing = width;
+		element.heightSizing = height;
+		element.paddingLeft = paddingLeft;
+		element.paddingTop = paddingTop;
+		element.paddingRight = paddingRight;
+		element.paddingBottom = paddingBottom;
+		element.gap = gap;
+		element.direction = direction;
+		element.alignX = alignX;
+		element.alignY = alignY;
+		element.aspectRatio = aspectRatio;
+		element.clipX = clipX;
+		element.clipY = clipY;
+		element.childOffsetX = 0.0f;
+		element.childOffsetY = 0.0f;
+		element.isText = false;
+		element.textOffset = 0;
+		element.textLength = 0;
+		element.textEntry = -1;
+		element.font = 0;
+		element.fontSize = 0.0f;
+		element.lineHeight = 0.0f;
+		element.wrap = UI_TEXT_WRAP_WORDS;
+		element.textAlign = UI_ALIGN_START;
+		element.firstLine = 0;
+		element.lineCount = 0;
+		element.width = 0.0f;
+		element.height = 0.0f;
+		element.minWidth = 0.0f;
+		element.minHeight = 0.0f;
+		element.x = 0.0f;
+		element.y = 0.0f;
+		element.clipLeft = 0.0f;
+		element.clipTop = 0.0f;
+		element.clipRight = 0.0f;
+		element.clipBottom = 0.0f;
+		if (parent >= 0) {
+			if (UIIds.isNone(id)) { element.id = UIIds.ordinal(self._elements[parent].id, self._elements[parent].childCount); }
+			int last = self._elements[parent].lastChild;
+			if (last >= 0) {
+				self._elements[last].nextSibling = index;
+			} else {
+				self._elements[parent].firstChild = index;
+			}
+			self._elements[parent].lastChild = index;
+			self._elements[parent].childCount++;
+		}
+		self._elements[index] = element;
+		self._count++;
+		if (!self.insert(element.id, index)) { self.duplicates++; }
+		self._stack[self._depth] = index;
+		self._depth++;
+		return index;
+	}
+
+	/// Opens an element as the last child of the open element; elements
+	/// opened before the matching `close` are its children.
+	///
+	/// @param id the element's identity; `UIIds.none()` derives one from the
+	/// parent and the position
+	/// @param style the sizing, padding, gap, direction, alignment, aspect
+	/// ratio and clipping, copied into the arena
+	/// @returns the element's index in this frame, or -1 when the arena is full
+	@alloc(none)
+	public int open(UIId id, UILayoutStyle style) { return self.push(id, style.width, style.height, style.paddingLeft, style.paddingTop, style.paddingRight, style.paddingBottom, style.gap, style.direction, style.alignX, style.alignY, style.aspectRatio, style.clipX, style.clipY); }
+
+	/// Closes the element opened last.
+	@alloc(none)
+	public void close() {
+		if (!self._building) { throw "UILayoutArena: close an element between beginFrame and endFrame"; }
+		self.pop();
+	}
+
+	@alloc(none)
+	private void pop() {
+		if (self._droppedDepth > 0) {
+			self._droppedDepth--;
+			return;
+		}
+		if (self._depth <= 1) { throw "UILayoutArena: close without a matching open"; }
+		self._depth--;
+	}
+
+	/// Opens and closes an element with no children.
+	///
+	/// @param id the element's identity
+	/// @param style its layout
+	/// @returns the element's index, or -1 when the arena is full
+	@alloc(none)
+	public int leaf(UIId id, UILayoutStyle style) {
+		int index = self.open(id, style);
+		self.close();
+		return index;
+	}
+
+	/// Adds a text leaf. It fits its text on both axes: the width of its
+	/// longest line, wrapped when the parent is narrower, and the height of
+	/// its lines.
+	///
+	/// @param id the element's identity
+	/// @param text the text; the arena copies it
+	/// @param style the font, size, line height, wrapping and alignment
+	/// @returns the element's index, or -1 when the arena is full
+	@alloc(none)
+	public int text(UIId id, string text, UITextStyle style) {
+		int index = self.push(id, UISizing.fit(), UISizing.fit(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, UI_DIRECTION_ROW, UI_ALIGN_START, UI_ALIGN_START, 0.0f, false, false);
+		self.pop();
+		if (index < 0) { return -1; }
+		self._elements[index].isText = true;
+		self._elements[index].font = style.font;
+		self._elements[index].fontSize = style.size;
+		self._elements[index].lineHeight = style.lineHeight;
+		self._elements[index].wrap = style.wrap;
+		self._elements[index].textAlign = style.align;
+		int length = text.length;
+		self._wantedText += length + 1;
+		if (self._textUsed + length + 1 > self._textCapacity) {
+			self.dropped++;
+			length = 0;
+		}
+		self._elements[index].textOffset = self._textUsed;
+		self._elements[index].textLength = length;
+		if (length > 0) { memcpy(self._textBytes + self._textUsed, text, (size_t)length); }
+		if (self._textUsed < self._textCapacity) {
+			self._textBytes[self._textUsed + length] = (char)0;
+			self._textUsed += length + 1;
+		}
+		return index;
+	}
+
+	/// Shifts the open element's children, as a scroll position does: they
+	/// move left by `x` and up by `y` points.
+	///
+	/// @param x the horizontal scroll position
+	/// @param y the vertical scroll position
+	@alloc(none)
+	public void scroll(float x, float y) {
+		if (!self._building || self._depth == 0) { throw "UILayoutArena: scroll inside an open element"; }
+		if (self._droppedDepth > 0) { return; }
+		int index = self._stack[self._depth - 1];
+		self._elements[index].childOffsetX = -x;
+		self._elements[index].childOffsetY = -y;
+	}
+
+	/// The index of the element opened last and not yet closed: the root (0)
+	/// when no other is open, -1 inside an element the arena had no room for.
+	///
+	/// @returns the open element's index
+	@alloc(none)
+	public int current() {
+		if (self._droppedDepth > 0 || self._depth == 0) { return -1; }
+		return self._stack[self._depth - 1];
+	}
+
+	/// Ends the frame: measures text the cache has not seen, solves the
+	/// layout, records the changes since the frame before, and makes this
+	/// frame the solved one.
+	public void endFrame() {
+		if (!self._building) { throw "UILayoutArena: endFrame without beginFrame"; }
+		if (self._depth != 1 || self._droppedDepth != 0) { throw f"UILayoutArena: {self._depth - 1 + self._droppedDepth} element(s) left open at endFrame"; }
+		self.lookupText();
+		if (self._missCount > 0) { self.measureMisses(); }
+		self.finish();
+	}
+
+	/// The allocation-free part of `endFrame`: solves, diffs and swaps
+	/// buffers once every text has its cache entry.
+	@alloc(none)
+	private void finish() {
+		self._building = false;
+		self.solve();
+		if (self.trackChanges) { self.diff(); } else { self._changeCount = 0; }
+		self.swapBuffers();
+	}
+
+	/* Finds every text element's cache entry; a miss is queued for measureMisses. */
+	@alloc(none)
+	private void lookupText() {
+		self._missCount = 0;
+		for (int index = 0; index < self._count; index++) {
+			if (!self._elements[index].isText) { continue; }
+			int entry = self._cache.lookup(self.workText(index), self._elements[index].font, self._elements[index].fontSize);
+			self._elements[index].textEntry = entry;
+			if (entry < 0) {
+				self._misses[self._missCount] = index;
+				self._missCount++;
+			}
+		}
+	}
+
+	/* A text element's copy in the work pool, borrowed until its next reuse. */
+	@alloc(none)
+	private string workText(int index) { return (string)(self._textBytes + self._elements[index].textOffset); }
+
+	/* Measures the texts lookupText missed. Measuring may empty the cache,
+	 * which invalidates entries found before, so every text is looked up
+	 * again afterwards, and measured directly if the cache cannot hold the
+	 * whole frame. */
+	private void measureMisses() {
+		for (int miss = 0; miss < self._missCount; miss++) {
+			int index = self._misses[miss];
+			self._cache.measure(self.workText(index), self._elements[index].font, self._elements[index].fontSize, self._measure);
+		}
+		self.lookupText();
+		for (int miss = 0; miss < self._missCount; miss++) {
+			int index = self._misses[miss];
+			self._elements[index].textEntry = self._cache.measure(self.workText(index), self._elements[index].font, self._elements[index].fontSize, self._measure);
+		}
+		self._missCount = 0;
+	}
+
+	/* The solver's passes over the frame being built. */
+	@alloc(none)
+	private void solve() {
+		self.fitWidths();
+		self.distribute(true);
+		self.wrapText();
+		self.fitHeights();
+		self.distribute(false);
+		self.place();
+	}
+
+	@alloc(none)
+	private class float clamp(float value, float low, float high) {
+		if (value < low) { return low; }
+		if (value > high) { return high; }
+		return value;
+	}
+
+	/* Content size and minimum of one element along one axis from its
+	 * already-sized children, then the element's own size by its rule. */
+	@alloc(none)
+	private void fit(int index, bool horizontal, float textSize, float textMin) {
+		UILayoutElement* element = &self._elements[index];
+		UIAxisSizing sizing = horizontal ? element->widthSizing : element->heightSizing;
+		float content = 0.0f;
+		float minimum = 0.0f;
+		if (element->isText) {
+			content = textSize;
+			minimum = textMin;
+		} else {
+			bool along = horizontal == (element->direction == UI_DIRECTION_ROW);
+			int child = element->firstChild;
+			while (child >= 0) {
+				UILayoutElement* item = &self._elements[child];
+				UISizingMode mode = horizontal ? item->widthSizing.mode : item->heightSizing.mode;
+				float size = mode == UI_SIZING_PERCENT ? 0.0f : (horizontal ? item->width : item->height);
+				float smallest = mode == UI_SIZING_PERCENT ? 0.0f : (horizontal ? item->minWidth : item->minHeight);
+				if (along) {
+					content += size;
+					minimum += smallest;
+				} else {
+					if (size > content) { content = size; }
+					if (smallest > minimum) { minimum = smallest; }
+				}
+				child = item->nextSibling;
+			}
+			if (along && element->childCount > 1) {
+				content += element->gap * (float)(element->childCount - 1);
+				minimum += element->gap * (float)(element->childCount - 1);
+			}
+			float padding = horizontal ? element->paddingLeft + element->paddingRight : element->paddingTop + element->paddingBottom;
+			content += padding;
+			minimum += padding;
+		}
+		float size = 0.0f;
+		float least = sizing.min;
+		if (sizing.mode == UI_SIZING_FIXED) {
+			size = sizing.value;
+			least = sizing.value;
+		} else if (sizing.mode == UI_SIZING_PERCENT) {
+			size = sizing.min;
+		} else {
+			size = UILayoutArena.clamp(content, sizing.min, sizing.max);
+			least = UILayoutArena.clamp(minimum, sizing.min, sizing.max);
+		}
+		if (horizontal) {
+			element->width = size;
+			element->minWidth = least;
+		} else {
+			element->height = size;
+			element->minHeight = least;
+		}
+	}
+
+	/* Pass 1: widths from the leaves up. In tree order every descendant
+	 * follows its ancestor, so walking backwards sizes children first. */
+	@alloc(none)
+	private void fitWidths() {
+		for (int index = self._count - 1; index >= 0; index--) {
+			float natural = 0.0f;
+			float least = 0.0f;
+			int entry = self._elements[index].textEntry;
+			if (self._elements[index].isText && entry >= 0) {
+				natural = self._cache.naturalWidth(entry);
+				least = self._elements[index].wrap == UI_TEXT_WRAP_WORDS ? self._cache.minWidth(entry) : natural;
+			}
+			self.fit(index, true, natural, least);
+		}
+	}
+
+	/* Pass 4: heights from the leaves up, after text has wrapped. */
+	@alloc(none)
+	private void fitHeights() {
+		for (int index = self._count - 1; index >= 0; index--) {
+			float lines = 0.0f;
+			if (self._elements[index].isText) { lines = (float)self._elements[index].lineCount * self.textLineHeight(index); }
+			self.fit(index, false, lines, lines);
+		}
+	}
+
+	@alloc(none)
+	private float textLineHeight(int index) {
+		if (self._elements[index].lineHeight > 0.0f) { return self._elements[index].lineHeight; }
+		int entry = self._elements[index].textEntry;
+		if (entry >= 0) { return self._cache.lineHeight(entry); }
+		return self._elements[index].fontSize;
+	}
+
+	@alloc(none)
+	private float sizeOf(int index, bool horizontal) { return horizontal ? self._elements[index].width : self._elements[index].height; }
+
+	@alloc(none)
+	private void resize(int index, bool horizontal, float size) {
+		if (horizontal) { self._elements[index].width = size; } else { self._elements[index].height = size; }
+	}
+
+	@alloc(none)
+	private UIAxisSizing sizingOf(int index, bool horizontal) { return horizontal ? self._elements[index].widthSizing : self._elements[index].heightSizing; }
+
+	@alloc(none)
+	private float leastOf(int index, bool horizontal) { return horizontal ? self._elements[index].minWidth : self._elements[index].minHeight; }
+
+	/* Passes 2 and 5: from the root down, each container hands its inner
+	 * size to its children: percentages first, then the leftover space to
+	 * growing children (smallest first, evenly), or the shortfall taken from
+	 * resizable children (largest first, down to their minimum). Across the
+	 * axis a growing child fills the parent and any other child larger than
+	 * the parent shrinks to it, down to its minimum. */
+	@alloc(none)
+	private void distribute(bool horizontal) {
+		for (int index = 0; index < self._count; index++) {
+			if (self._elements[index].childCount == 0) { continue; }
+			UILayoutElement* element = &self._elements[index];
+			float inner = horizontal ? element->width - element->paddingLeft - element->paddingRight : element->height - element->paddingTop - element->paddingBottom;
+			if (inner < 0.0f) { inner = 0.0f; }
+			bool along = horizontal == (element->direction == UI_DIRECTION_ROW);
+			if (along) {
+				self.distributeAlong(index, horizontal, inner);
+			} else {
+				self.distributeAcross(index, horizontal, inner);
+			}
+		}
+	}
+
+	@alloc(none)
+	private void distributeAcross(int index, bool horizontal, float inner) {
+		int child = self._elements[index].firstChild;
+		while (child >= 0) {
+			UIAxisSizing sizing = self.sizingOf(child, horizontal);
+			float size = self.sizeOf(child, horizontal);
+			float least = self.leastOf(child, horizontal);
+			if (sizing.mode == UI_SIZING_PERCENT) {
+				size = UILayoutArena.clamp(inner * sizing.value, sizing.min, sizing.max);
+			} else if (sizing.mode == UI_SIZING_GROW) {
+				size = UILayoutArena.clamp(inner, least, sizing.max);
+			} else if (sizing.mode == UI_SIZING_FIT && size > inner) {
+				size = inner > least ? inner : least;
+			}
+			self.resize(child, horizontal, size);
+			child = self._elements[child].nextSibling;
+		}
+	}
+
+	@alloc(none)
+	private void distributeAlong(int index, bool horizontal, float inner) {
+		int childCount = self._elements[index].childCount;
+		int first = self._elements[index].firstChild;
+		float gaps = childCount > 1 ? self._elements[index].gap * (float)(childCount - 1) : 0.0f;
+		float used = gaps;
+		int child = first;
+		while (child >= 0) {
+			UIAxisSizing sizing = self.sizingOf(child, horizontal);
+			if (sizing.mode == UI_SIZING_PERCENT) {
+				float share = inner - gaps;
+				self.resize(child, horizontal, UILayoutArena.clamp((share > 0.0f ? share : 0.0f) * sizing.value, sizing.min, sizing.max));
+			}
+			used += self.sizeOf(child, horizontal);
+			child = self._elements[child].nextSibling;
+		}
+		float remaining = inner - used;
+		int rounds = childCount * 2 + 4;
+		while (remaining > 0.01f && rounds > 0) {
+			rounds--;
+			float smallest = 1.0e30f;
+			float second = 1.0e30f;
+			int growing = 0;
+			child = first;
+			while (child >= 0) {
+				UIAxisSizing sizing = self.sizingOf(child, horizontal);
+				float size = self.sizeOf(child, horizontal);
+				if (sizing.mode == UI_SIZING_GROW && size < sizing.max) {
+					if (size < smallest) {
+						second = smallest;
+						smallest = size;
+						growing = 1;
+					} else if (size == smallest) {
+						growing++;
+					} else if (size < second) {
+						second = size;
+					}
+				}
+				child = self._elements[child].nextSibling;
+			}
+			if (growing == 0) { break; }
+			float add = remaining / (float)growing;
+			if (second - smallest < add) { add = second - smallest; }
+			child = first;
+			while (child >= 0) {
+				UIAxisSizing sizing = self.sizingOf(child, horizontal);
+				float size = self.sizeOf(child, horizontal);
+				if (sizing.mode == UI_SIZING_GROW && size == smallest && size < sizing.max) {
+					float grown = size + add > sizing.max ? sizing.max : size + add;
+					remaining -= grown - size;
+					self.resize(child, horizontal, grown);
+				}
+				child = self._elements[child].nextSibling;
+			}
+		}
+		rounds = childCount * 2 + 4;
+		while (remaining < -0.01f && rounds > 0) {
+			rounds--;
+			float largest = -1.0f;
+			float second = -1.0f;
+			int shrinking = 0;
+			child = first;
+			while (child >= 0) {
+				UIAxisSizing sizing = self.sizingOf(child, horizontal);
+				float size = self.sizeOf(child, horizontal);
+				if ((sizing.mode == UI_SIZING_FIT || sizing.mode == UI_SIZING_GROW) && size > self.leastOf(child, horizontal)) {
+					if (size > largest) {
+						second = largest;
+						largest = size;
+						shrinking = 1;
+					} else if (size == largest) {
+						shrinking++;
+					} else if (size > second) {
+						second = size;
+					}
+				}
+				child = self._elements[child].nextSibling;
+			}
+			if (shrinking == 0) { break; }
+			float take = -remaining / (float)shrinking;
+			if (second >= 0.0f && largest - second < take) { take = largest - second; }
+			child = first;
+			while (child >= 0) {
+				UIAxisSizing sizing = self.sizingOf(child, horizontal);
+				float size = self.sizeOf(child, horizontal);
+				float least = self.leastOf(child, horizontal);
+				if ((sizing.mode == UI_SIZING_FIT || sizing.mode == UI_SIZING_GROW) && size == largest && size > least) {
+					float shrunk = size - take < least ? least : size - take;
+					remaining += size - shrunk;
+					self.resize(child, horizontal, shrunk);
+				}
+				child = self._elements[child].nextSibling;
+			}
+		}
+	}
+
+	/* Pass 3: wraps each text element at its solved width into the frame's
+	 * line pool, and turns an aspect ratio into a fixed height. */
+	@alloc(none)
+	private void wrapText() {
+		for (int index = 0; index < self._count; index++) {
+			UILayoutElement* element = &self._elements[index];
+			if (element->aspectRatio > 0.0f) {
+				element->heightSizing = UISizing.fixed(element->width / element->aspectRatio);
+				continue;
+			}
+			if (!element->isText || element->textEntry < 0) { continue; }
+			element->firstLine = self._lineCount;
+			element->lineCount = 0;
+			int first = self._cache.firstWord(element->textEntry);
+			int words = self._cache.wordCount(element->textEntry);
+			float limit = element->width + 0.01f;
+			bool wraps = element->wrap == UI_TEXT_WRAP_WORDS;
+			bool breaksLines = element->wrap != UI_TEXT_WRAP_NONE;
+			int lineStart = 0;
+			int lineEnd = 0;
+			float lineWidth = 0.0f;
+			float pending = 0.0f;
+			bool empty = true;
+			for (int word = first; word < first + words; word++) {
+				UITextWord run = self._cache.word(word);
+				if (run.kind == UI_TEXT_NEWLINE && breaksLines) {
+					self.addLine(element, lineStart, lineEnd, lineWidth);
+					lineStart = run.start + run.length;
+					lineEnd = lineStart;
+					lineWidth = 0.0f;
+					pending = 0.0f;
+					empty = true;
+					continue;
+				}
+				if (run.kind != UI_TEXT_WORD) {
+					if (!empty) { pending += run.width; }
+					continue;
+				}
+				if (wraps && !empty && lineWidth + pending + run.width > limit) {
+					self.addLine(element, lineStart, lineEnd, lineWidth);
+					lineStart = run.start;
+					lineWidth = run.width;
+				} else {
+					if (empty) { lineStart = run.start; }
+					lineWidth += pending + run.width;
+				}
+				lineEnd = run.start + run.length;
+				pending = 0.0f;
+				empty = false;
+			}
+			self.addLine(element, lineStart, lineEnd, lineWidth);
+		}
+	}
+
+	@alloc(none)
+	private void addLine(UILayoutElement* element, int start, int end, float width) {
+		element->lineCount++;
+		self._wantedLines++;
+		if (self._lineCount >= self._lineCapacity) {
+			self.dropped++;
+			return;
+		}
+		UITextLine line;
+		line.start = start;
+		line.length = end > start ? end - start : 0;
+		line.width = width;
+		self._lines[self._lineCount] = line;
+		self._lineCount++;
+	}
+
+	/* Pass 6: positions and clips from the root down. */
+	@alloc(none)
+	private void place() {
+		UILayoutElement* root = &self._elements[0];
+		root->x = 0.0f;
+		root->y = 0.0f;
+		root->clipLeft = 0.0f;
+		root->clipTop = 0.0f;
+		root->clipRight = self._viewportWidth;
+		root->clipBottom = self._viewportHeight;
+		for (int index = 0; index < self._count; index++) {
+			if (self._elements[index].childCount == 0) { continue; }
+			UILayoutElement* element = &self._elements[index];
+			bool row = element->direction == UI_DIRECTION_ROW;
+			float innerWidth = element->width - element->paddingLeft - element->paddingRight;
+			float innerHeight = element->height - element->paddingTop - element->paddingBottom;
+			float content = element->childCount > 1 ? element->gap * (float)(element->childCount - 1) : 0.0f;
+			int child = element->firstChild;
+			while (child >= 0) {
+				content += row ? self._elements[child].width : self._elements[child].height;
+				child = self._elements[child].nextSibling;
+			}
+			float cursor = UILayoutArena.align(row ? element->alignX : element->alignY, (row ? innerWidth : innerHeight) - content);
+			float clipLeft = element->clipLeft;
+			float clipTop = element->clipTop;
+			float clipRight = element->clipRight;
+			float clipBottom = element->clipBottom;
+			if (element->clipX) {
+				if (element->x > clipLeft) { clipLeft = element->x; }
+				if (element->x + element->width < clipRight) { clipRight = element->x + element->width; }
+			}
+			if (element->clipY) {
+				if (element->y > clipTop) { clipTop = element->y; }
+				if (element->y + element->height < clipBottom) { clipBottom = element->y + element->height; }
+			}
+			child = element->firstChild;
+			while (child >= 0) {
+				UILayoutElement* item = &self._elements[child];
+				if (row) {
+					item->x = element->x + element->paddingLeft + element->childOffsetX + cursor;
+					item->y = element->y + element->paddingTop + element->childOffsetY + UILayoutArena.align(element->alignY, innerHeight - item->height);
+					cursor += item->width + element->gap;
+				} else {
+					item->y = element->y + element->paddingTop + element->childOffsetY + cursor;
+					item->x = element->x + element->paddingLeft + element->childOffsetX + UILayoutArena.align(element->alignX, innerWidth - item->width);
+					cursor += item->height + element->gap;
+				}
+				item->clipLeft = clipLeft;
+				item->clipTop = clipTop;
+				item->clipRight = clipRight;
+				item->clipBottom = clipBottom;
+				child = item->nextSibling;
+			}
+		}
+	}
+
+	@alloc(none)
+	private class float align(UIAlignment alignment, float free) {
+		if (free <= 0.0f) { return 0.0f; }
+		if (alignment == UI_ALIGN_CENTER) { return free * 0.5f; }
+		if (alignment == UI_ALIGN_END) { return free; }
+		return 0.0f;
+	}
+
+	@alloc(none)
+	private class BoundingBox boxOfElement(UILayoutElement* element) { return BoundingBoxes.of(element->x, element->y, element->width, element->height); }
+
+	/* Compares the frame being built with the solved one by identity. */
+	@alloc(none)
+	private void diff() {
+		self._changeCount = 0;
+		for (int index = 0; index < self._count; index++) {
+			UILayoutElement* element = &self._elements[index];
+			int previous = UILayoutArena.lookup(self._solvedElements, self._solvedTable, self._solvedStamps, self._solvedSlots, self._solvedFrame, element->id);
+			UILayoutChange change;
+			change.id = element->id;
+			change.element = index;
+			change.to = UILayoutArena.boxOfElement(element);
+			change.appeared = previous < 0;
+			change.disappeared = false;
+			change.moved = false;
+			change.resized = false;
+			change.from = BoundingBoxes.empty();
+			if (previous >= 0) {
+				UILayoutElement* old = &self._solvedElements[previous];
+				change.from = UILayoutArena.boxOfElement(old);
+				change.moved = old->x != element->x || old->y != element->y;
+				change.resized = old->width != element->width || old->height != element->height;
+			}
+			if (change.appeared || change.moved || change.resized) { self.record(change); }
+		}
+		for (int index = 0; index < self._solvedCount; index++) {
+			UILayoutElement* old = &self._solvedElements[index];
+			if (UILayoutArena.lookup(self._elements, self._table, self._stamps, self._slots, self._builtFrame, old->id) >= 0) { continue; }
+			UILayoutChange change;
+			change.id = old->id;
+			change.element = -1;
+			change.appeared = false;
+			change.disappeared = true;
+			change.moved = false;
+			change.resized = false;
+			change.from = UILayoutArena.boxOfElement(old);
+			change.to = BoundingBoxes.empty();
+			self.record(change);
+		}
+	}
+
+	@alloc(none)
+	private void record(UILayoutChange change) {
+		if (self._changeCount >= self._changeCapacity) { return; }
+		self._changes[self._changeCount] = change;
+		self._changeCount++;
+	}
+
+	@alloc(none)
+	private void checkSolved(int index) {
+		if (index < 0 || index >= self._solvedCount) { throw "UILayoutArena: element index outside the solved frame"; }
+	}
+
+	/// How many elements the solved frame has, the root included.
+	public int length {
+		get { return self._solvedCount; }
+	}
+
+	/// The number of the solved frame, counting from 1; 0 before the first.
+	public int frame {
+		get { return self._solvedFrame; }
+	}
+
+	/// The index of the element with `id` in the solved frame, or -1.
+	///
+	/// @param id the identity
+	/// @returns the index, or -1
+	@alloc(none)
+	public int find(UIId id) { return UILayoutArena.lookup(self._solvedElements, self._solvedTable, self._solvedStamps, self._solvedSlots, self._solvedFrame, id); }
+
+	/// A solved element: tree links, style and geometry.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns a copy of the element
+	@alloc(none)
+	public UILayoutElement element(int index) {
+		self.checkSolved(index);
+		return self._solvedElements[index];
+	}
+
+	/// A solved element's box.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns its box in points
+	@alloc(none)
+	public BoundingBox box(int index) {
+		self.checkSolved(index);
+		return UILayoutArena.boxOfElement(&self._solvedElements[index]);
+	}
+
+	/// The solved box of the element with `id`, empty when there is none.
+	///
+	/// @param id the identity
+	/// @returns its box in points
+	@alloc(none)
+	public BoundingBox boxOf(UIId id) {
+		int index = self.find(id);
+		return index < 0 ? BoundingBoxes.empty() : self.box(index);
+	}
+
+	/// The region a solved element is visible in: the overlap of its
+	/// ancestors' clipping boxes and the viewport.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns the visible region
+	@alloc(none)
+	public BoundingBox clipBox(int index) {
+		self.checkSolved(index);
+		UILayoutElement* element = &self._solvedElements[index];
+		float width = element->clipRight - element->clipLeft;
+		float height = element->clipBottom - element->clipTop;
+		return BoundingBoxes.of(element->clipLeft, element->clipTop, width > 0.0f ? width : 0.0f, height > 0.0f ? height : 0.0f);
+	}
+
+	/// A solved element's identity.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns its identity
+	@alloc(none)
+	public UIId idAt(int index) {
+		self.checkSolved(index);
+		return self._solvedElements[index].id;
+	}
+
+	/// A solved element's parent.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns the parent's index, -1 for the root
+	@alloc(none)
+	public int parentOf(int index) {
+		self.checkSolved(index);
+		return self._solvedElements[index].parent;
+	}
+
+	/// A solved text element's string.
+	///
+	/// @param index a text element's index
+	/// @returns its text, or "" for another element; it stays valid until the
+	/// next `endFrame`
+	@alloc(none)
+	public string textAt(int index) {
+		self.checkSolved(index);
+		if (!self._solvedElements[index].isText) { return ""; }
+		return (string)(self._solvedTextBytes + self._solvedElements[index].textOffset);
+	}
+
+	/// One wrapped line of a solved text element; lines are `lineHeight`
+	/// apart from the element's top.
+	///
+	/// @param index a text element's index
+	/// @param line from 0 to the element's `lineCount - 1`
+	/// @returns the line's byte range and width
+	@alloc(none)
+	public UITextLine line(int index, int line) {
+		self.checkSolved(index);
+		UILayoutElement* element = &self._solvedElements[index];
+		if (line < 0 || line >= element->lineCount || element->firstLine + line >= self._solvedLineCount) { throw "UILayoutArena: line outside the text element"; }
+		return self._solvedLines[element->firstLine + line];
+	}
+
+	/// The distance between a solved text element's lines.
+	///
+	/// @param index a text element's index
+	/// @returns the line height in points
+	@alloc(none)
+	public float lineHeight(int index) {
+		self.checkSolved(index);
+		UILayoutElement* element = &self._solvedElements[index];
+		if (element->lineHeight > 0.0f) { return element->lineHeight; }
+		return element->lineCount > 0 ? element->height / (float)element->lineCount : element->fontSize;
+	}
+
+	/// The topmost solved element at a point that is inside its box and its
+	/// visible region, searched front to back (later elements are in front).
+	///
+	/// @param x the point's horizontal position in points
+	/// @param y the point's vertical position in points
+	/// @returns the element's index, or -1 when the point is outside the viewport
+	@alloc(none)
+	public int hitTestIndex(float x, float y) {
+		for (int index = self._solvedCount - 1; index >= 0; index--) {
+			UILayoutElement* element = &self._solvedElements[index];
+			if (x < element->x || y < element->y || x >= element->x + element->width || y >= element->y + element->height) { continue; }
+			if (x < element->clipLeft || y < element->clipTop || x >= element->clipRight || y >= element->clipBottom) { continue; }
+			return index;
+		}
+		return -1;
+	}
+
+	/// The identity of the topmost solved element at a point.
+	///
+	/// @param x the point's horizontal position in points
+	/// @param y the point's vertical position in points
+	/// @returns its identity, or `UIIds.none()` outside the viewport
+	@alloc(none)
+	public UIId hitTest(float x, float y) {
+		int index = self.hitTestIndex(x, y);
+		return index < 0 ? UIIds.none() : self._solvedElements[index].id;
+	}
+
+	/// Whether `ancestor` is `index` or encloses it in the solved frame.
+	///
+	/// @param index an element's index
+	/// @param ancestor another element's index
+	/// @returns true when `ancestor` is on the path from `index` to the root
+	@alloc(none)
+	public bool isWithin(int index, int ancestor) {
+		int current = index;
+		while (current >= 0 && current < self._solvedCount) {
+			if (current == ancestor) { return true; }
+			current = self._solvedElements[current].parent;
+		}
+		return false;
+	}
+
+	/// How many boxes changed between the frame before and the solved one:
+	/// elements that appeared, disappeared, moved or resized.
+	public int changeCount {
+		get { return self._changeCount; }
+	}
+
+	/// One change of the solved frame.
+	///
+	/// @param index from 0 to `changeCount - 1`
+	/// @returns the change
+	@alloc(none)
+	public UILayoutChange change(int index) {
+		if (index < 0 || index >= self._changeCount) { throw "UILayoutArena: change index out of range"; }
+		return self._changes[index];
+	}
+
+	/// Frees both element buffers and the scratch arrays.
+	public void __del__() {
+		self.freeWork();
+		self.swapBuffers();
+		self.freeWork();
+		free(self._stack);
+		free(self._misses);
+		free(self._changes);
+		self._stack = null;
+		self._misses = null;
+		self._changes = null;
+	}
+}

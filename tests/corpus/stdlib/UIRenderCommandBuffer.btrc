@@ -1,0 +1,79 @@
+import Library.UI.Layout;
+import Library.UI.Render;
+import Library.Testing.Expect;
+
+void recordsAndSorts() {
+	var commands = UIRenderCommandBuffer(16);
+	commands.reset();
+	var card = BoundingBoxes.of(10.0f, 20.0f, 100.0f, 50.0f);
+	commands.rectangle(card, UIColors.hex(0x336699FF), 8.0f, 2);
+	commands.border(card, UIColors.rgba(255, 255, 255, 128), 1.0f, 8.0f, 2);
+	commands.shadow(card, UIColors.hex(0x00000080), 12.0f, 8.0f, 0.0f, 4.0f, 1, 2.0f);
+	commands.gradient(card, UIColors.hex(0xFF0000FF), UIColors.hex(0x0000FFFF), 1.5707964f, 0.0f, 0);
+	commands.shapedRectangle(card, UIColors.hex(0x00FF00FF), Float4(4.0f, 8.0f, 12.0f, 16.0f), UI_SHAPE_SQUIRCLE, 3);
+	commands.clipBegin(card, 6.0f, 2);
+	commands.custom(card, 42, 2);
+	commands.clipEnd(2);
+	commands.sortByZ();
+	Expect.intEq(commands.length, 8);
+	Expect.isTrue(commands.command(0).kind == UI_COMMAND_RECTANGLE && commands.command(0).endColor.z == 1.0f, "gradient first at z 0");
+	Expect.isTrue(commands.command(1).kind == UI_COMMAND_SHADOW && commands.command(1).spread == 2.0f, "shadow at z 1");
+	Expect.isTrue(commands.command(2).kind == UI_COMMAND_RECTANGLE && commands.command(2).radii.x == 8.0f, "fill keeps its place");
+	Expect.isTrue(commands.command(3).kind == UI_COMMAND_BORDER && commands.command(3).borderWidth == 1.0f, "border after fill");
+	Expect.isTrue(commands.command(4).kind == UI_COMMAND_CLIP_BEGIN && commands.command(5).custom == 42 && commands.command(6).kind == UI_COMMAND_CLIP_END, "clip encloses the custom draw");
+	Expect.isTrue(commands.command(7).shape == UI_SHAPE_SQUIRCLE && commands.command(7).radii.w == 16.0f, "squircle last");
+	for (int index = 1; index < commands.length; index++) { Expect.isTrue(commands.command(index - 1).z <= commands.command(index).z, "sorted by z"); }
+	Expect.isTrue(UIColors.hex(0x336699FF).y == 0.4f, "hex green");
+	print("PASS: record and sort commands");
+}
+
+void textFromLayout() {
+	var arena = UILayoutArena(16, UIEstimatedTextMeasure(1.0f, 2.0f));
+	arena.beginFrame(400.0f, 400.0f);
+	arena.open(UIIds.of("column"), UILayoutStyle.column().withSize(UISizing.fixed(75.0f), UISizing.fit()));
+	int text = arena.text(UIIds.of("text"), "aaa bb ccc", UITextStyle(10.0f).withAlign(UI_ALIGN_CENTER));
+	arena.close();
+	arena.endFrame();
+	var commands = UIRenderCommandBuffer(16);
+	commands.reset();
+	Expect.intEq(commands.textElement(arena, text, UIColors.hex(0xFFFFFFFF), 5), 2);
+	var first = commands.command(0);
+	var second = commands.command(1);
+	Expect.strEq(commands.textOf(first), "aaa bb");
+	Expect.strEq(commands.textOf(second), "ccc");
+	Expect.isTrue(first.box.x == 7.5f && first.box.width == 60.0f && first.box.height == 20.0f, "first line centred");
+	Expect.isTrue(second.box.x == 22.5f && second.box.y == 20.0f, "second line centred below");
+	Expect.strEq(commands.textOf(commands.command(0)), "aaa bb");
+	print("PASS: text lines from a solved element");
+}
+
+void growsAfterOverflow() {
+	var commands = UIRenderCommandBuffer(16);
+	commands.reset();
+	var dot = BoundingBoxes.of(0.0f, 0.0f, 1.0f, 1.0f);
+	for (int index = 0; index < 40; index++) { commands.rectangle(dot, UIColors.clear(), 0.0f, 40 - index); }
+	Expect.intEq(commands.length, 16);
+	Expect.intEq(commands.dropped, 24);
+	commands.reset();
+	for (int index = 0; index < 40; index++) { commands.rectangle(dot, UIColors.clear(), 0.0f, 40 - index); }
+	Expect.intEq(commands.length, 40);
+	Expect.intEq(commands.dropped, 0);
+	commands.sortByZ();
+	Expect.intEq(commands.command(0).z, 1);
+	Expect.intEq(commands.command(39).z, 40);
+	bool rejected = false;
+	try {
+		commands.clipEnd();
+	} catch (string message) {
+		rejected = message.contains("clipEnd without clipBegin");
+	}
+	Expect.isTrue(rejected, "an unmatched clipEnd throws");
+	print("PASS: overflow grows the buffer");
+}
+
+int main() {
+	recordsAndSorts();
+	textFromLayout();
+	growsAfterOverflow();
+	return 0;
+}

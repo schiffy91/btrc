@@ -1,0 +1,13 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_render"
+exports = [
+	"Render",
+	"UIRenderCommand",
+	"UIRenderCommandBuffer",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+ui_layout = { path = "../Layout" }

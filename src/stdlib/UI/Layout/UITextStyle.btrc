@@ -1,0 +1,75 @@
+//! The layout half of a text element: font, size, line height, wrapping and
+//! line alignment.
+//!
+//! @example
+//!     import Library.UI.Layout.UITextStyle;
+//!
+//!     var caption = UITextStyle(13.0f).withWrap(UI_TEXT_WRAP_NONE);
+//!     if (caption.size != 13.0f || caption.wrap != UI_TEXT_WRAP_NONE) { return 1; }
+
+import Library.UI.Layout.UILayoutStyle;
+
+/// Where a text element may break lines.
+enum UITextWrap {
+	/// Between words, and at newlines.
+	UI_TEXT_WRAP_WORDS,
+	/// Only at newlines.
+	UI_TEXT_WRAP_NEWLINES,
+	/// Nowhere: one line, newlines included.
+	UI_TEXT_WRAP_NONE
+};
+
+/// How a run of text is measured and broken into lines.
+class UITextStyle {
+	/// The font, as registered with the text measure; 0 is the default font.
+	public int font = 0;
+	/// The font size in logical points.
+	public float size = 13.0f;
+	/// The distance between baselines in points; 0 uses the font's own.
+	public float lineHeight = 0.0f;
+	/// Where lines may break.
+	public UITextWrap wrap = UI_TEXT_WRAP_WORDS;
+	/// How each line sits across the element's width.
+	public UIAlignment align = UI_ALIGN_START;
+
+	/// Text of the default font at `size` points that wraps between words.
+	///
+	/// @param size the font size in logical points
+	public UITextStyle(float size = 13.0f) { self.size = size; }
+
+	/// Sets the font.
+	///
+	/// @param font the font's number in the text measure
+	/// @returns this style
+	public UITextStyle withFont(int font) {
+		self.font = font;
+		return self;
+	}
+
+	/// Sets the distance between baselines.
+	///
+	/// @param points the line height; 0 uses the font's own
+	/// @returns this style
+	public UITextStyle withLineHeight(float points) {
+		self.lineHeight = points;
+		return self;
+	}
+
+	/// Sets where lines may break.
+	///
+	/// @param wrap the wrapping rule
+	/// @returns this style
+	public UITextStyle withWrap(UITextWrap wrap) {
+		self.wrap = wrap;
+		return self;
+	}
+
+	/// Sets how each line sits across the element.
+	///
+	/// @param align start, center or end
+	/// @returns this style
+	public UITextStyle withAlign(UIAlignment align) {
+		self.align = align;
+		return self;
+	}
+}
