@@ -131,14 +131,18 @@ class SystemTextFace {
 	}
 }
 
-/* One shaped run of a line, in visual order, with the face that shapes it
- * and the logical byte range it covers. */
+/// One run of a shaped line: text of one bidi level, script and face.
 class SystemShapedRun {
+	/// The run's glyphs, in visual order.
 	public LayoutGlyphRun glyphs;
+	/// Index of the face that shaped the run in its font's fallback chain.
 	public int face;
+	/// UTF-8 byte offset where the run's text starts.
 	public int start;
+	/// UTF-8 byte offset just past the run's text.
 	public int end;
 
+	/// Records a shaped run and the text it covers.
 	public SystemShapedRun(LayoutGlyphRun glyphs, int face, int start, int end) {
 		self.glyphs = glyphs;
 		self.face = face;
