@@ -182,6 +182,21 @@
       "note": "The macOS compiler wrapper ships no UBSan runtime."
     },
     {
+      "id": "alsa-sequencer-runtime",
+      "files": [
+        "tests/unit/python/test_native_midi.py"
+      ],
+      "nodes": [
+        "*::test_alsa_sequencer_*"
+      ],
+      "reason": "^the ALSA sequencer is available only on Linux$",
+      "category": "platform",
+      "covered_by": [
+        "linux"
+      ],
+      "note": "The kernel ALSA sequencer exists only on Linux. The Linux desktop runs these cases against /dev/snd/seq."
+    },
+    {
       "id": "linux-native-reader-covered",
       "files": [
         "tests/unit/python/test_native_linux_providers.py",

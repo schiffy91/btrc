@@ -23,6 +23,7 @@ ML = { path = "ML" }
 Media_Audio = { path = "Media/Audio" }
 Media_DSP = { path = "Media/DSP" }
 Media_Image = { path = "Media/Image" }
+Media_MIDI = { path = "Media/MIDI" }
 Media_Realtime = { path = "Media/Realtime" }
 Media_Transport = { path = "Media/Transport" }
 Net_HTTP = { path = "Net/HTTP" }

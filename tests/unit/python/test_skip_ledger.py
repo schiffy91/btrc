@@ -690,9 +690,11 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
     # windows-arm64.yml is dispatched with focus=daemon-runtime, which writes
     # a JUnit file and no skip report either. The GUI rows that boot iOS
     # simulators and send them input run where BTRC_IOS_UI_DEVICES asks, on
-    # the acceptance Mac, and no CI runner asks.
+    # the acceptance Mac, and no CI runner asks. The ALSA sequencer cases need
+    # /dev/snd/seq, which only the Linux desktop has, and it writes no CI report.
     uncovered = {rule_id for rule_id, rule in rules.items() if not rule.covered_by}
     assert uncovered == {
+        "alsa-sequencer-device",
         "android-device-bound",
         "gpu-cuda-nvidia",
         "gpu-nccl-multi-nvidia",

@@ -18,7 +18,7 @@ The library has twelve top-level domains.
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
 | `UI` | `Canvas`, `Declarative`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, tray, embedded web view |
-| `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
+| `Media` | `Audio`, `Image`, `MIDI`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, MIDI ports and messages, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |
 | `Interop` | `COM`, `Callback`, `DBus`, `Java` | Owned C callbacks, a first-party D-Bus client, the COM apartment and the Java VM that generated bindings call |
