@@ -13,12 +13,15 @@ test skips with the reason of section 9.7.
 
 from __future__ import annotations
 
+import os
 import platform
+import re
 from pathlib import Path
 
 import pytest
 
-from tests.harness.gpu import NO_VULKAN, PROBES, ShaderHeader, VulkanProbe, VulkanRuntime
+from tests.harness.gpu import NO_VULKAN, PROBES, ProbeResult, ShaderHeader, VulkanProbe, VulkanRuntime
+from tests.harness.skips import HOSTED_RUNNERS
 from tests.unit.python.gpu_spirv_fixtures import fixtures
 from tests.unit.python.gpu_vulkan_kernels import kernels
 
@@ -63,6 +66,8 @@ RENDER_FORMS = ("direct", "indexed", "indirect", "indirect-indexed")
 # 4x color, depth and stencil, resolved into one sample per pixel.
 VIEW_ATTACHMENTS = ("depth", "depth-stencil")
 VALIDATION_PREFIX = "btrc-vulkan-validation:"
+# Metal's own verdict that the GPU hung a command buffer, as MoltenVK relays it.
+METAL_GPU_HANG = re.compile(r"Caused GPU Hang Error \(\w+:kIOGPUCommandBufferCallbackErrorHang\)")
 UNAVAILABLE = 3
 FEATURE_UNIFIED_MEMORY = 1 << 8
 
@@ -108,7 +113,10 @@ def validated(runtime: VulkanRuntime, device: dict[str, str]) -> dict[str, str]:
 
 
 def _passes(probe: VulkanProbe, environment: dict[str, str], case: str, *arguments: str) -> list[str]:
-    result = probe.run(case, environment, *arguments)
+    return _passed(probe.run(case, environment, *arguments), case)
+
+
+def _passed(result: ProbeResult, case: str) -> list[str]:
     reports = [line for line in result.stderr.splitlines() if line.startswith(VALIDATION_PREFIX)]
     assert result.returncode == 0 and f"PASS {case}" in result.stdout, result.stdout + result.stderr
     assert not reports, "the validation layer reported:\n" + "\n".join(reports[:20])
@@ -131,7 +139,15 @@ def test_driver_case(probe: VulkanProbe, validated: dict[str, str], case: str) -
 
 @pytest.mark.parametrize("form", RENDER_FORMS)
 def test_render_case(probe: VulkanProbe, validated: dict[str, str], form: str) -> None:
-    _passes(probe, validated, "render", form)
+    result = probe.run("render", validated, form)
+    if os.environ.get("BTRC_TEST_RUNNER") in HOSTED_RUNNERS and result.returncode != 0:
+        # GitHub's hosted macOS images expose a paravirtualized GPU, which
+        # Metal reports hung on the indexed draws (runs 48279206913 and
+        # 48734725166); every host with a real GPU runs these and must pass.
+        hang = METAL_GPU_HANG.search(result.stderr)
+        if hang is not None:
+            pytest.skip(f"this hosted runner's GPU hung the render command buffer (Metal: {hang.group(0)})")
+    _passed(result, "render")
 
 
 @pytest.mark.parametrize("form", VIEW_ATTACHMENTS)

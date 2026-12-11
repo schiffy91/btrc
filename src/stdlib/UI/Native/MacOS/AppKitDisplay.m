@@ -530,13 +530,13 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	size_t totalBytes = (size_t)pixelCount * 4u;
 	NSImage *image = nil;
 	@autoreleasepool {
-		/* Wrap the caller's buffer without allocating, then retag to sRGB so AppKit
-		 * performs a single copy into its owned backing store instead of zero-filling
-		 * and copying twice. Fall back to an explicit owned copy if AppKit ever returns
-		 * the wrapper itself. */
-		unsigned char *planes[5] = { (unsigned char *)rgba, NULL, NULL, NULL, NULL };
+		/* An owned bitmap filled with one memcpy, then retagged to sRGB. Wrapping
+		 * the caller's buffer and retagging that instead is nearly free on
+		 * macOS 27 but took about 5.6 ms for 1024x1024 on macOS 15.8, where
+		 * this path stayed under the 5 ms budget (macOS runs 48362091280 and
+		 * 48734725166 on the same 15.8.3 image). */
 		NSBitmapImageRep *rawRep = [[NSBitmapImageRep alloc]
-			initWithBitmapDataPlanes:planes
+			initWithBitmapDataPlanes:NULL
 			pixelsWide:width
 			pixelsHigh:height
 			bitsPerSample:8
@@ -547,34 +547,15 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 			bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
 			bytesPerRow:(NSInteger)rowBytes
 			bitsPerPixel:32];
-		if (rawRep == nil) {
+		if (rawRep == nil || [rawRep bitmapData] == NULL) {
+			BTRC_OBJC_RELEASE(rawRep);
 			return nil;
 		}
+		memcpy([rawRep bitmapData], rgba, totalBytes);
 		NSBitmapImageRep *rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
-		if (rep == nil || rep == rawRep) {
+		if (rep == nil) {
 			BTRC_OBJC_RELEASE(rawRep);
-			rawRep = [[NSBitmapImageRep alloc]
-				initWithBitmapDataPlanes:NULL
-				pixelsWide:width
-				pixelsHigh:height
-				bitsPerSample:8
-				samplesPerPixel:4
-				hasAlpha:YES
-				isPlanar:NO
-				colorSpaceName:NSCalibratedRGBColorSpace
-				bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
-				bytesPerRow:(NSInteger)rowBytes
-				bitsPerPixel:32];
-			if (rawRep == nil || [rawRep bitmapData] == NULL) {
-				BTRC_OBJC_RELEASE(rawRep);
-				return nil;
-			}
-			memcpy([rawRep bitmapData], rgba, totalBytes);
-			rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
-			if (rep == nil) {
-				BTRC_OBJC_RELEASE(rawRep);
-				return nil;
-			}
+			return nil;
 		}
 		image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
 		if (image != nil) {

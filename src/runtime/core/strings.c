@@ -77,7 +77,6 @@ typedef struct __btrc_fast_str_state {
 static __btrc_fast_str_state __btrc_fast_str;
 #else
 static __btrc_string_shard_lock __btrc_string_shard_locks[__BTRC_STRING_SHARD_COUNT];
-static uintptr_t __btrc_string_addr_bounds[2];
 #endif
 #define __BTRC_STR_LOAD(p, mo) (*(p))
 #define __BTRC_STR_STORE(p, v, mo) ((void)(*(p) = (v)))
@@ -88,12 +87,20 @@ typedef struct __btrc_string_shard_lock {
 } __btrc_string_shard_lock;
 
 static __btrc_string_shard_lock __btrc_string_shard_locks[__BTRC_STRING_SHARD_COUNT];
-static _Atomic uintptr_t __btrc_string_addr_bounds[2];
 #define __BTRC_STR_LOAD(p, mo) atomic_load_explicit((p), (mo))
 #define __BTRC_STR_STORE(p, v, mo) atomic_store_explicit((p), (v), (mo))
 #endif
 /* btrc-runtime-helper:end __btrc_string_registry_lock_state */
 /* btrc-runtime-helper:begin __btrc_string_registry_lock */
+/* The address bounds belong with the lock: every helper that reads them
+ * takes it, and a program that roots only the lock state leaves them out. */
+#ifdef BTRC_SINGLE_THREADED
+#ifndef BTRC_BATCH_FAST_RUNTIME
+static uintptr_t __btrc_string_addr_bounds[2];
+#endif
+#else
+static _Atomic uintptr_t __btrc_string_addr_bounds[2];
+#endif
 #ifdef BTRC_SINGLE_THREADED
 #define __btrc_string_lock_relax() ((void)0)
 #ifdef BTRC_BATCH_FAST_RUNTIME
@@ -562,7 +569,6 @@ static inline size_t __btrc_string_live_count(void) {
 #if defined(BTRC_SINGLE_THREADED) && defined(BTRC_BATCH_FAST_RUNTIME)
     return __btrc_fast_str.large_count;
 #else
-    (void)__btrc_string_addr_bounds;
     size_t result = 0;
     for (size_t i = 0; i < __BTRC_STRING_SHARD_COUNT; i++) {
         result += __BTRC_STR_LOAD(

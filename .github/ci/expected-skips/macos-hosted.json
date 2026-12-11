@@ -320,6 +320,27 @@
       "note": "docs/design/gpu-native.md §9.7: a hosted macOS runner image without an active Metal adapter skips GPU dispatch and draw programs with exit 77; the acceptance Mac's GPU covers them."
     },
     {
+      "id": "vulkan-render-gpu-hang",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_driver.py"
+      ],
+      "nodes": [
+        "*::test_render_case[[]indexed[]]",
+        "*::test_render_case[[]indirect-indexed[]]"
+      ],
+      "reason": "^this hosted runner's GPU hung the render command buffer \\(Metal: Caused GPU Hang Error \\(\\w+:kIOGPUCommandBufferCallbackErrorHang\\)\\)$",
+      "category": "hardware",
+      "gating": {
+        "capabilities": [
+          "gpu-adapter"
+        ]
+      },
+      "covered_by": [
+        "macos"
+      ],
+      "note": "The hosted image's paravirtualized Metal device hangs MoltenVK's indexed render submissions: Metal fails the command buffer with kIOGPUCommandBufferCallbackErrorHang and MoltenVK loses the VkDevice (runs 48005086570, 48279206913 and 48734725166, with MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0 already set by tests/harness/gpu.py). The test skips only on a hosted runner and only when Metal reports that hang; the acceptance Mac's GPU runs both forms and they pass there."
+    },
+    {
       "id": "e40-presented-frames",
       "files": [
         "tests/unit/python/test_native_ui2_macos_e40.py"

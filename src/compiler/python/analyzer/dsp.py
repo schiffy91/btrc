@@ -6,8 +6,13 @@ import copy
 import os
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import TYPE_CHECKING, Protocol
 
+from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES
 from src.compiler.python.syntax.ast import generated as ast
+
+if TYPE_CHECKING:
+    from src.compiler.python.analyzer.program import AnalysisSession, DeclarationIndex
 
 DSP_MATH_CPU: Mapping[str, str] = MappingProxyType(
     {
@@ -206,10 +211,19 @@ _FORBIDDEN_STDLIB_SUBPATHS = (
 )
 
 
+class SyntheticFunctionRegistry(Protocol):
+    """The declaration registry surface DSP lowering uses: it registers the
+    GPU kernels it synthesizes."""
+
+    def register_synthetic_function(self, declaration: ast.FunctionDecl) -> None: ...
+
+
 class DspLowerer:
     """Dual-lower ``@dsp(elementwise)`` and ``@dsp(per_track)`` into CPU + ``@gpu(compute)``."""
 
-    def __init__(self, session, index, declarations) -> None:
+    def __init__(
+        self, session: AnalysisSession, index: DeclarationIndex, declarations: SyntheticFunctionRegistry
+    ) -> None:
         self.session = session
         self.index = index
         self.declarations = declarations
@@ -589,7 +603,7 @@ class DspLowerer:
 class DspAnalyzer:
     """Compile-time drift enforcement for ``@dsp`` callables and ``dsp_only = true`` packages."""
 
-    def __init__(self, session, index, lowerer: DspLowerer) -> None:
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex, lowerer: DspLowerer) -> None:
         self.session = session
         self.index = index
         self.lowerer = lowerer
@@ -774,9 +788,8 @@ class DspAnalyzer:
         if isinstance(
             node,
             (
-                ast.StringLiteral,
+                *STRING_CONSTANT_NODES,
                 ast.FStringLiteral,
-                ast.StringConcat,
                 ast.ListLiteral,
                 ast.MapLiteral,
                 ast.LambdaExpr,
