@@ -903,7 +903,14 @@ def test_stack_promotion_end_to_end_normal_and_exception_unwind(tmp_path: Path) 
     use_throwing = _extract_c_function(c_source, "int useThrowing(")
     assert "Resource_new(" not in use_throwing
     assert "Resource_init(" in use_throwing
-    assert "Resource__btrc_destroy_stack" in use_throwing
+    # Both unwind paths release through a hoisted descriptor that destroys in place.
+    descriptors = set(re.findall(r"__btrc_arc_release_stack\(\w+, \(&(__btrc_fb_\d+)\)\)", use_throwing))
+    assert len(descriptors) == 1
+    assert use_throwing.count("__btrc_arc_release_stack(") == 2
+    assert (
+        f"static const __btrc_arc_type {descriptors.pop()} = "
+        "{NULL, Resource__btrc_destroy_stack, NULL, NULL, NULL, NULL, 0};" in c_source
+    )
 
     for compiler in HOST_C_COMPILERS:
         cc_name = Path(compiler).name
