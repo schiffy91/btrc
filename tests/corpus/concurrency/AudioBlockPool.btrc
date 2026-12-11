@@ -88,6 +88,15 @@ void checkContract() {
 	Expect.throws(() => { AudioBlockPool none = AudioBlockPool(1u, 0u, 8u); }, "AudioBlockPool construction failed");
 }
 
+/* A thread that waits on another spins a little, then sleeps briefly, so the
+ * thread it waits for still runs where there are fewer cores than threads, as
+ * on an emulator. Returns the new count of misses in a row. */
+int backOff(int misses) {
+	if (misses < 1024) { return misses + 1; }
+	Timer.sleep(0.0001);
+	return misses;
+}
+
 /* This thread acquires and fills numbered blocks; one consumer checks each in
  * order and releases it. */
 void checkOrderedHandoff() {
@@ -96,9 +105,14 @@ void checkOrderedHandoff() {
 	SPSCQueue<AudioBlock> ready = SPSCQueue(8u);
 	Thread<int> consumer = spawn(() => {
 			int expected = 0;
+			int misses = 0;
 			while (expected < total) {
 				struct AudioBlock block;
-				if (!ready.tryPop(&block)) { continue; }
+				if (!ready.tryPop(&block)) {
+					misses = backOff(misses);
+					continue;
+				}
+				misses = 0;
 				if (block.position != (unsigned long long)expected || block.frameCount != (uint)(expected % 16 + 1)) { return 1; }
 				float* left = pool.channel(block, 0u);
 				float* right = pool.channel(block, 1u);
@@ -111,9 +125,14 @@ void checkOrderedHandoff() {
 			return 0;
 		});
 	int sent = 0;
+	int misses = 0;
 	while (sent < total) {
 		struct AudioBlock block;
-		if (!pool.tryAcquire(&block)) { continue; }
+		if (!pool.tryAcquire(&block)) {
+			misses = backOff(misses);
+			continue;
+		}
+		misses = 0;
 		block.position = (unsigned long long)sent;
 		block.frameCount = (uint)(sent % 16 + 1);
 		float* left = pool.channel(block, 0u);
@@ -122,7 +141,8 @@ void checkOrderedHandoff() {
 			left[frame] = (float)(sent + (int)frame);
 			right[frame] = -(float)(sent + (int)frame);
 		}
-		while (!ready.tryPush(block)) {}
+		while (!ready.tryPush(block)) { misses = backOff(misses); }
+		misses = 0;
 		sent++;
 	}
 	Expect.intEq((long long)consumer.join(), 0LL, "ordered consumer");
@@ -146,9 +166,14 @@ void checkSharedRelease() {
 	Thread<int> c = spawn(() => { return releaseWorker(pool, third, counts, sums, done); });
 	long long expectedSum = 0LL;
 	int sent = 0;
+	int misses = 0;
 	while (sent < total) {
 		struct AudioBlock block;
-		if (!pool.tryAcquire(&block)) { continue; }
+		if (!pool.tryAcquire(&block)) {
+			misses = backOff(misses);
+			continue;
+		}
+		misses = 0;
 		block.position = (unsigned long long)sent;
 		block.frameCount = 4u;
 		float* samples = pool.channel(block, 0u);
@@ -157,6 +182,7 @@ void checkSharedRelease() {
 		while (!queued) {
 			int lane = sent % 3;
 			queued = lane == 0 ? first.tryPush(block) : (lane == 1 ? second.tryPush(block) : third.tryPush(block));
+			misses = queued ? 0 : backOff(misses);
 		}
 		expectedSum += (long long)sent;
 		sent++;
@@ -183,12 +209,15 @@ void checkSharedRelease() {
 int releaseWorker(AudioBlockPool pool, SPSCQueue<AudioBlock> lane, MPSCQueue<long long> counts, MPSCQueue<long long> sums, Atomic<bool>* done) {
 	long long count = 0LL;
 	long long sum = 0LL;
+	int misses = 0;
 	while (true) {
 		struct AudioBlock block;
 		if (!lane.tryPop(&block)) {
 			if (done->load(MemoryOrder.ACQUIRE) && lane.length == 0u) { break; }
+			misses = backOff(misses);
 			continue;
 		}
+		misses = 0;
 		float* samples = pool.channel(block, 0u);
 		for (int frame = 0; frame < 4; frame++) {
 			if (samples[frame] != (float)((int)(block.position % 4096ULL) + frame)) { return 1; }
