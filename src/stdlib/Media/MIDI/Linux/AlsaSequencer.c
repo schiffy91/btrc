@@ -278,8 +278,10 @@ static void describe(const struct snd_seq_client_info *client, const struct snd_
     unsigned writable = SNDRV_SEQ_PORT_CAP_WRITE | SNDRV_SEQ_PORT_CAP_SUBS_WRITE;
     memset(row, 0, sizeof *row);
     snprintf(row->id, sizeof row->id, "alsa:%d:%d", (int)port->addr.client, (int)port->addr.port);
-    /* A port usually repeats its client's name; say it once. */
-    if (strncmp(port->name, client->name, strlen(client->name)) == 0) {
+    /* A program's port is listed under the name the program gave it, as a
+     * virtual port is everywhere else. A kernel client's port is named for
+     * its card, and usually repeats the card's name; say that once. */
+    if (client->type != KERNEL_CLIENT || strncmp(port->name, client->name, strlen(client->name)) == 0) {
         btrcMidiCopyText(row->name, sizeof row->name, port->name);
     } else {
         char joined[160];

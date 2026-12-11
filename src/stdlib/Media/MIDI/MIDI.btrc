@@ -23,7 +23,9 @@
 //! `createVirtualOutput` return `MIDI_PERMISSION_DENIED`.
 //! @platform linux partial The kernel's ALSA sequencer through `/dev/snd/seq`
 //! (no ALSA library is linked). Ids are `alsa:<client>:<port>` and last until
-//! the client goes away. A reader thread stamps each event with
+//! the client goes away. A program's port is listed under the name the
+//! program gave it, and a sound card's port under the card's name and the
+//! port's. A reader thread stamps each event with
 //! `CLOCK_MONOTONIC` when it reads it. Virtual ports are sequencer ports
 //! other clients can subscribe to. Hardware MIDI on a PipeWire system is
 //! reached here too, because PipeWire leaves the kernel sequencer in place;
