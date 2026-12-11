@@ -39,6 +39,8 @@ LINUX_ONLY = "requires Linux: the GUI conformance suite's Linux rows"
 SESSION = os.environ.get("BTRC_UI_SESSION") or (
     "wayland" if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("GDK_BACKEND") == "wayland" else "x11"
 )
+# The toolkit the suite holds to account: BTRC_UI_TOOLKIT, strict, or the automatic choice.
+TOOLKIT = os.environ.get("BTRC_UI_TOOLKIT", "")
 # Catalog operations no case exercises yet, each with what stands in the way.
 UNCOVERED = tomllib.loads((SUITE / "cases.toml").read_text(encoding="utf-8"))["uncovered"]
 
@@ -126,7 +128,8 @@ def test_plain_linux_gui_without_webkit(tmp_path, request, frontend):
 @pytest.mark.parametrize("name", [name for name in NAMES if name not in NEEDS or NEEDS[name] in HAS])
 def test_linux_conformance_case(programs, request, name, frontend, sanitized):
     result = programs.run(request, frontend, sanitized, name)
-    report = f"{name} on linux-{SESSION} ({frontend}, {'sanitized' if sanitized else 'plain'})\n"
+    toolkit = f", {TOOLKIT}" if TOOLKIT else ""
+    report = f"{name} on linux-{SESSION} ({frontend}, {'sanitized' if sanitized else 'plain'}{toolkit})\n"
     report += result.stdout + result.stderr
     assert result.returncode == 0, report
     assert "ERROR: AddressSanitizer" not in result.stderr and "runtime error:" not in result.stderr, report

@@ -321,7 +321,9 @@ Linux's own BTRC services that speak to Wayland directly (AT-SPI for drawn
 content, the Unicode text input, the alert, the portal's window parent and
 `LinuxSharedFrameView`) run only when the chosen toolkit is the linked-in
 one; under `qt` or `gtk` the toolkit provides them, and alerts go through
-`btrcShimWindowShowMessage`.
+`btrcShimWindowShowMessage`. The web view, which places WebKitGTK or
+WebView2 through the linked-in toolkit's controls, reports itself
+unavailable under any other toolkit until that toolkit brings a web family.
 
 ### 8.2 Selection rule
 

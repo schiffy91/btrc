@@ -1,6 +1,7 @@
 import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.IWebView;
 import Library.UI.Native.Shim.ShimApplication;
+import Library.UI.Native.Shim.ShimToolkits;
 import Library.UI.Native.Shim.ShimWebView;
 
 /* Private package implementation for the shim's platforms: the web view
@@ -10,6 +11,9 @@ class WebViewProvider {
 	class IWebView create() {
 		var application = (IShimApplication?)GUIApplicationSlot.require();
 		if (application == null) { throw "The web view needs the GUI application it was made for"; }
+		/* The platform's web engine is placed by the linked-in toolkit's own
+		 * views (Wayland's, Win32's); another toolkit brings its own later. */
+		if (!ShimToolkits.firstParty()) { throw f"The web view is not available on the {ShimToolkits.name()} toolkit"; }
 		var view = ShimWebView(application.context());
 		application.adopt(view);
 		return view;

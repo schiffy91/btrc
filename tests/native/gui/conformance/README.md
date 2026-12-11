@@ -47,6 +47,16 @@ both compilers, plain and sanitized, and runs each case in its own process:
 .github/ci/headless-session.sh --wayland -- python3 -m pytest -q tests/unit/python/test_native_ui_conformance.py
 ```
 
+On Linux and Windows the suite holds one native toolkit to account per run:
+the one `BTRC_UI_TOOLKIT` names (`wayland`, `gtk` or `qt`; `win32` or
+`winui`), which must start or every case fails, or else the one the
+automatic choice makes (`docs/design/native-and-themed-ui.md`, section 8.2).
+`toolkit.report` checks which one ran.
+
+```sh
+BTRC_UI_TOOLKIT=wayland .github/ci/headless-session.sh --wayland -- python3 -m pytest -q tests/unit/python/test_native_ui_conformance.py
+```
+
 On Android the suite is an app.
 `tests/unit/python/test_native_ui_conformance_android.py` builds it for the
 device's ABI through both compilers, installs it on the emulator
