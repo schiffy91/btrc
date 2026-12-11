@@ -177,6 +177,12 @@ class ArcElisionPass {
 
 	class bool isStringReleaseHelper(string name) { return name == "__btrc_string_release"; }
 
+	/* A libm function or scalar GPU builtin helper: it reads only its value arguments and writes no object. */
+	class bool isPureScalarCall(string name) {
+		if (name.startsWith("__btrc_gpu_") && (name.endsWith("_float") || name.endsWith("_int") || name.endsWith("_uint"))) { return true; }
+		return name == "atan2" || name == "atan2f" || name == "ceil" || name == "ceilf" || name == "cos" || name == "cosf" || name == "exp" || name == "expf" || name == "fabs" || name == "fabsf" || name == "floor" || name == "floorf" || name == "fmax" || name == "fmaxf" || name == "fmin" || name == "fminf" || name == "fmod" || name == "fmodf" || name == "log" || name == "log10" || name == "log10f" || name == "logf" || name == "pow" || name == "powf" || name == "round" || name == "roundf" || name == "sin" || name == "sinf" || name == "sqrt" || name == "sqrtf" || name == "tan" || name == "tanf" || name == "tanh" || name == "tanhf" || name == "trunc" || name == "truncf";
+	}
+
 	class bool isPureBtrcHelper(string name) {
 		if (name.startsWith("__btrc_div") || name.startsWith("__btrc_mod")) { return true; }
 		return name == "__btrc_string_or_empty" || name == "__btrc_string_len" || name == "__btrc_string_eq" || name == "__btrc_string_alloc" || name == "__btrc_strdup" || name == "__btrc_safe_malloc" || name == "__btrc_safe_calloc" || name == "__btrc_intToString" || name == "__btrc_longToString" || name == "__btrc_longLongToString" || name == "__btrc_uintToString" || name == "__btrc_ulongToString" || name == "__btrc_ulongLongToString" || name == "__btrc_floatToString" || name == "__btrc_doubleToString" || name == "__btrc_longDoubleToString" || name == "__btrc_charToString" || name == "__btrc_parseInt" || name == "__btrc_parseLong" || name == "__btrc_parseBool" || name == "__btrc_error_raise";
@@ -304,7 +310,7 @@ class ArcElisionPass {
 		if (ArcElisionPass.isArcReleaseHelper(callee)) {
 			return self.arcReleaseIsHookFree(call);
 		}
-		return ArcElisionPass.isPureBtrcHelper(callee);
+		return ArcElisionPass.isPureBtrcHelper(callee) || ArcElisionPass.isPureScalarCall(callee);
 	}
 
 	class ArcCleanupTriple? matchCleanupTriple(Vector<IRNode> stmts, int index) {

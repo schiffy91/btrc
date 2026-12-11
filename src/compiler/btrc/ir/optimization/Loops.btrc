@@ -67,11 +67,6 @@ class LoopIR {
 
 	class bool isReallocator(string name) { return name == "__btrc_safe_realloc" || name == "realloc"; }
 
-	/* Math functions that read only their scalar arguments and write nothing. */
-	class bool isPureMath(string name) {
-		return name == "atan2" || name == "atan2f" || name == "ceil" || name == "ceilf" || name == "cos" || name == "cosf" || name == "exp" || name == "expf" || name == "fabs" || name == "fabsf" || name == "floor" || name == "floorf" || name == "fmax" || name == "fmaxf" || name == "fmin" || name == "fminf" || name == "fmod" || name == "fmodf" || name == "log" || name == "log10" || name == "log10f" || name == "logf" || name == "pow" || name == "powf" || name == "round" || name == "roundf" || name == "sin" || name == "sinf" || name == "sqrt" || name == "sqrtf" || name == "tan" || name == "tanf" || name == "tanh" || name == "tanhf" || name == "trunc" || name == "truncf";
-	}
-
 	class IRNode declarationInit(IRNode node) { return ((IRDeclarationPayload)node.payload).init; }
 
 	class string declarationType(IRNode node) { return ((IRDeclarationPayload)node.payload).cType; }
@@ -1082,7 +1077,7 @@ class BoundsCheckVersioning {
 			int kind = node.kind;
 			if (kind == IRK_CALL) {
 				string callee = LoopIR.callee(node);
-				if (callee.isEmpty() || !LoopIR.isPureMath(callee)) { return null; }
+				if (callee.isEmpty() || !ArcElisionPass.isPureScalarCall(callee)) { return null; }
 			} else if (kind == IRK_INDEX) {
 				IRNode? data = LoopIR.projectionObject(node);
 				if (data == null || data.kind != IRK_VAR || !names.has(data.name)) { return null; }

@@ -96,8 +96,6 @@ _NATIVE_NODES = (
     IRCxxNew,
 )
 _LOOP_NODES = (IRFor, IRWhile, IRDoWhile)
-_ALLOCATORS = frozenset({"__btrc_safe_calloc", "__btrc_safe_malloc", "calloc", "malloc"})
-_REALLOCATORS = frozenset({"__btrc_safe_realloc", "realloc"})
 # Math functions that read only their scalar arguments and write nothing.
 _PURE_MATH = frozenset(
     {
@@ -139,6 +137,16 @@ _PURE_MATH = frozenset(
         "truncf",
     }
 )
+
+
+def is_pure_scalar_call(name: str) -> bool:
+    """A libm function or scalar GPU builtin helper: it reads only its value arguments and writes no object."""
+
+    return name in _PURE_MATH or (name.startswith("__btrc_gpu_") and name.endswith(("_float", "_int", "_uint")))
+
+
+_ALLOCATORS = frozenset({"__btrc_safe_calloc", "__btrc_safe_malloc", "calloc", "malloc"})
+_REALLOCATORS = frozenset({"__btrc_safe_realloc", "realloc"})
 
 
 @dataclass(frozen=True)
@@ -869,7 +877,7 @@ class BoundsCheckVersioning:
                 types.setdefault(node.name, set()).add(node.c_type.text)
         for node in IRNode.walk_value(fast):
             if isinstance(node, IRCall):
-                if not (isinstance(node.callee, str) and node.callee in _PURE_MATH):
+                if not (isinstance(node.callee, str) and is_pure_scalar_call(node.callee)):
                     return None
             elif isinstance(node, IRIndex):
                 if not (isinstance(node.obj, IRVar) and node.obj.name in names):
