@@ -353,6 +353,13 @@ source = "https://github.com/unicode-org/unicodetools/tree/725fb6055cd42915c74bc
 "src/stdlib/UI/Native/Linux/Wayland/KeysymCaseData.h" = "2a2be111180e220fe30ec8f7fd95a87410196646eb4f0b523527339c2ea87b43"
 
 [[standard-data]]
+name = "Unicode Character Database 16.0.0"
+description = "The text-layout property table holds bidi classes, joining types, mark kinds, emoji flags, scripts, mirroring and bracket pairs, generated from the 16.0.0 property files Perl's Unicode::UCD carries until the pinned 17.0.0 files are available to regenerate it. First-party code implements bidi and shaping. The audit checks the table by SHA-256 and its arrays as literal data; the 17.0.0 entry pins the license."
+source = "https://www.unicode.org/Public/16.0.0/ucd/"
+[standard-data.sha256]
+"src/stdlib/Core/Text/CharacterProperties.btrc" = "f99f7a59c58b0a927f687a39e82b2199d0984ac74fcce5f7b4ae0f8d192ebd09"
+
+[[standard-data]]
 name = "X.Org protocol keysym registry 2024.1"
 description = "Native Wayland keyboards use XKB protocol names, numeric symbols and Unicode assignments. The audit checks literal data declarations and the upstream permission notice by SHA-256."
 source = "https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2024.1/include/X11/keysymdef.h"

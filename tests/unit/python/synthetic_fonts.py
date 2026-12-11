@@ -177,7 +177,14 @@ def variable_cff2_font(path: Path, family: str, scalar: int, left: int, right: i
     private_at = fonts_at + len(fonts)
     font_dict = _dict_offset(len(private)) + _dict_offset(private_at) + b"\x12"
     fonts = _cff2_index([font_dict])
-    top_dict = _dict_offset(charstrings_at) + b"\x11" + _dict_offset(fonts_at) + b"\x0c\x24" + _dict_offset(vstore_at) + b"\x18"
+    top_dict = (
+        _dict_offset(charstrings_at)
+        + b"\x11"
+        + _dict_offset(fonts_at)
+        + b"\x0c\x24"
+        + _dict_offset(vstore_at)
+        + b"\x18"
+    )
     assert len(top_dict) == top_length
     cff2 = struct.pack(">BBBH", 2, 0, 5, top_length) + top_dict + subrs + vstore + charstrings + fonts + private
     fvar = struct.pack(">HHHHHHHH", 1, 0, 16, 2, 1, 20, 0, 8)

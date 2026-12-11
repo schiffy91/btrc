@@ -1,14 +1,36 @@
 import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
 
-// args: the primary font, which has only "x". Fontconfig's directory also
-// holds a CFF1 face covering "A" and "B" and a variable CFF2 face covering
-// U+4E2D whose glyph is a rectangle that widens with weight.
+bool sameInk(SystemInkRun a, SystemInkRun b) {
+	if (a.width != b.width || a.height != b.height || a.left != b.left || a.top != b.top) { return false; }
+	var first = a.pixels;
+	var second = b.pixels;
+	if (first == null || second == null) { return first == second; }
+	for (int i = 0; i < a.width * a.height; i++) { if (first.get((size_t)i) != second.get((size_t)i)) { return false; } }
+	return true;
+}
+
+// args: the primary font, which has only "x", and a CFF1 face covering "A"
+// and "B". Fontconfig's directory holds both and a variable CFF2 face whose
+// glyph for U+4E2D is a rectangle 400 units wide at the default weight that
+// widens by 800 units at the heaviest, through an avar map that sends the
+// normalized 0.5 to 0.25.
 int main(Vector<string> args) {
-	if (args.length != 1) { return 99; }
+	if (args.length != 2) { return 99; }
 	var regular = SystemTextFont(args.get(0), 16.0, 1.0, false, false);
 	var bold = SystemTextFont(args.get(0), 16.0, 1.0, false, true);
-	for line in [regular.shape("中", 0.0, 0), bold.shape("中", 0.0, 0), regular.shape("xAB", 0.0, 0), regular.shape("x", 0.0, 0)] {
-		print(f"adv={line.advance} ink={line.left},{line.top} {line.width}x{line.height} fmt={line.format}");
-	}
+	// wght 400 normalizes to 0.375, which avar maps to 0.1875: 550 units, or
+	// 8.8 px from x = 1.6, covers 10 columns. wght 700 normalizes to 0.75 and
+	// maps to 0.625: 900 units, 14.4 px, 15 columns. The default instance
+	// would cover 7 and an unmapped wght 400 would cover 12.
+	var light = regular.shape("中", 0.0, 0);
+	var heavy = bold.shape("中", 0.0, 0);
+	if (light.advance != 16.0 || heavy.advance != 16.0) { return 1; }
+	if (light.width != 10 || heavy.width != 15 || light.height != 12 || light.format != 1) { return 2; }
+	print("PASS variable CFF2 fallback at the requested weight");
+	// "A" and "B" fall back to the CFF1 face and draw as they do when it is the primary font.
+	var mixed = regular.shape("AB", 0.0, 0);
+	var direct = SystemTextFont(args.get(1), 16.0, 1.0, false, false).shape("AB", 0.0, 0);
+	if (mixed.advance != direct.advance || mixed.width == 0 || !sameInk(mixed, direct)) { return 3; }
+	print("PASS CFF1 fallback");
 	return 0;
 }

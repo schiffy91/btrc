@@ -401,16 +401,17 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   shaping and rasterization against the desktop's configured sans font (Noto
   Sans Regular/Bold is verified; select a font directory with `FONTCONFIG_FILE`
   if needed). Any UTF-8 text shapes (`Fonts/Linux/Fonts/SystemTextFont.btrc`):
-  a line is split by bidi level (UAX #9 at the paragraph level, so isolates
-  are not resolved as separate sequences), script and font, and each run gets
-  the font's GSUB and GPOS lookups, Arabic joining forms and mirrored
-  brackets. A character the desktop font lacks comes from an installed face
-  found in the fontconfig family order: TrueType outlines (a variable font at
-  its default instance) or CBDT color bitmaps, scaled from the nearest strike
-  and drawn in their own colors. A character no installed face has draws as
-  an outlined box. Caret stops are grapheme boundaries. Indic reordering,
-  CFF and CFF2 fallback faces (such as Noto Sans CJK) and COLR color fonts
-  are not implemented: those characters fall to another face or a box.
+  a line is split by bidi level (UAX #9 for one paragraph, with isolating
+  run sequences), script and font, and each run gets the font's GSUB and
+  GPOS lookups, Arabic joining forms and mirrored brackets. A character the
+  desktop font lacks comes from an installed face found in the fontconfig
+  family order: TrueType outlines (a variable font at its default instance),
+  CFF or CFF2 outlines (a variable CFF2 face, such as the Noto Sans CJK
+  collection, at weight 400, or 700 for bold), or CBDT color bitmaps, scaled
+  from the nearest strike and drawn in their own colors. A character no
+  installed face has draws as an outlined box. Caret stops are grapheme
+  boundaries. Indic reordering and COLR color fonts are not implemented:
+  those characters fall to another face or a box.
 - Desktop accessibility (`Linux/Wayland/Accessibility.btrc`) speaks AT-SPI
   directly over the first-party D-Bus client, exposing windows, buttons,
   labels, editable text fields with Unicode selection/replacement, sliders,
@@ -618,7 +619,7 @@ destruction; there is no opaque `Surface.handle` or native surface destructor.
 | `MacOS/` | AppKit provider: `GUIProvider`, `MacOS*` views and application, run-loop signal, composed capture, SDK headers. |
 | `Shim/` | The provider for platforms whose toolkit is reached through a C contract: `GUIProvider`, `WebViewProvider`, `Shim*` views and application, the window compositor `ShimPainter` and its shaders (`ShimPainterShaders`), and the contract's headers (`ShimSurface.h` describes a window's surface to the GPU driver). |
 | `Linux/` | Native Wayland provider (`Wayland/`: wire protocol, windows, controls, software scene, AT-SPI accessibility, shared-frame DMA-BUF receiver, lazy GPU subsurface bridge), portal directory picker, and desktop font configuration. |
-| `Android/` | The contract over Android's views through JNI: `AndroidShim` (windows, events, controls, text), `AndroidSurface`, `AndroidWeb`, and `Java`, package `dev.btrc.shim` (`ShimActivity`, `Shim`, `ShimWeb`, `Slot`), the Java an app compiles in. |
+| `Android/` | The contract over Android's views through JNI: `AndroidShim` (windows, events, controls, text), `JavaText.h` (the UTF-8 and UTF-16 conversion every Java string crosses), `AndroidSurface`, `AndroidWeb`, and `Java`, package `dev.btrc.shim` (`ShimActivity`, `Shim`, `ShimWeb`, `Slot`), the Java an app compiles in. |
 | `IOS/` | The contract in UIKit, for iOS and iPadOS: `UIKitShim` (the app's entry, scenes, windows, events, text), `UIKitControls` (UIKit's controls in clipping slots), `UIKitSurface` (the content's `CAMetalLayer`), `UIKitWeb` (`WKWebView`). |
 | `Windows/` | The contract in Win32: `Win32Shim` (windows, events, text), `Win32Controls` (Common Controls 6 as child windows, placed and clipped by window regions), `Win32Surface`, `Win32Web` (WebView2). |
 
@@ -688,8 +689,8 @@ Hinted and unhinted TrueType outlines (`.ttf`, `.ttc` face 0, `.woff`,
 TrueType bytecode interpreter (general projection and freedom vectors, twilight
 zone, control-value tables, super-rounding, deltas, and point-flag flips), and
 the anti-aliased scanline coverage rasterizer. Name-keyed and CID-keyed
-(`FDArray`/`FDSelect`) CFF1 OpenType fonts (`.otf`, `.otc` face 0, `.woff`,
-`.woff2`) support Type 2 charstrings, `BlueValues`/`OtherBlues`/`FamilyBlues`
+(`FDArray`/`FDSelect`) CFF1 and CFF2 OpenType fonts (`.otf`, `.otc` face 0,
+`.woff`, `.woff2`) support Type 2 charstrings, `BlueValues`/`OtherBlues`/`FamilyBlues`
 alignment zones with small-size blue boost, horizontal stem fitting,
 `hintmask`/`cntrmask`, `flex`, accented `endchar` (`seac`), custom
 `FontMatrix`, and arbitrary UPM and pixel sizes. Bitmap fonts support X11
@@ -705,8 +706,10 @@ throw) and return immutable owned snapshots with an explicit 64 MiB bitmap
 limit.
 
 Known limitations compared to `libfreetype`: legacy PostScript Type 1
-(`.pfb`/`.pfa`), CFF2 variable-font tables (`CFF2`), and `FREETYPE_PROPERTIES`
-environment tuning are not supported. Unhinted TrueType outlines are rasterized
+(`.pfb`/`.pfa`) and `FREETYPE_PROPERTIES` environment tuning are not
+supported. `Fonts.load` draws a variable CFF2 font at its default instance;
+system text picks a weight, but advances stay the default instance's (HVAR is
+not applied). Unhinted TrueType outlines are rasterized
 directly at the requested pixel size without a separate autohinter, and CFF1
 vertical stems are not grid-fitted. `FontSnapshotConformance.btrc`,
 `GUIFontConformance.btrc`, `HintedFontConformance.btrc`,

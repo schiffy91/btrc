@@ -626,6 +626,45 @@ def test_linux_installed_font_catalog(tmp_path, request, gui_provider_root, fron
 
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 @pytest.mark.parametrize("sanitized", [False, True])
+def test_linux_system_text_falls_back_to_cff_and_variable_cff2(
+    tmp_path, request, gui_provider_root, frontend, sanitized
+):
+    from tests.unit.python.linux_provider_fixtures import (
+        build_provider_program,
+        provider_environment,
+        require_linux_reader,
+    )
+    from tests.unit.python.synthetic_fonts import outline_font, variable_cff2_font
+
+    require_linux_reader()
+    tests = REPO / "tests/native/gui"
+    program = build_provider_program(
+        tests / "SystemTextCFFFallback.btrc", tmp_path, frontend, sanitized, request, data_root=gui_provider_root
+    )
+    fonts = tmp_path / "fonts"
+    fonts.mkdir()
+    primary = outline_font(fonts / "primary.ttf", "Test Primary", {0x78: (50, 0, 450, 500)}, advance=500)
+    variable_cff2_font(fonts / "variable.otf", "Test Variable", 0x4E2D, 100, 500, 800)
+    cff = fonts / "cff.otf"
+    shutil.copyfile(tests / "fixtures/measured-cff.otf", cff)
+    config = tmp_path / "fonts.conf"
+    config.write_text(
+        f"<fontconfig><dir>{fonts}</dir>"
+        "<alias><family>sans-serif</family><prefer><family>Test Primary</family></prefer></alias></fontconfig>"
+    )
+    result = subprocess.run(
+        [program, primary, cff],
+        capture_output=True,
+        text=True,
+        env=provider_environment(sanitized, FONTCONFIG_FILE=str(config)),
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout == "PASS variable CFF2 fallback at the requested weight\nPASS CFF1 fallback\n"
+
+
+@pytest.mark.parametrize("frontend", ["python", "selfhost"])
+@pytest.mark.parametrize("sanitized", [False, True])
 def test_linux_system_text_runs(tmp_path, request, gui_provider_root, frontend, sanitized):
     from tests.unit.python.linux_provider_fixtures import (
         build_provider_program,
