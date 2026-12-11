@@ -4991,13 +4991,20 @@ class _ObjectCache:
         )
         self._manifests: dict[str, dict[str, object]] = {}
         self._probe_lock = threading.Lock()
-        self._direct: _DirectRecords | None = _DirectRecords(directory / "direct-v1", target, self._cached_file_digest)
+        # BTRC_NATIVE_DIRECT_RECORDS=0 preprocesses every unit again, as
+        # before direct records: for diagnosis, and for proofs of the paths
+        # beneath them.
+        self._direct: _DirectRecords | None = (
+            None
+            if os.environ.get("BTRC_NATIVE_DIRECT_RECORDS", "1") == "0"
+            else _DirectRecords(directory / "direct-v1", target, self._cached_file_digest)
+        )
         # Each command's direct lookup, computed before it was first preprocessed.
         self._lookups: dict[tuple[str, ...], str] = {}
         # The digest of each object this process stored, by key.
         self.stored_digests: dict[str, str] = {}
         self._version_cache: dict[tuple[str, ...], tuple[int, str]] = {}
-        self._digest_cache: dict[tuple[str, int, int, int], str] = {}
+        self._digest_cache: dict[tuple[str, int, int, int, int, int], str] = {}
         self._gch_cache: dict[str, bool] = {}
         self._default_env_digest: str | None = None
         # Each restored object's verified SHA-256, by its build path, so the
@@ -5025,7 +5032,8 @@ class _ObjectCache:
 
     def _cached_file_digest(self, path: Path) -> str:
         st = path.stat()
-        key = (str(path), st.st_ino, st.st_size, st.st_mtime_ns)
+        # A write that restores size and mtime still moves ctime.
+        key = (str(path), st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
         with self._probe_lock:
             digest = self._digest_cache.get(key)
         if digest is not None:
