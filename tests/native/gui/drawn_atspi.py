@@ -95,9 +95,10 @@ def main(executable, directory, *extra):
             groups = [node for node in children(window) if node.get_name() == "Player"]
             assert len(groups) == 1, [node.get_name() for node in children(window)]
             group = groups[0]
-            assert group.get_role_name() == "panel", group.get_role_name()
+            assert group.get_role() == Atspi.Role.PANEL, group.get_role_name()
             elements = children(group)
-            assert [node.get_role_name() for node in elements] == ["push button", "slider", "check box", "label"], [
+            roles = [node.get_role() for node in elements]
+            assert roles == [Atspi.Role.PUSH_BUTTON, Atspi.Role.SLIDER, Atspi.Role.CHECK_BOX, Atspi.Role.LABEL], [
                 node.get_role_name() for node in elements
             ]
             play = by_name(elements, "Play")
