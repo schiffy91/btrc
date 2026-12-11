@@ -871,7 +871,7 @@ class BoundsCheckVersioning {
 	class Vector<IRNode>? receiverPath(IRNode node, Map<string, IRNode> temps, LoopInvariance invariant) {
 		IRNode? value = BoundsCheckVersioning.resolve(node, temps);
 		Vector<IRNode> steps = [];
-		while (LoopIR.isArrowField(value)) {
+		while (value != null && LoopIR.isArrowField(value)) {
 			steps.push(value);
 			value = BoundsCheckVersioning.resolve(LoopIR.projectionObject(value), temps);
 		}
@@ -901,7 +901,7 @@ class BoundsCheckVersioning {
 			}
 			return -1;
 		}
-		if (LoopIR.intLiteral(node)) {
+		if (node != null && LoopIR.intLiteral(node)) {
 			signs.push(sign);
 			terms.push(IRNode.literal(node.text));
 			return 0;
@@ -1211,7 +1211,7 @@ class BoundsCheckVersioning {
 					continue;
 				}
 				IRNode? field = LoopIR.unwrap(target);
-				if (!LoopIR.isArrowField(field) || LoopIR.projectionField(field) != dataField) { continue; }
+				if (field == null || !LoopIR.isArrowField(field) || LoopIR.projectionField(field) != dataField) { continue; }
 				string owner = self.expressionType(LoopIR.projectionObject(field), types);
 				if (!owner.isEmpty() && owner != pointer) { continue; }
 				if (op != "=" || !BoundsCheckVersioning.freshBuffer(value, field, temps)) { return false; }
