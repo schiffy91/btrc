@@ -3,8 +3,8 @@
 1. `HotUnits` finds `@realtime`, `@dsp` and `@gpu` declarations but not their
    mentions in comments or strings, and reads the `#line` sources of a unit.
 2. A real module-unit debug build compiles the unit holding `@realtime` code
-   at `-O1` and every other unit at `-O0`; `--hot-path` adds a unit, and the
-   program still runs.
+   at `-O1` and every other unit at `-O0`; `--hot-path` adds a unit, and
+   `--workspace-path` adds every unit with no edited code. The program runs.
 """
 
 from __future__ import annotations
@@ -65,6 +65,29 @@ def test_hot_paths_cover_files_and_directories(tmp_path: Path) -> None:
     assert not hot.native_is_hot(tmp_path / "engine-sibling" / "shim.c")
     with pytest.raises(ValueError):
         HotUnits(4)
+
+
+def test_workspace_makes_library_code_hot(tmp_path: Path) -> None:
+    workspace, library = tmp_path / "app", tmp_path / "stdlib"
+    (workspace / "src").mkdir(parents=True)
+    library.mkdir()
+    edited = workspace / "src" / "View.btrc"
+    edited.write_text("class View {}\n")
+    dsp = workspace / "src" / "Dsp.btrc"
+    dsp.write_text("class Dsp {\n\tclass @dsp float f(float x) { return x; }\n}\n")
+    vector = library / "Vector.btrc"
+    vector.write_text("class Vector {}\n")
+    hot = HotUnits(1, workspace=[workspace])
+    assert hot.library_is_hot
+    assert not hot.unit_is_hot([str(edited)])
+    assert not hot.unit_is_hot([str(edited), str(vector)])
+    assert hot.unit_is_hot([str(edited), str(dsp)])
+    assert hot.unit_is_hot([str(vector)])
+    assert hot.unit_is_hot([])
+    assert hot.native_is_hot(library / "shim.c")
+    assert not hot.native_is_hot(workspace / "src" / "shim.c")
+    assert not HotUnits(1).library_is_hot
+    assert not HotUnits(1).unit_is_hot([])
 
 
 def _write_program(root: Path) -> Path:
@@ -181,6 +204,14 @@ def test_module_unit_build_compiles_only_hot_units_at_the_hot_level(tmp_path: Pa
     assert levels[note] == "-O1"
     assert levels[main_unit] == "-O0"
 
+    # With the workspace named, only its own code that is not hot stays at -O0;
+    # the primary, runtime and standard-library units compile at -O1.
+    binary, levels, _ = link("with-workspace", "--workspace-path", str(tmp_path))
+    assert {name for name, level in levels.items() if level == "-O0"} == {note, main_unit}
+    assert levels["m.c"] == "-O1"
+    ran = subprocess.run([str(binary)], capture_output=True, text=True, check=False, timeout=60)
+    assert ran.returncode == 0 and ran.stdout.strip() == "1.500000 note", ran
+
 
 def test_hot_path_requires_hot_optimization(tmp_path: Path) -> None:
     result = subprocess.run(
@@ -206,4 +237,4 @@ def test_hot_path_requires_hot_optimization(tmp_path: Path) -> None:
         timeout=60,
     )
     assert result.returncode == 2
-    assert "--hot-path requires --hot-optimization" in result.stderr
+    assert "--hot-path and --workspace-path require --hot-optimization" in result.stderr

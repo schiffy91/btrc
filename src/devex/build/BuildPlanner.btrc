@@ -744,13 +744,16 @@ class BuildPlanner {
 			link.args.push("--optimization");
 			link.args.push(releaseMode ? "2" : "0");
 			if (!releaseMode) {
-				/* Development builds compile at -O0 -g, so an edit recompiles
-				 * quickly, except the units holding @realtime, @dsp or @gpu code
-				 * or [build].optimize packages: those compile at -O1, which runs
-				 * a DSP-heavy app about three times faster than -O0. */
+				/* Development builds compile the workspace's own code at -O0 -g,
+				 * so an edit recompiles quickly. Units holding @realtime, @dsp or
+				 * @gpu code or [build].optimize packages, and the standard library
+				 * and runtime, which an edit never touches, compile at -O1: a
+				 * DSP-heavy app runs about three times faster than at -O0. */
 				link.args.push("--debug-info");
 				link.args.push("--hot-optimization");
 				link.args.push("1");
+				link.args.push("--workspace-path");
+				link.args.push(self.layout.rootDir);
 				for hotDir in self.hotPackageDirs() {
 					link.args.push("--hot-path");
 					link.args.push(hotDir);

@@ -2686,6 +2686,7 @@ class NativePlanBuilder:
                 # own units, without the generated-unit overlay.
                 for index, source in enumerate(runtime_sources):
                     runtime_object = temporary / f"runtime-{index}.o"
+                    runtime_level = _level(hot_units is not None and hot_units.library_is_hot)
                     commands.append(
                         (
                             [
@@ -2696,7 +2697,7 @@ class NativePlanBuilder:
                                 *toolchain.arguments,
                                 *pic_flags,
                                 *strict,
-                                f"-O{optimization}",
+                                f"-O{runtime_level}",
                                 *compile_flags,
                                 "-c",
                                 str(source),
@@ -2756,6 +2757,7 @@ class NativePlanBuilder:
                     objects.append(object_path)
                 if stdlib_c_source is not None:
                     stdlib_object = temporary / "btrc_stdlib.o"
+                    stdlib_level = _level(hot_units is not None and hot_units.library_is_hot)
                     commands.append(
                         (
                             [
@@ -2770,7 +2772,7 @@ class NativePlanBuilder:
                                 *includes,
                                 *defines,
                                 *package_compile,
-                                f"-O{optimization}",
+                                f"-O{stdlib_level}",
                                 *compile_flags,
                                 "-c",
                                 str(stdlib_c_source),
@@ -5795,7 +5797,7 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         type=int,
         choices=range(4),
         default=None,
-        help="level for hot units: generated units with @realtime, @dsp or @gpu sources or a --hot-path source",
+        help="level for hot units: units with @realtime, @dsp or @gpu sources, --hot-path sources or library code",
     )
     parser.add_argument(
         "--hot-path",
@@ -5803,6 +5805,16 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         type=Path,
         default=[],
         help="a file or directory whose units are hot (repeatable; requires --hot-optimization)",
+    )
+    parser.add_argument(
+        "--workspace-path",
+        action="append",
+        type=Path,
+        default=[],
+        help=(
+            "a directory of sources being edited (repeatable; requires --hot-optimization); units holding no"
+            " code from one, such as the standard library and the runtime, are hot too"
+        ),
     )
     parser.add_argument(
         "--library",
@@ -5864,10 +5876,12 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         parser.error("codesign options require --codesign-identity")
     if arguments.install_name is not None and arguments.library != "shared":
         parser.error("--install-name requires --library shared")
-    if arguments.hot_path and arguments.hot_optimization is None:
-        parser.error("--hot-path requires --hot-optimization")
+    if (arguments.hot_path or arguments.workspace_path) and arguments.hot_optimization is None:
+        parser.error("--hot-path and --workspace-path require --hot-optimization")
     hot_units = (
-        HotUnits(arguments.hot_optimization, arguments.hot_path) if arguments.hot_optimization is not None else None
+        HotUnits(arguments.hot_optimization, arguments.hot_path, arguments.workspace_path)
+        if arguments.hot_optimization is not None
+        else None
     )
     package_archives: list[tuple[Path, Path]] = []
     for entry in arguments.package_archive:

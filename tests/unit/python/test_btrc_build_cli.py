@@ -460,7 +460,7 @@ class TestManifestParsingAndDiagnostics:
         assert "[dry-run] compile cli-beta:" in dev_res.stdout
         assert "--target linux-x86_64" in dev_res.stdout
         # Development builds compile at -O0 -g and hot units at -O1.
-        assert "--optimization 0 --debug-info --hot-optimization 1" in dev_res.stdout
+        assert "--optimization 0 --debug-info --hot-optimization 1 --workspace-path " in dev_res.stdout
         assert "--hot-path" not in dev_res.stdout
         assert not build_dir.exists()
 
