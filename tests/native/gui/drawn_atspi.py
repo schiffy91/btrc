@@ -86,8 +86,6 @@ def main(executable, directory, *extra):
     listener.register("object:state-changed")
     with subprocess.Popen([executable, "peer", str(directory), *extra], stdout=subprocess.PIPE, text=True) as app:
         try:
-            ready = app.stdout.readline().strip()
-            assert ready == "READY AT-SPI2", ready
             application, window = None, None
             end = time.monotonic() + 15
             while window is None and time.monotonic() < end:

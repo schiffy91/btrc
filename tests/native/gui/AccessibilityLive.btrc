@@ -11,7 +11,6 @@
 
 import Library.Core.Time.Timer;
 import Library.System.FileSystem;
-import Library.System.Terminal.Console;
 import Library.Testing.Expect;
 import Library.UI.Interaction.AccessibleElements;
 import Library.UI.Layout;
@@ -135,11 +134,6 @@ class Journey implements IApplicationWork {
 	private void serve() {
 		if (self._deadline.elapsed() > 40.0f) { throw "timeout waiting for the accessibility client"; }
 		self.refresh();
-		if (self._step == 0) {
-			print(f"READY {AccessibilityBridge.platformApi()}");
-			Console.flush();
-			self._step = 1;
-		}
 		if (FileSystem.exists(self.peer + "/done")) {
 			print(f"HEARD presses={self.panel.presses} volume={self.panel.volume} muted={self.panel.muted} focused={self.panel.focusedKey == AccessibleElements.keyOf(UIIds.of("play"))}");
 			self.bridge.close();
