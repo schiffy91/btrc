@@ -1,15 +1,17 @@
 /* btrc-runtime-helper:begin __btrc_arc_callback_types */
-/* Type-erased ARC metadata shared by ownership paths. */
+/* Type-erased ARC metadata shared by ownership paths. Macro parameters use
+ * reserved names: this helper is always emitted, and the reference compiler
+ * reads its text for the type names it keeps alive. */
 #ifdef BTRC_SINGLE_THREADED
 typedef int __btrc_arc_count;
-#define __BTRC_ARC_AT(T) T
-#define __BTRC_AL(p, mo) (*(p))
-#define __BTRC_AS(p, v, mo) ((void)(*(p) = (v)))
+#define __BTRC_ARC_AT(__btrc_t) __btrc_t
+#define __BTRC_AL(__btrc_p, __btrc_mo) (*(__btrc_p))
+#define __BTRC_AS(__btrc_p, __btrc_v, __btrc_mo) ((void)(*(__btrc_p) = (__btrc_v)))
 #else
 typedef _Atomic int __btrc_arc_count;
-#define __BTRC_ARC_AT(T) _Atomic(T)
-#define __BTRC_AL(p, mo) atomic_load_explicit((p), (mo))
-#define __BTRC_AS(p, v, mo) atomic_store_explicit((p), (v), (mo))
+#define __BTRC_ARC_AT(__btrc_t) _Atomic(__btrc_t)
+#define __BTRC_AL(__btrc_p, __btrc_mo) atomic_load_explicit((__btrc_p), (__btrc_mo))
+#define __BTRC_AS(__btrc_p, __btrc_v, __btrc_mo) atomic_store_explicit((__btrc_p), (__btrc_v), (__btrc_mo))
 #endif
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
