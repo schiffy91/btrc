@@ -145,7 +145,9 @@ def test_every_case_passes_on_the_sqlite_this_host_uses(compiler, sanitized, tmp
     assert lines[:-1] == PASSES
     if host.startswith("macos-"):
         assert re.fullmatch(r"library=3\.\d+\.\d+ bundled=false", lines[-1]), lines[-1]
-        linked = subprocess.run(["/usr/bin/otool", "-L", str(program)], capture_output=True, text=True, check=True)
+        linked = subprocess.run(
+            ["/usr/bin/otool", "-L", str(program)], capture_output=True, text=True, check=True, timeout=RUN_TIMEOUT
+        )
         assert "/usr/lib/libsqlite3.dylib" in linked.stdout
     else:
         assert lines[-1] == f"library={BUNDLED_VERSION} bundled=true"
@@ -186,7 +188,9 @@ def test_every_case_passes_on_the_bundled_sqlite_in_place_of_the_system_library(
         compile_flags=("-DBTRC_SQLITE_TEST_LINKS_BUNDLED",),
         link_flags=(str(amalgamation),),
     )
-    undefined = subprocess.run(["/usr/bin/nm", "-u", str(program)], capture_output=True, text=True, check=True)
+    undefined = subprocess.run(
+        ["/usr/bin/nm", "-u", str(program)], capture_output=True, text=True, check=True, timeout=RUN_TIMEOUT
+    )
     assert "sqlite3" not in undefined.stdout
     assert _run(program) == [*PASSES, f"library={BUNDLED_VERSION} bundled=true"]
 

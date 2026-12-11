@@ -30,6 +30,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+
 REPO = Path(__file__).resolve().parents[3]
 BUILD_PKG_DIR = REPO / "src" / "devex" / "build"
 BUILD_MAIN = BUILD_PKG_DIR / "Main.btrc"
@@ -78,6 +80,7 @@ def _compile_btrc_build(output_dir: Path) -> tuple[Path, subprocess.CompletedPro
         capture_output=True,
         text=True,
         check=False,
+        timeout=TRANSPILE_TIMEOUT,
     )
     assert transpile.returncode == 0, f"btrcpy failed:\n{transpile.stdout}\n{transpile.stderr}"
 
@@ -103,6 +106,7 @@ def _compile_btrc_build(output_dir: Path) -> tuple[Path, subprocess.CompletedPro
         capture_output=True,
         text=True,
         check=False,
+        timeout=C_COMPILE_TIMEOUT,
     )
     assert link.returncode == 0, f"btrc-native-plan failed:\n{link.stdout}\n{link.stderr}"
     assert binary.is_file()
@@ -158,7 +162,9 @@ def _format_paths(paths: list[Path]) -> None:
             *[str(p) for p in paths],
         ]
     )
-    res = subprocess.run(cmd, cwd=REPO, env=_repo_python_env(), capture_output=True, text=True, check=False)
+    res = subprocess.run(
+        cmd, cwd=REPO, env=_repo_python_env(), capture_output=True, text=True, check=False, timeout=TOOL_TIMEOUT
+    )
     assert res.returncode == 0, f"btrc-format write failed:\n{res.stdout}\n{res.stderr}"
 
 
@@ -360,7 +366,9 @@ class TestBuildCliCompilationAndHygiene:
                 str(BUILD_PKG_DIR),
             ]
         )
-        res = subprocess.run(cmd, cwd=REPO, env=_repo_python_env(), capture_output=True, text=True, check=False)
+        res = subprocess.run(
+            cmd, cwd=REPO, env=_repo_python_env(), capture_output=True, text=True, check=False, timeout=TOOL_TIMEOUT
+        )
         assert res.returncode == 0, f"btrc-format check failed:\n{res.stdout}\n{res.stderr}"
 
     def test_devex_build_passes_its_own_pure_check(self, btrc_build_bin: Path, tmp_path: Path) -> None:
@@ -503,7 +511,7 @@ class TestEndToEndMultiPackageWorkspace:
         if os.name != "nt":
             assert stat.S_IMODE(state_dir.stat().st_mode) == 0o700
 
-        alpha_out = subprocess.run([str(alpha_bin)], capture_output=True, text=True, check=True)
+        alpha_out = subprocess.run([str(alpha_bin)], capture_output=True, text=True, check=True, timeout=RUN_TIMEOUT)
         assert alpha_out.stdout.strip() == "alpha:42"
 
         # 2. `run` with default args + `--` passthrough args (including `--help`-like flags).
