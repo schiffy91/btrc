@@ -182,7 +182,7 @@ interface IShimWindow extends IWindow {
  * hit-testing that tree, and keyboard input goes to window subscriptions,
  * then the focused control. Closing drains the subtree, then the GPU
  * resources, then the native window, in that order. */
-class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget, IDisplayFrameLifecycle {
+class ShimWindow implements IShimWindow, IShimDevicePoller, IShimLocator, IControlEventTarget, IDisplayFrameLifecycle {
 	private BtrcShimWindow* _window;
 	private unsigned int _id = 0u;
 	private ShimContext _context;
@@ -280,6 +280,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		btrcShimSetDarkAppearance(self._dark);
 		self._host = ShimViewHost(self._window, context);
 		self._host.poller = self;  // released in destroyNative
+		self._host.locator = self;  // released in destroyNative
 		try {
 			self._software = btrcShimWindowSupportsSoftware(self._window);
 			self._host.scale = btrcShimWindowPixelDensity(self._window);
@@ -819,6 +820,8 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		}
 	}
 
+	public ShimHit? locateView(int id) { return self.locate(id); }
+
 	/* Find a view by identity with its absolute origin. */
 	private ShimHit? locate(int id) {
 		var root = self._root;
@@ -1324,7 +1327,9 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 				if (next != null) {
 					next.view.setFocusState(true);
 					IShimTextTarget? field = (IShimTextTarget?)next.view;
+					var sink = next.view.node().textSink;
 					if (field != null) { field.textInputArea(self._host, next.originX, next.originY); }
+					else if (sink != null) { sink.textInputArea(self._host, next.originX, next.originY); }
 				}
 			}
 			self.syncTextInput(); self._host.invalidation.mark();
@@ -1425,8 +1430,10 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 			if (event->text != null && self._host.focusedId != 0) {
 				var focused = self.locate(self._host.focusedId);
 				if (focused != null && focused.view.node().effectiveEligible()) {
+					var sink = focused.view.node().textSink;
 					var target = (IShimTextTarget?)focused.view;
-					if (target != null) { target.textEditing(Strings.copy((char*)event->text), event->data1, event->data2); }
+					if (sink != null) { sink.textEditing(Strings.copy((char*)event->text), event->data1, event->data2); }
+					else if (target != null) { target.textEditing(Strings.copy((char*)event->text), event->data1, event->data2); }
 				}
 			}
 			return;
@@ -1434,8 +1441,32 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		if (type == (unsigned int)BTRC_SHIM_EVENT_TEXT_INPUT) {
 			if (event->text != null && self._host.focusedId != 0) {
 				var focused = self.locate(self._host.focusedId);
-				if (focused != null && focused.view.node().effectiveEligible()) { focused.view.textInput(Strings.copy((char*)event->text)); }
+				if (focused != null && focused.view.node().effectiveEligible()) {
+					var sink = focused.view.node().textSink;
+					if (sink != null) { sink.textInput(Strings.copy((char*)event->text)); }
+					else { focused.view.textInput(Strings.copy((char*)event->text)); }
+				}
 			}
+			return;
+		}
+		if (type == (unsigned int)BTRC_SHIM_EVENT_TEXT_COMMAND) {
+			if (event->text != null && self._host.focusedId != 0) {
+				var focused = self.locate(self._host.focusedId);
+				if (focused != null && focused.view.node().effectiveEligible()) {
+					var sink = focused.view.node().textSink;
+					if (sink != null) { sink.textCommand(Strings.copy((char*)event->text)); }
+				}
+			}
+			return;
+		}
+		if (type == (unsigned int)BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION) {
+			var located = self.locate((int)event->control);
+			if (located != null) {
+				var sink = located.view.node().accessibilitySink;
+				long long key = ((long long)(unsigned int)event->data2 << 32) | (long long)(unsigned int)event->data1;
+				if (sink != null) { sink.accessibleAction(key, (int)event->button); }
+			}
+			self._host.invalidation.mark();
 			return;
 		}
 	}
@@ -1744,7 +1775,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 	}
 
 	private void destroyNative() {
-		self._host.poller = null; self._host.events.close();
+		self._host.poller = null; self._host.locator = null; self._host.events.close();
 		self._painter = null;
 		self._captureRenderer = null;
 		self._captureTarget = null;

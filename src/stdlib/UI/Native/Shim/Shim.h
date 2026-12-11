@@ -142,7 +142,14 @@ enum BtrcShimEventType {
 	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED,
 	BTRC_SHIM_EVENT_DISPLAY_FRAME,
 	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START,
-	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END
+	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END,
+	/* Assistive technology asked a drawn view's element for an action
+	 * (ShimAccessibility.h): `control` is the view, data1 and data2 the low
+	 * and high 32 bits of the element's key, `button` the action. */
+	BTRC_SHIM_EVENT_ACCESSIBILITY_ACTION,
+	/* The input method asked for an editing command, named in `text` as
+	 * AppKit names it ("deleteBackward:"), on the focused view. */
+	BTRC_SHIM_EVENT_TEXT_COMMAND
 };
 
 enum BtrcShimTouchPhase {

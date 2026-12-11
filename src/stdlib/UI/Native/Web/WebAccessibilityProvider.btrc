@@ -1,0 +1,116 @@
+import Library.Core.Collections.Vector;
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IView;
+import Library.UI.Native.Web.WebAccessibility;
+import Library.UI.Native.Web.WebView;
+
+/* The ARIA mirror of one drawn canvas (WebAccessibility.h). Actions a screen
+ * reader takes on the mirror wait in the page until `pump` hands them to the
+ * client: the application pumps each turn, and `performExposed` pumps at
+ * once because the DOM delivers its events synchronously. A failure is kept
+ * for the next update to throw, never thrown into the event loop. */
+class WebAccessibilityHost implements IAccessibilityHost {
+	private class Vector<WebAccessibilityHost>? _open = null;
+	private int _mirror;
+	private IAccessibleActions _actions;
+	private string _failure = "";
+
+	public WebAccessibilityHost(int mirror, IAccessibleActions actions) {
+		self._mirror = mirror;
+		self._actions = actions;
+		if (WebAccessibilityHost._open == null) {
+			Vector<WebAccessibilityHost> hosts = [];
+			WebAccessibilityHost._open = hosts;
+		}
+		var hosts = WebAccessibilityHost._open;
+		if (hosts != null) { hosts.push(self); }
+	}
+
+	/* Hands every waiting action to its mirror's client. */
+	class void pump() {
+		var hosts = WebAccessibilityHost._open;
+		for (int round = 0; round < 256; round++) {
+			int action = btrcWebAccessibilityTakeAction();
+			if (action == 0) { return; }
+			if (hosts == null) { continue; }
+			int mirror = btrcWebAccessibilityTakenMirror();
+			long long key = btrcWebAccessibilityTakenKey();
+			for host in hosts {
+				if (host._mirror == mirror) { host.deliver(key, action); }
+			}
+		}
+	}
+
+	private void deliver(long long key, int action) {
+		try { self._actions.accessibleAction(key, (AccessibleAction)action); }
+		catch (string error) { self._failure = error; }
+	}
+
+	public void update(AccessibilityTree tree) {
+		if (self._mirror == 0) { throw "AccessibilityBridge: update after close"; }
+		WebAccessibilityHost.pump();
+		string failure = self._failure;
+		if (failure != "") {
+			self._failure = "";
+			throw failure;
+		}
+		btrcWebAccessibilityBegin(self._mirror);
+		for (int index = 0; index < tree.length; index++) {
+			var element = tree.node(index);
+			double x = tree.mirrorWidth > 0.0 ? tree.mirrorWidth - element.x - element.width : element.x;
+			btrcWebAccessibilityAdd(self._mirror, element.key, element.parent, (int)element.role, element.label, element.value, element.hint, x, element.y, element.width, element.height, (unsigned int)element.stateBits(), element.minimum, element.maximum, element.current);
+		}
+		btrcWebAccessibilityCommit(self._mirror);
+		for (int index = 0; index < tree.announcementCount; index++) { btrcWebAccessibilityAnnounce(self._mirror, tree.announcement(index), tree.isAssertive(index)); }
+	}
+
+	public void close() {
+		if (self._mirror == 0) { return; }
+		btrcWebAccessibilityClose(self._mirror);
+		self._mirror = 0;
+		var hosts = WebAccessibilityHost._open;
+		if (hosts == null) { return; }
+		for (int index = hosts.length - 1; index >= 0; index--) {
+			if (hosts.get(index) == self) { hosts.remove(index); }
+		}
+	}
+
+	public int exposedCount() { return self._mirror == 0 ? 0 : btrcWebAccessibilityExposedCount(self._mirror); }
+
+	public ExposedAccessible exposed(int index) {
+		if (self._mirror == 0 || !btrcWebAccessibilityRead(self._mirror, index)) { throw f"AccessibilityBridge: no exposed element {index}"; }
+		var reading = ExposedAccessible();
+		reading.role = Strings.copy((char*)btrcWebAccessibilityReadRole());
+		reading.label = Strings.copy((char*)btrcWebAccessibilityReadLabel());
+		reading.value = Strings.copy((char*)btrcWebAccessibilityReadValue());
+		reading.depth = btrcWebAccessibilityReadDepth();
+		reading.enabled = btrcWebAccessibilityReadEnabled();
+		reading.focused = btrcWebAccessibilityReadFocused();
+		reading.x = btrcWebAccessibilityReadX();
+		reading.y = btrcWebAccessibilityReadY();
+		reading.width = btrcWebAccessibilityReadWidth();
+		reading.height = btrcWebAccessibilityReadHeight();
+		return reading;
+	}
+
+	public bool performExposed(int index, AccessibleAction action) {
+		if (self._mirror == 0 || !btrcWebAccessibilityPerform(self._mirror, index, (int)action)) { return false; }
+		WebAccessibilityHost.pump();
+		return true;
+	}
+
+	public long long keyAt(double x, double y) { return self._mirror == 0 ? -1LL : btrcWebAccessibilityKeyAt(self._mirror, x, y); }
+}
+
+class AccessibilityHostProvider {
+	class string platformApi() { return "ARIA"; }
+
+	class IAccessibilityHost? attach(IView view, IAccessibleActions actions) {
+		IWebDomView? element = (IWebDomView?)view;
+		if (element == null) { return null; }
+		int mirror = btrcWebAccessibilityOpen(element.elementId());
+		if (mirror == 0) { return null; }
+		return WebAccessibilityHost(mirror, actions);
+	}
+}

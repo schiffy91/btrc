@@ -120,6 +120,8 @@ class MacOSTextInputHost implements ITextInputHost {
 }
 
 class TextInputHostProvider {
+	class string platformApi() { return "NSTextInputClient"; }
+
 	class ITextInputHost? attach(IView view, ITextInputClient client) {
 		if (!NSThread.isMainThread()) { throw "TextInputBridge requires the main thread"; }
 		IMacOSView? native = (IMacOSView?)view;

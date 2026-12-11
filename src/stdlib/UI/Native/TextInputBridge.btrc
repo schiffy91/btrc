@@ -162,6 +162,12 @@ class TextInputBridge {
 		return TextInputBridge(host);
 	}
 
+	/// The platform's text input protocol, as `NSTextInputClient` or
+	/// `text-input-v3`.
+	///
+	/// @returns the protocol's name
+	class string platformApi() { return TextInputHostProvider.platformApi(); }
+
 	/// The portable command for a macOS editing selector.
 	///
 	/// @param name the selector, as `deleteBackward:`
