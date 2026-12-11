@@ -1,0 +1,110 @@
+# The built-in controls of a Steam Deck (28de:1205) as drivers/hid/hid-steam.c
+# v6.12 reports them in steam_do_deck_input_event: BTN_TRIGGER_HAPPY1..4 are
+# the left top, right top, left bottom and right bottom grips (L4, R4, L5,
+# R5), BTN_THUMB and BTN_THUMB2 the pad clicks, BTN_BASE the quick-access
+# button, ABS_HAT2Y and ABS_HAT2X the left and right trigger (0..32767),
+# ABS_HAT0 and ABS_HAT1 the left and right trackpad (-32767..32767, fuzz 256,
+# forced to 0 while untouched), stick y negated by the driver.
+# Constructed from the driver source, not captured from a Deck.
+device Steam Deck
+id 0003 28de 1205 0111
+driver hid-steam
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e
+key 0x220 0x221 0x222 0x223 0x121 0x122 0x126 0x2c0 0x2c1 0x2c2 0x2c3
+abs 0x00 -32767 32767 0 0 0
+abs 0x01 -32767 32767 0 0 0
+abs 0x03 -32767 32767 0 0 0
+abs 0x04 -32767 32767 0 0 0
+abs 0x10 -32767 32767 256 0 0
+abs 0x11 -32767 32767 256 0 0
+abs 0x12 -32767 32767 256 0 0
+abs 0x13 -32767 32767 256 0 0
+abs 0x14 0 32767 0 0 0
+abs 0x15 0 32767 0 0 0
+rumble
+layout steam-deck
+has button left_grip_upper
+has button right_grip_lower
+has button left_pad
+has button right_pad_touch
+has button quick_access
+has button dpad_up
+has axis left_pad_x
+has axis right_pad_y
+has axis left_trigger
+lacks button misc
+lacks button touchpad
+
+send 1 0x130 1
+want button south 1
+send 1 0x131 1
+want button east 1
+send 1 0x133 1        # BTN_X, the left face button
+want button west 1
+send 1 0x134 1        # BTN_Y, the top face button
+want button north 1
+
+send 1 0x2c0 1
+want button left_grip_upper 1     # L4
+send 1 0x2c1 1
+want button right_grip_upper 1    # R4
+send 1 0x2c2 1
+want button left_grip_lower 1     # L5
+send 1 0x2c3 1
+want button right_grip_lower 1    # R5
+send 1 0x126 1
+want button quick_access 1
+send 1 0x13c 1
+want button guide 1               # the Steam button
+send 1 0x220 1
+want button dpad_up 1
+send 1 0x223 1
+want button dpad_right 1
+
+# The pads sit on the hat axes; they are positions, not a d-pad.
+send 3 0x10 16384
+want button left_pad_touch 1
+want axis left_pad_x 0.5
+send 3 0x11 -32767
+want axis left_pad_y -1
+state button dpad_left 0
+state button dpad_down 0
+send 1 0x121 1
+want button left_pad 1
+send 1 0x121 0
+want button left_pad 0
+send 3 0x10 0
+want axis left_pad_x 0
+state button left_pad_touch 1
+send 3 0x11 0
+want button left_pad_touch 0
+want axis left_pad_y 0
+send 3 0x13 32767
+want button right_pad_touch 1
+want axis right_pad_y 1
+send 1 0x122 1
+want button right_pad 1
+
+# Triggers: the digital key and the axis are one button.
+send 3 0x15 8192
+want axis left_trigger 0.25
+send 3 0x15 32767
+want button left_trigger 1
+want axis left_trigger 1
+send 1 0x138 1
+want nothing
+send 3 0x15 0
+want axis left_trigger 0
+state button left_trigger 1
+send 1 0x138 0
+want button left_trigger 0
+send 3 0x14 32767
+want button right_trigger 1
+want axis right_trigger 1
+
+send 3 0x01 -32767
+want axis left_y 1
+send 3 0x04 32767
+want axis right_y -1
+send 3 0x03 32767
+want axis right_x 1

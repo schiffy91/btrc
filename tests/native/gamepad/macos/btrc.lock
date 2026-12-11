@@ -1,0 +1,1 @@
+{"manifest-hash":"0416f9a32fa8600729a9aa3fbc2c2ec6672319c613e2958dd85adbbc7206c0e4","packages":[{"dependencies":{},"manifest-hash":"31fd60aacea8bf6d4883efe16b23d4a6274a6721e7aa21cb9fd07eecfbef9eb2","name":"gameControllerLive","source":{"path":"."}}],"root":"gameControllerLive","schema":3}

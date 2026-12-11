@@ -1,0 +1,310 @@
+//! The game controllers attached to this machine.
+//!
+//! `GamepadHub.open()` starts watching. Call `update()` once per frame or
+//! tick: it reads what happened since the last call, returns it as a list of
+//! `GamepadEvent`s and hands the same events to any `IGamepadListener`.
+//! Between updates, `pads()` lists the connected pads and each
+//! `GamepadDevice` gives its identity and a snapshot of its buttons and axes.
+//! A pad that was already attached when the hub opened is reported as
+//! connected by the first `update()`.
+//!
+//! Every platform reports the same layout: buttons by position, sticks with
+//! x growing to the right and y growing upward, triggers from 0 to 1.
+//!
+//! The Linux provider reads `/dev/input/event*` itself: it finds pads as
+//! they are plugged in, reads the state they are in when opened, and can
+//! take a pad away from other programs with `setExclusive`. It needs read
+//! access to the event nodes, which a desktop session grants to the logged-in
+//! user for game controllers, and write access for rumble. It reports every
+//! press and release, however short. The Steam Deck's built-in controls come
+//! through with their back grips, trackpads and quick-access button when
+//! Steam is not holding the device.
+//!
+//! @platform macos partial GameController lists the pads the system supports.
+//! It does not tell vendor or product IDs, and a pad cannot be taken
+//! exclusively. Call `update` on the main thread. A press and release that
+//! both fall between two updates are not seen.
+//! @platform ios partial As macOS. Input arrives only while the app is in the
+//! foreground.
+//! @platform windows partial XInput lists up to four pads of the Xbox family
+//! and nothing else. It does not tell names, vendor or product IDs, or the
+//! guide button, and reports the battery in four steps without its charging
+//! state. A press and release that both fall between two updates are not seen.
+//! @platform android partial Pads are the input devices Android marks as
+//! gamepads or joysticks. Button and stick events reach the hub through the
+//! activity that hosts the program, and while a hub is open the activity
+//! does not act on them itself. Rumble needs a pad with a vibrator and
+//! battery level needs Android 12. A pad cannot be taken exclusively.
+//! @platform web partial The browser's Gamepad API lists pads with the
+//! standard mapping, and only after the page has seen a button press. Vendor
+//! and product IDs are known only when the browser writes them into the
+//! pad's name. There is no battery level, and a pad cannot be taken
+//! exclusively. A press and release that both fall between two updates are
+//! not seen.
+//!
+//! @example
+//!     import Library.Hardware.Gamepad.GamepadHub;
+//!     import Library.Hardware.Gamepad.GamepadTypes;
+//!
+//!     GamepadHub hub = GamepadHub.open();
+//!     for event in hub.update() {
+//!     	if (event.kind() == GAMEPAD_EVENT_BUTTON && event.button() == GAMEPAD_BUTTON_SOUTH && event.pressed()) { print("jump"); }
+//!     }
+//!     for pad in hub.pads() {
+//!     	if (pad.info().id() <= 0 || pad.state().axis(GAMEPAD_AXIS_LEFT_X) > 1.0f) { return 1; }
+//!     }
+//!     hub.close();
+//!     if (hub.pads().length != 0) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Hardware.Gamepad.GamepadTypes;
+
+/// One connected pad. A hub builds these and hands them out from `pads()`
+/// and `pad()`; the object stays valid after the pad is unplugged and then
+/// reports a pad at rest.
+class GamepadDevice {
+	private GamepadHub _hub;
+	private GamepadInfo _info;
+
+	/// A handle for one of a hub's pads.
+	///
+	/// @param hub the hub that listed the pad
+	/// @param info the pad's identity
+	public GamepadDevice(GamepadHub hub, GamepadInfo info) {
+		self._hub = hub;
+		self._info = info;
+	}
+
+	/// Who the pad is.
+	///
+	/// @returns its identity and what it can do
+	public GamepadInfo info() { return self._info; }
+
+	/// The pad's id, the number events carry.
+	///
+	/// @returns `info().id()`
+	public int id() { return self._info.id(); }
+
+	/// Whether the pad is still attached, as of the hub's last update.
+	///
+	/// @returns false once the hub has reported it gone or was closed
+	public bool connected() { return self._hub.connected(self._info.id()); }
+
+	/// The pad's buttons and axes as of the hub's last update.
+	///
+	/// @returns a copy of the state; a pad that is gone reads as at rest
+	public GamepadState state() { return self._hub.state(self._info.id()); }
+
+	/// Whether a button is down, as of the hub's last update.
+	///
+	/// @param button a `GamepadButton`
+	/// @returns true while it is held
+	public bool pressed(int button) { return self._hub.state(self._info.id()).pressed(button); }
+
+	/// The value of an axis, as of the hub's last update.
+	///
+	/// @param axis a `GamepadAxis`
+	/// @returns the value
+	public float axis(int axis) { return self._hub.state(self._info.id()).axis(axis); }
+
+	/// Runs the pad's rumble motors. A new call replaces the one before.
+	///
+	/// On Windows the motors are stopped by the first `update()` after the
+	/// time has passed; elsewhere the system stops them.
+	///
+	/// @param low strength of the low-frequency (heavy) motor, 0 to 1
+	/// @param high strength of the high-frequency (light) motor, 0 to 1
+	/// @param milliseconds how long to run
+	/// @returns false when the pad is gone, has no motors the platform can
+	/// drive, or refused
+	public bool rumble(float low, float high, int milliseconds) { return self._hub.rumble(self._info.id(), low, high, milliseconds); }
+
+	/// Stops the rumble motors.
+	///
+	/// @returns false when the pad is gone or has no motors the platform can
+	/// drive
+	public bool stopRumble() { return self._hub.rumble(self._info.id(), 0.0f, 0.0f, 0); }
+
+	/// The pad's battery.
+	///
+	/// @returns the reading, or null when the pad is gone, runs on a cable,
+	/// or the platform does not expose its battery
+	public GamepadBattery? battery() { return self._hub.battery(self._info.id()); }
+
+	/// Takes the pad away from every other program, or gives it back. While
+	/// a pad is exclusive only this hub receives its input.
+	///
+	/// @param exclusive true to take the pad, false to give it back
+	/// @returns true when the pad is now in the state asked for; false on
+	/// every platform but Linux, and on Linux when another program already
+	/// holds the pad
+	public bool setExclusive(bool exclusive) { return self._hub.setExclusive(self._info.id(), exclusive); }
+}
+
+/// Watches for game controllers and reports what they do.
+///
+/// A hub is not safe to use from two threads at once.
+class GamepadHub {
+	private GamepadProvider _provider;
+	private Vector<GamepadDevice> _pads;
+	private Vector<IGamepadListener> _listeners;
+	private bool _open;
+
+	private GamepadHub(GamepadProvider provider) {
+		self._provider = provider;
+		self._pads = [];
+		self._listeners = [];
+		self._open = true;
+	}
+
+	/// Starts watching for pads.
+	///
+	/// @returns the hub; call `update()` to learn which pads are attached
+	/// @throws "game controllers are not available" when the platform's
+	/// controller service cannot be reached, as in an Android program whose
+	/// host activity does not install it
+	class GamepadHub open() {
+		GamepadProvider provider = GamepadProvider();
+		if (!provider.start()) { throw "game controllers are not available"; }
+		return GamepadHub(provider);
+	}
+
+	/// Stops watching. Rumble is stopped, exclusive pads are given back and
+	/// every pad of this hub reads as gone. Closing twice does nothing.
+	public void close() {
+		if (!self._open) { return; }
+		self._open = false;
+		self._provider.stop();
+		self._pads = [];
+		self._listeners = [];
+	}
+
+	/// The service the pads come from: "evdev" on Linux, "GameController" on
+	/// macOS and iOS, "XInput" on Windows, "InputDevice" on Android and
+	/// "Gamepad API" on the Web.
+	///
+	/// @returns the name
+	public string backend() { return self._provider.name(); }
+
+	/// Reads what happened since the last call.
+	///
+	/// A pad's arrival comes before any of its input. When a pad goes away
+	/// its held buttons are released and its axes return to rest, each with
+	/// its own event, before `GAMEPAD_EVENT_DISCONNECTED`. The events are
+	/// also handed to every listener, in the same order, before this returns.
+	///
+	/// @returns the events, oldest first; empty when nothing happened or the
+	/// hub is closed
+	public Vector<GamepadEvent> update() {
+		Vector<GamepadEvent> events = [];
+		if (!self._open) { return events; }
+		self._provider.update(events);
+		for event in events {
+			if (event.kind() == GAMEPAD_EVENT_CONNECTED) {
+				GamepadInfo? info = self._provider.info(event.pad());
+				if (info != null) { self._pads.push(GamepadDevice(self, info)); }
+			} else if (event.kind() == GAMEPAD_EVENT_DISCONNECTED) {
+				for (int index = 0; index < self._pads.length; index++) {
+					if (self._pads.get(index).id() == event.pad()) {
+						self._pads.remove(index);
+						break;
+					}
+				}
+			}
+		}
+		for listener in self._listeners.copy() {
+			for event in events { GamepadHub.deliver(listener, event); }
+		}
+		return events;
+	}
+
+	private class void deliver(IGamepadListener listener, GamepadEvent event) {
+		if (event.kind() == GAMEPAD_EVENT_CONNECTED) {
+			listener.onGamepadConnected(event.pad());
+		} else if (event.kind() == GAMEPAD_EVENT_DISCONNECTED) {
+			listener.onGamepadDisconnected(event.pad());
+		} else if (event.kind() == GAMEPAD_EVENT_BUTTON) {
+			listener.onGamepadButton(event.pad(), event.button(), event.pressed());
+		} else {
+			listener.onGamepadAxis(event.pad(), event.axis(), event.value());
+		}
+	}
+
+	/// The pads attached as of the last update, in the order they arrived.
+	///
+	/// @returns a new list; changing it does not change the hub
+	public Vector<GamepadDevice> pads() { return self._pads.copy(); }
+
+	/// One attached pad.
+	///
+	/// @param id a pad id from an event or from `GamepadInfo.id()`
+	/// @returns the pad, or null when no attached pad has that id
+	public GamepadDevice? pad(int id) {
+		for pad in self._pads {
+			if (pad.id() == id) { return pad; }
+		}
+		return null;
+	}
+
+	/// Whether a pad is attached as of the last update.
+	///
+	/// @param id a pad id
+	/// @returns true while it is
+	public bool connected(int id) { return self._open && self.pad(id) != null; }
+
+	/// A pad's buttons and axes as of the last update.
+	///
+	/// @param id a pad id
+	/// @returns a copy of the state; a pad that is not attached reads as at
+	/// rest
+	public GamepadState state(int id) {
+		if (!self._open) { return GamepadState(); }
+		GamepadState? state = self._provider.state(id);
+		return state == null ? GamepadState() : state.copy();
+	}
+
+	/// Runs a pad's rumble motors; see `GamepadDevice.rumble`.
+	///
+	/// @param id a pad id
+	/// @param low strength of the low-frequency motor, 0 to 1
+	/// @param high strength of the high-frequency motor, 0 to 1
+	/// @param milliseconds how long to run; 0 stops the motors
+	/// @returns false when the pad is not attached, has no motors the
+	/// platform can drive, or refused
+	public bool rumble(int id, float low, float high, int milliseconds) {
+		if (!self._open || milliseconds < 0) { return false; }
+		float heavy = low < 0.0f ? 0.0f : (low > 1.0f ? 1.0f : low);
+		float light = high < 0.0f ? 0.0f : (high > 1.0f ? 1.0f : high);
+		return self._provider.rumble(id, heavy, light, milliseconds);
+	}
+
+	/// A pad's battery; see `GamepadDevice.battery`.
+	///
+	/// @param id a pad id
+	/// @returns the reading, or null when there is none
+	public GamepadBattery? battery(int id) {
+		if (!self._open) { return null; }
+		return self._provider.battery(id);
+	}
+
+	/// Takes a pad away from other programs or gives it back; see
+	/// `GamepadDevice.setExclusive`.
+	///
+	/// @param id a pad id
+	/// @param exclusive true to take the pad
+	/// @returns true when the pad is now in the state asked for
+	public bool setExclusive(int id, bool exclusive) { return self._open && self._provider.setExclusive(id, exclusive); }
+
+	/// Adds a listener that `update()` calls for each event. Adding the same
+	/// listener twice does nothing.
+	///
+	/// @param listener the listener
+	public void addListener(IGamepadListener listener) {
+		if (!self._listeners.contains(listener)) { self._listeners.push(listener); }
+	}
+
+	/// Removes a listener.
+	///
+	/// @param listener the listener to stop calling
+	public void removeListener(IGamepadListener listener) { self._listeners.removeAll(listener); }
+}

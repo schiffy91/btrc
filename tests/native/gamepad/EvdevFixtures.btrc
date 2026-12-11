@@ -1,0 +1,233 @@
+/* Replays evdev recording fixtures through GamepadEvdevMapping and
+ * GamepadEvdevDecoder. Each argument is one fixture file; the format is in
+ * tests/fixtures/gamepad/README.md. Prints "ok <path>" for each fixture that
+ * holds and stops at the first line that does not. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Hardware.Gamepad.GamepadEvdev;
+import Library.Hardware.Gamepad.GamepadTypes;
+import Library.System.FileSystem.IO;
+
+class EvdevFixture {
+	private string path;
+	private int line;
+	private GamepadEvdevDescriptor? device;
+	private GamepadEvdevMapping? mapping;
+	private GamepadEvdevDecoder? decoder;
+	private Vector<int> held;
+	private Vector<GamepadEvent> pending;
+
+	public EvdevFixture(string path) {
+		self.path = path;
+		self.line = 0;
+		self.device = null;
+		self.mapping = null;
+		self.decoder = null;
+		self.held = [];
+		self.pending = [];
+	}
+
+	private string at(string message) { return f"{self.path}:{self.line}: {message}"; }
+
+	private int number(string text) {
+		string digits = text.toLower();
+		bool negative = digits.startsWith("-");
+		if (negative) { digits = digits.substring(1, digits.length - 1); }
+		int value = 0;
+		if (digits.startsWith("0x")) {
+			for (int index = 2; index < digits.length; index++) {
+				char digit = digits.charAt(index);
+				int nibble = digit >= '0' && digit <= '9' ? digit - '0' : (digit >= 'a' && digit <= 'f' ? digit - 'a' + 10 : -1);
+				if (nibble < 0) { throw self.at(f"bad number {text}"); }
+				value = value * 16 + nibble;
+			}
+		} else {
+			for (int index = 0; index < digits.length; index++) {
+				char digit = digits.charAt(index);
+				if (digit < '0' || digit > '9') { throw self.at(f"bad number {text}"); }
+				value = value * 10 + (digit - '0');
+			}
+		}
+		return negative ? -value : value;
+	}
+
+	private int hex(string text) { return self.number("0x" + text); }
+
+	private GamepadEvdevDescriptor described() {
+		GamepadEvdevDescriptor? device = self.device;
+		if (device == null) { throw self.at("no device line yet"); }
+		return device;
+	}
+
+	private GamepadEvdevDecoder opened() {
+		GamepadEvdevDecoder? decoder = self.decoder;
+		if (decoder == null) { throw self.at("no layout line yet"); }
+		return decoder;
+	}
+
+	private GamepadEvdevMapping mapped() {
+		GamepadEvdevMapping? mapping = self.mapping;
+		if (mapping == null) { throw self.at("no layout line yet"); }
+		return mapping;
+	}
+
+	private void open(string layout) {
+		GamepadEvdevDescriptor device = self.described();
+		GamepadEvdevMapping? mapping = GamepadEvdevMapping.forDevice(device);
+		if (mapping == null) { throw self.at("the device is not read as a gamepad"); }
+		if (mapping.layout() != layout) { throw self.at(f"layout is {mapping.layout()}, expected {layout}"); }
+		GamepadEvdevDecoder decoder = GamepadEvdevDecoder(device, mapping);
+		for code in self.held { decoder.seedKey(code); }
+		self.mapping = mapping;
+		self.decoder = decoder;
+	}
+
+	private bool near(float left, float right) {
+		float gap = left - right;
+		return gap < 0.002f && gap > -0.002f;
+	}
+
+	private void want(Vector<string> words) {
+		if (words.length == 2 && words.get(1) == "nothing") {
+			if (!self.pending.isEmpty()) { throw self.at(f"{self.pending.length} unexpected events"); }
+			return;
+		}
+		if (words.length != 4) { throw self.at("want takes: button <name> <0|1>, axis <name> <value>, or nothing"); }
+		if (self.pending.isEmpty()) { throw self.at(f"no event where {words.get(1)} {words.get(2)} was expected"); }
+		GamepadEvent event = self.pending.get(0);
+		self.pending.remove(0);
+		if (event.pad() != 7) { throw self.at("the event carries the wrong pad id"); }
+		if (words.get(1) == "button") {
+			int button = GamepadButtons.named(words.get(2));
+			if (button < 0) { throw self.at(f"unknown button {words.get(2)}"); }
+			if (event.kind() != GAMEPAD_EVENT_BUTTON) { throw self.at(f"got an axis event for {GamepadButtons.axisName(event.axis())}, expected button {words.get(2)}"); }
+			if (event.button() != button || event.pressed() != (self.number(words.get(3)) != 0)) { throw self.at(f"got button {GamepadButtons.name(event.button())} {event.pressed() ? 1 : 0}, expected {words.get(2)} {words.get(3)}"); }
+			return;
+		}
+		int axis = self.axisNamed(words.get(2));
+		if (event.kind() != GAMEPAD_EVENT_AXIS) { throw self.at(f"got a button event for {GamepadButtons.name(event.button())}, expected axis {words.get(2)}"); }
+		if (event.axis() != axis || !self.near(event.value(), words.get(3).toFloat())) { throw self.at(f"got axis {GamepadButtons.axisName(event.axis())} {event.value()}, expected {words.get(2)} {words.get(3)}"); }
+	}
+
+	private int axisNamed(string name) {
+		for (int axis = 0; axis < GamepadButtons.axisCount(); axis++) {
+			if (GamepadButtons.axisName(axis) == name) { return axis; }
+		}
+		throw self.at(f"unknown axis {name}");
+	}
+
+	private void state(Vector<string> words) {
+		if (words.length != 4) { throw self.at("state takes: button <name> <0|1> or axis <name> <value>"); }
+		GamepadState state = self.opened().state();
+		if (words.get(1) == "button") {
+			int button = GamepadButtons.named(words.get(2));
+			if (button < 0) { throw self.at(f"unknown button {words.get(2)}"); }
+			if (state.pressed(button) != (self.number(words.get(3)) != 0)) { throw self.at(f"button {words.get(2)} is {state.pressed(button) ? 1 : 0}"); }
+			return;
+		}
+		int axis = self.axisNamed(words.get(2));
+		if (!self.near(state.axis(axis), words.get(3).toFloat())) { throw self.at(f"axis {words.get(2)} is {state.axis(axis)}"); }
+	}
+
+	private void capability(Vector<string> words, bool expected) {
+		if (words.length != 3) { throw self.at("has and lacks take: button <name> or axis <name>"); }
+		GamepadEvdevMapping mapping = self.mapped();
+		bool present = false;
+		if (words.get(1) == "button") {
+			int button = GamepadButtons.named(words.get(2));
+			if (button < 0) { throw self.at(f"unknown button {words.get(2)}"); }
+			present = (mapping.buttons() & GamepadButtons.bit(button)) != 0ULL;
+		} else {
+			present = (mapping.axes() & (1 << self.axisNamed(words.get(2)))) != 0;
+		}
+		if (present != expected) { throw self.at(f"{words.get(1)} {words.get(2)} is {present ? "present" : "absent"}"); }
+	}
+
+	private void statement(Vector<string> words) {
+		string verb = words.get(0);
+		if (verb == "device") {
+			throw self.at("device takes a name");
+		} else if (verb == "id") {
+			if (words.length != 5) { throw self.at("id takes: bus vendor product version, in hex"); }
+			GamepadEvdevDescriptor old = self.described();
+			self.device = GamepadEvdevDescriptor(old.name(), self.hex(words.get(1)), self.hex(words.get(2)), self.hex(words.get(3)), self.hex(words.get(4)));
+		} else if (verb == "driver") {
+			self.described().setDriver(words.length > 1 ? words.get(1) : "");
+		} else if (verb == "property") {
+			self.described().addProperty(self.number(words.get(1)));
+		} else if (verb == "rumble") {
+			self.described().setRumble(true);
+		} else if (verb == "key") {
+			for (int index = 1; index < words.length; index++) { self.described().addKey(self.number(words.get(index))); }
+		} else if (verb == "abs") {
+			if (words.length != 7) { throw self.at("abs takes: code minimum maximum fuzz flat value"); }
+			self.described().addAxis(self.number(words.get(1)), self.number(words.get(2)), self.number(words.get(3)), self.number(words.get(4)), self.number(words.get(5)), self.number(words.get(6)));
+		} else if (verb == "held") {
+			for (int index = 1; index < words.length; index++) { self.held.push(self.number(words.get(index))); }
+		} else if (verb == "layout") {
+			self.open(words.length > 1 ? words.get(1) : "");
+		} else if (verb == "not-gamepad") {
+			if (self.described().isGamepad() || GamepadEvdevMapping.forDevice(self.described()) != null) { throw self.at("the device is read as a gamepad"); }
+		} else if (verb == "has") {
+			self.capability(words, true);
+		} else if (verb == "lacks") {
+			self.capability(words, false);
+		} else if (verb == "send") {
+			if (words.length != 4) { throw self.at("send takes: type code value"); }
+			self.opened().feed(7, self.number(words.get(1)), self.number(words.get(2)), self.number(words.get(3)), self.pending);
+		} else if (verb == "want") {
+			self.want(words);
+		} else if (verb == "state") {
+			self.state(words);
+		} else if (verb == "resync") {
+			if (!self.opened().needsResync()) { throw self.at("the decoder does not ask for a resync"); }
+			self.opened().beginResync();
+		} else if (verb == "in-sync") {
+			if (self.opened().needsResync()) { throw self.at("the decoder asks for a resync"); }
+		} else {
+			throw self.at(f"unknown statement {verb}");
+		}
+	}
+
+	public void run() {
+		Vector<string> lines = Strings.split(Path.readAll(self.path), "\n");
+		for text in lines {
+			self.line++;
+			string body = text;
+			int comment = body.indexOf("#");
+			if (comment >= 0) { body = body.substring(0, comment); }
+			body = body.trim();
+			if (body.isEmpty()) { continue; }
+			if (body.startsWith("device ")) {
+				self.device = GamepadEvdevDescriptor(body.substring(7, body.length - 7).trim(), 0, 0, 0, 0);
+				continue;
+			}
+			Vector<string> words = [];
+			for word in Strings.split(body, " ") {
+				if (!word.isEmpty()) { words.push(word); }
+			}
+			self.statement(words);
+		}
+		self.line++;
+		if (!self.pending.isEmpty()) { throw self.at(f"{self.pending.length} events were never checked"); }
+	}
+}
+
+int main(int argc, char** argv) {
+	if (argc < 2) {
+		print("usage: EvdevFixtures <fixture>...");
+		return 2;
+	}
+	for (int index = 1; index < argc; index++) {
+		string path = Strings.copy(argv[index]);
+		try {
+			EvdevFixture(path).run();
+		} catch (string error) {
+			print(error);
+			return 1;
+		}
+		print(f"ok {path}");
+	}
+	return 0;
+}

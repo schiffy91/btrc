@@ -1,0 +1,202 @@
+/* Runs the Linux gamepad provider against FakeEvdev.c, a scripted stand-in
+ * for the kernel's input layer, so its scanning, seeding, event reading,
+ * resync, grab, rumble and unplug handling run on any host. The test that
+ * builds this copies the provider's source and Evdev.h beside it; only the
+ * C adapters in Linux/Evdev.c are not exercised. Prints "evdev provider ok"
+ * and returns 0 when everything holds. */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Hardware.Gamepad.GamepadTypes;
+import Library.Testing.Expect;
+
+import ./GamepadProvider.btrc;
+
+class Scenario {
+	class Vector<GamepadEvent> step(GamepadProvider provider) {
+		Vector<GamepadEvent> events = [];
+		provider.update(events);
+		return events;
+	}
+
+	class void button(GamepadEvent event, int pad, int button, bool pressed) {
+		Expect.isTrue(event.kind() == GAMEPAD_EVENT_BUTTON, f"a button event for {GamepadButtons.name(button)}");
+		Expect.intEq(event.pad(), pad, "the pad");
+		Expect.intEq(event.button(), button, f"the button, expected {GamepadButtons.name(button)}");
+		Expect.boolEq(event.pressed(), pressed, f"{GamepadButtons.name(button)} pressed");
+	}
+
+	class void axis(GamepadEvent event, int pad, int axis, float value) {
+		Expect.isTrue(event.kind() == GAMEPAD_EVENT_AXIS, f"an axis event for {GamepadButtons.axisName(axis)}");
+		Expect.intEq(event.pad(), pad, "the pad");
+		Expect.intEq(event.axis(), axis, "the axis");
+		float gap = event.value() - value;
+		Expect.isTrue(gap < 0.002f && gap > -0.002f, f"{GamepadButtons.axisName(axis)} is {event.value()}, expected {value}");
+	}
+}
+
+int main() {
+	fakeEvdevReset(1);
+	GamepadProvider provider = GamepadProvider();
+	Expect.isTrue(provider.start());
+	Expect.strEq(provider.name(), "evdev");
+	Expect.isTrue(Scenario.step(provider).isEmpty(), "no nodes, no pads");
+	Expect.intEq(fakeEvdevOpenNow(), 1, "only the directory watch is open");
+
+	/* A keyboard and a pad appear. The pad is held at A with the d-pad up
+	 * and the stick pushed right: that is its state, not a set of events. */
+	fakeEvdevPlug("event0", 1, 0x046D, 0xC31C);
+	fakeEvdevPlug("event5", 0, 0x045E, 0x028E);
+	fakeEvdevHold("event5", 0x130, 1);
+	fakeEvdevRest("event5", 0x11, -1);
+	fakeEvdevRest("event5", 0x00, 32767);
+	Vector<GamepadEvent> events = Scenario.step(provider);
+	Expect.intEq(events.length, 1, "one arrival and no input");
+	Expect.isTrue(events.get(0).kind() == GAMEPAD_EVENT_CONNECTED);
+	int one = events.get(0).pad();
+	GamepadInfo? found = provider.info(one);
+	GamepadState? seeded = provider.state(one);
+	if (found == null || seeded == null) { return 1; }
+	GamepadInfo info = found;
+	Expect.strEq(info.name(), "Fake X-Box 360 pad");
+	Expect.isTrue(info.matches(0x045E, 0x028E) && info.matches(0x045E, -1) && !info.matches(0x28DE, 0x11FF));
+	Expect.strEq(info.layout(), "xbox");
+	Expect.strEq(info.location(), "/dev/input/event5");
+	Expect.isTrue(info.hasRumble() && info.canBeExclusive() && !info.hasBattery());
+	Expect.isTrue(info.hasButton(GAMEPAD_BUTTON_DPAD_UP) && info.hasButton(GAMEPAD_BUTTON_LEFT_TRIGGER) && !info.hasButton(GAMEPAD_BUTTON_MISC));
+	Expect.isTrue(seeded.pressed(GAMEPAD_BUTTON_SOUTH) && seeded.pressed(GAMEPAD_BUTTON_DPAD_UP) && !seeded.pressed(GAMEPAD_BUTTON_EAST), "state at open");
+	Expect.isTrue(seeded.axis(GAMEPAD_AXIS_LEFT_X) == 1.0f);
+	Expect.intEq(fakeEvdevOpens("event0"), 1, "the keyboard was looked at");
+	Expect.intEq(fakeEvdevOpenNow(), 2, "and closed again");
+	Expect.isTrue(Scenario.step(provider).isEmpty());
+	Expect.intEq(fakeEvdevOpens("event0"), 1, "a node known not to be a pad is left alone");
+	Expect.intEq(fakeEvdevOpens("event5"), 1);
+
+	/* Input, with xpad's BTN_X as the left face button and y turned upward. */
+	fakeEvdevSend("event5", 1, 0x131, 1);
+	fakeEvdevSend("event5", 1, 0x133, 1);
+	fakeEvdevSend("event5", 1, 0x133, 2);
+	fakeEvdevSend("event5", 3, 0x01, -32768);
+	fakeEvdevSend("event5", 3, 0x02, 255);
+	fakeEvdevSend("event5", 0, 0, 0);
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 5);
+	Scenario.button(events.get(0), one, GAMEPAD_BUTTON_EAST, true);
+	Scenario.button(events.get(1), one, GAMEPAD_BUTTON_WEST, true);
+	Scenario.axis(events.get(2), one, GAMEPAD_AXIS_LEFT_Y, 1.0f);
+	Scenario.button(events.get(3), one, GAMEPAD_BUTTON_LEFT_TRIGGER, true);
+	Scenario.axis(events.get(4), one, GAMEPAD_AXIS_LEFT_TRIGGER, 1.0f);
+
+	/* More events than one read holds still arrive in order. */
+	for (int round = 0; round < 100; round++) {
+		fakeEvdevSend("event5", 1, 0x134, 1);
+		fakeEvdevSend("event5", 1, 0x134, 0);
+	}
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 200, "every press and release is reported");
+	Scenario.button(events.get(0), one, GAMEPAD_BUTTON_NORTH, true);
+	Scenario.button(events.get(199), one, GAMEPAD_BUTTON_NORTH, false);
+
+	/* EVIOCGRAB. */
+	Expect.isTrue(provider.setExclusive(one, true));
+	Expect.intEq(fakeEvdevGrabbed("event5"), 1);
+	Expect.isTrue(provider.setExclusive(one, true));
+	Expect.isTrue(provider.setExclusive(one, false));
+	Expect.intEq(fakeEvdevGrabbed("event5"), 0);
+	Expect.isFalse(provider.setExclusive(999, true));
+
+	/* FF_RUMBLE: one effect, uploaded again for each new strength. */
+	Expect.isTrue(provider.rumble(one, 0.5f, 1.0f, 300));
+	Expect.isTrue(fakeEvdevRumble("event5", 0) >= 32767 && fakeEvdevRumble("event5", 0) <= 32768);
+	Expect.intEq(fakeEvdevRumble("event5", 1), 65535);
+	Expect.intEq(fakeEvdevRumble("event5", 2), 300);
+	Expect.intEq(fakeEvdevRumble("event5", 3), 1);
+	Expect.isTrue(provider.rumble(one, 1.0f, 0.0f, 50));
+	Expect.intEq(fakeEvdevRumble("event5", 4), 2, "the second call replaces the first effect");
+	Expect.isTrue(provider.rumble(one, 0.0f, 0.0f, 0));
+	Expect.intEq(fakeEvdevRumble("event5", 3), 0, "stopped");
+	Expect.isFalse(provider.rumble(999, 1.0f, 1.0f, 10));
+	Expect.isTrue(provider.battery(one) == null, "no power supply in sysfs for this node");
+
+	/* SYN_DROPPED: the broken packet is ignored and the state is read again.
+	 * By then B is up, Y is down and the stick has come back. */
+	fakeEvdevSend("event5", 0, 3, 0);
+	fakeEvdevSend("event5", 1, 0x13B, 1);
+	fakeEvdevSend("event5", 0, 0, 0);
+	fakeEvdevHold("event5", 0x13B, 0);
+	fakeEvdevHold("event5", 0x131, 0);
+	fakeEvdevHold("event5", 0x134, 1);
+	fakeEvdevRest("event5", 0x00, 0);
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 3, "the resync reports what differs and nothing from the broken packet");
+	Scenario.button(events.get(0), one, GAMEPAD_BUTTON_EAST, false);
+	Scenario.button(events.get(1), one, GAMEPAD_BUTTON_NORTH, true);
+	Scenario.axis(events.get(2), one, GAMEPAD_AXIS_LEFT_X, 0.0f);
+	Expect.isTrue(Scenario.step(provider).isEmpty());
+
+	/* A node that cannot be opened yet is tried again when its permissions
+	 * change. */
+	fakeEvdevPlug("event7", 0, 0x28DE, 0x11FF);
+	fakeEvdevDeny("event7", 1);
+	Expect.isTrue(Scenario.step(provider).isEmpty(), "not readable yet");
+	fakeEvdevDeny("event7", 0);
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 1);
+	Expect.isTrue(events.get(0).kind() == GAMEPAD_EVENT_CONNECTED);
+	int two = events.get(0).pad();
+	Expect.intNe(two, one);
+	GamepadInfo? second = provider.info(two);
+	Expect.isTrue(second != null && second.layout() == "xbox" && second.matches(0x28DE, 0x11FF), "Steam's virtual pad");
+
+	/* A node opened read-only has no rumble. */
+	fakeEvdevPlug("event8", 0, 0x045E, 0x0B12);
+	fakeEvdevReadOnly("event8", 1);
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 1);
+	int three = events.get(0).pad();
+	GamepadInfo? third = provider.info(three);
+	Expect.isTrue(third != null && !third.hasRumble());
+	Expect.isFalse(provider.rumble(three, 1.0f, 1.0f, 10));
+
+	/* Unplugging lets go of what is held, then reports the pad gone. The
+	 * first pad holds A, X, Y, the left trigger and d-pad up, with the left
+	 * stick up. */
+	fakeEvdevUnplug("event5");
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 8);
+	Scenario.button(events.get(0), one, GAMEPAD_BUTTON_SOUTH, false);
+	Scenario.button(events.get(1), one, GAMEPAD_BUTTON_WEST, false);
+	Scenario.button(events.get(2), one, GAMEPAD_BUTTON_NORTH, false);
+	Scenario.button(events.get(3), one, GAMEPAD_BUTTON_LEFT_TRIGGER, false);
+	Scenario.button(events.get(4), one, GAMEPAD_BUTTON_DPAD_UP, false);
+	Scenario.axis(events.get(5), one, GAMEPAD_AXIS_LEFT_Y, 0.0f);
+	Scenario.axis(events.get(6), one, GAMEPAD_AXIS_LEFT_TRIGGER, 0.0f);
+	Expect.isTrue(events.get(7).kind() == GAMEPAD_EVENT_DISCONNECTED && events.get(7).pad() == one);
+	Expect.isTrue(provider.info(one) == null && provider.state(one) == null);
+	Expect.intEq(fakeEvdevOpenNow(), 3, "the watch and the two remaining pads");
+
+	/* The same node name coming back is a new pad with a new id. */
+	fakeEvdevPlug("event5", 0, 0x045E, 0x028E);
+	events = Scenario.step(provider);
+	Expect.intEq(events.length, 1);
+	Expect.isTrue(events.get(0).pad() != one && events.get(0).pad() != two && events.get(0).pad() != three);
+
+	provider.stop();
+	Expect.intEq(fakeEvdevOpenNow(), 0, "stop closes every descriptor");
+	Expect.isTrue(Scenario.step(provider).isEmpty());
+
+	/* Without a directory watch a new node is found by the timed rescan. */
+	fakeEvdevReset(0);
+	GamepadProvider timed = GamepadProvider();
+	Expect.isTrue(timed.start());
+	fakeEvdevPlug("event2", 0, 0x045E, 0x028E);
+	Expect.intEq(Scenario.step(timed).length, 1, "the first update scans");
+	fakeEvdevPlug("event3", 0, 0x045E, 0x028E);
+	Expect.isTrue(Scenario.step(timed).isEmpty(), "the next scan is not due yet");
+	Timer.sleepMillis(1600);
+	Expect.intEq(Scenario.step(timed).length, 1, "the timed scan finds the node");
+	timed.stop();
+	Expect.intEq(fakeEvdevOpenNow(), 0);
+	print("evdev provider ok");
+	return 0;
+}

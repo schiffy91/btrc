@@ -1,0 +1,26 @@
+manifest-version = 1
+[package]
+name = "gameControllerLive"
+exports = []
+
+[[native.bindings]]
+module = "GameControllerLive"
+header = "SnapshotPads.h"
+language = "c"
+standard = "c11"
+os = ["macos"]
+symbols = ["btrcSnapshotPadNew", "btrcSnapshotPadFree", "btrcSnapshotPadConnect", "btrcSnapshotPadDisconnect", "btrcSnapshotPadButton", "btrcSnapshotPadStick"]
+
+[[native.sources]]
+path = "SnapshotPads.m"
+modules = ["GameControllerLive"]
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
+
+[[native.frameworks]]
+name = "Foundation"
+os = ["macos"]
+[[native.frameworks]]
+name = "GameController"
+os = ["macos"]

@@ -1,0 +1,812 @@
+//! Reads a Linux evdev game controller as the standard layout.
+//!
+//! The kernel describes an input device by the key and axis codes it can
+//! send and the range of each axis. `GamepadEvdevDescriptor` holds that
+//! description, `GamepadEvdevMapping` decides what each code means on that
+//! device, and `GamepadEvdevDecoder` turns the device's `input_event` stream
+//! into a `GamepadState` and `GamepadEvent`s. The Linux provider of
+//! `Library.Hardware.Gamepad` feeds these from `/dev/input/event*`.
+//!
+//! Nothing here does I/O or needs Linux, so a recorded descriptor and event
+//! stream decode the same on every target.
+//!
+//! The layouts follow what the kernel's drivers send:
+//!
+//! - "xbox": pads driven by `xpad`, Microsoft pads (vendor 045e) and Steam's
+//!   virtual pad (28de:11ff). These send `BTN_X` (0x133) for the left face
+//!   button and `BTN_Y` (0x134) for the top one.
+//! - "steam-deck": the built-in controls of a Steam Deck (28de:1205) as
+//!   `hid-steam` sends them, with the four back grips, both trackpads and the
+//!   quick-access button.
+//! - "dualshock4", "dualsense", "switch-pro": `hid-playstation` and
+//!   `hid-nintendo` send face buttons by position (`BTN_SOUTH`, `BTN_EAST`,
+//!   `BTN_NORTH`, `BTN_WEST`).
+//! - "8bitdo": an 8BitDo pad (vendor 2dc8) in its D-input mode, where the
+//!   first HID button is the right face button.
+//! - "generic": any other pad, read by position as the kernel's gamepad
+//!   documentation defines the codes.
+//!
+//! Stick axes come out with y growing upward, so the decoder negates the
+//! kernel's stick y. A hat axis becomes the four d-pad buttons. A trigger is
+//! both an axis and a button: the button is down while the pad's own trigger
+//! key is down or the axis is at least half pulled.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Hardware.Gamepad.GamepadEvdev;
+//!     import Library.Hardware.Gamepad.GamepadTypes;
+//!
+//!     GamepadEvdevDescriptor pad = GamepadEvdevDescriptor("Example Pad", 3, 0x1209, 0x0001, 0x0100);
+//!     pad.addKey(0x130);
+//!     pad.addKey(0x13B);
+//!     pad.addAxis(0, -32768, 32767, 16, 128, 0);
+//!     pad.addAxis(1, -32768, 32767, 16, 128, 0);
+//!     GamepadEvdevMapping? mapping = GamepadEvdevMapping.forDevice(pad);
+//!     if (mapping == null || mapping.layout() != "generic") { return 1; }
+//!     GamepadEvdevDecoder decoder = GamepadEvdevDecoder(pad, mapping);
+//!     Vector<GamepadEvent> events = [];
+//!     decoder.feed(1, 1, 0x130, 1, events);
+//!     decoder.feed(1, 3, 1, -32768, events);
+//!     if (events.length != 2 || !decoder.state().pressed(GAMEPAD_BUTTON_SOUTH)) { return 1; }
+//!     if (decoder.state().axis(GAMEPAD_AXIS_LEFT_Y) != 1.0f) { return 1; }
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Hardware.Gamepad.GamepadTypes;
+
+/// What an evdev axis code means on one device.
+enum GamepadEvdevRole {
+	/// The code is not part of the layout.
+	GAMEPAD_EVDEV_ROLE_NONE = 0,
+	/// A stick or trackpad axis that rests in the middle of its range.
+	GAMEPAD_EVDEV_ROLE_CENTRED = 1,
+	/// A trigger that rests at the low end of its range.
+	GAMEPAD_EVDEV_ROLE_TRIGGER = 2,
+	/// A hat axis that is the d-pad's left (negative) and right (positive).
+	GAMEPAD_EVDEV_ROLE_DPAD_X = 3,
+	/// A hat axis that is the d-pad's up (negative) and down (positive).
+	GAMEPAD_EVDEV_ROLE_DPAD_Y = 4
+};
+
+/// One absolute axis as the kernel describes it (`struct input_absinfo`).
+class GamepadEvdevAxis {
+	private int _code;
+	private int _minimum;
+	private int _maximum;
+	private int _fuzz;
+	private int _flat;
+	private int _value;
+
+	/// An axis description.
+	///
+	/// @param code the `ABS_*` code
+	/// @param minimum the lowest value the axis reports
+	/// @param maximum the highest value the axis reports
+	/// @param fuzz the noise the kernel filters out
+	/// @param flat how far from the centre the driver says still counts as
+	/// centred
+	/// @param value the value when the device was opened
+	public GamepadEvdevAxis(int code, int minimum, int maximum, int fuzz, int flat, int value) {
+		self._code = code;
+		self._minimum = minimum;
+		self._maximum = maximum;
+		self._fuzz = fuzz;
+		self._flat = flat;
+		self._value = value;
+	}
+
+	/// The `ABS_*` code.
+	///
+	/// @returns the code
+	public int code() { return self._code; }
+
+	/// The lowest value the axis reports.
+	///
+	/// @returns the minimum
+	public int minimum() { return self._minimum; }
+
+	/// The highest value the axis reports.
+	///
+	/// @returns the maximum
+	public int maximum() { return self._maximum; }
+
+	/// The noise the kernel filters out.
+	///
+	/// @returns the fuzz
+	public int fuzz() { return self._fuzz; }
+
+	/// How far from the centre still counts as centred.
+	///
+	/// @returns the flat
+	public int flat() { return self._flat; }
+
+	/// The value when the device was opened.
+	///
+	/// @returns the value
+	public int value() { return self._value; }
+
+	/// A raw value as a position around the centre of the range.
+	///
+	/// The centre is the midpoint, rounded up: 128 for a 0 to 255 axis and 0
+	/// for a -32768 to 32767 one. Values within `flat` of the centre read as
+	/// 0, and the rest of the travel is stretched so the ends still read as
+	/// -1 and 1.
+	///
+	/// @param raw the value from the kernel
+	/// @returns -1 (at the minimum) to 1 (at the maximum)
+	public float centred(int raw) {
+		long long low = self._minimum;
+		long long high = self._maximum;
+		if (high <= low) { return 0.0f; }
+		long long sum = low + high + 1;
+		long long centre = sum >= 0 ? sum / 2 : -((-sum + 1) / 2);
+		long long offset = (long long)raw - centre;
+		long long reach = offset >= 0 ? high - centre : centre - low;
+		long long size = offset >= 0 ? offset : -offset;
+		long long flat = self._flat > 0 ? self._flat : 0;
+		if (reach <= 0 || size <= flat || flat >= reach) { return 0.0f; }
+		float amount = (float)(size - flat) / (float)(reach - flat);
+		if (amount > 1.0f) { amount = 1.0f; }
+		return offset >= 0 ? amount : -amount;
+	}
+
+	/// A raw value as travel from the low end of the range.
+	///
+	/// @param raw the value from the kernel
+	/// @returns 0 (at the minimum) to 1 (at the maximum)
+	public float travelled(int raw) {
+		long long low = self._minimum;
+		long long high = self._maximum;
+		if (high <= low) { return 0.0f; }
+		float amount = (float)((long long)raw - low) / (float)(high - low);
+		if (amount < 0.0f) { return 0.0f; }
+		if (amount > 1.0f) { return 1.0f; }
+		return amount;
+	}
+}
+
+/// What an evdev device says about itself when it is opened: its identity
+/// (`EVIOCGID`, `EVIOCGNAME`), the key codes it can send (`EVIOCGBIT`), its
+/// axes (`EVIOCGABS`) and its properties (`EVIOCGPROP`).
+class GamepadEvdevDescriptor {
+	private string _name;
+	private int _bus;
+	private int _vendor;
+	private int _product;
+	private int _version;
+	private string _driver;
+	private Bytes _keys;
+	private Vector<GamepadEvdevAxis> _axes;
+	private int _properties;
+	private bool _rumble;
+
+	/// A device with no keys and no axes yet.
+	///
+	/// @param name the device name
+	/// @param bus the bus type, such as 3 for USB and 5 for Bluetooth
+	/// @param vendor the vendor ID
+	/// @param product the product ID
+	/// @param version the version number
+	public GamepadEvdevDescriptor(string name, int bus, int vendor, int product, int version) {
+		self._name = name;
+		self._bus = bus;
+		self._vendor = vendor;
+		self._product = product;
+		self._version = version;
+		self._driver = "";
+		self._keys = Bytes.zeros(96);
+		self._axes = [];
+		self._properties = 0;
+		self._rumble = false;
+	}
+
+	/// Records that the device can send a key.
+	///
+	/// @param code an `EV_KEY` code from 0 to 767; others are ignored
+	public void addKey(int code) {
+		if (code < 0 || code >= 768) { return; }
+		self._keys.set(code / 8, self._keys.get(code / 8) | (1 << (code % 8)));
+	}
+
+	/// Records an axis of the device. A second description of the same code
+	/// replaces the first.
+	///
+	/// @param code an `ABS_*` code from 0 to 63; others are ignored
+	/// @param minimum the lowest value
+	/// @param maximum the highest value
+	/// @param fuzz the kernel's noise filter
+	/// @param flat the centred zone
+	/// @param value the value at open
+	public void addAxis(int code, int minimum, int maximum, int fuzz, int flat, int value) {
+		if (code < 0 || code >= 64) { return; }
+		GamepadEvdevAxis axis = GamepadEvdevAxis(code, minimum, maximum, fuzz, flat, value);
+		for (int index = 0; index < self._axes.length; index++) {
+			if (self._axes.get(index).code() == code) {
+				self._axes.set(index, axis);
+				return;
+			}
+		}
+		self._axes.push(axis);
+	}
+
+	/// Records a device property.
+	///
+	/// @param property an `INPUT_PROP_*` number from 0 to 31; others are
+	/// ignored
+	public void addProperty(int property) {
+		if (property < 0 || property >= 32) { return; }
+		self._properties = self._properties | (1 << property);
+	}
+
+	/// Records whether the device plays `FF_RUMBLE` effects.
+	///
+	/// @param rumble true when the device lists `FF_RUMBLE`
+	public void setRumble(bool rumble) { self._rumble = rumble; }
+
+	/// Records the kernel driver bound to the device, as sysfs names it:
+	/// "xpad", "playstation", "nintendo", "hid-generic". Leave it unset for a
+	/// device without one, such as a uinput device.
+	///
+	/// @param driver the driver name
+	public void setDriver(string driver) { self._driver = driver; }
+
+	/// The device name.
+	///
+	/// @returns the name
+	public string name() { return self._name; }
+
+	/// The bus type.
+	///
+	/// @returns the `BUS_*` number
+	public int bus() { return self._bus; }
+
+	/// The vendor ID.
+	///
+	/// @returns the ID
+	public int vendor() { return self._vendor; }
+
+	/// The product ID.
+	///
+	/// @returns the ID
+	public int product() { return self._product; }
+
+	/// The version number.
+	///
+	/// @returns the version
+	public int version() { return self._version; }
+
+	/// The kernel driver bound to the device.
+	///
+	/// @returns the driver name, or "" when it is not known
+	public string driver() { return self._driver; }
+
+	/// Whether the device can send a key.
+	///
+	/// @param code an `EV_KEY` code
+	/// @returns true when it can
+	public bool hasKey(int code) { return code >= 0 && code < 768 && (self._keys.get(code / 8) & (1 << (code % 8))) != 0; }
+
+	/// The description of one axis.
+	///
+	/// @param code an `ABS_*` code
+	/// @returns the axis, or null when the device does not have it
+	public GamepadEvdevAxis? axis(int code) {
+		for axis in self._axes {
+			if (axis.code() == code) { return axis; }
+		}
+		return null;
+	}
+
+	/// Whether the device has an axis.
+	///
+	/// @param code an `ABS_*` code
+	/// @returns true when it has
+	public bool hasAxis(int code) { return self.axis(code) != null; }
+
+	/// Every axis of the device, in the order they were added.
+	///
+	/// @returns the axes
+	public Vector<GamepadEvdevAxis> axes() { return self._axes; }
+
+	/// Whether the device has a property.
+	///
+	/// @param property an `INPUT_PROP_*` number
+	/// @returns true when it has
+	public bool hasProperty(int property) { return property >= 0 && property < 32 && (self._properties & (1 << property)) != 0; }
+
+	/// Whether the device plays `FF_RUMBLE` effects.
+	///
+	/// @returns true when it does
+	public bool hasRumble() { return self._rumble; }
+
+	/// Whether this is a game controller.
+	///
+	/// A controller has the bottom face button (`BTN_SOUTH`) and at least one
+	/// of a start button, a left stick or a d-pad, and is not a motion sensor
+	/// (`INPUT_PROP_ACCELEROMETER`). That leaves out keyboards, mice, the
+	/// separate touchpad and motion devices of PlayStation pads, and the
+	/// motion device of a Switch pad or Steam Deck.
+	///
+	/// @returns true for a controller
+	public bool isGamepad() {
+		if (self.hasProperty(6) || !self.hasKey(0x130)) { return false; }
+		bool stick = self.hasAxis(0) && self.hasAxis(1);
+		bool dpad = self.hasAxis(0x10) || self.hasKey(0x220);
+		return self.hasKey(0x13B) || stick || dpad;
+	}
+}
+
+/// What each key and axis code of one device means in the standard layout.
+class GamepadEvdevMapping {
+	private string _layout;
+	private Array<int> _keys;
+	private Array<int> _roles;
+	private Array<int> _targets;
+	private Array<bool> _inverted;
+	private unsigned long long _buttons;
+	private int _axes;
+	private bool _analogLeftTrigger;
+	private bool _analogRightTrigger;
+	private bool _pads;
+
+	private GamepadEvdevMapping(string layout) {
+		self._layout = layout;
+		Array<int> keys = Array(768);
+		keys.fill(-1);
+		self._keys = keys;
+		Array<int> roles = Array(64);
+		roles.fill(GAMEPAD_EVDEV_ROLE_NONE);
+		self._roles = roles;
+		Array<int> targets = Array(64);
+		targets.fill(-1);
+		self._targets = targets;
+		Array<bool> inverted = Array(64);
+		inverted.fill(false);
+		self._inverted = inverted;
+		self._buttons = 0ULL;
+		self._axes = 0;
+		self._analogLeftTrigger = false;
+		self._analogRightTrigger = false;
+		self._pads = false;
+	}
+
+	private void key(GamepadEvdevDescriptor device, int code, int button) {
+		if (!device.hasKey(code)) { return; }
+		self._keys.set(code, button);
+		self._buttons = self._buttons | GamepadButtons.bit(button);
+	}
+
+	private bool centred(GamepadEvdevDescriptor device, int code, int axis, bool inverted) {
+		if (!device.hasAxis(code)) { return false; }
+		self._roles.set(code, GAMEPAD_EVDEV_ROLE_CENTRED);
+		self._targets.set(code, axis);
+		self._inverted.set(code, inverted);
+		self._axes = self._axes | (1 << axis);
+		return true;
+	}
+
+	private bool trigger(GamepadEvdevDescriptor device, int code, int axis) {
+		if (!device.hasAxis(code)) { return false; }
+		self._roles.set(code, GAMEPAD_EVDEV_ROLE_TRIGGER);
+		self._targets.set(code, axis);
+		self._axes = self._axes | (1 << axis);
+		self._buttons = self._buttons | GamepadButtons.bit(axis == GAMEPAD_AXIS_LEFT_TRIGGER ? GAMEPAD_BUTTON_LEFT_TRIGGER : GAMEPAD_BUTTON_RIGHT_TRIGGER);
+		return true;
+	}
+
+	private void hat(GamepadEvdevDescriptor device, int code, int role) {
+		if (!device.hasAxis(code)) { return; }
+		self._roles.set(code, role);
+		if (role == GAMEPAD_EVDEV_ROLE_DPAD_X) {
+			self._buttons = self._buttons | GamepadButtons.bit(GAMEPAD_BUTTON_DPAD_LEFT) | GamepadButtons.bit(GAMEPAD_BUTTON_DPAD_RIGHT);
+		} else {
+			self._buttons = self._buttons | GamepadButtons.bit(GAMEPAD_BUTTON_DPAD_UP) | GamepadButtons.bit(GAMEPAD_BUTTON_DPAD_DOWN);
+		}
+	}
+
+	/* The controls every layout shares. `labelled` is the xpad and hid-steam
+	 * habit of sending BTN_X (0x133) for the left face button and BTN_Y
+	 * (0x134) for the top one; `swapped` is 8BitDo's D-input order, whose
+	 * first two HID buttons are the right and bottom face buttons. */
+	private void common(GamepadEvdevDescriptor device, bool labelled, bool swapped) {
+		self.key(device, 0x130, swapped ? GAMEPAD_BUTTON_EAST : GAMEPAD_BUTTON_SOUTH);
+		self.key(device, 0x131, swapped ? GAMEPAD_BUTTON_SOUTH : GAMEPAD_BUTTON_EAST);
+		self.key(device, 0x133, labelled ? GAMEPAD_BUTTON_WEST : GAMEPAD_BUTTON_NORTH);
+		self.key(device, 0x134, labelled ? GAMEPAD_BUTTON_NORTH : GAMEPAD_BUTTON_WEST);
+		self.key(device, 0x136, GAMEPAD_BUTTON_LEFT_SHOULDER);
+		self.key(device, 0x137, GAMEPAD_BUTTON_RIGHT_SHOULDER);
+		self.key(device, 0x138, GAMEPAD_BUTTON_LEFT_TRIGGER);
+		self.key(device, 0x139, GAMEPAD_BUTTON_RIGHT_TRIGGER);
+		self.key(device, 0x13A, GAMEPAD_BUTTON_BACK);
+		self.key(device, 0x13B, GAMEPAD_BUTTON_START);
+		self.key(device, 0x13C, GAMEPAD_BUTTON_GUIDE);
+		self.key(device, 0x13D, GAMEPAD_BUTTON_LEFT_STICK);
+		self.key(device, 0x13E, GAMEPAD_BUTTON_RIGHT_STICK);
+		self.key(device, 0x220, GAMEPAD_BUTTON_DPAD_UP);
+		self.key(device, 0x221, GAMEPAD_BUTTON_DPAD_DOWN);
+		self.key(device, 0x222, GAMEPAD_BUTTON_DPAD_LEFT);
+		self.key(device, 0x223, GAMEPAD_BUTTON_DPAD_RIGHT);
+		/* BTN_GRIPL, BTN_GRIPR, BTN_GRIPL2, BTN_GRIPR2. */
+		self.key(device, 0x224, GAMEPAD_BUTTON_LEFT_GRIP_UPPER);
+		self.key(device, 0x225, GAMEPAD_BUTTON_RIGHT_GRIP_UPPER);
+		self.key(device, 0x226, GAMEPAD_BUTTON_LEFT_GRIP_LOWER);
+		self.key(device, 0x227, GAMEPAD_BUTTON_RIGHT_GRIP_LOWER);
+		self.centred(device, 0, GAMEPAD_AXIS_LEFT_X, false);
+		self.centred(device, 1, GAMEPAD_AXIS_LEFT_Y, true);
+	}
+
+	/* Sticks and triggers outside the Steam Deck. Pads that send ABS_GAS and
+	 * ABS_BRAKE use them for the triggers; otherwise ABS_RX and ABS_RY are
+	 * the right stick with ABS_Z and ABS_RZ as triggers, and a pad with only
+	 * ABS_Z and ABS_RZ uses those for the right stick. */
+	private void sticksAndTriggers(GamepadEvdevDescriptor device) {
+		bool pedals = device.hasAxis(0x09) && device.hasAxis(0x0A);
+		bool rotation = device.hasAxis(3) && device.hasAxis(4);
+		if (rotation) {
+			self.centred(device, 3, GAMEPAD_AXIS_RIGHT_X, false);
+			self.centred(device, 4, GAMEPAD_AXIS_RIGHT_Y, true);
+		} else if (device.hasAxis(2) && device.hasAxis(5)) {
+			self.centred(device, 2, GAMEPAD_AXIS_RIGHT_X, false);
+			self.centred(device, 5, GAMEPAD_AXIS_RIGHT_Y, true);
+		}
+		if (pedals) {
+			self._analogLeftTrigger = self.trigger(device, 0x0A, GAMEPAD_AXIS_LEFT_TRIGGER);
+			self._analogRightTrigger = self.trigger(device, 0x09, GAMEPAD_AXIS_RIGHT_TRIGGER);
+		} else if (rotation && (device.hasAxis(2) || device.hasAxis(5))) {
+			self._analogLeftTrigger = self.trigger(device, 2, GAMEPAD_AXIS_LEFT_TRIGGER);
+			self._analogRightTrigger = self.trigger(device, 5, GAMEPAD_AXIS_RIGHT_TRIGGER);
+		} else {
+			self._analogLeftTrigger = self.trigger(device, 0x15, GAMEPAD_AXIS_LEFT_TRIGGER);
+			self._analogRightTrigger = self.trigger(device, 0x14, GAMEPAD_AXIS_RIGHT_TRIGGER);
+		}
+		self.hat(device, 0x10, GAMEPAD_EVDEV_ROLE_DPAD_X);
+		self.hat(device, 0x11, GAMEPAD_EVDEV_ROLE_DPAD_Y);
+	}
+
+	/* A trigger with a key but no axis still moves its axis, between 0 and 1. */
+	private void digitalTriggers() {
+		if ((self._buttons & GamepadButtons.bit(GAMEPAD_BUTTON_LEFT_TRIGGER)) != 0ULL) { self._axes = self._axes | (1 << GAMEPAD_AXIS_LEFT_TRIGGER); }
+		if ((self._buttons & GamepadButtons.bit(GAMEPAD_BUTTON_RIGHT_TRIGGER)) != 0ULL) { self._axes = self._axes | (1 << GAMEPAD_AXIS_RIGHT_TRIGGER); }
+	}
+
+	private class bool labelsFaceButtons(GamepadEvdevDescriptor device) {
+		if (device.driver() == "xpad" || device.vendor() == 0x045E) { return true; }
+		if (device.vendor() == 0x28DE && device.product() == 0x11FF) { return true; }
+		return device.vendor() == 0x2DC8 && device.hasAxis(3) && device.hasAxis(4);
+	}
+
+	private class string positionalName(GamepadEvdevDescriptor device) {
+		int product = device.product();
+		if (device.vendor() == 0x054C && (product == 0x05C4 || product == 0x09CC || product == 0x0BA0)) { return "dualshock4"; }
+		if (device.vendor() == 0x054C && (product == 0x0CE6 || product == 0x0DF2)) { return "dualsense"; }
+		if (device.vendor() == 0x057E && product == 0x2009) { return "switch-pro"; }
+		return "generic";
+	}
+
+	/// Works out the layout of a device.
+	///
+	/// @param device the device's description
+	/// @returns the mapping, or null when `device.isGamepad()` is false
+	class GamepadEvdevMapping? forDevice(GamepadEvdevDescriptor device) {
+		if (!device.isGamepad()) { return null; }
+		if (device.vendor() == 0x28DE && device.product() == 0x1205) {
+			GamepadEvdevMapping deck = GamepadEvdevMapping("steam-deck");
+			deck.common(device, true, false);
+			/* hid-steam: BTN_TRIGGER_HAPPY1 to 4 are the left top, right top,
+			 * left bottom and right bottom grips; newer kernels send the
+			 * BTN_GRIP codes `common` reads instead. */
+			deck.key(device, 0x2C0, GAMEPAD_BUTTON_LEFT_GRIP_UPPER);
+			deck.key(device, 0x2C1, GAMEPAD_BUTTON_RIGHT_GRIP_UPPER);
+			deck.key(device, 0x2C2, GAMEPAD_BUTTON_LEFT_GRIP_LOWER);
+			deck.key(device, 0x2C3, GAMEPAD_BUTTON_RIGHT_GRIP_LOWER);
+			deck.key(device, 0x121, GAMEPAD_BUTTON_LEFT_PAD);
+			deck.key(device, 0x122, GAMEPAD_BUTTON_RIGHT_PAD);
+			deck.key(device, 0x126, GAMEPAD_BUTTON_QUICK_ACCESS);
+			deck.centred(device, 3, GAMEPAD_AXIS_RIGHT_X, false);
+			deck.centred(device, 4, GAMEPAD_AXIS_RIGHT_Y, true);
+			deck._analogLeftTrigger = deck.trigger(device, 0x15, GAMEPAD_AXIS_LEFT_TRIGGER);
+			deck._analogRightTrigger = deck.trigger(device, 0x14, GAMEPAD_AXIS_RIGHT_TRIGGER);
+			/* The trackpads arrive on the hat axes, y already growing upward,
+			 * and read 0 while nothing touches them. */
+			bool left = deck.centred(device, 0x10, GAMEPAD_AXIS_LEFT_PAD_X, false);
+			left = deck.centred(device, 0x11, GAMEPAD_AXIS_LEFT_PAD_Y, false) && left;
+			bool right = deck.centred(device, 0x12, GAMEPAD_AXIS_RIGHT_PAD_X, false);
+			right = deck.centred(device, 0x13, GAMEPAD_AXIS_RIGHT_PAD_Y, false) && right;
+			if (left) { deck._buttons = deck._buttons | GamepadButtons.bit(GAMEPAD_BUTTON_LEFT_PAD_TOUCH); }
+			if (right) { deck._buttons = deck._buttons | GamepadButtons.bit(GAMEPAD_BUTTON_RIGHT_PAD_TOUCH); }
+			deck._pads = true;
+			deck.digitalTriggers();
+			return deck;
+		}
+		if (GamepadEvdevMapping.labelsFaceButtons(device)) {
+			GamepadEvdevMapping xbox = GamepadEvdevMapping("xbox");
+			xbox.common(device, true, false);
+			xbox.sticksAndTriggers(device);
+			/* KEY_RECORD is the Share button of an Xbox Series pad. */
+			xbox.key(device, 167, GAMEPAD_BUTTON_MISC);
+			/* xpad: BTN_TRIGGER_HAPPY5 to 8 are the Elite paddles, upper
+			 * right, lower right, upper left, lower left. */
+			xbox.key(device, 0x2C4, GAMEPAD_BUTTON_RIGHT_GRIP_UPPER);
+			xbox.key(device, 0x2C5, GAMEPAD_BUTTON_RIGHT_GRIP_LOWER);
+			xbox.key(device, 0x2C6, GAMEPAD_BUTTON_LEFT_GRIP_UPPER);
+			xbox.key(device, 0x2C7, GAMEPAD_BUTTON_LEFT_GRIP_LOWER);
+			if (!device.hasAxis(0x10)) {
+				/* xpad's d-pad as buttons: left, right, up, down. */
+				xbox.key(device, 0x2C0, GAMEPAD_BUTTON_DPAD_LEFT);
+				xbox.key(device, 0x2C1, GAMEPAD_BUTTON_DPAD_RIGHT);
+				xbox.key(device, 0x2C2, GAMEPAD_BUTTON_DPAD_UP);
+				xbox.key(device, 0x2C3, GAMEPAD_BUTTON_DPAD_DOWN);
+			}
+			xbox.digitalTriggers();
+			return xbox;
+		}
+		bool eightBitDo = device.vendor() == 0x2DC8;
+		GamepadEvdevMapping mapping = GamepadEvdevMapping(eightBitDo ? "8bitdo" : GamepadEvdevMapping.positionalName(device));
+		mapping.common(device, false, eightBitDo);
+		mapping.sticksAndTriggers(device);
+		/* hid-nintendo sends BTN_Z for the Capture button. */
+		if (mapping._layout == "switch-pro") { mapping.key(device, 0x135, GAMEPAD_BUTTON_MISC); }
+		mapping.digitalTriggers();
+		return mapping;
+	}
+
+	/// The name of the layout: "xbox", "steam-deck", "dualshock4",
+	/// "dualsense", "switch-pro", "8bitdo" or "generic".
+	///
+	/// @returns the name
+	public string layout() { return self._layout; }
+
+	/// The button a key code is.
+	///
+	/// @param code an `EV_KEY` code
+	/// @returns the `GamepadButton` number, or -1 when the layout does not
+	/// use the code
+	public int button(int code) {
+		if (code < 0 || code >= 768) { return -1; }
+		return self._keys.get(code);
+	}
+
+	/// What an axis code is.
+	///
+	/// @param code an `ABS_*` code
+	/// @returns a `GamepadEvdevRole`
+	public int role(int code) {
+		if (code < 0 || code >= 64) { return GAMEPAD_EVDEV_ROLE_NONE; }
+		return self._roles.get(code);
+	}
+
+	/// The axis a centred or trigger axis code feeds.
+	///
+	/// @param code an `ABS_*` code
+	/// @returns the `GamepadAxis` number, or -1 for any other role
+	public int axis(int code) {
+		if (code < 0 || code >= 64) { return -1; }
+		return self._targets.get(code);
+	}
+
+	/// Whether a centred axis code grows the other way from the standard
+	/// layout, as the kernel's stick y does.
+	///
+	/// @param code an `ABS_*` code
+	/// @returns true when the decoder negates it
+	public bool inverted(int code) { return code >= 0 && code < 64 && self._inverted.get(code); }
+
+	/// The buttons the device can report, as a mask of `GamepadButton` bits.
+	///
+	/// @returns the mask
+	public unsigned long long buttons() { return self._buttons; }
+
+	/// The axes the device can report: bit `n` for `GamepadAxis` number `n`.
+	///
+	/// @returns the mask
+	public int axes() { return self._axes; }
+
+	/// Whether a trigger has an axis of its own. When it has not, its key
+	/// moves the trigger axis between 0 and 1.
+	///
+	/// @param axis `GAMEPAD_AXIS_LEFT_TRIGGER` or `GAMEPAD_AXIS_RIGHT_TRIGGER`
+	/// @returns true for an analog trigger
+	public bool analogTrigger(int axis) { return axis == GAMEPAD_AXIS_LEFT_TRIGGER ? self._analogLeftTrigger : (axis == GAMEPAD_AXIS_RIGHT_TRIGGER && self._analogRightTrigger); }
+
+	/// Whether the layout has trackpads whose touch is read from their
+	/// position: a pad counts as touched while either of its axes is away
+	/// from 0.
+	///
+	/// @returns true for the Steam Deck layout
+	public bool trackpads() { return self._pads; }
+}
+
+/// Follows one device's event stream and keeps its state.
+class GamepadEvdevDecoder {
+	private GamepadEvdevDescriptor _device;
+	private GamepadEvdevMapping _mapping;
+	private GamepadState _state;
+	private unsigned long long _keyed;
+	private unsigned long long _derived;
+	private Array<int> _raw;
+	private bool _dropping;
+	private bool _stale;
+
+	/// Starts from the device's state at open: each axis at the value its
+	/// description holds, every key up. Call `seedKey` for the keys that were
+	/// already held.
+	///
+	/// @param device the device's description
+	/// @param mapping the mapping `GamepadEvdevMapping.forDevice` gave for it
+	public GamepadEvdevDecoder(GamepadEvdevDescriptor device, GamepadEvdevMapping mapping) {
+		self._device = device;
+		self._mapping = mapping;
+		self._state = GamepadState();
+		self._keyed = 0ULL;
+		self._derived = 0ULL;
+		Array<int> raw = Array(64);
+		raw.fill(0);
+		self._raw = raw;
+		self._dropping = false;
+		self._stale = false;
+		Vector<GamepadEvent> unused = [];
+		for axis in device.axes() { self.absolute(0, axis.code(), axis.value(), unused); }
+	}
+
+	/// Marks a key as held when the device was opened (`EVIOCGKEY`). No event
+	/// is reported for it.
+	///
+	/// @param code an `EV_KEY` code
+	public void seedKey(int code) {
+		Vector<GamepadEvent> unused = [];
+		self.keyChanged(0, code, true, unused);
+	}
+
+	/// The state after the events fed so far. This is the decoder's own
+	/// state, not a copy.
+	///
+	/// @returns the state
+	public GamepadState state() { return self._state; }
+
+	/// Whether the kernel dropped events (`SYN_DROPPED`), so the state may be
+	/// wrong. Read the device's keys and axes again, call `beginResync`, and
+	/// feed the current value of each as an ordinary event.
+	///
+	/// @returns true until `beginResync`
+	public bool needsResync() { return self._stale; }
+
+	/// Clears `needsResync` before the current values are fed.
+	public void beginResync() {
+		self._stale = false;
+		self._dropping = false;
+	}
+
+	/// Takes one `input_event`.
+	///
+	/// Key autorepeat (value 2) is ignored. After `SYN_DROPPED` everything up
+	/// to and including the next `SYN_REPORT` is ignored, as the kernel
+	/// requires, and `needsResync` turns true.
+	///
+	/// @param pad the pad id to put in the events
+	/// @param type the event type: 0 `EV_SYN`, 1 `EV_KEY`, 3 `EV_ABS`
+	/// @param code the event code
+	/// @param value the event value
+	/// @param events the list to append button and axis events to
+	public void feed(int pad, int type, int code, int value, Vector<GamepadEvent> events) {
+		if (type == 0) {
+			if (code == 3) {
+				self._dropping = true;
+				self._stale = true;
+			} else if (code == 0) {
+				self._dropping = false;
+			}
+			return;
+		}
+		if (self._dropping) { return; }
+		if (type == 1) {
+			if (value == 2) { return; }
+			self.keyChanged(pad, code, value != 0, events);
+		} else if (type == 3) {
+			self.absolute(pad, code, value, events);
+		}
+	}
+
+	private void keyChanged(int pad, int code, bool down, Vector<GamepadEvent> events) {
+		int button = self._mapping.button(code);
+		if (button < 0) { return; }
+		unsigned long long bit = GamepadButtons.bit(button);
+		if (down) {
+			self._keyed = self._keyed | bit;
+		} else {
+			self._keyed = self._keyed & ~bit;
+		}
+		GamepadState next = self._state.copy();
+		self.applyButtons(next);
+		if (button == GAMEPAD_BUTTON_LEFT_TRIGGER && !self._mapping.analogTrigger(GAMEPAD_AXIS_LEFT_TRIGGER)) { next.setAxis(GAMEPAD_AXIS_LEFT_TRIGGER, down ? 1.0f : 0.0f); }
+		if (button == GAMEPAD_BUTTON_RIGHT_TRIGGER && !self._mapping.analogTrigger(GAMEPAD_AXIS_RIGHT_TRIGGER)) { next.setAxis(GAMEPAD_AXIS_RIGHT_TRIGGER, down ? 1.0f : 0.0f); }
+		self._state.moveTo(next, pad, events);
+	}
+
+	private void applyButtons(GamepadState next) {
+		unsigned long long held = self._keyed | self._derived;
+		for (int button = 0; button < 28; button++) { next.setButton(button, (held & (1ULL << button)) != 0ULL); }
+	}
+
+	private void derive(int button, bool down) {
+		unsigned long long bit = GamepadButtons.bit(button);
+		if (down) {
+			self._derived = self._derived | bit;
+		} else {
+			self._derived = self._derived & ~bit;
+		}
+	}
+
+	private void absolute(int pad, int code, int value, Vector<GamepadEvent> events) {
+		int role = self._mapping.role(code);
+		if (role == GAMEPAD_EVDEV_ROLE_NONE) { return; }
+		GamepadEvdevAxis? described = self._device.axis(code);
+		if (described == null) { return; }
+		self._raw.set(code, value);
+		GamepadState next = self._state.copy();
+		if (role == GAMEPAD_EVDEV_ROLE_DPAD_X) {
+			self.derive(GAMEPAD_BUTTON_DPAD_LEFT, value < 0);
+			self.derive(GAMEPAD_BUTTON_DPAD_RIGHT, value > 0);
+		} else if (role == GAMEPAD_EVDEV_ROLE_DPAD_Y) {
+			self.derive(GAMEPAD_BUTTON_DPAD_UP, value < 0);
+			self.derive(GAMEPAD_BUTTON_DPAD_DOWN, value > 0);
+		} else if (role == GAMEPAD_EVDEV_ROLE_TRIGGER) {
+			int axis = self._mapping.axis(code);
+			float travel = described.travelled(value);
+			next.setAxis(axis, travel);
+			self.derive(axis == GAMEPAD_AXIS_LEFT_TRIGGER ? GAMEPAD_BUTTON_LEFT_TRIGGER : GAMEPAD_BUTTON_RIGHT_TRIGGER, travel >= 0.5f);
+		} else {
+			int axis = self._mapping.axis(code);
+			float position = described.centred(value);
+			next.setAxis(axis, self._mapping.inverted(code) ? -position : position);
+			if (self._mapping.trackpads()) {
+				self.derive(GAMEPAD_BUTTON_LEFT_PAD_TOUCH, self._raw.get(0x10) != 0 || self._raw.get(0x11) != 0);
+				self.derive(GAMEPAD_BUTTON_RIGHT_PAD_TOUCH, self._raw.get(0x12) != 0 || self._raw.get(0x13) != 0);
+			}
+		}
+		self.applyButtons(next);
+		self._state.moveTo(next, pad, events);
+	}
+}
+
+/// Reads a controller's battery from the text of its sysfs power-supply
+/// attributes.
+class GamepadEvdevBattery {
+	/// Makes a reading from the attributes of one power supply.
+	///
+	/// `capacity` is a percentage. A driver without it, such as
+	/// `hid-nintendo`, gives `capacity_level` instead: "Critical", "Low",
+	/// "Normal", "High" or "Full", read here as 5, 25, 50, 75 and 100 percent.
+	///
+	/// @param capacity the text of the `capacity` attribute, or "" when the
+	/// supply has none
+	/// @param level the text of the `capacity_level` attribute, or ""
+	/// @param status the text of the `status` attribute, or ""
+	/// @returns the reading, or null when neither attribute gives a charge
+	class GamepadBattery? parse(string capacity, string level, string status) {
+		float charge = -1.0f;
+		string percent = capacity.trim();
+		bool digits = !percent.isEmpty();
+		for (int index = 0; index < percent.length; index++) {
+			if (percent.charAt(index) < '0' || percent.charAt(index) > '9') { digits = false; }
+		}
+		if (digits && percent.length <= 3) {
+			charge = (float)percent.toInt() / 100.0f;
+		} else {
+			string named = level.trim();
+			if (named == "Critical") { charge = 0.05f; }
+			if (named == "Low") { charge = 0.25f; }
+			if (named == "Normal") { charge = 0.5f; }
+			if (named == "High") { charge = 0.75f; }
+			if (named == "Full") { charge = 1.0f; }
+		}
+		if (charge < 0.0f) { return null; }
+		if (charge > 1.0f) { charge = 1.0f; }
+		string state = status.trim();
+		GamepadBatteryStatus reading = GAMEPAD_BATTERY_UNKNOWN;
+		if (state == "Charging") { reading = GAMEPAD_BATTERY_CHARGING; }
+		if (state == "Discharging" || state == "Not charging") { reading = GAMEPAD_BATTERY_DISCHARGING; }
+		if (state == "Full") { reading = GAMEPAD_BATTERY_FULL; }
+		return GamepadBattery(charge, reading);
+	}
+}

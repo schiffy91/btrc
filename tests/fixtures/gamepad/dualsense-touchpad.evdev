@@ -1,0 +1,16 @@
+# The DualSense's separate "Touchpad" input device (hid-playstation v6.12:
+# BTN_LEFT, INPUT_PROP_BUTTONPAD, multitouch position axes). It has no
+# BTN_SOUTH, so it is not a pad. Constructed from the driver source.
+device Sony Interactive Entertainment DualSense Wireless Controller Touchpad
+id 0003 054c 0ce6 8111
+driver playstation
+property 0
+property 2
+key 0x110 0x145 0x14a 0x14d
+abs 0x00 0 1919 0 0 0
+abs 0x01 0 1079 0 0 0
+abs 0x2f 0 1 0 0 0
+abs 0x35 0 1919 0 0 0
+abs 0x36 0 1079 0 0 0
+abs 0x39 0 65535 0 0 0
+not-gamepad

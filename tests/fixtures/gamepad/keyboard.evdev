@@ -1,0 +1,6 @@
+# A keyboard: keys, no BTN_SOUTH. Constructed.
+device Example Keyboard
+id 0003 046d c31c 0110
+driver hid-generic
+key 1 2 3 4 28 30 31 32 57 103 105 106 108
+not-gamepad

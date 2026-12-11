@@ -1,0 +1,41 @@
+# Xbox 360 pad through xpad (v6.12): triggers 0..255. Opened while A is held,
+# the left stick is pushed right and the d-pad is held up, to check that the
+# state at open is read without reporting events.
+# Constructed from the driver source, not captured from a pad.
+device Microsoft X-Box 360 pad
+id 0003 045e 028e 0114
+driver xpad
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 -32768 32767 16 128 32767
+abs 0x01 -32768 32767 16 128 0
+abs 0x02 0 255 0 0 255
+abs 0x03 -32768 32767 16 128 0
+abs 0x04 -32768 32767 16 128 0
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 -1
+held 0x130 0x13b
+layout xbox
+want nothing
+state button south 1
+state button start 1
+state button dpad_up 1
+state button left_trigger 1
+state button east 0
+state axis left_x 1
+state axis left_trigger 1
+state axis right_trigger 0
+lacks button misc
+
+send 1 0x130 0
+want button south 0
+send 3 0x11 0
+want button dpad_up 0
+send 3 0x02 0
+want button left_trigger 0
+want axis left_trigger 0
+send 3 0x00 0
+want axis left_x 0
+send 1 0x13b 0
+want button start 0
+want nothing

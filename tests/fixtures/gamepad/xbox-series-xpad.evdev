@@ -1,0 +1,113 @@
+# Xbox Series X|S pad on USB, as drivers/input/joystick/xpad.c (v6.12) sets it
+# up: xpad_common_btn, BTN_TL/TR, BTN_MODE, KEY_RECORD for the Share button,
+# sticks -32768..32767 fuzz 16 flat 128, triggers 0..1023, hat -1..1.
+# Constructed from the driver source, not captured from a pad.
+device Microsoft Xbox Series S|X Controller
+id 0003 045e 0b12 0507
+driver xpad
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x13a 0x13b 0x13c 0x13d 0x13e 167
+abs 0x00 -32768 32767 16 128 0
+abs 0x01 -32768 32767 16 128 0
+abs 0x02 0 1023 0 0 0
+abs 0x03 -32768 32767 16 128 0
+abs 0x04 -32768 32767 16 128 0
+abs 0x05 0 1023 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+rumble
+layout xbox
+has button misc
+has button guide
+has button left_trigger
+has button dpad_up
+has axis right_trigger
+lacks button left_grip_upper
+lacks axis left_pad_x
+state axis left_trigger 0
+
+# xpad sends BTN_X (0x133) for the left face button and BTN_Y (0x134) for the top one.
+send 1 0x130 1
+want button south 1
+send 1 0x131 1
+want button east 1
+send 1 0x133 1
+want button west 1
+send 1 0x134 1
+want button north 1
+send 0 0 0
+send 1 0x130 0
+send 1 0x131 0
+send 1 0x133 0
+send 1 0x134 0
+want button south 0
+want button east 0
+want button west 0
+want button north 0
+
+send 1 0x136 1
+want button left_shoulder 1
+send 1 0x137 1
+want button right_shoulder 1
+send 1 0x13a 1
+want button back 1
+send 1 0x13b 1
+want button start 1
+send 1 0x13c 1
+want button guide 1
+send 1 0x13d 1
+want button left_stick 1
+send 1 0x13e 1
+want button right_stick 1
+send 1 167 1
+want button misc 1
+send 1 167 2          # autorepeat is not an edge
+want nothing
+
+# The kernel's stick y grows downward; the standard layout's grows upward.
+send 3 0x00 32767
+want axis left_x 1
+send 3 0x01 -32768
+want axis left_y 1
+send 3 0x01 32767
+want axis left_y -1
+send 3 0x03 -32768
+want axis right_x -1
+send 3 0x04 16448     # halfway down once the flat of 128 is taken off
+want axis right_y -0.5
+send 3 0x00 100       # inside the flat
+want axis left_x 0
+send 3 0x00 -128
+want nothing
+
+# A trigger without a key of its own becomes a button at half travel.
+send 3 0x02 256
+want axis left_trigger 0.2502
+state button left_trigger 0
+send 3 0x02 512
+want button left_trigger 1
+want axis left_trigger 0.5005
+send 3 0x02 1023
+want axis left_trigger 1
+send 3 0x02 0
+want button left_trigger 0
+want axis left_trigger 0
+send 3 0x05 1023
+want button right_trigger 1
+want axis right_trigger 1
+
+# The hat is the d-pad.
+send 3 0x10 -1
+want button dpad_left 1
+send 3 0x11 -1
+want button dpad_up 1
+send 3 0x10 1
+want button dpad_left 0
+want button dpad_right 1
+send 3 0x11 1
+want button dpad_up 0
+want button dpad_down 1
+send 3 0x10 0
+want button dpad_right 0
+send 3 0x11 0
+want button dpad_down 0
+want nothing

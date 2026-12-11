@@ -37,6 +37,7 @@ public final class ShimActivity extends Activity {
         dev.btrc.filesystem.MediaTrash.install(this);
         dev.btrc.hardware.USBHost.install(this);
         dev.btrc.hardware.BluetoothRadio.install(this);
+        dev.btrc.hardware.Gamepads.install(this);
         Shim.attach(this);
         watchBack();
         String[] given = getIntent().getStringArrayExtra("arguments");
@@ -71,7 +72,7 @@ public final class ShimActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         Shim.observeKey(event);
-        return ShimMenus.shortcut(event) || super.dispatchKeyEvent(event);
+        return dev.btrc.hardware.Gamepads.key(event) || ShimMenus.shortcut(event) || super.dispatchKeyEvent(event);
     }
 
     void enableMenuBar(boolean enable) {
@@ -100,7 +101,7 @@ public final class ShimActivity extends Activity {
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
         Shim.observePointer(event);
-        return super.dispatchGenericMotionEvent(event);
+        return dev.btrc.hardware.Gamepads.motion(event) || super.dispatchGenericMotionEvent(event);
     }
 
     @Override

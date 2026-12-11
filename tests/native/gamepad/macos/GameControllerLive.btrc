@@ -1,0 +1,271 @@
+/* Drives GamepadHub's GameController provider on this Mac without hardware.
+ * The pads are snapshot GCControllers made in this process and announced
+ * with GameController's own connect and disconnect notifications, so the
+ * provider meets them on the path a real pad takes. Real pads that happen to
+ * be attached are tolerated: every check is about the stand-ins' ids.
+ * Prints "gamepad live ok" and returns 0 when everything holds. */
+
+import Library.Core.Collections.Vector;
+import Library.Hardware.Gamepad;
+import Library.Testing.Expect;
+
+class LiveCounts implements IGamepadListener {
+	public int connected = 0;
+	public int disconnected = 0;
+	public int buttons = 0;
+	public int axes = 0;
+	public int lastPad = 0;
+
+	public LiveCounts() {}
+
+	public void onGamepadConnected(int pad) {
+		self.connected++;
+		self.lastPad = pad;
+	}
+
+	public void onGamepadDisconnected(int pad) {
+		self.disconnected++;
+		self.lastPad = pad;
+	}
+
+	public void onGamepadButton(int pad, int button, bool pressed) { self.buttons++; }
+
+	public void onGamepadAxis(int pad, int axis, float value) { self.axes++; }
+}
+
+class Live {
+	/* The events of one update that belong to one pad. */
+	class Vector<GamepadEvent> of(Vector<GamepadEvent> events, int pad) {
+		Vector<GamepadEvent> mine = [];
+		for event in events {
+			if (event.pad() == pad) { mine.push(event); }
+		}
+		return mine;
+	}
+
+	/* The id of the one pad these events announce. */
+	class int arrival(Vector<GamepadEvent> events, Vector<int> known) {
+		int id = 0;
+		for event in events {
+			if (event.kind() == GAMEPAD_EVENT_CONNECTED && !known.contains(event.pad())) {
+				Expect.intEq(id, 0, "one arrival per connect");
+				id = event.pad();
+			}
+		}
+		Expect.isTrue(id > 0, "the connect notification produced a pad");
+		return id;
+	}
+
+	class bool near(float left, float right) {
+		float gap = left - right;
+		return gap < 0.001f && gap > -0.001f;
+	}
+
+	class void expectButton(GamepadEvent event, int button, bool pressed) {
+		Expect.isTrue(event.kind() == GAMEPAD_EVENT_BUTTON, f"a button event for {GamepadButtons.name(button)}");
+		Expect.intEq(event.button(), button, "the button");
+		Expect.boolEq(event.pressed(), pressed, f"{GamepadButtons.name(button)} pressed");
+	}
+
+	class void expectAxis(GamepadEvent event, int axis, float value) {
+		Expect.isTrue(event.kind() == GAMEPAD_EVENT_AXIS, f"an axis event for {GamepadButtons.axisName(axis)}");
+		Expect.intEq(event.axis(), axis, "the axis");
+		Expect.isTrue(Live.near(event.value(), value), f"{GamepadButtons.axisName(axis)} is {event.value()}, expected {value}");
+	}
+}
+
+int main() {
+	GamepadHub hub = GamepadHub.open();
+	Expect.strEq(hub.backend(), "GameController");
+	LiveCounts counts = LiveCounts();
+	hub.addListener(counts);
+	hub.addListener(counts);
+	Vector<int> known = [];
+	for event in hub.update() {
+		Expect.isTrue(event.kind() == GAMEPAD_EVENT_CONNECTED, "the first update only lists pads");
+		known.push(event.pad());
+	}
+	int attached = hub.pads().length;
+	Expect.intEq(attached, known.length);
+	Expect.intEq(counts.connected, attached, "a listener added twice is called once");
+
+	/* A pad that arrives with a button held and a stick pushed: the state
+	 * says so and no press is reported. */
+	long long first = btrcSnapshotPadNew();
+	Expect.isTrue(first != 0LL, "GameController made a snapshot controller");
+	Expect.intEq(btrcSnapshotPadButton(first, GAMEPAD_BUTTON_SOUTH, 1.0f), 1);
+	btrcSnapshotPadStick(first, 0, 0.25f, -0.75f);
+	btrcSnapshotPadConnect(first);
+	Vector<GamepadEvent> events = hub.update();
+	int one = Live.arrival(events, known);
+	known.push(one);
+	Expect.intEq(Live.of(events, one).length, 1, "arrival reports no input");
+	Expect.intEq(counts.lastPad, one);
+	GamepadDevice? found = hub.pad(one);
+	Expect.isTrue(found != null && hub.pads().length == attached + 1, "the pad is listed");
+	if (found == null) { return 1; }
+	GamepadDevice pad = found;
+	Expect.isTrue(pad.connected() && hub.connected(one));
+	Expect.isTrue(pad.pressed(GAMEPAD_BUTTON_SOUTH) && !pad.pressed(GAMEPAD_BUTTON_EAST), "held at arrival");
+	Expect.isTrue(Live.near(pad.axis(GAMEPAD_AXIS_LEFT_X), 0.25f) && Live.near(pad.axis(GAMEPAD_AXIS_LEFT_Y), -0.75f), "stick at arrival, y upward");
+	GamepadInfo info = pad.info();
+	Expect.intEq(info.id(), one);
+	Expect.isFalse(info.name().isEmpty(), "the pad has a name");
+	Expect.strEq(info.layout(), "GameController");
+	Expect.intEq(info.vendor(), 0, "GameController tells no vendor ID");
+	Expect.isFalse(info.matches(0x045E, -1));
+	Expect.isTrue(info.hasButton(GAMEPAD_BUTTON_SOUTH) && info.hasButton(GAMEPAD_BUTTON_DPAD_LEFT) && info.hasButton(GAMEPAD_BUTTON_LEFT_TRIGGER));
+	Expect.isTrue(info.hasAxis(GAMEPAD_AXIS_RIGHT_Y) && info.hasAxis(GAMEPAD_AXIS_LEFT_TRIGGER) && !info.hasAxis(GAMEPAD_AXIS_LEFT_PAD_X));
+	Expect.isFalse(info.hasButton(GAMEPAD_BUTTON_QUICK_ACCESS) || info.hasButton(GAMEPAD_BUTTON_LEFT_GRIP_UPPER));
+	Expect.isFalse(info.hasRumble() || info.hasBattery() || info.canBeExclusive(), "a snapshot has no motors or battery");
+	Expect.isFalse(pad.rumble(1.0f, 1.0f, 50) || pad.stopRumble() || pad.setExclusive(true));
+	Expect.isTrue(pad.battery() == null);
+	Expect.isTrue(hub.update().isEmpty() || Live.of(hub.update(), one).isEmpty(), "nothing happens while nothing moves");
+
+	/* Every digital button the profile has, one press and one release each. */
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_SOUTH, 0.0f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 1);
+	Live.expectButton(events.get(0), GAMEPAD_BUTTON_SOUTH, false);
+	Vector<int> digital = [
+		GAMEPAD_BUTTON_SOUTH, GAMEPAD_BUTTON_EAST, GAMEPAD_BUTTON_WEST, GAMEPAD_BUTTON_NORTH, GAMEPAD_BUTTON_LEFT_SHOULDER,
+		GAMEPAD_BUTTON_RIGHT_SHOULDER, GAMEPAD_BUTTON_BACK, GAMEPAD_BUTTON_START, GAMEPAD_BUTTON_GUIDE, GAMEPAD_BUTTON_LEFT_STICK,
+		GAMEPAD_BUTTON_RIGHT_STICK
+	];
+	int pressedButtons = 0;
+	for button in digital {
+		if (btrcSnapshotPadButton(first, button, 1.0f) == 0) {
+			Expect.isFalse(info.hasButton(button), f"{GamepadButtons.name(button)} is absent from the profile and from the info");
+			continue;
+		}
+		Expect.isTrue(info.hasButton(button), f"{GamepadButtons.name(button)} is listed");
+		events = Live.of(hub.update(), one);
+		Expect.intEq(events.length, 1, f"one event for pressing {GamepadButtons.name(button)}");
+		Live.expectButton(events.get(0), button, true);
+		Expect.isTrue(hub.state(one).pressed(button));
+		btrcSnapshotPadButton(first, button, 0.0f);
+		events = Live.of(hub.update(), one);
+		Expect.intEq(events.length, 1, f"one event for releasing {GamepadButtons.name(button)}");
+		Live.expectButton(events.get(0), button, false);
+		pressedButtons++;
+	}
+	Expect.isTrue(pressedButtons >= 9, "the extended profile has the face, shoulder, menu and stick buttons");
+
+	/* Triggers: an axis, and a button from half travel. */
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_LEFT_TRIGGER, 0.25f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 1);
+	Live.expectAxis(events.get(0), GAMEPAD_AXIS_LEFT_TRIGGER, 0.25f);
+	Expect.isFalse(pad.pressed(GAMEPAD_BUTTON_LEFT_TRIGGER));
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_LEFT_TRIGGER, 1.0f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 2);
+	Live.expectButton(events.get(0), GAMEPAD_BUTTON_LEFT_TRIGGER, true);
+	Live.expectAxis(events.get(1), GAMEPAD_AXIS_LEFT_TRIGGER, 1.0f);
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_RIGHT_TRIGGER, 0.75f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 2);
+	Live.expectButton(events.get(0), GAMEPAD_BUTTON_RIGHT_TRIGGER, true);
+	Live.expectAxis(events.get(1), GAMEPAD_AXIS_RIGHT_TRIGGER, 0.75f);
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_LEFT_TRIGGER, 0.0f);
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_RIGHT_TRIGGER, 0.0f);
+	Expect.intEq(Live.of(hub.update(), one).length, 4);
+
+	/* Sticks: x grows to the right and y grows upward. */
+	btrcSnapshotPadStick(first, 0, -1.0f, 1.0f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 2);
+	Live.expectAxis(events.get(0), GAMEPAD_AXIS_LEFT_X, -1.0f);
+	Live.expectAxis(events.get(1), GAMEPAD_AXIS_LEFT_Y, 1.0f);
+	btrcSnapshotPadStick(first, 1, 0.5f, -0.5f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 2);
+	Live.expectAxis(events.get(0), GAMEPAD_AXIS_RIGHT_X, 0.5f);
+	Live.expectAxis(events.get(1), GAMEPAD_AXIS_RIGHT_Y, -0.5f);
+	Expect.isFalse(pad.state().atRest(0.2f));
+
+	/* The d-pad: up is up. */
+	btrcSnapshotPadStick(first, 2, -1.0f, 1.0f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 2);
+	Live.expectButton(events.get(0), GAMEPAD_BUTTON_DPAD_UP, true);
+	Live.expectButton(events.get(1), GAMEPAD_BUTTON_DPAD_LEFT, true);
+	btrcSnapshotPadStick(first, 2, 1.0f, -1.0f);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 4);
+	Expect.isTrue(pad.pressed(GAMEPAD_BUTTON_DPAD_DOWN) && pad.pressed(GAMEPAD_BUTTON_DPAD_RIGHT) && !pad.pressed(GAMEPAD_BUTTON_DPAD_UP));
+
+	/* A second pad has its own id and its own state. */
+	long long second = btrcSnapshotPadNew();
+	btrcSnapshotPadConnect(second);
+	btrcSnapshotPadConnect(second);
+	events = hub.update();
+	int two = Live.arrival(events, known);
+	known.push(two);
+	Expect.intNe(two, one);
+	Expect.intEq(hub.pads().length, attached + 2, "announcing a pad twice lists it once");
+	btrcSnapshotPadButton(second, GAMEPAD_BUTTON_NORTH, 1.0f);
+	events = hub.update();
+	Expect.intEq(Live.of(events, two).length, 1);
+	Expect.intEq(Live.of(events, one).length, 0);
+	Expect.isTrue(hub.state(two).pressed(GAMEPAD_BUTTON_NORTH) && !hub.state(one).pressed(GAMEPAD_BUTTON_NORTH));
+
+	/* Unplugging lets go of what was held, then reports the pad gone. The
+	 * first pad still has its d-pad and both sticks displaced. */
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_EAST, 1.0f);
+	hub.update();
+	int before = counts.disconnected;
+	btrcSnapshotPadDisconnect(first);
+	events = Live.of(hub.update(), one);
+	Expect.intEq(events.length, 8, "three buttons, four axes, then the departure");
+	Live.expectButton(events.get(0), GAMEPAD_BUTTON_EAST, false);
+	Live.expectButton(events.get(1), GAMEPAD_BUTTON_DPAD_DOWN, false);
+	Live.expectButton(events.get(2), GAMEPAD_BUTTON_DPAD_RIGHT, false);
+	Live.expectAxis(events.get(3), GAMEPAD_AXIS_LEFT_X, 0.0f);
+	Live.expectAxis(events.get(6), GAMEPAD_AXIS_RIGHT_Y, 0.0f);
+	Expect.isTrue(events.get(7).kind() == GAMEPAD_EVENT_DISCONNECTED);
+	Expect.intEq(counts.disconnected, before + 1);
+	Expect.isFalse(pad.connected() || hub.connected(one));
+	Expect.isTrue(hub.pad(one) == null && pad.state().atRest(0.0f) && !pad.pressed(GAMEPAD_BUTTON_EAST), "a pad that is gone reads at rest");
+	Expect.isFalse(pad.rumble(1.0f, 1.0f, 10));
+	Expect.intEq(hub.pads().length, attached + 1);
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_SOUTH, 1.0f);
+	Expect.intEq(Live.of(hub.update(), one).length, 0, "a pad that is gone reports nothing");
+
+	/* Plugging the same pad back in is a new connection with a new id. */
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_SOUTH, 0.0f);
+	btrcSnapshotPadConnect(first);
+	int again = Live.arrival(hub.update(), known);
+	known.push(again);
+	Expect.isTrue(again != one && again != two, "ids are not reused");
+
+	/* Listener calls match the event lists; a removed listener is left alone. */
+	int seen = counts.buttons;
+	hub.removeListener(counts);
+	btrcSnapshotPadButton(first, GAMEPAD_BUTTON_WEST, 1.0f);
+	Expect.intEq(Live.of(hub.update(), again).length, 1);
+	Expect.intEq(counts.buttons, seen);
+	Expect.isTrue(counts.axes > 0 && counts.buttons > 20);
+
+	/* Closing drops every pad; notifications after that reach nobody. */
+	GamepadDevice? other = hub.pad(two);
+	hub.close();
+	hub.close();
+	Expect.isTrue(hub.pads().isEmpty() && hub.update().isEmpty());
+	Expect.isTrue(other != null && !other.connected() && other.state().atRest(0.0f));
+	btrcSnapshotPadDisconnect(second);
+	btrcSnapshotPadConnect(second);
+
+	/* A second hub starts clean and sees the pad once it is announced. */
+	GamepadHub next = GamepadHub.open();
+	Vector<int> fresh = [];
+	for event in next.update() { fresh.push(event.pad()); }
+	Expect.intEq(fresh.length, attached, "a new hub lists only what the system lists");
+	btrcSnapshotPadConnect(second);
+	Live.arrival(next.update(), fresh);
+	next.close();
+	btrcSnapshotPadFree(first);
+	btrcSnapshotPadFree(second);
+	print("gamepad live ok");
+	return 0;
+}

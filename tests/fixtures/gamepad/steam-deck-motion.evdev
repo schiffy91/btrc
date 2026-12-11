@@ -1,0 +1,13 @@
+# The Deck's second input device, "Steam Deck Motion Sensors", which hid-steam
+# v6.12 registers with INPUT_PROP_ACCELEROMETER and no keys. It must not be
+# listed as a pad. Constructed from the driver source.
+device Steam Deck Motion Sensors
+id 0003 28de 1205 0111
+property 6
+abs 0x00 -32768 32768 32 0 0
+abs 0x01 -32768 32768 32 0 0
+abs 0x02 -32768 32768 32 0 0
+abs 0x03 -32768 32768 16 0 0
+abs 0x04 -32768 32768 16 0 0
+abs 0x05 -32768 32768 16 0 0
+not-gamepad

@@ -1,0 +1,22 @@
+# An 8BitDo pad in X-input mode (2dc8:3106). xpad.c v6.12 lists vendor 2dc8
+# in xpad_table, so the pad comes up with the Xbox 360 layout and xpad's
+# BTN_X and BTN_Y. Without the driver name the ABS_RX and ABS_RY axes tell it
+# from the D-input mode. Constructed from the driver source.
+device 8BitDo Ultimate Wireless Controller
+id 0003 2dc8 3106 0114
+key 0x130 0x131 0x133 0x134 0x136 0x137 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 -32768 32767 16 128 0
+abs 0x01 -32768 32767 16 128 0
+abs 0x02 0 255 0 0 0
+abs 0x03 -32768 32767 16 128 0
+abs 0x04 -32768 32767 16 128 0
+abs 0x05 0 255 0 0 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+layout xbox
+send 1 0x130 1
+want button south 1
+send 1 0x133 1
+want button west 1
+send 1 0x134 1
+want button north 1

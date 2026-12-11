@@ -1,0 +1,568 @@
+//! The values a game controller reports: its buttons and axes in one standard
+//! layout, the state of one pad, who the pad is, and the events a hub hands
+//! out.
+//!
+//! Buttons are named by where they sit, not by what a maker prints on them:
+//! `GAMEPAD_BUTTON_SOUTH` is A on an Xbox pad, Cross on a PlayStation pad and
+//! B on a Nintendo pad. Stick and trackpad axes run from -1 to 1 with x
+//! growing to the right and y growing upward, on every platform. Trigger axes
+//! run from 0 (released) to 1 (fully pulled).
+//!
+//! Nothing here does I/O, so these types build and behave the same on every
+//! target.
+//!
+//! @example
+//!     import Library.Hardware.Gamepad.GamepadTypes;
+//!
+//!     GamepadState state = GamepadState();
+//!     state.setButton(GAMEPAD_BUTTON_SOUTH, true);
+//!     state.setAxis(GAMEPAD_AXIS_LEFT_Y, 0.75f);
+//!     if (!state.pressed(GAMEPAD_BUTTON_SOUTH) || state.pressed(GAMEPAD_BUTTON_EAST)) { return 1; }
+//!     if (state.atRest(0.2f) || state.axis(GAMEPAD_AXIS_LEFT_Y) < 0.7f) { return 1; }
+//!     if (GamepadButtons.name(GAMEPAD_BUTTON_SOUTH) != "south") { return 1; }
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+
+/// A button of the standard layout, numbered from 0. The number is also the
+/// button's bit in `GamepadState.buttons()`.
+enum GamepadButton {
+	/// The bottom face button: A on Xbox, Cross on PlayStation, B on Nintendo.
+	GAMEPAD_BUTTON_SOUTH = 0,
+	/// The right face button: B on Xbox, Circle on PlayStation, A on Nintendo.
+	GAMEPAD_BUTTON_EAST = 1,
+	/// The left face button: X on Xbox, Square on PlayStation, Y on Nintendo.
+	GAMEPAD_BUTTON_WEST = 2,
+	/// The top face button: Y on Xbox, Triangle on PlayStation, X on Nintendo.
+	GAMEPAD_BUTTON_NORTH = 3,
+	/// The left shoulder button (LB, L1).
+	GAMEPAD_BUTTON_LEFT_SHOULDER = 4,
+	/// The right shoulder button (RB, R1).
+	GAMEPAD_BUTTON_RIGHT_SHOULDER = 5,
+	/// The left trigger read as a button (LT, L2): down from half travel, or
+	/// when the pad's own trigger switch closes.
+	GAMEPAD_BUTTON_LEFT_TRIGGER = 6,
+	/// The right trigger read as a button (RT, R2).
+	GAMEPAD_BUTTON_RIGHT_TRIGGER = 7,
+	/// The left menu button: Back, View, Select, Share or Minus.
+	GAMEPAD_BUTTON_BACK = 8,
+	/// The right menu button: Start, Menu, Options or Plus.
+	GAMEPAD_BUTTON_START = 9,
+	/// The maker's button: Xbox, PS, Home or Steam.
+	GAMEPAD_BUTTON_GUIDE = 10,
+	/// Pressing the left stick in.
+	GAMEPAD_BUTTON_LEFT_STICK = 11,
+	/// Pressing the right stick in.
+	GAMEPAD_BUTTON_RIGHT_STICK = 12,
+	/// D-pad up.
+	GAMEPAD_BUTTON_DPAD_UP = 13,
+	/// D-pad down.
+	GAMEPAD_BUTTON_DPAD_DOWN = 14,
+	/// D-pad left.
+	GAMEPAD_BUTTON_DPAD_LEFT = 15,
+	/// D-pad right.
+	GAMEPAD_BUTTON_DPAD_RIGHT = 16,
+	/// The extra button some pads carry: Share on Xbox Series, Capture on
+	/// Switch, the microphone button on DualSense.
+	GAMEPAD_BUTTON_MISC = 17,
+	/// The upper back grip under the left hand (L4 on a Steam Deck).
+	GAMEPAD_BUTTON_LEFT_GRIP_UPPER = 18,
+	/// The lower back grip under the left hand (L5 on a Steam Deck).
+	GAMEPAD_BUTTON_LEFT_GRIP_LOWER = 19,
+	/// The upper back grip under the right hand (R4 on a Steam Deck).
+	GAMEPAD_BUTTON_RIGHT_GRIP_UPPER = 20,
+	/// The lower back grip under the right hand (R5 on a Steam Deck).
+	GAMEPAD_BUTTON_RIGHT_GRIP_LOWER = 21,
+	/// Clicking the left trackpad.
+	GAMEPAD_BUTTON_LEFT_PAD = 22,
+	/// Clicking the right trackpad.
+	GAMEPAD_BUTTON_RIGHT_PAD = 23,
+	/// A finger resting on the left trackpad.
+	GAMEPAD_BUTTON_LEFT_PAD_TOUCH = 24,
+	/// A finger resting on the right trackpad.
+	GAMEPAD_BUTTON_RIGHT_PAD_TOUCH = 25,
+	/// The quick-access button (the three dots on a Steam Deck).
+	GAMEPAD_BUTTON_QUICK_ACCESS = 26,
+	/// Clicking the single centre touchpad of a DualShock 4 or DualSense.
+	GAMEPAD_BUTTON_TOUCHPAD = 27
+};
+
+/// An axis of the standard layout, numbered from 0.
+enum GamepadAxis {
+	/// Left stick, -1 (left) to 1 (right).
+	GAMEPAD_AXIS_LEFT_X = 0,
+	/// Left stick, -1 (down) to 1 (up).
+	GAMEPAD_AXIS_LEFT_Y = 1,
+	/// Right stick, -1 (left) to 1 (right).
+	GAMEPAD_AXIS_RIGHT_X = 2,
+	/// Right stick, -1 (down) to 1 (up).
+	GAMEPAD_AXIS_RIGHT_Y = 3,
+	/// Left trigger, 0 (released) to 1 (fully pulled).
+	GAMEPAD_AXIS_LEFT_TRIGGER = 4,
+	/// Right trigger, 0 (released) to 1 (fully pulled).
+	GAMEPAD_AXIS_RIGHT_TRIGGER = 5,
+	/// Finger position on the left trackpad, -1 (left) to 1 (right); 0 when
+	/// nothing touches it.
+	GAMEPAD_AXIS_LEFT_PAD_X = 6,
+	/// Finger position on the left trackpad, -1 (bottom) to 1 (top).
+	GAMEPAD_AXIS_LEFT_PAD_Y = 7,
+	/// Finger position on the right trackpad, -1 (left) to 1 (right).
+	GAMEPAD_AXIS_RIGHT_PAD_X = 8,
+	/// Finger position on the right trackpad, -1 (bottom) to 1 (top).
+	GAMEPAD_AXIS_RIGHT_PAD_Y = 9
+};
+
+/// What a `GamepadEvent` reports.
+enum GamepadEventKind {
+	/// A pad was attached, or was already attached when the hub opened.
+	GAMEPAD_EVENT_CONNECTED = 0,
+	/// A pad went away. Its buttons were released first.
+	GAMEPAD_EVENT_DISCONNECTED = 1,
+	/// A button went down or came up.
+	GAMEPAD_EVENT_BUTTON = 2,
+	/// An axis moved.
+	GAMEPAD_EVENT_AXIS = 3
+};
+
+/// How a pad's battery is doing.
+enum GamepadBatteryStatus {
+	/// The platform reports a level but not whether it is charging.
+	GAMEPAD_BATTERY_UNKNOWN = 0,
+	/// Running on the battery.
+	GAMEPAD_BATTERY_DISCHARGING = 1,
+	/// Charging.
+	GAMEPAD_BATTERY_CHARGING = 2,
+	/// Connected to power and full.
+	GAMEPAD_BATTERY_FULL = 3
+};
+
+/// Names and counts for the button and axis enums.
+class GamepadButtons {
+	/// How many buttons the standard layout has. Button numbers run from 0 to
+	/// one less than this.
+	///
+	/// @returns 28
+	class int count() { return 28; }
+
+	/// How many axes the standard layout has.
+	///
+	/// @returns 10
+	class int axisCount() { return 10; }
+
+	/// The bit of one button in a button mask.
+	///
+	/// @param button a `GamepadButton`
+	/// @returns a mask with that one bit set; 0 for a number outside the
+	/// layout
+	class unsigned long long bit(int button) {
+		if (button < 0 || button >= 28) { return 0ULL; }
+		return 1ULL << button;
+	}
+
+	/// A short lower-case name for a button, for configuration files and logs.
+	///
+	/// @param button a `GamepadButton`
+	/// @returns a name such as "south", "left_shoulder" or "dpad_up"; "" for a
+	/// number outside the layout
+	class string name(int button) {
+		Vector<string> names = [
+			"south", "east", "west", "north", "left_shoulder", "right_shoulder", "left_trigger", "right_trigger",
+			"back", "start", "guide", "left_stick", "right_stick", "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+			"misc", "left_grip_upper", "left_grip_lower", "right_grip_upper", "right_grip_lower",
+			"left_pad", "right_pad", "left_pad_touch", "right_pad_touch", "quick_access", "touchpad"
+		];
+		if (button < 0 || button >= names.length) { return ""; }
+		return names.get(button);
+	}
+
+	/// The button a name stands for.
+	///
+	/// @param name a name `name` returns
+	/// @returns the `GamepadButton` number, or -1 for an unknown name
+	class int named(string name) {
+		for (int button = 0; button < 28; button++) {
+			if (GamepadButtons.name(button) == name) { return button; }
+		}
+		return -1;
+	}
+
+	/// A short lower-case name for an axis.
+	///
+	/// @param axis a `GamepadAxis`
+	/// @returns a name such as "left_x" or "right_trigger"; "" for a number
+	/// outside the layout
+	class string axisName(int axis) {
+		Vector<string> names = [
+			"left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger",
+			"left_pad_x", "left_pad_y", "right_pad_x", "right_pad_y"
+		];
+		if (axis < 0 || axis >= names.length) { return ""; }
+		return names.get(axis);
+	}
+}
+
+/// Every button and axis of one pad at one moment.
+///
+/// A state is a plain value. `GamepadDevice.state()` hands out a copy, so
+/// changing it does not change the pad. Providers and tests fill one with
+/// `setButton` and `setAxis`.
+class GamepadState {
+	private unsigned long long _buttons;
+	private Array<float> _axes;
+
+	/// A state with every button up and every axis at 0.
+	public GamepadState() {
+		self._buttons = 0ULL;
+		Array<float> axes = Array(10);
+		axes.fill(0.0f);
+		self._axes = axes;
+	}
+
+	/// Whether a button is down.
+	///
+	/// @param button a `GamepadButton`
+	/// @returns true while it is held; false for a number outside the layout
+	public bool pressed(int button) { return (self._buttons & GamepadButtons.bit(button)) != 0ULL; }
+
+	/// Every button as one mask: bit `n` is set while button number `n` is
+	/// down.
+	///
+	/// @returns the mask
+	public unsigned long long buttons() { return self._buttons; }
+
+	/// The value of an axis.
+	///
+	/// @param axis a `GamepadAxis`
+	/// @returns -1 to 1 for a stick or trackpad axis, 0 to 1 for a trigger; 0
+	/// for a number outside the layout
+	public float axis(int axis) {
+		if (axis < 0 || axis >= 10) { return 0.0f; }
+		return self._axes.get(axis);
+	}
+
+	/// Sets one button.
+	///
+	/// @param button a `GamepadButton`; a number outside the layout is ignored
+	/// @param down the new state
+	/// @returns true when this changed the state
+	public bool setButton(int button, bool down) {
+		unsigned long long bit = GamepadButtons.bit(button);
+		if (bit == 0ULL) { return false; }
+		bool was = (self._buttons & bit) != 0ULL;
+		if (was == down) { return false; }
+		if (down) {
+			self._buttons = self._buttons | bit;
+		} else {
+			self._buttons = self._buttons & ~bit;
+		}
+		return true;
+	}
+
+	/// Sets one axis. The value is clamped to the axis's range.
+	///
+	/// @param axis a `GamepadAxis`; a number outside the layout is ignored
+	/// @param value the new value
+	/// @returns true when this changed the state
+	public bool setAxis(int axis, float value) {
+		if (axis < 0 || axis >= 10) { return false; }
+		float low = (axis == GAMEPAD_AXIS_LEFT_TRIGGER || axis == GAMEPAD_AXIS_RIGHT_TRIGGER) ? 0.0f : -1.0f;
+		float clamped = value;
+		if (clamped < low) { clamped = low; }
+		if (clamped > 1.0f) { clamped = 1.0f; }
+		if (self._axes.get(axis) == clamped) { return false; }
+		self._axes.set(axis, clamped);
+		return true;
+	}
+
+	/// Whether nothing is held: every button up and every axis within
+	/// `tolerance` of its resting value, which is 0 for all of them.
+	///
+	/// @param tolerance how far an axis may sit from rest, such as 0.15
+	/// @returns true when the pad is at rest
+	public bool atRest(float tolerance) {
+		if (self._buttons != 0ULL) { return false; }
+		for (int axis = 0; axis < 10; axis++) {
+			float value = self._axes.get(axis);
+			if (value > tolerance || value < -tolerance) { return false; }
+		}
+		return true;
+	}
+
+	/// Makes this state equal to `next` and reports what changed: one
+	/// `GAMEPAD_EVENT_BUTTON` event for each button that differs, in button
+	/// order, then one `GAMEPAD_EVENT_AXIS` event for each axis that differs.
+	///
+	/// @param next the state to move to
+	/// @param pad the pad id to put in the events
+	/// @param events the list to append the events to
+	public void moveTo(GamepadState next, int pad, Vector<GamepadEvent> events) {
+		unsigned long long changed = self._buttons ^ next._buttons;
+		for (int button = 0; button < 28; button++) {
+			unsigned long long bit = 1ULL << button;
+			if ((changed & bit) != 0ULL) { events.push(GamepadEvent(GAMEPAD_EVENT_BUTTON, pad, button, (next._buttons & bit) != 0ULL ? 1.0f : 0.0f)); }
+		}
+		self._buttons = next._buttons;
+		for (int axis = 0; axis < 10; axis++) {
+			float value = next._axes.get(axis);
+			if (self._axes.get(axis) != value) {
+				self._axes.set(axis, value);
+				events.push(GamepadEvent(GAMEPAD_EVENT_AXIS, pad, axis, value));
+			}
+		}
+	}
+
+	/// Lets go of everything: releases every held button and returns every
+	/// axis to 0, reporting each change as `moveTo` does. A hub does this to
+	/// a pad's state just before it reports the pad gone.
+	///
+	/// @param pad the pad id to put in the events
+	/// @param events the list to append the events to
+	public void letGo(int pad, Vector<GamepadEvent> events) { self.moveTo(GamepadState(), pad, events); }
+
+	/// An independent copy of this state.
+	///
+	/// @returns the copy
+	public GamepadState copy() {
+		GamepadState other = GamepadState();
+		other._buttons = self._buttons;
+		for (int axis = 0; axis < 10; axis++) { other._axes.set(axis, self._axes.get(axis)); }
+		return other;
+	}
+}
+
+/// Who a pad is.
+class GamepadInfo {
+	private int _id;
+	private string _name;
+	private int _vendor;
+	private int _product;
+	private string _layout;
+	private string _location;
+	private unsigned long long _buttons;
+	private int _axes;
+	private bool _rumble;
+	private bool _battery;
+	private bool _exclusive;
+
+	/// Describes a pad. Providers build these; a program reads them from
+	/// `GamepadDevice.info()`.
+	///
+	/// @param id the hub's number for this connection
+	/// @param name the product name the system reports
+	/// @param vendor the USB or Bluetooth vendor ID, or 0 when the platform
+	/// does not tell
+	/// @param product the product ID, or 0 when the platform does not tell
+	/// @param layout the name of the mapping in use
+	/// @param location where the system keeps the device, or ""
+	public GamepadInfo(int id, string name, int vendor, int product, string layout, string location) {
+		self._id = id;
+		self._name = name;
+		self._vendor = vendor;
+		self._product = product;
+		self._layout = layout;
+		self._location = location;
+		self._buttons = 0ULL;
+		self._axes = 0;
+		self._rumble = false;
+		self._battery = false;
+		self._exclusive = false;
+	}
+
+	/// Records what the pad can do. Providers call this once.
+	///
+	/// @param buttons a mask of the buttons the pad has
+	/// @param axes a mask of the axes the pad has: bit `n` for axis number `n`
+	/// @param rumble whether `GamepadDevice.rumble` can work
+	/// @param battery whether `GamepadDevice.battery` can report
+	/// @param exclusive whether `GamepadDevice.setExclusive` can work
+	public void setCapabilities(unsigned long long buttons, int axes, bool rumble, bool battery, bool exclusive) {
+		self._buttons = buttons;
+		self._axes = axes;
+		self._rumble = rumble;
+		self._battery = battery;
+		self._exclusive = exclusive;
+	}
+
+	/// The hub's number for this connection. It stays the same while the pad
+	/// is connected and is not reused by the same hub; a pad that is unplugged
+	/// and plugged back in gets a new one.
+	///
+	/// @returns a positive number
+	public int id() { return self._id; }
+
+	/// The product name the system reports, such as "Xbox Wireless
+	/// Controller".
+	///
+	/// @returns the name; never null
+	public string name() { return self._name; }
+
+	/// The USB or Bluetooth vendor ID.
+	///
+	/// @returns the ID, or 0 when the platform does not tell
+	public int vendor() { return self._vendor; }
+
+	/// The USB or Bluetooth product ID.
+	///
+	/// @returns the ID, or 0 when the platform does not tell
+	public int product() { return self._product; }
+
+	/// Whether the pad has this vendor and product ID. A negative `product`
+	/// matches every product of the vendor.
+	///
+	/// @param vendor the vendor ID
+	/// @param product the product ID, or -1 for any
+	/// @returns true on a match; false when the platform does not tell the IDs
+	public bool matches(int vendor, int product) {
+		if (self._vendor == 0 && self._product == 0) { return false; }
+		return self._vendor == vendor && (product < 0 || self._product == product);
+	}
+
+	/// The name of the mapping that turns the pad's own controls into the
+	/// standard layout. On Linux it names the pad family: "xbox",
+	/// "dualshock4", "dualsense", "switch-pro", "8bitdo", "steam-deck" or
+	/// "generic". Elsewhere the system does the mapping and this is the hub's
+	/// `backend()`: "GameController", "XInput", "InputDevice" or
+	/// "Gamepad API".
+	///
+	/// @returns the name
+	public string layout() { return self._layout; }
+
+	/// Where the system keeps the device: the event node on Linux, such as
+	/// "/dev/input/event7". Empty on the other platforms.
+	///
+	/// @returns the location, or ""
+	public string location() { return self._location; }
+
+	/// Whether the pad has a button.
+	///
+	/// @param button a `GamepadButton`
+	/// @returns true when the pad reports it
+	public bool hasButton(int button) { return (self._buttons & GamepadButtons.bit(button)) != 0ULL; }
+
+	/// Whether the pad has an axis.
+	///
+	/// @param axis a `GamepadAxis`
+	/// @returns true when the pad reports it
+	public bool hasAxis(int axis) { return axis >= 0 && axis < 10 && (self._axes & (1 << axis)) != 0; }
+
+	/// Whether `GamepadDevice.rumble` can work on this pad.
+	///
+	/// @returns true when the pad has rumble motors the platform can drive
+	public bool hasRumble() { return self._rumble; }
+
+	/// Whether `GamepadDevice.battery` can report for this pad.
+	///
+	/// @returns true when the platform exposes the pad's battery
+	public bool hasBattery() { return self._battery; }
+
+	/// Whether `GamepadDevice.setExclusive` can work on this pad.
+	///
+	/// @returns true on Linux, where a pad can be grabbed; false elsewhere
+	public bool canBeExclusive() { return self._exclusive; }
+}
+
+/// A pad's battery reading.
+class GamepadBattery {
+	private float _level;
+	private GamepadBatteryStatus _status;
+
+	/// A reading.
+	///
+	/// @param level the charge from 0 to 1
+	/// @param status a `GamepadBatteryStatus`
+	public GamepadBattery(float level, GamepadBatteryStatus status) {
+		self._level = level;
+		self._status = status;
+	}
+
+	/// The charge.
+	///
+	/// @returns 0 (empty) to 1 (full)
+	public float level() { return self._level; }
+
+	/// Whether the pad is charging.
+	///
+	/// @returns a `GamepadBatteryStatus`
+	public GamepadBatteryStatus status() { return self._status; }
+}
+
+/// One thing that happened to one pad.
+class GamepadEvent {
+	private GamepadEventKind _kind;
+	private int _pad;
+	private int _control;
+	private float _value;
+
+	/// An event. Providers build these.
+	///
+	/// @param kind a `GamepadEventKind`
+	/// @param pad the pad's id
+	/// @param control the `GamepadButton` or `GamepadAxis` the event is about;
+	/// 0 for a connection event
+	/// @param value 1 or 0 for a button, the new value for an axis
+	public GamepadEvent(GamepadEventKind kind, int pad, int control, float value) {
+		self._kind = kind;
+		self._pad = pad;
+		self._control = control;
+		self._value = value;
+	}
+
+	/// What happened.
+	///
+	/// @returns a `GamepadEventKind`
+	public GamepadEventKind kind() { return self._kind; }
+
+	/// The pad it happened to.
+	///
+	/// @returns the pad's id, as `GamepadInfo.id()` gives it
+	public int pad() { return self._pad; }
+
+	/// The button of a `GAMEPAD_EVENT_BUTTON` event.
+	///
+	/// @returns a `GamepadButton`; meaningless for other kinds
+	public int button() { return self._control; }
+
+	/// The axis of a `GAMEPAD_EVENT_AXIS` event.
+	///
+	/// @returns a `GamepadAxis`; meaningless for other kinds
+	public int axis() { return self._control; }
+
+	/// Whether a `GAMEPAD_EVENT_BUTTON` event is a press.
+	///
+	/// @returns true for a press, false for a release
+	public bool pressed() { return self._value != 0.0f; }
+
+	/// The new value of the axis of a `GAMEPAD_EVENT_AXIS` event.
+	///
+	/// @returns the value, in the axis's range
+	public float value() { return self._value; }
+}
+
+/// Receives a hub's events one call at a time, for programs that prefer
+/// callbacks to walking a list. `GamepadHub.dispatch` calls these on the
+/// thread that called it.
+interface IGamepadListener {
+	/// A pad was attached.
+	///
+	/// @param pad the pad's id
+	void onGamepadConnected(int pad);
+
+	/// A pad went away. Its buttons were released first.
+	///
+	/// @param pad the pad's id
+	void onGamepadDisconnected(int pad);
+
+	/// A button went down or came up.
+	///
+	/// @param pad the pad's id
+	/// @param button a `GamepadButton`
+	/// @param pressed true for a press
+	void onGamepadButton(int pad, int button, bool pressed);
+
+	/// An axis moved.
+	///
+	/// @param pad the pad's id
+	/// @param axis a `GamepadAxis`
+	/// @param value the new value
+	void onGamepadAxis(int pad, int axis, float value);
+}

@@ -1,0 +1,57 @@
+# Switch Pro Controller (057e:2009) as drivers/hid/hid-nintendo.c v6.12
+# reports it in procon_button_mappings: B is BTN_SOUTH, A is BTN_EAST, X is
+# BTN_NORTH, Y is BTN_WEST, Capture is BTN_Z, ZL and ZR are keys with no
+# axis, sticks are -32767..32767 fuzz 250 flat 500 with y negated by the
+# driver, the d-pad is a hat.
+# Constructed from the driver source, not captured from a pad.
+device Nintendo Switch Pro Controller
+id 0005 057e 2009 8001
+driver nintendo
+key 0x130 0x131 0x133 0x134 0x135 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 -32767 32767 250 500 0
+abs 0x01 -32767 32767 250 500 0
+abs 0x03 -32767 32767 250 500 0
+abs 0x04 -32767 32767 250 500 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+rumble
+layout switch-pro
+has button misc
+has button left_trigger
+has axis left_trigger
+send 1 0x130 1
+want button south 1       # B
+send 1 0x131 1
+want button east 1        # A
+send 1 0x133 1
+want button north 1       # X
+send 1 0x134 1
+want button west 1        # Y
+send 1 0x135 1
+want button misc 1        # Capture
+send 1 0x13a 1
+want button back 1        # Minus
+send 1 0x13b 1
+want button start 1       # Plus
+send 1 0x13c 1
+want button guide 1       # Home
+
+# A trigger with only a key still moves its axis.
+send 1 0x138 1
+want button left_trigger 1
+want axis left_trigger 1
+send 1 0x138 0
+want button left_trigger 0
+want axis left_trigger 0
+send 1 0x139 1
+want button right_trigger 1
+want axis right_trigger 1
+
+send 3 0x00 500
+want nothing
+send 3 0x00 32767
+want axis left_x 1
+send 3 0x01 16633         # halfway once the flat of 500 is taken off
+want axis left_y -0.5
+send 3 0x11 -1
+want button dpad_up 1

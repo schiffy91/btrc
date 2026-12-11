@@ -1,0 +1,8 @@
+//! Game controllers: one layout and one API for pads on every platform.
+//!
+//! `GamepadHub` lists the attached pads, reports connections, button presses
+//! and axis movement, drives rumble and reads batteries. `GamepadTypes` holds
+//! the standard layout: face buttons by position, shoulders, triggers,
+//! sticks, d-pad, menu buttons, and the back grips, trackpads and
+//! quick-access button of a Steam Deck. `GamepadEvdev` is the mapping from
+//! Linux evdev devices to that layout, usable on its own.

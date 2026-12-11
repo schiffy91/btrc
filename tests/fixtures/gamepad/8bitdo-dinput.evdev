@@ -1,0 +1,41 @@
+# An 8BitDo SN30 Pro in D-input mode over Bluetooth (2dc8:6101) under
+# hid-generic. hid-input gives HID buttons 1..15 the codes 0x130..0x13e in
+# order, and the pad's first two buttons are its A (right) and B (bottom), so
+# 0x130 is the right face button. The right stick is ABS_Z and ABS_RZ and the
+# triggers are ABS_BRAKE (left) and ABS_GAS (right).
+# The button order is the author's recollection of this pad's entry in the
+# community controller database and was not checked on hardware.
+# Constructed by hand, not captured from a pad.
+device 8BitDo SN30 Pro
+id 0005 2dc8 6101 0100
+driver hid-generic
+key 0x130 0x131 0x132 0x133 0x134 0x135 0x136 0x137 0x138 0x139 0x13a 0x13b 0x13c 0x13d 0x13e
+abs 0x00 0 255 0 15 128
+abs 0x01 0 255 0 15 128
+abs 0x02 0 255 0 15 128
+abs 0x05 0 255 0 15 128
+abs 0x09 0 255 0 15 0
+abs 0x0a 0 255 0 15 0
+abs 0x10 -1 1 0 0 0
+abs 0x11 -1 1 0 0 0
+layout 8bitdo
+send 1 0x130 1
+want button east 1        # A
+send 1 0x131 1
+want button south 1       # B
+send 1 0x133 1
+want button north 1       # X
+send 1 0x134 1
+want button west 1        # Y
+send 3 0x02 255
+want axis right_x 1
+send 3 0x05 0
+want axis right_y 1
+send 3 0x0a 255
+want button left_trigger 1
+want axis left_trigger 1
+send 1 0x138 1            # the pad's own trigger key adds nothing
+want nothing
+send 3 0x09 255
+want button right_trigger 1
+want axis right_trigger 1

@@ -1,0 +1,149 @@
+/* GamepadHub on macOS, iOS, Windows, Android and the Web: the pads the
+ * platform's own controller service lists, read through `GamepadHost.h`.
+ * Each platform's native source fills a table of slots; this provider turns
+ * the table's changes into connection, button and axis events. */
+
+import Library.Core.Collections.Vector;
+import Library.Hardware.Gamepad.GamepadTypes;
+
+class GamepadHostPad {
+	public int id;
+	public int slot;
+	public long long serial;
+	public GamepadInfo info;
+	public GamepadState state;
+
+	public GamepadHostPad(int id, int slot, long long serial, GamepadInfo info, GamepadState state) {
+		self.id = id;
+		self.slot = slot;
+		self.serial = serial;
+		self.info = info;
+		self.state = state;
+	}
+}
+
+class GamepadProvider {
+	private Vector<GamepadHostPad> _pads;
+	private int _nextId;
+	private bool _started;
+
+	public GamepadProvider() {
+		self._pads = [];
+		self._nextId = 1;
+		self._started = false;
+	}
+
+	public bool start() {
+		if (!self._started) { self._started = btrcGamepadStart() != 0; }
+		return self._started;
+	}
+
+	public void stop() {
+		if (!self._started) { return; }
+		for pad in self._pads { btrcGamepadRumble(pad.slot, 0.0f, 0.0f, 0); }
+		self._pads = [];
+		self._started = false;
+		btrcGamepadStop();
+	}
+
+	public string name() {
+		char* layout = btrcGamepadLayout();
+		return layout == null ? "" : __btrc_string_adopt(layout);
+	}
+
+	private GamepadState read(int slot) {
+		GamepadState state = GamepadState();
+		unsigned long long held = btrcGamepadButtons(slot);
+		for (int button = 0; button < GamepadButtons.count(); button++) {
+			if ((held & (1ULL << button)) != 0ULL) { state.setButton(button, true); }
+		}
+		for (int axis = 0; axis < GamepadButtons.axisCount(); axis++) { state.setAxis(axis, btrcGamepadAxis(slot, axis)); }
+		return state;
+	}
+
+	private GamepadInfo describe(int id, int slot) {
+		char* text = btrcGamepadName(slot);
+		string name = text == null ? "" : __btrc_string_adopt(text);
+		GamepadInfo info = GamepadInfo(id, name, btrcGamepadVendor(slot), btrcGamepadProduct(slot), self.name(), "");
+		info.setCapabilities(btrcGamepadControls(slot), btrcGamepadAxes(slot), btrcGamepadCanRumble(slot) != 0, btrcGamepadBatteryLevel(slot) >= 0, false);
+		return info;
+	}
+
+	/* Departures first, then arrivals, then what the remaining pads did. A
+	 * pad that arrives is seeded with its state at that moment, so buttons
+	 * already held are not reported as presses. */
+	public void update(Vector<GamepadEvent> events) {
+		if (!self._started) { return; }
+		btrcGamepadRefresh();
+		Vector<GamepadHostPad> staying = [];
+		for pad in self._pads {
+			long long serial = btrcGamepadSerial(pad.slot);
+			if (serial == pad.serial) {
+				staying.push(pad);
+				continue;
+			}
+			pad.state.letGo(pad.id, events);
+			events.push(GamepadEvent(GAMEPAD_EVENT_DISCONNECTED, pad.id, 0, 0.0f));
+		}
+		self._pads = staying;
+		int slots = btrcGamepadSlots();
+		for (int slot = 0; slot < slots; slot++) {
+			long long serial = btrcGamepadSerial(slot);
+			if (serial == 0LL) { continue; }
+			bool known = false;
+			for pad in self._pads {
+				if (pad.slot == slot) { known = true; }
+			}
+			if (known) { continue; }
+			int id = self._nextId;
+			self._nextId++;
+			self._pads.push(GamepadHostPad(id, slot, serial, self.describe(id, slot), self.read(slot)));
+			events.push(GamepadEvent(GAMEPAD_EVENT_CONNECTED, id, 0, 0.0f));
+		}
+		for pad in self._pads { pad.state.moveTo(self.read(pad.slot), pad.id, events); }
+	}
+
+	/* Whether the slot still holds the connection this pad was listed from. */
+	private bool present(GamepadHostPad pad) {
+		long long serial = btrcGamepadSerial(pad.slot);
+		return serial == pad.serial;
+	}
+
+	private GamepadHostPad? find(int pad) {
+		for candidate in self._pads {
+			if (candidate.id == pad) { return candidate; }
+		}
+		return null;
+	}
+
+	public GamepadInfo? info(int pad) {
+		GamepadHostPad? found = self.find(pad);
+		return found == null ? null : found.info;
+	}
+
+	public GamepadState? state(int pad) {
+		GamepadHostPad? found = self.find(pad);
+		return found == null ? null : found.state;
+	}
+
+	public bool rumble(int pad, float low, float high, int milliseconds) {
+		GamepadHostPad? found = self.find(pad);
+		if (found == null || !self.present(found)) { return false; }
+		return btrcGamepadRumble(found.slot, low, high, milliseconds) != 0;
+	}
+
+	public GamepadBattery? battery(int pad) {
+		GamepadHostPad? found = self.find(pad);
+		if (found == null || !self.present(found)) { return null; }
+		int level = btrcGamepadBatteryLevel(found.slot);
+		if (level < 0) { return null; }
+		int status = btrcGamepadBatteryStatus(found.slot);
+		GamepadBatteryStatus reading = GAMEPAD_BATTERY_UNKNOWN;
+		if (status == 1) { reading = GAMEPAD_BATTERY_DISCHARGING; }
+		if (status == 2) { reading = GAMEPAD_BATTERY_CHARGING; }
+		if (status == 3) { reading = GAMEPAD_BATTERY_FULL; }
+		return GamepadBattery((float)level / 100.0f, reading);
+	}
+
+	public bool setExclusive(int pad, bool exclusive) { return false; }
+}
