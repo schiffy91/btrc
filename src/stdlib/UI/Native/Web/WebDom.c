@@ -27,6 +27,8 @@
 #define BTRC_WEB_KEEPALIVE
 #endif
 
+static void btrcWebDomEventQueued(void);
+
 #define BTRC_WEB_DOM_MAX_ELEMENTS 4096
 #define BTRC_WEB_DOM_MAX_CHILDREN 256
 #define BTRC_WEB_DOM_EVENT_QUEUE_CAPACITY 256
@@ -2477,6 +2479,44 @@ EM_JS(void, btrcJsElementPostIframeMessage, (int elementId, const char* jsonPtr)
 	}
 });
 
+/* The run loop's wait: resolves on the next event the page queues for the
+ * program (btrcJsWakeWaiter), or after timeoutMs when it is not negative.
+ * Returns 1 when an event woke it, 0 on the timeout and -1 at once outside
+ * a page, where no event can come. */
+EM_ASYNC_JS(int, btrcJsWaitForEvents, (double timeoutMs), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return -1;
+	var w = window.__btrcWebDom;
+	if (w.eventsPending) {
+		w.eventsPending = false;
+		return 1;
+	}
+	return await new Promise(function(resolve) {
+		var timer = 0;
+		w.eventWaiter = function() {
+			if (timer) window.clearTimeout(timer);
+			w.eventWaiter = null;
+			resolve(1);
+		};
+		if (timeoutMs >= 0) {
+			timer = window.setTimeout(function() {
+				w.eventWaiter = null;
+				resolve(0);
+			}, timeoutMs);
+		}
+	});
+});
+
+/* Wakes the run loop's wait, or tells the next wait not to sleep. */
+EM_JS(void, btrcJsWakeWaiter, (void), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (w.eventWaiter) {
+		w.eventWaiter();
+	} else {
+		w.eventsPending = true;
+	}
+});
+
 EM_JS(void, btrcJsScheduleWakeAt, (double delayMs), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) return;
 	var w = window.__btrcWebDom;
@@ -3784,6 +3824,7 @@ static void btrcWebDomModeEmit(int windowId, int mode, bool on, int reason) {
 	change->on = on;
 	change->reason = reason;
 	modes->changeCount++;
+	btrcWebDomEventQueued();
 }
 
 static void btrcWebDomModeClearPending(int mode) {
@@ -3986,6 +4027,7 @@ static void btrcWebDomPointerLockMoved(double deltaX, double deltaY, double time
 	modes->motionY += deltaY;
 	modes->motionTimestampNs = timeMs > 0.0 ? (uint64_t)(timeMs * 1000000.0) : btrcWebDomMonotonicNowNs();
 	modes->moved = true;
+	btrcWebDomEventQueued();
 }
 
 /* A window is going away: end what it holds in the browser and forget what
@@ -4635,6 +4677,7 @@ bool btrcWebDomPushDisplayFrame(
 	record->targetTimestampNs = targetTimestampNs;
 	record->sequence = sequence;
 	gWebDomState.eventCount++;
+	btrcWebDomEventQueued();
 	btrcWebTelemetryRecordRafFrame(timestampNs, 0.0, record->intData);
 	return true;
 }
@@ -6230,6 +6273,26 @@ int btrcWebDomTestLastStandardEditAction(void) { return gWebDomState.mock.lastSt
 
 /* Event ring. */
 
+/* Something was queued for btrcWebDomPollEvent: wake a run loop waiting in
+ * btrcWebDomWaitForEvents. */
+static void btrcWebDomEventQueued(void) {
+#ifdef __EMSCRIPTEN__
+	btrcJsWakeWaiter();
+#endif
+}
+
+bool btrcWebDomWaitForEvents(double timeoutMs) {
+#ifdef __EMSCRIPTEN__
+	if (!gWebDomState.initialized) {
+		return false;
+	}
+	return btrcJsWaitForEvents(timeoutMs) >= 0;
+#else
+	(void)timeoutMs;
+	return false;
+#endif
+}
+
 bool btrcWebDomPushEvent(
 	int kind,
 	int targetId,
@@ -6265,6 +6328,7 @@ bool btrcWebDomPushEvent(
 	record->sequence = 0ULL;
 	btrcWebDomCopyString(record->text, sizeof(record->text), text);
 	gWebDomState.eventCount++;
+	btrcWebDomEventQueued();
 	if ((kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_INPUT) ||
 	    kind == BTRC_WEB_DOM_EVENT_MAGNIFY || kind == BTRC_WEB_DOM_EVENT_TOUCH) {
 		btrcWebTelemetryRecordInputEvent(1ULL);
