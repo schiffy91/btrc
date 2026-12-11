@@ -1106,7 +1106,8 @@ class ExpressionValidator implements ICallInitializerValidator {
 			if (first != null && second != null) {
 				self.validatePortableNumericMix(expression, first, second, "Ternary expression");
 			}
-			if (first != null && second != null && ((!self.types.assignmentCompatible(first, second) && !self.types.assignmentCompatible(second, first)) || self.mixesSpanConstness(first, second))) {
+			bool constructedBranch = ExpressionValidator.spanConstructor(expression.trueExpr) || ExpressionValidator.spanConstructor(expression.falseExpr);
+			if (first != null && second != null && ((!self.types.assignmentCompatible(first, second) && !self.types.assignmentCompatible(second, first)) || (!constructedBranch && self.mixesSpanConstness(first, second)))) {
 				TypeValidator.fail("Ternary branches have incompatible types '" + self.types.sourceText(first) + "' and '" + self.types.sourceText(second) + "'", expression);
 			}
 			self.validateFlexibleArrayOperand(expression, "Conditional expression", vars);
@@ -1275,6 +1276,9 @@ class ExpressionValidator implements ICallInitializerValidator {
 			self.types.validateFlexibleArrayValue(lambdaType.genericArgs().get(0), "Lambda return type", expression);
 		}
 	}
+
+	/* A `Span(...)` call, which takes the span type its context expects. */
+	class bool spanConstructor(Node? expression) { return expression != null && expression.kind == NK_CALL_EXPR && expression.callee != null && expression.callee.kind == NK_IDENTIFIER && expression.callee.name == "Span"; }
 
 	/* A Span<T> branch beside a Span<const T> one: C has no common type for the two structs. */
 	private bool mixesSpanConstness(Node first, Node second) {

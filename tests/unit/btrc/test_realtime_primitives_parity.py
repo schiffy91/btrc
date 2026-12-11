@@ -379,7 +379,8 @@ int main() {
         return (int)captured.length();
     };
     ReadOnlySpan<int> either = count() > 2 ? view : Span(values);
-    if (count() != 4 || total(either) != 20) { return 3; }
+    ReadOnlySpan<int> other = count() > 2 ? readOnly : Span(values);
+    if (count() != 4 || total(either) != 20 || total(other) != 20) { return 3; }
     return values[3] == 8 ? 0 : 4;
 }
 """
@@ -460,7 +461,7 @@ def test_a_span_over_an_array_borrows_its_slots(semantic_btrcc: Path, tmp_path: 
             "Span<T> element type must be realtime POD without managed ownership",
         ),
         (
-            "import Library.Core.Bytes.Bytes; "
+            "import Library.Core.Bytes.Bytes;\n"
             "int main() { Bytes data = Bytes(); var view = Span(data); return (int)view.length(); }",
             "Span() backing must be a fixed array, a raw pointer, or an Array<T>",
         ),

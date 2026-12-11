@@ -1348,6 +1348,12 @@ class CallAnalyzer:
             self.session.error(
                 "Span(Array<T>) backing must be a local or parameter name", expression.line, expression.col
             )
+            return
+        element = self.types.array_object_element(self.types.canonical_type(self.type_of(backing)))
+        if element.base not in self.storage.active_type_parameters() and not self.types.is_realtime_pod(element):
+            self.session.error(
+                "Span<T> element type must be realtime POD without managed ownership", expression.line, expression.col
+            )
 
     def _is_class_object(self, type_expr) -> bool:
         """A reference to a class object, which is not a pointer to its elements."""

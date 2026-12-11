@@ -315,6 +315,10 @@ class CallValidator {
 		if (source.kind != NK_IDENTIFIER || !vars.has(source.name) || !self.state.localBindings.has(source.name)) {
 			TypeValidator.fail("Span(Array<T>) backing must be a local or parameter name", call);
 		}
+		Node? element = TypeValidator.arrayObjectElement(backing);
+		if (element != null && !self.state.typeParams.has(element.base) && !self.types.realtimePod(element)) {
+			TypeValidator.fail("Span<T> element type must be realtime POD without managed ownership", call);
+		}
 	}
 
 	/* A reference to a class object, which is not a pointer to its elements. */

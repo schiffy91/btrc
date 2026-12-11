@@ -2793,8 +2793,14 @@ class ExpressionAnalyzer:
                     not self.types.types_compatible(true_type, false_type)
                     and not self.types.types_compatible(false_type, true_type)
                 )
-                or self.types.read_only_span_view(true_type, false_type)
-                or self.types.read_only_span_view(false_type, true_type)
+                or (
+                    not self._is_span_constructor(expression.true_expr)
+                    and not self._is_span_constructor(expression.false_expr)
+                    and (
+                        self.types.read_only_span_view(true_type, false_type)
+                        or self.types.read_only_span_view(false_type, true_type)
+                    )
+                )
             )
         ):
             self.session.error(
@@ -2802,6 +2808,15 @@ class ExpressionAnalyzer:
                 expression.line,
                 expression.col,
             )
+
+    @staticmethod
+    def _is_span_constructor(expression) -> bool:
+        """A `Span(...)` call, which takes the span type its context expects."""
+        return (
+            isinstance(expression, CallExpr)
+            and isinstance(expression.callee, Identifier)
+            and expression.callee.name == "Span"
+        )
 
     def _validate_portable_numeric_mix(self, expression, left, right, context) -> bool:
         left = self.types.canonical_type(left)
