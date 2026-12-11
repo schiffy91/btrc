@@ -22,17 +22,20 @@
 //!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
 //!     }
 //!
-//!     var driver = MotionDriver();
-//!     var grid = VirtualGrid(UIIds.of("photos"), Tiles(), driver, 100.0f, 100.0);
-//!     grid.setCount(100000);
-//!     var layout = UILayoutArena();
-//!     for (int frame = 0; frame < 3; frame++) {
-//!     	driver.beginFrame();
-//!     	layout.beginFrame(400.0f, 300.0f);
-//!     	grid.build(layout);
-//!     	layout.endFrame();
+//!     int main() {
+//!     	var driver = MotionDriver();
+//!     	var grid = VirtualGrid(UIIds.of("photos"), Tiles(), driver, 100.0f, 100.0);
+//!     	grid.setCount(100000);
+//!     	var layout = UILayoutArena();
+//!     	for (int frame = 0; frame < 3; frame++) {
+//!     		driver.beginFrame();
+//!     		layout.beginFrame(400.0f, 300.0f);
+//!     		grid.build(layout);
+//!     		layout.endFrame();
+//!     	}
+//!     	if (grid.columns != 4 || grid.rows.builtCount != 6) { return 1; }
+//!     	return 0;
 //!     }
-//!     if (grid.columns != 4 || grid.rows.builtCount != 6) { return 1; }
 
 import Library.UI.Interaction.MotionDriver;
 import Library.UI.Layout.UIId;

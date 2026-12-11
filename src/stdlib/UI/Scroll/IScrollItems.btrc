@@ -13,8 +13,11 @@
 //!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
 //!     }
 //!
-//!     IScrollItems items = Names();
-//!     if (items.itemKey(1) != 1) { return 1; }
+//!     int main() {
+//!     	IScrollItems items = Names();
+//!     	if (items.itemKey(1) != 1) { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.UI.Layout.UILayoutArena;
 import Library.UI.Render.UIRenderCommandBuffer;

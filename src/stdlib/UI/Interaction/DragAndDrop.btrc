@@ -27,24 +27,27 @@
 //!     	public bool drop(UIId target, DragData data, DropOperation operation, double x, double y) { self.got = data.value("text/plain") ?? ""; return true; }
 //!     }
 //!
-//!     var layout = UILayoutArena();
-//!     var cell = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
-//!     layout.beginFrame(200.0f, 50.0f);
-//!     layout.open(UIIds.of("row"), UILayoutStyle.row());
-//!     layout.leaf(UIIds.of("card"), cell);
-//!     layout.leaf(UIIds.of("bin"), cell);
-//!     layout.close();
-//!     layout.endFrame();
-//!     var bin = Bin();
-//!     var drags = DragAndDrop(MotionDriver());
-//!     drags.beginFrame();
-//!     drags.addSource(DragSource(UIIds.of("card"), Card()));
-//!     drags.addTarget(DropTarget(UIIds.of("bin"), bin, ["text/plain"]));
-//!     var keys = AppKeyModifiers(false, false, false, false);
-//!     drags.pointer(layout, AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 10.0, 10.0, keys));
-//!     drags.pointer(layout, AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
-//!     drags.pointer(layout, AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
-//!     if (bin.got != "card 7") { return 1; }
+//!     int main() {
+//!     	var layout = UILayoutArena();
+//!     	var cell = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
+//!     	layout.beginFrame(200.0f, 50.0f);
+//!     	layout.open(UIIds.of("row"), UILayoutStyle.row());
+//!     	layout.leaf(UIIds.of("card"), cell);
+//!     	layout.leaf(UIIds.of("bin"), cell);
+//!     	layout.close();
+//!     	layout.endFrame();
+//!     	var bin = Bin();
+//!     	var drags = DragAndDrop(MotionDriver());
+//!     	drags.beginFrame();
+//!     	drags.addSource(DragSource(UIIds.of("card"), Card()));
+//!     	drags.addTarget(DropTarget(UIIds.of("bin"), bin, ["text/plain"]));
+//!     	var keys = AppKeyModifiers(false, false, false, false);
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 10.0, 10.0, keys));
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
+//!     	drags.pointer(layout, AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 70.0, 10.0, keys));
+//!     	if (bin.got != "card 7") { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Math;

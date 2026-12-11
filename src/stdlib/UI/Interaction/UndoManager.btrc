@@ -29,17 +29,20 @@
 //!     	public void redo() { self.text.push(self.piece); }
 //!     }
 //!
-//!     Vector<string> text = [];
-//!     var undo = UndoManager();
-//!     undo.clock = 0.0;
-//!     for piece in ["a", "b", "c"] {
-//!     	text.push(piece);
-//!     	undo.record("Typing", Append(text, piece), "typing");
+//!     int main() {
+//!     	Vector<string> text = [];
+//!     	var undo = UndoManager();
+//!     	undo.clock = 0.0;
+//!     	for piece in ["a", "b", "c"] {
+//!     		text.push(piece);
+//!     		undo.record("Typing", Append(text, piece), "typing");
+//!     	}
+//!     	undo.undo();
+//!     	if (text.length != 0 || undo.redoTitle != "Typing") { return 1; }
+//!     	undo.redo();
+//!     	if (text.length != 3) { return 1; }
+//!     	return 0;
 //!     }
-//!     undo.undo();
-//!     if (text.length != 0 || undo.redoTitle != "Typing") { return 1; }
-//!     undo.redo();
-//!     if (text.length != 3) { return 1; }
 
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;

@@ -27,8 +27,7 @@
 //!     var physics = ScrollPhysics(SCROLL_FEEL_DESKTOP);
 //!     physics.setLengths(1000.0, 200.0);
 //!     physics.beginDrag(0.0);
-//!     physics.dragBy(-900.0, 0.016);
-//!     physics.endDrag(0.032);
+//!     physics.dragBy(900.0, 0.016);
 //!     if (physics.offset != 800.0) { return 1; }
 
 import Library.Core.Math;

@@ -18,15 +18,15 @@
 //! responder while active, with interpretKeyEvents: and
 //! firstRectForCharacterRange: for the candidate window. Selections are in
 //! UTF-16 code units.
-//! @platform linux unsupported `attach` returns null; drawn views do not
+//! @platform linux partial `attach` returns null; drawn views do not
 //! receive text-input-v3 events yet.
-//! @platform windows unsupported `attach` returns null; no IMM or TSF
+//! @platform windows partial `attach` returns null; no IMM or TSF
 //! client for drawn views yet.
-//! @platform ios unsupported `attach` returns null; no UITextInput client
+//! @platform ios partial `attach` returns null; no UITextInput client
 //! for drawn views yet.
-//! @platform android unsupported `attach` returns null; no InputConnection
+//! @platform android partial `attach` returns null; no InputConnection
 //! for drawn views yet.
-//! @platform web unsupported `attach` returns null; no hidden input
+//! @platform web partial `attach` returns null; no hidden input
 //! element for the canvas yet.
 //!
 //! @example

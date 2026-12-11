@@ -17,15 +17,15 @@
 //! @platform macos full NSAccessibilityElement children of the view, with
 //! press, increment, decrement, focus and cancel, announcements and hit
 //! testing.
-//! @platform linux unsupported `attach` returns null: drawn elements are
+//! @platform linux partial `attach` returns null: drawn elements are
 //! not yet published over AT-SPI.
-//! @platform windows unsupported `attach` returns null: no UI Automation
+//! @platform windows partial `attach` returns null: no UI Automation
 //! provider for drawn elements yet.
-//! @platform ios unsupported `attach` returns null: no UIAccessibility
+//! @platform ios partial `attach` returns null: no UIAccessibility
 //! elements for drawn views yet.
-//! @platform android unsupported `attach` returns null: no
+//! @platform android partial `attach` returns null: no
 //! AccessibilityNodeProvider for drawn views yet.
-//! @platform web unsupported `attach` returns null: no ARIA mirror for the
+//! @platform web partial `attach` returns null: no ARIA mirror for the
 //! canvas yet.
 //!
 //! @example

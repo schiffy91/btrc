@@ -26,13 +26,16 @@
 //!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int index, int element) {}
 //!     }
 //!
-//!     var driver = MotionDriver();
-//!     var sections = ScrollSections(UIIds.of("contacts"), Contacts(), driver, 44.0);
-//!     sections.setSectionCount(26);
-//!     for (int letter = 0; letter < 26; letter++) { sections.setSection(letter, 100); }
-//!     if (sections.rows.extents.length != 26 * 101) { return 1; }
-//!     sections.setCollapsed(0, true);
-//!     if (sections.rows.extents.length != 26 * 101 - 100) { return 1; }
+//!     int main() {
+//!     	var driver = MotionDriver();
+//!     	var sections = ScrollSections(UIIds.of("contacts"), Contacts(), driver, 44.0);
+//!     	sections.setSectionCount(26);
+//!     	for (int letter = 0; letter < 26; letter++) { sections.setSection(letter, 100); }
+//!     	if (sections.rows.extents.length != 26 * 101) { return 1; }
+//!     	sections.setCollapsed(0, true);
+//!     	if (sections.rows.extents.length != 26 * 101 - 100) { return 1; }
+//!     	return 0;
+//!     }
 
 import Library.Core.Collections.Vector;
 import Library.UI.Interaction.MotionDriver;
