@@ -126,6 +126,13 @@ int main(Vector<string> args) {
 \tprint(runs("\\u0645\\u0631\\u062d\\u0628\\u0627 (\\u0623)", TEXT_DIRECTION_AUTO));
 \tprint(runs("a (\\u05d0) b", TEXT_DIRECTION_RIGHT_TO_LEFT));
 \tprint(runs("a\\u2067\\u05d0\\u2069b", TEXT_DIRECTION_AUTO));
+\t// Isolating run sequences: the text around an isolate resolves as one sequence.
+\tprint(runs("\\u05d0 \\u2066x\\u2069 \\u05d1", TEXT_DIRECTION_LEFT_TO_RIGHT));
+\tprint(runs("\\u05d0 \\u2066x\\u2069 \\u05d1", TEXT_DIRECTION_AUTO));
+\tprint(runs("a \\u2067b\\u2069 c", TEXT_DIRECTION_AUTO));
+\tprint(runs("\\u2068\\u05d0\\u2069 abc", TEXT_DIRECTION_AUTO));
+\tprint(runs("a\\u2067(\\u05d0\\u2069)", TEXT_DIRECTION_AUTO));
+\tprint(runs("\\u202bab\\u202c c", TEXT_DIRECTION_AUTO));
 \tprint(runs("", TEXT_DIRECTION_AUTO));
 \tprint(runs("\\u25b6  Start VM", TEXT_DIRECTION_AUTO));
 \tvar mixed = Bidi.analyze("abc \\u05d0", TEXT_DIRECTION_AUTO);
@@ -142,6 +149,12 @@ p0 0-4@0 13-16@2 4-13@1
 p1 0-15@1
 p1 7-8@2 1-7@1 0-1@2
 p0 0-4@0 4-6@1 6-10@0
+p0 7-13@1 6-7@2 0-6@1
+p1 7-13@1 6-7@2 0-6@1
+p0 0-5@0 5-6@2 6-11@0
+p0 0-3@0 3-5@1 5-12@0
+p0 0-4@0 4-7@1 7-11@0
+p0 0-3@0 3-8@2 8-10@0
 p0
 p0 0-13@0
 """

@@ -6,10 +6,10 @@
 //! paragraph direction (rule P2/P3, or the one you ask for), the explicit
 //! embeddings, overrides and isolates (X1-X8), the weak and neutral types
 //! (W1-W7, N0-N2, paired brackets included) and the implicit levels (I1-I2),
-//! then resets trailing whitespace (L1). `visualRuns` reorders the level runs
-//! (L2). Each level run is resolved on its own: an isolate's content and the
-//! text around it are not joined into one isolating run sequence, which only
-//! matters for neutrals next to an isolate. Mirroring (L4) is left to the
+//! then resets trailing whitespace (L1). The weak, neutral and implicit rules
+//! run over isolating run sequences (BD13), so the text on either side of an
+//! isolate resolves as one sequence and the isolate's content as another.
+//! `visualRuns` reorders the level runs (L2). Mirroring (L4) is left to the
 //! shaper, which knows the font. All positions are UTF-8 byte offsets.
 //!
 //! @example
@@ -187,33 +187,62 @@ class Bidi {
 		int count = codes.length;
 		int paragraph = direction == TEXT_DIRECTION_RIGHT_TO_LEFT ? 1 : 0;
 		if (direction == TEXT_DIRECTION_AUTO && Bidi.firstStrong(types, 0, false) == 1) { paragraph = 1; }
+		// The explicit rules overwrite overridden types, an isolate
+		// initiator's included; isolate structure comes from the original.
+		Vector<int> original = [];
+		for t in types { original.push(t); }
 		Vector<int> levels = [];
 		Bidi.explicitLevels(types, levels, paragraph);
 		Vector<int> resolved = [];
 		for t in types { resolved.push(t); }
-		// X10: resolve each level run of the characters X9 keeps.
-		int i = 0;
-		while (i < count) {
-			if (Bidi.removedByX9(types.get(i))) { i++; continue; }
-			int level = levels.get(i);
-			Vector<int> run = [];
-			int j = i;
-			while (j < count && (Bidi.removedByX9(types.get(j)) || levels.get(j) == level)) {
-				if (!Bidi.removedByX9(types.get(j))) { run.push(j); }
-				j++;
+		var matches = Bidi.matchIsolates(original);
+		// BD7: level runs of the characters X9 keeps. runStart maps a
+		// character that begins a level run to that run's number.
+		Vector<int> kept = [];
+		Vector<int> runFirst = [];
+		Vector<int> runStart = [];
+		for (int k = 0; k < count; k++) {
+			runStart.push(-1);
+			if (Bidi.removedByX9(original.get(k))) { continue; }
+			if (kept.isEmpty() || levels.get(kept.last()) != levels.get(k)) {
+				runStart.set(k, runFirst.length);
+				runFirst.push(kept.length);
 			}
+			kept.push(k);
+		}
+		runFirst.push(kept.length);
+		// BD13: a level run ending with a matched isolate initiator continues
+		// with the level run that starts with its PDI.
+		int runs = runFirst.length - 1;
+		Vector<int> next = [];
+		Vector<bool> continues = [];
+		for (int r = 0; r < runs; r++) { continues.push(false); }
+		for (int r = 0; r < runs; r++) {
+			int last = kept.get(runFirst.get(r + 1) - 1);
+			int follow = Bidi.isolateInitiator(original.get(last)) && matches.get(last) >= 0 ? runStart.get(matches.get(last)) : -1;
+			next.push(follow);
+			if (follow >= 0) { continues.set(follow, true); }
+		}
+		// X10: resolve each isolating run sequence.
+		for (int r = 0; r < runs; r++) {
+			if (continues.get(r)) { continue; }
+			Vector<int> sequence = [];
+			for (int current = r; current >= 0; current = next.get(current)) {
+				for (int n = runFirst.get(current); n < runFirst.get(current + 1); n++) { sequence.push(kept.get(n)); }
+			}
+			int level = levels.get(sequence.get(0));
 			int before = paragraph;
-			for (int k = i - 1; k >= 0; k--) { if (!Bidi.removedByX9(types.get(k))) { before = levels.get(k); break; } }
+			for (int k = sequence.get(0) - 1; k >= 0; k--) { if (!Bidi.removedByX9(original.get(k))) { before = levels.get(k); break; } }
 			int after = paragraph;
-			if (!Bidi.isolateInitiator(types.get(run.last()))) {
-				for (int k = j; k < count; k++) { if (!Bidi.removedByX9(types.get(k))) { after = levels.get(k); break; } }
+			if (!Bidi.isolateInitiator(original.get(sequence.last()))) {
+				for (int k = sequence.last() + 1; k < count; k++) { if (!Bidi.removedByX9(original.get(k))) { after = levels.get(k); break; } }
 			}
 			int sos = ((before > level ? before : level) & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
 			int eos = ((after > level ? after : level) & 1) != 0 ? (int)BIDI_R : (int)BIDI_L;
-			Bidi.resolveWeak(resolved, run, sos);
-			Bidi.resolveBrackets(codes, types, resolved, run, level, sos);
-			Bidi.resolveNeutral(resolved, run, level, sos, eos);
-			for k in run {
+			Bidi.resolveWeak(resolved, sequence, sos);
+			Bidi.resolveBrackets(codes, original, resolved, sequence, level, sos);
+			Bidi.resolveNeutral(resolved, sequence, level, sos, eos);
+			for k in sequence {
 				int t = resolved.get(k);
 				int value = levels.get(k);
 				if ((value & 1) == 0) {
@@ -222,16 +251,15 @@ class Bidi {
 				} else if (t == (int)BIDI_L || t == (int)BIDI_EN || t == (int)BIDI_AN) { value += 1; }
 				levels.set(k, value);
 			}
-			i = j;
 		}
 		// Characters X9 removed take the level of the character before them.
 		for (int k = 0; k < count; k++) {
-			if (Bidi.removedByX9(types.get(k))) { levels.set(k, k == 0 ? paragraph : levels.get(k - 1)); }
+			if (Bidi.removedByX9(original.get(k))) { levels.set(k, k == 0 ? paragraph : levels.get(k - 1)); }
 		}
 		// L1: separators, and whitespace before them or at the end, return to the paragraph level.
 		bool trailing = true;
 		for (int k = count - 1; k >= 0; k--) {
-			int t = types.get(k);
+			int t = original.get(k);
 			if (t == (int)BIDI_S || t == (int)BIDI_B) {
 				levels.set(k, paragraph);
 				trailing = true;
@@ -240,6 +268,25 @@ class Bidi {
 			} else { trailing = false; }
 		}
 		return Bidi(offsets, levels, paragraph);
+	}
+
+	/* BD9: the PDI that closes each isolate initiator and the initiator each
+	 * PDI closes, by position; -1 when unmatched. A paragraph separator
+	 * ends every open isolate. */
+	private class Vector<int> matchIsolates(Vector<int> types) {
+		Vector<int> matches = [];
+		Vector<int> open = [];
+		for (int k = 0; k < types.length; k++) {
+			matches.push(-1);
+			int t = types.get(k);
+			if (Bidi.isolateInitiator(t)) { open.push(k); }
+			else if (t == (int)BIDI_PDI && !open.isEmpty()) {
+				int initiator = open.pop();
+				matches.set(initiator, k);
+				matches.set(k, initiator);
+			} else if (t == (int)BIDI_B) { open.clear(); }
+		}
+		return matches;
 	}
 
 	/* X1-X8 with the 125-level directional status stack. Embedding and
