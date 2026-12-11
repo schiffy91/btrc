@@ -1067,10 +1067,10 @@ def test_each_edit_kind_builds_the_clean_units(compiler: str, edit: str, debug: 
     elif edit == "comment-only":
         assert incremental.lowered <= 1, incremental.lowered
     else:
-        # Today's keys cover the whole program's interface and instance
-        # lists, so these edits relower every group (stage-b-reuse-keys.md
-        # narrows them to the consulted facts).
-        assert incremental.lowered >= 2, incremental.lowered
+        # How many more groups relower depends on each compiler's keys, which
+        # cover more than the consulted facts (stage-b-reuse-keys.md); a
+        # deleted module relowers only its importer in btrcc.
+        assert incremental.lowered >= 1, incremental.lowered
     if edit == "deleted-module":
         assert not any(".unit-Extra-" in name for name in incremental.units)
     if edit == "renamed-type":
