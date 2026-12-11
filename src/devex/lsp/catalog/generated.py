@@ -591,6 +591,12 @@ GUIBACKGROUNDVALUEACTION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("deliverOnUI", "void", "method", (), "Delivers the computed value or error on the UI executor."),
 )
 
+# Generated from src/stdlib/gpuframestream.btrc
+GPUFRAMESTREAM_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("upload", "GPUBuffer<T>", "method", (("Array<T>", "elements"), ("int", "count"),), "upload"),
+    BuiltinMemberSpec("close", "void", "method", (), "close"),
+)
+
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("string", STRING_MEMBERS),
     ("Atomic", ATOMIC_MEMBERS),
@@ -621,6 +627,7 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("ConcurrentQueue", CONCURRENTQUEUE_MEMBERS),
     ("GUIBackgroundValueUICompletion", GUIBACKGROUNDVALUEUICOMPLETION_MEMBERS),
     ("GUIBackgroundValueAction", GUIBACKGROUNDVALUEACTION_MEMBERS),
+    ("GPUFrameStream", GPUFRAMESTREAM_MEMBERS),
 )
 
 
@@ -1750,6 +1757,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     )),
     ("Fonts", (
         BuiltinMemberSpec("load", "Font", "method", (("string", "path"), ("int", "pixelSize"),), "Loads a scalable font face from the requested file and size."),
+        BuiltinMemberSpec("unpack", "Bytes", "method", (("Bytes", "file"),), "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."),
+        BuiltinMemberSpec("loadBytes", "Font", "method", (("Bytes", "bytes"), ("int", "pixelSize"),), "Loads a face at a pixel size from bytes `unpack` returned. It does no file input or decompression, so it can run on a frame path."),
     )),
     ("GUIInt", (
         BuiltinMemberSpec("clamp", "int", "method", (("long long", "value"),), "Saturates a 64-bit coordinate to the signed 32-bit geometry range."),
@@ -1927,6 +1936,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("displayRefreshHz", "double", "method", (), "Returns the live display refresh rate in Hertz used for dynamic vsync budgeting."),
         BuiltinMemberSpec("physicalFootprintMb", "double", "method", (), "Returns the process physical memory footprint in megabytes (`phys_footprint` on macOS)."),
         BuiltinMemberSpec("gpuAllocatedMb", "double", "method", (), "Returns the latest Metal device allocated memory in megabytes."),
+        BuiltinMemberSpec("recordFrameWork", "void", "method", (("double", "milliseconds"),), "Records the CPU work of one drawn UI frame (build, solve, record and draw encoding), kept in a ring of the last 2,048 frames."),
+        BuiltinMemberSpec("frameWorkCount", "int", "method", (), "How many frames the ring holds: the frames recorded, at most 2,048."),
+        BuiltinMemberSpec("resetFrameWork", "void", "method", (), "Forgets the recorded frame work."),
+        BuiltinMemberSpec("frameWorkPercentile", "double", "method", (("double", "fraction"),), "A percentile of the recorded frame work."),
+        BuiltinMemberSpec("frameWorkDropped", "int", "method", (("double", "hertz"),), "How many recorded frames took longer than one display period."),
+        BuiltinMemberSpec("requireFrameBudget", "void", "method", (("double", "maxP95Milliseconds"), ("double", "hertz"),), "Fails when the recorded frame work is over budget."),
     )),
     ("UIWatchdog", (
         BuiltinMemberSpec("configureFromEnvironment", "void", "method", (), "Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment."),

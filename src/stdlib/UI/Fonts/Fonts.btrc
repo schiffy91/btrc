@@ -1,5 +1,6 @@
 //! Loads font files for software rendering at a requested pixel size.
 
+import Library.Core.Bytes;
 import Library.UI.Fonts.Font;
 
 import ./OpenType/FontLoader.btrc;
@@ -17,4 +18,21 @@ import ./OpenType/FontLoader.btrc;
 class Fonts {
 	/// Loads a scalable font face from the requested file and size.
 	class Font load(string path, int pixelSize) { return FontLoader.load(path, pixelSize); }
+
+	/// A font file's bytes in the form `loadBytes` reads: gzip compression
+	/// and the WOFF and WOFF2 containers undone, other files unchanged.
+	///
+	/// @param file the whole font file as read from disk
+	/// @returns the bytes to keep and pass to `loadBytes`
+	/// @throws when the file is too short or its container is malformed
+	class Bytes unpack(Bytes file) { return FontLoader.unpack(file); }
+
+	/// Loads a face at a pixel size from bytes `unpack` returned. It does no
+	/// file input or decompression, so it can run on a frame path.
+	///
+	/// @param bytes an SFNT font, a TrueType or OpenType collection, PCF or BDF
+	/// @param pixelSize the size in pixels
+	/// @returns the face
+	/// @throws when the bytes are not a font this loader reads
+	class Font loadBytes(Bytes bytes, int pixelSize) { return FontLoader.loadBytes(bytes, pixelSize); }
 }

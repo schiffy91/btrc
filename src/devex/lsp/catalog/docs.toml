@@ -10272,6 +10272,16 @@ name = "load"
 doc = "Loads a scalable font face from the requested file and size."
 
 [[members]]
+type = "Fonts"
+name = "loadBytes"
+doc = "Loads a face at a pixel size from bytes `unpack` returned. It does no file input or decompression, so it can run on a frame path."
+
+[[members]]
+type = "Fonts"
+name = "unpack"
+doc = "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."
+
+[[members]]
 type = "ForegroundMask"
 name = "height"
 doc = "Height of the matte in pixels."
@@ -19853,8 +19863,18 @@ doc = "Callback executed once per frame."
 
 [[members]]
 type = "QABudget"
+name = "engineFrame"
+doc = "The frame budget of the drawn UI engine: frame work p95 at most 1 ms and no dropped frame at 240 Hz."
+
+[[members]]
+type = "QABudget"
 name = "fullEdgeCoverageRequired"
 doc = "When true, any uncovered state or directed transition edge fails the suite."
+
+[[members]]
+type = "QABudget"
+name = "maxAllowedDroppedFrames"
+doc = "Maximum benchmark frames allowed to take longer than one display period at `paceHertz`; negative disables."
 
 [[members]]
 type = "QABudget"
@@ -19948,6 +19968,16 @@ doc = "Minimum achievable sustained frames per second required for `benchmarkLoo
 
 [[members]]
 type = "QABudget"
+name = "pace"
+doc = "Paces `benchmarkLoop` frames against a display of `hertz`: a frame whose work takes longer than one period counts as dropped."
+
+[[members]]
+type = "QABudget"
+name = "paceHertz"
+doc = "Display rate in hertz `benchmarkLoop` paces frames against; 0 counts no dropped frames."
+
+[[members]]
+type = "QABudget"
 name = "requireFullEdgeCoverage"
 doc = "Sets whether 100% state and transition edge coverage is required to pass."
 
@@ -20010,6 +20040,11 @@ doc = "Appends a step record to `recentTrace`, retaining at most the last 25 ent
 type = "QAReport"
 name = "assertPassed"
 doc = "Throws a detailed diagnostic with seed, failures, minimal reproduction path, and recent trace if `!passed`."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkDroppedFrames"
+doc = "Benchmark frames that took longer than one display period at the budget's pace."
 
 [[members]]
 type = "QAReport"
@@ -29527,6 +29562,61 @@ name = "resolveNode"
 doc = "Builds a fallback declarative `IUINode` when none was attached explicitly."
 
 [[members]]
+type = "UIFontSet"
+name = "add"
+doc = "Adds a font file, reading it now."
+
+[[members]]
+type = "UIFontSet"
+name = "advance"
+doc = "The advance of one character in pixels. A character not measured before loads its outline (or, for a colour bitmap font, decodes its image) on the calling thread."
+
+[[members]]
+type = "UIFontSet"
+name = "ascent"
+doc = "The distance from the top of a line to its baseline, in points."
+
+[[members]]
+type = "UIFontSet"
+name = "face"
+doc = "The face of `font` at a whole pixel size, parsed from the font's bytes on first use. That first use parses the font's tables on the calling thread (about a millisecond for a system font, measured 1 to 20 ms on this Mac including the file read the set now does in `add`); later uses read a table."
+
+[[members]]
+type = "UIFontSet"
+name = "length"
+doc = "How many fonts the set has."
+
+[[members]]
+type = "UIFontSet"
+name = "lineHeight"
+doc = "The font's line height at a size, in points."
+
+[[members]]
+type = "UIFontSet"
+name = "path"
+doc = "The file a font was read from."
+
+[[members]]
+type = "UIFontSet"
+name = "pixelSize"
+doc = "The whole pixel size a font size in points draws at."
+
+[[members]]
+type = "UIFontSet"
+name = "scale"
+doc = "Backing pixels per logical point; text measures and rasterizes at this scale. Changing it empties the advance cache."
+
+[[members]]
+type = "UIFontSet"
+name = "systemFontPath"
+doc = "The first existing file among the places macOS, iOS, Linux, Windows and Android keep their interface font."
+
+[[members]]
+type = "UIFontSet"
+name = "width"
+doc = "The sum of the characters' advances, in points."
+
+[[members]]
 type = "UIForEach"
 name = "gap"
 doc = "Sets logical spacing between rendered items."
@@ -29797,6 +29887,56 @@ name = "size"
 doc = "Sets an explicit logical size."
 
 [[members]]
+type = "UIGPURenderer"
+name = "addIcon"
+doc = "Registers an icon: a coverage mask in the alpha channel, drawn in the command's colour. Icons live in the atlas."
+
+[[members]]
+type = "UIGPURenderer"
+name = "addImage"
+doc = "Registers an image for image commands. A small one goes in the atlas and draws with everything else; a large one gets its own texture and its own draw."
+
+[[members]]
+type = "UIGPURenderer"
+name = "atlas"
+doc = "The glyph atlas, which also holds icons and small images."
+
+[[members]]
+type = "UIGPURenderer"
+name = "close"
+doc = "Releases the pipeline, the instance stream, the atlas and the image textures."
+
+[[members]]
+type = "UIGPURenderer"
+name = "createPipeline"
+doc = "Straight-alpha source-over blending into one colour target of `format`."
+
+[[members]]
+type = "UIGPURenderer"
+name = "drawCalls"
+doc = "Draw calls the last `render` issued, custom draws included."
+
+[[members]]
+type = "UIGPURenderer"
+name = "fonts"
+doc = "The fonts text commands name."
+
+[[members]]
+type = "UIGPURenderer"
+name = "instanceCount"
+doc = "Instances the last `render` uploaded."
+
+[[members]]
+type = "UIGPURenderer"
+name = "render"
+doc = "Converts the commands to instances, uploads them, and draws them in the target's open pass, in the buffer's order. Sort the buffer by z first when the recording order is not the draw order."
+
+[[members]]
+type = "UIGPURenderer"
+name = "setCustomDrawer"
+doc = "Sets who draws `UI_COMMAND_CUSTOM` commands."
+
+[[members]]
 type = "UIGallery"
 name = "applyTransform"
 doc = "Applies a `ContinuousTransformFrame` pinch scale ratio to update gallery card density smoothly."
@@ -29925,6 +30065,56 @@ doc = "Dispatches a smooth high-resolution scroll burst (`BEGAN` -> `CHANGED`...
 type = "UIGestureDriver"
 name = "setViewport"
 doc = "Updates the viewport dimensions used for default anchor coordinates and random bursts."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "addImage"
+doc = "Adds an RGBA image, kept for the atlas's lifetime. Images larger than a quarter of the atlas side belong in their own texture."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "close"
+doc = "Releases the texture and the glyph table."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "fonts"
+doc = "The fonts glyphs come from."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "glyph"
+doc = "A glyph's place in the atlas, rasterizing it on first use."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "rasterized"
+doc = "Glyphs rasterized since the atlas was made."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "region"
+doc = "An image's texture coordinates: left, top, right, bottom from 0 to 1."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "resets"
+doc = "How many times the atlas has filled and emptied."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "size"
+doc = "The texture's side in pixels."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "texture"
+doc = "The texture, for the renderer's draw."
+
+[[members]]
+type = "UIGlyphAtlas"
+name = "white"
+doc = "The texture coordinates of an opaque white texel, for shapes that sample nothing."
 
 [[members]]
 type = "UIGrid"
@@ -33202,6 +33392,131 @@ name = "ruleCount"
 doc = "Number of named class rules in the sheet."
 
 [[members]]
+type = "UISurface"
+name = "animate"
+doc = "Keeps display frames coming while an animation runs, whether or not anything is invalidated."
+
+[[members]]
+type = "UISurface"
+name = "arrange"
+doc = "Places the GPU view, and with it the surface's coordinate origin for native children, in its parent."
+
+[[members]]
+type = "UISurface"
+name = "attach"
+doc = "Shows the surface in `view`, a GPU view inside `window`, and starts receiving its display frames and input. The registrations belong to the window's own callback scope, so they end when the window closes; `close()` makes them do nothing before that."
+
+[[members]]
+type = "UISurface"
+name = "builds"
+doc = "Frames built, solved and recorded."
+
+[[members]]
+type = "UISurface"
+name = "close"
+doc = "Stops drawing and handling input and releases the renderer. Close the surface before the view's device goes away."
+
+[[members]]
+type = "UISurface"
+name = "commands"
+doc = "The last frame's commands."
+
+[[members]]
+type = "UISurface"
+name = "displayFrame"
+doc = "Runs one display frame: builds and draws when dirty or animating, otherwise stops the display frames."
+
+[[members]]
+type = "UISurface"
+name = "draw"
+doc = "Draws the last update's commands into a surface renderer whose frame has begun, creating the renderer on first use."
+
+[[members]]
+type = "UISurface"
+name = "draws"
+doc = "Frames drawn on the GPU."
+
+[[members]]
+type = "UISurface"
+name = "fonts"
+doc = "The fonts text measures and draws with."
+
+[[members]]
+type = "UISurface"
+name = "invalidate"
+doc = "Marks the surface dirty: the next display frame builds and draws once."
+
+[[members]]
+type = "UISurface"
+name = "isDirty"
+doc = "Whether the next display frame builds and draws."
+
+[[members]]
+type = "UISurface"
+name = "lastFrameMillis"
+doc = "Milliseconds of CPU work in the last frame: build, solve, record, placement and the renderer's upload and draw encoding."
+
+[[members]]
+type = "UISurface"
+name = "layout"
+doc = "The arena, solved as of the last frame."
+
+[[members]]
+type = "UISurface"
+name = "nativeUpdates"
+doc = "Calls made to native views' `arrange` and `setVisible`."
+
+[[members]]
+type = "UISurface"
+name = "onStateChanged"
+doc = "Called when a `@state` value the last build read changes."
+
+[[members]]
+type = "UISurface"
+name = "place"
+doc = "Places a native view at the solved box of element `id` every frame the box changes, and hides it while the element is absent."
+
+[[members]]
+type = "UISurface"
+name = "placeView"
+doc = "Places an `IView` at element `id`'s solved box."
+
+[[members]]
+type = "UISurface"
+name = "pointer"
+doc = "Routes a pointer event to the element under it; a press captures its element until the release."
+
+[[members]]
+type = "UISurface"
+name = "renderer"
+doc = "The renderer, once the first frame has drawn."
+
+[[members]]
+type = "UISurface"
+name = "scroll"
+doc = "Routes a scroll event to the element under the pointer."
+
+[[members]]
+type = "UISurface"
+name = "setClearColor"
+doc = "Sets the colour the surface clears to before drawing."
+
+[[members]]
+type = "UISurface"
+name = "setInput"
+doc = "Sets who receives input that lands on drawn elements."
+
+[[members]]
+type = "UISurface"
+name = "unplace"
+doc = "Stops placing the view at element `id`."
+
+[[members]]
+type = "UISurface"
+name = "update"
+doc = "Builds, solves and records one frame at a size, and places the native views, without drawing. A display frame calls this; tests, audits and benchmarks call it directly."
+
+[[members]]
 type = "UITelemetry"
 name = "configureFromEnvironment"
 doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
@@ -33225,6 +33540,21 @@ doc = "Writes the current telemetry snapshot to `BTRC_TELEMETRY_OUT` when config
 type = "UITelemetry"
 name = "frameCount"
 doc = "Returns the total number of Metal frames presented since start or reset."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkCount"
+doc = "How many frames the ring holds: the frames recorded, at most 2,048."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkDropped"
+doc = "How many recorded frames took longer than one display period."
+
+[[members]]
+type = "UITelemetry"
+name = "frameWorkPercentile"
+doc = "A percentile of the recorded frame work."
 
 [[members]]
 type = "UITelemetry"
@@ -33278,13 +33608,28 @@ doc = "Returns the process physical memory footprint in megabytes (`phys_footpri
 
 [[members]]
 type = "UITelemetry"
+name = "recordFrameWork"
+doc = "Records the CPU work of one drawn UI frame (build, solve, record and draw encoding), kept in a ring of the last 2,048 frames."
+
+[[members]]
+type = "UITelemetry"
 name = "recordInputEvent"
 doc = "Records `count` delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry."
 
 [[members]]
 type = "UITelemetry"
+name = "requireFrameBudget"
+doc = "Fails when the recorded frame work is over budget."
+
+[[members]]
+type = "UITelemetry"
 name = "reset"
 doc = "Resets all hitch buckets, stack samples, frame pacing rings, and input counters."
+
+[[members]]
+type = "UITelemetry"
+name = "resetFrameWork"
+doc = "Forgets the recorded frame work."
 
 [[members]]
 type = "UITelemetry"
@@ -35050,6 +35395,16 @@ doc = "Bytes of one run a text raster accepts."
 type = "UITypography"
 name = "wrap"
 doc = "Breaks text into measured lines that fit the supplied width."
+
+[[members]]
+type = "UIViewChild"
+name = "arrange"
+doc = "Arranges the view."
+
+[[members]]
+type = "UIViewChild"
+name = "setVisible"
+doc = "Shows or hides the view."
 
 [[members]]
 type = "UIViewportMetrics"

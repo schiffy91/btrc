@@ -31,7 +31,9 @@
 //! }
 //! ```
 
+import Library.Core.Collections.Vector;
 import Library.Core.Data.JSON;
+import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.System.Platform;
 import Library.UI.Native.DriverBridge;
@@ -450,5 +452,77 @@ class UITelemetry {
 #else
 		return btrcShimTelemetryGpuAllocatedMb();
 #endif
+	}
+
+	private class Vector<double>? _frameWork = null;
+	private class int _frameWorkRecorded = 0;
+
+	/// Records the CPU work of one drawn UI frame (build, solve, record and
+	/// draw encoding), kept in a ring of the last 2,048 frames.
+	///
+	/// @param milliseconds the frame's work
+	class void recordFrameWork(double milliseconds) {
+		var ring = UITelemetry._frameWork;
+		if (ring == null) {
+			Vector<double> created = [];
+			for (int index = 0; index < 2048; index++) { created.push(0.0); }
+			UITelemetry._frameWork = created;
+			ring = created;
+		}
+		ring.set(UITelemetry._frameWorkRecorded % 2048, milliseconds);
+		UITelemetry._frameWorkRecorded = UITelemetry._frameWorkRecorded + 1;
+	}
+
+	/// How many frames the ring holds: the frames recorded, at most 2,048.
+	///
+	/// @returns the count
+	class int frameWorkCount() { return UITelemetry._frameWorkRecorded < 2048 ? UITelemetry._frameWorkRecorded : 2048; }
+
+	/// Forgets the recorded frame work.
+	class void resetFrameWork() { UITelemetry._frameWorkRecorded = 0; }
+
+	/// A percentile of the recorded frame work.
+	///
+	/// @param fraction the percentile as a fraction, for example 0.95
+	/// @returns the work in milliseconds; 0 when nothing is recorded
+	class double frameWorkPercentile(double fraction) {
+		int count = UITelemetry.frameWorkCount();
+		var ring = UITelemetry._frameWork;
+		if (count == 0 || ring == null) { return 0.0; }
+		Vector<double> sorted = [];
+		for (int index = 0; index < count; index++) { sorted.push(ring.get(index)); }
+		sorted.sort();
+		int rank = (int)Math.ceilDouble(fraction * (double)count) - 1;
+		if (rank < 0) { rank = 0; }
+		if (rank >= count) { rank = count - 1; }
+		return sorted.get(rank);
+	}
+
+	/// How many recorded frames took longer than one display period.
+	///
+	/// @param hertz the display rate
+	/// @returns the frames that would miss their display period
+	class int frameWorkDropped(double hertz) {
+		int count = UITelemetry.frameWorkCount();
+		var ring = UITelemetry._frameWork;
+		if (count == 0 || ring == null || hertz <= 0.0) { return 0; }
+		double period = 1000.0 / hertz;
+		int dropped = 0;
+		for (int index = 0; index < count; index++) {
+			if (ring.get(index) > period) { dropped++; }
+		}
+		return dropped;
+	}
+
+	/// Fails when the recorded frame work is over budget.
+	///
+	/// @param maxP95Milliseconds the largest allowed 95th percentile
+	/// @param hertz the display rate no frame may miss
+	/// @throws a message naming the measured p95 or dropped count
+	class void requireFrameBudget(double maxP95Milliseconds = 1.0, double hertz = 240.0) {
+		double p95 = UITelemetry.frameWorkPercentile(0.95);
+		if (p95 > maxP95Milliseconds) { throw f"UI frame work p95 {p95} ms exceeds {maxP95Milliseconds} ms"; }
+		int dropped = UITelemetry.frameWorkDropped(hertz);
+		if (dropped > 0) { throw f"{dropped} of {UITelemetry.frameWorkCount()} UI frames missed a {hertz} Hz display period"; }
 	}
 }

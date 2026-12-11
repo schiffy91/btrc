@@ -1,0 +1,114 @@
+/* The GPU half of a drawn-UI frame: the UIFrame tree recorded and drawn by
+ * UIGPURenderer into a 2560 by 1600 offscreen target at backing scale 2.
+ *
+ * Usage: UIRender <elements> <frames>. Prints
+ * UI_RENDER|elements|frames|instances|draws|encode p50|encode p95|gpu p50|gpu p95
+ * in microseconds. Encode is UIGPURenderer.render (instances, upload, draw
+ * calls); gpu is submit to fence completion. */
+
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUSurfaceRenderer;
+import Library.GPU.GPUTexture;
+import Library.UI.Layout;
+import Library.UI.Render;
+
+class Styles {
+	public UILayoutStyle list = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit()).withPadding(12.0f).withGap(8.0f);
+	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fit()).withGap(8.0f);
+	public UILayoutStyle card = UILayoutStyle.column().withSize(UISizing.grow(40.0f), UISizing.fit()).withPadding(8.0f).withGap(4.0f);
+	public UILayoutStyle icon = UILayoutStyle.row().withSize(UISizing.fixed(16.0f), UISizing.fixed(16.0f));
+	public UILayoutStyle badge = UILayoutStyle.row().withSize(UISizing.percent(0.5f), UISizing.fixed(4.0f));
+	public UITextStyle title = UITextStyle(13.0f);
+}
+
+void build(UILayoutArena layout, Styles styles, Vector<string> labels, int cards) {
+	layout.open(UIIds.of("list"), styles.list);
+	int index = 0;
+	int row = 0;
+	while (index < cards) {
+		layout.open(UIIds.of("row", row), styles.row);
+		for (int column = 0; column < 8 && index < cards; column++) {
+			layout.open(UIIds.of("card", index), styles.card);
+			layout.leaf(UIIds.of("icon", index), styles.icon);
+			layout.text(UIIds.of("title", index), labels.get(index % labels.length), styles.title);
+			layout.leaf(UIIds.of("badge", index), styles.badge);
+			layout.close();
+			index++;
+		}
+		layout.close();
+		row++;
+	}
+	layout.close();
+}
+
+void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+	var cardColor = UIColors.hex(0x2C2C2EFF);
+	var iconColor = UIColors.hex(0x0A84FFFF);
+	var textColor = UIColors.hex(0xFFFFFFFF);
+	for (int element = 1; element < layout.length; element++) {
+		var node = layout.element(element);
+		if (node.isText) {
+			commands.textElement(layout, element, textColor, 1);
+		} else if (node.childCount == 3) {
+			commands.shadow(layout.box(element), UIColors.rgba(0, 0, 0, 90), 6.0f, 8.0f, 0.0f, 2.0f);
+			commands.rectangle(layout.box(element), cardColor, 8.0f);
+		} else if (node.childCount == 0) {
+			commands.rectangle(layout.box(element), iconColor, 4.0f, 1);
+		}
+	}
+	commands.sortByZ();
+}
+
+double percentile(Vector<double> sorted, double fraction) {
+	int rank = (int)Math.ceilDouble(fraction * (double)sorted.length) - 1;
+	if (rank < 0) { rank = 0; }
+	return sorted.get(rank);
+}
+
+int main(Vector<string> args) {
+	if (args.length != 2) { throw "usage: UIRender <elements> <frames>"; }
+	int elements = Strings.toInt(args.get(0));
+	int frames = Strings.toInt(args.get(1));
+	if (!GPUDevice.isAvailable()) { throw "UIRender needs a GPU device"; }
+	string? fontPath = UIFontSet.systemFontPath();
+	if (fontPath == null) { throw "UIRender needs a system interface font"; }
+	var fonts = UIFontSet(fontPath);
+	fonts.scale = 2.0f;
+	var styles = Styles();
+	Vector<string> labels = [];
+	for (int index = 0; index < 64; index++) { labels.push(f"Item {index} of the list"); }
+	var layout = UILayoutArena(elements + 256, fonts);
+	var commands = UIRenderCommandBuffer(elements * 3);
+	layout.beginFrame(1280.0f, 800.0f);
+	build(layout, styles, labels, elements / 4);
+	layout.endFrame();
+	commands.reset();
+	record(layout, commands);
+
+	var device = GPUDevice.openHeadless();
+	var target = GPUTexture2D.create(device, 2560, 1600, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET | GPU_TEXTURE_USE_SAMPLED, false);
+	var surface = GPUSurfaceRenderer.offscreen(device, target);
+	var renderer = UIGPURenderer(device, GPU_FORMAT_RGBA8_UNORM, fonts);
+	Vector<double> encode = [];
+	Vector<double> gpu = [];
+	for (int frame = -10; frame < frames; frame++) {
+		surface.beginFrame(0.0, 0.0, 0.0, 1.0);
+		long long start = MonotonicClock.nanoseconds();
+		renderer.render(commands, surface, 2.0f);
+		long long encoded = MonotonicClock.nanoseconds();
+		var fence = surface.driverPresent();
+		if (fence == null) { throw surface.error(); }
+		fence.wait();
+		long long finished = MonotonicClock.nanoseconds();
+		fence.close();
+		if (frame >= 0) {
+			encode.push((double)(encoded - start) / 1000.0);
+			gpu.push((double)(finished - encoded) / 1000.0);
+		}
+	}
+	encode.sort();
+	gpu.sort();
+	print(f"UI_RENDER|{layout.length}|{frames}|{renderer.instanceCount}|{renderer.drawCalls}|{percentile(encode, 0.5)}|{percentile(encode, 0.95)}|{percentile(gpu, 0.5)}|{percentile(gpu, 0.95)}");
+	renderer.close();
+	return 0;
+}
