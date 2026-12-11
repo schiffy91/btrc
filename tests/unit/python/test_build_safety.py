@@ -646,7 +646,7 @@ def test_flake_exports_no_alias_outputs_or_unused_ports():
     devcontainer = (DEVCONTAINER_CONFIG / "devcontainer.nix").read_text()
 
     assert "btrcpy = self.apps" not in flake
-    assert "inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc;" in flake
+    assert "inherit btrcpy btrcc btrc-format btrc-format-shell btrc-lsp btrcdoc btrc-build btrc-ui-preview;" in flake
     assert "btrc-vscode-extension = btrc-vscode;" in flake
     assert re.search(r"\bports\s*=\s*\[", flake) is None and "forwardPorts" not in devcontainer
 

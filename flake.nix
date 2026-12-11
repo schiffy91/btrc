@@ -212,7 +212,7 @@
           packages = cfg.packages pkgs ++ [
             pkgs.pkg-config
             self.packages.${system}.btrc-gpu
-            self.packages.${system}.btrc-format
+            self.packages.${system}.btrc-format-shell
             self.packages.${system}.btrc-lsp
           ];
           # The Khronos validation layer the Vulkan driver tests enable
@@ -411,9 +411,9 @@
           excludedPrefixes = [ ];
         };
         formatterSource = sourceSubset {
-          # The formatter and what it imports: its engine reads a file's conditionals with the frontend's
-          # source reader, which brings the ABI tables with it. The check `formatter-starts` runs the packaged
-          # program from an empty folder, where a module left out of this list cannot be found beside it.
+          # The Python reference formatter and what it imports: its engine reads a file's conditionals with the
+          # frontend's source reader, which brings the ABI tables with it. The dev shell's btrc-format falls
+          # back to it, and it runs there from any folder, where a module left out of this list cannot be found.
           prefixes = [
             "src/compiler/python/abi/"
             "src/compiler/python/frontend/"
@@ -568,10 +568,72 @@
             exec python3 -m src.devex.lsp "$@"
           '';
         };
-        btrc-format = pkgs.writeShellApplication {
+        # btrc-format is a btrc program (src/devex/format) that reads sources with the self-hosted
+        # compiler's lexer, parser and conditional-directive rules, so its source is the formatter, those
+        # compiler modules and the stdlib. The reference compiler writes its C and its link plan, as for
+        # btrcdoc. The compile flags are the ones btrcc is built with: the single-threaded batch string
+        # runtime, which suits a program that forks its workers, formats and exits. It reads the grammar at
+        # run time from share/btrc beside its bin directory, as btrcc does.
+        formatToolSource = sourceSubset {
+          prefixes = [
+            "src/compiler/btrc/frontend/"
+            "src/compiler/btrc/generated/"
+            "src/compiler/btrc/lexer/"
+            "src/compiler/btrc/parser/"
+            "src/compiler/btrc/syntax/"
+            "src/devex/format/"
+            "src/language/"
+            "src/runtime/core/"
+            "src/runtime/windows-win32/"
+            "src/stdlib/"
+          ];
+          excludedPrefixes = [ ];
+        };
+        btrc-format = pkgs.stdenv.mkDerivation {
+          pname = "btrc-format";
+          version = "0";
+          src = formatToolSource;
+          strictDeps = true;
+          nativeBuildInputs = [ btrcpy nativePlan ];
+          buildPhase = ''
+            runHook preBuild
+            export BTRC_STATE_DIR="$TMPDIR/btrc-state"
+            export BTRC_CACHE_DIR="$TMPDIR/btrc-cache"
+            mkdir -p -m 0700 "$BTRC_STATE_DIR" "$BTRC_CACHE_DIR"
+            btrcpy --strict-imports --no-cache --emit-link-plan btrc-format.plan.json \
+              src/devex/format/Main.btrc -o btrc-format.c
+            btrc-native-plan --compile-flag=-DBTRC_SINGLE_THREADED=1 --compile-flag=-DBTRC_BATCH_FAST_RUNTIME=1 \
+              --compile-flag=-O2 --plan btrc-format.plan.json --generated-c btrc-format.c --output btrc-format
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -D -m 0755 btrc-format "$out/bin/btrc-format"
+            install -D -m 0644 src/language/grammar.ebnf "$out/share/btrc/language/grammar.ebnf"
+            runHook postInstall
+          '';
+        };
+        # The dev shell's btrc-format. The packaged formatter is compiled from the stdlib and the compiler's
+        # front end, so a shell that carried it would spend a minute rebuilding it before the first command
+        # after an edit to either. This runs the checkout's own build of it (build/format/bin/btrc-format,
+        # which `make format` and `make format-check` keep current) while that is newer than the formatter
+        # and the compiler modules it reads sources with, and the Python reference otherwise. Both print the
+        # same bytes for sources that parse (tests/unit/formatter/test_compiled_parity.py).
+        btrc-format-shell = pkgs.writeShellApplication {
           name = "btrc-format";
-          runtimeInputs = [ pkgs.python314 ];
+          runtimeInputs = [ pkgs.git pkgs.findutils ];
           text = ''
+            root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+            built="$root/build/format/bin/btrc-format"
+            if [ -n "$root" ] && [ -x "$built" ] && [ -f "$root/src/devex/format/Main.btrc" ]; then
+              stale="$(find "$root/src/devex/format" "$root/src/compiler/btrc/frontend" "$root/src/compiler/btrc/generated" \
+                "$root/src/compiler/btrc/lexer" "$root/src/compiler/btrc/parser" "$root/src/compiler/btrc/syntax" \
+                -type f -newer "$built" -print -quit)"
+              if [ -z "$stale" ]; then
+                exec "$built" "$@"
+              fi
+              echo "btrc-format: $built is older than $stale; using the Python reference (make format-check rebuilds it)" >&2
+            fi
             export PYTHONPATH="${formatterSource}''${PYTHONPATH:+:$PYTHONPATH}"
             exec ${pkgs.python314}/bin/python3 -m src.devex.formatter "$@"
           '';
@@ -795,7 +857,7 @@
           };
         };
       in {
-        inherit btrcpy btrcc btrc-format btrc-lsp btrcdoc btrc-build btrc-ui-preview;
+        inherit btrcpy btrcc btrc-format btrc-format-shell btrc-lsp btrcdoc btrc-build btrc-ui-preview;
         btrc-gpu = btrcGpu;
         btrc-native-plan = nativePlan;
         btrc-native-header = nativeHeaderReader;
@@ -942,12 +1004,21 @@
           test "$(${program}/bin/checksum)" = "PASS: zlib through pkg-config"
           mkdir -p "$out"
         '';
-        # The packaged formatter carries every module it imports: run from a folder that holds nothing else,
-        # it formats a file. From the repository it finds the missing ones beside it, and so hid this once.
+        # The packaged formatter finds its grammar beside itself: run from a folder that holds nothing else,
+        # it formats a file, in this process and in forked workers. The dev shell's launcher falls back to
+        # the Python reference there, which must carry every module it imports.
         formatter-starts = pkgs.runCommand "btrc-formatter-starts-check" { } ''
           printf 'int main() {\n\treturn 0;\n}\n' > probe.btrc
           ${self.packages.${system}.btrc-format}/bin/btrc-format write probe.btrc
           ${self.packages.${system}.btrc-format}/bin/btrc-format check probe.btrc
+          test "$(cat probe.btrc)" = 'int main() { return 0; }'
+          mkdir many
+          for index in $(seq 1 40); do printf 'int main() {\n\treturn 0;\n}\n' > "many/probe$index.btrc"; done
+          ${self.packages.${system}.btrc-format}/bin/btrc-format write --jobs 4 many
+          ${self.packages.${system}.btrc-format}/bin/btrc-format check --jobs 4 many
+          printf 'int main() {\n\treturn 0;\n}\n' > reference.btrc
+          ${self.packages.${system}.btrc-format-shell}/bin/btrc-format write reference.btrc
+          test "$(cat reference.btrc)" = 'int main() { return 0; }'
           mkdir -p "$out"
         '';
         # The packaged btrcdoc documents a package it has never seen: it checks a one-module package
