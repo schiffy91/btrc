@@ -3,6 +3,10 @@
 // is driven in the process the way the input method drives it, and one
 // Delete key goes through the platform's key handling. Nothing is injected
 // into the system's event stream.
+//
+// With `method` it only takes text and waits for an input method in another
+// process (tests/native/gui/linux/WaylandInputMethod.c on Wayland) to
+// compose "ä日" and then commit "完成" while composing "🟢".
 
 import Library.Core.Collections.Vector;
 import Library.Core.Time.Timer;
@@ -123,7 +127,39 @@ class Journey implements IApplicationWork {
 	}
 }
 
-int main() {
+/* Waits for an input method in another process. */
+class MethodJourney implements IApplicationWork {
+	public TextInputBridge input;
+	public Field field;
+	public bool done = false;
+	private int _step = 0;
+	private Timer _deadline = Timer();
+
+	public MethodJourney(TextInputBridge input, Field field) {
+		self.input = input;
+		self.field = field;
+		self._deadline.start();
+	}
+
+	public void run() {
+		if (self._deadline.elapsed() > 30.0f) { throw f"timeout at step {self._step}: {self.field.log.join(" | ")}"; }
+		if (self._step == 0) {
+			Expect.isTrue(self.input.activate());
+			self.input.setCaret(40.0, 50.0, 2.0, 18.0);
+			self._step = 1;
+		} else if (self.field.text == "完成" && self.field.composing == "🟢") {
+			Expect.isTrue(self.field.log.get(0) == "compose ä日 2 3", self.field.log.join(" | "));
+			print(f"PASS: another process's input method composed and committed: {self.field.log.join(" | ")}");
+			self.input.close();
+			self.done = true;
+			GUI.requestQuit();
+			return;
+		}
+		GUI.postAfter(0.02, self);
+	}
+}
+
+int main(Vector<string> args) {
 	GUI.initialize();
 	var window = GUI.createWindow("Text input", 320.0, 200.0);
 	var root = GUI.createContainer();
@@ -134,6 +170,14 @@ int main() {
 	var field = Field();
 	var input = TextInputBridge.attach(view, field);
 	if (input == null) { throw f"no text input bridge for {TextInputBridge.platformApi()}"; }
+	if (args.length > 0 && args.get(0) == "method") {
+		var waiting = MethodJourney(input, field);
+		GUI.postAfter(0.1, waiting);
+		GUI.run();
+		Expect.isTrue(waiting.done);
+		GUI.close();
+		return 0;
+	}
 	var journey = Journey(input, field);
 	GUI.postAfter(0.1, journey);
 	GUI.run();
