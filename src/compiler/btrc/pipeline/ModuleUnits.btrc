@@ -3303,6 +3303,9 @@ class ValidationRecordCodec {
 				} else if (fact.kind == VALIDATION_WARNING) {
 					if (!ValidationRecordCodec.plain(fact.detail)) { return null; }
 					line = line + "\t" + fact.detail;
+				} else if (fact.kind == VALIDATION_WEAK_TARGET) {
+					if (fact.name.isEmpty() || !ValidationRecordCodec.plain(fact.name)) { return null; }
+					line = line + "\t" + fact.name;
 				} else if (fact.kind == VALIDATION_DIVERGENCE) {
 					if (!ValidationRecordCodec.plain(fact.detail) || !ValidationRecordCodec.plain(fact.name) || !ValidationRecordCodec.plain(fact.member)) { return null; }
 					line = line + "\t" + fact.detail + "\t" + fact.name + "\t" + fact.member + "\t" + Strings.fromInt(fact.parameter);
@@ -3469,6 +3472,9 @@ class ValidationRecordCodec {
 			} else if (kind == VALIDATION_WARNING) {
 				if (fields.length != 6) { return null; }
 				fact.detail = fields.get(5);
+			} else if (kind == VALIDATION_WEAK_TARGET) {
+				if (fields.length != 6 || fields.get(5).isEmpty()) { return null; }
+				fact.name = fields.get(5);
 			} else if (kind == VALIDATION_DIVERGENCE) {
 				if (fields.length != 9 || (fields.get(8) != "0" && fields.get(8) != "1")) { return null; }
 				fact.detail = fields.get(5);

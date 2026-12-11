@@ -461,6 +461,8 @@ class SemanticValidator implements IParallelBodyTask {
 				self.state.analyzed.recordMethodCallArguments(node, fact.arguments);
 			} else if (fact.kind == VALIDATION_WARNING) {
 				self.state.analyzed.recordWarning(fact.detail, node);
+			} else if (fact.kind == VALIDATION_WEAK_TARGET) {
+				self.state.analyzed.recordWeakTarget(fact.name, node);
 			} else if (fact.kind != VALIDATION_DIVERGENCE) {
 				self.names.truncateDeferredReferences(references);
 				return false;
