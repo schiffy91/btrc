@@ -129,8 +129,10 @@ def test_arc_mutable_state_is_extern_once(
             rf"(?m)^static (?!inline)[^();{{}}]*\b{symbol}\b[^;]*;",
             header,
         )
+        # The type may be spelled through the runtime's __BTRC_ARC_AT(T) macro,
+        # which is _Atomic(T) unless the build is single-threaded.
         definitions = re.findall(
-            rf"(?m)^(?!extern\b)(?!static\b)\S[^\n();{{}};]*"
+            rf"(?m)^(?!extern\b)(?!static\b)(?:__BTRC_ARC_AT\([^()\n]*\) |\S)[^\n();{{}};]*"
             rf"(?:\n[ \t]+[^\n();{{}};]*)?\b{symbol}\b"
             rf"[^\n();{{}};]*;$",
             implementation,

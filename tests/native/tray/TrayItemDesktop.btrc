@@ -1,0 +1,9 @@
+/* The typed tray item on a desktop without a second witness in process: Windows and
+ * Linux. The scenario still reads the menu back from the provider's native side. */
+import ./TrayItemScenario.btrc;
+
+int main() {
+	TrayItemScenario.run(null);
+	print("PASS: test_tray_item_desktop");
+	return 0;
+}

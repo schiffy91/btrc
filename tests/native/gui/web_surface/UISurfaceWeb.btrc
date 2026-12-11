@@ -1,0 +1,369 @@
+/* UISurface live in a browser: a WebGPU canvas in a web window draws the
+ * surface, reads its pixels back, takes pointer, wheel and key input and
+ * paces its frames by requestAnimationFrame.
+ *
+ * tests/unit/python/test_ui_surface_web.py builds this for web-wasm32 and
+ * runs it in headless Chrome with the device pixel ratio set to 2, serving
+ * a font as the page's fonts/system-ui.ttf. The test drives the page over
+ * the DevTools protocol: it waits for a line the program prints, then sends
+ * input with Input.dispatchMouseEvent and Input.dispatchKeyEvent. The
+ * program checks its own pixels and prints what it measured, and exits 77
+ * when the browser has no WebGPU adapter; the harness appends the main that
+ * calls webMain. */
+import Library.Core.Reactive.StateCell;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUReadback;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IWindow;
+import Library.UI.Render;
+
+/* The pad's colors: blue at first, green once pressed, red after the B key. */
+uint padColor(int state) {
+	if (state == 1) { return 0x30D158FFu; }
+	return state == 2 ? 0xFF453AFFu : 0x0A84FFFFu;
+}
+
+/* A dark card with a pad that changes color with the input it gets. */
+class Pad implements IUISurfaceContent, IUISurfaceInput {
+	public StateCell<int> state = StateCell(0);
+	public int presses = 0;
+	public int releases = 0;
+	public int moves = 0;
+	public int scrolls = 0;
+	public double scrolled = 0.0;
+	public double pressX = 0.0;
+	public double pressY = 0.0;
+	private int _shown = 0;
+
+	/* Reads the state here, where the surface watches what is read. */
+	public void build(UILayoutArena layout) {
+		self._shown = self.state.get();
+		layout.open(UIIds.of("card"), UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withPadding(16.0f).withGap(12.0f));
+		layout.leaf(UIIds.of("pad"), UILayoutStyle.row().withSize(UISizing.fixed(160.0f), UISizing.fixed(80.0f)));
+		layout.text(UIIds.of("label"), "Drawn in the browser", UITextStyle(15.0f));
+		layout.close();
+	}
+
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		commands.rectangle(layout.boxOf(UIIds.of("card")), UIColors.hex(0x1C1C1EFF), 12.0f);
+		commands.rectangle(layout.boxOf(UIIds.of("pad")), UIColors.hex(padColor(self._shown)), 10.0f, 1);
+		commands.textElement(layout, layout.find(UIIds.of("label")), UIColors.hex(0xFFFFFFFF), 1);
+	}
+
+	public bool pointer(UIId target, AppPointerEvent event) {
+		bool onPad = UIIds.same(target, UIIds.of("pad"));
+		if (event.action == APP_POINTER_MOVED) { self.moves++; }
+		if (event.action == APP_POINTER_PRESSED && onPad) {
+			self.presses++;
+			self.pressX = event.logicalX;
+			self.pressY = event.logicalY;
+			self.state.set(1);
+		}
+		if (event.action == APP_POINTER_RELEASED && onPad) { self.releases++; }
+		return onPad;
+	}
+
+	public bool scroll(UIId target, AppScrollEvent event) {
+		if (!UIIds.same(target, UIIds.of("pad"))) { return false; }
+		self.scrolls++;
+		self.scrolled = self.scrolled + event.deltaY;
+		return true;
+	}
+}
+
+/* The window's key handler: B turns the pad red. */
+class Keys implements IWindowKeyHandler {
+	public Pad pad;
+	public int pressed = 0;
+
+	public Keys(Pad pad) { self.pad = pad; }
+
+	public bool key(AppKeyboardEvent event) {
+		if (event.action != APP_KEY_PRESSED || event.key != APP_KEY_B) { return false; }
+		self.pressed++;
+		self.pad.state.set(2);
+		return true;
+	}
+}
+
+/* Records the display frames' timestamps while it is on. */
+class Pacing implements IWindowDisplayFrameHandler {
+	public bool recording = false;
+	public Vector<unsigned long long> stamps = [];
+	public int refreshMillihertz = 0;
+	public double displayScale = 0.0;
+
+	public void displayFrame(DisplayFrameEvent event) {
+		self.displayScale = event.displayScale;
+		if (!self.recording) { return; }
+		self.stamps.push(event.timestampNs);
+		self.refreshMillihertz = event.refreshRateMillihertz;
+	}
+
+	/* The intervals between the recorded frames, in milliseconds. */
+	public Vector<double> intervals() {
+		Vector<double> gaps = [];
+		for (int index = 1; index < self.stamps.length; index++) {
+			gaps.push((double)(self.stamps.get(index) - self.stamps.get(index - 1)) / 1000000.0);
+		}
+		return gaps;
+	}
+}
+
+/* Records the window's mode changes and the movement under a pointer lock. */
+class Modes implements IWindowModeHandler, IWindowPointerMotionHandler {
+	public Vector<string> changes = [];
+	public int motions = 0;
+	public double movedX = 0.0;
+	public double movedY = 0.0;
+
+	public void modeChanged(WindowModeEvent event) {
+		string mode = event.mode == WINDOW_MODE_FULL_SCREEN ? "full screen" : (event.mode == WINDOW_MODE_POINTER_LOCK ? "pointer lock" : "keyboard grab");
+		string reason = "requested";
+		if (event.reason == WINDOW_MODE_CHANGE_USER) { reason = "user"; }
+		if (event.reason == WINDOW_MODE_CHANGE_FOCUS_LOST) { reason = "focus lost"; }
+		if (event.reason == WINDOW_MODE_CHANGE_REFUSED) { reason = "refused"; }
+		self.changes.push(f"{mode} {event.active ? "on" : "off"} ({reason})");
+	}
+
+	public void pointerMoved(PointerMotionEvent event) {
+		self.motions++;
+		self.movedX = self.movedX + event.deltaX;
+		self.movedY = self.movedY + event.deltaY;
+	}
+}
+
+/* One color of the frame as 0 to 255 a channel. */
+string texel(Image pixels, int x, int y) {
+	var pixel = pixels.pixel(x, y);
+	return f"{pixel.red} {pixel.green} {pixel.blue}";
+}
+
+/* How many pixels of a row band are bright, which only text draws here. */
+int brightPixels(Image pixels, int left, int top, int right, int bottom) {
+	int bright = 0;
+	for (int y = top; y < bottom; y++) {
+		for (int x = left; x < right; x++) {
+			if (pixels.pixel(x, y).red > 200 && pixels.pixel(x, y).green > 200) { bright++; }
+		}
+	}
+	return bright;
+}
+
+/* The steps of the run, one turn at a time. Each step that waits for the
+ * test's input prints the line the test waits for. */
+class Journey implements IApplicationWork {
+	public UISurface surface;
+	public Pad pad;
+	public Keys keys;
+	public Pacing pacing;
+	public Modes modes;
+	public IWindow window;
+	public IGPUView view;
+	public int step = 0;
+	public int failures = 0;
+	public bool done = false;
+	private GPUReadback? _readback = null;
+	private int _expected = 0;
+	private int _draws = 0;
+	private Timer _deadline = Timer();
+	private Timer _modeTimer = Timer();
+
+	public Journey(UISurface surface, Pad pad, Keys keys, Pacing pacing, Modes modes, IWindow window, IGPUView view) {
+		self.surface = surface;
+		self.pad = pad;
+		self.keys = keys;
+		self.pacing = pacing;
+		self.modes = modes;
+		self.window = window;
+		self.view = view;
+		self._deadline.start();
+	}
+
+	private void check(bool passed, string what) {
+		if (passed) {
+			print(f"PASS: {what}");
+		} else {
+			print(f"FAIL: {what}");
+			self.failures++;
+		}
+	}
+
+	/* Draws the surface once more into a capturable frame and reads it back. */
+	private void capture() {
+		if (!self.view.poll()) { throw f"the canvas is not ready: {self.view.error()}"; }
+		if (self.view.beginFrame(0.0, 0.0, 0.0) != GPU_SURFACE_FRAME_READY) { throw f"no frame: {self.view.error()}"; }
+		var target = self.view.frameRenderer();
+		float scale = (float)self.view.backingScale();
+		self.surface.update((float)target.width() / scale, (float)target.height() / scale, scale);
+		self.surface.draw(target);
+		var readback = self.view.readback();
+		if (!readback.submit()) { throw f"the readback was not submitted: {readback.error()}"; }
+		self._readback = readback;
+	}
+
+	/* The captured frame once it arrived, else null. */
+	private Image? captured() {
+		var readback = self._readback;
+		if (readback == null) { throw "no readback"; }
+		readback.poll();
+		if (readback.state() == GPU_READBACK_FAILED) { throw readback.error(); }
+		if (readback.state() != GPU_READBACK_READY) { return null; }
+		self._readback = null;
+		return readback.takeImage();
+	}
+
+	/* The pad's center pixel matches its color for `state`. */
+	private void checkPad(Image pixels, int state, string when) {
+		float scale = (float)self.view.backingScale();
+		var pixel = pixels.pixel((int)(96.0f * scale), (int)(56.0f * scale));
+		uint expected = padColor(state);
+		int red = (int)((expected >> 24) & 0xFFu);
+		int green = (int)((expected >> 16) & 0xFFu);
+		int blue = (int)((expected >> 8) & 0xFFu);
+		bool near = Math.abs(pixel.red - red) <= 8 && Math.abs(pixel.green - green) <= 8 && Math.abs(pixel.blue - blue) <= 8;
+		print(f"pixel pad {when}: {pixel.red} {pixel.green} {pixel.blue} (expected {red} {green} {blue})");
+		self.check(near, f"the pad shows its color {when}");
+	}
+
+	public void run() {
+		if (self._deadline.elapsed() > 45.0f) { throw f"timeout at step {self.step}: draws {self.surface.draws} builds {self.surface.builds} presses {self.pad.presses} releases {self.pad.releases} moves {self.pad.moves} scrolls {self.pad.scrolls} keys {self.keys.pressed} modes {self.modes.changes.length} motions {self.modes.motions} dirty {self.surface.isDirty} link {self.view.error()}"; }
+		if (self.step == 0 && self.surface.draws >= 1) {
+			print(f"first frame after {self._deadline.elapsed() * 1000.0f} ms: {self.surface.lastFrameMillis} ms of work");
+			self.capture();
+			self.step = 1;
+		} else if (self.step == 1) {
+			var pixels = self.captured();
+			if (pixels != null) {
+				float scale = (float)self.view.backingScale();
+				print(f"canvas {pixels.width}x{pixels.height} at scale {scale}");
+				self.check(scale == 2.0f && pixels.width == 640 && pixels.height == 400, "the canvas backs each point with devicePixelRatio pixels");
+				self.checkPad(pixels, 0, "at first");
+				print(f"pixel card: {texel(pixels, (int)(300.0f * scale), (int)(56.0f * scale))}");
+				int bright = brightPixels(pixels, (int)(16.0f * scale), (int)(108.0f * scale), (int)(200.0f * scale), (int)(128.0f * scale));
+				print(f"bright text pixels: {bright}");
+				self.check(bright > 40, "the label's text is drawn");
+				self._draws = self.surface.draws;
+				self.step = 2;
+				print("ready for pointer");
+			}
+		} else if (self.step == 2 && self.pad.presses >= 1 && self.pad.releases >= 1 && self.surface.draws > self._draws) {
+			print(f"pointer: {self.pad.moves} moves, {self.pad.presses} press at {self.pad.pressX} {self.pad.pressY}, {self.pad.releases} release");
+			self.check(Math.abs(self.pad.pressX - 96.0) < 1.0 && Math.abs(self.pad.pressY - 56.0) < 1.0, "the press arrives in surface points");
+			self.capture();
+			self.step = 3;
+		} else if (self.step == 3) {
+			var pixels = self.captured();
+			if (pixels != null) {
+				self.checkPad(pixels, 1, "after the press");
+				self._draws = self.surface.draws;
+				self.step = 4;
+				print("ready for wheel and key");
+			}
+		} else if (self.step == 4 && self.pad.scrolls >= 1 && self.keys.pressed >= 1 && self.surface.draws > self._draws) {
+			print(f"wheel: {self.pad.scrolls} events, deltaY {self.pad.scrolled}");
+			self.check(self.pad.scrolled > 0.0, "the wheel reaches the pad");
+			self.check(self.keys.pressed == 1, "the window's key handler gets the B key once");
+			self.capture();
+			self.step = 5;
+		} else if (self.step == 5) {
+			var pixels = self.captured();
+			if (pixels != null) {
+				self.checkPad(pixels, 2, "after the key");
+				/* The key press is the user activation the browser asks
+				 * for before it grants these. */
+				self.window.setFullScreen(true);
+				self.window.setPointerLock(true);
+				self._modeTimer.start();
+				self.step = 6;
+			}
+		} else if (self.step == 6 && (self.modes.changes.length >= 2 || self._modeTimer.elapsed() > 5.0f)) {
+			print(f"modes: {self.modes.changes.join(", ")}");
+			self.check(self.modes.changes.length >= 2, "each mode request is answered with a mode event");
+			if (self.window.isPointerLocked()) {
+				print("ready for motion");
+				self.step = 7;
+			} else {
+				self.step = 8;
+			}
+		} else if (self.step == 7 && self.modes.motions >= 1 && self.modes.movedX >= 30.0) {
+			print(f"motion: {self.modes.motions} events, moved {self.modes.movedX} {self.modes.movedY}");
+			self.check(self.modes.movedX == 30.0 && self.modes.movedY == -10.0, "pointer lock delivers the movement as distances");
+			self.step = 8;
+		} else if (self.step == 8) {
+			self.window.setPointerLock(false);
+			self.window.setFullScreen(false);
+			self._draws = self.surface.draws;
+			self.pacing.recording = true;
+			self.surface.animate(true);
+			self.step = 9;
+		} else if (self.step == 9 && self.pacing.stamps.length >= 121) {
+			self.surface.animate(false);
+			self.pacing.recording = false;
+			int drawn = self.surface.draws - self._draws;
+			var gaps = self.pacing.intervals();
+			var sorted = gaps.sortedBy((double a, double b) => a < b);
+			double sum = 0.0;
+			for gap in gaps { sum = sum + gap; }
+			double mean = sum / (double)gaps.length;
+			double median = sorted.get(sorted.length / 2);
+			double p95 = sorted.get((sorted.length * 95) / 100);
+			double longest = sorted.get(sorted.length - 1);
+			int late = 0;
+			for gap in gaps {
+				if (gap > median * 1.5) { late++; }
+			}
+			print(f"frames: {gaps.length} intervals, mean {mean} ms, median {median} ms, p95 {p95} ms, max {longest} ms, {late} over 1.5x the median, refresh {self.pacing.refreshMillihertz} mHz, {drawn} frames drawn, last frame work {self.surface.lastFrameMillis} ms");
+			self.check(drawn >= gaps.length, "every animation frame draws");
+			self.check(median > 4.0 && median < 40.0, "animation frames come at a display rate");
+			self.check(late * 10 <= gaps.length, "at most one frame in ten is late");
+			self.check(self.pacing.displayScale == 2.0, "display frames report the device pixel ratio");
+			self.surface.close();
+			GUI.requestQuit();
+			self.done = true;
+			return;
+		}
+		GUI.postAfter(0.005, self);
+	}
+}
+
+int webMain() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a WebGPU adapter");
+		return 77;
+	}
+	GUI.initialize();
+	var window = GUI.createWindow("UISurface", 320.0, 200.0);
+	var view = GUI.createGPUView(true);
+	window.attachRoot(view);
+	var pad = Pad();
+	var surface = UISurface(pad);
+	surface.setInput(pad);
+	surface.attach(window, view);
+	surface.arrange(0.0, 0.0, 320.0, 200.0);
+	var scope = CallbackScope();
+	var keys = Keys(pad);
+	window.onKey(keys, scope);
+	var pacing = Pacing();
+	window.onDisplayFrame(pacing, scope);
+	var modes = Modes();
+	window.onModeChanged(modes, scope);
+	window.onPointerMotion(modes, scope);
+	window.show();
+	print(f"font: {surface.fonts().path(0)}");
+	var journey = Journey(surface, pad, keys, pacing, modes, window, view);
+	GUI.postAfter(0.0, journey);
+	GUI.run();
+	scope.cancel();
+	GUI.close();
+	if (!journey.done) {
+		print("FAIL: the run loop ended before the journey");
+		return 1;
+	}
+	return journey.failures == 0 ? 0 : 1;
+}

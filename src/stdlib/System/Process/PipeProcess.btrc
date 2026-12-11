@@ -19,6 +19,7 @@
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
 import Library.System.Process.ChildProcess;
 
 /// A running child whose standard input and output are pipes held by the
@@ -62,6 +63,13 @@ class PipeProcess {
 	/// @param environment `NAME=value` entries that replace or add to the
 	/// inherited environment
 	/// @param unsetEnvironment names the child does not inherit
+	/// @param killOnDrop whether the operating system also ends the child
+	/// when this process dies without closing the session, as after a crash
+	/// or `SIGKILL` (`PR_SET_PDEATHSIG` on Linux, a `kqueue` `EVFILT_PROC`
+	/// watcher on macOS). Closing or destroying the session kills the child
+	/// either way.
+	/// @platform windows partial `killOnDrop` changes nothing: every pipe
+	/// child joins a job that ends with this process.
 	/// @throws "executable cannot be empty" for a null or empty `executable`
 	/// @throws "Cannot find executable: <executable>" when the program is not
 	/// found
@@ -74,12 +82,12 @@ class PipeProcess {
 	/// pipes" when the system runs out of a resource
 	/// @throws the messages of `ChildProcess.validateArguments` and
 	/// `ChildProcess.validateEnvironment` for a bad entry
-	public PipeProcess(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+	public PipeProcess(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], bool killOnDrop = false) {
 		if (executable == null || executable.isEmpty()) {
 			throw "executable cannot be empty";
 		}
 		ChildProcess.validateArguments(arguments);
-		self._state = ProcessHostProvider.openPipeSession(executable, arguments, errorLog, cwd, environment, unsetEnvironment);
+		self._state = ProcessHostProvider.openPipeSession(executable, arguments, errorLog, cwd, environment, unsetEnvironment, killOnDrop);
 	}
 
 	/// The child's process id.
@@ -172,6 +180,47 @@ class PipeProcess {
 	///
 	/// It does not reap the child; `wait` or `close` does.
 	public void kill() { ProcessHostProvider.killPipe(self._state); }
+
+	/// Closes the child's input, asks it to stop, waits for it up to a grace
+	/// period, kills its process group if it is still running, and says which
+	/// of the two ended it.
+	///
+	/// The child is reaped in every case; `pid` is -1 afterwards. Output the
+	/// child wrote before it ended can still be read.
+	///
+	/// @param graceMilliseconds how long the child gets to exit by itself
+	/// @param request what to send after the input is closed;
+	/// `STOP_REQUEST_ALREADY_SENT` sends nothing, for a child that was told
+	/// to quit over its input or that exits at end of input
+	/// @returns `GRACEFUL_STOP_ALREADY_EXITED` when the child was already
+	/// waited for or had exited, `GRACEFUL_STOP_EXITED` or
+	/// `GRACEFUL_STOP_KILLED`
+	/// @throws "Cannot wait for child" when the child cannot be reaped
+	/// @throws "Cannot signal child <pid>: <reason>" when the request cannot
+	/// be sent
+	/// @platform windows partial There are no signals; see
+	/// `BackgroundProcess.terminateGracefully`. A child that cannot be asked
+	/// still gets the grace period, because its input was closed.
+	/// @example
+	///     import Library.System.Process.ChildProcess;
+	///     import Library.System.Process.PipeProcess;
+	///
+	///     PipeProcess cat = PipeProcess("/bin/sh", ["-c", "exec cat"]);
+	///     if (cat.terminateGracefully(2000, STOP_REQUEST_ALREADY_SENT) != GRACEFUL_STOP_EXITED) { return 1; }
+	///     if (cat.pid() != -1) { return 1; }
+	public GracefulStop terminateGracefully(int graceMilliseconds = 2000, StopRequest request = STOP_REQUEST_TERMINATE) {
+		int child = self._state.pid();
+		if (child <= 0) { return GRACEFUL_STOP_ALREADY_EXITED; }
+		if (ProcessHostProvider.reapPipeUntil(self._state, MonotonicClock.deadlineAfter(0LL))) { return GRACEFUL_STOP_ALREADY_EXITED; }
+		ProcessHostProvider.closePipeInput(self._state);
+		if (request != STOP_REQUEST_ALREADY_SENT) {
+			ProcessHostProvider.requestStop(child, request == STOP_REQUEST_INTERRUPT ? 2 : 0, false);
+		}
+		if (ProcessHostProvider.reapPipeUntil(self._state, MonotonicClock.deadlineAfter((long long)graceMilliseconds))) { return GRACEFUL_STOP_EXITED; }
+		ProcessHostProvider.killPipe(self._state);
+		ProcessHostProvider.waitPipe(self._state);
+		return GRACEFUL_STOP_KILLED;
+	}
 
 	/// Closes both pipes and, unless the child was already waited for, kills
 	/// and reaps it.

@@ -12,7 +12,7 @@ import Library.Media.DSP.IDSP;
 import Library.Media.DSP.Signal;
 
 /// Concrete `GPUBuffer<float>` residency handle owned by a `SignalBuffer` and indexed by `GPUDSP`.
-class SignalGpuBufferSlot implements ISignalGpuBuffer {
+class SignalGPUBufferSlot implements ISignalGPUBuffer {
 	private GPUBuffer<float>? _buffer;
 	private long _ownerToken;
 	private int _slotId;
@@ -22,7 +22,7 @@ class SignalGpuBufferSlot implements ISignalGpuBuffer {
 	private Array<int> _batchFlag;
 
 	/// Creates a residency handle binding `buffer` to `slotId` under `ownerToken` and its recycling pools.
-	public SignalGpuBufferSlot(GPUBuffer<float> buffer, long ownerToken, int slotId, Vector<GPUBuffer<float>?> table, Vector<int> freeSlots, Vector<GPUBuffer<float>> recycled, Array<int> batchFlag) {
+	public SignalGPUBufferSlot(GPUBuffer<float> buffer, long ownerToken, int slotId, Vector<GPUBuffer<float>?> table, Vector<int> freeSlots, Vector<GPUBuffer<float>> recycled, Array<int> batchFlag) {
 		self._buffer = buffer;
 		self._ownerToken = ownerToken;
 		self._slotId = slotId;
@@ -101,8 +101,8 @@ class GPUDSP implements IDSP {
 	private GPUBuffer<float>? _dummyStateBuf = null;
 	private GPUBuffer<int>? _scratchInt = null;
 	private GPUBuffer<DspSvfCoeffs>? _scratchSvf = null;
-	private GPUBuffer<DspOscVoiceGpu>? _scratchOsc = null;
-	private GPUBuffer<DspSampleVoiceGpu>? _scratchSample = null;
+	private GPUBuffer<DspOscVoiceGPU>? _scratchOsc = null;
+	private GPUBuffer<DspSampleVoiceGPU>? _scratchSample = null;
 	private Vector<GPUBuffer<float>> _lodMinPool = [];
 	private Vector<GPUBuffer<float>> _lodMaxPool = [];
 	private Vector<GPUBuffer<float>> _lodRmsPool = [];
@@ -114,9 +114,9 @@ class GPUDSP implements IDSP {
 	private int _batchIntCursor = 0;
 	private Vector<GPUBuffer<DspSvfCoeffs>> _batchSvfStaging = [];
 	private int _batchSvfCursor = 0;
-	private Vector<GPUBuffer<DspOscVoiceGpu>> _batchOscStaging = [];
+	private Vector<GPUBuffer<DspOscVoiceGPU>> _batchOscStaging = [];
 	private int _batchOscCursor = 0;
-	private Vector<GPUBuffer<DspSampleVoiceGpu>> _batchSampleStaging = [];
+	private Vector<GPUBuffer<DspSampleVoiceGPU>> _batchSampleStaging = [];
 	private int _batchSampleCursor = 0;
 	private Vector<GPUBuffer<float>> _recycledSignals = [];
 	private Array<int> _batchActiveFlag = Array(1);
@@ -332,7 +332,7 @@ class GPUDSP implements IDSP {
 			slotId = self._signalTable.length;
 			self._signalTable.push(fresh);
 		}
-		signal.gpuBuffer = SignalGpuBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
+		signal.gpuBuffer = SignalGPUBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
 		return fresh;
 	}
 
@@ -443,33 +443,33 @@ class GPUDSP implements IDSP {
 		return fresh;
 	}
 
-	private GPUBuffer<DspOscVoiceGpu> acquireOscStaging(GPUDevice device, int minCount) {
+	private GPUBuffer<DspOscVoiceGPU> acquireOscStaging(GPUDevice device, int minCount) {
 		int needed = minCount < 1 ? 1 : minCount;
 		int idx = self._batchOscCursor;
 		self._batchOscCursor = idx + 1;
-		while (self._batchOscStaging.length <= idx) { self._batchOscStaging.push(new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED)); }
+		while (self._batchOscStaging.length <= idx) { self._batchOscStaging.push(new GPUBuffer<DspOscVoiceGPU>(device, needed, GPU_BUFFER_SHARED)); }
 		var cur = self._batchOscStaging[idx];
 		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
 		cur.close();
-		var fresh = new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		var fresh = new GPUBuffer<DspOscVoiceGPU>(device, needed, GPU_BUFFER_SHARED);
 		self._batchOscStaging[idx] = fresh;
 		return fresh;
 	}
 
-	private GPUBuffer<DspSampleVoiceGpu> acquireSampleStaging(GPUDevice device, int minCount) {
+	private GPUBuffer<DspSampleVoiceGPU> acquireSampleStaging(GPUDevice device, int minCount) {
 		int needed = minCount < 1 ? 1 : minCount;
 		int idx = self._batchSampleCursor;
 		self._batchSampleCursor = idx + 1;
-		while (self._batchSampleStaging.length <= idx) { self._batchSampleStaging.push(new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED)); }
+		while (self._batchSampleStaging.length <= idx) { self._batchSampleStaging.push(new GPUBuffer<DspSampleVoiceGPU>(device, needed, GPU_BUFFER_SHARED)); }
 		var cur = self._batchSampleStaging[idx];
 		if (cur.isOpen() && cur.elementCount() >= needed) { return cur; }
 		cur.close();
-		var fresh = new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		var fresh = new GPUBuffer<DspSampleVoiceGPU>(device, needed, GPU_BUFFER_SHARED);
 		self._batchSampleStaging[idx] = fresh;
 		return fresh;
 	}
 
-	private GPUBuffer<float>? lookupOwnedSlot(ISignalGpuBuffer? existing, int minCount) {
+	private GPUBuffer<float>? lookupOwnedSlot(ISignalGPUBuffer? existing, int minCount) {
 		if (existing == null || !existing.isOpen() || existing.ownerToken() != self._ownerToken || existing.elementCount() < minCount) { return null; }
 		int slotId = existing.slotId();
 		if (slotId < 0 || slotId >= self._signalTable.length) { return null; }
@@ -477,7 +477,7 @@ class GPUDSP implements IDSP {
 		return (cached != null && cached.isOpen()) ? cached : null;
 	}
 
-	private SignalGpuBufferSlot createOwnedSlot(GPUDevice device, int minCount) {
+	private SignalGPUBufferSlot createOwnedSlot(GPUDevice device, int minCount) {
 		int needed = minCount < 1 ? 1 : minCount;
 		var fresh = new GPUBuffer<float>(device, needed, GPU_BUFFER_SHARED);
 		int slotId = -1;
@@ -488,7 +488,7 @@ class GPUDSP implements IDSP {
 			slotId = self._signalTable.length;
 			self._signalTable.push(fresh);
 		}
-		return SignalGpuBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
+		return SignalGPUBufferSlot(fresh, self._ownerToken, slotId, self._signalTable, self._signalFreeSlots, self._recycledSignals, self._batchActiveFlag);
 	}
 
 	private GPUBuffer<float> ensureFloatScratch(GPUDevice device, int slot, int minCount) {
@@ -544,22 +544,22 @@ class GPUDSP implements IDSP {
 		return fresh;
 	}
 
-	private GPUBuffer<DspOscVoiceGpu> ensureOscScratch(GPUDevice device, int minCount) {
+	private GPUBuffer<DspOscVoiceGPU> ensureOscScratch(GPUDevice device, int minCount) {
 		int needed = minCount < 1 ? 1 : minCount;
 		var cur = self._scratchOsc;
 		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
 		if (cur != null) { cur.close(); }
-		var fresh = new GPUBuffer<DspOscVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		var fresh = new GPUBuffer<DspOscVoiceGPU>(device, needed, GPU_BUFFER_SHARED);
 		self._scratchOsc = fresh;
 		return fresh;
 	}
 
-	private GPUBuffer<DspSampleVoiceGpu> ensureSampleScratch(GPUDevice device, int minCount) {
+	private GPUBuffer<DspSampleVoiceGPU> ensureSampleScratch(GPUDevice device, int minCount) {
 		int needed = minCount < 1 ? 1 : minCount;
 		var cur = self._scratchSample;
 		if (cur != null && cur.isOpen() && cur.elementCount() >= needed) { return cur; }
 		if (cur != null) { cur.close(); }
-		var fresh = new GPUBuffer<DspSampleVoiceGpu>(device, needed, GPU_BUFFER_SHARED);
+		var fresh = new GPUBuffer<DspSampleVoiceGPU>(device, needed, GPU_BUFFER_SHARED);
 		self._scratchSample = fresh;
 		return fresh;
 	}
@@ -1085,7 +1085,7 @@ class GPUDSP implements IDSP {
 		var scBuf = sc == input ? inBuf : self.syncInputToGpu(device, sc);
 		var outBuf = self.prepareOutputOnGpu(device, output);
 		var grBuf = self.ensureFloatScratch(device, 0, tracks);
-		DspDynamicsGpuParams gpuParams = DspHelpers.buildDynamicsParams(input.spec, params);
+		DspDynamicsGPUParams gpuParams = DspHelpers.buildDynamicsParams(input.spec, params);
 
 		var batch = self.acquireBatch(device);
 		if (input == output || sc == output) {
@@ -1149,7 +1149,7 @@ class GPUDSP implements IDSP {
 		int total = input.spec.totalSamples();
 		var inBuf = self.syncInputToGpu(device, input);
 		var outBuf = self.prepareOutputOnGpu(device, output);
-		DspChannelStripGpuParams gpuParams = DspHelpers.buildChannelStripParams(input.spec, params, state);
+		DspChannelStripGPUParams gpuParams = DspHelpers.buildChannelStripParams(input.spec, params, state);
 
 		GPUBuffer<float> gainBuf = self.acquireFloatStaging(device, gpuParams.hasGainRamp != 0 ? tracks * 4 : 4);
 		if (gpuParams.hasGainRamp != 0) {
@@ -1271,7 +1271,7 @@ class GPUDSP implements IDSP {
 		int channels = input.spec.channels;
 		int frames = input.spec.frames;
 		int total = input.spec.totalSamples();
-		DspModDelayGpuParams gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
+		DspModDelayGPUParams gpuParams = DspHelpers.buildModDelayParams(input.spec, params, state);
 		int wsTotal = tracks * channels * gpuParams.bufLen;
 		int lpTotal = tracks * channels;
 		var inBuf = self.syncInputToGpu(device, input);
@@ -1324,7 +1324,7 @@ class GPUDSP implements IDSP {
 			while (subStart < frames) {
 				int subFrames = frames - subStart;
 				if (subFrames > safeSub) { subFrames = safeSub; }
-				DspModDelayGpuParams subP = DspHelpers.buildModDelaySubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
+				DspModDelayGPUParams subP = DspHelpers.buildModDelaySubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
 				batch.dispatch(dspModDelayReadParallel, tracks * channels * subFrames, subP, inBuf, wsBuf, wetBuf, dstBuf);
 				if (subP.useDamping != 0 || subP.pingPong != 0) {
 					if (subP.pingPong != 0) {
@@ -1356,7 +1356,7 @@ class GPUDSP implements IDSP {
 		int channels = input.spec.channels;
 		int frames = input.spec.frames;
 		int total = input.spec.totalSamples();
-		DspReverbGpuParams gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
+		DspReverbGPUParams gpuParams = DspHelpers.buildReverbParams(input.spec, params, state);
 		int wsTotal = tracks * gpuParams.trackWorkspaceStride;
 		int stateTotal = tracks * 12;
 		var inBuf = self.syncInputToGpu(device, input);
@@ -1425,7 +1425,7 @@ class GPUDSP implements IDSP {
 			while (subStart < frames) {
 				int subFrames = frames - subStart;
 				if (subFrames > safeSub) { subFrames = safeSub; }
-				DspReverbGpuParams subP = DspHelpers.buildReverbSubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
+				DspReverbGPUParams subP = DspHelpers.buildReverbSubParams(gpuParams, params, baseSampleCursor, subStart, subFrames);
 				batch.dispatch(dspFdnReadRawParallel, tracks * 8 * subFrames, subP, wsBuf, tapBuf);
 				batch.dispatch(dspFdnDampScale, tracks * 8, subP, revStateBuf, tapBuf);
 				batch.dispatch(dspFdnHadamardWrite, tracks * subFrames, subP, diffBuf, tapBuf, wsBuf, wetBuf);
@@ -1505,7 +1505,7 @@ class GPUDSP implements IDSP {
 	public Vector<DspLoudnessMetrics> measureLufsAndTruePeak(SignalBuffer input) {
 		var device = self.requireDevice();
 		var inBuf = self.syncInputToGpu(device, input);
-		DspLufsGpuParams p = DspHelpers.buildLufsParams(input.spec);
+		DspLufsGPUParams p = DspHelpers.buildLufsParams(input.spec);
 		int total = input.spec.totalSamples();
 		int planes = input.spec.tracks * input.spec.channels;
 		int totalChunks = input.spec.tracks * p.chunksPerTrack;
@@ -1592,7 +1592,7 @@ class GPUDSP implements IDSP {
 		var zcrBuf = self.ensureFloatScratch(device, 2, tracks * frames);
 
 		DspShapeParams shape = {tracks, input.spec.channels, frames, sr};
-		DspPsolaGpuParams psolaParams = {tracks, input.spec.channels, frames, maxMarks, params.preserveFormants ? 1 : 0, params.sibilantDryThreshold, params.mix};
+		DspPsolaGPUParams psolaParams = {tracks, input.spec.channels, frames, maxMarks, params.preserveFormants ? 1 : 0, params.sibilantDryThreshold, params.mix};
 
 		var batch = self.acquireBatch(device);
 		batch.dispatch(dspPsolaZeroCrossRate, tracks * frames, shape, inBuf, zcrBuf);
@@ -1613,7 +1613,7 @@ class GPUDSP implements IDSP {
 		var device = self.requireDevice();
 		int total = output.spec.totalSamples();
 		var outBuf = additive ? self.syncInputToGpu(device, output) : self.prepareOutputOnGpu(device, output);
-		Array<DspOscVoiceGpu> packed = DspHelpers.packOscVoices(voices);
+		Array<DspOscVoiceGPU> packed = DspHelpers.packOscVoices(voices);
 		var voiceBuf = self.acquireOscStaging(device, packed.length);
 		voiceBuf.write(packed, 0, 0, packed.length);
 		DspOscBatchParams p = {output.spec.tracks, output.spec.channels, output.spec.frames, output.spec.sampleRate, voices.length, additive ? 1 : 0};
@@ -1631,7 +1631,7 @@ class GPUDSP implements IDSP {
 		int total = output.spec.totalSamples();
 		var srcBuf = self.syncInputToGpu(device, sourceBank);
 		var outBuf = additive ? self.syncInputToGpu(device, output) : self.prepareOutputOnGpu(device, output);
-		Array<DspSampleVoiceGpu> packed = DspHelpers.packSampleVoices(voices);
+		Array<DspSampleVoiceGPU> packed = DspHelpers.packSampleVoices(voices);
 		var voiceBuf = self.acquireSampleStaging(device, packed.length);
 		voiceBuf.write(packed, 0, 0, packed.length);
 		DspSampleBatchParams p = {

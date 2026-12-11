@@ -25,7 +25,10 @@ import Library.UI.Native.ISelect;
 import Library.UI.Native.IScrollView;
 import Library.UI.Native.IGrid;
 import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.GUITrayItem;
+import Library.UI.Native.ITrayItem;
 import Library.UI.Native.Menu;
+import Library.UI.Native.Tray.TrayItemPeer;
 import Library.UI.Fonts.TextRun;
 import Library.UI.Native.App;
 import Library.Media.Image;
@@ -164,6 +167,17 @@ class GUI {
 	/// inside the input handler that asks (see IApplication).
 	@RequireUIThread
 	class ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) { return GUIApplicationSlot.require().showContextMenu(view, x, y, menu, handler, owner); }
+
+	/// Reports whether this platform has a status area for tray items: true on
+	/// macOS, Windows and Linux. Needs no initialized application.
+	class bool supportsTrayItems() { return TrayItemPeers.supported(); }
+
+	/// Creates a hidden, empty item in the desktop's status area (see ITrayItem).
+	/// `GUI.close()` closes the items that are still open.
+	///
+	/// @throws "Tray items are unavailable on this platform" where `supportsTrayItems()` is false
+	@RequireUIThread
+	class ITrayItem createTrayItem() { return GUITrayItems.create(GUIApplicationSlot.require()); }
 
 	/// The modifier keys held now, for a click or a button that acts
 	/// differently with Option or Shift.
@@ -306,6 +320,7 @@ class GUI {
 			GUIBackgroundSlot.shutdown();
 			return CALLBACK_CANCELLATION_COMPLETE;
 		}
+		GUITrayItems.closeAll();
 		var result = application.close();
 		if (result == CALLBACK_CANCELLATION_COMPLETE) {
 			GUIBackgroundSlot.shutdown();
@@ -336,6 +351,7 @@ class GUIHostAttachment implements IApplicationHostAttachment {
 
 	private CallbackCancellation finish(CallbackCancellation status) {
 		if (status != CALLBACK_CANCELLATION_COMPLETE) { return status; }
+		GUITrayItems.closeAll();
 		status = self.application.close();
 		if (status == CALLBACK_CANCELLATION_COMPLETE && GUIApplicationSlot.active == self.application) { GUIApplicationSlot.active = null; }
 		return status;

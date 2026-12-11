@@ -143,6 +143,15 @@ enum BtrcShimEventType {
 	BTRC_SHIM_EVENT_DISPLAY_FRAME,
 	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_START,
 	BTRC_SHIM_EVENT_WINDOW_LIVE_RESIZE_END,
+	/* A window mode turned on or off, asked for or not: data1 is the
+	 * BtrcShimWindowMode, down whether it is on now, data2 the
+	 * BtrcShimWindowModeReason. */
+	BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED,
+	/* The pointer moved while BTRC_SHIM_WINDOW_MODE_POINTER_LOCK is on: x and
+	 * y are the distance in content points, right and down positive, without
+	 * pointer acceleration where the system offers that. timestampNs as for
+	 * BTRC_SHIM_EVENT_MOUSE_MOTION, which is not sent while the lock is on. */
+	BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE,
 	/* Assistive technology asked a drawn view's element for an action
 	 * (ShimAccessibility.h): `control` is the view, data1 and data2 the low
 	 * and high 32 bits of the element's key, `button` the action. */
@@ -253,7 +262,9 @@ enum BtrcShimCursor {
 	BTRC_SHIM_CURSOR_RESIZE_NESW = 9,
 	BTRC_SHIM_CURSOR_COPY = 10,
 	BTRC_SHIM_CURSOR_MOVE = 11,
-	BTRC_SHIM_CURSOR_NOT_ALLOWED = 12
+	BTRC_SHIM_CURSOR_NOT_ALLOWED = 12,
+	/* No pointer is drawn over the window's content. */
+	BTRC_SHIM_CURSOR_NONE = 13
 };
 
 /* Start GTK once for the process; false when no display can be opened. */
@@ -295,8 +306,50 @@ int btrcShimInputModality(void);
 /* Demand-driven OS display-link toggle (0 Hz idle when false). */
 void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active);
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor);
-/* Install an RGBA8888 pixel cursor (or clear when rgba is NULL); returns false on platforms that forbid bitmap cursors. */
-bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY);
+/* Install an RGBA8888 pixel cursor (or clear when rgba is NULL); returns false on platforms that forbid bitmap cursors.
+ * scale is image pixels per content point: the cursor is drawn width / scale by height / scale points, and the
+ * hot spot, given in image pixels, scales with it. */
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale);
+
+/* A whole-window mode the program asks the window system for. */
+enum BtrcShimWindowMode {
+	/* The window fills its screen with no frame; on a phone, the system bars hide. */
+	BTRC_SHIM_WINDOW_MODE_FULL_SCREEN = 0,
+	/* The pointer is hidden and held in the window, and its movement arrives
+	 * as BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE. Buttons and the wheel still
+	 * arrive as usual, at the place the pointer was held. */
+	BTRC_SHIM_WINDOW_MODE_POINTER_LOCK = 1,
+	/* Key combinations the system keeps for itself arrive as this window's
+	 * key events while it has the keyboard. */
+	BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB = 2
+};
+
+/* Why a mode changed, in a BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED event's data2. */
+enum BtrcShimWindowModeReason {
+	/* The program's own request took effect. */
+	BTRC_SHIM_WINDOW_MODE_REQUESTED = 0,
+	/* The person changed it through the system: a title bar control, the
+	 * system's shortcut, Escape in a browser. */
+	BTRC_SHIM_WINDOW_MODE_USER = 1,
+	/* The window stopped being the active window, which ends a pointer lock
+	 * and a keyboard grab. Neither comes back by itself. */
+	BTRC_SHIM_WINDOW_MODE_FOCUS_LOST = 2,
+	/* The system declined a request to turn the mode on. */
+	BTRC_SHIM_WINDOW_MODE_REFUSED = 3
+};
+
+/* Whether this window system has the mode at all. False means a request for
+ * it can never succeed here, and the provider throws before it asks. */
+bool btrcShimWindowSupportsMode(BtrcShimWindow* window, int mode);
+/* Ask for a mode to turn on or off. Every change is reported with one
+ * BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED event, at once or when the system
+ * answers. A request to turn a mode on that the system declines is answered
+ * with one such event saying off and BTRC_SHIM_WINDOW_MODE_REFUSED. A request
+ * for the state the mode is already in, or is already changing to, is
+ * answered with nothing. Destroying the window ends its modes without events. */
+void btrcShimWindowRequestMode(BtrcShimWindow* window, int mode, bool on);
+/* Whether the mode is on now, as the last event for it said. */
+bool btrcShimWindowModeActive(BtrcShimWindow* window, int mode);
 /* A modal message with one button; returns when it is dismissed. */
 void btrcShimWindowShowMessage(BtrcShimWindow* window, const char* title, const char* message);
 /* A modal confirmation dialog with count buttons separated by ASCII 0x1F; returns 0-based index or -1 if dismissed. */

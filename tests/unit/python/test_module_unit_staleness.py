@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness import runner
-from tests.harness.toolchains import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT, host_c_compiler
 
 ROOT = Path(__file__).resolve().parents[3]
 # A module-unit build of a small program, through either compiler's CLI.
@@ -109,13 +109,14 @@ def _incremental_matches_clean(
     request,
     tmp_path: Path,
     files: dict[str, str],
-    edits: dict[str, tuple[str, str]],
+    edits: dict[str, tuple[str, str] | None],
     *extra: str,
     environment: dict[str, str] | None = None,
 ) -> tuple[_Build, _Build, _Build]:
     """Cold build, edit, incremental build; then a clean build of the edited
     program in a fresh cache, into the same output directory. Returns the
-    cold, incremental and clean builds after asserting the last two equal."""
+    cold, incremental and clean builds after asserting the last two equal.
+    An edit replaces the first `old` with `new`; None deletes the file."""
     root = tmp_path.resolve()
     source = root / "program"
     source.mkdir()
@@ -124,11 +125,7 @@ def _incremental_matches_clean(
     command = _command(compiler, request)
     output = root / "out"
     cold = _build(command, source, output, root / "cache", *extra)
-    for name, (old, new) in edits.items():
-        path = source / name
-        text = path.read_text()
-        assert old in text, (name, old)
-        path.write_text(text.replace(old, new, 1))
+    _edit(source, edits)
     incremental = _build(command, source, output, root / "cache", *extra, environment=environment)
     clean = _build(command, source, output, root / "fresh-cache", *extra)
     assert incremental.diagnostics == clean.diagnostics
@@ -136,6 +133,18 @@ def _incremental_matches_clean(
     for name in clean.units:
         assert incremental.units[name] == clean.units[name], name
     return cold, incremental, clean
+
+
+def _edit(source: Path, edits: dict[str, tuple[str, str] | None]) -> None:
+    for name, change in edits.items():
+        path = source / name
+        if change is None:
+            path.unlink()
+            continue
+        old, new = change
+        text = path.read_text()
+        assert old in text, (name, old)
+        path.write_text(text.replace(old, new, 1))
 
 
 def _lowered(build: _Build, groups: int) -> None:
@@ -797,9 +806,11 @@ def test_changed_instance_set_invalidates_template_units(compiler: str, files, o
     templates = [name for name in cold.units if name.startswith("p.unit-Lib-")]
     assert len(templates) == 1
     assert incremental.units[templates[0]] != cold.units[templates[0]]
-    # The current whole-program facts key conservatively invalidates every group.
     assert cold.lowered >= 3
-    _lowered(incremental, cold.lowered)
+    # The reference's whole-program facts key conservatively invalidates every
+    # group. btrcc keys each group by the program facts it reads, so only the
+    # edited group and the template group whose instance set moved relower.
+    _lowered(incremental, 2 if compiler == "btrc" else cold.lowered)
 
 
 _DEPENDENT_INSTANCE_PROGRAM = {
@@ -945,3 +956,156 @@ int main() { CFunction<int, int>? a = pickA(); CFunction<int, int>? b = pickB();
         ]
         assert len(definitions) == 1, definitions
     assert any("__btrc_entry_target(" in text for name, text in edited.units.items() if ".unit-B-" in name)
+
+
+# One program for the edit kinds an incremental build must get exactly right.
+# `Report` is a leaf: nothing imports it but `Main`.
+_EDITS_PROGRAM = {
+    "Geometry.btrc": """// Geometry: points and the arithmetic on them.
+class Point {
+\tpublic int x;
+\tpublic int y;
+
+\tpublic Point(int x, int y) {
+\t\tself.x = x;
+\t\tself.y = y;
+\t}
+
+\tpublic int sum() { return self.x + self.y; }
+}
+
+int scale(int value) { return value * 2; }
+""",
+    "Shapes.btrc": """import ./Geometry.btrc;
+
+int area(int width, int height) {
+\tPoint corner = new Point(width, height);
+\treturn corner.x * corner.y + scale(1) + corner.sum();
+}
+""",
+    "Report.btrc": """import ./Geometry.btrc;
+
+class Entry {
+\tpublic int weight;
+
+\tpublic Entry(int weight) { self.weight = weight; }
+}
+
+int report() {
+\tVector<int> values = [1, 2, 3];
+\tint total = 0;
+\tfor value in values { total += value; }
+\treturn total;
+}
+""",
+    "Extra.btrc": """int extra() { return 7; }
+""",
+    "Main.btrc": """import ./Shapes.btrc;
+import ./Report.btrc;
+import ./Extra.btrc;
+
+int main() {
+\tprint(f"{area(3, 4)} {report()} {extra()}");
+\treturn 0;
+}
+""",
+}
+
+_EDITS: dict[str, dict[str, tuple[str, str] | None]] = {
+    "leaf-body": {"Report.btrc": ("\treturn total;", "\treturn total + 1;")},
+    # Shapes does not change, but the default it now omits is lowered into it.
+    "interface": {
+        "Geometry.btrc": (
+            "int scale(int value) { return value * 2; }",
+            "int scale(int value, int by = 3) { return value * by; }",
+        )
+    },
+    "instance-set": {
+        "Report.btrc": (
+            "\treturn total;",
+            "\tVector<Entry> entries = [new Entry(5)];\n\ttotal += entries.get(0).weight;\n\treturn total;",
+        )
+    },
+    # The deleted module's import and call go with it.
+    "deleted-module": {
+        "Extra.btrc": None,
+        "Main.btrc": (
+            'import ./Extra.btrc;\n\nint main() {\n\tprint(f"{area(3, 4)} {report()} {extra()}");',
+            'int main() {\n\tprint(f"{area(3, 4)} {report()}");',
+        ),
+    },
+    "renamed-type": {
+        "Geometry.btrc": (
+            "class Point {\n\tpublic int x;\n\tpublic int y;\n\n\tpublic Point(",
+            "class Spot {\n\tpublic int x;\n\tpublic int y;\n\n\tpublic Spot(",
+        ),
+        "Shapes.btrc": ("Point corner = new Point(", "Spot corner = new Spot("),
+    },
+    "comment-only": {
+        "Geometry.btrc": ("// Geometry: points and the arithmetic on them.", "// Geometry: points, and arithmetic.")
+    },
+}
+_EDIT_OUTPUTS = {
+    "leaf-body": "21 7 7",
+    "interface": "22 6 7",
+    "instance-set": "21 11 7",
+    "deleted-module": "21 6",
+    "renamed-type": "21 6 7",
+    "comment-only": "21 6 7",
+}
+
+
+@pytest.mark.parametrize("debug", [False, True], ids=["release", "debug"])
+@pytest.mark.parametrize("edit", sorted(_EDITS))
+def test_each_edit_kind_builds_the_clean_units(compiler: str, edit: str, debug: bool, tmp_path, request):
+    """An incremental build after each kind of edit emits a clean build's C,
+    byte for byte, and relowers the edited group alone where its interface
+    and its instance demand are unchanged."""
+    _, incremental, _ = _incremental_matches_clean(
+        compiler, request, tmp_path, _EDITS_PROGRAM, _EDITS[edit], *(["--debug"] if debug else [])
+    )
+    if edit == "leaf-body":
+        _lowered(incremental, 1)
+    elif edit == "comment-only":
+        assert incremental.lowered <= 1, incremental.lowered
+    else:
+        # How many more groups relower depends on each compiler's keys, which
+        # cover more than the consulted facts (stage-b-reuse-keys.md); a
+        # deleted module relowers only its importer in btrcc.
+        assert incremental.lowered >= 1, incremental.lowered
+    if edit == "deleted-module":
+        assert not any(".unit-Extra-" in name for name in incremental.units)
+    if edit == "renamed-type":
+        assert not any("Point" in text for text in incremental.units.values())
+
+
+@pytest.mark.parametrize("edit", sorted(_EDITS))
+def test_both_compilers_emit_the_same_units_after_each_edit(edit: str, tmp_path, request):
+    """Clean builds of each edited program, through each compiler, are equal
+    unit for unit, and the program runs."""
+    root = tmp_path.resolve()
+    source = root / "program"
+    source.mkdir()
+    for name, text in _EDITS_PROGRAM.items():
+        (source / name).write_text(text)
+    _edit(source, _EDITS[edit])
+    builds = {
+        compiler: _build(_command(compiler, request), source, root / "out", root / f"cache-{compiler}")
+        for compiler in ("python", "btrc")
+    }
+    assert builds["python"].diagnostics == builds["btrc"].diagnostics
+    assert builds["python"].units.keys() == builds["btrc"].units.keys()
+    for name, text in builds["btrc"].units.items():
+        assert builds["python"].units[name] == text, name
+    executable = root / "program.exe"
+    compiler = host_c_compiler()
+    if compiler is None:
+        pytest.skip("a native C compiler is unavailable")
+    units = [str(path) for path in sorted((root / "out").glob("p*.c"))]
+    subprocess.run(
+        [*compiler, "-std=c11", "-w", *units, "-o", str(executable), "-lm", "-lpthread"],
+        check=True,
+        timeout=_BUILD_TIMEOUT,
+    )
+    completed = subprocess.run([str(executable)], capture_output=True, text=True, timeout=_BUILD_TIMEOUT)
+    assert completed.stdout.strip() == _EDIT_OUTPUTS[edit]

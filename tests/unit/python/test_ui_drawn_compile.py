@@ -24,20 +24,13 @@ from pathlib import Path
 import pytest
 
 from tests.harness.toolchains import C_COMPILE_TIMEOUT
+from tests.targets.android.gui import STDLIB_JAVA
 
 ROOT = Path(__file__).resolve().parents[3]
 NATIVE = ROOT / "src/stdlib/UI/Native"
 STRICT = ["-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic-errors"]
 WINDOWS = {"x64": "x86_64-windows-gnu", "arm64": "aarch64-windows-gnu"}
 ANDROID = {"arm64-v8a": "aarch64-linux-android29-clang", "x86_64": "x86_64-linux-android29-clang"}
-JAVA_ROOTS = [
-    "src/stdlib/UI/Native/Android/Java",
-    "src/stdlib/Hardware/Bluetooth/Android",
-    "src/stdlib/Hardware/USB/Android",
-    "src/stdlib/Hardware/Gamepad/Android",
-    "src/stdlib/System/FileSystem/Android",
-    "src/stdlib/Media/MIDI/Android",
-]
 
 
 # Nix's compiler wrappers and SDK variables break Apple's sanitizer runtimes.
@@ -117,7 +110,7 @@ def test_android_shim_java_compiles_against_the_platform(tmp_path):
     javac = shutil.which("javac")
     if not platforms or javac is None:
         pytest.skip("needs javac and an Android platform (ANDROID_HOME)")
-    files = sorted(path for root in JAVA_ROOTS for path in (ROOT / root).rglob("*.java"))
+    files = sorted(path for root in STDLIB_JAVA for path in root.rglob("*.java"))
     flags = ["-Xlint:all,-options", "-Werror", "-source", "11", "-target", "11"]
     compiled([javac, *flags, "-cp", platforms[-1], "-d", tmp_path, *files])
     assert (tmp_path / "dev/btrc/shim/ShimDrawn.class").is_file()

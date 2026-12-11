@@ -90,10 +90,13 @@ def test_runtime_catalog_owns_generated_provider_indexes() -> None:
 
     assert "self.catalog.helperProvidingType(identifier)" in references
     assert "self.catalog.helperProvidingObject(name)" in references
-    assert "((IRDeclarationPayload)node.payload).cType" in references
-    assert "((IRConversionPayload)node.payload).targetType" in references
-    assert "((IRNativePayload)node.payload).targetType" in references
-    assert "node.kind == IRK_VAR" in references
+    # collectNode walks the IR with `cur` and binds a native payload once.
+    assert "self.collectTypeProviderReferences(((IRDeclarationPayload)cur.payload).cType, used);" in references
+    assert "self.collectTypeProviderReferences(((IRConversionPayload)cur.payload).targetType, used);" in references
+    assert "var nat = (IRNativePayload)cur.payload;" in references
+    assert "self.collectTypeProviderReferences(nat.targetType, used);" in references
+    assert "self.collectTypeProviderReferences(parameters.get(index).cType, used);" in references
+    assert "if (cur.kind == IRK_VAR) {\n\t\t\t\tself.collectObjectProviderReference(cur.name, used);" in references
     assert "typeUsesArcCallbackAbi" not in references
     assert 'used.put("__btrc_arc_callback_types", true)' not in references
 

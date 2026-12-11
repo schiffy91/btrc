@@ -41,7 +41,7 @@ class ModuleKeyProbe {
 		var configured = data.get("native_defines");
 		for name in configured.keys() { defines.put(name, configured.get(name).asString()); }
 		string context = ModuleUnitCompiler.cacheContext(options, target, defines);
-		SHA256 digest = SHA256();
+		var digest = StringBuilder();
 		Vector<FeLine> lines = [];
 		Map<string, Vector<FeDependencyEdge>> outgoing = {};
 		var rows = data.get("lines");
@@ -50,11 +50,11 @@ class ModuleKeyProbe {
 			string path = row.at(0).asString();
 			int number = row.at(1).asInt();
 			string text = row.at(2).asString();
-			ModuleUnitCompiler.appendSourceLine(digest, path, number, text);
+			ModuleUnitCompiler.appendSourceLineWithPathField(digest, f"{path.length}:{path}", number, text);
 			lines.push(FeLine(text, path, number));
 			outgoing.put(path, []);
 		}
-		string source = digest.finish();
+		string source = SHA256.digest(digest.toString());
 		Map<string, Vector<string>> parents = {};
 		var resolved = FeResolvedSource("", "", "", lines, FeDependencyGraph(outgoing, parents), options.strictImports, 0, group, FeStdlibRootSnapshot([], []));
 		var program = Node();

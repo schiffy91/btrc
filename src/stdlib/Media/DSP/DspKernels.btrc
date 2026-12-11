@@ -597,7 +597,7 @@ struct DspMeterParams {
 @gpu(compute) void dspZeroFloats(ElementIndex element, ReadWriteBuffer<float> buf) { buf[element.index] = 0.0f; }
 
 /// Dynamics processor uniform block (Compressor / Limiter / Gate / De-Esser).
-struct DspDynamicsGpuParams {
+struct DspDynamicsGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -618,7 +618,7 @@ struct DspDynamicsGpuParams {
 };
 
 /// Parallel per-track dynamics processor (Compressor, Lookahead Limiter, Hysteresis Gate, De-Esser).
-@gpu(compute) void dspDynamicsProcess(ElementIndex trackIdx, DspDynamicsGpuParams params, ReadBuffer<float> input, ReadBuffer<float> sidechain, ReadWriteBuffer<float> output, ReadWriteBuffer<float> outPeakGrDb) {
+@gpu(compute) void dspDynamicsProcess(ElementIndex trackIdx, DspDynamicsGPUParams params, ReadBuffer<float> input, ReadBuffer<float> sidechain, ReadWriteBuffer<float> output, ReadWriteBuffer<float> outPeakGrDb) {
 	int t = trackIdx.index;
 	int trackBase = t * params.channels * params.frames;
 	float envDb = params.isGate != 0 ? -80.0f : 0.0f;
@@ -763,7 +763,7 @@ struct DspDynamicsGpuParams {
 }
 
 /// Fused multi-stage channel strip parameter bundle used by `CPUDSP` and decomposed into zero-spill passes on `GPUDSP`.
-struct DspChannelStripGpuParams {
+struct DspChannelStripGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -778,7 +778,7 @@ struct DspChannelStripGpuParams {
 	DspSvfCoeffs band1;
 	DspSvfCoeffs band2;
 	DspSvfCoeffs band3;
-	DspDynamicsGpuParams dyn;
+	DspDynamicsGPUParams dyn;
 	float drive;
 	float driveOutputGain;
 	float driveMix;
@@ -1103,7 +1103,7 @@ struct DspStripFinishParams {
 }
 
 /// Multi-voice modulated fractional delay uniform block (power-of-2 ring + block-exact parallel sub-blocks + persistent state).
-struct DspModDelayGpuParams {
+struct DspModDelayGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -1136,7 +1136,7 @@ struct DspModDelayGpuParams {
 
 /// Block-exact modulated delay Stage 1 (`subFrames * tracks * channels` parallel threads): Catmull-Rom multi-voice read & mix.
 /// When `useDamping == 0 && pingPong == 0`, also commits feedback directly to `workspace` in one single dispatch.
-@gpu(compute) void dspModDelayReadParallel(ElementIndex elemIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspModDelayReadParallel(ElementIndex elemIdx, DspModDelayGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf, ReadWriteBuffer<float> output) {
 	int idx = elemIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1190,7 +1190,7 @@ struct DspModDelayGpuParams {
 }
 
 /// Block-exact modulated delay Stage 2 (`tracks * channels` threads): 1-pole HF damping & delay-ring commit (non-ping-pong).
-@gpu(compute) void dspModDelayWriteFeedback(ElementIndex planeIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
+@gpu(compute) void dspModDelayWriteFeedback(ElementIndex planeIdx, DspModDelayGPUParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
 	int idx = planeIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1219,7 +1219,7 @@ struct DspModDelayGpuParams {
 }
 
 /// Block-exact modulated delay Stage 2b (`tracks` threads): stereo ping-pong 1-pole HF damping & cross-feedback ring commit.
-@gpu(compute) void dspModDelayWritePingPong(ElementIndex trackIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
+@gpu(compute) void dspModDelayWritePingPong(ElementIndex trackIdx, DspModDelayGPUParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf) {
 	int t = trackIdx.index;
 	int nTracks = params.tracks;
 	int bufLen = params.bufLen;
@@ -1260,7 +1260,7 @@ struct DspModDelayGpuParams {
 
 /// 2x-parallel per-`(channel, track)` non-ping-pong modulated delay (`t = idx % tracks`, `c = idx / tracks`)
 /// with coalesced SoA ring access, power-of-2 bitmask wrap, and trig-free quadrature phasor LFO.
-@gpu(compute) void dspModulatedDelayPlane(ElementIndex planeIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspModulatedDelayPlane(ElementIndex planeIdx, DspModDelayGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
 	int idx = planeIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1331,7 +1331,7 @@ struct DspModDelayGpuParams {
 }
 
 /// Parallel per-track modulated Catmull-Rom cubic fractional delay (Ping-Pong and multichannel).
-@gpu(compute) void dspModulatedDelay(ElementIndex trackIdx, DspModDelayGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspModulatedDelay(ElementIndex trackIdx, DspModDelayGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> lpBuf, ReadWriteBuffer<float> output) {
 	int t = trackIdx.index;
 	int nTracks = params.tracks;
 	int bufLen = params.bufLen;
@@ -1511,7 +1511,7 @@ struct DspModDelayGpuParams {
 }
 
 /// 8-line modulated Walsh-Hadamard FDN reverb uniform block (16-byte-clean vector layout for WGSL/MSL/SPIR-V/PTX).
-struct DspReverbGpuParams {
+struct DspReverbGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -1547,7 +1547,7 @@ struct DspReverbGpuParams {
 };
 
 /// Block-exact FDN Stage 1: per-track pre-delay + 4-stage series allpass diffusion into coalesced SoA `diffBuf[f * tracks + t]`.
-@gpu(compute) void dspFdnPreAllpass(ElementIndex trackIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> diffBuf) {
+@gpu(compute) void dspFdnPreAllpass(ElementIndex trackIdx, DspReverbGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> diffBuf) {
 	int t = trackIdx.index;
 	int nTracks = params.tracks;
 	int trackSigBase = t * params.channels * params.frames;
@@ -1625,7 +1625,7 @@ struct DspReverbGpuParams {
 }
 
 /// Block-exact FDN Stage 2a (`subFrames * 8 * tracks` parallel threads): modulated linear-interpolated FDN delay-line reads with zero serial loop.
-@gpu(compute) void dspFdnReadRawParallel(ElementIndex elemIdx, DspReverbGpuParams params, ReadBuffer<float> workspace, ReadWriteBuffer<float> tapBuf) {
+@gpu(compute) void dspFdnReadRawParallel(ElementIndex elemIdx, DspReverbGPUParams params, ReadBuffer<float> workspace, ReadWriteBuffer<float> tapBuf) {
 	int idx = elemIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1651,7 +1651,7 @@ struct DspReverbGpuParams {
 }
 
 /// Block-exact FDN Stage 2b (`8 * tracks` threads): ultra-tight 3-op 1-pole HF damping LP filter & RT60 gain scale per FDN line.
-@gpu(compute) void dspFdnDampScale(ElementIndex lineTrackIdx, DspReverbGpuParams params, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> tapBuf) {
+@gpu(compute) void dspFdnDampScale(ElementIndex lineTrackIdx, DspReverbGPUParams params, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> tapBuf) {
 	int idx = lineTrackIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1671,7 +1671,7 @@ struct DspReverbGpuParams {
 
 /// Block-exact FDN Stage 3 (`subFrames * tracks` threads): massively parallel 8-point Walsh-Hadamard mixing,
 /// delay-line writeback, and stereo wet-tap accumulation (`t = idx % tracks, j = idx / tracks`).
-@gpu(compute) void dspFdnHadamardWrite(ElementIndex frameTrackIdx, DspReverbGpuParams params, ReadBuffer<float> diffBuf, ReadBuffer<float> tapBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf) {
+@gpu(compute) void dspFdnHadamardWrite(ElementIndex frameTrackIdx, DspReverbGPUParams params, ReadBuffer<float> diffBuf, ReadBuffer<float> tapBuf, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> wetBuf) {
 	int idx = frameTrackIdx.index;
 	int nTracks = params.tracks;
 	int t = idx % nTracks;
@@ -1743,7 +1743,7 @@ struct DspReverbGpuParams {
 }
 
 /// Block-exact FDN Stage 4: output 1-pole HPF and dry/wet mix (`2 * tracks` parallel threads for stereo, `tracks` otherwise).
-@gpu(compute) void dspFdnOutputHpfMix(ElementIndex elemIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspFdnOutputHpfMix(ElementIndex elemIdx, DspReverbGPUParams params, ReadBuffer<float> input, ReadBuffer<float> wetBuf, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
 	int idx = elemIdx.index;
 	int nTracks = params.tracks;
 	float dryMix = 1.0f - params.mix;
@@ -1800,7 +1800,7 @@ struct DspReverbGpuParams {
 }
 
 /// Fallback single-kernel 8-line FDN reverb for tiny-delay degenerate rooms where `safeBlock < 64`.
-@gpu(compute) void dspFdnReverb(ElementIndex trackIdx, DspReverbGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspFdnReverb(ElementIndex trackIdx, DspReverbGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> workspace, ReadWriteBuffer<float> reverbState, ReadWriteBuffer<float> output) {
 	int t = trackIdx.index;
 	int nTracks = params.tracks;
 	int trackSigBase = t * params.channels * params.frames;
@@ -2227,7 +2227,7 @@ struct DspFftDirStageParams {
 }
 
 /// ITU-R BS.1770-4 loudness and 4x true-peak metering parameters.
-struct DspLufsGpuParams {
+struct DspLufsGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -2241,7 +2241,7 @@ struct DspLufsGpuParams {
 };
 
 /// BS.1770-4 Stage 1+2 K-weighting filter per `(track, channel)` plane.
-@gpu(compute) void dspLufsKWeight(ElementIndex planeIdx, DspLufsGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> kWeighted) {
+@gpu(compute) void dspLufsKWeight(ElementIndex planeIdx, DspLufsGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> kWeighted) {
 	int base = planeIdx.index * params.frames;
 	DspBiquadCoeffs s1 = params.stage1;
 	DspBiquadCoeffs s2 = params.stage2;
@@ -2262,7 +2262,7 @@ struct DspLufsGpuParams {
 }
 
 /// Parallel 4x 48-tap polyphase FIR true-peak (1-load sliding shift register) and raw sum-of-squares RMS per `(track, chunk)`.
-@gpu(compute) void dspTruePeakRmsChunks(ElementIndex element, DspLufsGpuParams params, ReadBuffer<float> input, ReadWriteBuffer<float> chunkSumSq, ReadWriteBuffer<float> chunkTruePeak) {
+@gpu(compute) void dspTruePeakRmsChunks(ElementIndex element, DspLufsGPUParams params, ReadBuffer<float> input, ReadWriteBuffer<float> chunkSumSq, ReadWriteBuffer<float> chunkTruePeak) {
 	int idx = element.index;
 	int track = idx / params.chunksPerTrack;
 	int chunk = idx % params.chunksPerTrack;
@@ -2307,7 +2307,7 @@ struct DspLufsGpuParams {
 }
 
 /// Parallel 100 ms BS.1770-4 K-weighted channel-weighted mean-square sub-blocks per `(track, subBlock)`.
-@gpu(compute) void dspLufsSubBlocks(ElementIndex element, DspLufsGpuParams params, ReadBuffer<float> kWeighted, ReadWriteBuffer<float> subBlockEnergy) {
+@gpu(compute) void dspLufsSubBlocks(ElementIndex element, DspLufsGPUParams params, ReadBuffer<float> kWeighted, ReadWriteBuffer<float> subBlockEnergy) {
 	int idx = element.index;
 	int track = idx / params.numSubBlocks;
 	int sb = idx % params.numSubBlocks;
@@ -2336,7 +2336,7 @@ struct DspLufsGpuParams {
 }
 
 /// Finishes BS.1770-4 Integrated, Short-Term (3 s), Momentary (400 ms) LUFS, True Peak, and RMS dB per track (`6` floats/track).
-@gpu(compute) void dspLufsFinalize(ElementIndex trackIdx, DspLufsGpuParams params, ReadBuffer<float> chunkSumSq, ReadBuffer<float> chunkTruePeak, ReadBuffer<float> subBlockEnergy, ReadWriteBuffer<float> outMetrics) {
+@gpu(compute) void dspLufsFinalize(ElementIndex trackIdx, DspLufsGPUParams params, ReadBuffer<float> chunkSumSq, ReadBuffer<float> chunkTruePeak, ReadBuffer<float> subBlockEnergy, ReadWriteBuffer<float> outMetrics) {
 	int t = trackIdx.index;
 	int cBase = t * params.chunksPerTrack;
 	DspKahan totalSq = {0.0f, 0.0f};
@@ -2405,7 +2405,7 @@ struct DspLufsGpuParams {
 }
 
 /// TD-PSOLA pitch/formant resynthesis uniform block.
-struct DspPsolaGpuParams {
+struct DspPsolaGPUParams {
 	int tracks;
 	int channels;
 	int frames;
@@ -2441,7 +2441,7 @@ struct DspPsolaGpuParams {
 }
 
 /// Parallel gather-form asymmetric-COLA TD-PSOLA resynthesis (`tracks * channels * frames` threads, zero atomics).
-@gpu(compute) void dspPsolaSynth(ElementIndex element, DspPsolaGpuParams params, ReadBuffer<float> input, ReadBuffer<float> trackInfo, ReadBuffer<float> marks, ReadBuffer<float> zcrBuf, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspPsolaSynth(ElementIndex element, DspPsolaGPUParams params, ReadBuffer<float> input, ReadBuffer<float> trackInfo, ReadBuffer<float> marks, ReadBuffer<float> zcrBuf, ReadWriteBuffer<float> output) {
 	int idx = element.index;
 	int frame = idx % params.frames;
 	int plane = idx / params.frames;
@@ -2534,7 +2534,7 @@ struct DspOscBatchParams {
 };
 
 /// Parallel anti-aliased PolyBLEP/PolyBLAMP voice synthesizer (`tracks * channels * frames` threads).
-@gpu(compute) void dspRenderPolyBlep(ElementIndex element, DspOscBatchParams params, ReadBuffer<DspOscVoiceGpu> voices, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspRenderPolyBlep(ElementIndex element, DspOscBatchParams params, ReadBuffer<DspOscVoiceGPU> voices, ReadWriteBuffer<float> output) {
 	int idx = element.index;
 	int frame = idx % params.frames;
 	int plane = idx / params.frames;
@@ -2548,7 +2548,7 @@ struct DspOscBatchParams {
 	float acc = params.additive != 0 ? output[idx] : 0.0f;
 
 	for (int v = 0; v < params.voiceCount; v++) {
-		DspOscVoiceGpu voice = voices[v];
+		DspOscVoiceGPU voice = voices[v];
 		if (voice.trackIndex == track) {
 			float f0 = voice.frequencyHz;
 			float f1 = voice.endFrequencyHz;
@@ -2586,7 +2586,7 @@ struct DspSampleBatchParams {
 };
 
 /// Parallel 4-point Catmull-Rom Hermite sample playback engine (`dstTracks * dstChannels * dstFrames` threads).
-@gpu(compute) void dspResampleHermite(ElementIndex element, DspSampleBatchParams params, ReadBuffer<float> sourceBank, ReadBuffer<DspSampleVoiceGpu> voices, ReadWriteBuffer<float> output) {
+@gpu(compute) void dspResampleHermite(ElementIndex element, DspSampleBatchParams params, ReadBuffer<float> sourceBank, ReadBuffer<DspSampleVoiceGPU> voices, ReadWriteBuffer<float> output) {
 	int idx = element.index;
 	int frame = idx % params.dstFrames;
 	int plane = idx / params.dstFrames;
@@ -2598,7 +2598,7 @@ struct DspSampleBatchParams {
 	float acc = params.additive != 0 ? output[idx] : 0.0f;
 
 	for (int v = 0; v < params.voiceCount; v++) {
-		DspSampleVoiceGpu voice = voices[v];
+		DspSampleVoiceGPU voice = voices[v];
 		if (voice.targetTrack == track && voice.sourceTrack >= 0 && voice.sourceTrack < params.srcTracks) {
 			float r0 = voice.playbackRate;
 			float r1 = voice.endPlaybackRate;

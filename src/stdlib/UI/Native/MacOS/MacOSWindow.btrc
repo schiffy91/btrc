@@ -6,6 +6,7 @@ import Library.Interop.Callback;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IView;
 import Library.UI.Native.DisplayFrameRegistration;
+import Library.UI.Native.WindowModes;
 import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitText;
@@ -278,6 +279,7 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	private Vector<DisplayFrameRegistration> _displayFrameHandlers = [];
 	private bool _displayFrameActive = false;
 	private int _batchDepth = 0;
+	private WindowModeEvents _modes = WindowModeEvents();
 
 	public MacOSWindow(string title, double width, double height, MacOSRunLoopSignal? signal = null, MacOSViewContext? context = null, IScopeRetirer? scopeRetirer = null) {
 		self._window = null;
@@ -617,9 +619,62 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 			}
 			if (self._events.closeRequested) { self._events.closeRequested = false; if (self._window != null && !self._closing) { self.requestClose(WINDOW_CLOSE_NATIVE_REQUEST); } }
 			if (self._events.stateDirty || self._statePending || self._screenPending) { self.refreshViewState(); }
+			self.dispatchModes();
 			self.dispatchDisplayFrame();
 		}
 	}
+
+	/* Hands what AppKitWindowModes.m queued since the last turn to the mode and motion handlers. */
+	private void dispatchModes() {
+		var window = self._window;
+		if (window == null || !self.isOpen()) { return; }
+		bool fullScreenChanged = false;
+		while (window.btrcTakeModeChange()) {
+			int mode = window.btrcModeChangeMode();
+			int reason = window.btrcModeChangeReason();
+			if (mode < 0 || mode > (int)WINDOW_MODE_KEYBOARD_GRAB || reason < 0 || reason > (int)WINDOW_MODE_CHANGE_REFUSED) { continue; }
+			bool active = window.btrcModeChangeActive();
+			if (mode == (int)WINDOW_MODE_POINTER_LOCK && !active) { self._modes.dropMotion(); }
+			if (mode == (int)WINDOW_MODE_FULL_SCREEN) { fullScreenChanged = true; }
+			self._modes.note((WindowMode)mode, active, (WindowModeChangeReason)reason);
+		}
+		if (window.btrcTakePointerMotion()) { self._modes.noteMotion(window.btrcPointerMotionDeltaX(), window.btrcPointerMotionDeltaY(), window.btrcPointerMotionTimestampNs()); }
+		if (self._modes.hasPending()) { self._modes.deliver(); }
+		if (fullScreenChanged && self.isOpen()) { self.refreshViewState(); }
+	}
+
+	public bool supportsMode(WindowMode mode) { return self.nativeWindow().btrcSupportsMode((int)mode); }
+
+	private void requestMode(WindowMode mode, bool on, string name) {
+		var window = self.nativeWindow();
+		if (on && !window.btrcSupportsMode((int)mode)) { throw f"Window: this system has no {name}"; }
+		NSString? wakeName = self._signal != null ? self._signal.notificationName() : null;
+		window.btrcRequestMode((int)mode, on, wakeName);
+		/* A change the request made at once is delivered in the next turn. */
+		self._events.wake();
+	}
+
+	public void setFullScreen(bool fullScreen) { self.requestMode(WINDOW_MODE_FULL_SCREEN, fullScreen, "full screen"); }
+
+	public bool isFullScreen() { return self.isOpen() && self.nativeWindow().btrcModeActive((int)WINDOW_MODE_FULL_SCREEN); }
+
+	public void setPointerLock(bool locked) { self.requestMode(WINDOW_MODE_POINTER_LOCK, locked, "pointer lock"); }
+
+	public bool isPointerLocked() { return self.isOpen() && self.nativeWindow().btrcModeActive((int)WINDOW_MODE_POINTER_LOCK); }
+
+	public void setKeyboardGrab(bool grabbed) { self.requestMode(WINDOW_MODE_KEYBOARD_GRAB, grabbed, "keyboard grab"); }
+
+	public bool isKeyboardGrabbed() { return self.isOpen() && self.nativeWindow().btrcModeActive((int)WINDOW_MODE_KEYBOARD_GRAB); }
+
+	/* Changes the person makes are watched for from the first handler on. */
+	public ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner) {
+		var window = self.nativeWindow();
+		var registration = self._modes.onModeChanged(handler, owner, self._callbacks);
+		window.btrcWatchModesWithWakeNotification(self._signal != null ? self._signal.notificationName() : null);
+		return registration;
+	}
+
+	public ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner) { self.nativeWindow(); return self._modes.onPointerMotion(handler, owner, self._callbacks); }
 
 	private bool hasOpenDisplayFrameHandlers() {
 		for reg in self._displayFrameHandlers {
@@ -981,6 +1036,8 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 			self._closing = true; self._events.interceptClose = false; self._events.clearResizeTarget();
 			self._displayFrameActive = false;
 			window.btrcSetDisplayFrameActive(false, null);
+			/* Closing ends the window's modes without events and gives the pointer back. */
+			window.btrcEndModes();
 			var ownedScope = self._ownedScope;
 			self._ownedScope = null;
 			if (ownedScope != null) {

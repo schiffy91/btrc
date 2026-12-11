@@ -22,6 +22,14 @@
 //!
 //! @platform windows full State uses LocalAppData, cache uses its Cache directory,
 //! and configuration uses RoamingAppData.
+//! @platform web full The Linux roots under the page's `HOME`
+//! (`/home/web_user`) in Emscripten's in-memory file system. Resolving them
+//! registers them with the browser's storage (the origin private file system,
+//! else IndexedDB): a file or directory under them is saved when its
+//! descriptor is synced (`fsync`, which every durable and atomic write of
+//! `FileSystemHandles` does), and the next visit's resolve copies the saved
+//! files back, directories with mode 0700 and files 0600. Resolving fails with
+//! `FS_UNSUPPORTED` when the browser keeps no files for the page.
 //! @platform android full Resolves `Context.getFilesDir()`, `Context.getCacheDir()`,
 //! and `Context.getNoBackupFilesDir()` through JNI when the Activity Context is
 //! registered (failing with `FS_UNSUPPORTED` only outside an Android Context).
@@ -265,6 +273,18 @@ class ApplicationDirectoryResolver {
 		return ApplicationDirectoryResolve.Ok(ApplicationDirectoryRoots(state, cache, config));
 	}
 
+	/* The Linux roots under the HOME Emscripten gives the page
+	 * (/home/web_user), registered with the browser's storage, which
+	 * copies back what an earlier visit saved under them. */
+	private ApplicationDirectoryResolve resolveWeb(int maximumBytes) {
+		ApplicationDirectoryResolve resolved = self.resolveLinux(maximumBytes);
+		if (!resolved.ok()) { return resolved; }
+		ApplicationDirectoryRoots roots = resolved.value();
+		FileSystemError? kept = PlatformAppDirectoriesProvider.keepWeb([roots.stateRoot(), roots.cacheRoot(), roots.configRoot()]);
+		if (kept != null) { return ApplicationDirectoryResolve.Err(kept); }
+		return resolved;
+	}
+
 	private ApplicationDirectoryResolve resolveWindows(int maximumBytes) {
 		NativeAppDirResolve resolved = FileSystemHostProvider.resolveWindowsApplicationDirectories(maximumBytes);
 		if (!resolved.ok()) {
@@ -295,6 +315,7 @@ class ApplicationDirectoryResolver {
 		if (Platform.isLinux()) { return self.resolveLinux(maximumBytes); }
 		if (Platform.isWindows()) { return self.resolveWindows(maximumBytes); }
 		if (Platform.isAndroid()) { return self.resolveAndroid(maximumBytes); }
+		if (Platform.isWeb()) { return self.resolveWeb(maximumBytes); }
 		return self.rejected(FS_UNSUPPORTED, 0, "Application directories are not supported on this platform.");
 	}
 }

@@ -1,0 +1,84 @@
+/* A WakeLock is held from construction to close, only for the kinds the system
+ * has; a power subscription dispatches without blocking and closes cleanly. */
+
+import Library.System.Power;
+import Library.Testing.Expect;
+
+class Seen implements IPowerEventHandler {
+	public int count = 0;
+	public bool plausible = true;
+
+	public Seen() {}
+
+	public void onPowerEvent(PowerEvent event) {
+		self.count++;
+		if (event.batteryPercent < -1 || event.batteryPercent > 100 || !Power.reportsEvent(event.kind)) { self.plausible = false; }
+	}
+}
+
+void holdAndClose(WakeLockKind kind) {
+	if (!WakeLock.isSupported(kind)) {
+		bool refused = false;
+		try {
+			WakeLock missing = WakeLock(kind, "corpus wake lock");
+			missing.close();
+		} catch (string message) {
+			refused = message == "WakeLock: this system cannot hold that kind of lock";
+		}
+		Expect.isTrue(refused, "a kind the system lacks is refused, not faked");
+		return;
+	}
+	WakeLock held = WakeLock(kind, "corpus wake lock");
+	Expect.isTrue(held.isHeld(), "a new lock is held");
+	Expect.isTrue(held.kind() == kind, "the lock remembers its kind");
+	Expect.strEq(held.reason(), "corpus wake lock");
+	held.close();
+	Expect.isFalse(held.isHeld(), "a closed lock is not held");
+	held.close();
+	Expect.isFalse(held.isHeld(), "closing twice changes nothing");
+}
+
+void dropWhileHeld() {
+	if (!WakeLock.isSupported(WAKE_LOCK_SYSTEM)) { return; }
+	WakeLock first = WakeLock(WAKE_LOCK_SYSTEM, "corpus dropped lock");
+	WakeLock second = WakeLock(WAKE_LOCK_SYSTEM, "corpus second lock");
+	Expect.isTrue(first.isHeld() && second.isHeld(), "two locks are held at once");
+}
+
+int main() {
+	holdAndClose(WAKE_LOCK_DISPLAY);
+	holdAndClose(WAKE_LOCK_SYSTEM);
+	dropWhileHeld();
+
+	bool unnamed = false;
+	try {
+		WakeLock nameless = WakeLock(WAKE_LOCK_SYSTEM, "");
+		nameless.close();
+	} catch (string message) {
+		unnamed = message == "WakeLock: a reason is required";
+	}
+	Expect.isTrue(unnamed, "a lock needs a reason");
+
+	Expect.isTrue(Power.reportsEvent(POWER_EVENT_LID_CLOSED) == Power.reportsEvent(POWER_EVENT_LID_OPENED), "lid events come as a pair");
+	Expect.isTrue(Power.reportsEvent(POWER_EVENT_DISPLAY_OFF) == Power.reportsEvent(POWER_EVENT_DISPLAY_ON), "display events come as a pair");
+	int percent = Power.batteryPercent();
+	Expect.isTrue(percent >= -1 && percent <= 100, "the charge is a percentage or unknown");
+	PowerSource source = Power.source();
+	Expect.isTrue(source == POWER_SOURCE_UNKNOWN || source == POWER_SOURCE_EXTERNAL || source == POWER_SOURCE_BATTERY, "the source is one of the three");
+
+	Seen seen = Seen();
+	PowerSubscription events = Power.onPowerEvent(seen);
+	Expect.isTrue(events.isOpen(), "a new subscription listens");
+	int delivered = events.dispatch();
+	Expect.intEq((long long)delivered, (long long)seen.count, "dispatch counts what the handler received");
+	Expect.isTrue(seen.plausible, "only reported kinds with a sane charge arrive");
+	events.close();
+	Expect.isFalse(events.isOpen(), "a closed subscription does not listen");
+	Expect.intEq((long long)events.dispatch(), 0LL, "a closed subscription delivers nothing");
+	events.close();
+
+	PowerSubscription again = Power.onPowerEvent(seen);
+	Expect.isTrue(again.isOpen(), "a second subscription starts after the first closed");
+	print("PASS");
+	return 0;
+}

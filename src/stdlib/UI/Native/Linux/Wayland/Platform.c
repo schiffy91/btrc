@@ -132,9 +132,12 @@ int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow *w) { return btrcWaylandW
 long long btrcShimWindowDisplayId(BtrcShimWindow *w) { return btrcWaylandWindowDisplayId(w ? w->native : NULL); }
 void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow *w, bool active) { btrcWaylandWindowSetDisplayFrameActive(w ? w->native : NULL, active); }
 void btrcShimWindowSetCursor(BtrcShimWindow *w, int kind) { btrcWaylandWindowCursor(w->native, kind); }
-bool btrcShimWindowSetPixelCursor(BtrcShimWindow *w, const unsigned char *rgba, int width, int height, int hotX, int hotY) {
-    return btrcWaylandWindowPixelCursor(w ? w->native : NULL, rgba, width, height, hotX, hotY);
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow *w, const unsigned char *rgba, int width, int height, int hotX, int hotY, double scale) {
+    return btrcWaylandWindowPixelCursor(w ? w->native : NULL, rgba, width, height, hotX, hotY, scale);
 }
+bool btrcShimWindowSupportsMode(BtrcShimWindow *w, int mode) { return w && btrcWaylandWindowSupportsMode(w->native, mode); }
+void btrcShimWindowRequestMode(BtrcShimWindow *w, int mode, bool on) { if (w) { btrcWaylandWindowRequestMode(w->native, mode, on); } }
+bool btrcShimWindowModeActive(BtrcShimWindow *w, int mode) { return w && btrcWaylandWindowModeActive(w->native, mode); }
 void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow *w, bool enabled) { btrcWaylandWindowSetEdr(w ? w->native : NULL, enabled); }
 double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowCurrentEdrHeadroom(w ? w->native : NULL); }
 double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowPotentialEdrHeadroom(w ? w->native : NULL); }

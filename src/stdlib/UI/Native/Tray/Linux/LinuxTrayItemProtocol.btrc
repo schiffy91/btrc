@@ -1,0 +1,615 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.DBus.DBusMessage;
+import Library.Media.Image;
+import Library.UI.Native.Tray.TrayItemPeer;
+
+/* What one row of the served menu is. */
+enum LinuxTrayRowKind {
+	LINUX_TRAY_ROW_ACTION,
+	LINUX_TRAY_ROW_SEPARATOR,
+	LINUX_TRAY_ROW_SUBMENU
+};
+
+/* One row of the served menu. Its dbusmenu id is its place in the table plus one; 0 is the root. */
+class LinuxTrayRow {
+	public LinuxTrayRowKind kind;
+	public int id;
+	public string title;
+	public bool enabled;
+	public bool checked;
+	public int parent;
+
+	public LinuxTrayRow(LinuxTrayRowKind kind, int id, string title, bool enabled, bool checked, int parent) {
+		self.kind = kind;
+		self.id = id;
+		self.title = title;
+		self.enabled = enabled;
+		self.checked = checked;
+		self.parent = parent;
+	}
+}
+
+/* Collects the rows a source writes into the table a StatusNotifierItem serves. */
+class LinuxTrayRows implements ITrayMenuSink {
+	private Vector<LinuxTrayRow> _rows = [];
+	private Vector<int> _open = [];
+
+	public LinuxTrayRows() { self._open.push(0); }
+
+	private int innermost() { return self._open.get(self._open.length - 1); }
+
+	public void action(int id, string title, bool enabled, bool checked) { self._rows.push(LinuxTrayRow(LINUX_TRAY_ROW_ACTION, id, title, enabled, checked, self.innermost())); }
+
+	public void separator() { self._rows.push(LinuxTrayRow(LINUX_TRAY_ROW_SEPARATOR, 0, "", true, false, self.innermost())); }
+
+	public void openSubmenu(string title, bool enabled) {
+		self._rows.push(LinuxTrayRow(LINUX_TRAY_ROW_SUBMENU, 0, title, enabled, false, self.innermost()));
+		self._open.push(self._rows.length);
+	}
+
+	public void closeSubmenu() {
+		if (self._open.length < 2) { throw "A tray menu closed a submenu it never opened"; }
+		self._open.remove(self._open.length - 1);
+	}
+
+	public Vector<LinuxTrayRow> finish() {
+		if (self._open.length != 1) { throw "A tray menu left a submenu open"; }
+		return self._rows;
+	}
+}
+
+/* The StatusNotifierItem and com.canonical.dbusmenu objects of one tray item, as
+ * messages in and messages out. It owns no connection: LinuxTrayItem hands it the
+ * method calls that arrive and sends the replies and signals it produces, so the
+ * same code answers a host and the item's own readMenu and performAction. */
+class LinuxTrayItemProtocol {
+	private ITrayItemPeerEvents? _events;
+	private string _id;
+	private string _title = "";
+	private string _toolTip = "";
+	private Bytes _icon = Bytes();
+	private int _iconWidth = 0;
+	private int _iconHeight = 0;
+	private Vector<LinuxTrayRow> _rows = [];
+	private unsigned int _revision = 1u;
+	private unsigned int _loopSerial = 1u;
+	private Vector<DBusMessage> _signals = [];
+
+	class string itemPath() { return "/StatusNotifierItem"; }
+
+	class string menuPath() { return "/MenuBar"; }
+
+	class string itemInterface() { return "org.kde.StatusNotifierItem"; }
+
+	class string menuInterface() { return "com.canonical.dbusmenu"; }
+
+	/* The longest side of the picture a host is sent. Hosts draw tray icons far smaller. */
+	class int iconLimit() { return 128; }
+
+	public LinuxTrayItemProtocol(ITrayItemPeerEvents events, string id) {
+		self._events = events;
+		self._id = id.isEmpty() ? "application" : id;
+	}
+
+	/* After this no entry is reported any more. */
+	public void detach() { self._events = null; }
+
+	/* A dbusmenu label spends one underscore on marking the access key; two show one. */
+	class string escapeLabel(string title) { return title.replace("_", "__"); }
+
+	class string unescapeLabel(string label) { return label.replace("__", "_"); }
+
+	/* The name a host lists the item under: its title, or the program's name while it has none. */
+	private string shownTitle() { return self._title.isEmpty() ? self._id : self._title; }
+
+	private void announce(string member) { self._signals.push(DBusMessage.signal(LinuxTrayItemProtocol.itemPath(), LinuxTrayItemProtocol.itemInterface(), member)); }
+
+	/* The signals queued since the last call, oldest first. */
+	public Vector<DBusMessage> takeSignals() {
+		Vector<DBusMessage> taken = self._signals;
+		self._signals = [];
+		return taken;
+	}
+
+	public void setTitle(string title) {
+		if (title == self._title) { return; }
+		self._title = title;
+		self.announce("NewTitle");
+		self.announce("NewToolTip");  /* the tooltip carries the title too */
+	}
+
+	public void setToolTip(string text) {
+		if (text == self._toolTip) { return; }
+		self._toolTip = text;
+		self.announce("NewToolTip");
+	}
+
+	/* IconPixmap is ARGB32 in network byte order with straight alpha. A picture larger than
+	 * iconLimit is averaged down by a whole factor, weighting each color by its alpha. */
+	public void setIcon(Image? pixels) {
+		Bytes icon = Bytes();
+		int width = 0;
+		int height = 0;
+		if (pixels != null && !pixels.isEmpty()) {
+			int longest = pixels.width > pixels.height ? pixels.width : pixels.height;
+			int factor = (longest + LinuxTrayItemProtocol.iconLimit() - 1) / LinuxTrayItemProtocol.iconLimit();
+			width = (pixels.width + factor - 1) / factor;
+			height = (pixels.height + factor - 1) / factor;
+			unsigned char* source = pixels.data;
+			for (int y = 0; y < height; y++) {
+				for (int x = 0; x < width; x++) {
+					long long alpha = 0LL;
+					long long red = 0LL;
+					long long green = 0LL;
+					long long blue = 0LL;
+					long long count = 0LL;
+					for (int v = y * factor; v < (y + 1) * factor && v < pixels.height; v++) {
+						for (int u = x * factor; u < (x + 1) * factor && u < pixels.width; u++) {
+							int offset = (v * pixels.width + u) * 4;
+							long long a = (long long)source[offset + 3];
+							red += (long long)source[offset] * a;
+							green += (long long)source[offset + 1] * a;
+							blue += (long long)source[offset + 2] * a;
+							alpha += a;
+							count++;
+						}
+					}
+					icon.append((int)(alpha / count));
+					icon.append(alpha > 0LL ? (int)(red / alpha) : 0);
+					icon.append(alpha > 0LL ? (int)(green / alpha) : 0);
+					icon.append(alpha > 0LL ? (int)(blue / alpha) : 0);
+				}
+			}
+		}
+		self._icon = icon;
+		self._iconWidth = width;
+		self._iconHeight = height;
+		self.announce("NewIcon");
+	}
+
+	/* The picture a host is sent: its width, height and ARGB32 bytes, or 0, 0 and none. */
+	public int iconWidth() { return self._iconWidth; }
+
+	public int iconHeight() { return self._iconHeight; }
+
+	public Bytes iconBytes() { return self._icon; }
+
+	public void setRows(Vector<LinuxTrayRow> rows) {
+		self._rows = rows;
+		self._revision = self._revision + 1u;
+		DBusMessage signal = DBusMessage.signal(LinuxTrayItemProtocol.menuPath(), LinuxTrayItemProtocol.menuInterface(), "LayoutUpdated");
+		DBusWriter arguments = signal.writer();
+		arguments.appendUInt32(self._revision);
+		arguments.appendInt32(0);
+		self._signals.push(signal);
+	}
+
+	/* A theme icon stands in while the item has no picture of its own. */
+	private string iconName() { return self._iconWidth > 0 ? "" : "application-x-executable"; }
+
+	private void appendPixmaps(DBusWriter parent) {
+		DBusWriter variant = parent.openVariant("a(iiay)");
+		DBusWriter pixmaps = variant.openArray("(iiay)");
+		if (self._iconWidth > 0) {
+			DBusWriter pixmap = pixmaps.openStruct();
+			pixmap.appendInt32(self._iconWidth);
+			pixmap.appendInt32(self._iconHeight);
+			DBusWriter bytes = pixmap.openArray("y");
+			for (int index = 0; index < self._icon.length; index++) { bytes.appendByte(self._icon.get(index)); }
+			bytes.close();
+			pixmap.close();
+		}
+		pixmaps.close();
+		variant.close();
+	}
+
+	/* ToolTip is (icon name, icon pixmaps, title, description). */
+	private void appendToolTip(DBusWriter parent) {
+		DBusWriter variant = parent.openVariant("(sa(iiay)ss)");
+		DBusWriter tooltip = variant.openStruct();
+		tooltip.appendString("");
+		DBusWriter pixmaps = tooltip.openArray("(iiay)");
+		pixmaps.close();
+		tooltip.appendString(self.shownTitle());
+		tooltip.appendString(self._toolTip);
+		tooltip.close();
+		variant.close();
+	}
+
+	class void appendStringArray(DBusWriter parent) {
+		DBusWriter variant = parent.openVariant("as");
+		DBusWriter array = variant.openArray("s");
+		array.close();
+		variant.close();
+	}
+
+	/* One property of the item, as a variant. False when the item has no such property. */
+	private bool appendItemProperty(DBusWriter arguments, string name) {
+		if (name == "Category") { arguments.variantString("ApplicationStatus"); }
+		else if (name == "Id") { arguments.variantString(self._id); }
+		else if (name == "Title") { arguments.variantString(self.shownTitle()); }
+		else if (name == "Status") { arguments.variantString("Active"); }
+		else if (name == "IconName") { arguments.variantString(self.iconName()); }
+		else if (name == "IconPixmap") { self.appendPixmaps(arguments); }
+		else if (name == "IconThemePath") { arguments.variantString(""); }
+		else if (name == "ToolTip") { self.appendToolTip(arguments); }
+		else if (name == "ItemIsMenu") { arguments.variantBool(true); }
+		else if (name == "Menu") { arguments.variantObjectPath(LinuxTrayItemProtocol.menuPath()); }
+		else { return false; }
+		return true;
+	}
+
+	private bool appendMenuObjectProperty(DBusWriter arguments, string name) {
+		if (name == "Version") { arguments.variantUInt32(3u); }
+		else if (name == "Status") { arguments.variantString("normal"); }
+		else if (name == "TextDirection") { arguments.variantString("ltr"); }
+		else if (name == "IconThemePath") { LinuxTrayItemProtocol.appendStringArray(arguments); }
+		else { return false; }
+		return true;
+	}
+
+	private DBusMessage? propertiesReply(DBusMessage message, string path, string member) {
+		bool item = path == LinuxTrayItemProtocol.itemPath();
+		bool menu = path == LinuxTrayItemProtocol.menuPath();
+		if (!item && !menu) { return null; }
+		if (member == "GetAll") {
+			DBusMessage all = DBusMessage.methodReturn(message);
+			DBusWriter dictionary = all.writer().openArray("{sv}");
+			Vector<string> names = item ? ["Category", "Id", "Title", "Status", "IconName", "IconPixmap", "IconThemePath", "ToolTip", "ItemIsMenu", "Menu"] : ["Version", "Status", "TextDirection", "IconThemePath"];
+			for name in names {
+				DBusWriter entry = dictionary.openEntry(name);
+				if (item) { self.appendItemProperty(entry, name); }
+				else { self.appendMenuObjectProperty(entry, name); }
+				entry.close();
+			}
+			dictionary.close();
+			return all;
+		}
+		if (member != "Get") { return null; }
+		/* Get(interface, property): each object here has one interface, so only the name decides. */
+		DBusReader request = message.reader();
+		string name = "";
+		if (request.type() != DBUS_TYPE_INVALID && request.next()) { name = request.readString(); }
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		bool known = item ? self.appendItemProperty(reply.writer(), name) : self.appendMenuObjectProperty(reply.writer(), name);
+		if (known) { return reply; }
+		return DBusMessage.error(message, "org.freedesktop.DBus.Error.UnknownProperty", "Unknown property on the tray item");
+	}
+
+	private DBusMessage introspectReply(DBusMessage message, string path) {
+		string body = "";
+		if (path == LinuxTrayItemProtocol.itemPath()) {
+			body = "<interface name=\"org.kde.StatusNotifierItem\">" + "<property name=\"Category\" type=\"s\" access=\"read\"/><property name=\"Id\" type=\"s\" access=\"read\"/>" + "<property name=\"Title\" type=\"s\" access=\"read\"/><property name=\"Status\" type=\"s\" access=\"read\"/>" + "<property name=\"IconName\" type=\"s\" access=\"read\"/><property name=\"IconPixmap\" type=\"a(iiay)\" access=\"read\"/><property name=\"IconThemePath\" type=\"s\" access=\"read\"/>" + "<property name=\"ToolTip\" type=\"(sa(iiay)ss)\" access=\"read\"/><property name=\"ItemIsMenu\" type=\"b\" access=\"read\"/>" + "<property name=\"Menu\" type=\"o\" access=\"read\"/>" + "<method name=\"Activate\"><arg name=\"x\" type=\"i\" direction=\"in\"/><arg name=\"y\" type=\"i\" direction=\"in\"/></method>" + "<method name=\"SecondaryActivate\"><arg name=\"x\" type=\"i\" direction=\"in\"/><arg name=\"y\" type=\"i\" direction=\"in\"/></method>" + "<method name=\"ContextMenu\"><arg name=\"x\" type=\"i\" direction=\"in\"/><arg name=\"y\" type=\"i\" direction=\"in\"/></method>" + "<method name=\"Scroll\"><arg name=\"delta\" type=\"i\" direction=\"in\"/><arg name=\"orientation\" type=\"s\" direction=\"in\"/></method>" + "<signal name=\"NewTitle\"/><signal name=\"NewIcon\"/><signal name=\"NewToolTip\"/>" + "</interface>";
+		} else if (path == LinuxTrayItemProtocol.menuPath()) {
+			body = "<interface name=\"com.canonical.dbusmenu\">" + "<property name=\"Version\" type=\"u\" access=\"read\"/><property name=\"Status\" type=\"s\" access=\"read\"/>" + "<property name=\"TextDirection\" type=\"s\" access=\"read\"/><property name=\"IconThemePath\" type=\"as\" access=\"read\"/>" + "<method name=\"GetLayout\"><arg name=\"parentId\" type=\"i\" direction=\"in\"/><arg name=\"recursionDepth\" type=\"i\" direction=\"in\"/>" + "<arg name=\"propertyNames\" type=\"as\" direction=\"in\"/><arg name=\"revision\" type=\"u\" direction=\"out\"/><arg name=\"layout\" type=\"(ia{sv}av)\" direction=\"out\"/></method>" + "<method name=\"GetGroupProperties\"><arg name=\"ids\" type=\"ai\" direction=\"in\"/><arg name=\"propertyNames\" type=\"as\" direction=\"in\"/><arg name=\"properties\" type=\"a(ia{sv})\" direction=\"out\"/></method>" + "<method name=\"GetProperty\"><arg name=\"id\" type=\"i\" direction=\"in\"/><arg name=\"name\" type=\"s\" direction=\"in\"/><arg name=\"value\" type=\"v\" direction=\"out\"/></method>" + "<method name=\"Event\"><arg name=\"id\" type=\"i\" direction=\"in\"/><arg name=\"eventId\" type=\"s\" direction=\"in\"/><arg name=\"data\" type=\"v\" direction=\"in\"/><arg name=\"timestamp\" type=\"u\" direction=\"in\"/></method>" + "<method name=\"EventGroup\"><arg name=\"events\" type=\"a(isvu)\" direction=\"in\"/><arg name=\"idErrors\" type=\"ai\" direction=\"out\"/></method>" + "<method name=\"AboutToShow\"><arg name=\"id\" type=\"i\" direction=\"in\"/><arg name=\"needUpdate\" type=\"b\" direction=\"out\"/></method>" + "<method name=\"AboutToShowGroup\"><arg name=\"ids\" type=\"ai\" direction=\"in\"/><arg name=\"updatesNeeded\" type=\"ai\" direction=\"out\"/><arg name=\"idErrors\" type=\"ai\" direction=\"out\"/></method>" + "<signal name=\"LayoutUpdated\"><arg name=\"revision\" type=\"u\"/><arg name=\"parent\" type=\"i\"/></signal>" + "<signal name=\"ItemsPropertiesUpdated\"><arg name=\"updatedProps\" type=\"a(ia{sv})\"/><arg name=\"removedProps\" type=\"a(ias)\"/></signal>" + "</interface>";
+		}
+		string xml = "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">" + "<node>" + body + "<interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg name=\"data\" type=\"s\" direction=\"out\"/></method></interface>" + "<interface name=\"org.freedesktop.DBus.Properties\"><method name=\"Get\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/><arg type=\"v\" direction=\"out\"/></method>" + "<method name=\"GetAll\"><arg type=\"s\" direction=\"in\"/><arg type=\"a{sv}\" direction=\"out\"/></method></interface>" + "</node>";
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		reply.writer().appendString(xml);
+		return reply;
+	}
+
+	private bool knownNode(int id) { return id >= 0 && id <= self._rows.length; }
+
+	/* The properties of one row. A check mark is a toggle that is on; a row without one has no toggle. */
+	private void appendRowProperties(DBusWriter node, int id) {
+		DBusWriter properties = node.openArray("{sv}");
+		if (id == 0) {
+			properties.dictString("children-display", "submenu");
+		} else {
+			LinuxTrayRow row = self._rows.get(id - 1);
+			if (row.kind == LINUX_TRAY_ROW_SEPARATOR) {
+				properties.dictString("type", "separator");
+				properties.dictBool("visible", true);
+			} else {
+				properties.dictString("label", LinuxTrayItemProtocol.escapeLabel(row.title));
+				properties.dictBool("enabled", row.enabled);
+				properties.dictBool("visible", true);
+				if (row.kind == LINUX_TRAY_ROW_SUBMENU) { properties.dictString("children-display", "submenu"); }
+				if (row.checked) {
+					properties.dictString("toggle-type", "checkmark");
+					properties.dictInt32("toggle-state", 1);
+				}
+			}
+		}
+		properties.close();
+	}
+
+	private void appendLayoutNode(DBusWriter parent, int id, int depth) {
+		DBusWriter node = parent.openStruct();
+		node.appendInt32(id);
+		self.appendRowProperties(node, id);
+		DBusWriter children = node.openArray("v");
+		if (depth != 0) {
+			for (int index = 0; index < self._rows.length; index++) {
+				if (self._rows.get(index).parent != id) { continue; }
+				DBusWriter variant = children.openVariant("(ia{sv}av)");
+				self.appendLayoutNode(variant, index + 1, depth < 0 ? -1 : depth - 1);
+				variant.close();
+			}
+		}
+		children.close();
+		node.close();
+	}
+
+	/* GetLayout(parentId, recursionDepth, propertyNames) -> (revision, layout). */
+	private DBusMessage? layoutReply(DBusMessage message) {
+		DBusReader request = message.reader();
+		if (request.type() == DBUS_TYPE_INVALID) { return null; }
+		int id = request.readInt32();
+		if (!request.next()) { return null; }
+		int depth = request.readInt32();
+		if (!self.knownNode(id)) { return DBusMessage.error(message, "com.canonical.dbusmenu.Error.InvalidMenuItem", "Unknown menu node"); }
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		DBusWriter arguments = reply.writer();
+		arguments.appendUInt32(self._revision);
+		self.appendLayoutNode(arguments, id, depth);
+		return reply;
+	}
+
+	/* GetGroupProperties(ids, propertyNames): no ids asks for every row. */
+	private DBusMessage groupPropertiesReply(DBusMessage message) {
+		Vector<int> wanted = [];
+		DBusReader request = message.reader();
+		if (request.type() == DBUS_TYPE_ARRAY) {
+			DBusReader ids = request.recurse();
+			while (ids.type() == DBUS_TYPE_INT32) {
+				wanted.push(ids.readInt32());
+				ids.next();
+			}
+		}
+		if (wanted.length == 0) {
+			for (int index = 0; index < self._rows.length; index++) { wanted.push(index + 1); }
+		}
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		DBusWriter array = reply.writer().openArray("(ia{sv})");
+		for id in wanted {
+			if (!self.knownNode(id)) { continue; }
+			DBusWriter node = array.openStruct();
+			node.appendInt32(id);
+			self.appendRowProperties(node, id);
+			node.close();
+		}
+		array.close();
+		return reply;
+	}
+
+	/* GetProperty(id, name) -> v, typed as GetLayout reports the same property. */
+	private DBusMessage propertyReply(DBusMessage message) {
+		DBusReader request = message.reader();
+		int id = -1;
+		string name = "";
+		if (request.type() != DBUS_TYPE_INVALID) {
+			id = request.readInt32();
+			if (request.next()) { name = request.readString(); }
+		}
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		DBusWriter arguments = reply.writer();
+		bool known = self.knownNode(id);
+		if (known && id == 0) {
+			known = name == "children-display";
+			if (known) { arguments.variantString("submenu"); }
+		} else if (known) {
+			LinuxTrayRow row = self._rows.get(id - 1);
+			bool separator = row.kind == LINUX_TRAY_ROW_SEPARATOR;
+			if (name == "visible") { arguments.variantBool(true); }
+			else if (name == "type" && separator) { arguments.variantString("separator"); }
+			else if (name == "label" && !separator) { arguments.variantString(LinuxTrayItemProtocol.escapeLabel(row.title)); }
+			else if (name == "enabled" && !separator) { arguments.variantBool(row.enabled); }
+			else if (name == "children-display" && row.kind == LINUX_TRAY_ROW_SUBMENU) { arguments.variantString("submenu"); }
+			else if (name == "toggle-type" && row.checked) { arguments.variantString("checkmark"); }
+			else if (name == "toggle-state" && row.checked) { arguments.variantInt32(1); }
+			else { known = false; }
+		}
+		if (known) { return reply; }
+		return DBusMessage.error(message, "org.freedesktop.DBus.Error.UnknownProperty", "Unknown menu property on the tray item");
+	}
+
+	/* Whether a click can reach the row: it is an enabled entry and every submenu above it is enabled. */
+	private bool reachable(int id) {
+		if (id < 1 || id > self._rows.length) { return false; }
+		LinuxTrayRow row = self._rows.get(id - 1);
+		if (row.kind != LINUX_TRAY_ROW_ACTION || !row.enabled) { return false; }
+		int parent = row.parent;
+		while (parent != 0) {
+			LinuxTrayRow above = self._rows.get(parent - 1);
+			if (!above.enabled) { return false; }
+			parent = above.parent;
+		}
+		return true;
+	}
+
+	/* One (id, eventId) event. A click on a row that can be reached reports its entry.
+	 * False when the id names no menu node. */
+	private bool recordEvent(int id, string event) {
+		if (!self.knownNode(id)) { return false; }
+		var events = self._events;
+		if (event == "clicked" && events != null && self.reachable(id)) { events.entryChosen(self._rows.get(id - 1).id); }
+		return true;
+	}
+
+	/* Event(id, eventId, data, timestamp). */
+	private DBusMessage? eventReply(DBusMessage message) {
+		DBusReader request = message.reader();
+		if (request.type() == DBUS_TYPE_INVALID) { return null; }
+		int id = request.readInt32();
+		if (!request.next()) { return null; }
+		if (!self.recordEvent(id, request.readString())) { return DBusMessage.error(message, "com.canonical.dbusmenu.Error.InvalidMenuItem", "Unknown menu node"); }
+		return DBusMessage.methodReturn(message);
+	}
+
+	/* EventGroup(a(isvu) events) -> ai idErrors: libdbusmenu hosts send clicks here
+	 * and fall back to Event only on UnknownMethod. */
+	private DBusMessage? eventGroupReply(DBusMessage message) {
+		DBusReader request = message.reader();
+		if (request.type() != DBUS_TYPE_ARRAY) { return null; }
+		Vector<int> unknown = [];
+		DBusReader events = request.recurse();
+		while (events.type() == DBUS_TYPE_STRUCT) {
+			DBusReader event = events.recurse();
+			int id = event.readInt32();
+			string name = event.next() ? event.readString() : "";
+			if (!self.recordEvent(id, name)) { unknown.push(id); }
+			events.next();
+		}
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		DBusWriter errors = reply.writer().openArray("i");
+		for id in unknown { errors.appendInt32(id); }
+		errors.close();
+		return reply;
+	}
+
+	/* AboutToShowGroup(ids) -> (updatesNeeded, idErrors): the served layout is always current. */
+	private DBusMessage aboutToShowGroupReply(DBusMessage message) {
+		Vector<int> unknown = [];
+		DBusReader request = message.reader();
+		if (request.type() == DBUS_TYPE_ARRAY) {
+			DBusReader ids = request.recurse();
+			while (ids.type() == DBUS_TYPE_INT32) {
+				int id = ids.readInt32();
+				if (!self.knownNode(id)) { unknown.push(id); }
+				ids.next();
+			}
+		}
+		DBusMessage reply = DBusMessage.methodReturn(message);
+		DBusWriter arguments = reply.writer();
+		DBusWriter updates = arguments.openArray("i");
+		updates.close();
+		DBusWriter errors = arguments.openArray("i");
+		for id in unknown { errors.appendInt32(id); }
+		errors.close();
+		return reply;
+	}
+
+	private DBusMessage? menuReply(DBusMessage message, string member) {
+		if (member == "GetLayout") { return self.layoutReply(message); }
+		if (member == "GetGroupProperties") { return self.groupPropertiesReply(message); }
+		if (member == "GetProperty") { return self.propertyReply(message); }
+		if (member == "Event") { return self.eventReply(message); }
+		if (member == "EventGroup") { return self.eventGroupReply(message); }
+		if (member == "AboutToShowGroup") { return self.aboutToShowGroupReply(message); }
+		if (member == "AboutToShow") {
+			DBusMessage reply = DBusMessage.methodReturn(message);
+			reply.writer().appendBool(false);
+			return reply;
+		}
+		return null;
+	}
+
+	/* The reply to one method call on either object, or an error reply. Null for
+	 * anything that is not a method call. */
+	public DBusMessage? answer(DBusMessage message) {
+		if (message.type() != DBUS_MESSAGE_TYPE_METHOD_CALL) { return null; }
+		string path = message.path();
+		string iface = message.interfaceName();
+		string member = message.member();
+		DBusMessage? reply = null;
+		if (iface == "org.freedesktop.DBus.Introspectable" && member == "Introspect") {
+			reply = self.introspectReply(message, path);
+		} else if (iface == "org.freedesktop.DBus.Properties") {
+			reply = self.propertiesReply(message, path, member);
+		} else if (path == LinuxTrayItemProtocol.itemPath() && iface == LinuxTrayItemProtocol.itemInterface()) {
+			/* The item is its menu (ItemIsMenu), so the host opens the menu for every kind of click. */
+			if (member == "Activate" || member == "SecondaryActivate" || member == "ContextMenu" || member == "Scroll") { reply = DBusMessage.methodReturn(message); }
+		} else if (path == LinuxTrayItemProtocol.menuPath() && iface == LinuxTrayItemProtocol.menuInterface()) {
+			reply = self.menuReply(message, member);
+		}
+		if (reply == null) { return DBusMessage.error(message, "org.freedesktop.DBus.Error.UnknownMethod", "Unknown method on the tray item"); }
+		return reply;
+	}
+
+	/* A message as the other end of a connection receives it: marshalled and parsed again. */
+	private DBusMessage overWire(DBusMessage message) {
+		self._loopSerial = self._loopSerial + 1u;
+		Bytes? wire = message.marshal(self._loopSerial);
+		if (wire == null) { throw "Cannot marshal a tray item message"; }
+		DBusMessage? arrived = DBusMessage.parseBytes(wire);
+		if (arrived == null) { throw "Cannot parse a tray item message"; }
+		return arrived;
+	}
+
+	private DBusMessage menuCall(string member) { return DBusMessage.methodCall("", LinuxTrayItemProtocol.menuPath(), LinuxTrayItemProtocol.menuInterface(), member); }
+
+	/* Writes one node of a GetLayout reply, and the nodes under it, as menu rows. */
+	private void readNode(DBusReader node, ITrayMenuSink sink) {
+		DBusReader fields = node.recurse();
+		int id = fields.readInt32();
+		fields.next();
+		string label = "";
+		string type = "";
+		string display = "";
+		bool enabled = true;
+		int toggle = 0;
+		DBusReader entries = fields.recurse();
+		while (entries.type() == DBUS_TYPE_DICT_ENTRY) {
+			DBusReader entry = entries.recurse();
+			string key = entry.readString();
+			entry.next();
+			DBusReader value = entry.recurse();
+			if (key == "label") { label = value.readString(); }
+			else if (key == "type") { type = value.readString(); }
+			else if (key == "children-display") { display = value.readString(); }
+			else if (key == "enabled") { enabled = value.readBool(); }
+			else if (key == "toggle-state") { toggle = value.readInt32(); }
+			entries.next();
+		}
+		fields.next();
+		if (id != 0) {
+			if (type == "separator") { sink.separator(); return; }
+			if (display != "submenu") {
+				if (id < 1 || id > self._rows.length) { throw "The tray menu layout names an unknown row"; }
+				sink.action(self._rows.get(id - 1).id, LinuxTrayItemProtocol.unescapeLabel(label), enabled, toggle == 1);
+				return;
+			}
+			sink.openSubmenu(LinuxTrayItemProtocol.unescapeLabel(label), enabled);
+		}
+		DBusReader children = fields.recurse();
+		while (children.type() == DBUS_TYPE_VARIANT) {
+			self.readNode(children.recurse(), sink);
+			children.next();
+		}
+		if (id != 0) { sink.closeSubmenu(); }
+	}
+
+	/* The menu as a host learns it: a GetLayout call for the whole tree, answered by the
+	 * same code and decoded from the reply's bytes. The entry ids come from the row table,
+	 * since dbusmenu numbers rows itself. */
+	public void readMenu(ITrayMenuSink sink) {
+		DBusMessage call = self.menuCall("GetLayout");
+		DBusWriter arguments = call.writer();
+		arguments.appendInt32(0);
+		arguments.appendInt32(-1);
+		DBusWriter names = arguments.openArray("s");
+		names.close();
+		DBusMessage? answered = self.answer(self.overWire(call));
+		if (answered == null) { throw "The tray menu did not answer GetLayout"; }
+		DBusMessage reply = self.overWire(answered);
+		if (reply.type() != DBUS_MESSAGE_TYPE_METHOD_RETURN) { throw "The tray menu refused GetLayout: " + reply.errorMessage(); }
+		DBusReader result = reply.reader();
+		if (result.type() != DBUS_TYPE_UINT32 || !result.next() || result.type() != DBUS_TYPE_STRUCT) { throw "The tray menu layout is malformed"; }
+		self.readNode(result, sink);
+	}
+
+	/* Chooses the entry with the application's `id` by sending the menu the Event a host
+	 * sends for a click. False when no row has the id or a click could not reach it. */
+	public bool perform(int id) {
+		int node = 0;
+		for (int index = 0; index < self._rows.length && node == 0; index++) {
+			LinuxTrayRow row = self._rows.get(index);
+			if (row.kind == LINUX_TRAY_ROW_ACTION && row.id == id) { node = index + 1; }
+		}
+		if (node == 0 || !self.reachable(node)) { return false; }
+		DBusMessage call = self.menuCall("Event");
+		DBusWriter arguments = call.writer();
+		arguments.appendInt32(node);
+		arguments.appendString("clicked");
+		DBusWriter data = arguments.openVariant("i");
+		data.appendInt32(0);
+		data.close();
+		arguments.appendUInt32(0u);
+		DBusMessage? answered = self.answer(self.overWire(call));
+		return answered != null && answered.type() == DBUS_MESSAGE_TYPE_METHOD_RETURN;
+	}
+}

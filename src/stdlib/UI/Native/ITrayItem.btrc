@@ -1,0 +1,114 @@
+//! An item in the desktop's status area with a menu whose entries call back into the program.
+//!
+//! `GUI.createTrayItem()` makes one where `GUI.supportsTrayItems()` is true: a
+//! status item in the macOS menu bar, an icon in the Windows notification area, or
+//! a StatusNotifierItem on the Linux session bus. Its menu is an ordinary `Menu`
+//! and its choices reach an `IMenuHandler` on the UI executor, as the choices of a
+//! menu bar or a context menu do.
+//!
+//! @platform ios unsupported iOS has no status area for applications; `GUI.supportsTrayItems()` returns false and `GUI.createTrayItem()` throws.
+//! @platform android unsupported Android has no status area an application can put a menu in; `GUI.supportsTrayItems()` returns false and `GUI.createTrayItem()` throws.
+//! @platform web unsupported Browsers give a page no system tray; `GUI.supportsTrayItems()` returns false and `GUI.createTrayItem()` throws.
+
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.Menu;
+
+/// One item in the desktop's status area. Every method belongs to the UI thread.
+///
+/// A new item is hidden and empty: give it a title or an icon and a menu, then
+/// call `setVisible(true)`. A click on the item opens its menu on every desktop;
+/// the item has no click action of its own. `GUI.close()` closes the items that
+/// are still open.
+///
+/// The menu is a `Menu` of actions, separators and submenus with enabled and
+/// checked states. Key equivalents are not shown in a tray menu, and a menu with
+/// a standard edit item is refused: a tray menu has no text to edit.
+///
+/// @example Show an item with a menu
+/// ```btrc no-run
+/// import Library.Interop.Callback;
+/// import Library.UI.Native;
+/// import Library.UI.Native.ITrayItem;
+/// import Library.UI.Native.Menu;
+///
+/// class Chosen implements IMenuHandler {
+///     public void menuItemChosen(int id) { if (id == 2) { GUI.requestQuit(); } }
+/// }
+///
+/// int main() {
+///     GUI.initialize();
+///     if (!GUI.supportsTrayItems()) { GUI.close(); return 0; }
+///     var scope = CallbackScope();
+///     var item = GUI.createTrayItem();
+///     item.setTitle("Sync");
+///     item.setMenu(Menu().add(1, "Paused", true, true).addSeparator().add(2, "Quit"));
+///     item.onAction(Chosen(), scope);
+///     item.setVisible(true);
+///     GUI.run();
+///     scope.cancel();
+///     return 0;
+/// }
+/// ```
+interface ITrayItem {
+	/// Sets the item's title.
+	///
+	/// @platform linux partial A StatusNotifierItem host draws the icon only. The title is the item's name in the host's own lists and in its tooltip.
+	/// @platform windows partial The notification area draws the icon only. The title is the tooltip until `setToolTip` gives one.
+	void setTitle(string title);
+	/// Sets the text shown while the pointer rests on the item; an empty text removes it.
+	///
+	/// @platform windows partial Windows keeps the first 127 UTF-16 units of the text.
+	void setToolTip(string text);
+	/// Sets the item's picture from RGBA pixels, or removes it with null. The item
+	/// copies the pixels before the call returns.
+	///
+	/// A template picture is one the bar recolors for its own background and
+	/// state: only its alpha matters. Without a picture macOS shows the title
+	/// alone, and Windows and Linux show a generic application icon.
+	///
+	/// @param pixels the picture; about 36 pixels high suits every desktop
+	/// @param asTemplate whether the system may recolor the picture
+	/// @platform linux partial `asTemplate` has no effect: the host draws the pixels as given, so choose a color that reads on the user's panel.
+	/// @platform windows partial `asTemplate` has no effect: the notification area draws the pixels as given, scaled to its small icon size.
+	void setIcon(Image? pixels, bool asTemplate);
+	/// Shows or hides the item.
+	///
+	/// @throws when the desktop has nowhere to show the item; on Linux, when the session bus has no StatusNotifierWatcher
+	/// @platform linux partial Showing registers with the session's StatusNotifierWatcher, waiting on the UI thread for the bus's answers, and hiding leaves the bus. If the bus is lost later the item hides itself; `isVisible()` then returns false and `setVisible(true)` tries again.
+	void setVisible(bool visible);
+	/// Whether the system is showing the item now.
+	bool isVisible();
+	/// Replaces the item's menu, or removes it with null. The item copies the menu:
+	/// later edits to `menu` change nothing shown.
+	///
+	/// @throws when the menu fails `Menu.validate()` or holds a standard edit item
+	void setMenu(Menu? menu);
+	/// Registers the receiver of the menu's choices under `owner`.
+	///
+	/// A choice is delivered on the UI executor after the system has closed the
+	/// menu, never inside its tracking. Cancelling the registration drops choices
+	/// that are still queued. Cancel it before registering another receiver.
+	///
+	/// @returns the registration; the item's `close` cancels it too
+	/// @throws when the item is closed or already has a receiver
+	ICallbackRegistration onAction(IMenuHandler handler, CallbackScope owner);
+	/// The menu the system holds for the item now, read back from the native
+	/// objects and not from the `Menu` that `setMenu` was given. Every entry and
+	/// submenu under a disabled submenu reads as disabled, as AppKit reports it and
+	/// as a click finds it.
+	///
+	/// @returns a new menu; empty when the item has none
+	/// @platform linux partial The menu lives in this process and a host asks for it over D-Bus, so this is the layout the item serves, not a host's copy of it.
+	Menu nativeMenu();
+	/// Chooses an entry through the item's own native dispatch, as a click on it
+	/// would, for tests and automation. The choice reaches the receiver the same
+	/// way a click's does.
+	///
+	/// @returns false when no action has this id, or it or a submenu above it is disabled
+	bool performAction(int id);
+	/// Whether the item has not been closed.
+	bool isOpen();
+	/// Removes the item from the status area and cancels its receiver. Safe to call again.
+	void close();
+}

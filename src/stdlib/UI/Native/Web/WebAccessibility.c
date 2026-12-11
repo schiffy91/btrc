@@ -5,7 +5,7 @@
 #include <emscripten.h>
 #include <stdlib.h>
 
-EM_JS(void, btrcJsAriaInstall, (void), {
+EM_JS(void, btrcJsAriaInstallState, (void), {
 	if (typeof window === "undefined" || window.__btrcAria) return;
 	var roles = ["group", "button", "checkbox", "radio", "switch", "slider", "", "textbox", "link", "img", "list", "listitem",
 		"heading", "tab", "tablist", "menuitem", "region", "progressbar", "dialog"];
@@ -75,96 +75,119 @@ EM_JS(void, btrcJsAriaInstall, (void), {
 			m.root.style.height = canvas.offsetHeight + "px";
 		},
 		ordered: function(m) { return Array.prototype.slice.call(m.root.querySelectorAll("[data-btrc-key]")); },
-		commit: function(m) {
-			a.place(m);
-			var keep = Object.create(null);
-			var byKey = Object.create(null);
-			m.pending.forEach(function(n) { byKey[n.key] = n; });
-			var focus = null;
-			m.syncing = true;
-			m.pending.forEach(function(n) {
-				var el = m.nodes[n.key];
-				if (!el) {
-					el = document.createElement("div");
-					el.dataset.btrcKey = n.key;
-					el.style.position = "absolute";
-					el.style.boxSizing = "border-box";
-					el.style.overflow = "hidden";
-					el.style.whiteSpace = "nowrap";
-					el.style.color = "transparent";
-					a.bind(m, el);
-					m.nodes[n.key] = el;
-				}
-				keep[n.key] = true;
-				var parent = byKey[n.parent] ? m.nodes[n.parent] : m.root;
-				var px = byKey[n.parent] ? byKey[n.parent].x : 0;
-				var py = byKey[n.parent] ? byKey[n.parent].y : 0;
-				if (el.parentNode !== parent || parent.lastElementChild !== el) parent.appendChild(el);
-				el.style.left = (n.x - px) + "px";
-				el.style.top = (n.y - py) + "px";
-				el.style.width = n.width + "px";
-				el.style.height = n.height + "px";
-				el.dataset.btrcRole = String(n.role);
-				var role = roles[n.role] || "";
-				if (role) el.setAttribute("role", role); else el.removeAttribute("role");
-				var interactive = [1, 2, 3, 4, 5, 7, 8, 11, 13, 15].indexOf(n.role) >= 0;
-				var disabled = (n.state & 1) !== 0;
-				el.tabIndex = interactive && !disabled ? 0 : -1;
-				if (disabled) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
-				if (n.hint) el.setAttribute("aria-description", n.hint); else el.removeAttribute("aria-description");
-				var text = "";
-				if (n.role === 6) {
-					text = n.value || n.label;
-					if (n.value && n.label) el.setAttribute("aria-label", n.label); else el.removeAttribute("aria-label");
-				} else {
-					if (n.label) el.setAttribute("aria-label", n.label); else el.removeAttribute("aria-label");
-					if (n.role === 7) text = n.value;
-				}
-				var own = null;
-				for (var c = el.firstChild; c; c = c.nextSibling) { if (c.nodeType === 3) { own = c; break; } }
-				if (text) {
-					if (!own) { own = document.createTextNode(""); el.insertBefore(own, el.firstChild); }
-					if (own.data !== text) own.data = text;
-				} else if (own) {
-					el.removeChild(own);
-				}
-				var checkable = n.role === 2 || n.role === 3 || n.role === 4;
-				var checked = (n.state & 16) ? "mixed" : ((n.state & 8) ? "true" : "false");
-				if (checkable) el.setAttribute("aria-checked", checked); else el.removeAttribute("aria-checked");
-				if (n.role === 1 && (n.state & 8)) el.setAttribute("aria-pressed", "true"); else el.removeAttribute("aria-pressed");
-				if (n.state & 4) el.setAttribute("aria-selected", "true");
-				else if (n.role === 13 || n.role === 11) el.setAttribute("aria-selected", "false");
-				else el.removeAttribute("aria-selected");
-				if (n.state & 32) el.setAttribute("aria-expanded", "true");
-				else if (n.state & 64) el.setAttribute("aria-expanded", "false");
-				else el.removeAttribute("aria-expanded");
-				if (n.role === 12) el.setAttribute("aria-level", "2"); else el.removeAttribute("aria-level");
-				if (n.role === 18) el.setAttribute("aria-modal", "true"); else el.removeAttribute("aria-modal");
-				if (n.role === 5 || n.role === 17) {
-					el.setAttribute("aria-valuemin", String(n.minimum));
-					el.setAttribute("aria-valuemax", String(n.maximum));
-					el.setAttribute("aria-valuenow", String(n.current));
-					if (n.value) el.setAttribute("aria-valuetext", n.value); else el.removeAttribute("aria-valuetext");
-				} else {
-					["aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"].forEach(function(name) { el.removeAttribute(name); });
-				}
-				if (n.state & 2) focus = el;
-			});
-			Object.keys(m.nodes).forEach(function(key) {
-				if (keep[key]) return;
-				var el = m.nodes[key];
-				if (el.parentNode) el.parentNode.removeChild(el);
-				delete m.nodes[key];
-			});
-			var active = document.activeElement;
-			var mine = !active || active === document.body || active === m.element || m.root.contains(active);
-			if (focus && mine && active !== focus) focus.focus({preventScroll: true});
-			m.syncing = false;
-			m.pending = [];
-		}
 	};
 	window.__btrcAria = a;
 });
+
+/* An element's role, name, text and states from its node. */
+EM_JS(void, btrcJsAriaInstallAttributes, (void), {
+	var a = window.__btrcAria;
+	if (a.attributes) return;
+	var roles = a.roles;
+	a.attributes = function(el, n) {
+		el.dataset.btrcRole = String(n.role);
+		var role = roles[n.role] || "";
+		if (role) el.setAttribute("role", role); else el.removeAttribute("role");
+		var interactive = [1, 2, 3, 4, 5, 7, 8, 11, 13, 15].indexOf(n.role) >= 0;
+		var disabled = (n.state & 1) !== 0;
+		el.tabIndex = interactive && !disabled ? 0 : -1;
+		if (disabled) el.setAttribute("aria-disabled", "true"); else el.removeAttribute("aria-disabled");
+		if (n.hint) el.setAttribute("aria-description", n.hint); else el.removeAttribute("aria-description");
+		var text = "";
+		if (n.role === 6) {
+			text = n.value || n.label;
+			if (n.value && n.label) el.setAttribute("aria-label", n.label); else el.removeAttribute("aria-label");
+		} else {
+			if (n.label) el.setAttribute("aria-label", n.label); else el.removeAttribute("aria-label");
+			if (n.role === 7) text = n.value;
+		}
+		var own = null;
+		for (var c = el.firstChild; c; c = c.nextSibling) { if (c.nodeType === 3) { own = c; break; } }
+		if (text) {
+			if (!own) { own = document.createTextNode(""); el.insertBefore(own, el.firstChild); }
+			if (own.data !== text) own.data = text;
+		} else if (own) {
+			el.removeChild(own);
+		}
+		var checkable = n.role === 2 || n.role === 3 || n.role === 4;
+		var checked = (n.state & 16) ? "mixed" : ((n.state & 8) ? "true" : "false");
+		if (checkable) el.setAttribute("aria-checked", checked); else el.removeAttribute("aria-checked");
+		if (n.role === 1 && (n.state & 8)) el.setAttribute("aria-pressed", "true"); else el.removeAttribute("aria-pressed");
+		if (n.state & 4) el.setAttribute("aria-selected", "true");
+		else if (n.role === 13 || n.role === 11) el.setAttribute("aria-selected", "false");
+		else el.removeAttribute("aria-selected");
+		if (n.state & 32) el.setAttribute("aria-expanded", "true");
+		else if (n.state & 64) el.setAttribute("aria-expanded", "false");
+		else el.removeAttribute("aria-expanded");
+		if (n.role === 12) el.setAttribute("aria-level", "2"); else el.removeAttribute("aria-level");
+		if (n.role === 18) el.setAttribute("aria-modal", "true"); else el.removeAttribute("aria-modal");
+		if (n.role === 5 || n.role === 17) {
+			el.setAttribute("aria-valuemin", String(n.minimum));
+			el.setAttribute("aria-valuemax", String(n.maximum));
+			el.setAttribute("aria-valuenow", String(n.current));
+			if (n.value) el.setAttribute("aria-valuetext", n.value); else el.removeAttribute("aria-valuetext");
+		} else {
+			["aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"].forEach(function(name) { el.removeAttribute(name); });
+		}
+	};
+});
+
+/* Brings the mirror to the pending nodes: creates, moves and removes
+ * elements, and focuses the one the drawn view focuses. */
+EM_JS(void, btrcJsAriaInstallCommit, (void), {
+	var a = window.__btrcAria;
+	if (a.commit) return;
+	a.commit = function(m) {
+		a.place(m);
+		var keep = Object.create(null);
+		var byKey = Object.create(null);
+		m.pending.forEach(function(n) { byKey[n.key] = n; });
+		var focus = null;
+		m.syncing = true;
+		m.pending.forEach(function(n) {
+			var el = m.nodes[n.key];
+			if (!el) {
+				el = document.createElement("div");
+				el.dataset.btrcKey = n.key;
+				el.style.position = "absolute";
+				el.style.boxSizing = "border-box";
+				el.style.overflow = "hidden";
+				el.style.whiteSpace = "nowrap";
+				el.style.color = "transparent";
+				a.bind(m, el);
+				m.nodes[n.key] = el;
+			}
+			keep[n.key] = true;
+			var parent = byKey[n.parent] ? m.nodes[n.parent] : m.root;
+			var px = byKey[n.parent] ? byKey[n.parent].x : 0;
+			var py = byKey[n.parent] ? byKey[n.parent].y : 0;
+			if (el.parentNode !== parent || parent.lastElementChild !== el) parent.appendChild(el);
+			el.style.left = (n.x - px) + "px";
+			el.style.top = (n.y - py) + "px";
+			el.style.width = n.width + "px";
+			el.style.height = n.height + "px";
+			a.attributes(el, n);
+			if (n.state & 2) focus = el;
+		});
+		Object.keys(m.nodes).forEach(function(key) {
+			if (keep[key]) return;
+			var el = m.nodes[key];
+			if (el.parentNode) el.parentNode.removeChild(el);
+			delete m.nodes[key];
+		});
+		var active = document.activeElement;
+		var mine = !active || active === document.body || active === m.element || m.root.contains(active);
+		if (focus && mine && active !== focus) focus.focus({preventScroll: true});
+		m.syncing = false;
+		m.pending = [];
+	};
+});
+
+static void btrcJsAriaInstall(void) {
+	btrcJsAriaInstallState();
+	btrcJsAriaInstallAttributes();
+	btrcJsAriaInstallCommit();
+}
 
 EM_JS(int, btrcJsAriaOpen, (int elementId), {
 	var a = window.__btrcAria;

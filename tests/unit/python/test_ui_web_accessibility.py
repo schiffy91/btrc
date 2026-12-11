@@ -38,7 +38,7 @@ class Tree:
     """Chrome's full accessibility tree of the page, by role and name."""
 
     def __init__(self, devtools):
-        self.nodes = devtools.call("Accessibility.getFullAXTree")["nodes"]
+        self.nodes = devtools.send("Accessibility.getFullAXTree")["nodes"]
         self.by_id = {node["nodeId"]: node for node in self.nodes}
 
     def find(self, role, name):
@@ -82,9 +82,13 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
     toolchain = build(tmp_path)
     seen = {}
 
-    def drive(devtools):
-        devtools.call("Accessibility.enable")
-        devtools.call("DOM.enable")
+    def drive(devtools, url):
+        devtools.open(url)
+        # A page opened by navigation is not focused until something focuses
+        # it; focus emulation makes DOM.focus fire focus events from the start.
+        devtools.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        devtools.send("Accessibility.enable")
+        devtools.send("DOM.enable")
         devtools.wait_for("window.btrcReady === true")
         tree = Tree(devtools)
         group = tree.find("group", "Player")
@@ -103,23 +107,23 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
         seen["roles"] = [node["role"]["value"] for node in (group, play, volume, mute)]
 
         def element(node):
-            return devtools.call("DOM.resolveNode", {"backendNodeId": node["backendDOMNodeId"]})["object"]["objectId"]
+            return devtools.send("DOM.resolveNode", {"backendNodeId": node["backendDOMNodeId"]})["object"]["objectId"]
 
         def key(name, code):
             for kind in ("keyDown", "keyUp"):
-                devtools.call(
+                devtools.send(
                     "Input.dispatchKeyEvent", {"type": kind, "key": name, "code": name, "windowsVirtualKeyCode": code}
                 )
 
         # What a screen reader does: move focus to an element, activate it,
         # step a slider with the arrow keys, toggle a check box, dismiss a group.
-        devtools.call("DOM.focus", {"backendNodeId": play["backendDOMNodeId"]})
-        devtools.call(
+        devtools.send("DOM.focus", {"backendNodeId": play["backendDOMNodeId"]})
+        devtools.send(
             "Runtime.callFunctionOn", {"objectId": element(play), "functionDeclaration": "function() { this.click(); }"}
         )
-        devtools.call("DOM.focus", {"backendNodeId": volume["backendDOMNodeId"]})
+        devtools.send("DOM.focus", {"backendNodeId": volume["backendDOMNodeId"]})
         key("ArrowUp", 38)
-        devtools.call("DOM.focus", {"backendNodeId": mute["backendDOMNodeId"]})
+        devtools.send("DOM.focus", {"backendNodeId": mute["backendDOMNodeId"]})
         key(" ", 32)
         devtools.wait_for("document.querySelector('[aria-label=Volume]').getAttribute('aria-valuenow') === '6'")
         tree = Tree(devtools)
@@ -129,19 +133,19 @@ def test_drawn_elements_reach_chromes_accessibility_tree_and_text_input_arrives(
         assert "Playing" in tree.text()
 
         # What an input method does in the hidden textarea.
-        area = devtools.call("Runtime.evaluate", {"expression": "document.querySelector('[data-btrc-text-input]')"})[
+        area = devtools.send("Runtime.evaluate", {"expression": "document.querySelector('[data-btrc-text-input]')"})[
             "result"
         ]
-        devtools.call("DOM.focus", {"objectId": area["objectId"]})
-        devtools.call("Input.insertText", {"text": "café"})
-        devtools.call("Input.imeSetComposition", {"text": "に", "selectionStart": 1, "selectionEnd": 1})
-        devtools.call("Input.insertText", {"text": "日本"})
+        devtools.send("DOM.focus", {"objectId": area["objectId"]})
+        devtools.send("Input.insertText", {"text": "café"})
+        devtools.send("Input.imeSetComposition", {"text": "に", "selectionStart": 1, "selectionEnd": 1})
+        devtools.send("Input.insertText", {"text": "日本"})
         key("Backspace", 8)
         key("Enter", 13)
         devtools.wait_for("window.__btrcAria && window.__btrcAria.texts.length === 0")
         devtools.evaluate("window.btrcDone = true")
 
-    report = run_script(toolchain, tmp_path, "probe.js", body=CANVAS, timeout=120, driver=drive)
+    report = run_script(toolchain, tmp_path, "probe.js", body=CANVAS, timeout=120, devtools=drive)
     assert report.error is None, (report.error, report.output)
     assert report.status == 0, report.output
     assert seen["roles"] == ["group", "button", "slider", "checkbox"]

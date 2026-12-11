@@ -79,6 +79,7 @@ enum ValidationFactKind {
 	VALIDATION_GPU_TYPED_CALL = 19,
 	VALIDATION_CALLABLE_METHOD = 20,
 	VALIDATION_GPU_VALUE_CALL = 21,
+	VALIDATION_WEAK_TARGET = 22,
 };
 
 /* The per-declaration analysis passes a record covers, in program order:
@@ -723,6 +724,14 @@ class Analyzed {
 		self.warnings.push(SemanticWarning(message, site));
 		ValidationFact? fact = self.journalFact(VALIDATION_WARNING, site, null);
 		if (fact != null) { fact.detail = message; }
+	}
+
+	/* A weak reference's target class or interface, which then detaches its
+	 * weak references when it is destroyed. `site` is the weak declaration. */
+	public void recordWeakTarget(string base, Node site) {
+		self.weakTargetBases.put(base, true);
+		ValidationFact? fact = self.journalFact(VALIDATION_WEAK_TARGET, site, null);
+		if (fact != null) { fact.name = base; }
 	}
 
 	public void recordGenericConstructorType(Node call, Node type) {

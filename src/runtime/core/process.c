@@ -349,10 +349,18 @@ static pid_t __btrc_posix_spawn_cloexec(
     }
     if (error == 0)
         error = posix_spawnattr_setpgroup(&attributes, (pid_t)0);
+    /* Every signal starts at its default action in the child, including
+     * those this process ignores: a parent started as a background job
+     * ignores SIGINT and SIGQUIT, and a child that kept that would ignore an
+     * interrupt request. */
+    sigset_t defaults;
+    if (error == 0 && sigfillset(&defaults) != 0) error = errno;
+    if (error == 0)
+        error = posix_spawnattr_setsigdefault(&attributes, &defaults);
     if (error == 0)
         error = posix_spawnattr_setflags(
             &attributes, (short)(POSIX_SPAWN_CLOEXEC_DEFAULT
-                | POSIX_SPAWN_SETPGROUP));
+                | POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF));
     pid_t child = (pid_t)-1;
     if (error == 0)
         error = posix_spawn(
@@ -433,10 +441,11 @@ static pid_t __btrc_posix_spawn_cloexec(
         if (ok && cwd != NULL && cwd[0] != '\0' && chdir(cwd) != 0) ok = 0;
         if (ok && __btrc_linux_spawn_close_except(close_bound, err_pipe[1]) != 0) ok = 0;
         if (ok) {
+            /* Ignored signals are reset too, as on the posix_spawn path. */
             for (int sig = 1; sig < NSIG; sig++) {
                 struct sigaction cur;
                 if (sigaction(sig, NULL, &cur) != 0) continue;
-                if (cur.sa_handler == SIG_IGN) continue;
+                if (cur.sa_handler == SIG_DFL) continue;
                 struct sigaction rst;
                 memset(&rst, 0, sizeof(rst));
                 rst.sa_handler = SIG_DFL;
@@ -560,7 +569,9 @@ static int __btrc_exec_signal_guard_child_end(
             if (errno == EINVAL) continue;
             return -1;
         }
-        if (current.sa_handler == SIG_IGN) continue;
+        /* An ignored signal is reset as well: exec keeps SIG_IGN, and a
+         * child must not inherit a background job's ignored SIGINT. */
+        if (current.sa_handler == SIG_DFL) continue;
         struct sigaction reset;
         memset(&reset, 0, sizeof(reset));
         reset.sa_handler = SIG_DFL;

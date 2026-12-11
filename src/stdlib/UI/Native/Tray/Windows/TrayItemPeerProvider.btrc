@@ -1,0 +1,8 @@
+import Library.UI.Native.Tray.TrayItemPeer;
+import Library.UI.Native.Tray.Windows.WindowsTrayItem;
+
+class TrayItemPeerProvider {
+	class bool isSupported() { return true; }
+
+	class ITrayItemPeer create(ITrayItemPeerEvents events) { return WindowsTrayItem(events); }
+}

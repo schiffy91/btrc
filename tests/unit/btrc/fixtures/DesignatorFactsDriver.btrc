@@ -96,6 +96,12 @@ class DesignatorRecords implements IValidationRecords {
 	public bool journalsInstance(Node template) { return false; }
 
 	public bool finishInstance(Node template, string section, ValidationJournal journal) { return true; }
+
+	/* Parallel workers hand over encoded text; declining sends the combined
+	 * journal through finish, which carries this fixture's checks. */
+	public bool finishEncoded(int phase, Node declaration, string encoded, Vector<string> foreignFiles) { return false; }
+
+	public bool finishInstanceEncoded(Node template, string section, string encoded, Vector<string> foreignFiles) { return false; }
 }
 
 class DesignatorFixture {

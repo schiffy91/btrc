@@ -1,5 +1,6 @@
 """Cast disambiguation and ARC cleanup for generic-typed fields and classes."""
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -109,7 +110,13 @@ def test_managed_field_assignment_is_warning_clean_in_both_contexts(tmp_path: Pa
     store_end = next(i for i in range(store_start, len(lines)) if "__btrc_arc_release(" in lines[i])
     statement_assignment = "\n".join(lines[store_start : store_end + 1])
     assert "__btrc_arc_replace_edge" in statement_assignment
-    assert "}), 0)" in statement_assignment
+    # The fallback descriptor is a hoisted file-scope constant, passed with a zero flag.
+    descriptor = re.search(r"__btrc_arc_replace_edge\(.*, \(&(__btrc_fb_\d+)\), 0\)\);", statement_assignment)
+    assert descriptor is not None
+    assert (
+        f"static const __btrc_arc_type {descriptor.group(1)} = "
+        "{__btrc_arc_visit_Node, Node_destroy, NULL, NULL, NULL, NULL, 0};" in c
+    )
     assert "__btrc_arc_release" in statement_assignment
     store_value = lines[store_start].split(" = makeNode(7)", maxsplit=1)[0].rsplit("(", maxsplit=1)[-1]
     assert store_value.startswith("__btrc_store_value_")

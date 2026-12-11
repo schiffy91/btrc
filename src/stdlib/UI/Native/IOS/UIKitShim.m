@@ -16,6 +16,7 @@
 #include "../Shim/ShimInjectUtil.h"
 
 #import <CoreText/CoreText.h>
+#import <GameController/GameController.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -29,6 +30,13 @@
 
 enum { BTRC_UIKIT_QUEUE = 16384, BTRC_UIKIT_SCENE_SECONDS = 30 };
 static const CFTimeInterval BTRC_UIKIT_SCENE_ARRIVAL_SECONDS = 1.0;
+/* How long the system has to grant a pointer lock before the request is
+ * answered as refused: UIKit says when a lock changes, never that it will not
+ * come. */
+static const CFTimeInterval BTRC_UIKIT_LOCK_GRANT_SECONDS = 1.0;
+/* How long after the system takes a lock away the shim waits to see whether
+ * the scene stopped being the active one, which is the reason it reports. */
+static const CFTimeInterval BTRC_UIKIT_LOCK_REASON_SECONDS = 0.1;
 
 struct BtrcShimFolderDialog {
 	pthread_mutex_t lock;
@@ -425,6 +433,8 @@ static UIBezierPath* btrcUIKitResizePath(BOOL horizontal, BOOL diagonal, BOOL fl
 		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-10.0, -10.0, 20.0, 20.0) cornerRadius:10.0] constrainedAxes:UIAxisNeither];
 	case BTRC_SHIM_CURSOR_NOT_ALLOWED:
 		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-8.0, -8.0, 16.0, 16.0) cornerRadius:8.0] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_NONE:
+		return [UIPointerStyle hiddenPointerStyle];
 	default:
 		return [UIPointerStyle systemPointerStyle];
 	}
@@ -489,10 +499,16 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 @end
 
 /* A window's root: it fills the scene, keeps the content inside the safe
- * area, and hears the keyboard's close request. */
+ * area, and hears the keyboard's close request. UIKit asks it what the
+ * window's modes want of the system. */
 @interface BtrcUIKitRootController : UIViewController {
 @public
 	BtrcUIKitWindow* owner;
+	/* BTRC_SHIM_WINDOW_MODE_FULL_SCREEN is on: no status bar, and the home
+	 * indicator hides itself. */
+	BOOL fullScreen;
+	/* The window asks for the pointer lock, or has it. */
+	BOOL lockWanted;
 }
 @end
 
@@ -520,12 +536,48 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 	unsigned long hoverGeneration;
 	/* How far the wheel's gesture under way has turned, of which every report is the whole. */
 	CGPoint turned;
+	/* A bit for each button the program has been told is down (1u << button). */
+	unsigned int buttons;
 }
+- (void)button:(unsigned int)button down:(BOOL)down at:(CGPoint)at clicks:(unsigned int)clicks modifiers:(unsigned int)modifiers direct:(unsigned int)direct;
+- (void)releaseMouseButtons;
 - (BOOL)observePresses:(UIPressesEvent*)event;
 - (void)observeHover:(UIHoverGestureRecognizer*)hover;
 - (void)observeScroll:(UIPanGestureRecognizer*)scroll;
 - (void)observePinch:(UIPinchGestureRecognizer*)pinch;
 @end
+
+/* The pointer lock, of which the scene has one. The main thread's.
+ *
+ * A window asks by having its root controller prefer the lock; the system
+ * grants it or not, and says so only when the scene's UIPointerLockState
+ * changes. While the lock is on, the mouse's own movement comes from
+ * GameController's GCMouse. */
+/* The window that asked for the lock or has it; not retained. */
+static BtrcUIKitWindow* btrcUIKitLockOwner;
+/* The last BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED for the lock said on. */
+static BOOL btrcUIKitLockOn;
+/* What the scene's UIPointerLockState last said. */
+static BOOL btrcUIKitLockHeld;
+/* Counts every request and every end, so a block that waited knows whether
+ * the request it waited for is still the one under way. */
+static unsigned long btrcUIKitLockAsk;
+
+static BOOL btrcUIKitLocked(BtrcUIKitWindow* window) { return window != nil && btrcUIKitLockOn && btrcUIKitLockOwner == window; }
+static BOOL btrcUIKitMouseTellsButtons(void);
+static void btrcUIKitLockEnd(int reason, BOOL report);
+static void btrcUIKitFocusLost(BtrcUIKitWindow* window);
+
+static void btrcUIKitPushMode(BtrcUIKitWindow* window, int mode, BOOL on, int reason) {
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED;
+	event.window = window->identifier;
+	event.data1 = mode;
+	event.data2 = reason;
+	event.down = on ? 1 : 0;
+	btrcUIKitPush(&event, NULL);
+}
 
 @implementation BtrcUIKitWindow
 - (instancetype)initWithTitle:(NSString*)name width:(int)width height:(int)height {
@@ -689,6 +741,14 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 - (void)btrcChooseMenuCommand:(UIKeyCommand*)command {
 	btrcUIKitMenuCommand(command);
 }
+
+- (BOOL)prefersStatusBarHidden { return fullScreen; }
+
+- (BOOL)prefersHomeIndicatorAutoHidden { return fullScreen; }
+
+- (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return fullScreen ? (UIRectEdgeTop | UIRectEdgeLeft | UIRectEdgeRight) : UIRectEdgeNone; }
+
+- (BOOL)prefersPointerLocked { return lockWanted; }
 @end
 
 @implementation BtrcUIKitSheetController
@@ -736,7 +796,7 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	window->sheetParent = nil;
 	[oldSheet release];
 	[btrcUIKitShown removeObject:window];
-	if (top) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+	if (top) { btrcUIKitFocusLost(window); }
 	btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED);
 	btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_HIDDEN);
 	BtrcUIKitWindow* next = btrcUIKitTop();
@@ -818,19 +878,46 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	return YES;
 }
 
+/* A button went down or up. While the pointer is locked the mouse tells of
+ * its own buttons and a press that began before the lock is UIKit's to end,
+ * so two sources may tell of one change: the program hears of it once. */
+- (void)button:(unsigned int)button down:(BOOL)down at:(CGPoint)at clicks:(unsigned int)clicks modifiers:(unsigned int)modifiers direct:(unsigned int)direct {
+	unsigned int bit = 1u << button;
+	BOOL told = (buttons & bit) != 0u;
+	if (told ? down : !down) { return; }
+	buttons = down ? (buttons | bit) : (buttons & ~bit);
+	btrcUIKitPushPointer(owner, down ? BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN : BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, at, button, clicks, down ? 1 : 0, modifiers, direct);
+}
+
+/* The lock is over and the mouse tells of its buttons no more: those it left
+ * down are let go, but for the one a touch of UIKit's still holds. */
+- (void)releaseMouseButtons {
+	if (owner == nil) { return; }
+	for (unsigned int button = 1u; button <= 3u; button++) {
+		if (pressed && primaryButton == button) { continue; }
+		[self button:button down:NO at:owner->pointer clicks:1u modifiers:btrcUIKitModifiers direct:0u];
+	}
+}
+
 - (void)observeTouches:(UIEvent*)event {
 	unsigned int modifiers = btrcUIKitModifierBits(event.modifierFlags);
 	[self pushTouchFrame:event];
+	/* BTRC_SHIM_EVENT_MOUSE_MOTION is not sent while the pointer is locked. */
+	BOOL locked = btrcUIKitLocked(owner);
 	for (UITouch* touch in event.allTouches) {
 		if (touch.phase == UITouchPhaseBegan && primary == nil) { primary = touch; }
 		if (touch != primary) { continue; }
 		unsigned int directTouch = (touch.type == UITouchTypeDirect) ? 1u : 0u;
 		if (!directTouch) { btrcUIKitPointerAttached = YES; }
-		CGPoint at = [touch locationInView:owner->content];
-		BOOL within = [self pointAt:at];
+		/* A locked pointer presses where it was held, whatever UIKit says of it. */
+		BOOL heldPointer = locked && touch.type == UITouchTypeIndirectPointer;
+		CGPoint at = heldPointer ? owner->pointer : [touch locationInView:owner->content];
+		BOOL within = heldPointer || [self pointAt:at];
 		switch (touch.phase) {
 		case UITouchPhaseBegan:
 			btrcUIKitControlsTouchDown();
+			/* The locked mouse tells of its own buttons (btrcUIKitMouseButton). */
+			if (heldPointer && btrcUIKitMouseTellsButtons()) { break; }
 			if (within) {
 				unsigned int button = 1u;
 #if defined(__IPHONE_13_4)
@@ -840,17 +927,17 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 #endif
 				primaryButton = button;
 				pressed = YES;
-				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch);
-				btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN, at, button, (unsigned int)touch.tapCount, 1, modifiers, directTouch);
+				if (!locked) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch); }
+				[self button:button down:YES at:at clicks:(unsigned int)touch.tapCount modifiers:modifiers direct:directTouch];
 			}
 			break;
 		case UITouchPhaseMoved:
-			if (within) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch); }
+			if (within && !locked) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, modifiers, directTouch); }
 			break;
 		case UITouchPhaseEnded:
 		case UITouchPhaseCancelled:
 			/* A press that began in the content ends wherever the finger lifts. */
-			if (pressed) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, at, primaryButton != 0u ? primaryButton : 1u, (unsigned int)touch.tapCount, 0, modifiers, directTouch); }
+			if (pressed) { [self button:(primaryButton != 0u ? primaryButton : 1u) down:NO at:at clicks:(unsigned int)touch.tapCount modifiers:modifiers direct:directTouch]; }
 			pressed = NO;
 			primaryButton = 0u;
 			primary = nil;
@@ -929,6 +1016,8 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 - (void)observeHover:(UIHoverGestureRecognizer*)hover {
 	if (owner == nil) { return; }
 	btrcUIKitPointerAttached = YES;
+	/* A locked pointer is held where it was: it neither moves nor leaves. */
+	if (btrcUIKitLocked(owner)) { return; }
 	if (hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged) {
 		CGPoint at = [hover locationInView:owner->content];
 		if ([self pointAt:at]) { btrcUIKitPushPointer(owner, BTRC_SHIM_EVENT_MOUSE_MOTION, at, 0u, 0u, 0, btrcUIKitModifierBits(hover.modifierFlags), 0u); }
@@ -938,7 +1027,7 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 		unsigned long generation = ++hoverGeneration;
 		BtrcUIKitNativeWindow* window = [self retain];
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * (int64_t)NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-			if (window->hoverGeneration == generation) { [window leave]; }
+			if (window->hoverGeneration == generation && !btrcUIKitLocked(window->owner)) { [window leave]; }
 			[window release];
 		});
 	}
@@ -965,7 +1054,9 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 	 * window was: the gesture's own place has moved from it by all the gesture has turned. */
 	CGPoint place = [scroll locationInView:owner->content];
 	CGPoint at = CGPointMake(place.x - whole.x, place.y - whole.y);
-	if (![self pointAt:at]) { return; }
+	/* A locked pointer turns the wheel where it was held. */
+	if (btrcUIKitLocked(owner)) { at = owner->pointer; }
+	else if (![self pointAt:at]) { return; }
 	BtrcShimEvent event;
 	memset(&event, 0, sizeof event);
 	event.type = BTRC_SHIM_EVENT_MOUSE_WHEEL;
@@ -1014,6 +1105,195 @@ UIViewController* btrcUIKitPresenter(BtrcUIKitWindow* window) {
 	return window->sheetController != nil ? window->sheetController : window->native.rootViewController;
 }
 
+/* The locked mouse, through GameController. Its handlers run on the main
+ * queue, which is a GCDevice's handlerQueue unless a program changes it, and
+ * are set only while the lock is on. */
+
+/* The distance is the mouse's own, which GCMouseInput.h says no sensitivity
+ * setting touches, a count for a point. GameController's y grows upward and
+ * the contract's downward. */
+static void btrcUIKitMouseMoved(float deltaX, float deltaY) {
+	BtrcUIKitWindow* window = btrcUIKitLockOwner;
+	if (!btrcUIKitLocked(window) || !btrcUIKitLockHeld || (deltaX == 0.0f && deltaY == 0.0f)) { return; }
+	BtrcShimEvent event;
+	memset(&event, 0, sizeof event);
+	event.type = BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE;
+	event.window = window->identifier;
+	event.x = deltaX;
+	event.y = -deltaY;
+	event.modifiers = btrcUIKitModifiers;
+	event.timestampNs = btrcShimTicksNS();
+	btrcUIKitPush(&event, NULL);
+}
+
+/* A button of the locked mouse, at the place the pointer is held. */
+static void btrcUIKitMouseButton(unsigned int button, BOOL down) {
+	BtrcUIKitWindow* window = btrcUIKitLockOwner;
+	if (!btrcUIKitLocked(window)) { return; }
+	[(BtrcUIKitNativeWindow*)window->native button:button down:down at:window->pointer clicks:1u modifiers:btrcUIKitModifiers direct:0u];
+}
+
+static void btrcUIKitMouseListen(GCMouse* mouse) API_AVAILABLE(ios(14.0)) {
+	GCMouseInput* input = mouse.mouseInput;
+	if (input == nil) { return; }
+	input.mouseMovedHandler = ^(GCMouseInput* moved, float deltaX, float deltaY) {
+		(void)moved;
+		btrcUIKitMouseMoved(deltaX, deltaY);
+	};
+	input.leftButton.pressedChangedHandler = ^(GCControllerButtonInput* button, float value, BOOL down) {
+		(void)button;
+		(void)value;
+		btrcUIKitMouseButton(1u, down);
+	};
+	input.middleButton.pressedChangedHandler = ^(GCControllerButtonInput* button, float value, BOOL down) {
+		(void)button;
+		(void)value;
+		btrcUIKitMouseButton(2u, down);
+	};
+	input.rightButton.pressedChangedHandler = ^(GCControllerButtonInput* button, float value, BOOL down) {
+		(void)button;
+		(void)value;
+		btrcUIKitMouseButton(3u, down);
+	};
+}
+
+static void btrcUIKitMouseIgnore(GCMouse* mouse) API_AVAILABLE(ios(14.0)) {
+	GCMouseInput* input = mouse.mouseInput;
+	if (input == nil) { return; }
+	input.mouseMovedHandler = nil;
+	input.leftButton.pressedChangedHandler = nil;
+	input.middleButton.pressedChangedHandler = nil;
+	input.rightButton.pressedChangedHandler = nil;
+}
+
+/* Whether a mouse is there to tell of its own buttons while it is locked.
+ * Then a press of the locked pointer that UIKit also delivers as a touch is
+ * not a second press. */
+static BOOL btrcUIKitMouseTellsButtons(void) {
+	if (@available(iOS 14.0, *)) { return GCMouse.mice.count > 0u; }
+	return NO;
+}
+
+static void btrcUIKitPreferLock(BtrcUIKitWindow* window, BOOL wanted) API_AVAILABLE(ios(14.0)) {
+	BtrcUIKitRootController* root = (BtrcUIKitRootController*)window->native.rootViewController;
+	if (root->lockWanted == wanted) { return; }
+	root->lockWanted = wanted;
+	[root setNeedsUpdateOfPrefersPointerLocked];
+}
+
+/* The system granted the lock the owner asked for. */
+static void btrcUIKitLockGranted(void) API_AVAILABLE(ios(14.0)) {
+	BtrcUIKitWindow* window = btrcUIKitLockOwner;
+	if (window == nil || btrcUIKitLockOn) { return; }
+	btrcUIKitLockOn = YES;
+	for (GCMouse* mouse in GCMouse.mice) { btrcUIKitMouseListen(mouse); }
+	btrcUIKitPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, YES, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
+/* The owner's lock or its request for one is over, and stays over: the
+ * window no longer prefers the lock, so the system does not give it back.
+ * A request that was never granted is answered as refused, whatever ended
+ * it; `report` is NO when the contract asks for no event. */
+static void btrcUIKitLockEnd(int reason, BOOL report) {
+	BtrcUIKitWindow* window = btrcUIKitLockOwner;
+	if (window == nil) { return; }
+	BOOL on = btrcUIKitLockOn;
+	btrcUIKitLockOwner = nil;
+	btrcUIKitLockOn = NO;
+	btrcUIKitLockAsk++;
+	if (@available(iOS 14.0, *)) {
+		btrcUIKitPreferLock(window, NO);
+		if (on) {
+			for (GCMouse* mouse in GCMouse.mice) { btrcUIKitMouseIgnore(mouse); }
+		}
+	}
+	if (!report) { return; }
+	if (on) { [(BtrcUIKitNativeWindow*)window->native releaseMouseButtons]; }
+	btrcUIKitPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, NO, on ? reason : BTRC_SHIM_WINDOW_MODE_REFUSED);
+}
+
+/* The scene's UIPointerLockState changed. A lock the system took away is
+ * reported a moment later, as the scene's loss of the person's attention if
+ * it lost that too and as the person's own doing otherwise: UIKit gives no
+ * reason, and does not say which of the two it tells of first. */
+static void btrcUIKitLockChanged(void) API_AVAILABLE(ios(14.0)) {
+	UIPointerLockState* state = btrcUIKitScene.pointerLockState;
+	btrcUIKitLockHeld = state != nil && state.locked;
+	if (btrcUIKitLockOwner == nil) { return; }
+	if (btrcUIKitLockHeld) { btrcUIKitLockGranted(); return; }
+	if (!btrcUIKitLockOn) { return; }
+	unsigned long asked = btrcUIKitLockAsk;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(BTRC_UIKIT_LOCK_REASON_SECONDS * (double)NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		if (btrcUIKitLockAsk != asked || btrcUIKitLockHeld) { return; }
+		btrcUIKitLockEnd(btrcUIKitActive ? BTRC_SHIM_WINDOW_MODE_USER : BTRC_SHIM_WINDOW_MODE_FOCUS_LOST, YES);
+	});
+}
+
+/* Ask the system for the lock, for the window on show in an active scene:
+ * no other window's root controller is the one the system asks. The
+ * preference "may or may not be honored" (UIViewController.h) and nothing
+ * tells of one that is not, so a request not granted in
+ * BTRC_UIKIT_LOCK_GRANT_SECONDS is withdrawn and answered as refused. */
+static void btrcUIKitLockRequest(BtrcUIKitWindow* window) API_AVAILABLE(ios(14.0)) {
+	if (btrcUIKitLockOwner == window) { return; }
+	/* A sheet, an alert or a picker over the window is what the system asks instead. */
+	UIPointerLockState* state = btrcUIKitScene.pointerLockState;
+	if (state == nil || !btrcUIKitActive || btrcUIKitTop() != window || window->sheetController != nil || window->native.rootViewController.presentedViewController != nil) {
+		btrcUIKitPushMode(window, BTRC_SHIM_WINDOW_MODE_POINTER_LOCK, NO, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_FOCUS_LOST, YES);
+	btrcUIKitLockOwner = window;
+	unsigned long asked = ++btrcUIKitLockAsk;
+	btrcUIKitPreferLock(window, YES);
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(BTRC_UIKIT_LOCK_GRANT_SECONDS * (double)NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		if (btrcUIKitLockAsk != asked || btrcUIKitLockOn) { return; }
+		/* A lock the scene kept from a request just withdrawn changes nothing, and so tells nothing. */
+		UIPointerLockState* now = btrcUIKitScene.pointerLockState;
+		btrcUIKitLockHeld = now != nil && now.locked;
+		if (btrcUIKitLockHeld) { btrcUIKitLockGranted(); return; }
+		btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_REFUSED, YES);
+	});
+}
+
+/* The window stopped being the one a person is using, which ends its lock. */
+static void btrcUIKitFocusLost(BtrcUIKitWindow* window) {
+	btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST);
+	if (btrcUIKitLockOwner == window) { btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_FOCUS_LOST, YES); }
+}
+
+/* An alert or a picker is about to cover the window, and the system would
+ * take the lock away for it with no reason given: it ends here, as the loss
+ * of the person's attention it is. */
+static void btrcUIKitLockYield(void) { btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_FOCUS_LOST, YES); }
+
+/* Full screen. A window already has the whole of its scene, so the mode is
+ * what the root controller asks of the system's bars: no status bar, and a
+ * home indicator that hides itself until the screen is touched. The content
+ * stays inside the safe area, which grows by what the bars gave up. Nothing
+ * here makes a scene larger: a scene that is a window on an iPad's stage, or
+ * one side of a split screen, keeps its size and its window controls, and
+ * UIKit has no request that would give it the screen. No person can turn
+ * the mode off through the system, so only requests change it. */
+static void btrcUIKitFullScreenApply(BtrcUIKitRootController* root) {
+	[root setNeedsStatusBarAppearanceUpdate];
+	[root setNeedsUpdateOfHomeIndicatorAutoHidden];
+	[root setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
+}
+
+static void btrcUIKitFullScreenSet(BtrcUIKitWindow* window, BOOL on) {
+	BtrcUIKitRootController* root = (BtrcUIKitRootController*)window->native.rootViewController;
+	if (root->fullScreen == on) { return; }
+	if (on && window->sheetController != nil) {
+		/* A sheet is a card over another window: it has no bars of its own. */
+		btrcUIKitPushMode(window, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, NO, BTRC_SHIM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	root->fullScreen = on;
+	btrcUIKitFullScreenApply(root);
+	btrcUIKitPushMode(window, BTRC_SHIM_WINDOW_MODE_FULL_SCREEN, on, BTRC_SHIM_WINDOW_MODE_REQUESTED);
+}
+
 /* The layer the driver surface is made on (UIKitSurface.c). */
 void* btrcUIKitContentLayer(BtrcShimWindow* handle) {
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
@@ -1038,6 +1318,7 @@ static void btrcUIKitArrange(void) {
 		return;
 	}
 	[top->native makeKeyAndVisible];
+	btrcUIKitFullScreenApply((BtrcUIKitRootController*)top->native.rootViewController);
 	btrcUIKitScene.title = top->title;
 	[top->native.rootViewController.view setNeedsLayout];
 	[top->native layoutIfNeeded];
@@ -1046,6 +1327,9 @@ static void btrcUIKitArrange(void) {
 /* The scene the program's windows live in, and the session's delegates. */
 
 static void btrcUIKitAdopt(UIWindowScene* scene) {
+	/* A lock is one scene's. */
+	btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_FOCUS_LOST, YES);
+	btrcUIKitLockHeld = NO;
 	[scene retain];
 	[btrcUIKitScene release];
 	btrcUIKitScene = scene;
@@ -1115,7 +1399,7 @@ static void btrcUIKitAdopt(UIWindowScene* scene) {
 	if (scene != btrcUIKitScene || !btrcUIKitActive) { return; }
 	btrcUIKitActive = NO;
 	BtrcUIKitWindow* top = btrcUIKitTop();
-	if (top != nil) { btrcUIKitPushWindow(top, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+	if (top != nil) { btrcUIKitFocusLost(top); }
 }
 @end
 
@@ -1176,6 +1460,15 @@ static void* btrcUIKitProgram(void* unused) {
 	(void)options;
 	btrcUIKitWindows = [[NSMutableArray alloc] init];
 	btrcUIKitShown = [[NSMutableArray alloc] init];
+	if (@available(iOS 14.0, *)) {
+		/* The observers last as long as the process. */
+		[NSNotificationCenter.defaultCenter addObserverForName:UIPointerLockStateDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* note) {
+			if (note.userInfo[UIPointerLockStateSceneUserInfoKey] == btrcUIKitScene) { btrcUIKitLockChanged(); }
+		}];
+		[NSNotificationCenter.defaultCenter addObserverForName:GCMouseDidConnectNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* note) {
+			if (btrcUIKitLockOn && [note.object isKindOfClass:GCMouse.class]) { btrcUIKitMouseListen((GCMouse*)note.object); }
+		}];
+	}
 	pthread_attr_t attributes;
 	pthread_t program;
 	pthread_attr_init(&attributes);
@@ -1345,6 +1638,8 @@ void btrcShimWindowDestroy(BtrcShimWindow* handle) {
 	if (handle == NULL) { return; }
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	btrcUIKitOnMain(^{
+		/* Its modes end with it, and without events. */
+		if (btrcUIKitLockOwner == window) { btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_REQUESTED, NO); }
 		btrcUIKitStopDisplayLinkOnMain(window);
 		btrcUIKitControlsLeave(window);
 		btrcUIKitDrawnTextForget(window);
@@ -1374,7 +1669,7 @@ bool btrcShimWindowShow(BtrcShimWindow* handle) {
 	btrcUIKitOnMain(^{
 		if ([btrcUIKitShown containsObject:window]) { return; }
 		BtrcUIKitWindow* before = btrcUIKitTop();
-		if (before != nil) { btrcUIKitPushWindow(before, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+		if (before != nil) { btrcUIKitFocusLost(before); }
 		window->sized = YES;
 		btrcUIKitShows++;
 		[btrcUIKitShown addObject:window];
@@ -1399,7 +1694,9 @@ bool btrcShimWindowPresentSheet(BtrcShimWindow* handle, BtrcShimWindow* parentHa
 		UIViewController* presenter = btrcUIKitPresenter(parent);
 		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
 		BtrcUIKitWindow* before = btrcUIKitTop();
-		if (before != nil) { btrcUIKitPushWindow(before, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+		if (before != nil) { btrcUIKitFocusLost(before); }
+		/* The program made the window a sheet, which is not full screen. */
+		btrcUIKitFullScreenSet(window, NO);
 		BtrcUIKitSheetController* sheet = [[BtrcUIKitSheetController alloc] init];
 		sheet->owner = window;
 		sheet.modalPresentationStyle = UIModalPresentationFormSheet;
@@ -1438,7 +1735,7 @@ bool btrcShimWindowHide(BtrcShimWindow* handle) {
 		}
 		[btrcUIKitShown removeObject:window];
 		btrcUIKitArrange();
-		if (top) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+		if (top) { btrcUIKitFocusLost(window); }
 		btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_HIDDEN);
 		BtrcUIKitWindow* next = btrcUIKitTop();
 		if (top && next != nil && btrcUIKitActive) { btrcUIKitPushWindow(next, BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED); }
@@ -1676,14 +1973,63 @@ void btrcShimWindowSetCursor(BtrcShimWindow* handle, int cursor) {
 }
 
 /* Valid refusal (VR): UIKit UIPointerShape supports system shapes and Bezier paths, not arbitrary RGBA pixel bitmaps. */
-bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale) {
 	(void)window;
 	(void)rgba;
 	(void)width;
 	(void)height;
 	(void)hotX;
 	(void)hotY;
+	(void)scale;
 	return false;
+}
+
+/* Window modes. iOS has no keyboard grab: the system keeps its own key
+ * combinations and offers a program no way to have them. */
+bool btrcShimWindowSupportsMode(BtrcShimWindow* handle, int mode) {
+	(void)handle;
+	if (mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN) { return true; }
+	if (mode != BTRC_SHIM_WINDOW_MODE_POINTER_LOCK || !btrcUIKitRunning) { return false; }
+	__block bool supported = false;
+	if (@available(iOS 14.0, *)) {
+		btrcUIKitOnMain(^{ supported = btrcUIKitScene != nil && btrcUIKitScene.pointerLockState != nil; });
+	}
+	return supported;
+}
+
+void btrcShimWindowRequestMode(BtrcShimWindow* handle, int mode, bool on) {
+	if (handle == NULL) { return; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		if (mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN) {
+			btrcUIKitFullScreenSet(window, on ? YES : NO);
+			return;
+		}
+		if (mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK) {
+			if (!on) {
+				/* A request not yet granted is withdrawn: the mode was off and stays off. */
+				if (btrcUIKitLockOwner == window) { btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_REQUESTED, btrcUIKitLockOn); }
+				return;
+			}
+			if (@available(iOS 14.0, *)) {
+				btrcUIKitLockRequest(window);
+				return;
+			}
+		}
+		/* A mode this system does not have is off, and a request to turn it on is declined. */
+		if (on && (mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK || mode == BTRC_SHIM_WINDOW_MODE_KEYBOARD_GRAB)) { btrcUIKitPushMode(window, mode, NO, BTRC_SHIM_WINDOW_MODE_REFUSED); }
+	});
+}
+
+bool btrcShimWindowModeActive(BtrcShimWindow* handle, int mode) {
+	if (handle == NULL) { return false; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	__block bool active = false;
+	btrcUIKitOnMain(^{
+		if (mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN) { active = ((BtrcUIKitRootController*)window->native.rootViewController)->fullScreen; }
+		else if (mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK) { active = btrcUIKitLocked(window); }
+	});
+	return active;
 }
 
 int btrcShimWindowConfirm(BtrcShimWindow* handle, const char* title, const char* message, const char* packedButtons, int count) {
@@ -1715,6 +2061,7 @@ int btrcShimWindowConfirm(BtrcShimWindow* handle, const char* title, const char*
 		}
 		btrcUIKitAlert = [alert retain];
 		btrcUIKitAlertDismissed = dismissed;
+		btrcUIKitLockYield();
 		[presenter presentViewController:alert animated:YES completion:nil];
 		presented = YES;
 	});
@@ -1767,6 +2114,7 @@ char* btrcShimWindowPrompt(BtrcShimWindow* handle, const char* title, const char
 		alert.preferredAction = okAct;
 		btrcUIKitAlert = [alert retain];
 		btrcUIKitAlertDismissed = dismissed;
+		btrcUIKitLockYield();
 		[presenter presentViewController:alert animated:YES completion:nil];
 		presented = YES;
 	});
@@ -1861,6 +2209,7 @@ void btrcShimWindowShowMessage(BtrcShimWindow* handle, const char* title, const 
 		alert.preferredAction = accept;
 		btrcUIKitAlert = [alert retain];
 		btrcUIKitAlertDismissed = dismissed;
+		btrcUIKitLockYield();
 		[presenter presentViewController:alert animated:YES completion:nil];
 		presented = YES;
 	});
@@ -2043,6 +2392,7 @@ BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* handle, const cha
 		picker.delegate = delegate;
 		picker.presentationController.delegate = delegate;
 		dialog->picker = picker;
+		btrcUIKitLockYield();
 		[presenter presentViewController:picker animated:YES completion:nil];
 	});
 	[initialPath release];
@@ -2224,6 +2574,7 @@ BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* handle, int mode, con
 		picker.delegate = delegate;
 		picker.presentationController.delegate = delegate;
 		dialog->picker = picker;
+		btrcUIKitLockYield();
 		[presenter presentViewController:picker animated:YES completion:nil];
 	});
 	[initialPath release];

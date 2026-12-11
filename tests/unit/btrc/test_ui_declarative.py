@@ -14,7 +14,17 @@ from tests.unit.python.native_import_fixtures import apple_environment
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 DECLARATIVE_DIR = REPOSITORY / "src" / "stdlib" / "UI" / "Declarative"
-MODULES = ("UIBindings", "UINode", "UIWindow", "UI", "UITemplate")
+# Dependency order: a module imports only modules listed before it.
+MODULES = (
+    "UIBindings",
+    "AdaptiveLayout",
+    "UINode",
+    "AdaptivePresets",
+    "UIWindow",
+    "UI",
+    "UITOMLTemplate",
+    "UITemplate",
+)
 IMPORT_RE = re.compile(r"^import Library\.UI\.Declarative\.(\w+);$", re.MULTILINE)
 
 

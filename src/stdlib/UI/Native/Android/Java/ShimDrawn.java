@@ -35,7 +35,7 @@ import java.util.List;
 @SuppressWarnings("deprecation")
 final class ShimDrawn {
     /* Shim.h's drawn-view events: AndroidShim.c asserts each value. */
-    static final int ACCESSIBILITY_ACTION = 49, TEXT_COMMAND = 50, TEXT_EDITING = 18;
+    static final int ACCESSIBILITY_ACTION = 51, TEXT_COMMAND = 52, TEXT_EDITING = 18;
     /* ShimAccessibility.h's roles, actions and states. */
     static final int GROUP = 0, BUTTON = 1, CHECKBOX = 2, RADIO = 3, SWITCH = 4, SLIDER = 5, TEXT = 6, TEXT_FIELD = 7, LINK = 8, IMAGE = 9;
     static final int LIST = 10, LIST_ITEM = 11, HEADING = 12, TAB = 13, TAB_LIST = 14, MENU_ITEM = 15, SCROLL_AREA = 16, PROGRESS = 17, DIALOG = 18;

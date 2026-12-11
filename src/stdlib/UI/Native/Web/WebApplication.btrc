@@ -809,6 +809,14 @@ class WebApplication implements IApplication, IScopeRetirer {
 		return null;
 	}
 
+	/* Mode events belong to one window: unlike findWindow, no other window stands in for it. */
+	private WebWindow? windowOfElement(int elementId) {
+		for window in self._windows {
+			if (window.isOpen() && window.elementId() == elementId) { return window; }
+		}
+		return null;
+	}
+
 	private WebMenuSession? findMenuSession(int token) {
 		for (int index = self._menuSessions.length - 1; index >= 0; index--) {
 			var session = self._menuSessions.get(index);
@@ -897,6 +905,16 @@ class WebApplication implements IApplication, IScopeRetirer {
 			if (kind == BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED) {
 				var window = self.findWindow(targetId);
 				if (window != null) { window.handleCloseRequested(); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED) {
+				var window = self.windowOfElement(targetId);
+				if (window != null) { window.handleModeChanged(btrcWebDomEventIntData(), btrcWebDomEventButton() != 0, btrcWebDomEventKey()); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE) {
+				var window = self.windowOfElement(targetId);
+				if (window != null) { window.handlePointerMotion(btrcWebDomEventDeltaX(), btrcWebDomEventDeltaY(), (unsigned long long)btrcWebDomEventTimestampNs()); }
 				continue;
 			}
 			if (kind == BTRC_WEB_DOM_EVENT_DISPLAY_FRAME) {
@@ -1049,11 +1067,9 @@ class WebApplication implements IApplication, IScopeRetirer {
 		}
 	}
 
-	private void updateDeadline() {
-		if (self._closed) {
-			btrcWebDomScheduleWakeAt(-1.0);
-			return;
-		}
+	/* The next time a turn has work, in monotonic nanoseconds: the
+	 * scheduler's next deadline or a pending long press; 0 when neither. */
+	private unsigned long long nextDeadline() {
 		unsigned long long deadline = self._scheduler.nextDeadline();
 		if (self._contextDispatcher.hasPendingLongPress()) {
 			double lpSec = self._contextDispatcher.nextLongPressDeadlineSeconds();
@@ -1062,6 +1078,23 @@ class WebApplication implements IApplication, IScopeRetirer {
 				if (deadline == 0ULL || lpNs < deadline) { deadline = lpNs; }
 			}
 		}
+		return deadline;
+	}
+
+	/* How long an idle run loop waits for an event: until the next
+	 * deadline, or without limit (-1) when there is none. */
+	private double idleTimeoutMs(unsigned long long now) {
+		unsigned long long deadline = self.nextDeadline();
+		if (deadline == 0ULL) { return -1.0; }
+		return deadline > now ? (double)(deadline - now) / 1000000.0 : 0.0;
+	}
+
+	private void updateDeadline() {
+		if (self._closed) {
+			btrcWebDomScheduleWakeAt(-1.0);
+			return;
+		}
+		unsigned long long deadline = self.nextDeadline();
 		if (deadline == 0ULL) {
 			btrcWebDomScheduleWakeAt(-1.0);
 		} else {
@@ -1318,7 +1351,10 @@ class WebApplication implements IApplication, IScopeRetirer {
 	/// Reports whether `run()` or an attached host is driving this application.
 	public bool isRunning() { return self._running || self._host != null; }
 
-	/// Runs the browser UI event loop until `requestQuit()` stops it.
+	/// Runs the browser UI event loop until `requestQuit()` stops it. Each
+	/// turn hands the thread back to the browser (Asyncify), which delivers
+	/// the page's input and animation frames; an idle loop sleeps until the
+	/// next event or scheduled work.
 	public void run() {
 		self.requireOpen();
 		if (self._running || self._host != null) { throw "Application is already running"; }
@@ -1330,12 +1366,18 @@ class WebApplication implements IApplication, IScopeRetirer {
 				unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
 				bool hasWork = self._scheduler.runnable(now);
 				if (!hasWork) {
-					bool pendingPublisher = false;
 					for publisher in self._publishers {
-						if (publisher.isOpen() && publisher.pending()) { pendingPublisher = true; break; }
+						if (publisher.isOpen() && publisher.pending()) { hasWork = true; break; }
 					}
-					if (!pendingPublisher) { break; }
 				}
+				/* The page's events and animation frames reach the program
+				 * only while the browser has the thread, so every turn gives
+				 * it back: until the next event or deadline when there is
+				 * nothing to do, and for one browser task otherwise. The host
+				 * build has no browser and nothing can arrive, so the loop
+				 * ends once it is idle. */
+				double timeoutMs = hasWork ? 0.0 : self.idleTimeoutMs(now);
+				if (!btrcWebDomWaitForEvents(timeoutMs) && !hasWork) { break; }
 			}
 		} finally {
 			self._running = false;

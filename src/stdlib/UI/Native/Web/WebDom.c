@@ -27,6 +27,8 @@
 #define BTRC_WEB_KEEPALIVE
 #endif
 
+static void btrcWebDomEventQueued(void);
+
 #define BTRC_WEB_DOM_MAX_ELEMENTS 4096
 #define BTRC_WEB_DOM_MAX_CHILDREN 256
 #define BTRC_WEB_DOM_EVENT_QUEUE_CAPACITY 256
@@ -36,6 +38,12 @@
 #define BTRC_WEB_DOM_MAX_PICKERS 64
 #define BTRC_WEB_DOM_MAX_CAPTURE_LAYERS 64
 #define BTRC_WEB_DOM_MAX_RASTER_DIM 4096
+#define BTRC_WEB_DOM_MODE_COUNT 3
+#define BTRC_WEB_DOM_MODE_CHANGE_CAPACITY 32
+/* The largest cursor image taken, in image pixels, and the largest cursor
+ * drawn, in CSS pixels: Firefox and Chromium ignore a larger one. */
+#define BTRC_WEB_DOM_MAX_CURSOR_PIXELS 256
+#define BTRC_WEB_DOM_MAX_CURSOR_CSS 128.0
 
 typedef struct BtrcWebDomNode {
 	bool active;
@@ -90,6 +98,11 @@ typedef struct BtrcWebDomNode {
 	bool scrollBarVertical;
 	bool scrollBarAutoHide;
 	int cursorKind;
+	bool pixelCursor;
+	double pixelCursorWidth;
+	double pixelCursorHeight;
+	/* What the last mode event for this window said, per BtrcWebDomWindowMode. */
+	bool modeReported[BTRC_WEB_DOM_MODE_COUNT];
 	int buttonRole;
 	int textAlignment;
 	int textColor[4];
@@ -204,6 +217,39 @@ typedef struct BtrcWebDomPickerMock {
 	char lastPromptDefault[BTRC_WEB_DOM_TEXT_CAPACITY];
 } BtrcWebDomPickerMock;
 
+typedef struct BtrcWebDomModeChange {
+	int windowId;
+	int mode;
+	bool on;
+	int reason;
+} BtrcWebDomModeChange;
+
+/* Window modes. The browser has one full-screen element, one pointer-lock
+ * element and one keyboard lock for the document, so one window at most holds
+ * each mode, and one request at most waits for the browser's answer. */
+typedef struct BtrcWebDomModes {
+	/* The window the browser says holds the mode, or 0. */
+	int holder[BTRC_WEB_DOM_MODE_COUNT];
+	/* The window whose request the browser has not answered, or 0; what it
+	 * asked for last; and the number the request went out under. */
+	int pendingWindow[BTRC_WEB_DOM_MODE_COUNT];
+	bool pendingOn[BTRC_WEB_DOM_MODE_COUNT];
+	int pendingSerial[BTRC_WEB_DOM_MODE_COUNT];
+	int nextSerial;
+	/* Changes not polled yet, oldest first. They do not go through the event
+	 * ring, which drops events when it is full. */
+	BtrcWebDomModeChange changes[BTRC_WEB_DOM_MODE_CHANGE_CAPACITY];
+	int changeHead;
+	int changeCount;
+	/* Movement under the pointer lock since the last poll. */
+	double motionX;
+	double motionY;
+	uint64_t motionTimestampNs;
+	bool moved;
+	/* Host builds: the modes the test's browser has. */
+	int hostSupport;
+} BtrcWebDomModes;
+
 typedef struct BtrcWebDomState {
 	bool initialized;
 	bool quitRequested;
@@ -239,6 +285,7 @@ typedef struct BtrcWebDomState {
 	bool wakeTimerScheduled;
 	double wakeTimerDelayMs;
 	uint64_t wakeTimerDeadlineNs;
+	BtrcWebDomModes modes;
 } BtrcWebDomState;
 
 static BtrcWebDomState gWebDomState;
@@ -494,6 +541,8 @@ static const char* btrcWebDomCursorCss(int cursorKind) {
 		return "move";
 	case BTRC_WEB_DOM_CURSOR_NOT_ALLOWED:
 		return "not-allowed";
+	case BTRC_WEB_DOM_CURSOR_NONE:
+		return "none";
 	default:
 		return "default";
 	}
@@ -1270,7 +1319,7 @@ EM_JS(void, btrcJsInstallElementBindings, (void), {
 			var isDirect = (ev.pointerType === "touch") ? 1 : 0;
 			w.pushEvent(kindCode, id, ev.clientX - r.left, ev.clientY - r.top, 0, 0, ev.button | 0, 0, w.modifiers, 0, isDirect, "");
 		}
-		el.addEventListener("pointermove", function(ev) { ptr(4, ev); });
+		el.addEventListener("pointermove", function(ev) { if (!w.pointerLockOwner) ptr(4, ev); });
 		el.addEventListener("pointerdown", function(ev) { ptr(5, ev); });
 		el.addEventListener("pointerup", function(ev) { ptr(6, ev); });
 		el.addEventListener("pointerenter", function(ev) { ptr(7, ev); });
@@ -1495,10 +1544,132 @@ EM_JS(void, btrcJsInstallCaptureTreeWalker, (void), {
 	};
 });
 
+/* Window modes in the page. The listeners tell the C state what the browser
+ * says: which window's root element is the full-screen element or the
+ * pointer-lock element now, and a request that failed. A browser whose request
+ * returns a promise answers through it, so its error events are not read.
+ *
+ * A pointer lock the program did not end was ended by the person (Escape) or
+ * by the document losing focus. The page tells them apart by asking whether
+ * the document still has focus, when the browser reports the loss and, if it
+ * has, once more 100 ms later, because a browser may report the loss before
+ * it takes the focus away. This is a heuristic: a focus loss that comes later
+ * than that is reported as the person's. */
+EM_JS(void, btrcJsInstallWindowModes, (void), {
+	if (typeof window === "undefined" || typeof document === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (w.modes || typeof document.addEventListener !== "function") return;
+	var m = { serial: [0, 0, 0], byPromise: [false, false, false], leaving: false, lossTimer: 0 };
+	w.modes = m;
+	m.tell = function(name) {
+		if (typeof Module !== "undefined" && Module[name]) Module[name].apply(null, Array.prototype.slice.call(arguments, 1));
+	};
+	m.windowOf = function(el) {
+		if (!el || !el.dataset || !el.dataset.btrcId) return 0;
+		var id = parseInt(el.dataset.btrcId, 10);
+		return w.nodes[id] === el ? id : 0;
+	};
+	m.fullscreenElement = function() {
+		return document.fullscreenElement || document.webkitFullscreenElement || null;
+	};
+	m.focused = function() {
+		return typeof document.hasFocus !== "function" || document.hasFocus();
+	};
+	function fullscreenChanged() {
+		m.tell("_btrcWebDomModeHolderFromJs", 0, m.windowOf(m.fullscreenElement()), 0);
+	}
+	function fullscreenFailed() {
+		if (!m.byPromise[0]) m.tell("_btrcWebDomModeFailedFromJs", 0, m.serial[0]);
+	}
+	document.addEventListener("fullscreenchange", fullscreenChanged);
+	document.addEventListener("webkitfullscreenchange", fullscreenChanged);
+	document.addEventListener("fullscreenerror", fullscreenFailed);
+	document.addEventListener("webkitfullscreenerror", fullscreenFailed);
+	function lockHolder(id) {
+		m.tell("_btrcWebDomModeHolderFromJs", 1, id, m.focused() ? 0 : 1);
+	}
+	document.addEventListener("pointerlockchange", function() {
+		var id = m.windowOf(document.pointerLockElement);
+		if (m.lossTimer) {
+			window.clearTimeout(m.lossTimer);
+			m.lossTimer = 0;
+			lockHolder(0);
+		}
+		w.pointerLockOwner = id;
+		if (id || m.leaving || !m.focused()) {
+			m.leaving = false;
+			lockHolder(id);
+			return;
+		}
+		m.lossTimer = window.setTimeout(function() {
+			m.lossTimer = 0;
+			lockHolder(0);
+		}, 100);
+	});
+	document.addEventListener("pointerlockerror", function() {
+		if (!m.byPromise[1]) m.tell("_btrcWebDomModeFailedFromJs", 1, m.serial[1]);
+	});
+});
+
+/* Input under a pointer lock. Movement comes from movementX and movementY of
+ * the document's pointer-move events. The browser sends buttons and the wheel
+ * to the locked root element, at the place the pointer was held, so the root
+ * passes each on to the element under that place, where the ordinary
+ * listeners of that element and its ancestors report it. The root's capture
+ * listener stops the browser's own event there, so the root reports the
+ * passed-on event once and not both. */
+EM_JS(void, btrcJsInstallWindowModeInput, (void), {
+	if (typeof window === "undefined" || !window.__btrcWebDom || !window.__btrcWebDom.modes) return;
+	var w = window.__btrcWebDom;
+	var m = w.modes;
+	if (m.bindRoot) return;
+	document.addEventListener(window.PointerEvent ? "pointermove" : "mousemove", function(ev) {
+		var el = w.pointerLockOwner ? w.nodes[w.pointerLockOwner] : null;
+		if (!el || document.pointerLockElement !== el) return;
+		var dx = ev.movementX || 0;
+		var dy = ev.movementY || 0;
+		if (dx || dy) m.tell("_btrcWebDomPointerLockMovedFromJs", dx, dy, ev.timeStamp || 0);
+	}, true);
+	window.addEventListener("blur", function() {
+		m.tell("_btrcWebDomDocumentBlurredFromJs");
+	});
+	m.bindRoot = function(el) {
+		function forward(ev) {
+			if (!ev.isTrusted || document.pointerLockElement !== el || typeof document.elementFromPoint !== "function") return;
+			var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+			if (!hit || hit === el || !el.contains(hit)) return;
+			var init = {
+				bubbles: true, cancelable: true, clientX: ev.clientX, clientY: ev.clientY,
+				button: ev.button, buttons: ev.buttons,
+				ctrlKey: ev.ctrlKey, shiftKey: ev.shiftKey, altKey: ev.altKey, metaKey: ev.metaKey
+			};
+			var sent;
+			if (ev.type === "wheel") {
+				init.deltaX = ev.deltaX;
+				init.deltaY = ev.deltaY;
+				init.deltaMode = ev.deltaMode;
+				sent = new WheelEvent("wheel", init);
+			} else {
+				init.pointerId = ev.pointerId;
+				init.pointerType = ev.pointerType;
+				init.isPrimary = ev.isPrimary;
+				sent = new PointerEvent(ev.type, init);
+			}
+			ev.stopImmediatePropagation();
+			if (!hit.dispatchEvent(sent)) ev.preventDefault();
+		}
+		el.addEventListener("pointerdown", forward, true);
+		el.addEventListener("pointerup", forward, true);
+		el.addEventListener("wheel", forward, { capture: true, passive: false });
+	};
+});
+
 static void btrcJsDomInit(void) {
 	btrcJsInstallStyles();
 	btrcJsDomInitState();
 	btrcJsDomInitListeners();
+	btrcJsInstallWindowModes();
+	btrcJsInstallWindowModeInput();
 	btrcJsInstallPickerFsHelpers();
 	btrcJsInstallPickerFileApis();
 	btrcJsInstallPickerDownloadHelper();
@@ -1610,6 +1781,9 @@ EM_JS(void, btrcJsElementCreate, (int elementId, int kind, const char* textPtr, 
 	window.__btrcWebDom.nodes[elementId] = el;
 	if (window.__btrcWebDom.bindElementEvents) {
 		window.__btrcWebDom.bindElementEvents(el, elementId, kind);
+	}
+	if (kind === 1 && window.__btrcWebDom.modes && window.__btrcWebDom.modes.bindRoot) {
+		window.__btrcWebDom.modes.bindRoot(el);
 	}
 });
 
@@ -2305,6 +2479,44 @@ EM_JS(void, btrcJsElementPostIframeMessage, (int elementId, const char* jsonPtr)
 	}
 });
 
+/* The run loop's wait: resolves on the next event the page queues for the
+ * program (btrcJsWakeWaiter), or after timeoutMs when it is not negative.
+ * Returns 1 when an event woke it, 0 on the timeout and -1 at once outside
+ * a page, where no event can come. */
+EM_ASYNC_JS(int, btrcJsWaitForEvents, (double timeoutMs), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return -1;
+	var w = window.__btrcWebDom;
+	if (w.eventsPending) {
+		w.eventsPending = false;
+		return 1;
+	}
+	return await new Promise(function(resolve) {
+		var timer = 0;
+		w.eventWaiter = function() {
+			if (timer) window.clearTimeout(timer);
+			w.eventWaiter = null;
+			resolve(1);
+		};
+		if (timeoutMs >= 0) {
+			timer = window.setTimeout(function() {
+				w.eventWaiter = null;
+				resolve(0);
+			}, timeoutMs);
+		}
+	});
+});
+
+/* Wakes the run loop's wait, or tells the next wait not to sleep. */
+EM_JS(void, btrcJsWakeWaiter, (void), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (w.eventWaiter) {
+		w.eventWaiter();
+	} else {
+		w.eventsPending = true;
+	}
+});
+
 EM_JS(void, btrcJsScheduleWakeAt, (double delayMs), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) return;
 	var w = window.__btrcWebDom;
@@ -2902,6 +3114,137 @@ EM_JS(void, btrcJsDriverUninstall, (void), {
 	}
 });
 
+EM_JS(int, btrcJsModeSupported, (int mode), {
+	if (typeof window === "undefined" || typeof document === "undefined") return 0;
+	if (!window.__btrcWebDom || !window.__btrcWebDom.modes) return 0;
+	var fullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+	if (mode === 0) return fullscreen ? 1 : 0;
+	if (mode === 1) {
+		if (typeof Element === "undefined" || typeof Element.prototype.requestPointerLock !== "function") return 0;
+		return typeof document.exitPointerLock === "function" ? 1 : 0;
+	}
+	if (typeof navigator === "undefined" || !navigator.keyboard) return 0;
+	if (typeof navigator.keyboard.lock !== "function" || typeof navigator.keyboard.unlock !== "function") return 0;
+	return fullscreen ? 1 : 0;
+});
+
+/* Ask the browser to turn a mode on for a window: 1 when the request went
+ * out, 0 when it could not be made. The answer is a full-screen or
+ * pointer-lock change event, a granted keyboard lock, or a failure told
+ * under the request's serial. A pointer lock is asked for without pointer
+ * acceleration first, and again as an ordinary lock when the browser says it
+ * cannot do that. A keyboard lock is not asked for while the document has no
+ * focus, because the keys would not reach the page. */
+EM_JS(int, btrcJsModeEnter, (int mode, int windowId, int serial), {
+	var w = (typeof window !== "undefined") ? window.__btrcWebDom : null;
+	var el = (w && w.modes) ? w.nodes[windowId] : null;
+	if (!el) return 0;
+	var m = w.modes;
+	var p = null;
+	try {
+		if (mode === 0) {
+			var ask = el.requestFullscreen || el.webkitRequestFullscreen;
+			if (!ask) return 0;
+			p = ask.call(el);
+		} else if (mode === 1) {
+			if (!el.requestPointerLock) return 0;
+			p = el.requestPointerLock({ unadjustedMovement: true });
+			if (p && p.then) {
+				p = p.catch(function(err) {
+					if (!err || err.name !== "NotSupportedError") throw err;
+					return el.requestPointerLock();
+				});
+			}
+		} else {
+			if (typeof navigator === "undefined" || !navigator.keyboard || !navigator.keyboard.lock || !m.focused()) return 0;
+			p = navigator.keyboard.lock();
+		}
+	} catch (err) {
+		return 0;
+	}
+	var promised = !!(p && p.then);
+	if (mode === 2 && !promised) return 0;
+	m.serial[mode] = serial;
+	m.byPromise[mode] = promised;
+	if (promised) {
+		p.then(function() {
+			if (mode === 2) m.tell("_btrcWebDomModeGrantedFromJs", mode, serial);
+		}, function() {
+			m.tell("_btrcWebDomModeFailedFromJs", mode, serial);
+		});
+	}
+	return 1;
+});
+
+/* Ask the browser to turn a mode off for a window that holds it. A full
+ * screen or pointer lock that this window's root element no longer holds is
+ * left alone and told as a failed exit, so the request does not wait for an
+ * answer that never comes: the change event already on its way says what
+ * happened. An exit that fails is told under the serial, when it has one. */
+EM_JS(void, btrcJsModeLeave, (int mode, int windowId, int serial), {
+	var w = (typeof window !== "undefined") ? window.__btrcWebDom : null;
+	if (!w || !w.modes || typeof document === "undefined") return;
+	var m = w.modes;
+	var el = w.nodes[windowId];
+	function failed() {
+		if (serial) m.tell("_btrcWebDomModeFailedFromJs", mode, serial);
+	}
+	try {
+		if (mode === 0) {
+			if (!el || m.fullscreenElement() !== el) { failed(); return; }
+			var leave = document.exitFullscreen || document.webkitExitFullscreen;
+			var p = leave.call(document);
+			if (p && p.then) p.then(function() {}, failed);
+		} else if (mode === 1) {
+			if (!el || document.pointerLockElement !== el) { failed(); return; }
+			m.leaving = true;
+			document.exitPointerLock();
+		} else if (typeof navigator !== "undefined" && navigator.keyboard && navigator.keyboard.unlock) {
+			navigator.keyboard.unlock();
+		}
+	} catch (err) {
+		failed();
+	}
+});
+
+/* Draw the element's cursor from RGBA pixels. At scale 1 the image is the
+ * cursor. At another scale the image goes into image-set() with its
+ * resolution, so the browser draws it width / scale CSS pixels wide from all
+ * of its pixels; a browser that takes neither spelling of image-set() gets
+ * the image resampled to that size. The standard cursor follows as the
+ * keyword CSS requires after an image. 1 when the browser took a value. */
+EM_JS(int, btrcJsElementSetPixelCursor, (int elementId, const unsigned char* pixelsPtr, int width, int height, int drawnWidth, int drawnHeight, int hotX, int hotY, int drawnHotX, int drawnHotY, double scale, const char* fallbackPtr), {
+	var w = (typeof window !== "undefined") ? window.__btrcWebDom : null;
+	var el = w ? w.nodes[elementId] : null;
+	if (!el || typeof document === "undefined") return 0;
+	var fallback = UTF8ToString(fallbackPtr);
+	var canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	var ctx = canvas.getContext("2d");
+	if (!ctx) return 0;
+	var copy = new Uint8ClampedArray(HEAPU8.subarray(pixelsPtr, pixelsPtr + width * height * 4));
+	ctx.putImageData(new ImageData(copy, width, height), 0, 0);
+	var url = canvas.toDataURL("image/png");
+	function take(value) {
+		el.style.cursor = "";
+		el.style.cursor = value;
+		return !!el.style.cursor;
+	}
+	if (scale === 1) {
+		return take("url(\"" + url + "\") " + hotX + " " + hotY + ", " + fallback) ? 1 : 0;
+	}
+	var tail = "(url(\"" + url + "\") " + scale + "x) " + drawnHotX + " " + drawnHotY + ", " + fallback;
+	if (take("image-set" + tail) || take("-webkit-image-set" + tail)) return 1;
+	var small = document.createElement("canvas");
+	small.width = drawnWidth;
+	small.height = drawnHeight;
+	var smallCtx = small.getContext("2d");
+	if (!smallCtx) return 0;
+	smallCtx.drawImage(canvas, 0, 0, drawnWidth, drawnHeight);
+	return take("url(\"" + small.toDataURL("image/png") + "\") " + drawnHotX + " " + drawnHotY + ", " + fallback) ? 1 : 0;
+});
+
 #else /* !__EMSCRIPTEN__ : host C11 deterministic bitmap text rasterizer & software compositor */
 
 static int btrcWebDomCeilPositive(double value) {
@@ -3427,6 +3770,476 @@ static void btrcHostCompositeSubtree(
 
 #endif /* __EMSCRIPTEN__ */
 
+/* Window modes.
+ *
+ * The browser decides. A request goes to the page and waits; what the page
+ * then reports (which window holds the full screen or the pointer lock, a
+ * granted keyboard lock, a failed request) is compared with what was asked
+ * for, and every difference from what the window was last told becomes one
+ * queued change with its reason. A window is told a mode is on only after the
+ * browser said so.
+ *
+ * The keyboard grab is the Keyboard Lock API, which holds the keys only for
+ * a document in full screen and never says when it stops holding them. So
+ * the grab is on only for the window that is in full screen, after
+ * navigator.keyboard.lock() resolved for it, and it ends, with the keys
+ * unlocked so that it cannot come back by itself, when that window leaves
+ * full screen or the document loses focus. */
+
+static bool btrcWebDomModeValid(int mode) {
+	return mode >= 0 && mode < BTRC_WEB_DOM_MODE_COUNT;
+}
+
+static bool btrcWebDomModeReported(int windowId, int mode) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	return node != NULL && node->modeReported[mode];
+}
+
+static void btrcWebDomModeDropMotion(void) {
+	gWebDomState.modes.motionX = 0.0;
+	gWebDomState.modes.motionY = 0.0;
+	gWebDomState.modes.moved = false;
+}
+
+/* Queue one change for the window and make it what the window was last told.
+ * When the queue is full the oldest change gives way: the newest ones say
+ * what is true now. */
+static void btrcWebDomModeEmit(int windowId, int mode, bool on, int reason) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL) {
+		return;
+	}
+	node->modeReported[mode] = on;
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK) {
+		btrcWebDomModeDropMotion();
+	}
+	if (modes->changeCount >= BTRC_WEB_DOM_MODE_CHANGE_CAPACITY) {
+		modes->changeHead = (modes->changeHead + 1) % BTRC_WEB_DOM_MODE_CHANGE_CAPACITY;
+		modes->changeCount--;
+	}
+	BtrcWebDomModeChange* change = &modes->changes[(modes->changeHead + modes->changeCount) % BTRC_WEB_DOM_MODE_CHANGE_CAPACITY];
+	change->windowId = windowId;
+	change->mode = mode;
+	change->on = on;
+	change->reason = reason;
+	modes->changeCount++;
+	btrcWebDomEventQueued();
+}
+
+static void btrcWebDomModeClearPending(int mode) {
+	gWebDomState.modes.pendingWindow[mode] = 0;
+	gWebDomState.modes.pendingOn[mode] = false;
+	gWebDomState.modes.pendingSerial[mode] = 0;
+}
+
+/* Send a request to turn the mode on to the browser; false when the browser
+ * does not have the mode or the request cannot be made at all. */
+static bool btrcWebDomModeBrowserEnter(int mode, int windowId, int serial) {
+#ifdef __EMSCRIPTEN__
+	return btrcJsModeSupported(mode) != 0 && btrcJsModeEnter(mode, windowId, serial) != 0;
+#else
+	(void)windowId;
+	(void)serial;
+	return ((gWebDomState.modes.hostSupport >> mode) & 1) != 0;
+#endif
+}
+
+/* Send a request to turn the mode off to the browser. A host test's browser
+ * holds nothing itself: the test answers the request. */
+static void btrcWebDomModeBrowserLeave(int mode, int windowId, int serial) {
+#ifdef __EMSCRIPTEN__
+	btrcJsModeLeave(mode, windowId, serial);
+#else
+	(void)mode;
+	(void)windowId;
+	(void)serial;
+#endif
+}
+
+/* Make the window's request the one waiting for the browser, and send it. */
+static void btrcWebDomModeAskOn(int mode, int windowId) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	modes->nextSerial++;
+	modes->pendingWindow[mode] = windowId;
+	modes->pendingOn[mode] = true;
+	modes->pendingSerial[mode] = modes->nextSerial;
+	if (!btrcWebDomModeBrowserEnter(mode, windowId, modes->nextSerial)) {
+		btrcWebDomModeClearPending(mode);
+		btrcWebDomModeEmit(windowId, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+	}
+}
+
+/* Another window's request that the browser has not answered gives way to a
+ * new one. If it asked for the mode, it is answered as declined. */
+static void btrcWebDomModeSupersede(int mode, int windowId) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	int other = modes->pendingWindow[mode];
+	if (other == 0 || other == windowId) {
+		return;
+	}
+	bool asked = modes->pendingOn[mode];
+	btrcWebDomModeClearPending(mode);
+	if (asked) {
+		btrcWebDomModeEmit(other, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+	}
+}
+
+/* The window can no longer have the keyboard grab: unlock the keys, and say
+ * so if it had the grab or was waiting for it. */
+static void btrcWebDomKeyboardGrabEnd(int windowId, int reason) {
+	const int mode = BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB;
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	if (modes->pendingWindow[mode] == windowId) {
+		bool asked = modes->pendingOn[mode];
+		btrcWebDomModeClearPending(mode);
+		btrcWebDomModeBrowserLeave(mode, windowId, 0);
+		if (asked) {
+			btrcWebDomModeEmit(windowId, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+		}
+	}
+	if (modes->holder[mode] == windowId) {
+		modes->holder[mode] = 0;
+		btrcWebDomModeBrowserLeave(mode, windowId, 0);
+		btrcWebDomModeEmit(windowId, mode, false, reason);
+	}
+}
+
+/* The browser says which window holds the full screen or the pointer lock
+ * now, 0 for none. focusLost says the document had no focus when a pointer
+ * lock ended. */
+static void btrcWebDomModeHolderChanged(int mode, int holderId, bool focusLost) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	BtrcWebDomNode* holder = btrcWebDomNodeLookup(holderId);
+	if (holder == NULL || holder->kind != BTRC_WEB_DOM_ELEMENT_WINDOW) {
+		holderId = 0;
+	}
+	int old = modes->holder[mode];
+	if (old == holderId) {
+		return;
+	}
+	modes->holder[mode] = holderId;
+	bool askedOnForNew = holderId != 0 && modes->pendingWindow[mode] == holderId && modes->pendingOn[mode];
+	if (old != 0) {
+		bool pendingForOld = modes->pendingWindow[mode] == old;
+		int reason = BTRC_WEB_DOM_WINDOW_MODE_USER;
+		if (pendingForOld || askedOnForNew) {
+			reason = BTRC_WEB_DOM_WINDOW_MODE_REQUESTED;
+		} else if (mode == BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK && focusLost) {
+			reason = BTRC_WEB_DOM_WINDOW_MODE_FOCUS_LOST;
+		}
+		/* Off was asked for and then on again before the exit landed. */
+		bool askAgain = pendingForOld && modes->pendingOn[mode] && holderId == 0;
+		if (pendingForOld) {
+			btrcWebDomModeClearPending(mode);
+		}
+		if (mode == BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN) {
+			btrcWebDomKeyboardGrabEnd(old, reason);
+		}
+		if (btrcWebDomModeReported(old, mode)) {
+			btrcWebDomModeEmit(old, mode, false, reason);
+		}
+		if (askAgain) {
+			btrcWebDomModeAskOn(mode, old);
+		}
+	}
+	if (holderId != 0) {
+		if (modes->pendingWindow[mode] != holderId) {
+			btrcWebDomModeEmit(holderId, mode, true, BTRC_WEB_DOM_WINDOW_MODE_USER);
+		} else if (modes->pendingOn[mode]) {
+			btrcWebDomModeClearPending(mode);
+			btrcWebDomModeEmit(holderId, mode, true, BTRC_WEB_DOM_WINDOW_MODE_REQUESTED);
+		} else {
+			/* Off was asked for while the request was on its way: leave again,
+			 * and the window is told nothing. */
+			btrcWebDomModeBrowserLeave(mode, holderId, modes->pendingSerial[mode]);
+		}
+	}
+}
+
+/* The browser failed the request sent under this serial. A request to turn
+ * the mode on is answered as declined. A failed exit, and a request taken
+ * back before the answer, leave the window with what it was last told. */
+static void btrcWebDomModeRequestFailed(int mode, int serial) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	int windowId = modes->pendingWindow[mode];
+	if (windowId == 0 || serial == 0 || modes->pendingSerial[mode] != serial) {
+		return;
+	}
+	bool asked = modes->pendingOn[mode];
+	bool holds = modes->holder[mode] == windowId;
+	btrcWebDomModeClearPending(mode);
+	if (asked && !holds) {
+		btrcWebDomModeEmit(windowId, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+	}
+}
+
+/* navigator.keyboard.lock() resolved for the request sent under this serial.
+ * The grab is on if the window still wants it and is still in full screen;
+ * otherwise the keys are unlocked again. */
+static void btrcWebDomKeyboardLockGranted(int serial) {
+	const int mode = BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB;
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	int windowId = modes->pendingWindow[mode];
+	if (windowId == 0 || serial == 0 || modes->pendingSerial[mode] != serial) {
+		if (modes->holder[mode] == 0 && modes->pendingWindow[mode] == 0) {
+			btrcWebDomModeBrowserLeave(mode, 0, 0);
+		}
+		return;
+	}
+	bool asked = modes->pendingOn[mode];
+	btrcWebDomModeClearPending(mode);
+	if (!asked || modes->holder[BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN] != windowId) {
+		btrcWebDomModeBrowserLeave(mode, windowId, 0);
+		if (asked) {
+			btrcWebDomModeEmit(windowId, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+		}
+		return;
+	}
+	modes->holder[mode] = windowId;
+	btrcWebDomModeEmit(windowId, mode, true, BTRC_WEB_DOM_WINDOW_MODE_REQUESTED);
+}
+
+/* The document lost focus, which ends a keyboard grab. The browser ends a
+ * pointer lock itself and reports that as a change of holder. */
+static void btrcWebDomDocumentBlurred(void) {
+	const int mode = BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB;
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	int windowId = modes->holder[mode] != 0 ? modes->holder[mode] : modes->pendingWindow[mode];
+	if (windowId != 0) {
+		btrcWebDomKeyboardGrabEnd(windowId, BTRC_WEB_DOM_WINDOW_MODE_FOCUS_LOST);
+	}
+}
+
+/* The pointer moved under the lock: add the distance to what the next poll
+ * hands over. timeMs is the event's time on the clock of
+ * btrcWebDomMonotonicNowNs, or 0. */
+static void btrcWebDomPointerLockMoved(double deltaX, double deltaY, double timeMs) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	int windowId = modes->holder[BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK];
+	if (windowId == 0 || !btrcWebDomModeReported(windowId, BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK)) {
+		return;
+	}
+	if (deltaX == 0.0 && deltaY == 0.0) {
+		return;
+	}
+	modes->motionX += deltaX;
+	modes->motionY += deltaY;
+	modes->motionTimestampNs = timeMs > 0.0 ? (uint64_t)(timeMs * 1000000.0) : btrcWebDomMonotonicNowNs();
+	modes->moved = true;
+	btrcWebDomEventQueued();
+}
+
+/* A window is going away: end what it holds in the browser and forget what
+ * was queued for it, without events. */
+static void btrcWebDomModesForgetWindow(int windowId) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	for (int mode = BTRC_WEB_DOM_MODE_COUNT - 1; mode >= 0; mode--) {
+		bool involved = modes->holder[mode] == windowId || modes->pendingWindow[mode] == windowId;
+		if (modes->pendingWindow[mode] == windowId) {
+			btrcWebDomModeClearPending(mode);
+		}
+		if (modes->holder[mode] == windowId) {
+			modes->holder[mode] = 0;
+			if (mode == BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK) {
+				btrcWebDomModeDropMotion();
+			}
+		}
+		if (involved) {
+			btrcWebDomModeBrowserLeave(mode, windowId, 0);
+		}
+	}
+	int kept = 0;
+	for (int index = 0; index < modes->changeCount; index++) {
+		BtrcWebDomModeChange change = modes->changes[(modes->changeHead + index) % BTRC_WEB_DOM_MODE_CHANGE_CAPACITY];
+		if (change.windowId != windowId) {
+			modes->changes[(modes->changeHead + kept) % BTRC_WEB_DOM_MODE_CHANGE_CAPACITY] = change;
+			kept++;
+		}
+	}
+	modes->changeCount = kept;
+}
+
+/* The next mode change, or the movement under the pointer lock, as an event
+ * record; false when there is neither. */
+static bool btrcWebDomModeTakeEvent(BtrcWebDomEventRecord* record) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	if (modes->changeCount > 0) {
+		BtrcWebDomModeChange change = modes->changes[modes->changeHead];
+		modes->changeHead = (modes->changeHead + 1) % BTRC_WEB_DOM_MODE_CHANGE_CAPACITY;
+		modes->changeCount--;
+		memset(record, 0, sizeof(*record));
+		record->kind = BTRC_WEB_DOM_EVENT_WINDOW_MODE_CHANGED;
+		record->targetId = change.windowId;
+		record->intData = change.mode;
+		record->button = change.on ? 1 : 0;
+		record->keyCode = change.reason;
+		record->timestampNs = btrcWebDomMonotonicNowNs();
+		return true;
+	}
+	if (modes->moved) {
+		memset(record, 0, sizeof(*record));
+		record->kind = BTRC_WEB_DOM_EVENT_POINTER_MOTION_RELATIVE;
+		record->targetId = modes->holder[BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK];
+		record->deltaX = modes->motionX;
+		record->deltaY = modes->motionY;
+		record->timestampNs = modes->motionTimestampNs;
+		btrcWebDomModeDropMotion();
+		return true;
+	}
+	return false;
+}
+
+bool btrcWebDomWindowSupportsMode(int windowId, int mode) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_WINDOW || !btrcWebDomModeValid(mode)) {
+		return false;
+	}
+#ifdef __EMSCRIPTEN__
+	return btrcJsModeSupported(mode) != 0;
+#else
+	int support = gWebDomState.modes.hostSupport;
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB && (support & (1 << BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN)) == 0) {
+		return false;
+	}
+	return ((support >> mode) & 1) != 0;
+#endif
+}
+
+static void btrcWebDomKeyboardGrabRequest(int windowId, bool on) {
+	const int mode = BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB;
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	if (modes->pendingWindow[mode] == windowId) {
+		/* lock() has not answered: it is told then what is wanted now. */
+		modes->pendingOn[mode] = on;
+		return;
+	}
+	if (!on) {
+		if (modes->holder[mode] == windowId) {
+			btrcWebDomKeyboardGrabEnd(windowId, BTRC_WEB_DOM_WINDOW_MODE_REQUESTED);
+		}
+		return;
+	}
+	if (modes->holder[mode] == windowId) {
+		return;
+	}
+	if (modes->holder[BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN] != windowId
+		|| !btrcWebDomModeReported(windowId, BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN)) {
+		btrcWebDomModeEmit(windowId, mode, false, BTRC_WEB_DOM_WINDOW_MODE_REFUSED);
+		return;
+	}
+	btrcWebDomModeSupersede(mode, windowId);
+	btrcWebDomModeAskOn(mode, windowId);
+}
+
+void btrcWebDomWindowRequestMode(int windowId, int mode, bool on) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_WINDOW || !btrcWebDomModeValid(mode)) {
+		return;
+	}
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB) {
+		btrcWebDomKeyboardGrabRequest(windowId, on);
+		return;
+	}
+	if (modes->pendingWindow[mode] == windowId) {
+		/* The browser has not answered this window's last request: the answer
+		 * is met with what is wanted now. */
+		modes->pendingOn[mode] = on;
+		return;
+	}
+	bool holds = modes->holder[mode] == windowId;
+	if (on) {
+		if (holds) {
+			if (!node->modeReported[mode]) {
+				btrcWebDomModeEmit(windowId, mode, true, BTRC_WEB_DOM_WINDOW_MODE_REQUESTED);
+			}
+			return;
+		}
+		btrcWebDomModeSupersede(mode, windowId);
+		btrcWebDomModeAskOn(mode, windowId);
+		return;
+	}
+	if (!holds) {
+		return;
+	}
+	btrcWebDomModeSupersede(mode, windowId);
+	modes->nextSerial++;
+	modes->pendingWindow[mode] = windowId;
+	modes->pendingOn[mode] = false;
+	modes->pendingSerial[mode] = modes->nextSerial;
+	btrcWebDomModeBrowserLeave(mode, windowId, modes->nextSerial);
+}
+
+bool btrcWebDomWindowModeActive(int windowId, int mode) {
+	return btrcWebDomModeValid(mode) && btrcWebDomModeReported(windowId, mode);
+}
+
+#ifdef __EMSCRIPTEN__
+BTRC_WEB_KEEPALIVE void btrcWebDomModeHolderFromJs(int mode, int windowId, int focusLost) {
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN || mode == BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK) {
+		btrcWebDomModeHolderChanged(mode, windowId, focusLost != 0);
+	}
+}
+
+BTRC_WEB_KEEPALIVE void btrcWebDomModeFailedFromJs(int mode, int serial) {
+	if (btrcWebDomModeValid(mode)) {
+		btrcWebDomModeRequestFailed(mode, serial);
+	}
+}
+
+BTRC_WEB_KEEPALIVE void btrcWebDomModeGrantedFromJs(int mode, int serial) {
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB) {
+		btrcWebDomKeyboardLockGranted(serial);
+	}
+}
+
+BTRC_WEB_KEEPALIVE void btrcWebDomDocumentBlurredFromJs(void) {
+	btrcWebDomDocumentBlurred();
+}
+
+BTRC_WEB_KEEPALIVE void btrcWebDomPointerLockMovedFromJs(double deltaX, double deltaY, double timeMs) {
+	btrcWebDomPointerLockMoved(deltaX, deltaY, timeMs);
+}
+#else
+void btrcWebDomTestSetModeSupport(int modeMask) {
+	gWebDomState.modes.hostSupport = modeMask & ((1 << BTRC_WEB_DOM_MODE_COUNT) - 1);
+}
+
+void btrcWebDomTestAnswerModeRequest(int mode, bool granted) {
+	BtrcWebDomModes* modes = &gWebDomState.modes;
+	if (!btrcWebDomModeValid(mode) || modes->pendingWindow[mode] == 0) {
+		return;
+	}
+	int windowId = modes->pendingWindow[mode];
+	int serial = modes->pendingSerial[mode];
+	if (!granted) {
+		btrcWebDomModeRequestFailed(mode, serial);
+	} else if (mode == BTRC_WEB_DOM_WINDOW_MODE_KEYBOARD_GRAB) {
+		btrcWebDomKeyboardLockGranted(serial);
+	} else {
+		/* A window that holds the mode is waiting for its exit; one that does
+		 * not is waiting to get it. */
+		btrcWebDomModeHolderChanged(mode, modes->holder[mode] == windowId ? 0 : windowId, false);
+	}
+}
+
+void btrcWebDomTestEndMode(int mode) {
+	if (mode == BTRC_WEB_DOM_WINDOW_MODE_FULL_SCREEN || mode == BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK) {
+		btrcWebDomModeHolderChanged(mode, 0, false);
+	}
+}
+
+void btrcWebDomTestBlurDocument(void) {
+	btrcWebDomModeHolderChanged(BTRC_WEB_DOM_WINDOW_MODE_POINTER_LOCK, 0, true);
+	btrcWebDomDocumentBlurred();
+}
+
+void btrcWebDomTestMoveLockedPointer(double deltaX, double deltaY) {
+	btrcWebDomPointerLockMoved(deltaX, deltaY, 0.0);
+}
+#endif
+
 bool btrcWebDomInit(void) {
 	if (!gWebDomState.initialized) {
 		memset(&gWebDomState, 0, sizeof(gWebDomState));
@@ -3469,6 +4282,9 @@ void btrcWebDomShutdown(void) {
 		if (gWebDomState.nodes[id].active) {
 			free(gWebDomState.nodes[id].imagePixels);
 			gWebDomState.nodes[id].imagePixels = NULL;
+			if (gWebDomState.nodes[id].kind == BTRC_WEB_DOM_ELEMENT_WINDOW) {
+				btrcWebDomModesForgetWindow(id);
+			}
 #ifdef __EMSCRIPTEN__
 			btrcJsElementDestroy(id);
 #endif
@@ -3686,6 +4502,9 @@ void btrcWebDomElementDestroy(int elementId) {
 	if (node->displayFrameActive) {
 		btrcWebDomWindowSetDisplayFrameActive(elementId, false);
 	}
+	if (node->kind == BTRC_WEB_DOM_ELEMENT_WINDOW) {
+		btrcWebDomModesForgetWindow(elementId);
+	}
 	if (node->parentId > 0) {
 		btrcWebDomElementRemoveChild(node->parentId, elementId);
 	}
@@ -3858,6 +4677,7 @@ bool btrcWebDomPushDisplayFrame(
 	record->targetTimestampNs = targetTimestampNs;
 	record->sequence = sequence;
 	gWebDomState.eventCount++;
+	btrcWebDomEventQueued();
 	btrcWebTelemetryRecordRafFrame(timestampNs, 0.0, record->intData);
 	return true;
 }
@@ -3975,11 +4795,73 @@ void btrcWebDomElementSetCursor(int elementId, int cursorKind) {
 		return;
 	}
 	node->cursorKind = cursorKind;
+	node->pixelCursor = false;
 	const char* css = btrcWebDomCursorCss(cursorKind);
 	(void)css;
 #ifdef __EMSCRIPTEN__
 	btrcJsElementSetCursor(elementId, css);
 #endif
+}
+
+bool btrcWebDomElementSetPixelCursor(int elementId, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return false;
+	}
+	if (rgba == NULL) {
+		btrcWebDomElementSetCursor(elementId, BTRC_WEB_DOM_CURSOR_DEFAULT);
+		return true;
+	}
+	bool taken = width > 0 && height > 0 && width <= BTRC_WEB_DOM_MAX_CURSOR_PIXELS && height <= BTRC_WEB_DOM_MAX_CURSOR_PIXELS
+		&& isfinite(scale) && scale > 0.0;
+	double drawnWidth = taken ? (double)width / scale : 0.0;
+	double drawnHeight = taken ? (double)height / scale : 0.0;
+	if (!taken || drawnWidth < 1.0 || drawnHeight < 1.0 || drawnWidth > BTRC_WEB_DOM_MAX_CURSOR_CSS || drawnHeight > BTRC_WEB_DOM_MAX_CURSOR_CSS) {
+		btrcWebDomElementSetCursor(elementId, node->cursorKind);
+		return false;
+	}
+#ifdef __EMSCRIPTEN__
+	/* The hot spot is kept inside the image. With image-set() and for the
+	 * resampled image it is given in the drawn cursor's CSS pixels. */
+	int imageHotX = hotX < 0 ? 0 : (hotX >= width ? width - 1 : hotX);
+	int imageHotY = hotY < 0 ? 0 : (hotY >= height ? height - 1 : hotY);
+	int wholeWidth = (int)(drawnWidth + 0.5);
+	int wholeHeight = (int)(drawnHeight + 0.5);
+	int drawnHotX = (int)((double)imageHotX / scale + 0.5);
+	int drawnHotY = (int)((double)imageHotY / scale + 0.5);
+	if (drawnHotX >= wholeWidth) {
+		drawnHotX = wholeWidth - 1;
+	}
+	if (drawnHotY >= wholeHeight) {
+		drawnHotY = wholeHeight - 1;
+	}
+	const char* standard = btrcWebDomCursorCss(node->cursorKind);
+	if (!btrcJsElementSetPixelCursor(elementId, rgba, width, height, wholeWidth, wholeHeight, imageHotX, imageHotY, drawnHotX, drawnHotY, scale, standard)) {
+		btrcWebDomElementSetCursor(elementId, node->cursorKind);
+		return false;
+	}
+#else
+	(void)hotX;
+	(void)hotY;
+#endif
+	node->pixelCursor = true;
+	node->pixelCursorWidth = drawnWidth;
+	node->pixelCursorHeight = drawnHeight;
+	return true;
+}
+
+bool btrcWebDomElementPixelCursorSize(int elementId, double* width, double* height) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL || !node->pixelCursor) {
+		return false;
+	}
+	if (width != NULL) {
+		*width = node->pixelCursorWidth;
+	}
+	if (height != NULL) {
+		*height = node->pixelCursorHeight;
+	}
+	return true;
 }
 
 void btrcWebDomElementSetFont(int elementId, double sizePoints, bool bold) {
@@ -5391,6 +6273,26 @@ int btrcWebDomTestLastStandardEditAction(void) { return gWebDomState.mock.lastSt
 
 /* Event ring. */
 
+/* Something was queued for btrcWebDomPollEvent: wake a run loop waiting in
+ * btrcWebDomWaitForEvents. */
+static void btrcWebDomEventQueued(void) {
+#ifdef __EMSCRIPTEN__
+	btrcJsWakeWaiter();
+#endif
+}
+
+bool btrcWebDomWaitForEvents(double timeoutMs) {
+#ifdef __EMSCRIPTEN__
+	if (!gWebDomState.initialized) {
+		return false;
+	}
+	return btrcJsWaitForEvents(timeoutMs) >= 0;
+#else
+	(void)timeoutMs;
+	return false;
+#endif
+}
+
 bool btrcWebDomPushEvent(
 	int kind,
 	int targetId,
@@ -5426,6 +6328,7 @@ bool btrcWebDomPushEvent(
 	record->sequence = 0ULL;
 	btrcWebDomCopyString(record->text, sizeof(record->text), text);
 	gWebDomState.eventCount++;
+	btrcWebDomEventQueued();
 	if ((kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_INPUT) ||
 	    kind == BTRC_WEB_DOM_EVENT_MAGNIFY || kind == BTRC_WEB_DOM_EVENT_TOUCH) {
 		btrcWebTelemetryRecordInputEvent(1ULL);
@@ -5434,6 +6337,11 @@ bool btrcWebDomPushEvent(
 }
 
 int btrcWebDomPollEvent(void) {
+	/* Mode changes and movement under the pointer lock come first: they are
+	 * kept apart from the ring, which drops events when it is full. */
+	if (btrcWebDomModeTakeEvent(&gWebDomState.lastEvent)) {
+		return gWebDomState.lastEvent.kind;
+	}
 	if (gWebDomState.eventCount == 0) {
 		memset(&gWebDomState.lastEvent, 0, sizeof(gWebDomState.lastEvent));
 		return BTRC_WEB_DOM_EVENT_NONE;

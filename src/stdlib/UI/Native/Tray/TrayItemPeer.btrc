@@ -1,0 +1,113 @@
+//! The native side of a typed tray item, for `GUI.createTrayItem()`.
+//!
+//! Applications use `Library.UI.Native.ITrayItem`. This module is the seam between
+//! that interface and the status area of each desktop: a macOS status item, a
+//! Windows notification-area icon, or a StatusNotifierItem on the Linux session bus.
+//! It knows nothing of `Library.UI.Native`, so that package can depend on this one:
+//! a menu crosses the seam as a stream of rows, not as a model.
+//!
+//! @platform ios unsupported iOS has no status area for applications; `TrayItemPeers.supported()` returns false and `create` throws.
+//! @platform android unsupported Android has no status area an application can put a menu in; `TrayItemPeers.supported()` returns false and `create` throws.
+//! @platform web unsupported Browsers give a page no system tray; `TrayItemPeers.supported()` returns false and `create` throws.
+
+import Library.Media.Image;
+
+/// Receives a tray menu one row at a time, in display order.
+///
+/// A peer hands one to an `ITrayMenuSource` to learn a new menu, and takes one in
+/// `readMenu` to report the menu the system holds.
+interface ITrayMenuSink {
+	/// One entry that can be chosen.
+	///
+	/// @param id the application's positive number for the entry, unique in the menu
+	/// @param title the text shown
+	/// @param enabled whether the entry can be chosen
+	/// @param checked whether the entry shows a check mark
+	void action(int id, string title, bool enabled, bool checked);
+	/// A line between groups of entries.
+	void separator();
+	/// Starts a nested menu. Every row up to the matching `closeSubmenu` belongs to it.
+	///
+	/// @param title the text of the row that opens the nested menu
+	/// @param enabled whether the nested menu can be opened
+	void openSubmenu(string title, bool enabled);
+	/// Ends the innermost nested menu.
+	void closeSubmenu();
+}
+
+/// Writes one menu into a sink. The peer calls it once, inside `setMenu`.
+interface ITrayMenuSource {
+	/// Writes every row of the menu, in display order.
+	void writeMenu(ITrayMenuSink sink);
+}
+
+/// What a peer reports to the item that owns it.
+interface ITrayItemPeerEvents {
+	/// An enabled entry was chosen.
+	///
+	/// The call arrives on the UI thread and may arrive while the system is still
+	/// tracking the menu, so the receiver queues the choice and returns.
+	///
+	/// @param id the number the entry was given in `ITrayMenuSink.action`
+	void entryChosen(int id);
+}
+
+/// One item in the desktop's status area. Every method belongs to the UI thread.
+///
+/// A new peer is hidden and has no title, tooltip, icon or menu.
+interface ITrayItemPeer {
+	/// Sets the item's title. See `ITrayItem.setTitle` for what each desktop does with it.
+	void setTitle(string title);
+	/// Sets the text shown while the pointer rests on the item.
+	void setToolTip(string text);
+	/// Sets the item's picture from RGBA pixels, or removes it with null.
+	///
+	/// @param pixels the picture; the peer copies what it needs before it returns
+	/// @param asTemplate whether the system may recolor the picture for its bar (macOS only)
+	void setIcon(Image? pixels, bool asTemplate);
+	/// Shows or hides the item.
+	///
+	/// @throws when the desktop has nowhere to show it, for example a Linux session without a StatusNotifierWatcher
+	void setVisible(bool visible);
+	/// Whether the system is showing the item now.
+	bool isVisible();
+	/// Replaces the menu, or removes it with null.
+	void setMenu(ITrayMenuSource? source);
+	/// Writes the menu the system holds for the item, read back from the native objects.
+	void readMenu(ITrayMenuSink sink);
+	/// Chooses an entry through the item's own native dispatch, as a click on it would.
+	///
+	/// @returns false when no entry has this id, or it or a menu above it is disabled
+	bool performAction(int id);
+	/// How often `service` must run, in milliseconds; 0 when the application's own
+	/// event loop already delivers everything the item needs.
+	int serviceIntervalMilliseconds();
+	/// Handles what the desktop asked of the item since the last call, without waiting.
+	void service();
+	/// Removes the item. Safe to call again.
+	void close();
+}
+
+/// Creates the peer for the compilation target.
+///
+/// @example Ask before creating
+/// ```btrc
+/// import Library.UI.Native.Tray.TrayItemPeer;
+///
+/// int main() {
+///     if (TrayItemPeers.supported()) { return 0; }
+///     return 0;
+/// }
+/// ```
+class TrayItemPeers {
+	/// Whether this target has a status area for applications.
+	class bool supported() { return TrayItemPeerProvider.isSupported(); }
+
+	/// Creates a hidden item that reports to `events`.
+	///
+	/// @throws "Tray items are unavailable on this platform" where `supported()` is false
+	class ITrayItemPeer create(ITrayItemPeerEvents events) {
+		if (events == null) { throw "A tray item needs a receiver for its events"; }
+		return TrayItemPeerProvider.create(events);
+	}
+}

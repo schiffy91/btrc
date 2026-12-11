@@ -262,7 +262,8 @@
     {
       "id": "linux-native-reader-uncovered",
       "files": [
-        "tests/unit/python/test_native_tray_runtime.py"
+        "tests/unit/python/test_native_tray_runtime.py",
+        "tests/unit/python/test_native_ui_tray_item.py"
       ],
       "reason": "^requires Linux and the explicitly built native header reader$",
       "category": "platform",
@@ -335,6 +336,27 @@
         "macos"
       ],
       "note": "docs/design/gpu-native.md §9.7: a hosted macOS runner image without an active Metal adapter skips GPU dispatch and draw programs with exit 77; the acceptance Mac's GPU covers them."
+    },
+    {
+      "id": "vulkan-render-gpu-hang",
+      "files": [
+        "tests/unit/python/test_gpu_vulkan_driver.py"
+      ],
+      "nodes": [
+        "*::test_render_case[[]indexed[]]",
+        "*::test_render_case[[]indirect-indexed[]]"
+      ],
+      "reason": "^this hosted runner's GPU hung the render command buffer \\(Metal: Caused GPU Hang Error \\(\\w+:kIOGPUCommandBufferCallbackErrorHang\\)\\)$",
+      "category": "hardware",
+      "gating": {
+        "capabilities": [
+          "gpu-adapter"
+        ]
+      },
+      "covered_by": [
+        "macos"
+      ],
+      "note": "The hosted image's paravirtualized Metal device hangs MoltenVK's indexed render submissions: Metal fails the command buffer with kIOGPUCommandBufferCallbackErrorHang and MoltenVK loses the VkDevice (runs 48005086570, 48279206913 and 48734725166, with MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0 already set by tests/harness/gpu.py). The test skips only on a hosted runner and only when Metal reports that hang; the acceptance Mac's GPU runs both forms and they pass there."
     },
     {
       "id": "e40-presented-frames",
@@ -876,19 +898,23 @@
     {
       "id": "webgpu-browser-bound",
       "files": [
+        "tests/unit/python/test_filesystem_web.py",
         "tests/unit/python/test_gpu_webgpu_driver.py",
         "tests/unit/python/test_media_dsp_parity.py",
+        "tests/unit/python/test_ui_surface_web.py",
         "tests/unit/python/test_ui_web_accessibility.py"
       ],
       "nodes": [
+        "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
+        "tests/unit/python/test_ui_surface_web.py::*",
         "tests/unit/python/test_ui_web_accessibility.py::*"
       ],
       "reason": "^(?:a live Web run needs emcc with a built sysroot \\(EM_CACHE\\) and Chrome \\(BTRC_CHROME\\)|an Emscripten compile needs emcc with a built sysroot \\(EM_CACHE\\))$",
       "category": "platform",
       "covered_by": [],
-      "note": "A Web compile that links the WebGPU backend (its own checks, and Library.Media.DSP for web-wasm32) needs Emscripten's emcc with a built sysroot, and the backend's live runs also need Chrome; no dev shell or CI image carries either. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
+      "note": "A Web compile (the WebGPU backend's checks, Library.Media.DSP for web-wasm32, and the Web FileSystem and UISurface programs) needs Emscripten's emcc with a built sysroot, and the live runs also need Chrome. The web dev shell (nix develop .#web) carries emcc and a writable EM_CACHE; the default shell and the CI images carry neither. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
     }
   ]
 }

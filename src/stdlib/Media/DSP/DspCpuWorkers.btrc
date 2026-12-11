@@ -817,10 +817,10 @@ class CpuDynamicsWork implements IParallelWork {
 	private Array<float> _sidechain;
 	private Array<float> _output;
 	private Array<float> _outGrDb;
-	private DspDynamicsGpuParams _params;
+	private DspDynamicsGPUParams _params;
 	private DspWorkCursor _cursor;
 
-	public CpuDynamicsWork(Array<float> input, Array<float> sidechain, Array<float> output, Array<float> outGrDb, DspDynamicsGpuParams params) {
+	public CpuDynamicsWork(Array<float> input, Array<float> sidechain, Array<float> output, Array<float> outGrDb, DspDynamicsGPUParams params) {
 		self._input = input;
 		self._sidechain = sidechain;
 		self._output = output;
@@ -834,7 +834,7 @@ class CpuDynamicsWork implements IParallelWork {
 		Array<float> sidechain = self._sidechain;
 		Array<float> output = self._output;
 		Array<float> outGrDb = self._outGrDb;
-		DspDynamicsGpuParams p = self._params;
+		DspDynamicsGPUParams p = self._params;
 		DspWorkCursor cursor = self._cursor;
 		int totalTracks = cursor.count();
 		int chunk = cursor.chunk();
@@ -1021,10 +1021,10 @@ class CpuChannelStripWork implements IParallelWork {
 	private Array<float> _gains;
 	private Array<float> _planeState;
 	private Array<float> _trackState;
-	private DspChannelStripGpuParams _params;
+	private DspChannelStripGPUParams _params;
 	private DspWorkCursor _cursor;
 
-	public CpuChannelStripWork(Array<float> input, Array<float> output, Array<float> gains, Array<float> planeState, Array<float> trackState, DspChannelStripGpuParams params) {
+	public CpuChannelStripWork(Array<float> input, Array<float> output, Array<float> gains, Array<float> planeState, Array<float> trackState, DspChannelStripGPUParams params) {
 		self._input = input;
 		self._output = output;
 		self._gains = gains;
@@ -1040,7 +1040,7 @@ class CpuChannelStripWork implements IParallelWork {
 		Array<float> gains = self._gains;
 		Array<float> planeState = self._planeState;
 		Array<float> trackState = self._trackState;
-		DspChannelStripGpuParams p = self._params;
+		DspChannelStripGPUParams p = self._params;
 		DspWorkCursor cursor = self._cursor;
 		int totalTracks = cursor.count();
 		int chunk = cursor.chunk();
@@ -1462,10 +1462,10 @@ class CpuModDelayWork implements IParallelWork {
 	private Vector<DspCpuDelayRing> _inlineRings;
 	private Vector<Array<float>> _fallbackRings;
 	private Array<float> _lpState;
-	private DspModDelayGpuParams _params;
+	private DspModDelayGPUParams _params;
 	private DspWorkCursor _cursor;
 
-	public CpuModDelayWork(Array<float> input, Array<float> output, Vector<DspCpuDelayRing> inlineRings, Vector<Array<float>> fallbackRings, Array<float> lpState, DspModDelayGpuParams params) {
+	public CpuModDelayWork(Array<float> input, Array<float> output, Vector<DspCpuDelayRing> inlineRings, Vector<Array<float>> fallbackRings, Array<float> lpState, DspModDelayGPUParams params) {
 		self._input = input;
 		self._output = output;
 		self._inlineRings = inlineRings;
@@ -1481,7 +1481,7 @@ class CpuModDelayWork implements IParallelWork {
 		Vector<DspCpuDelayRing> inlineRings = self._inlineRings;
 		Vector<Array<float>> fallbackRings = self._fallbackRings;
 		Array<float> persistLp = self._lpState;
-		DspModDelayGpuParams p = self._params;
+		DspModDelayGPUParams p = self._params;
 		DspWorkCursor cursor = self._cursor;
 		int totalTracks = cursor.count();
 		int chunk = cursor.chunk();
@@ -1652,10 +1652,10 @@ class CpuFdnReverbWork implements IParallelWork {
 	private Vector<DspCpuReverbRing> _inlineRings;
 	private Vector<Array<float>> _fallbackRings;
 	private Array<float> _state;
-	private DspReverbGpuParams _params;
+	private DspReverbGPUParams _params;
 	private DspWorkCursor _cursor;
 
-	public CpuFdnReverbWork(Array<float> input, Array<float> output, Vector<DspCpuReverbRing> inlineRings, Vector<Array<float>> fallbackRings, Array<float> state, DspReverbGpuParams params) {
+	public CpuFdnReverbWork(Array<float> input, Array<float> output, Vector<DspCpuReverbRing> inlineRings, Vector<Array<float>> fallbackRings, Array<float> state, DspReverbGPUParams params) {
 		self._input = input;
 		self._output = output;
 		self._inlineRings = inlineRings;
@@ -1671,7 +1671,7 @@ class CpuFdnReverbWork implements IParallelWork {
 		Vector<DspCpuReverbRing> inlineRings = self._inlineRings;
 		Vector<Array<float>> fallbackRings = self._fallbackRings;
 		Array<float> persistState = self._state;
-		DspReverbGpuParams p = self._params;
+		DspReverbGPUParams p = self._params;
 		DspWorkCursor cursor = self._cursor;
 		int totalTracks = cursor.count();
 		int chunk = cursor.chunk();
@@ -2213,10 +2213,10 @@ class CpuPartConvWork implements IParallelWork {
 class CpuLufsWork implements IParallelWork {
 	private Array<float> _data;
 	private Array<float> _outMetrics;
-	private DspLufsGpuParams _params;
+	private DspLufsGPUParams _params;
 	private DspWorkCursor _cursor;
 
-	public CpuLufsWork(Array<float> data, Array<float> outMetrics, DspLufsGpuParams params) {
+	public CpuLufsWork(Array<float> data, Array<float> outMetrics, DspLufsGPUParams params) {
 		self._data = data;
 		self._outMetrics = outMetrics;
 		self._params = params;
@@ -2226,7 +2226,7 @@ class CpuLufsWork implements IParallelWork {
 	public void run(int workerSlot) {
 		Array<float> data = self._data;
 		Array<float> outMetrics = self._outMetrics;
-		DspLufsGpuParams p = self._params;
+		DspLufsGPUParams p = self._params;
 		DspWorkCursor cursor = self._cursor;
 		int totalTracks = cursor.count();
 		int chunk = cursor.chunk();
@@ -2385,9 +2385,9 @@ class CpuPsolaWork implements IParallelWork {
 	private Array<float> _output;
 	private Array<float> _trackInfo;
 	private Array<float> _marks;
-	private DspPsolaGpuParams _params;
+	private DspPsolaGPUParams _params;
 
-	public CpuPsolaWork(Array<float> input, Array<float> output, Array<float> trackInfo, Array<float> marks, DspPsolaGpuParams params) {
+	public CpuPsolaWork(Array<float> input, Array<float> output, Array<float> trackInfo, Array<float> marks, DspPsolaGPUParams params) {
 		self._input = input;
 		self._output = output;
 		self._trackInfo = trackInfo;
@@ -2399,7 +2399,7 @@ class CpuPsolaWork implements IParallelWork {
 		Array<float> input = self._input;
 		Array<float> output = self._output;
 		Array<float> marks = self._marks;
-		DspPsolaGpuParams p = self._params;
+		DspPsolaGPUParams p = self._params;
 		float period = self._trackInfo[track * 4 + 0];
 		float peakOffset = self._trackInfo[track * 4 + 1];
 		int markCount = (int)self._trackInfo[track * 4 + 2];
@@ -2501,10 +2501,10 @@ class CpuPsolaWork implements IParallelWork {
 /// Parallel track worker for `renderPolyBlepBatch`.
 class CpuPolyBlepWork implements IParallelWork {
 	private Array<float> _output;
-	private Array<DspOscVoiceGpu> _voices;
+	private Array<DspOscVoiceGPU> _voices;
 	private DspOscBatchParams _params;
 
-	public CpuPolyBlepWork(Array<float> output, Array<DspOscVoiceGpu> voices, DspOscBatchParams params) {
+	public CpuPolyBlepWork(Array<float> output, Array<DspOscVoiceGPU> voices, DspOscBatchParams params) {
 		self._output = output;
 		self._voices = voices;
 		self._params = params;
@@ -2512,7 +2512,7 @@ class CpuPolyBlepWork implements IParallelWork {
 
 	public void run(int track) {
 		Array<float> output = self._output;
-		Array<DspOscVoiceGpu> voices = self._voices;
+		Array<DspOscVoiceGPU> voices = self._voices;
 		DspOscBatchParams p = self._params;
 		float invSr = 1.0f / (float)p.sampleRate;
 		float denom = p.frames > 1 ? (float)(p.frames - 1) : 1.0f;
@@ -2524,7 +2524,7 @@ class CpuPolyBlepWork implements IParallelWork {
 				float fFloat = (float)f;
 				float acc = p.additive != 0 ? output[idx] : 0.0f;
 				for (int v = 0; v < p.voiceCount; v++) {
-					DspOscVoiceGpu voice = voices[v];
+					DspOscVoiceGPU voice = voices[v];
 					if (voice.trackIndex == track) {
 						float f0 = voice.frequencyHz;
 						float f1 = voice.endFrequencyHz;
@@ -2556,10 +2556,10 @@ class CpuPolyBlepWork implements IParallelWork {
 class CpuResampleHermiteWork implements IParallelWork {
 	private Array<float> _sourceBank;
 	private Array<float> _output;
-	private Array<DspSampleVoiceGpu> _voices;
+	private Array<DspSampleVoiceGPU> _voices;
 	private DspSampleBatchParams _params;
 
-	public CpuResampleHermiteWork(Array<float> sourceBank, Array<float> output, Array<DspSampleVoiceGpu> voices, DspSampleBatchParams params) {
+	public CpuResampleHermiteWork(Array<float> sourceBank, Array<float> output, Array<DspSampleVoiceGPU> voices, DspSampleBatchParams params) {
 		self._sourceBank = sourceBank;
 		self._output = output;
 		self._voices = voices;
@@ -2569,7 +2569,7 @@ class CpuResampleHermiteWork implements IParallelWork {
 	public void run(int track) {
 		Array<float> sourceBank = self._sourceBank;
 		Array<float> output = self._output;
-		Array<DspSampleVoiceGpu> voices = self._voices;
+		Array<DspSampleVoiceGPU> voices = self._voices;
 		DspSampleBatchParams p = self._params;
 		float denom = p.dstFrames > 1 ? (float)(p.dstFrames - 1) : 1.0f;
 		for (int c = 0; c < p.dstChannels; c++) {
@@ -2580,7 +2580,7 @@ class CpuResampleHermiteWork implements IParallelWork {
 				float fFloat = (float)f;
 				float acc = p.additive != 0 ? output[idx] : 0.0f;
 				for (int v = 0; v < p.voiceCount; v++) {
-					DspSampleVoiceGpu voice = voices[v];
+					DspSampleVoiceGPU voice = voices[v];
 					if (voice.targetTrack == track && voice.sourceTrack >= 0 && voice.sourceTrack < p.srcTracks) {
 						float r0 = voice.playbackRate;
 						float r1 = voice.endPlaybackRate;

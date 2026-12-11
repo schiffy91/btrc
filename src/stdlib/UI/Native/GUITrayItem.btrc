@@ -1,0 +1,275 @@
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.ITrayItem;
+import Library.UI.Native.Menu;
+import Library.UI.Native.Tray.TrayItemPeer;
+import Library.UI.Native.UIWatchdog;
+
+/* Package-private: the facade's side of a tray item. The native peers live in
+ * Library.UI.Native.Tray, which cannot import this package, so a Menu crosses to
+ * them as rows and comes back the same way. */
+
+/* Writes a validated Menu into a peer's sink. */
+class TrayMenuWriter implements ITrayMenuSource {
+	private Menu _menu;
+
+	public TrayMenuWriter(Menu menu) { self._menu = menu; }
+
+	class void write(Menu menu, ITrayMenuSink sink) {
+		for item in menu.items {
+			if (item.kind == MENU_ITEM_SEPARATOR) { sink.separator(); continue; }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) {
+				sink.openSubmenu(item.title, item.enabled);
+				TrayMenuWriter.write(submenu, sink);
+				sink.closeSubmenu();
+			} else {
+				sink.action(item.id, item.title, item.enabled, item.checked);
+			}
+		}
+	}
+
+	/* A tray menu has no focused text control for a standard edit item to act on. */
+	class void requireTrayRows(Menu menu) {
+		for item in menu.items {
+			if (item.kind == MENU_ITEM_STANDARD_EDIT) { throw f"A tray menu cannot hold the standard edit item '{item.title}'"; }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) { TrayMenuWriter.requireTrayRows(submenu); }
+		}
+	}
+
+	public void writeMenu(ITrayMenuSink sink) { TrayMenuWriter.write(self._menu, sink); }
+}
+
+/* Builds a Menu from the rows a peer reads back. A row under a disabled submenu reads
+ * as disabled on every desktop: AppKit reports it so (NSMenuItem.isEnabled follows the
+ * submenus above it), and a click cannot reach it anywhere. */
+class TrayMenuReader implements ITrayMenuSink {
+	private Vector<Menu> _open = [];
+	private Vector<bool> _enabled = [];
+
+	public TrayMenuReader() { self._open.push(Menu()); self._enabled.push(true); }
+
+	private Menu innermost() { return self._open.get(self._open.length - 1); }
+
+	/* Whether the innermost open submenu, and every one above it, is enabled. */
+	private bool reachable() { return !self._enabled.contains(false); }
+
+	public void action(int id, string title, bool enabled, bool checked) { self.innermost().add(id, title, enabled && self.reachable(), checked); }
+
+	public void separator() { self.innermost().addSeparator(); }
+
+	public void openSubmenu(string title, bool enabled) { self._open.push(Menu(title)); self._enabled.push(enabled && self.reachable()); }
+
+	public void closeSubmenu() {
+		if (self._open.length < 2) { throw "A tray item reported a submenu it never opened"; }
+		var submenu = self.innermost();
+		bool enabled = self._enabled.get(self._enabled.length - 1);
+		self._open.remove(self._open.length - 1);
+		self._enabled.remove(self._enabled.length - 1);
+		self.innermost().addSubmenu(submenu, enabled);
+	}
+
+	public Menu menu() { return self._open.get(0); }
+}
+
+/* The registration onAction returns. Cancelling it is complete at once: a
+ * queued choice checks it again before it is delivered. */
+class TrayItemReceiver implements ICallbackRegistration {
+	private IMenuHandler? _handler;
+
+	public TrayItemReceiver(IMenuHandler handler) { self._handler = handler; }
+
+	public IMenuHandler? handler() { return self._handler; }
+
+	public bool isOpen() { return self._handler != null; }
+
+	public CallbackCancellation cancel() { self._handler = null; return CALLBACK_CANCELLATION_COMPLETE; }
+
+	public CallbackCancellation pollCompletion() { return self._handler == null ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
+}
+
+/* One chosen id, delivered on the UI executor to the receiver that was registered when it was chosen. */
+class TrayItemDelivery implements IApplicationWork {
+	private GUITrayItem _item;
+	private TrayItemReceiver _receiver;
+	private int _id;
+
+	public TrayItemDelivery(GUITrayItem item, TrayItemReceiver receiver, int id) { self._item = item; self._receiver = receiver; self._id = id; }
+
+	public void run() { self._item.deliver(self._receiver, self._id); }
+}
+
+/* One service turn for a peer whose desktop is not reached through the application's event loop. */
+class TrayItemService implements IApplicationWork {
+	private GUITrayItem _item;
+
+	public TrayItemService(GUITrayItem item) { self._item = item; }
+
+	public void run() { self._item.serviceTurn(); }
+}
+
+class GUITrayItem implements ITrayItem, ITrayItemPeerEvents {
+	private IApplication _application;
+	private ITrayItemPeer? _peer;
+	private TrayItemReceiver? _receiver;
+	private CallbackScope _deliveries = CallbackScope();
+	private ICallbackRegistration? _serviceTimer;
+
+	public GUITrayItem(IApplication application) { self._application = application; }
+
+	/* The peer reports to this item, so it is created once the item exists. */
+	public void open() { self._peer = TrayItemPeers.create(self); }
+
+	private ITrayItemPeer peer() {
+		self._deliveries.requireExecutor();
+		var peer = self._peer;
+		if (peer == null) { throw "The tray item is closed"; }
+		return peer;
+	}
+
+	public void setTitle(string title) {
+		if (title == null) { throw "Tray item title is missing"; }
+		self.peer().setTitle(title);
+	}
+
+	public void setToolTip(string text) {
+		if (text == null) { throw "Tray item tooltip is missing"; }
+		self.peer().setToolTip(text);
+	}
+
+	public void setIcon(Image? pixels, bool asTemplate) {
+		if (pixels != null && (pixels.isEmpty() || pixels.data == null)) { throw "A tray icon needs decoded pixels"; }
+		if (pixels != null && (pixels.width > 1024 || pixels.height > 1024)) { throw "A tray icon is at most 1024 pixels on a side"; }
+		self.peer().setIcon(pixels, asTemplate);
+	}
+
+	public void setVisible(bool visible) {
+		var peer = self.peer();
+		peer.setVisible(visible);
+		if (visible) { self.armService(peer); }
+	}
+
+	public bool isVisible() {
+		self._deliveries.requireExecutor();
+		var peer = self._peer;
+		return peer != null && peer.isVisible();
+	}
+
+	public void setMenu(Menu? menu) {
+		var peer = self.peer();
+		if (menu == null) { peer.setMenu(null); return; }
+		menu.validate();
+		TrayMenuWriter.requireTrayRows(menu);
+		peer.setMenu(TrayMenuWriter(menu));
+	}
+
+	public ICallbackRegistration onAction(IMenuHandler handler, CallbackScope owner) {
+		self.peer();
+		if (handler == null) { throw "A tray item needs a handler for its menu"; }
+		if (owner == null) { throw "A tray item handler needs a callback scope"; }
+		var current = self._receiver;
+		if (current != null && current.isOpen()) { throw "Cancel the tray item's handler before registering another"; }
+		var receiver = TrayItemReceiver(handler);
+		owner.track(receiver);
+		self._receiver = receiver;
+		return receiver;
+	}
+
+	public Menu nativeMenu() {
+		var reader = TrayMenuReader();
+		self.peer().readMenu(reader);
+		return reader.menu();
+	}
+
+	public bool performAction(int id) { return self.peer().performAction(id); }
+
+	public bool isOpen() { self._deliveries.requireExecutor(); return self._peer != null; }
+
+	/* The peer calls this on the UI thread, possibly inside the system's menu tracking. */
+	public void entryChosen(int id) {
+		var receiver = self._receiver;
+		if (self._peer == null || receiver == null || !receiver.isOpen()) { return; }
+		self._deliveries.pollCompletion();
+		self._deliveries.track(self._application.postAfter(0.0, TrayItemDelivery(self, receiver, id)));
+	}
+
+	@Watchdog("IMenuHandler.menuItemChosen")
+	private void invokeHandler(IMenuHandler handler, int id) { handler.menuItemChosen(id); }
+
+	public void deliver(TrayItemReceiver receiver, int id) {
+		var handler = receiver.handler();
+		if (self._peer != null && handler != null) { self.invokeHandler(handler, id); }
+	}
+
+	private void armService(ITrayItemPeer peer) {
+		int interval = peer.serviceIntervalMilliseconds();
+		var timer = self._serviceTimer;
+		if (interval <= 0 || (timer != null && timer.isOpen())) { return; }
+		self._serviceTimer = self._application.postAfter((double)interval / 1000.0, TrayItemService(self));
+	}
+
+	/* A hidden item has nothing to answer: the turns stop until it is shown again. */
+	public void serviceTurn() {
+		self._serviceTimer = null;
+		var peer = self._peer;
+		if (peer == null) { return; }
+		peer.service();
+		if (self._peer != null && peer.isVisible()) { self.armService(peer); }
+	}
+
+	public void close() {
+		self._deliveries.requireExecutor();
+		var peer = self._peer;
+		if (peer == null) { return; }
+		self._peer = null;
+		GUITrayItems.forget(self);
+		var timer = self._serviceTimer;
+		self._serviceTimer = null;
+		if (timer != null) { timer.cancel(); }
+		var receiver = self._receiver;
+		self._receiver = null;
+		if (receiver != null) { receiver.cancel(); }
+		try { peer.close(); }
+		finally {
+			/* A choice already on the executor's queue is dropped; one that is running finishes first. */
+			if (self._deliveries.cancel() != CALLBACK_CANCELLATION_COMPLETE) { self._application.retireScope(self._deliveries); }
+		}
+	}
+}
+
+/* The open items, so closing the application closes them before its executor goes. */
+class GUITrayItems {
+	class Vector<GUITrayItem>? open = null;
+
+	class Vector<GUITrayItem> items() {
+		var open = GUITrayItems.open;
+		if (open == null) {
+			Vector<GUITrayItem> created = [];
+			GUITrayItems.open = created;
+			return created;
+		}
+		return open;
+	}
+
+	class ITrayItem create(IApplication application) {
+		var item = GUITrayItem(application);
+		item.open();
+		GUITrayItems.items().push(item);
+		return item;
+	}
+
+	class void forget(GUITrayItem item) {
+		var open = GUITrayItems.items();
+		for (int index = 0; index < open.length; index++) {
+			if (open.get(index) == item) { open.remove(index); return; }
+		}
+	}
+
+	class void closeAll() {
+		var open = GUITrayItems.items();
+		while (open.length > 0) { open.get(open.length - 1).close(); }
+	}
+}

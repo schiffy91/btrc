@@ -1,0 +1,24 @@
+/* The typed tray item on macOS, with an Objective-C probe that shares no code with the
+ * provider looking at the status item AppKit holds. */
+import Library.Testing.Expect;
+
+import ./TrayItemProbe.btrc;
+import ./TrayItemScenario.btrc;
+
+class ProbeWitness implements ITrayWitness {
+	public void holds(long count, string what) { Expect.intEq(btrcTrayItemProbeCount(), count, what); }
+
+	/* The probe answers -1 on a macOS release where it cannot reach a status item from its window. */
+	public void shows(long count, string what) {
+		long visible = btrcTrayItemProbeVisibleCount();
+		if (visible >= 0L) { Expect.intEq(visible, count, what); }
+	}
+
+	public void button(string expected, string what) { Expect.isTrue(btrcTrayItemProbeMatches(0L, expected), what); }
+}
+
+int main() {
+	TrayItemScenario.run(ProbeWitness());
+	print("PASS: test_tray_item_native");
+	return 0;
+}

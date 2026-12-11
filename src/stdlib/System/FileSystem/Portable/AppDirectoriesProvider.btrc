@@ -1,6 +1,10 @@
+import Library.Core.Collections.Vector;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileSystemHandles;
 
 class PlatformAppDirectoriesProvider {
 	class NativeAppDirResolve resolveAndroid(int maximumBytes) { return NativeAppDirResolve.Err(FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Android application directories are unavailable on this platform.")); }
+
+	/* Only the Web keeps roots in browser storage. */
+	class FileSystemError? keepWeb(Vector<string> roots) { return FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Browser storage is unavailable on this platform."); }
 }

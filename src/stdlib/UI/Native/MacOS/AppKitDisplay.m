@@ -49,6 +49,22 @@ static const void *kBtrcTrackingAreaKey = &kBtrcTrackingAreaKey;
 }
 @end
 
+/* VIEW_CURSOR_NONE: a fully transparent cursor, so nothing is drawn over the
+ * view while the pointer is in it, and the pointer shows again as it leaves. */
+static NSCursor *btrcMacHiddenCursor(void) {
+	static NSCursor *hidden = nil;
+	if (hidden != nil) { return hidden; }
+	NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16.0, 16.0)];
+	if (image == nil) { return [NSCursor arrowCursor]; }
+	[image lockFocus];
+	[[NSColor clearColor] set];
+	NSRectFillUsingOperation(NSMakeRect(0.0, 0.0, 16.0, 16.0), NSCompositingOperationCopy);
+	[image unlockFocus];
+	hidden = [[NSCursor alloc] initWithImage:image hotSpot:NSZeroPoint];
+	BTRC_OBJC_RELEASE(image);
+	return hidden != nil ? hidden : [NSCursor arrowCursor];
+}
+
 static NSCursor *btrcMacSystemCursor(int kind) {
 	switch (kind) {
 	case 1: return [NSCursor IBeamCursor];
@@ -77,6 +93,7 @@ static NSCursor *btrcMacSystemCursor(int kind) {
 	case 10: return [NSCursor dragCopyCursor];
 	case 11: return [NSCursor openHandCursor];
 	case 12: return [NSCursor operationNotAllowedCursor];
+	case 13: return btrcMacHiddenCursor();
 	default: return [NSCursor arrowCursor];
 	}
 }
@@ -193,12 +210,17 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	return YES;
 }
 
-- (BOOL)btrcSetPixelCursor:(const unsigned char *)rgba width:(int)width height:(int)height hotX:(int)hotX hotY:(int)hotY {
+/* The image is drawn width / scale by height / scale points: on a display
+ * with `scale` pixels per point every image pixel is one display pixel, and
+ * AppKit resamples it for any other density. */
+- (BOOL)btrcSetPixelCursor:(const unsigned char *)rgba width:(int)width height:(int)height hotX:(int)hotX hotY:(int)hotY scale:(double)scale {
 	if (rgba == NULL || width <= 0 || height <= 0) {
 		btrcMacApplyViewCursor(self, [NSCursor arrowCursor]);
 		return YES;
 	}
-	if (width > 256 || height > 256) { return NO; }
+	if (width > 256 || height > 256 || !(scale > 0.0) || !isfinite(scale)) { return NO; }
+	CGFloat pointWidth = (CGFloat)((double)width / scale);
+	CGFloat pointHeight = (CGFloat)((double)height / scale);
 	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
 		initWithBitmapDataPlanes:NULL
 		pixelsWide:width
@@ -216,12 +238,14 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 		return NO;
 	}
 	memcpy([rep bitmapData], rgba, (size_t)width * (size_t)height * 4u);
-	NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
+	[rep setSize:NSMakeSize(pointWidth, pointHeight)];
+	NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(pointWidth, pointHeight)];
 	[image addRepresentation:rep];
 	BTRC_OBJC_RELEASE(rep);
 	int clampedX = hotX < 0 ? 0 : (hotX >= width ? width - 1 : hotX);
 	int clampedY = hotY < 0 ? 0 : (hotY >= height ? height - 1 : hotY);
-	NSCursor *cursor = [[NSCursor alloc] initWithImage:image hotSpot:NSMakePoint((CGFloat)clampedX, (CGFloat)clampedY)];
+	NSPoint hotSpot = NSMakePoint((CGFloat)((double)clampedX / scale), (CGFloat)((double)clampedY / scale));
+	NSCursor *cursor = [[NSCursor alloc] initWithImage:image hotSpot:hotSpot];
 	BTRC_OBJC_RELEASE(image);
 	if (cursor == nil) { return NO; }
 	btrcMacApplyViewCursor(self, cursor);
@@ -506,13 +530,13 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	size_t totalBytes = (size_t)pixelCount * 4u;
 	NSImage *image = nil;
 	@autoreleasepool {
-		/* Wrap the caller's buffer without allocating, then retag to sRGB so AppKit
-		 * performs a single copy into its owned backing store instead of zero-filling
-		 * and copying twice. Fall back to an explicit owned copy if AppKit ever returns
-		 * the wrapper itself. */
-		unsigned char *planes[5] = { (unsigned char *)rgba, NULL, NULL, NULL, NULL };
+		/* An owned bitmap filled with one memcpy, then retagged to sRGB. Wrapping
+		 * the caller's buffer and retagging that instead is nearly free on
+		 * macOS 27 but took about 5.6 ms for 1024x1024 on macOS 15.8, where
+		 * this path stayed under the 5 ms budget (macOS runs 48362091280 and
+		 * 48734725166 on the same 15.8.3 image). */
 		NSBitmapImageRep *rawRep = [[NSBitmapImageRep alloc]
-			initWithBitmapDataPlanes:planes
+			initWithBitmapDataPlanes:NULL
 			pixelsWide:width
 			pixelsHigh:height
 			bitsPerSample:8
@@ -523,34 +547,15 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 			bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
 			bytesPerRow:(NSInteger)rowBytes
 			bitsPerPixel:32];
-		if (rawRep == nil) {
+		if (rawRep == nil || [rawRep bitmapData] == NULL) {
+			BTRC_OBJC_RELEASE(rawRep);
 			return nil;
 		}
+		memcpy([rawRep bitmapData], rgba, totalBytes);
 		NSBitmapImageRep *rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
-		if (rep == nil || rep == rawRep) {
+		if (rep == nil) {
 			BTRC_OBJC_RELEASE(rawRep);
-			rawRep = [[NSBitmapImageRep alloc]
-				initWithBitmapDataPlanes:NULL
-				pixelsWide:width
-				pixelsHigh:height
-				bitsPerSample:8
-				samplesPerPixel:4
-				hasAlpha:YES
-				isPlanar:NO
-				colorSpaceName:NSCalibratedRGBColorSpace
-				bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
-				bytesPerRow:(NSInteger)rowBytes
-				bitsPerPixel:32];
-			if (rawRep == nil || [rawRep bitmapData] == NULL) {
-				BTRC_OBJC_RELEASE(rawRep);
-				return nil;
-			}
-			memcpy([rawRep bitmapData], rgba, totalBytes);
-			rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
-			if (rep == nil) {
-				BTRC_OBJC_RELEASE(rawRep);
-				return nil;
-			}
+			return nil;
 		}
 		image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
 		if (image != nil) {

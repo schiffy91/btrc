@@ -1612,6 +1612,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("writeAtomic", "bool", "method", (("string", "path"), ("string", "content"), ("int", "mode"),), "Replaces a file's contents with text, as `writeAtomicBytes` does."),
         BuiltinMemberSpec("writeAtomicPrivate", "bool", "method", (("string", "path"), ("string", "content"),), "Replaces a file's contents with text atomically using owner-only `0o600` permissions."),
         BuiltinMemberSpec("copyFile", "bool", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."),
+        BuiltinMemberSpec("cloneFile", "FileCloneMethod", "method", (("string", "source"), ("string", "destination"), ("int", "mode"),), "Makes `destination` a copy of the regular file `source`, links followed, sharing the source's blocks where the file system can."),
+        BuiltinMemberSpec("renameNoReplace", "RenameNoReplaceResult", "method", (("string", "source"), ("string", "destination"),), "Renames or moves an entry only when nothing is at `destination`."),
+        BuiltinMemberSpec("revealInFileManager", "bool", "method", (("string", "path"),), "Shows a file or directory selected in the desktop's file manager: Finder on macOS, File Explorer on Windows, and on Linux the file manager that answers `org.freedesktop.FileManager1` on the session bus."),
     )),
     ("ExactFileSnapshot", (
         BuiltinMemberSpec("validate", "FileSystemError?", "method", (("FileSnapshot", "expected"), ("FileSnapshotResult", "held"), ("string", "path"), ("string", "operation"),), "Compares a fresh snapshot with the expected one."),
@@ -1693,6 +1696,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("set", "bool", "method", (("string", "name"), ("string", "value"), ("bool", "overwrite"),), "Sets a variable."),
         BuiltinMemberSpec("unset", "bool", "method", (("string", "name"),), "Removes a variable."),
     )),
+    ("Power", (
+        BuiltinMemberSpec("onPowerEvent", "PowerSubscription", "method", (("IPowerEventHandler", "handler"),), "Subscribes a handler to power events."),
+        BuiltinMemberSpec("reportsEvent", "bool", "method", (("PowerEventKind", "kind"),), "Whether this system delivers events of a kind."),
+        BuiltinMemberSpec("source", "PowerSource", "method", (), "What powers the machine now."),
+        BuiltinMemberSpec("batteryPercent", "int", "method", (), "The battery's charge now."),
+    )),
     ("ChildProcess", (
         BuiltinMemberSpec("openPipe", "int", "method", (("int*", "descriptors"),), "Opens a pipe whose two descriptors are close-on-exec and above stderr."),
         BuiltinMemberSpec("closePipe", "void", "method", (("int*", "descriptors"),), "Closes both ends of a pipe from `openPipe` and sets them to -1."),
@@ -1711,7 +1720,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("shell", "ExecResult", "method", (("string", "command"), ("CommandOutput", "stdout"), ("CommandOutput", "stderr"), ("bool", "logCommand"), ("bool", "logFailure"), ("bool", "check"), ("string", "redactSubstring"), ("string", "stdin"), ("Bytes?", "stdinBytes"), ("string", "cwd"), ("Vector<string>", "env"), ("int", "timeoutMilliseconds"), ("int", "maxStdoutBytes"), ("int", "maxStderrBytes"), ("bool", "foreground"),), "Runs a command line through `/bin/sh -c` and returns its result."),
         BuiltinMemberSpec("start", "BackgroundProcess", "method", (("string", "executable"), ("Vector<string>", "arguments"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"), ("string", "cwd"), ("CommandOutput", "stdout"), ("CommandOutput", "stderr"), ("ChildStdin", "stdinMode"), ("bool", "killOnDrop"),), "Starts a program that runs alongside the caller."),
         BuiltinMemberSpec("findExecutable", "string?", "method", (("string", "executable"), ("string", "cwd"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"),), "The file `run` would execute for a program name."),
-        BuiltinMemberSpec("pipe", "PipeProcess", "method", (("string", "executable"), ("Vector<string>", "arguments"), ("string", "errorLog"), ("string", "cwd"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"),), "Starts a program whose standard input and output are pipes the caller writes and reads."),
+        BuiltinMemberSpec("pipe", "PipeProcess", "method", (("string", "executable"), ("Vector<string>", "arguments"), ("string", "errorLog"), ("string", "cwd"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"), ("bool", "killOnDrop"),), "Starts a program whose standard input and output are pipes the caller writes and reads."),
         BuiltinMemberSpec("exec", "void", "method", (("Vector<string>", "command"), ("string", "argv0"), ("Vector<string>", "environment"), ("Vector<string>", "unsetEnvironment"),), "Replaces the running program with another one in the same process."),
     )),
     ("ShellWords", (
@@ -1991,6 +2000,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("hasNativeContextMenus", "bool", "method", (), "Reports whether the installed provider can present native context menus."),
         BuiltinMemberSpec("setMenuBar", "ICallbackRegistration", "method", (("MenuBar", "bar"), ("IMenuHandler", "handler"), ("CallbackScope", "owner"),), "Install the application's menus in the system menu bar until the registration is cancelled (see IApplication)."),
         BuiltinMemberSpec("showContextMenu", "ICallbackRegistration", "method", (("IView", "view"), ("double", "x"), ("double", "y"), ("Menu", "menu"), ("IMenuHandler", "handler"), ("CallbackScope", "owner"),), "Pop a native context menu up over `view` at view-local (x, y), never inside the input handler that asks (see IApplication)."),
+        BuiltinMemberSpec("supportsTrayItems", "bool", "method", (), "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."),
+        BuiltinMemberSpec("createTrayItem", "ITrayItem", "method", (), "Creates a hidden, empty item in the desktop's status area (see ITrayItem). `GUI.close()` closes the items that are still open."),
         BuiltinMemberSpec("modifierState", "AppKeyModifiers", "method", (), "The modifier keys held now, for a click or a button that acts differently with Option or Shift."),
         BuiltinMemberSpec("chooseDirectory", "string?", "method", (("DirectoryPickerRequest", "request"),), "Legacy nested loop: excluded from executor fairness and forbidden inside close-decision handlers."),
         BuiltinMemberSpec("chooseFile", "Vector<string>?", "method", (("FilePickerRequest", "request"),), "Legacy nested loop: opens the target's native file or folder picker modally (single/multiple files, single/multiple directories, mixed on macOS, or save file). Excluded from executor fairness and forbidden inside close-decision handlers."),
@@ -2021,6 +2032,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("rasterize", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."),
         BuiltinMemberSpec("rasterizeHandle", "IImageHandle", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol and converts it into a native image handle."),
         BuiltinMemberSpec("badge", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "background"), ("RGBA", "foreground"), ("double", "cornerRadius"),), "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."),
+    )),
+    ("TrayItemPeers", (
+        BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has a status area for applications."),
+        BuiltinMemberSpec("create", "ITrayItemPeer", "method", (("ITrayItemPeerEvents", "events"),), "Creates a hidden item that reports to `events`."),
     )),
     ("TraySignal", (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
