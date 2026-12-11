@@ -1,0 +1,126 @@
+//! The theme on screen: a definition, a `ThemeMode` and the latest system
+//! appearance, resolved into the tokens the application draws with.
+//!
+//! `current()` reads the tokens through a `StateCell`, so a build or effect
+//! that reads them inside a `ReactiveScope` runs again when they change, the
+//! same way an `@state` value does. In `THEME_MODE_SYSTEM` a new system
+//! reading (from `AppearanceMonitor`, which calls `appearanceChanged`)
+//! switches the variant, the system accent, high contrast and reduced
+//! transparency while the application runs. A reading that changes nothing
+//! the theme uses notifies no one.
+//!
+//! @example
+//!     import Library.UI.Theme;
+//!
+//!     var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition());
+//!     if (active.current().isDark()) { return 1; }
+//!     var dark = SystemAppearance(COLOR_SCHEME_DARK);
+//!     dark.highContrast = true;
+//!     active.appearanceChanged(dark);
+//!     if (!active.current().isDark() || !active.current().highContrast) { return 1; }
+//!     active.setMode(THEME_MODE_LIGHT);
+//!     if (active.current().isDark()) { return 1; }
+
+import Library.Core.Reactive.StateCell;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+import Library.UI.Theme.ThemeDefinition;
+import Library.UI.Theme.ThemeTokens;
+
+/// Keeps the resolved tokens of one theme current as the mode and the system
+/// appearance change.
+class ActiveTheme implements IAppearanceObserver {
+	private ThemeDefinition _definition;
+	private ThemeMode _mode;
+	private SystemAppearance _system;
+	private StateCell<ThemeTokens> _tokens;
+	private string _inputs;
+
+	/// Shows `definition` in the definition's own `mode`; `setMode` changes
+	/// it.
+	///
+	/// @param system the first system reading; light with no settings when
+	/// null
+	public ActiveTheme(ThemeDefinition definition, SystemAppearance? system = null) {
+		self._definition = definition;
+		self._mode = definition.mode;
+		self._system = system ?? SystemAppearance.light();
+		self._inputs = self.inputs();
+		self._tokens = new StateCell<ThemeTokens>(self.resolveNow());
+	}
+
+	/// The tokens on screen. Inside a `ReactiveScope` the read is recorded,
+	/// so the scope's observer runs again when the theme changes.
+	///
+	/// @returns the resolved tokens
+	public ThemeTokens current() { return self._tokens.get(); }
+
+	/// The tokens on screen, without recording a dependency.
+	///
+	/// @returns the resolved tokens
+	public ThemeTokens peek() { return self._tokens.peek(); }
+
+	/// Calls `observer` after every change of the tokens on screen.
+	///
+	/// @returns the subscription, for `unobserve`
+	public int observe(IReactiveObserver observer) { return self._tokens.subscribe(observer); }
+
+	/// Stops calling the observer of `subscription`.
+	public void unobserve(int subscription) { self._tokens.unsubscribe(subscription); }
+
+	/// The variant rule in force.
+	///
+	/// @returns system, light or dark
+	public ThemeMode mode() { return self._mode; }
+
+	/// The definition shown.
+	///
+	/// @returns the definition
+	public ThemeDefinition definition() { return self._definition; }
+
+	/// The latest system reading.
+	///
+	/// @returns the reading `appearanceChanged` last received
+	public SystemAppearance system() { return self._system; }
+
+	/// Changes the variant rule; the tokens change when the shown variant
+	/// does.
+	public void setMode(ThemeMode mode) {
+		self._mode = mode;
+		self.refresh(false);
+	}
+
+	/// Shows another definition. Observers are always notified.
+	public void setDefinition(ThemeDefinition definition) {
+		self._definition = definition;
+		self.refresh(true);
+	}
+
+	/// Takes a new system reading. In `THEME_MODE_SYSTEM` it may switch the
+	/// variant; the accent, high contrast and reduced transparency apply in
+	/// every mode, as far as the definition uses them.
+	public void appearanceChanged(SystemAppearance appearance) {
+		self._system = appearance;
+		self.refresh(false);
+	}
+
+	/// Everything the resolved tokens depend on besides the definition.
+	private string inputs() {
+		ColorScheme scheme = ThemeDefinition.schemeFor(self._mode, self._system);
+		string accent = "";
+		Color? systemAccent = self._system.accent;
+		if (self._definition.systemAccent && systemAccent != null) { accent = systemAccent.toHex(); }
+		bool high = self._definition.contrast == THEME_CONTRAST_SYSTEM && self._system.highContrast;
+		bool reduced = self._system.reducedTransparency;
+		return f"{scheme == COLOR_SCHEME_DARK ? "dark" : "light"} {accent} {high} {reduced}";
+	}
+
+	private ThemeTokens resolveNow() { return self._definition.resolve(ThemeDefinition.schemeFor(self._mode, self._system), self._system); }
+
+	private void refresh(bool force) {
+		string inputs = self.inputs();
+		if (!force && inputs == self._inputs) { return; }
+		self._inputs = inputs;
+		self._tokens.set(self.resolveNow());
+	}
+}

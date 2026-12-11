@@ -1,0 +1,17 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_theme"
+exports = [
+	"ActiveTheme",
+	"BuiltInThemes",
+	"Color",
+	"Contrast",
+	"SystemAppearance",
+	"Theme",
+	"ThemeDefinition",
+	"ThemeTokens",
+]
+
+[dependencies]
+core = { path = "../../Core" }

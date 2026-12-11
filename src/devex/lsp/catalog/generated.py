@@ -1961,6 +1961,21 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("withAlpha", "Float4", "method", (("Float4", "color"), ("float", "alpha"),), "withAlpha"),
         BuiltinMemberSpec("clear", "Float4", "method", (), "clear"),
     )),
+    ("BuiltInThemes", (
+        BuiltinMemberSpec("names", "Vector<string>", "method", (), "names"),
+        BuiltinMemberSpec("source", "string?", "method", (("string", "name"),), "source"),
+    )),
+    ("Contrast", (
+        BuiltinMemberSpec("ratio", "double", "method", (("Color", "foreground"), ("Color", "background"),), "ratio"),
+        BuiltinMemberSpec("minimum", "double", "method", (("ContrastLevel", "level"), ("bool", "largeText"),), "minimum"),
+        BuiltinMemberSpec("meets", "bool", "method", (("Color", "foreground"), ("Color", "background"), ("ContrastLevel", "level"),), "meets"),
+        BuiltinMemberSpec("lowest", "double", "method", (("Color", "foreground"), ("Vector<Color>", "backgrounds"),), "lowest"),
+        BuiltinMemberSpec("foreground", "Color", "method", (("Color", "background"), ("ContrastLevel", "level"), ("Color?", "light"), ("Color?", "dark"),), "foreground"),
+        BuiltinMemberSpec("adjust", "Color", "method", (("Color", "color"), ("Vector<Color>", "backgrounds"), ("double", "target"),), "adjust"),
+    )),
+    ("ThemeEntry", (
+        BuiltinMemberSpec("ofNumber", "ThemeEntry", "method", (("double", "number"), ("string", "location"),), "ofNumber"),
+    )),
 )
 
 # Built-in free functions every program may call without an import
