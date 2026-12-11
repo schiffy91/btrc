@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -48,7 +49,13 @@ from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.generated import Program
-from .modules import ModuleUnitCompiler, ModuleUnitStore, ProgramInterface, StdlibArchivePartition
+from .modules import (
+    ForkedModuleUnitWorkers,
+    ModuleUnitCompiler,
+    ModuleUnitStore,
+    ProgramInterface,
+    StdlibArchivePartition,
+)
 from .results import (
     CompilerActionResult,
     CompilerDiagnostic,
@@ -756,6 +763,53 @@ class PackageArchiveAdapter:
         return shared, declarations
 
 
+class ForkedFunctionMap:
+    """Run a read-only per-function analysis on forked worker processes.
+
+    The workers are forked from the owner as the program stands, copy-on-write,
+    as the module-unit workers are. Worker ``k`` of ``n`` answers functions
+    ``k, k + n, k + 2n, ...`` and sends the answers back; they are returned in
+    function order, so the result is the same for every worker count. With
+    fewer than two workers' worth of functions, or where no worker can be
+    forked, the analysis runs in this process.
+    """
+
+    # Below this many functions per worker, a fork costs more than it saves.
+    MINIMUM_FUNCTIONS_PER_WORKER = 64
+
+    def __init__(self, jobs: int) -> None:
+        self.jobs = jobs
+
+    def __call__(self, functions: Sequence[object], analyze: Callable[[object], object]) -> list[object]:
+        count = min(self.jobs, len(functions) // self.MINIMUM_FUNCTIONS_PER_WORKER)
+        workers = (
+            ForkedModuleUnitWorkers.start(
+                count, lambda request: {"answers": [analyze(functions[index]) for index in request["indices"]]}
+            )
+            if count > 1
+            else None
+        )
+        if workers is None:
+            return [analyze(function) for function in functions]
+        answers: list[object] = [None] * len(functions)
+        try:
+            for worker in range(count):
+                workers.send(worker, {"indices": range(worker, len(functions), count)})
+            for _ in range(count):
+                worker, reply = workers.await_reply()
+                for index, answer in zip(range(worker, len(functions), count), reply["answers"], strict=True):
+                    answers[index] = answer
+            workers.close()
+        except BaseException:
+            workers.terminate()
+            raise
+        finally:
+            # The pool froze the owner's objects so the workers would not
+            # copy them; the owner collects normally again.
+            gc.unfreeze()
+        return answers
+
+
 class CompilationPipeline:
     """Compose and orchestrate source, syntax, semantic, IR, and C stages."""
 
@@ -1053,6 +1107,7 @@ class CompilationPipeline:
             runtime_catalog=self.runtime_catalog,
             freestanding_runtime=self.freestanding_runtime,
             for_archive=for_archive,
+            function_map=ForkedFunctionMap(options.module_jobs) if options.module_jobs > 1 else None,
         )
         optimized = optimizer.optimize()
         if validator is not None:

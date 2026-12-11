@@ -86,7 +86,10 @@ class CompilerCommand:
             "--jobs",
             type=int,
             metavar="N",
-            help="With --module-units, lower groups on N worker processes (1-64; default one per CPU, up to 2)",
+            help=(
+                "Use N worker processes (1-64; default one per CPU, up to 4): module units lower their groups on "
+                "them, and a one-unit compile runs read-only per-function analyses on them"
+            ),
         )
         parser.add_argument(
             "--target",
@@ -337,8 +340,6 @@ class CompilerCommand:
             parser.error("the following arguments are required: input")
         if args.module_units and args.emit_units is None:
             parser.error("--module-units requires --emit-units")
-        if args.jobs is not None and not args.module_units:
-            parser.error("--jobs requires --module-units")
         if args.jobs is not None and not 1 <= args.jobs <= 64:
             parser.error("--jobs requires a worker count from 1 to 64")
         target = self._selected_target(args.target)

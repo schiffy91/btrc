@@ -56,7 +56,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
-from .arc_elision import ArcElisionPass
+from .arc_elision import ArcElisionPass, FunctionMap
 from .exceptions.effects import ErrorEffectAnalysis, ErrorEffectSolution
 from .exceptions.guards import ErrorGuardPruner
 
@@ -127,8 +127,11 @@ class IROptimizer:
         preserve_error_guards: bool = False,
         error_solution: ErrorEffectSolution | None = None,
         for_archive: bool = False,
+        function_map: FunctionMap | None = None,
     ) -> None:
         self._module = module
+        # Where ARC elision runs its read-only per-function analyses.
+        self._function_map = function_map
         self._dce = dce
         self._preserve_error_guards = preserve_error_guards
         self._error_solution = error_solution
@@ -178,7 +181,7 @@ class IROptimizer:
         elif self._for_archive:
             self._prune_program_reachability()
         self._apply_error_effects()
-        ArcElisionPass(self._module).run()
+        ArcElisionPass(self._module, function_map=self._function_map).run()
         self._delete_unneeded_program_boundaries()
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())
