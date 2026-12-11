@@ -202,3 +202,52 @@ def test_character_properties_and_bidi_match_on_both_frontends(semantic_btrcc: P
         )
         assert ran.returncode == 0, f"{compiler} rc={ran.returncode} stderr={ran.stderr}"
         assert ran.stdout == EXPECTED
+
+
+SHAPING_SOURCE = """\
+import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
+
+int main(Vector<string> args) {
+\tvar font = SystemTextFont(args.get(0), 13.0, 1.0, true);
+\tvar run = font.shape(args.get(1), 0.0, 0);
+\tprint(f"{run.advance} {run.format} {run.caretBytes.length}");
+\treturn 0;
+}
+"""
+
+
+def test_both_frontends_emit_the_same_c_for_the_linux_text_engine(semantic_btrcc: Path, tmp_path: Path) -> None:
+    """The shaper, bidi, fallback and raster code that labels use, through the public Linux text font."""
+    source = tmp_path / "Shaping.btrc"
+    source.write_text(SHAPING_SOURCE)
+    ref_c = tmp_path / "ShapingRef.c"
+    ref = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            "--strict-imports",
+            "--target",
+            "linux-x86_64",
+            str(source),
+            "--no-cache",
+            "-o",
+            str(ref_c),
+        ],
+        cwd=REPOSITORY,
+        env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "ref-cache")},
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert ref.returncode == 0, ref.stderr
+    selfhost = subprocess.run(
+        [str(semantic_btrcc), "--strict-imports", "--target", "linux-x86_64", str(source)],
+        cwd=REPOSITORY,
+        env=os.environ,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert ref_c.read_text() == selfhost.stdout
