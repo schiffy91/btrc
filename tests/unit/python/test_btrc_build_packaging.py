@@ -437,6 +437,23 @@ def test_windows_msix_layout_from_a_cross_build(btrc_build, tmp_path):
         assert 'Executable="WinCheck.exe" EntryPoint="Windows.FullTrustApplication"' in manifest
         assert 'Description="A &lt;check&gt; &amp; more"' in manifest
 
+    # A non-system DLL import must sit beside the executable, and is then copied.
+    source = tmp_path / "dll"
+    _write_text(source / "foo.c", "__declspec(dllexport) int foo(void) { return 7; }\n")
+    _write_text(source / "main.c", "__declspec(dllimport) int foo(void);\nint main(void) { return foo() == 7 ? 0 : 1; }\n")
+    zig = ["zig", "cc", "-target", "x86_64-windows-gnu"]
+    subprocess.run([*zig, "-shared", "foo.c", "-o", "foo.dll"], cwd=source, check=True, capture_output=True)
+    bin_dir = workspace / "build" / "bin"
+    subprocess.run([*zig, "main.c", "foo.dll", "-o", str(bin_dir / "app.exe")], cwd=source, check=True, capture_output=True)
+    out = tmp_path / "with-dll"
+    missing = _run(btrc_build, ["bundle", "--target", "windows-x86_64", "--no-build", "--out", str(out)], workspace)
+    assert missing.returncode != 0
+    assert "'WinCheck.exe' imports 'foo.dll', which is not a system DLL" in missing.stderr
+    shutil.copy(source / "foo.dll", bin_dir / "foo.dll")
+    copied = _run(btrc_build, ["bundle", "--target", "windows-x86_64", "--no-build", "--out", str(out)], workspace)
+    assert copied.returncode == 0, copied.stderr
+    assert (out / "Win Check.msix-layout" / "foo.dll").read_bytes() == (source / "foo.dll").read_bytes()
+
 
 def _watch_workspace(root: Path) -> Path:
     workspace = _minimal_workspace(root, "")

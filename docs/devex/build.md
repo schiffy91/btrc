@@ -208,7 +208,7 @@ compiler unless `BTRC_NATIVE_TARGET` already names a Windows triple). The
 layout holds the executable
 and helpers, `Assets/` with the icon, resources, and `AppxManifest.xml`
 declaring a full-trust desktop app. It needs `[bundle].icon`. Every DLL an
-executable imports (read with `llvm-objdump -p`) must be a Windows system DLL
+executable imports (read from its PE import table) must be a Windows system DLL
 or sit beside it in the build directory, from where it is copied. Packing and
 signing the `.msix` (`makeappx`, `signtool`) need Windows SDK tools and are
 left to a Windows host.
