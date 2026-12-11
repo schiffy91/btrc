@@ -1,0 +1,97 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_system_power"
+exports = ["Power"]
+
+[dependencies]
+Core = { path = "../../Core" }
+interop_dbus = { path = "../../Interop/DBus" }
+system_platform = { path = "../Platform" }
+
+# Every C backend implements PowerNative.h and shares one provider module.
+[[package.providers]]
+module = "Power"
+implementation = "Native.PowerProvider"
+os = ["macos", "windows", "ios", "android", "web"]
+
+# Linux speaks D-Bus from BTRC: logind, UPower and the session's screen saver.
+[[package.providers]]
+module = "Power"
+implementation = "Linux.PowerProvider"
+os = ["linux"]
+
+[[native.bindings]]
+module = "Native.PowerProvider"
+header = "PowerNative.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcWakeLock", "BtrcPowerMonitor",
+	"btrcWakeLockSupported", "btrcWakeLockAcquire", "btrcWakeLockRelease",
+	"btrcPowerMonitorReports", "btrcPowerMonitorStart", "btrcPowerMonitorNext", "btrcPowerMonitorStop",
+	"btrcPowerSourceNow", "btrcPowerBatteryPercentNow",
+]
+read-only-borrows = ["btrcWakeLockAcquire.reason"]
+os = ["macos", "windows", "ios", "android", "web"]
+
+# macOS: IOKit power assertions and notifications.
+[[native.sources]]
+path = "MacOS/Power.c"
+language = "c"
+standard = "c11"
+modules = ["Native.PowerProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "IOKit"
+modules = ["Native.PowerProvider"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "CoreFoundation"
+modules = ["Native.PowerProvider"]
+os = ["macos"]
+
+# Windows: power requests from kernel32; powrprof.dll's notifications are loaded at run time.
+[[native.sources]]
+path = "Windows/Power.c"
+language = "c"
+standard = "c11"
+modules = ["Native.PowerProvider"]
+os = ["windows"]
+
+# iOS and iPadOS: the application's idle timer and UIDevice's battery notifications.
+[[native.sources]]
+path = "IOS/Power.m"
+language = "objective-c"
+standard = "c11"
+modules = ["Native.PowerProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "UIKit"
+modules = ["Native.PowerProvider"]
+os = ["ios"]
+
+[[native.frameworks]]
+name = "Foundation"
+modules = ["Native.PowerProvider"]
+os = ["ios"]
+
+# Android: the keep-screen-on flag, a partial wake lock and broadcasts, through
+# Android/SystemPower.java, which the app packages and its activity installs.
+[[native.sources]]
+path = "Android/Power.c"
+language = "c"
+standard = "c11"
+modules = ["Native.PowerProvider"]
+os = ["android"]
+
+# The browser: the Screen Wake Lock and Battery Status APIs.
+[[native.sources]]
+path = "Web/Power.c"
+language = "c"
+standard = "c11"
+modules = ["Native.PowerProvider"]
+os = ["web"]

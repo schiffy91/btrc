@@ -144,6 +144,42 @@ def test_native_window_keyboard_monitor(native_project, native_compile, gui_prov
     assert "runtime error:" not in completed.stderr
 
 
+@pytest.mark.parametrize("sanitize", [False, True])
+@pytest.mark.macos_gui
+def test_native_window_modes_in_the_background(native_project, native_compile, gui_provider_root, sanitize):
+    """Full screen, pointer lock and keyboard grab asked for by a program that is never active: refusals and waits, no captured input."""
+    source, _, _ = native_project
+    source.write_text((REPO / "tests/native/gui/NativeWindowModes.btrc").read_text())
+    plan = source.parent / "WindowModes.link.json"
+    compiled = native_compile(source, data_root=gui_provider_root, plan_path=plan)
+    assert compiled.successful, str(compiled.failure) + "\n" + "\n".join(str(item) for item in compiled.diagnostics)
+    assert not compiled.diagnostics
+    generated = source.with_suffix(".c")
+    generated.write_text(compiled.c_source)
+    executable = source.parent / "WindowModes"
+
+    def runner(command, **kwargs):
+        flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
+        if flags and sanitize:
+            flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
+
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+    )
+    completed = subprocess.run(
+        [str(executable)],
+        env=apple_environment() | {"BTRC_GUI_BACKGROUND": "1"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, (completed.stdout, completed.stderr)
+    assert "PASS: AppKit window modes report refusals in the background and end on close" in completed.stdout
+    assert "ERROR: AddressSanitizer" not in completed.stderr
+    assert "runtime error:" not in completed.stderr
+
+
 @pytest.mark.parametrize(
     "declaration, body, diagnostic",
     [

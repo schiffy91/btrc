@@ -401,6 +401,32 @@ def cursor_shapes(mode, client, probe):
                 process.kill()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the native Wayland transport requires Linux")
+def test_window_modes_and_scaled_cursors_on_the_wire(tmp_path):
+    """Full screen, pointer lock, keyboard grab and pixel cursors against a compositor the probe plays itself."""
+    binary = tmp_path / "window-modes"
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-pthread",
+            f"-I{PROVIDER}",
+            NATIVE / "WaylandWindowModes.c",
+            *CLIENT_SOURCES,
+            "-o",
+            binary,
+        ],
+        check=True,
+        timeout=C_COMPILE_TIMEOUT,
+    )
+    result = subprocess.run([binary], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT)
+    assert result.stdout.strip() == "window modes ok"
+
+
 def test_wayland_held_key_repeats_until_release(client, input_device):
     subprocess.run(
         [SESSION, "--wayland", "--", sys.executable, __file__, "repeat", client, input_device],

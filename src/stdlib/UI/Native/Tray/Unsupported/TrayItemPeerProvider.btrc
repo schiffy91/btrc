@@ -1,0 +1,8 @@
+import Library.UI.Native.Tray.TrayItemPeer;
+
+/* iOS, Android and the browser have no status area an application can put a menu in. */
+class TrayItemPeerProvider {
+	class bool isSupported() { return false; }
+
+	class ITrayItemPeer create(ITrayItemPeerEvents events) { throw "Tray items are unavailable on this platform"; }
+}

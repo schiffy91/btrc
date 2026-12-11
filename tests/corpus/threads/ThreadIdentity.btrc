@@ -1,0 +1,53 @@
+/* ThreadId names one thread: equal to itself wherever it is read, different
+ * on another thread, and `isCurrent` only on the thread it was taken from. */
+
+import Library.System.Concurrency.NativeWorker;
+import Library.System.Concurrency.ThreadId;
+import Library.Testing.Expect;
+
+class Visitor implements INativeWorkerBody {
+	public ThreadId owner;
+	public ThreadId? seen = null;
+	public bool ownerIsCurrentThere = true;
+	public bool seenIsCurrentThere = false;
+
+	public Visitor(ThreadId owner) { self.owner = owner; }
+
+	public int workLoop() {
+		ThreadId here = ThreadId.current();
+		self.seen = here;
+		self.ownerIsCurrentThere = self.owner.isCurrent();
+		self.seenIsCurrentThere = here.isCurrent() && here == ThreadId.current();
+		return 0;
+	}
+}
+
+int main() {
+	ThreadId main = ThreadId.current();
+	Expect.isTrue(main == ThreadId.current(), "two readings on one thread are equal");
+	Expect.isFalse(main != ThreadId.current(), "and not unequal");
+	Expect.isTrue(main.equals(ThreadId.current()), "equals agrees with ==");
+	Expect.isTrue(main.isCurrent(), "a thread is current to itself");
+	Expect.isTrue(main.number() != 0LL, "the number is never 0");
+	Expect.strEq(main.toString(), f"thread {main.number()}");
+	ThreadId? nothing = null;
+	Expect.isFalse(main.equals(nothing), "null names no thread");
+
+	Visitor first = Visitor(main);
+	NativeWorker worker = NativeWorker();
+	Expect.isTrue(worker.start(first) == NATIVE_WORKER_STARTED, "the worker starts");
+	Expect.isTrue(worker.join() && !worker.workerFailed(), "the worker finishes");
+	ThreadId? other = first.seen;
+	Expect.isTrue(other != null, "the worker read its identity");
+	if (other != null) {
+		ThreadId there = other;
+		Expect.isTrue(there != main, "another thread has another identity");
+		Expect.isFalse(there == main, "and is not equal to the main thread");
+		Expect.isFalse(there.isCurrent(), "the worker's identity is not current on the main thread");
+		Expect.isTrue(there.number() != main.number(), "the numbers differ");
+	}
+	Expect.isFalse(first.ownerIsCurrentThere, "the main thread's identity is not current on the worker");
+	Expect.isTrue(first.seenIsCurrentThere, "the worker's identity is current on the worker");
+	print("PASS");
+	return 0;
+}

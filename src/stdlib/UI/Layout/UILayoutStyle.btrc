@@ -1,0 +1,174 @@
+//! The layout half of an element's description: sizing, padding, gap,
+//! direction, alignment, aspect ratio and clipping.
+//!
+//! A style is an ordinary object built once and passed to
+//! `UILayoutArena.open` every frame; the arena copies its fields, so one
+//! style can serve many elements.
+//!
+//! @example
+//!     import Library.UI.Layout.UILayoutStyle;
+//!     import Library.UI.Layout.UISizing;
+//!
+//!     var toolbar = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f)).withPadding(8.0f).withGap(6.0f);
+//!     if (toolbar.direction != UI_DIRECTION_ROW || toolbar.paddingLeft != 8.0f || toolbar.gap != 6.0f) { return 1; }
+
+import Library.UI.Layout.UISizing;
+
+/// The axis children are placed along.
+enum UILayoutDirection {
+	/// Left to right.
+	UI_DIRECTION_ROW,
+	/// Top to bottom.
+	UI_DIRECTION_COLUMN
+};
+
+/// Where content sits along an axis when there is room to spare.
+enum UIAlignment {
+	/// At the left or top.
+	UI_ALIGN_START,
+	/// In the middle.
+	UI_ALIGN_CENTER,
+	/// At the right or bottom.
+	UI_ALIGN_END
+};
+
+/// How an element sizes itself and places its children. Fields are public;
+/// the `with` methods set them and return the style for chaining.
+class UILayoutStyle {
+	/// The horizontal sizing rule.
+	public UIAxisSizing width;
+	/// The vertical sizing rule.
+	public UIAxisSizing height;
+	/// Space inside the left edge.
+	public float paddingLeft = 0.0f;
+	/// Space inside the top edge.
+	public float paddingTop = 0.0f;
+	/// Space inside the right edge.
+	public float paddingRight = 0.0f;
+	/// Space inside the bottom edge.
+	public float paddingBottom = 0.0f;
+	/// Space between neighbouring children.
+	public float gap = 0.0f;
+	/// The axis children follow.
+	public UILayoutDirection direction = UI_DIRECTION_ROW;
+	/// Horizontal placement of the children.
+	public UIAlignment alignX = UI_ALIGN_START;
+	/// Vertical placement of the children.
+	public UIAlignment alignY = UI_ALIGN_START;
+	/// Width divided by height, applied after widths are solved; 0 for none.
+	public float aspectRatio = 0.0f;
+	/// Whether children are clipped at the left and right edges.
+	public bool clipX = false;
+	/// Whether children are clipped at the top and bottom edges.
+	public bool clipY = false;
+
+	/// A style that fits its content on both axes and places children in a row.
+	public UILayoutStyle() {
+		self.width = UISizing.fit();
+		self.height = UISizing.fit();
+	}
+
+	/// A style whose children run left to right.
+	///
+	/// @returns a new style
+	class UILayoutStyle row() { return UILayoutStyle(); }
+
+	/// A style whose children run top to bottom.
+	///
+	/// @returns a new style
+	class UILayoutStyle column() {
+		var style = UILayoutStyle();
+		style.direction = UI_DIRECTION_COLUMN;
+		return style;
+	}
+
+	/// Sets the horizontal sizing rule.
+	///
+	/// @param sizing the rule
+	/// @returns this style
+	public UILayoutStyle withWidth(UIAxisSizing sizing) {
+		self.width = sizing;
+		return self;
+	}
+
+	/// Sets the vertical sizing rule.
+	///
+	/// @param sizing the rule
+	/// @returns this style
+	public UILayoutStyle withHeight(UIAxisSizing sizing) {
+		self.height = sizing;
+		return self;
+	}
+
+	/// Sets both sizing rules.
+	///
+	/// @param width the horizontal rule
+	/// @param height the vertical rule
+	/// @returns this style
+	public UILayoutStyle withSize(UIAxisSizing width, UIAxisSizing height) {
+		self.width = width;
+		self.height = height;
+		return self;
+	}
+
+	/// Sets the same padding on every edge.
+	///
+	/// @param points the padding
+	/// @returns this style
+	public UILayoutStyle withPadding(float points) { return self.withPaddingSides(points, points, points, points); }
+
+	/// Sets each edge's padding.
+	///
+	/// @param left space inside the left edge
+	/// @param top space inside the top edge
+	/// @param right space inside the right edge
+	/// @param bottom space inside the bottom edge
+	/// @returns this style
+	public UILayoutStyle withPaddingSides(float left, float top, float right, float bottom) {
+		self.paddingLeft = left;
+		self.paddingTop = top;
+		self.paddingRight = right;
+		self.paddingBottom = bottom;
+		return self;
+	}
+
+	/// Sets the space between neighbouring children.
+	///
+	/// @param points the gap
+	/// @returns this style
+	public UILayoutStyle withGap(float points) {
+		self.gap = points;
+		return self;
+	}
+
+	/// Sets where children sit on each axis.
+	///
+	/// @param x horizontal placement
+	/// @param y vertical placement
+	/// @returns this style
+	public UILayoutStyle withAlignment(UIAlignment x, UIAlignment y) {
+		self.alignX = x;
+		self.alignY = y;
+		return self;
+	}
+
+	/// Sets the width-to-height ratio; the height follows the solved width.
+	///
+	/// @param ratio width divided by height, more than 0
+	/// @returns this style
+	public UILayoutStyle withAspectRatio(float ratio) {
+		self.aspectRatio = ratio;
+		return self;
+	}
+
+	/// Sets which axes clip the children.
+	///
+	/// @param x clip at the left and right edges
+	/// @param y clip at the top and bottom edges
+	/// @returns this style
+	public UILayoutStyle withClip(bool x, bool y) {
+		self.clipX = x;
+		self.clipY = y;
+		return self;
+	}
+}

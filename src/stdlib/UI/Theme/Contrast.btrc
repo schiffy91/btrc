@@ -1,0 +1,119 @@
+//! WCAG 2.x contrast: the contrast ratio of two colours, the AA and AAA
+//! minimums, and choosing or adjusting a foreground until it meets them.
+//!
+//! The ratio is (L1 + 0.05) / (L2 + 0.05) of the two relative luminances,
+//! lighter over darker, from 1 to 21. A translucent foreground is first drawn
+//! over the background, as it would be on screen.
+//!
+//! @example
+//!     import Library.UI.Theme.Color;
+//!     import Library.UI.Theme.Contrast;
+//!
+//!     double gray = Contrast.ratio(Color.rgb8(0x76, 0x76, 0x76), Color.white());
+//!     if (gray < 4.54 || gray >= 4.55) { return 1; }
+//!     Color text = Contrast.foreground(Color.rgb8(0x0a, 0x84, 0xff), CONTRAST_AA);
+//!     if (Contrast.ratio(text, Color.rgb8(0x0a, 0x84, 0xff)) < 4.5) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Theme.Color;
+
+/// A WCAG 2.x conformance level for contrast.
+enum ContrastLevel {
+	/// Level AA: 4.5:1 for text, 3:1 for large text and for the parts of
+	/// controls and graphics needed to understand them.
+	CONTRAST_AA,
+	/// Level AAA: 7:1 for text and 4.5:1 for large text.
+	CONTRAST_AAA
+};
+
+/// Contrast ratios and foreground choice. Every member is static.
+class Contrast {
+	/// The contrast ratio of `foreground` drawn over `background`.
+	///
+	/// @param foreground the text or graphic colour; a translucent one is
+	/// composited over `background` first
+	/// @param background an opaque colour; its alpha is ignored
+	/// @returns from 1 (no contrast) to 21 (black on white)
+	class double ratio(Color foreground, Color background) {
+		Color bottom = background.withAlpha(1.0);
+		Color top = foreground.alpha < 1.0 ? foreground.over(bottom) : foreground;
+		double first = top.luminance();
+		double second = bottom.luminance();
+		double lighter = Math.maxDouble(first, second);
+		double darker = Math.minDouble(first, second);
+		return (lighter + 0.05) / (darker + 0.05);
+	}
+
+	/// The smallest ratio `level` allows.
+	///
+	/// @param largeText true for text of at least 18 points, or 14 points
+	/// bold, which WCAG holds to a lower minimum
+	/// @returns 4.5 or 3 for AA, 7 or 4.5 for AAA
+	class double minimum(ContrastLevel level, bool largeText = false) {
+		if (level == CONTRAST_AAA) { return largeText ? 4.5 : 7.0; }
+		return largeText ? 3.0 : 4.5;
+	}
+
+	/// Whether `foreground` over `background` reaches `level` for body text.
+	///
+	/// @returns true when the ratio is at least `minimum(level)`
+	class bool meets(Color foreground, Color background, ContrastLevel level) { return Contrast.ratio(foreground, background) >= Contrast.minimum(level); }
+
+	/// The lowest ratio `foreground` reaches against any of `backgrounds`.
+	///
+	/// @returns 21 when `backgrounds` is empty
+	class double lowest(Color foreground, Vector<Color> backgrounds) {
+		double lowest = 21.0;
+		for background in backgrounds { lowest = Math.minDouble(lowest, Contrast.ratio(foreground, background)); }
+		return lowest;
+	}
+
+	/// A text colour for `background` that meets `level`: `light` or `dark`,
+	/// whichever contrasts more. When neither meets it, the better one is
+	/// moved in lightness, with its hue kept, until it does, with white or
+	/// black as the last resort. White or black always reaches AA (4.5:1);
+	/// on a mid-tone background (relative luminance between about 0.1 and
+	/// 0.3) nothing reaches AAA, and the result is the more contrasting of
+	/// the two. To reach AAA there, change the background, as
+	/// `ThemeDefinition` does with accent fills.
+	///
+	/// @param light the preferred light foreground; white by default
+	/// @param dark the preferred dark foreground; black by default
+	/// @returns a foreground for body text on `background`
+	class Color foreground(Color background, ContrastLevel level, Color? light = null, Color? dark = null) {
+		Color lightChoice = light ?? Color.white();
+		Color darkChoice = dark ?? Color.black();
+		double target = Contrast.minimum(level);
+		double lightRatio = Contrast.ratio(lightChoice, background);
+		double darkRatio = Contrast.ratio(darkChoice, background);
+		Color best = lightRatio >= darkRatio ? lightChoice : darkChoice;
+		if (Math.maxDouble(lightRatio, darkRatio) >= target) { return best; }
+		Vector<Color> backgrounds = [background];
+		return Contrast.adjust(best, backgrounds, target);
+	}
+
+	/// `color` with its OKLCH lightness moved away from `backgrounds` until it
+	/// reaches `target` against every one of them. Chroma and hue are kept
+	/// as far as the sRGB gamut allows. The direction is lighter when the
+	/// backgrounds are darker than mid grey on average, darker otherwise.
+	///
+	/// @param target the ratio to reach, such as 4.5
+	/// @returns `color` when it already reaches `target`; otherwise the
+	/// adjusted colour, or white or black when no lightness reaches it
+	class Color adjust(Color color, Vector<Color> backgrounds, double target) {
+		if (Contrast.lowest(color, backgrounds) >= target) { return color; }
+		double total = 0.0;
+		for background in backgrounds { total += background.luminance(); }
+		bool lighter = backgrounds.length > 0 && total / (double)backgrounds.length < 0.18;
+		Oklch start = color.toOklch();
+		double step = lighter ? 0.005 : -0.005;
+		double lightness = start.lightness;
+		while (lightness > 0.0 && lightness < 1.0) {
+			lightness += step;
+			Color candidate = start.withLightness(Math.clampDouble(lightness, 0.0, 1.0)).toColor();
+			if (Contrast.lowest(candidate, backgrounds) >= target) { return candidate; }
+		}
+		return (lighter ? Color.white() : Color.black()).withAlpha(color.alpha);
+	}
+}

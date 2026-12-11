@@ -30,6 +30,10 @@ _Static_assert(BTRC_SHIM_KEY_F10 == 23 && BTRC_SHIM_KEY_MENU == 24, "Shim.java's
 _Static_assert(BTRC_SHIM_TOUCH_BEGAN == 0 && BTRC_SHIM_TOUCH_MOVED == 1 && BTRC_SHIM_TOUCH_STATIONARY == 2 &&
                BTRC_SHIM_TOUCH_ENDED == 3 && BTRC_SHIM_TOUCH_CANCELLED == 4, "Shim.java's touch phases");
 _Static_assert(BTRC_SHIM_MOD_SHIFT == 1 && BTRC_SHIM_MOD_CTRL == 2 && BTRC_SHIM_MOD_ALT == 4, "Shim.java's modifiers");
+_Static_assert(BTRC_SHIM_CURSOR_NONE == 13, "Shim.java's cursors");
+_Static_assert(BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED == 49 && BTRC_SHIM_EVENT_POINTER_MOTION_RELATIVE == 50, "Shim.java's mode events");
+_Static_assert(BTRC_SHIM_WINDOW_MODE_FULL_SCREEN == 0 && BTRC_SHIM_WINDOW_MODE_POINTER_LOCK == 1, "ShimModes.java's modes");
+_Static_assert(BTRC_SHIM_WINDOW_MODE_REQUESTED == 0 && BTRC_SHIM_WINDOW_MODE_USER == 1 && BTRC_SHIM_WINDOW_MODE_FOCUS_LOST == 2 && BTRC_SHIM_WINDOW_MODE_REFUSED == 3, "ShimModes.java's reasons");
 
 enum { BTRC_ANDROID_QUEUE = 16384 };
 
@@ -573,21 +577,59 @@ void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {
 	BTRC_ANDROID_DONE(env);
 }
 
-bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
+/* The Java side resamples the picture to the display's density. A picture
+ * it cannot take leaves the cursor as it was. */
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY, double scale) {
 	if (!btrcAndroidShim || !window) { return false; }
-	BTRC_ANDROID_CALL(env, "windowSetPixelCursor", "(I[BIIII)Z");
-	jbyteArray arr = NULL;
-	if (rgba != NULL && width > 0 && height > 0 && width <= 256 && height <= 256) {
+	if (rgba != NULL && (width <= 0 || height <= 0 || width > 256 || height > 256 || !(scale > 0.0))) { return false; }
+	BTRC_ANDROID_CALL(env, "windowSetPixelCursor", "(I[BIIIID)Z");
+	jbyteArray pixels = NULL;
+	bool set = false;
+	if (rgba != NULL) {
 		jsize bytes = (jsize)((size_t)width * (size_t)height * 4u);
-		arr = (*env)->NewByteArray(env, bytes);
-		if (arr != NULL) {
-			(*env)->SetByteArrayRegion(env, arr, 0, bytes, (const jbyte*)rgba);
-		}
+		pixels = (*env)->NewByteArray(env, bytes);
+		if (pixels != NULL) { (*env)->SetByteArrayRegion(env, pixels, 0, bytes, (const jbyte*)rgba); }
 	}
-	jboolean ok = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method, (jint)window->id, arr, (jint)width, (jint)height, (jint)hotX, (jint)hotY);
-	if (arr != NULL) { (*env)->DeleteLocalRef(env, arr); }
+	if (rgba == NULL || pixels != NULL) {
+		set = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method, (jint)window->id, pixels, (jint)width, (jint)height, (jint)hotX, (jint)hotY, (jdouble)scale) != JNI_FALSE;
+	}
 	BTRC_ANDROID_DONE(env);
-	return ok == JNI_TRUE;
+	return set;
+}
+
+/* Full screen hides the system bars and pointer lock is the view system's
+ * pointer capture (Java/ShimModes.java). Android has no call that hands an
+ * application the system's own key combinations, so it has no keyboard grab. */
+bool btrcShimWindowSupportsMode(BtrcShimWindow* window, int mode) {
+	return window != NULL && (mode == BTRC_SHIM_WINDOW_MODE_FULL_SCREEN || mode == BTRC_SHIM_WINDOW_MODE_POINTER_LOCK);
+}
+
+void btrcShimWindowRequestMode(BtrcShimWindow* window, int mode, bool on) {
+	if (!btrcAndroidShim || window == NULL) { return; }
+	if (!btrcShimWindowSupportsMode(window, mode)) {
+		/* A mode this system lacks is always off: turning it on is declined. */
+		if (on) {
+			BtrcShimEvent event;
+			memset(&event, 0, sizeof event);
+			event.type = BTRC_SHIM_EVENT_WINDOW_MODE_CHANGED;
+			event.window = window->id;
+			event.data1 = mode;
+			event.data2 = BTRC_SHIM_WINDOW_MODE_REFUSED;
+			btrcAndroidPush(&event, NULL);
+		}
+		return;
+	}
+	BTRC_ANDROID_CALL(env, "windowRequestMode", "(IIZ)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)mode, (jboolean)on);
+	BTRC_ANDROID_DONE(env);
+}
+
+bool btrcShimWindowModeActive(BtrcShimWindow* window, int mode) {
+	if (!btrcAndroidShim || !btrcShimWindowSupportsMode(window, mode)) { return false; }
+	BTRC_ANDROID_CALL(env, "windowModeActive", "(II)Z");
+	bool active = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)mode) != JNI_FALSE;
+	BTRC_ANDROID_DONE(env);
+	return active;
 }
 
 int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count) {

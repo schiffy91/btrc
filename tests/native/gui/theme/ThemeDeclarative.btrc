@@ -1,0 +1,52 @@
+// The declarative layer reads its tokens from Library.UI.Theme: built-in
+// names, a [theme] table in a .ui.toml over the window's theme, the system
+// mode, and the hard-coded colour findings.
+
+import Library.Media.Image.Pixels;
+import Library.Testing;
+import Library.UI.Declarative;
+import Library.UI.Theme;
+
+string document(string extra) { return f"schema = 1\n\n[window]\ntitle = \"Probe\"\ntheme = \"glass-dark\"\n\n[layout]\npreset = \"grid\"\ncolumns = {{ compact = 1, regular = 2 }}\n\n{extra}"; }
+
+int main() {
+	var dark = UIThemeTokens.studioDark();
+	ThemeTokens studio = (ThemeDefinition.named("studio-dark") ?? ThemeDefinition()).resolve(COLOR_SCHEME_DARK);
+	Expect.strEq(dark.name, "studio-dark");
+	Expect.isTrue(dark.isDark && !UIThemeTokens.studioLight().isDark, "studio variants");
+	Expect.isTrue(dark.color("text.primary") == studio.color("text.primary"), "semantic tokens are the theme's");
+	RGBA window = dark.rgba("surface.window");
+	Expect.isTrue(window.red == dark.surfaceCanvas.red && window.green == dark.surfaceCanvas.green && window.blue == dark.surfaceCanvas.blue && window.alpha == dark.surfaceCanvas.alpha, "rgba matches the field");
+	uint32_t accent = studio.color("accent.primary").toRGBA8();
+	Expect.intEq(dark.accent.red, (int)(accent >> 24u));
+	Expect.isTrue(dark.spaceXs == 4.0 && dark.spaceSm == 8.0 && dark.spaceMd == 12.0 && dark.spaceLg == 20.0 && dark.radiusSm == 4.0 && dark.radiusMd == 8.0, "scales");
+	Expect.strEq(UIThemeTokens.named("Light").name, "studio-light");
+	Expect.strEq(UIThemeTokens.named("no-such-theme").name, "studio-dark");
+	Expect.isTrue(!UIThemeTokens.named("system").isDark && UIThemeTokens.named("system", SystemAppearance(COLOR_SCHEME_DARK)).isDark, "system follows the reading");
+
+	var plain = UITOMLDocument.parse(document(""), "plain.ui.toml");
+	Expect.strEq(plain.themeTokens().name, "glass-dark");
+	Expect.isTrue(plain.themeTokens().semantic.translucent && plain.hardCodedColors().isEmpty(), "the window's built-in theme");
+
+	string themed = "[theme]\nname = \"probe\"\nprimary = \"#ff2d55\"\nradius = 10\n\n[theme.tokens]\nmeter = { light = \"accent.success\", dark = \"#30d158\" }\n\n[slots.cell]\ntint = \"#ff3b30\"\ntitle = \"#bad\"\nshades = [\"accent.primary\", \"oklch(0.7 0.1 30)\"]\n";
+	var doc = UITOMLDocument.parse(document(themed), "themed.ui.toml");
+	UIThemeTokens tokens = doc.themeTokens();
+	Expect.strEq(tokens.name, "probe");
+	Expect.isTrue(tokens.isDark && tokens.semantic.translucent && tokens.radiusMd == 10.0, "[theme] over glass-dark");
+	Expect.isTrue(tokens.semantic.hasColor("meter") && tokens.semantic.failures().isEmpty(), "app tokens and contrast");
+	Expect.isTrue(doc.themeTokens() == tokens, "tokens are resolved once");
+	Vector<string> findings = doc.hardCodedColors();
+	Expect.intEq(findings.length, 2);
+	Expect.isTrue(findings.get(0).startsWith("themed.ui.toml:20") && findings.get(0).contains("'#ff3b30'"), findings.get(0));
+	Expect.isTrue(findings.get(1).contains("'oklch(0.7 0.1 30)'"), findings.get(1));
+
+	bool rejected = false;
+	try {
+		UITOMLDocument.parse(document("[theme]\nprimery = \"#ff0000\"\n"), "typo.ui.toml");
+	} catch (string error) {
+		rejected = error == "typo.ui.toml:12: theme.primery: unknown theme key";
+	}
+	Expect.isTrue(rejected, "a misspelt theme key is an error with its line");
+	print("PASS: declarative tokens come from Library.UI.Theme");
+	return 0;
+}

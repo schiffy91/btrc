@@ -20,6 +20,7 @@ interop_callback = { path = "../../Interop/Callback" }
 media_image = { path = "../../Media/Image" }
 system_filesystem = { path = "../../System/FileSystem" }
 ui_native = { path = "../Native" }
+ui_theme = { path = "../Theme" }
 
 [[package.providers]]
 module = "UITemplate"

@@ -11,14 +11,14 @@ The library has thirteen top-level domains.
 | Domain | Packages | Covers |
 | --- | --- | --- |
 | `Core` | one package | Collections, text, bytes, compression, math, JSON and TOML, time |
-| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `IPC`, `Platform`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems, shared-memory rings between processes |
+| `System` | `CLI`, `Concurrency`, `Daemon`, `FUSE`, `FileSystem`, `Graph`, `IPC`, `Platform`, `Power`, `Process`, `Terminal` | The host: files, processes, terminals, worker pools, daemons, userspace filesystems, shared-memory rings between processes, wake locks and power events |
 | `Net` | `HTTP`, `IPC`, `Sockets`, `TLS` | TCP sockets, first-party TLS 1.2 and 1.3, HTTP client and server, local application channels |
 | `Crypto` | `Channel`, `Hash`, `Keys`, `Primitives` | SHA-256 and checksums, Ed25519 signing keys, an encrypted channel, the primitives under them |
 | `Data` | `SQLite` | SQLite databases: prepared statements, typed columns, transactions |
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
-| `UI` | `Canvas`, `Declarative`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, tray, embedded web view |
+| `UI` | `Canvas`, `Declarative`, `Fonts`, `Layout`, `Native`, `Native/Tray`, `Native/WebView`, `Render`, `Theme` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, the layout arena and solver, render commands, themes and live system appearance, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `MIDI`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, MIDI ports and messages, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `Gamepad`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP, game controllers |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |

@@ -167,6 +167,44 @@ interface IWindow {
 	ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner);
 	/// Subscribes to display changes affecting this window (screen move, backing scale, or refresh rate).
 	ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner);
+	/// Reports whether this window system has the mode at all. A mode it lacks cannot be turned on: the setter throws.
+	///
+	/// @platform ios partial No keyboard grab: the system keeps its own shortcuts.
+	/// @platform android partial No keyboard grab: the system keeps its own shortcuts.
+	/// @platform macos partial Keyboard grab needs the Accessibility permission, and reads false without it.
+	bool supportsMode(WindowMode mode);
+	/// Asks for the window to fill its screen, or to return to its frame. The change is reported to `onModeChanged` when the system makes it.
+	///
+	/// @platform ios partial A window already fills its scene; full screen hides the status bar and the home indicator.
+	/// @platform android partial A window already fills its screen; full screen hides the system bars.
+	/// @platform macos full The system's own full screen, on a Space of its own. A request made while the application is not active waits until it is.
+	void setFullScreen(bool fullScreen);
+	/// Reports whether the window fills its screen now; false once the window is closed.
+	bool isFullScreen();
+	/// Asks for the pointer to be hidden and held in the window, its movement arriving at `onPointerMotion` as distances. Only the active window can hold the pointer; the system ends the hold when the window stops being active or the person leaves it, and reports why.
+	///
+	/// @platform ios partial Needs a hardware pointer and a window that fills its screen.
+	/// @platform web partial The browser grants it only from a click or key press, and ends it on Escape.
+	/// @platform macos partial Only the key window of the active application can hold the pointer; the distances carry the system's pointer acceleration.
+	/// @platform linux partial Needs a compositor with the pointer-constraints and relative-pointer protocols. A request made before the window has the keyboard, as right after `show`, is refused.
+	/// @platform windows full The person leaves a held pointer only by switching windows, so the hold ends with `WINDOW_MODE_CHANGE_FOCUS_LOST`.
+	void setPointerLock(bool locked);
+	/// Reports whether the pointer is held in the window now; false once the window is closed.
+	bool isPointerLocked();
+	/// Asks for the system's own shortcuts to be sent to this window's key handler while it is active, for a remote or virtual machine console.
+	///
+	/// @platform web partial The browser grants it only to a window that fills its screen.
+	/// @platform ios unsupported The system keeps its own shortcuts; `supportsMode` is false and the setter throws.
+	/// @platform android unsupported The system keeps its own shortcuts; `supportsMode` is false and the setter throws.
+	/// @platform linux partial Needs a compositor with the keyboard-shortcuts-inhibit protocol (labwc has none). The compositor may ask the person, and may refuse.
+	/// @platform macos partial Needs the Accessibility permission. Shortcuts the system handles before the session's event stream, such as locking the screen, still act.
+	void setKeyboardGrab(bool grabbed);
+	/// Reports whether the system's shortcuts reach this window now; false once the window is closed.
+	bool isKeyboardGrabbed();
+	/// Registers a scoped receiver for every change of a window mode, asked for or not.
+	ICallbackRegistration onModeChanged(IWindowModeHandler handler, CallbackScope owner);
+	/// Registers a scoped receiver for pointer movement while the pointer is held in the window.
+	ICallbackRegistration onPointerMotion(IWindowPointerMotionHandler handler, CallbackScope owner);
 	/// Reports whether the underlying native resource remains open.
 	bool isOpen();
 	/// Title shown to the user.
@@ -240,6 +278,67 @@ interface IWindowScreenHandler {
 interface IWindowStateHandler {
 	/// Receives a new window state snapshot.
 	@ui void stateChanged(WindowState state);
+}
+
+/// A whole-window mode an application asks the system for.
+enum WindowMode {
+	WINDOW_MODE_FULL_SCREEN,
+	WINDOW_MODE_POINTER_LOCK,
+	WINDOW_MODE_KEYBOARD_GRAB
+};
+
+/// Why a window mode turned on or off.
+enum WindowModeChangeReason {
+	WINDOW_MODE_CHANGE_REQUESTED,
+	WINDOW_MODE_CHANGE_USER,
+	WINDOW_MODE_CHANGE_FOCUS_LOST,
+	WINDOW_MODE_CHANGE_REFUSED
+};
+
+/// One change of a window mode: which mode, whether it is on now, and why it changed.
+class WindowModeEvent {
+	/// The mode that changed.
+	public WindowMode mode;
+	/// Whether the mode is on after the change.
+	public bool active;
+	/// The program's request, the person's own action, the window losing the keyboard, or the system declining a request.
+	public WindowModeChangeReason reason;
+
+	/// Records a mode, its new state and the reason.
+	public WindowModeEvent(WindowMode mode, bool active, WindowModeChangeReason reason) {
+		self.mode = mode;
+		self.active = active;
+		self.reason = reason;
+	}
+}
+
+/// Receives each change of a window mode.
+interface IWindowModeHandler {
+	/// Receives one mode change.
+	@ui void modeChanged(WindowModeEvent event);
+}
+
+/// Pointer movement while the pointer is held in a window: a distance, not a position.
+class PointerMotionEvent {
+	/// Distance moved to the right, in logical points.
+	public double deltaX;
+	/// Distance moved down, in logical points.
+	public double deltaY;
+	/// Monotonic time of the latest movement in nanoseconds, or 0 when unavailable.
+	public unsigned long long timestampNs;
+
+	/// Records a distance and its time.
+	public PointerMotionEvent(double deltaX, double deltaY, unsigned long long timestampNs = 0ULL) {
+		self.deltaX = deltaX;
+		self.deltaY = deltaY;
+		self.timestampNs = timestampNs;
+	}
+}
+
+/// Receives pointer movement while the pointer is held in a window.
+interface IWindowPointerMotionHandler {
+	/// Receives the distance moved since the last delivery. Movements the window system reported between two deliveries arrive added together.
+	@ui void pointerMoved(PointerMotionEvent event);
 }
 
 /// SAVE attempts are fresh and positive. Stale revisions never authorize close.

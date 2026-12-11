@@ -1,0 +1,68 @@
+//! macOS appearance: `NSApp.effectiveAppearance` for light or dark,
+//! `NSColor.controlAccentColor` for the accent, and the `NSWorkspace`
+//! accessibility display options for high contrast and reduced
+//! transparency. A change arrives on the main queue after the system's
+//! distributed theme and accent notifications, `NSSystemColorsDidChange` or
+//! the accessibility display options notification.
+
+import Library.Interop.Callback;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.SystemAppearance;
+
+/// Reads and observes the macOS appearance settings on the main thread.
+class PlatformAppearance implements IMacOSAppearanceNotification {
+	private IAppearanceObserver? _observer = null;
+	private CallbackScope? _scope = null;
+
+	/// A reader; nothing is observed until `start`.
+	public PlatformAppearance() {}
+
+	/// The API the readings come from.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return "NSAppearance"; }
+
+	/// The current settings.
+	///
+	/// @returns a new reading
+	public SystemAppearance read() {
+		var center = BtrcAppearanceCenter.shared();
+		var reading = SystemAppearance(center.isDark() ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT);
+		uint32_t accent = center.accentRGBA();
+		if (accent != 0u) { reading.accent = Color.rgb8((int)((accent >> 24u) & 0xFFu), (int)((accent >> 16u) & 0xFFu), (int)((accent >> 8u) & 0xFFu)); }
+		reading.highContrast = center.highContrast();
+		reading.reducedTransparency = center.reducedTransparency();
+		return reading;
+	}
+
+	/// Starts passing a fresh reading to `observer` after every notification
+	/// that may change one.
+	///
+	/// @throws when called off the main thread or twice
+	public void start(IAppearanceObserver observer) {
+		if (!NSThread.isMainThread()) { throw "Appearance observation requires the main thread"; }
+		if (self._scope != null) { throw "Appearance observation already started"; }
+		var scope = CallbackScope();
+		self._observer = observer;
+		self._scope = scope;
+		BtrcAppearanceCenter.shared().addObserverUsingBlock(self, scope);
+	}
+
+	/// Receives one notification on the main queue.
+	public void invoke() {
+		IAppearanceObserver? observer = self._observer;
+		if (observer != null) { observer.appearanceChanged(self.read()); }
+	}
+
+	/// Delivers pending changes. On macOS they arrive by themselves on the
+	/// main queue, so there is never anything left to deliver here.
+	public void poll() {}
+
+	/// Stops observing; no reading arrives after it returns.
+	public void stop() {
+		CallbackScope? scope = self._scope;
+		self._scope = null;
+		self._observer = null;
+		if (scope != null) { scope.cancel(); }
+	}
+}

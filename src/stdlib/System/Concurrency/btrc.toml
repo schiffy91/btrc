@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_system_concurrency"
-exports = ["BackgroundJobExecutor", "Concurrency", "ConcurrentQueue", "HostWorkerPools", "NativeWorker", "Parallel", "ParallelWork", "ProcessThreads", "WorkerPools"]
+exports = ["BackgroundJobExecutor", "Concurrency", "ConcurrentQueue", "HostWorkerPools", "NativeWorker", "Parallel", "ParallelWork", "ProcessThreads", "ThreadId", "WorkerPools"]
 
 [dependencies]
 Core = { path = "../../Core" }
@@ -140,3 +140,17 @@ language = "c"
 standard = "c11"
 symbols = ["BtrcSyncMutex", "BtrcSyncCond", "btrcSyncMutexAlloc", "btrcSyncMutexFree", "btrcSyncMutexInit", "btrcSyncMutexDestroy", "btrcSyncMutexLock", "btrcSyncMutexUnlock", "btrcSyncCondAlloc", "btrcSyncCondFree", "btrcSyncCondInit", "btrcSyncCondDestroy", "btrcSyncCondWait", "btrcSyncCondSignal", "btrcSyncCondBroadcast", "btrcSyncThreadYield"]
 os = ["windows"]
+
+[[native.bindings]]
+module = "ThreadId"
+header = "ThreadId.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcThreadIdCurrent"]
+
+# syscall(SYS_gettid) is declared only with the GNU extensions.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["ThreadId"]
+os = ["android", "linux"]

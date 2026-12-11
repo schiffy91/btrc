@@ -1,0 +1,88 @@
+//! Axis-aligned rectangles in logical points.
+//!
+//! @example
+//!     import Library.UI.Layout.BoundingBox;
+//!
+//!     BoundingBox panel = BoundingBoxes.of(10.0f, 10.0f, 100.0f, 40.0f);
+//!     if (!BoundingBoxes.contains(panel, 50.0f, 20.0f)) { return 1; }
+//!     BoundingBox overlap = BoundingBoxes.intersection(panel, BoundingBoxes.of(0.0f, 0.0f, 20.0f, 20.0f));
+//!     if (overlap.width != 10.0f || overlap.height != 10.0f) { return 1; }
+
+/// A rectangle in logical points from the surface's top-left corner.
+struct BoundingBox {
+	/// The left edge.
+	float x;
+	/// The top edge.
+	float y;
+	/// The width, 0 or more.
+	float width;
+	/// The height, 0 or more.
+	float height;
+};
+
+/// Builds and tests `BoundingBox` values. Every member is static and
+/// allocates nothing.
+class BoundingBoxes {
+	/// A box with the given edges and size.
+	///
+	/// @param x the left edge
+	/// @param y the top edge
+	/// @param width the width
+	/// @param height the height
+	/// @returns the box
+	@alloc(none)
+	class BoundingBox of(float x, float y, float width, float height) {
+		BoundingBox box;
+		box.x = x;
+		box.y = y;
+		box.width = width;
+		box.height = height;
+		return box;
+	}
+
+	/// The empty box at the origin.
+	///
+	/// @returns a box with every field 0
+	@alloc(none)
+	class BoundingBox empty() { return BoundingBoxes.of(0.0f, 0.0f, 0.0f, 0.0f); }
+
+	/// Whether the point lies inside the box. The left and top edges are
+	/// inside, the right and bottom edges are not.
+	///
+	/// @param box the box
+	/// @param x the point's horizontal position
+	/// @param y the point's vertical position
+	/// @returns true when the point is inside
+	@alloc(none)
+	class bool contains(BoundingBox box, float x, float y) { return x >= box.x && y >= box.y && x < box.x + box.width && y < box.y + box.height; }
+
+	/// The overlap of two boxes, empty (width or height 0) when they do not
+	/// overlap.
+	///
+	/// @param a one box
+	/// @param b another box
+	/// @returns the shared region
+	@alloc(none)
+	class BoundingBox intersection(BoundingBox a, BoundingBox b) {
+		float left = a.x > b.x ? a.x : b.x;
+		float top = a.y > b.y ? a.y : b.y;
+		float right = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
+		float bottom = a.y + a.height < b.y + b.height ? a.y + a.height : b.y + b.height;
+		return BoundingBoxes.of(left, top, right > left ? right - left : 0.0f, bottom > top ? bottom - top : 0.0f);
+	}
+
+	/// Whether two boxes have the same edges and size.
+	///
+	/// @param a one box
+	/// @param b another box
+	/// @returns true when every field is equal
+	@alloc(none)
+	class bool same(BoundingBox a, BoundingBox b) { return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height; }
+
+	/// Whether the box covers no area.
+	///
+	/// @param box the box
+	/// @returns true when its width or height is 0 or less
+	@alloc(none)
+	class bool isEmpty(BoundingBox box) { return box.width <= 0.0f || box.height <= 0.0f; }
+}

@@ -2,6 +2,8 @@
  * stages and their value structs. They name no native control, so a program
  * on any platform can compile and validate them. */
 
+import Library.UI.Native.ShapeDistance;
+
 /* How a painter vertex is shaded (ShimPainterVertex.mode). */
 const int SHIM_PAINT_SOLID = 0;
 /* The tint times the texture. */
@@ -70,14 +72,7 @@ struct ShimPainterVaryings {
 /* How much of the pixel centred at `pixel` lies inside the rounded
  * rectangle `rect` (x, y, width, height): 1 inside, 0 outside, a one-pixel
  * ramp across the edge. */
-float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) {
-	Float2 halfSize = rect.zw * 0.5f;
-	Float2 offset = pixel - (rect.xy + halfSize);
-	float corner = min(radius, min(halfSize.x, halfSize.y));
-	Float2 q = max(offset, -offset) - halfSize + Float2(corner, corner);
-	float edge = length(max(q, Float2(0.0f, 0.0f))) + min(max(q.x, q.y), 0.0f) - corner;
-	return clamp(0.5f - edge, 0.0f, 1.0f);
-}
+float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) { return shapeCoverage(shapeRoundedBoxDistance(pixel, rect, Float4(radius, radius, radius, radius))); }
 
 /* The sRGB transfer curve, encoded value to linear light. Values outside 0
  * to 1 are colors outside the space's gamut or above SDR white; the curve
