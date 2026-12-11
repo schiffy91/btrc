@@ -1233,7 +1233,10 @@ def test_object_cache_reports_the_receipt_path_it_took(tmp_path: Path) -> None:
         for report in (cold, warm):
             assert report.preprocessing_provider == "dependency-scan: host has no receipt provider"
             assert report.link_cache_status == "host-unsupported" and report.links == 1
-            assert {unit.preprocessing_status for unit in report.units} == {"ordinary"}
+        # The cold build scans; the warm one names every object from its
+        # direct record.
+        assert {unit.preprocessing_status for unit in cold.units} == {"ordinary"}
+        assert {unit.preprocessing_status for unit in warm.units} == {"direct-hit"}
     assert NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=output).preprocessing_provider == (
         "none"
     )
