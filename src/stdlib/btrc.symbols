@@ -1,4 +1,4 @@
-btrc-symbols 1 5086b891-4888118-312
+btrc-symbols 1 d7b54393-4953603-319
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -734,6 +734,7 @@ GPUFence	GPU/GPUFence.btrc
 GPUFenceState	GPU/GPUFence.btrc
 GPUFilter	GPU/GPUSampler.btrc
 GPUFrameAvailability	GPU/GPUSurfaceRenderer.btrc
+GPUFrameStream	UI/Native/GPUFrameStream.btrc
 GPUIndexFormat	GPU/GPURenderPass.btrc
 GPULoadAction	GPU/GPURenderPass.btrc
 GPUMappedBuffer	GPU/GPUBuffer.btrc
@@ -829,6 +830,7 @@ GPU_FORMAT_RGBA16_FLOAT	GPU/GPUTexture.btrc
 GPU_FORMAT_RGBA32_FLOAT	GPU/GPUTexture.btrc
 GPU_FORMAT_RGBA8_UNORM	GPU/GPUTexture.btrc
 GPU_FORMAT_RGBA8_UNORM_SRGB	GPU/GPUTexture.btrc
+GPU_FRAME_STREAM_DEPTH	UI/Native/GPUFrameStream.btrc
 GPU_INDEX_UINT16	GPU/GPURenderPass.btrc
 GPU_INDEX_UINT32	GPU/GPURenderPass.btrc
 GPU_LOAD_CLEAR	GPU/GPURenderPass.btrc
@@ -1066,9 +1068,13 @@ ITray	UI/Native/Tray/ITray.btrc
 IUIAction	UI/Declarative/UIBindings.btrc
 IUIAppDriverCaptureProvider	UI/Native/UIAppDriver.btrc
 IUIAppDriverHost	UI/Native/UIAppDriver.btrc
+IUICustomDraw	UI/Render/UIGPURenderer.btrc
 IUIDisposable	UI/Declarative/UIBindings.btrc
 IUINode	UI/Declarative/UINode.btrc
 IUIStringItemBuilder	UI/Declarative/UINode.btrc
+IUISurfaceChild	UI/Render/UISurface.btrc
+IUISurfaceContent	UI/Render/UISurface.btrc
+IUISurfaceInput	UI/Render/UISurface.btrc
 IUITemplateBindingSource	UI/Declarative/UIBindings.btrc
 IUITextMeasure	UI/Layout/IUITextMeasure.btrc
 IUSBFunction	Hardware/USB/USBVirtualDevice.btrc
@@ -2028,6 +2034,11 @@ UIColor	UI/Canvas/Element.btrc
 UIColors	UI/Render/UIRenderCommand.btrc
 UIControlEnabledEffect	UI/Declarative/UIBindings.btrc
 UICrossAlignment	UI/Canvas/Typography.btrc
+UIDrawBatch	UI/Render/UIGPURenderer.btrc
+UIDrawFrame	UI/Render/UIRenderShaders.btrc
+UIDrawInstance	UI/Render/UIRenderShaders.btrc
+UIDrawKind	UI/Render/UIRenderShaders.btrc
+UIDrawVaryings	UI/Render/UIRenderShaders.btrc
 UIElement	UI/Canvas/Element.btrc
 UIElementKind	UI/Canvas/Element.btrc
 UIEstimatedTextMeasure	UI/Layout/IUITextMeasure.btrc
@@ -2036,6 +2047,7 @@ UIEventBatch	UI/Canvas/Render.btrc
 UIEventKind	UI/Canvas/Element.btrc
 UIFlowBar	UI/Declarative/AdaptivePresets.btrc
 UIFlowBarItem	UI/Declarative/AdaptivePresets.btrc
+UIFontSet	UI/Render/UIFontSet.btrc
 UIForEach	UI/Declarative/UINode.btrc
 UIForEachReconciler	UI/Declarative/UINode.btrc
 UIForEachSlot	UI/Declarative/UINode.btrc
@@ -2044,9 +2056,12 @@ UIFormSection	UI/Declarative/AdaptivePresets.btrc
 UIFrame	UI/Canvas/Render.btrc
 UIFrameStatus	UI/Canvas/Render.btrc
 UIGPUCanvas	UI/Declarative/UINode.btrc
+UIGPURenderer	UI/Render/UIGPURenderer.btrc
 UIGallery	UI/Declarative/AdaptivePresets.btrc
 UIGalleryTransformHook	UI/Declarative/AdaptivePresets.btrc
 UIGestureDriver	UI/Native/UIMonkey.btrc
+UIGlyph	UI/Render/UIGlyphAtlas.btrc
+UIGlyphAtlas	UI/Render/UIGlyphAtlas.btrc
 UIGrid	UI/Declarative/AdaptivePresets.btrc
 UIGridItem	UI/Declarative/AdaptivePresets.btrc
 UIId	UI/Layout/UIId.btrc
@@ -2123,6 +2138,8 @@ UIStyleDeclarations	UI/Canvas/Element.btrc
 UIStyleError	UI/Canvas/Element.btrc
 UIStyleErrorCode	UI/Canvas/Element.btrc
 UIStyleSheet	UI/Canvas/Element.btrc
+UISurface	UI/Render/UISurface.btrc
+UISurfacePlacement	UI/Render/UISurface.btrc
 UITelemetry	UI/Native/UITelemetry.btrc
 UITemplate	UI/Declarative/UITemplate.btrc
 UITemplateBindings	UI/Declarative/UITemplate.btrc
@@ -2163,6 +2180,7 @@ UITomlSectionSpec	UI/Declarative/UITomlTemplate.btrc
 UITomlSlotSpec	UI/Declarative/UITomlTemplate.btrc
 UITomlWidgetSpec	UI/Declarative/UITomlTemplate.btrc
 UITypography	UI/Canvas/Typography.btrc
+UIViewChild	UI/Render/UISurface.btrc
 UIViewportMetrics	UI/Canvas/Element.btrc
 UIVirtualGrid	UI/Canvas/Element.btrc
 UIVirtualGridError	UI/Canvas/Element.btrc
@@ -2198,6 +2216,11 @@ UI_COMMAND_SHADOW	UI/Render/UIRenderCommand.btrc
 UI_COMMAND_TEXT	UI/Render/UIRenderCommand.btrc
 UI_DIRECTION_COLUMN	UI/Layout/UILayoutStyle.btrc
 UI_DIRECTION_ROW	UI/Layout/UILayoutStyle.btrc
+UI_DRAW_BORDER	UI/Render/UIRenderShaders.btrc
+UI_DRAW_FILL	UI/Render/UIRenderShaders.btrc
+UI_DRAW_IMAGE	UI/Render/UIRenderShaders.btrc
+UI_DRAW_MASK	UI/Render/UIRenderShaders.btrc
+UI_DRAW_SHADOW	UI/Render/UIRenderShaders.btrc
 UI_FRAME_INVALID_STYLE	UI/Canvas/Render.btrc
 UI_FRAME_INVALID_TREE	UI/Canvas/Render.btrc
 UI_FRAME_INVALID_VIEWPORT	UI/Canvas/Render.btrc
@@ -2602,6 +2625,9 @@ rmsNormForward	ML/Kernels.btrc
 ropeApply	ML/Kernels.btrc
 scaleAdd	ML/Kernels.btrc
 sgdStep	ML/Kernels.btrc
+shapeCoverage	UI/Native/ShapeDistance.btrc
+shapeRoundedBoxDistance	UI/Native/ShapeDistance.btrc
+shapeSquircleDistance	UI/Native/ShapeDistance.btrc
 siluBackward	ML/Kernels.btrc
 siluForward	ML/Kernels.btrc
 softmaxBackward	ML/Kernels.btrc
@@ -2616,3 +2642,7 @@ systemTextOpenDefaultFace	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
 systemTextOpenFace	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
 systemTextPixels	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
 systemTextShapeLine	UI/Fonts/Linux/Fonts/SystemTextABI.btrc
+uiDrawCorner	UI/Render/UIRenderShaders.btrc
+uiDrawDistance	UI/Render/UIRenderShaders.btrc
+uiDrawPixel	UI/Render/UIRenderShaders.btrc
+uiDrawVertex	UI/Render/UIRenderShaders.btrc

@@ -1,0 +1,147 @@
+//! The renderer's GPU stages: one instanced quad per drawn shape, shaded as
+//! a signed distance field in the pixel stage.
+//!
+//! Every instance is a `UIDrawInstance` in a storage buffer. The vertex
+//! stage expands instance `first + instanceIndex` into two triangles; the
+//! pixel stage clips, evaluates the shape's distance (`ShapeDistance`) and
+//! colours it by kind: fill with a gradient, border, blurred shadow, text
+//! or icon coverage from the atlas, or an image.
+
+import Library.UI.Native.ShapeDistance;
+
+/// How the pixel stage shades an instance (`UIDrawInstance.kind`).
+enum UIDrawKind {
+	/// A shape filled with a solid colour or a linear gradient.
+	UI_DRAW_FILL,
+	/// A shape's outline, `params.x` pixels wide.
+	UI_DRAW_BORDER,
+	/// A shape blurred by `params.y` pixels.
+	UI_DRAW_SHADOW,
+	/// The colour times the atlas alpha: a glyph or an icon.
+	UI_DRAW_MASK,
+	/// The colour times the sampled texture, inside the shape.
+	UI_DRAW_IMAGE
+};
+
+/// One instance of the renderer's draw, in backing pixels from the
+/// surface's top-left: 144 bytes.
+struct UIDrawInstance {
+	/// The quad the vertex stage covers: x, y, width, height.
+	Float4 rect;
+	/// The shape inside it: x, y, width, height.
+	Float4 shape;
+	/// The fill, outline, shadow, text or tint colour, straight alpha.
+	Float4 color;
+	/// The gradient's end colour.
+	Float4 endColor;
+	/// Corner radii: top-left, top-right, bottom-right, bottom-left.
+	Float4 radii;
+	/// The texture coordinates of the quad's corners: left, top, right,
+	/// bottom. For a fill, instead: the gradient's direction (x, y), the
+	/// reciprocal of its extent along that direction, and 1 for a gradient
+	/// or 0 for a solid colour.
+	Float4 uv;
+	/// The clip region: left, top, right, bottom.
+	Float4 clip;
+	/// Border width, shadow blur, unused, clip corner radius.
+	Float4 params;
+	/// A `UIDrawKind`.
+	int kind;
+	/// 1 for squircle corners, 0 for circular ones.
+	int squircle;
+	/// Unused padding.
+	int reserved0;
+	/// Unused padding.
+	int reserved1;
+};
+
+/// What every instance of one draw shares.
+struct UIDrawFrame {
+	/// The target's size in pixels.
+	Float2 viewport;
+	/// The draw's first instance in the buffer.
+	int first;
+	/// Unused padding.
+	int reserved;
+};
+
+/// What the vertex stage hands the pixel stage.
+struct UIDrawVaryings {
+	/// The clip-space position.
+	@position Float4 position;
+	/// The pixel position in the target.
+	Float2 pixel;
+	/// The texture coordinate.
+	Float2 uv;
+	/// The instance's index in the buffer.
+	@flat int instance;
+};
+
+/// The corner of the quad a vertex index names, two triangles of three.
+///
+/// @param vertex the vertex index, 0 to 5
+/// @returns 0 or 1 on each axis
+Float2 uiDrawCorner(int vertex) {
+	float x = vertex == 1 || vertex == 2 || vertex == 4 ? 1.0f : 0.0f;
+	float y = vertex == 2 || vertex == 4 || vertex == 5 ? 1.0f : 0.0f;
+	return Float2(x, y);
+}
+
+/// Places an instance's quad.
+@gpu(vertex) UIDrawVaryings uiDrawVertex(VertexContext context, UIDrawFrame frame, ReadBuffer<UIDrawInstance> instances) {
+	int index = frame.first + context.instanceIndex;
+	UIDrawInstance item = instances[index];
+	Float2 corner = uiDrawCorner(context.vertexIndex);
+	Float2 pixel = item.rect.xy + corner * item.rect.zw;
+	UIDrawVaryings varyings;
+	varyings.position = Float4(pixel.x / frame.viewport.x * 2.0f - 1.0f, 1.0f - pixel.y / frame.viewport.y * 2.0f, 0.0f, 1.0f);
+	varyings.pixel = pixel;
+	varyings.uv = Float2(item.uv.x + (item.uv.z - item.uv.x) * corner.x, item.uv.y + (item.uv.w - item.uv.y) * corner.y);
+	varyings.instance = index;
+	return varyings;
+}
+
+/// The signed distance to an instance's shape.
+///
+/// @param item the instance
+/// @param pixel the pixel, in target pixels
+/// @returns the distance, negative inside
+float uiDrawDistance(UIDrawInstance item, Float2 pixel) {
+	if (item.squircle == 1) { return shapeSquircleDistance(pixel, item.shape, item.radii); }
+	return shapeRoundedBoxDistance(pixel, item.shape, item.radii);
+}
+
+/// Shades an instance's pixel.
+@gpu(pixel) Float4 uiDrawPixel(UIDrawVaryings varyings, UIDrawFrame frame, ReadBuffer<UIDrawInstance> instances, SampledTexture2D atlas) {
+	UIDrawInstance item = instances[varyings.instance];
+	Float2 pixel = varyings.pixel;
+	if (pixel.x < item.clip.x || pixel.y < item.clip.y || pixel.x >= item.clip.z || pixel.y >= item.clip.w) { return Float4(0.0f, 0.0f, 0.0f, 0.0f); }
+	float alpha = 1.0f;
+	if (item.params.w > 0.0f) {
+		float clipRadius = item.params.w;
+		alpha = shapeCoverage(shapeRoundedBoxDistance(pixel, Float4(item.clip.x, item.clip.y, item.clip.z - item.clip.x, item.clip.w - item.clip.y), Float4(clipRadius, clipRadius, clipRadius, clipRadius)));
+	}
+	Float4 color = item.color;
+	int kind = item.kind;
+	if (kind == 0) {
+		alpha = alpha * shapeCoverage(uiDrawDistance(item, pixel));
+		if (item.uv.w > 0.0f) {
+			Float2 center = item.shape.xy + item.shape.zw * 0.5f;
+			float t = clamp(dot(pixel - center, item.uv.xy) * item.uv.z + 0.5f, 0.0f, 1.0f);
+			color = mix(item.color, item.endColor, t);
+		}
+	} else if (kind == 1) {
+		float distance = uiDrawDistance(item, pixel);
+		alpha = alpha * clamp(shapeCoverage(distance) - shapeCoverage(distance + item.params.x), 0.0f, 1.0f);
+	} else if (kind == 2) {
+		float blur = max(item.params.y, 0.5f);
+		alpha = alpha * (1.0f - smoothstep(-blur, blur, uiDrawDistance(item, pixel)));
+	} else if (kind == 3) {
+		alpha = alpha * atlas.sampleLevel(varyings.uv, 0.0f).w;
+	} else {
+		color = color * atlas.sampleLevel(varyings.uv, 0.0f);
+		alpha = alpha * shapeCoverage(uiDrawDistance(item, pixel));
+	}
+	color.w = color.w * alpha;
+	return color;
+}

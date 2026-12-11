@@ -41,13 +41,35 @@ class FontLoader {
 
 	class Font load(string path, int pixelSize) {
 		if (path == null || path.isEmpty() || pixelSize < 1) { throw "Fonts requires a font path and positive pixel size"; }
-		var bytes = FontLoader.readFontFile(path);
+		return FontLoader.loadBytes(FontLoader.unpack(FontLoader.readFontFile(path)), pixelSize);
+	}
+
+	/* Undoes gzip compression and the WOFF and WOFF2 containers. */
+	class Bytes unpack(Bytes file) {
+		var bytes = file;
+		if (bytes.length < 4) { throw "Cannot load font face"; }
 
 		// Gzip-compressed PCF (.pcf.gz or arbitrary extension)
 		if (bytes.length >= 2 && bytes.get(0) == 0x1f && bytes.get(1) == 0x8b) {
 			bytes = Gzip.decode(bytes, 268435456);
 			if (bytes.length < 4) { throw "Cannot load font face"; }
 		}
+
+		// Unpack WOFF / WOFF2 containers to SFNT
+		unsigned int magic = bytes.readU32BE(0);
+		if (magic == 0x774f4646U) {
+			bytes = WOFFFont().unpack(bytes);
+			if (bytes.length < 12) { throw "Cannot load font face"; }
+		} else if (magic == 0x774f4632U) {
+			bytes = WOFF2Font().unpack(bytes);
+			if (bytes.length < 12) { throw "Cannot load font face"; }
+		}
+		return bytes;
+	}
+
+	class Font loadBytes(Bytes bytes, int pixelSize) {
+		if (pixelSize < 1) { throw "Fonts requires a positive pixel size"; }
+		if (bytes.length < 4) { throw "Cannot load font face"; }
 
 		// X11 Portable Compiled Format (.pcf)
 		if (bytes.readU32LE(0) == 0x70636601U) {
@@ -59,18 +81,7 @@ class FontLoader {
 			return new Font(new BDFFace(bytes, pixelSize));
 		}
 
-		// Unpack WOFF / WOFF2 containers to SFNT
 		unsigned int magic = bytes.readU32BE(0);
-		if (magic == 0x774f4646U) {
-			bytes = WOFFFont().unpack(bytes);
-			if (bytes.length < 12) { throw "Cannot load font face"; }
-			magic = bytes.readU32BE(0);
-		} else if (magic == 0x774f4632U) {
-			bytes = WOFF2Font().unpack(bytes);
-			if (bytes.length < 12) { throw "Cannot load font face"; }
-			magic = bytes.readU32BE(0);
-		}
-
 		// SFNT / TrueType Collection (.ttf, .otf, .ttc, .otc)
 		if (magic == 0x00010000U || magic == 0x74727565U || magic == 0x4f54544fU || magic == 0x74746366U || magic == 0x74797031U) {
 			var data = OpenTypeData(bytes);

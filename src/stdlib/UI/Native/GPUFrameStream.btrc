@@ -56,5 +56,6 @@ class GPUFrameStream<T> {
 		self._buffers.clear();
 	}
 
-	public void __del__() { self.close(); }
+	/* No destructor: each buffer closes in its own, and a stream collected
+	 * with a cycle may already have released its buffer list. */
 }

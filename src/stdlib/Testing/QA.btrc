@@ -140,6 +140,10 @@ class QABudget {
 	public int maxAllowedExceptions = 0;
 	/// Maximum allowed watchdog trips reported by an attached `IQAWatchdogSource` (default 0).
 	public int maxAllowedWatchdogTrips = 0;
+	/// Display rate in hertz `benchmarkLoop` paces frames against; 0 counts no dropped frames.
+	public double paceHertz = 0.0;
+	/// Maximum benchmark frames allowed to take longer than one display period at `paceHertz`; negative disables.
+	public int maxAllowedDroppedFrames = -1;
 
 	/// Creates a budget initialized with interactive 60+ fps, low-idle-CPU, and 100% edge-coverage defaults.
 	public QABudget() {}
@@ -203,6 +207,25 @@ class QABudget {
 	/// @param count maximum allowed watchdog trips
 	/// @returns this budget for fluent chaining
 	public QABudget maxWatchdogTrips(int count) { self.maxAllowedWatchdogTrips = count; return self; }
+
+	/// Paces `benchmarkLoop` frames against a display of `hertz`: a frame
+	/// whose work takes longer than one period counts as dropped.
+	///
+	/// @param hertz the simulated display rate, for example 240
+	/// @param maxDropped how many dropped frames are allowed before failing
+	/// @returns this budget for fluent chaining
+	public QABudget pace(double hertz, int maxDropped = 0) {
+		if (!Math.isFinite(hertz) || hertz < 0.0) { throw "QABudget.pace requires a finite, non-negative rate"; }
+		self.paceHertz = hertz;
+		self.maxAllowedDroppedFrames = maxDropped;
+		return self;
+	}
+
+	/// The frame budget of the drawn UI engine: frame work p95 at most 1 ms
+	/// and no dropped frame at 240 Hz.
+	///
+	/// @returns a budget with those benchmark limits and the other defaults
+	class QABudget engineFrame() { return QABudget().maxFrameP95Ms(1.0).pace(240.0, 0); }
 }
 
 /// Named node in a `QASuite` state graph with an optional runtime predicate.
@@ -484,6 +507,8 @@ class QAReport {
 	public double benchmarkFrameMaxMs;
 	/// Total benchmark frames executed across registered benchmark loops.
 	public int benchmarkFrames;
+	/// Benchmark frames that took longer than one display period at the budget's pace.
+	public int benchmarkDroppedFrames;
 	/// Peak observed process CPU percentage across registered `idleCheck` windows.
 	public double idleCpuPct;
 	/// True when at least one `idleCheck` window executed.
@@ -543,6 +568,7 @@ class QAReport {
 		self.benchmarkFrameP95Ms = 0.0;
 		self.benchmarkFrameMaxMs = 0.0;
 		self.benchmarkFrames = 0;
+		self.benchmarkDroppedFrames = 0;
 		self.idleCpuPct = 0.0;
 		self.idleChecked = false;
 		self.startRssMb = 0.0;
@@ -661,6 +687,7 @@ class QAReport {
 		root.set("benchmarkFrameP95Ms", QAReport.finiteFloat(self.benchmarkFrameP95Ms));
 		root.set("benchmarkFrameMaxMs", QAReport.finiteFloat(self.benchmarkFrameMaxMs));
 		root.set("benchmarkFrames", JSONValue.makeInt(self.benchmarkFrames));
+		root.set("benchmarkDroppedFrames", JSONValue.makeInt(self.benchmarkDroppedFrames));
 		root.set("idleChecked", JSONValue.makeBool(self.idleChecked));
 		root.set("idleCpuPct", QAReport.finiteFloat(self.idleCpuPct));
 		root.set("startRssMb", QAReport.finiteFloat(self.startRssMb));
@@ -1318,6 +1345,14 @@ class QASuite {
 			}
 			self.sampleRss(report);
 
+			int dropped = 0;
+			if (self._budget.paceHertz > 0.0) {
+				double period = 1000.0 / self._budget.paceHertz;
+				for duration in frameDurations {
+					if (duration > period) { dropped++; }
+				}
+			}
+			report.benchmarkDroppedFrames = report.benchmarkDroppedFrames + dropped;
 			frameDurations.sort();
 			double frameP95 = QASuite.percentileOf(frameDurations, 0.95);
 			double frameMax = frameDurations.get(frameDurations.length - 1);
@@ -1344,6 +1379,9 @@ class QASuite {
 			if (effectiveMaxP95Ms > 0.0 && frameP95 > effectiveMaxP95Ms) {
 				double p95Rounded = Math.roundDouble(frameP95 * 1000.0) / 1000.0;
 				report.recordFailure(f"benchmark '{spec.name}' frame p95 {p95Rounded} ms exceeded budget {effectiveMaxP95Ms} ms");
+			}
+			if (self._budget.paceHertz > 0.0 && self._budget.maxAllowedDroppedFrames >= 0 && dropped > self._budget.maxAllowedDroppedFrames) {
+				report.recordFailure(f"benchmark '{spec.name}' dropped {dropped} of {spec.frames} frames at {self._budget.paceHertz} Hz (budget {self._budget.maxAllowedDroppedFrames})");
 			}
 			if (self._budget.maxStallMillis > 0.0 && frameMax > self._budget.maxStallMillis) {
 				double maxRounded = Math.roundDouble(frameMax * 1000.0) / 1000.0;
