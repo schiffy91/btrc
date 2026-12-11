@@ -55,7 +55,7 @@ class IconTheme {
 class PlatformSymbols {
 	private class Vector<IconTheme>? _chain = null;
 	private class string _themeName = "";
-	private class Map<string, string> _paths = {};
+	private class Map<string, string>? _paths = null;
 
 	/// The symbol set icons come from.
 	///
@@ -90,7 +90,12 @@ class PlatformSymbols {
 	/// @returns the path, or an empty string when the theme has none
 	class string find(IconSymbol symbol, int pixels) {
 		string key = f"{symbol.name}@{pixels}";
-		if (PlatformSymbols._paths.has(key)) { return PlatformSymbols._paths.get(key); }
+		var paths = PlatformSymbols._paths;
+		if (paths == null) {
+			paths = {};
+			PlatformSymbols._paths = paths;
+		}
+		if (paths.has(key)) { return paths.get(key); }
 		string found = "";
 		Vector<string> variants = [];
 		for name in symbol.freedesktopNames { variants.push(f"{name}-symbolic"); }
@@ -103,7 +108,7 @@ class PlatformSymbols {
 			}
 			if (!found.isEmpty()) { break; }
 		}
-		PlatformSymbols._paths.put(key, found);
+		paths.put(key, found);
 		return found;
 	}
 
