@@ -1,0 +1,112 @@
+//! Reads the operating system's appearance settings and reports when they
+//! change, on the UI thread.
+//!
+//! `current()` is the latest reading. `subscribe` starts observing: after
+//! the system changes light or dark, the accent colour, high contrast or
+//! reduced transparency, each observer receives the new reading once. A
+//! notification that leaves the reading as it was reaches no one.
+//! `ActiveTheme` is an observer, so
+//! `monitor.subscribe(active)` keeps a `THEME_MODE_SYSTEM` theme in step with
+//! the system while the application runs.
+//!
+//! On macOS the readings come from `NSAppearance` (the application's
+//! effective appearance), `NSColor.controlAccentColor` and the `NSWorkspace`
+//! accessibility display options. Create the monitor and subscribe on the
+//! main thread.
+//!
+//! @platform macos full Light or dark, accent colour, high contrast and
+//! reduced transparency, each with a change notification.
+//!
+//! @example
+//!     import Library.UI.Theme;
+//!     import Library.UI.Theme.AppearanceMonitor;
+//!
+//!     var monitor = AppearanceMonitor();
+//!     var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), monitor.current());
+//!     if (active.current().isDark() != !monitor.current().isLight()) { return 1; }
+//!     monitor.close();
+
+import Library.Core.Collections.Vector;
+import Library.UI.Theme.SystemAppearance;
+
+/// Follows the system appearance and tells observers about changes.
+class AppearanceMonitor implements IAppearanceObserver {
+	private PlatformAppearance _platform;
+	private SystemAppearance _last;
+	private Vector<IAppearanceObserver> _observers = [];
+	private bool _started = false;
+
+	/// Takes the first reading. Nothing is observed until `subscribe`.
+	public AppearanceMonitor() {
+		self._platform = PlatformAppearance();
+		self._last = self._platform.read();
+	}
+
+	/// The platform API the readings come from, such as `NSAppearance`.
+	///
+	/// @returns a short name for logs and reports
+	class string source() { return PlatformAppearance.source(); }
+
+	/// The latest reading.
+	///
+	/// @returns the reading taken at creation, by `refresh` or after the
+	/// last notification
+	public SystemAppearance current() { return self._last; }
+
+	/// Reads the settings now and tells the observers when they changed.
+	///
+	/// @returns true when the reading differs from the previous one
+	public bool refresh() { return self.accept(self._platform.read()); }
+
+	/// Adds an observer and, with the first one, starts observing the
+	/// system.
+	///
+	/// @throws when the platform cannot observe from this thread
+	public void subscribe(IAppearanceObserver observer) {
+		self._observers.push(observer);
+		if (!self._started) {
+			self._platform.start(self);
+			self._started = true;
+			self.refresh();
+		}
+	}
+
+	/// Removes an observer added by `subscribe`; observing continues until
+	/// `close`.
+	public void unsubscribe(IAppearanceObserver observer) {
+		for (int index = 0; index < self._observers.length; index++) {
+			if (self._observers.get(index) == observer) {
+				self._observers.remove(index);
+				return;
+			}
+		}
+	}
+
+	/// Delivers the changes the system reported since the last call.
+	///
+	/// On Linux the portal's signals wait on the session bus until this
+	/// runs; call it from the UI loop, for example on a short repeating
+	/// timer. On macOS changes arrive on the main queue by themselves and
+	/// this does nothing.
+	public void poll() { if (self._started) { self._platform.poll(); } }
+
+	/// Stops observing and drops every observer.
+	public void close() {
+		if (self._started) { self._platform.stop(); }
+		self._started = false;
+		self._observers = [];
+	}
+
+	/// Receives a reading from the platform; observers hear of it only when
+	/// it differs from the last one.
+	public void appearanceChanged(SystemAppearance appearance) { self.accept(appearance); }
+
+	private bool accept(SystemAppearance appearance) {
+		if (appearance == self._last) { return false; }
+		self._last = appearance;
+		Vector<IAppearanceObserver> observers = [];
+		for observer in self._observers { observers.push(observer); }
+		for observer in observers { observer.appearanceChanged(appearance); }
+		return true;
+	}
+}

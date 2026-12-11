@@ -1,0 +1,94 @@
+//! What the operating system says about appearance: light or dark, the
+//! accent colour, high contrast and reduced transparency.
+//!
+//! `SystemAppearance` is a plain value. `AppearanceMonitor` reads it from the
+//! platform and reports changes; tests and previews build one directly.
+//!
+//! @example
+//!     import Library.UI.Theme.Color;
+//!     import Library.UI.Theme.SystemAppearance;
+//!
+//!     var dark = SystemAppearance(COLOR_SCHEME_DARK);
+//!     dark.accent = Color.rgb8(0xff, 0x45, 0x3a);
+//!     if (dark == SystemAppearance(COLOR_SCHEME_DARK)) { return 1; }
+//!     if (!SystemAppearance.light().isLight()) { return 1; }
+
+import Library.UI.Theme.Color;
+
+/// Light or dark: which variant of a theme is shown.
+enum ColorScheme {
+	/// Dark text on light surfaces.
+	COLOR_SCHEME_LIGHT,
+	/// Light text on dark surfaces.
+	COLOR_SCHEME_DARK
+};
+
+/// Receives a new system appearance reading.
+interface IAppearanceObserver {
+	/// Called on the UI thread after the operating system's appearance
+	/// settings changed.
+	///
+	/// @param appearance the new reading
+	void appearanceChanged(SystemAppearance appearance);
+}
+
+/// One reading of the system appearance settings.
+///
+/// A setting the platform does not report keeps its default: no accent,
+/// normal contrast, transparency allowed. `==` compares every field.
+class SystemAppearance {
+	/// Whether the system shows light or dark appearance.
+	public ColorScheme scheme;
+	/// The user's accent colour in sRGB, or null when the platform reports
+	/// none.
+	public Color? accent = null;
+	/// Whether the user asked for higher contrast.
+	public bool highContrast = false;
+	/// Whether the user asked for less transparency, so translucent surfaces
+	/// should be drawn opaque.
+	public bool reducedTransparency = false;
+
+	/// A reading with `scheme` and every other setting at its default.
+	public SystemAppearance(ColorScheme scheme) { self.scheme = scheme; }
+
+	/// The default reading: light, no accent, normal contrast, transparency
+	/// allowed.
+	///
+	/// @returns a new reading
+	class SystemAppearance light() { return SystemAppearance(COLOR_SCHEME_LIGHT); }
+
+	/// Whether the reading is light.
+	///
+	/// @returns true for `COLOR_SCHEME_LIGHT`
+	public bool isLight() { return self.scheme == COLOR_SCHEME_LIGHT; }
+
+	/// Compares every field; two accents are equal when they have the same
+	/// 8-bit sRGB value.
+	///
+	/// @returns true when the readings are the same
+	public bool __eq__(SystemAppearance? other) {
+		if (other == null) { return false; }
+		if (self.scheme != other.scheme || self.highContrast != other.highContrast || self.reducedTransparency != other.reducedTransparency) { return false; }
+		Color? mine = self.accent;
+		Color? theirs = other.accent;
+		if (mine == null || theirs == null) { return mine == null && theirs == null; }
+		return mine.toRGBA8() == theirs.toRGBA8();
+	}
+
+	/// The negation of `==`.
+	///
+	/// @returns true when any field differs
+	public bool __ne__(SystemAppearance? other) { return !self.__eq__(other); }
+
+	/// A short description for logs, such as `dark accent #0a84ff high-contrast`.
+	///
+	/// @returns the scheme and every setting that is not at its default
+	public string toString() {
+		var parts = self.scheme == COLOR_SCHEME_DARK ? "dark" : "light";
+		Color? accent = self.accent;
+		if (accent != null) { parts = f"{parts} accent {accent.toHex()}"; }
+		if (self.highContrast) { parts = f"{parts} high-contrast"; }
+		if (self.reducedTransparency) { parts = f"{parts} reduced-transparency"; }
+		return parts;
+	}
+}

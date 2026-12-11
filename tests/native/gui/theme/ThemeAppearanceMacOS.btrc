@@ -1,0 +1,51 @@
+import Library.UI.Theme;
+import Library.UI.Theme.AppearanceMonitor;
+
+import ./Probe.btrc;
+
+class Recorder implements IAppearanceObserver {
+	public int changes = 0;
+	public bool dark = false;
+	public void appearanceChanged(SystemAppearance appearance) {
+		self.changes++;
+		self.dark = !appearance.isLight();
+	}
+}
+
+void spin(Recorder recorder, int expected) {
+	for (int index = 0; index < 200 && recorder.changes < expected; index++) { ThemeProbe.spin(0.005); }
+	ThemeProbe.spin(0.02);
+}
+
+void check(bool condition, string what) {
+	if (!condition) { throw f"failed: {what}"; }
+}
+
+int main() {
+	ThemeProbe.useAppearance(0);
+	var monitor = AppearanceMonitor();
+	check(monitor.current().isLight(), "light first");
+	var recorder = Recorder();
+	var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition(), monitor.current());
+	monitor.subscribe(recorder);
+	monitor.subscribe(active);
+	check(recorder.changes == 0 && !active.current().isDark(), "subscribing reads without a change");
+	ThemeProbe.useAppearance(1);
+	ThemeProbe.postSystemColorsChanged();
+	spin(recorder, 1);
+	check(recorder.changes == 1 && recorder.dark && active.current().isDark(), "dark arrives on the main queue");
+	ThemeProbe.postSystemColorsChanged();
+	spin(recorder, 2);
+	check(recorder.changes == 1, "an unchanged reading notifies no one");
+	ThemeProbe.useAppearance(0);
+	ThemeProbe.postSystemColorsChanged();
+	spin(recorder, 2);
+	check(recorder.changes == 2 && !recorder.dark && !active.current().isDark(), "light again");
+	monitor.close();
+	ThemeProbe.useAppearance(1);
+	ThemeProbe.postSystemColorsChanged();
+	spin(recorder, 3);
+	check(recorder.changes == 2, "nothing after close");
+	print(f"PASS: {AppearanceMonitor.source()} change notification, accent {monitor.current().accent?.toHex() ?? "none"}");
+	return 0;
+}

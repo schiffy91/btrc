@@ -1,4 +1,4 @@
-btrc-symbols 1 d7b54393-4953603-319
+btrc-symbols 1 351a8e1d-5036691-328
 ADAPTIVE_PRESENTATION_DOCKED	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_HIDDEN	UI/Declarative/AdaptiveLayout.btrc
 ADAPTIVE_PRESENTATION_OVERFLOW_MENU	UI/Declarative/AdaptiveLayout.btrc
@@ -144,6 +144,7 @@ AUDIO_STREAM_CAPABILITY_UNKNOWN	Media/Audio/AudioDevice.btrc
 ActionMailbox	UI/Native/ActionMailbox.btrc
 ActionMailboxBudget	UI/Native/ActionMailbox.btrc
 ActionMailboxReservation	UI/Native/ActionMailbox.btrc
+ActiveTheme	UI/Theme/ActiveTheme.btrc
 AdamSettings	ML/Kernels.btrc
 AdamW	ML/Optimizers.btrc
 AdaptiveBool	UI/Declarative/AdaptiveLayout.btrc
@@ -184,6 +185,7 @@ AppTouchGesture	UI/Native/App.btrc
 AppTouchGestureKind	UI/Native/App.btrc
 AppTouchKind	UI/Native/App.btrc
 AppTouchPhase	UI/Native/App.btrc
+AppearanceMonitor	UI/Theme/AppearanceMonitor.btrc
 ApplicationActivity	UI/Native/IWindow.btrc
 ApplicationDirectories	System/FileSystem/ApplicationDirectories.btrc
 ApplicationDirectoryEnvironmentValue	System/FileSystem/ApplicationDirectories.btrc
@@ -338,6 +340,7 @@ BtrcRealtimeAudioRouterAtomicIndex	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterContext	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterTransitionDirection	Media/Audio/RealtimeAudioRouter.btrc
 BufferPool	Core/Memory/BufferPool.btrc
+BuiltInThemes	UI/Theme/BuiltInThemes.btrc
 ButtonRole	UI/Native/IButton.btrc
 ButtonTypography	UI/Native/IButton.btrc
 ByteOrder	Core/Bytes/Bytes.btrc
@@ -359,6 +362,10 @@ CLIOptionSpec	System/CLI/CLI.btrc
 CLIParsed	System/CLI/CLI.btrc
 CLIPositionalSpec	System/CLI/CLI.btrc
 CLISpec	System/CLI/CLI.btrc
+COLOR_SCHEME_DARK	UI/Theme/SystemAppearance.btrc
+COLOR_SCHEME_LIGHT	UI/Theme/SystemAppearance.btrc
+COLOR_SPACE_DISPLAY_P3	UI/Theme/Color.btrc
+COLOR_SPACE_SRGB	UI/Theme/Color.btrc
 COMApartment	Interop/COM/COMApartment.btrc
 COMMAND_OUTPUT_COLLECT	System/Process/Command.btrc
 COMMAND_OUTPUT_COMBINE	System/Process/Command.btrc
@@ -379,6 +386,8 @@ CONTEXT_TRIGGER_CONTROL_CLICK	UI/Native/ContextInteraction.btrc
 CONTEXT_TRIGGER_KEYBOARD_MENU	UI/Native/ContextInteraction.btrc
 CONTEXT_TRIGGER_SECONDARY_CLICK	UI/Native/ContextInteraction.btrc
 CONTEXT_TRIGGER_TOUCH_LONG_PRESS	UI/Native/ContextInteraction.btrc
+CONTRAST_AA	UI/Theme/Contrast.btrc
+CONTRAST_AAA	UI/Theme/Contrast.btrc
 CONTROL_CANCEL_CAPTURE_LOSS	UI/Native/ControlEvents.btrc
 CONTROL_CANCEL_ELIGIBILITY_LOSS	UI/Native/ControlEvents.btrc
 CONTROL_CANCEL_ESCAPE	UI/Native/ControlEvents.btrc
@@ -416,6 +425,9 @@ ChildStdin	System/Process/Command.btrc
 Clipboard	UI/Native/Clipboard.btrc
 Closed	Net/IPC/LocalApplicationChannel.btrc
 Collective	GPU/Collective.btrc
+Color	UI/Theme/Color.btrc
+ColorScheme	UI/Theme/SystemAppearance.btrc
+ColorSpace	UI/Theme/Color.btrc
 Command	System/Process/Command.btrc
 CommandOutput	System/Process/Command.btrc
 CompiledRegex	Core/Text/Regex.btrc
@@ -434,6 +446,9 @@ ContextActionDispatcher	UI/Native/ContextInteraction.btrc
 ContextActionTriggerKind	UI/Native/ContextInteraction.btrc
 ContinuousTransformFrame	UI/Native/ContinuousGesture.btrc
 ContinuousTransformSolver	UI/Native/ContinuousGesture.btrc
+Contrast	UI/Theme/Contrast.btrc
+ContrastCheck	UI/Theme/ThemeTokens.btrc
+ContrastLevel	UI/Theme/Contrast.btrc
 ControlCancelReason	UI/Native/ControlEvents.btrc
 ControlEventContext	UI/Native/ControlEvents.btrc
 ControlOrigin	UI/Native/ControlEvents.btrc
@@ -927,6 +942,7 @@ HostWorkerPools	System/Concurrency/HostWorkerPools.btrc
 HybridDspScheduler	Media/DSP/HybridDspScheduler.btrc
 IAdaptiveLayoutTarget	UI/Declarative/UIBindings.btrc
 IAdaptiveUINode	UI/Declarative/AdaptivePresets.btrc
+IAppearanceObserver	UI/Theme/SystemAppearance.btrc
 IApplication	UI/Native/IApplication.btrc
 IApplicationHost	UI/Native/IApplication.btrc
 IApplicationHostAttachment	UI/Native/IApplication.btrc
@@ -1385,6 +1401,7 @@ OWNED_BUFFER_OPENED	Media/Realtime/OwnedBuffer.btrc
 OWNED_BUFFER_OUT_OF_MEMORY	Media/Realtime/OwnedBuffer.btrc
 OWNED_BUFFER_SIZE_OVERFLOW	Media/Realtime/OwnedBuffer.btrc
 ObjectPool	Core/Memory/SlabPool.btrc
+Oklch	UI/Theme/Color.btrc
 OpenItem	UI/Native/ZoomGridInteraction.btrc
 OptimizerWeights	ML/Optimizers.btrc
 Overflow	Media/Realtime/RealtimeClock.btrc
@@ -1826,6 +1843,7 @@ SymbolKind	UI/Native/SymbolRasterizer.btrc
 SymbolRasterizer	UI/Native/SymbolRasterizer.btrc
 Synchronized	System/Concurrency/ConcurrentQueue.btrc
 SynchronizedNativeMutex	System/Concurrency/ConcurrentQueue.btrc
+SystemAppearance	UI/Theme/SystemAppearance.btrc
 SystemImageDecoder	Media/Image/SystemImageDecoder.btrc
 SystemInkRun	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
 SystemPaintedGlyph	UI/Fonts/Linux/Fonts/SystemTextFont.btrc
@@ -1878,6 +1896,14 @@ TENSOR_UINT8	ML/Tensor.btrc
 TEXT_ALIGN_CENTER	UI/Native/ILabel.btrc
 TEXT_ALIGN_LEADING	UI/Native/ILabel.btrc
 TEXT_ALIGN_TRAILING	UI/Native/ILabel.btrc
+THEME_CONTRAST_HIGH	UI/Theme/ThemeDefinition.btrc
+THEME_CONTRAST_STANDARD	UI/Theme/ThemeDefinition.btrc
+THEME_CONTRAST_SYSTEM	UI/Theme/ThemeDefinition.btrc
+THEME_MODE_DARK	UI/Theme/ThemeTokens.btrc
+THEME_MODE_LIGHT	UI/Theme/ThemeTokens.btrc
+THEME_MODE_SYSTEM	UI/Theme/ThemeTokens.btrc
+THEME_SURFACES_GLASS	UI/Theme/ThemeDefinition.btrc
+THEME_SURFACES_SOLID	UI/Theme/ThemeDefinition.btrc
 TLS13Keys	Net/TLS/TLS13Keys.btrc
 TLS13Plaintext	Net/TLS/TLS13Records.btrc
 TLS13Records	Net/TLS/TLS13Records.btrc
@@ -2000,6 +2026,12 @@ TextControlEvent	UI/Native/ControlEvents.btrc
 TextRasterization	UI/Fonts/TextRun.btrc
 TextRun	UI/Fonts/TextRun.btrc
 TextRunRasterizer	UI/Fonts/TextRun.btrc
+ThemeContrast	UI/Theme/ThemeDefinition.btrc
+ThemeDefinition	UI/Theme/ThemeDefinition.btrc
+ThemeEntry	UI/Theme/ThemeDefinition.btrc
+ThemeMode	UI/Theme/ThemeTokens.btrc
+ThemeSurfaces	UI/Theme/ThemeDefinition.btrc
+ThemeTokens	UI/Theme/ThemeTokens.btrc
 Timer	Core/Time/Timer.btrc
 TooLarge	Net/IPC/LocalApplicationChannel.btrc
 TouchCluster	UI/Native/TouchGestures.btrc

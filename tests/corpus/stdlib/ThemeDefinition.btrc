@@ -1,0 +1,120 @@
+// .theme.toml: a ten-line theme, variants, application tokens, extends, the
+// errors with their lines, and ActiveTheme following the system reading.
+import Library.UI.Theme;
+import Library.Testing.Expect;
+
+string errorOf(string text) {
+	try {
+		ThemeDefinition.parse(text, "bad.theme.toml");
+	} catch (string message) {
+		return message;
+	}
+	return "";
+}
+
+void tenLines() {
+	string text = "[theme]\nname = \"harbor\"\nmode = \"dark\"\nneutral = \"oklch(0.5 0.02 240)\"\nprimary = \"#0a84ff\"\nsecondary = \"oklch(0.62 0.17 300)\"\nsuccess = \"#30d158\"\nwarning = \"#ff9f0a\"\ndanger = \"#ff453a\"\nradius = 10\n";
+	ThemeDefinition harbor = ThemeDefinition.parse(text, "harbor.theme.toml");
+	Expect.strEq(harbor.name, "harbor");
+	Expect.isTrue(harbor.mode == THEME_MODE_DARK, "mode");
+	ThemeTokens dark = harbor.resolve(COLOR_SCHEME_DARK);
+	Expect.intEq(dark.failures().length, 0, "harbor dark contrast");
+	Expect.intEq(harbor.resolve(COLOR_SCHEME_LIGHT).failures().length, 0, "harbor light contrast");
+	Expect.isTrue(dark.number("radius.large") == 15.0 && dark.number("space.medium") == 12.0, "scales");
+	Expect.intEq(dark.colorNames().length, ThemeDefinition.colorTokenNames().length, "every semantic colour");
+	for token in ThemeDefinition.colorTokenNames() { Expect.isTrue(dark.hasColor(token), token); }
+	for token in ThemeDefinition.numberTokenNames() { Expect.isTrue(dark.hasNumber(token), token); }
+	Expect.isTrue(ThemeDefinition.parse("[theme]\n", "empty.theme.toml").resolve(COLOR_SCHEME_LIGHT).failures().isEmpty(), "an empty theme is complete");
+	print("PASS: a ten-line theme derives every token");
+}
+
+void variantsAndTokens() {
+	string text = "schema = 1\n[theme]\nextends = \"studio-dark\"\nname = \"daw\"\n[theme.dark]\nsurface.window = \"#101214\"\nprimary = \"#ff9f0a\"\nradius.small = 3\n[theme.light]\ntext.secondary = \"text.primary\"\n[theme.tokens]\ntrack.drums = \"#ff453a\"\ntrack.bass = \"accent.secondary\"\ntrack.keys = { light = \"#0070f3\", dark = \"oklch(0.7 0.15 250)\" }\nwaveform.stroke = 1.5\nwaveform.fill = \"track.drums\"\n";
+	ThemeDefinition daw = ThemeDefinition.parse(text, "daw.theme.toml");
+	Expect.isTrue(daw.mode == THEME_MODE_DARK, "extends keeps the parent's mode");
+	ThemeTokens dark = daw.resolve(COLOR_SCHEME_DARK);
+	ThemeTokens light = daw.resolve(COLOR_SCHEME_LIGHT);
+	Expect.strEq(dark.color("surface.window").toHex(), "#101214", "dark override");
+	Expect.isTrue(dark.number("radius.small") == 3.0 && light.number("radius.small") == 4.0, "number override in one variant");
+	Expect.isTrue(Contrast.ratio(dark.color("text.on_primary"), dark.color("accent.primary")) >= 4.5, "overridden palette still gets a readable foreground");
+	Expect.isTrue(Math.absDouble(dark.color("accent.primary").toOklch().hue - Color.rgb8(0xff, 0x9f, 0x0a).toOklch().hue) < 5.0, "dark primary is the orange");
+	Expect.isTrue(light.color("text.secondary") == light.color("text.primary"), "token reference");
+	Expect.strEq(dark.color("track.drums").toHex(), "#ff453a", "application colour");
+	Expect.isTrue(dark.color("track.bass") == dark.color("accent.secondary"), "application reference");
+	Expect.strEq(light.color("track.keys").toHex(), "#0070f3", "light variant of a token");
+	Expect.isTrue(dark.color("track.keys").toHex() != "#0070f3", "dark variant of a token");
+	Expect.isTrue(dark.number("waveform.stroke") == 1.5, "application number");
+	Expect.isTrue(dark.color("waveform.fill") == dark.color("track.drums"), "reference to an earlier application token");
+	Vector<string> names = dark.colorNames();
+	Expect.strEq(names.get(names.length - 1), "waveform.fill", "application tokens come last, in file order");
+	ThemeDefinition copy = daw.copy();
+	copy.setVariant(COLOR_SCHEME_DARK, "surface.window", "#000000");
+	copy.setToken("meter.peak", "#ff0000", "accent.danger");
+	Expect.strEq(daw.resolve(COLOR_SCHEME_DARK).color("surface.window").toHex(), "#101214", "a copy is independent");
+	Expect.strEq(copy.resolve(COLOR_SCHEME_DARK).color("surface.window").toHex(), "#000000", "setVariant");
+	Expect.isTrue(copy.resolve(COLOR_SCHEME_DARK).color("meter.peak") == copy.resolve(COLOR_SCHEME_DARK).color("accent.danger"), "setToken");
+	print("PASS: variants, application tokens and extends");
+}
+
+void errors() {
+	Expect.strEq(errorOf("[theme]\nprimery = \"#fff\"\n"), "bad.theme.toml:2: theme.primery: unknown theme key", "unknown key");
+	Expect.strEq(errorOf("[theme]\nname = \"x\"\n[theme.dark]\nsurface.windw = \"#000\"\n"), "bad.theme.toml:4: theme.dark.surface.windw: unknown theme key; [theme.light] and [theme.dark] take palette keys and semantic tokens", "unknown token in a variant");
+	Expect.strEq(errorOf("[theme]\n\n\nprimary = \"#12345\"\n"), "bad.theme.toml:4: theme.primary: '#12345' is not a colour; write #rrggbb, oklch(L C H) or color(display-p3 r g b)", "bad colour");
+	Expect.strEq(errorOf("[theme]\nmode = \"dusk\"\n"), "bad.theme.toml:2: theme.mode: mode must be \"system\", \"light\" or \"dark\"", "bad mode");
+	Expect.strEq(errorOf("[theme]\nradius = \"8\"\n"), "bad.theme.toml:2: theme.radius: expected a float, found a string", "radius type");
+	Expect.strEq(errorOf("[theme]\n[theme.tokens]\nfill = \"track.missing\"\n"), "bad.theme.toml:3: theme.tokens.fill: 'track.missing' is neither a colour nor a token defined before 'fill'", "missing reference");
+	Expect.strEq(errorOf("[theme]\n[theme.tokens]\ntext.primary = \"#000\"\n"), "bad.theme.toml:3: theme.tokens.text.primary: 'text.primary' is a semantic token; override it in [theme.light] or [theme.dark]", "semantic name in tokens");
+	Expect.strEq(errorOf("[theme]\nextends = \"neon\"\n"), "bad.theme.toml:2: theme.extends: 'neon' is not a built-in theme", "unknown parent");
+	Expect.strEq(errorOf("[window]\ntitle = \"x\"\n[theme]\n"), "bad.theme.toml:1: window: unknown key; a theme file holds a [theme] table", "foreign table");
+	Expect.strEq(errorOf("name = \"x\"\n"), "bad.theme.toml:1: name: unknown key; a theme file holds a [theme] table", "root key");
+	Expect.strEq(errorOf("schema = 1\n"), "bad.theme.toml: a theme file needs a [theme] table", "no theme table");
+	print("PASS: errors name their line");
+}
+
+class Counter implements IReactiveObserver {
+	public int changes = 0;
+	public void onStateChanged() { self.changes++; }
+}
+
+void following() {
+	var active = ActiveTheme(ThemeDefinition.named("system") ?? ThemeDefinition());
+	var counter = Counter();
+	active.observe(counter);
+	Expect.isFalse(active.current().isDark(), "light before any reading");
+	active.appearanceChanged(SystemAppearance(COLOR_SCHEME_DARK));
+	Expect.isTrue(active.current().isDark() && counter.changes == 1, "dark reading switches");
+	active.appearanceChanged(SystemAppearance(COLOR_SCHEME_DARK));
+	Expect.intEq(counter.changes, 1, "the same reading notifies no one");
+	var accented = SystemAppearance(COLOR_SCHEME_DARK);
+	accented.accent = Color.rgb8(0xff, 0x2d, 0x55);
+	active.appearanceChanged(accented);
+	Expect.intEq(counter.changes, 2, "a new accent notifies");
+	Expect.isTrue(Math.absDouble(active.current().color("accent.primary").toOklch().hue - Color.rgb8(0xff, 0x2d, 0x55).toOklch().hue) < 5.0, "system accent becomes primary");
+	accented.highContrast = true;
+	active.appearanceChanged(accented);
+	Expect.isTrue(active.current().highContrast && active.current().failures().isEmpty(), "system high contrast reaches AAA");
+	active.setMode(THEME_MODE_LIGHT);
+	Expect.isFalse(active.current().isDark(), "light mode ignores the dark reading");
+	int before = counter.changes;
+	active.appearanceChanged(SystemAppearance(COLOR_SCHEME_LIGHT));
+	Expect.isTrue(counter.changes == before + 1 && !active.current().highContrast, "contrast still follows the system in light mode");
+
+	var studio = ActiveTheme(ThemeDefinition.named("studio-dark") ?? ThemeDefinition());
+	studio.appearanceChanged(SystemAppearance.light());
+	Expect.isTrue(studio.current().isDark(), "a -dark theme stays dark");
+	var glass = ActiveTheme(ThemeDefinition.named("glass-light") ?? ThemeDefinition());
+	Expect.isTrue(glass.current().translucent && glass.current().color("surface.glass").alpha < 1.0, "glass is translucent");
+	var reduced = SystemAppearance.light();
+	reduced.reducedTransparency = true;
+	glass.appearanceChanged(reduced);
+	Expect.isTrue(!glass.current().translucent && glass.current().color("surface.glass").alpha == 1.0 && glass.current().color("surface.elevated").alpha == 1.0, "reduced transparency makes glass opaque");
+	print("PASS: the active theme follows the system reading");
+}
+
+int main() {
+	tenLines();
+	variantsAndTokens();
+	errors();
+	following();
+	return 0;
+}

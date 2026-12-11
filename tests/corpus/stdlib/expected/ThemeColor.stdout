@@ -1,0 +1,5 @@
+PASS: OKLCH of the sRGB primaries
+PASS: sRGB, OKLCH and Display P3 round trips
+PASS: Display P3 conversions
+PASS: gamut mapping
+PASS: colour text

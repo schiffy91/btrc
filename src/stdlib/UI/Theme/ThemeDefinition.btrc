@@ -1,0 +1,587 @@
+//! A theme as written: a palette, scales and overrides, read from a
+//! `.theme.toml` file or a `[theme]` table, and the derivation of every
+//! semantic token from them.
+//!
+//! A complete theme fits in a few lines:
+//!
+//! ```toml
+//! [theme]
+//! name = "harbor"
+//! mode = "system"                     # system, light or dark
+//! neutral = "oklch(0.5 0.02 240)"     # hue and chroma of the grey ramp
+//! primary = "#0a84ff"                 # or "system" for the OS accent
+//! secondary = "oklch(0.62 0.17 300)"
+//! success = "#30d158"
+//! warning = "#ff9f0a"
+//! danger = "#ff453a"
+//! radius = 8                          # spacing = 4, elevation = 1 also
+//! ```
+//!
+//! Colours are `#rgb`, `#rrggbb` (with optional alpha), `oklch(L C H)` or
+//! `color(display-p3 r g b)`. Every key is optional. The other keys are
+//! `extends` (a built-in theme to start from), `contrast` (`standard`,
+//! `high` for WCAG AAA, or `system`), `surfaces` (`solid` or `glass`),
+//! `spacing` and `elevation`. `[theme.light]` and `[theme.dark]` override
+//! palette keys or single tokens for one variant, such as
+//! `surface.window = "#101214"`. `[theme.tokens]` adds application tokens:
+//! a colour, a number, the name of another token, or `{ light = ..., dark =
+//! ... }`. An unknown key, a bad colour or a reference to a missing token is
+//! an error naming its file and line.
+//!
+//! The derivation works in OKLCH. Surfaces and text are steps of the neutral
+//! ramp. Each text token is then moved in lightness until it reaches 4.5:1
+//! (7:1 for high contrast) on every surface; each accent fill until it
+//! reaches 3:1 (4.5:1) against the window and a white or near-black text
+//! colour reaches 4.5:1 (7:1) on it. Overrides are applied as written and
+//! not adjusted; `ThemeTokens.failures` reports any pair they break.
+//!
+//! @example
+//!     import Library.UI.Theme;
+//!
+//!     var definition = ThemeDefinition.parse("[theme]\nname = \"harbor\"\nprimary = \"#ffd60a\"\n[theme.tokens]\ntrack.drums = \"accent.secondary\"\n", "harbor.theme.toml");
+//!     ThemeTokens light = definition.resolve(COLOR_SCHEME_LIGHT);
+//!     if (!light.failures().isEmpty()) { return 1; }
+//!     if (light.color("track.drums") != light.color("accent.secondary")) { return 1; }
+//!     string error = "";
+//!     try { ThemeDefinition.parse("[theme]\nprimery = \"#fff\"\n", "bad.theme.toml"); } catch (string message) { error = message; }
+//!     if (error != "bad.theme.toml:2: theme.primery: unknown theme key") { return 1; }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.TOML;
+import Library.Core.Math;
+import Library.UI.Theme.BuiltInThemes;
+import Library.UI.Theme.Color;
+import Library.UI.Theme.Contrast;
+import Library.UI.Theme.SystemAppearance;
+import Library.UI.Theme.ThemeTokens;
+
+/// Whether a theme's surfaces are opaque or let a backdrop material show.
+enum ThemeSurfaces {
+	/// Opaque surfaces; only `surface.glass` is translucent.
+	THEME_SURFACES_SOLID,
+	/// Translucent content, elevated and glass surfaces over a material.
+	/// Reduced transparency makes them opaque.
+	THEME_SURFACES_GLASS
+};
+
+/// How much contrast a theme's text and controls must reach.
+enum ThemeContrast {
+	/// WCAG AA: 4.5:1 for text, 3:1 for graphics.
+	THEME_CONTRAST_STANDARD,
+	/// WCAG AAA: 7:1 for text, 4.5:1 for graphics and control borders.
+	THEME_CONTRAST_HIGH,
+	/// Standard, or high while the operating system asks for more contrast.
+	THEME_CONTRAST_SYSTEM
+};
+
+/// One value written in a theme: a colour, a token name or a number, and
+/// where it was written.
+class ThemeEntry {
+	/// The text as written; empty for a number.
+	public string text;
+	/// The number, when `isNumber`.
+	public double number;
+	/// Whether the entry is a number.
+	public bool isNumber;
+	/// `source:line: path` of the entry, for messages.
+	public string location;
+
+	/// A text entry: a colour or the name of a token.
+	public ThemeEntry(string text, string location) {
+		self.text = text;
+		self.number = 0.0;
+		self.isNumber = false;
+		self.location = location;
+	}
+
+	/// A number entry.
+	///
+	/// @returns the entry
+	class ThemeEntry ofNumber(double number, string location) {
+		var entry = ThemeEntry("", location);
+		entry.number = number;
+		entry.isNumber = true;
+		return entry;
+	}
+}
+
+/// A theme's palette, scales and overrides, from which `resolve` derives
+/// each variant's tokens.
+class ThemeDefinition {
+	/// The theme's name.
+	public string name = "custom";
+	/// The variant the theme asks for: system, light or dark.
+	public ThemeMode mode = THEME_MODE_SYSTEM;
+	/// The hue and chroma of the neutral ramp; its lightness is not used.
+	public Oklch neutral = Oklch(0.5, 0.012, 255.0);
+	/// The main accent: selection, focus, primary buttons, links.
+	public Color primary = Color.rgb8(0x0a, 0x84, 0xff);
+	/// Whether the operating system's accent replaces `primary` when the
+	/// platform reports one.
+	public bool systemAccent = false;
+	/// The second accent.
+	public Color secondary = Color.rgb8(0xbf, 0x5a, 0xf2);
+	/// The accent for success.
+	public Color success = Color.rgb8(0x30, 0xd1, 0x58);
+	/// The accent for warnings.
+	public Color warning = Color.rgb8(0xff, 0x9f, 0x0a);
+	/// The accent for errors and destructive actions.
+	public Color danger = Color.rgb8(0xff, 0x45, 0x3a);
+	/// The contrast the theme must reach.
+	public ThemeContrast contrast = THEME_CONTRAST_STANDARD;
+	/// Opaque or translucent surfaces.
+	public ThemeSurfaces surfaces = THEME_SURFACES_SOLID;
+	/// The base corner radius in points: `radius.medium`.
+	public double radius = 8.0;
+	/// The base spacing unit in points: `space.xs`.
+	public double spacing = 4.0;
+	/// The shadow scale: 1 is the default depth.
+	public double elevation = 1.0;
+	private Map<string, ThemeEntry> _light = {};
+	private Vector<string> _lightKeys = [];
+	private Map<string, ThemeEntry> _dark = {};
+	private Vector<string> _darkKeys = [];
+	private Vector<string> _tokenNames = [];
+	private Map<string, ThemeEntry> _tokensLight = {};
+	private Map<string, ThemeEntry> _tokensDark = {};
+
+	/// The default theme: neutral blue-grey, system mode, standard contrast.
+	public ThemeDefinition() {}
+
+	/// A built-in theme by name.
+	///
+	/// @returns the parsed definition, or null for a name `BuiltInThemes`
+	/// does not know
+	class ThemeDefinition? named(string name) {
+		string? text = BuiltInThemes.source(name);
+		if (text == null) { return null; }
+		return ThemeDefinition.parse(text, f"<built-in {name.trim().toLower()}>");
+	}
+
+	/// Reads `.theme.toml` text: a `[theme]` table and, optionally,
+	/// `schema = 1`.
+	///
+	/// @param source the name messages give the text, such as its path
+	/// @returns the definition
+	/// @throws `source:line: path: ...` for a TOML error, an unknown key, a
+	/// bad value or a reference to a missing token
+	class ThemeDefinition parse(string text, string source = "<string>") {
+		TOMLTable root = TOMLDocument.parse(text, source);
+		for key in root.keys() {
+			TOMLValue? value = root.entry(key);
+			if (value == null) { continue; }
+			if (key == "schema") {
+				if (value.asInt() != 1) { throw f"{value.location()}: unsupported theme schema {value.asInt()} (expected 1)"; }
+			} else if (key != "theme") {
+				throw f"{value.location()}: unknown key; a theme file holds a [theme] table";
+			}
+		}
+		TOMLValue? theme = root.entry("theme");
+		if (theme == null) { throw f"{source}: a theme file needs a [theme] table"; }
+		return ThemeDefinition.fromTable(theme.asTable());
+	}
+
+	/// Reads and parses a `.theme.toml` file.
+	///
+	/// @returns the definition
+	/// @throws when the file cannot be read or does not parse
+	class ThemeDefinition load(string path) { return ThemeDefinition.parse(TOMLDocument.read(path), path); }
+
+	/// Reads a `[theme]` table, from a `.theme.toml` file or a `.ui.toml`
+	/// layout.
+	///
+	/// @param table the `[theme]` table
+	/// @param base the definition to start from when the table has no
+	/// `extends`; the default theme when null
+	/// @returns the definition, checked by resolving both variants
+	/// @throws `source:line: path: ...` for an unknown key, a bad value or a
+	/// reference to a missing token
+	class ThemeDefinition fromTable(TOMLTable table, ThemeDefinition? base = null) {
+		ThemeDefinition definition = base != null ? base.copy() : ThemeDefinition();
+		TOMLValue? parentName = table.entry("extends");
+		if (parentName != null) {
+			ThemeDefinition? parent = ThemeDefinition.named(parentName.asString());
+			if (parent == null) { throw f"{parentName.location()}: '{parentName.asString()}' is not a built-in theme"; }
+			definition = parent;
+		}
+		for key in table.keys() {
+			TOMLValue? value = table.entry(key);
+			if (value == null || key == "extends") { continue; }
+			definition.read(key, value);
+		}
+		definition.resolve(COLOR_SCHEME_LIGHT);
+		definition.resolve(COLOR_SCHEME_DARK);
+		return definition;
+	}
+
+	private void read(string key, TOMLValue value) {
+		if (key == "name") {
+			self.name = value.asString();
+		} else if (key == "mode") {
+			string mode = value.asString().trim().toLower();
+			if (mode == "system") { self.mode = THEME_MODE_SYSTEM; }
+			else if (mode == "light") { self.mode = THEME_MODE_LIGHT; }
+			else if (mode == "dark") { self.mode = THEME_MODE_DARK; }
+			else { throw f"{value.location()}: mode must be \"system\", \"light\" or \"dark\""; }
+		} else if (key == "contrast") {
+			string contrast = value.asString().trim().toLower();
+			if (contrast == "standard") { self.contrast = THEME_CONTRAST_STANDARD; }
+			else if (contrast == "high") { self.contrast = THEME_CONTRAST_HIGH; }
+			else if (contrast == "system") { self.contrast = THEME_CONTRAST_SYSTEM; }
+			else { throw f"{value.location()}: contrast must be \"standard\", \"high\" or \"system\""; }
+		} else if (key == "surfaces") {
+			string surfaces = value.asString().trim().toLower();
+			if (surfaces == "solid") { self.surfaces = THEME_SURFACES_SOLID; }
+			else if (surfaces == "glass") { self.surfaces = THEME_SURFACES_GLASS; }
+			else { throw f"{value.location()}: surfaces must be \"solid\" or \"glass\""; }
+		} else if (key == "radius" || key == "spacing" || key == "elevation") {
+			double number = value.asDouble();
+			if (!(number >= 0.0) || !Math.isFinite(number)) { throw f"{value.location()}: {key} must be a number of at least 0"; }
+			if (key == "radius") { self.radius = number; }
+			else if (key == "spacing") { self.spacing = number; }
+			else { self.elevation = number; }
+		} else if (key == "primary" && value.kind() == TOMLKind.TOML_STRING && value.asString().trim().toLower() == "system") {
+			self.systemAccent = true;
+		} else if (ThemeDefinition.isPaletteKey(key)) {
+			self.setPalette(key, ThemeDefinition.colorOf(value));
+			if (key == "primary") { self.systemAccent = false; }
+		} else if (key == "light" || key == "dark") {
+			self.readVariant(key == "dark" ? COLOR_SCHEME_DARK : COLOR_SCHEME_LIGHT, value.asTable(), "");
+		} else if (key == "tokens") {
+			self.readTokens(value.asTable(), "");
+		} else {
+			throw f"{value.location()}: unknown theme key";
+		}
+	}
+
+	/// Whether `key` is one of the palette keys `neutral`, `primary`,
+	/// `secondary`, `success`, `warning` and `danger`.
+	///
+	/// @returns true for a palette key
+	class bool isPaletteKey(string key) { return key == "neutral" || key == "primary" || key == "secondary" || key == "success" || key == "warning" || key == "danger"; }
+
+	/// The semantic colour token names every theme derives, in order.
+	///
+	/// @returns a new vector
+	class Vector<string> colorTokenNames() { return ["surface.window", "surface.content", "surface.elevated", "surface.sunken", "surface.glass", "surface.scrim", "control.background", "control.hover", "control.pressed", "control.border", "control.focus", "separator", "selection", "shadow", "text.primary", "text.secondary", "text.disabled", "text.accent", "text.success", "text.warning", "text.danger", "accent.primary", "text.on_primary", "accent.secondary", "text.on_secondary", "accent.success", "text.on_success", "accent.warning", "text.on_warning", "accent.danger", "text.on_danger"]; }
+
+	/// The semantic number token names every theme derives, in order.
+	///
+	/// @returns a new vector
+	class Vector<string> numberTokenNames() { return ["radius.small", "radius.medium", "radius.large", "space.xs", "space.small", "space.medium", "space.large", "space.xl", "elevation.raised", "elevation.floating", "elevation.modal"]; }
+
+	private class bool isSemanticToken(string name) {
+		for token in ThemeDefinition.colorTokenNames() {
+			if (token == name) { return true; }
+		}
+		for token in ThemeDefinition.numberTokenNames() {
+			if (token == name) { return true; }
+		}
+		return false;
+	}
+
+	private class Color colorOf(TOMLValue value) {
+		Color? color = Color.parse(value.asString());
+		if (color == null) { throw f"{value.location()}: '{value.asString()}' is not a colour; write #rrggbb, oklch(L C H) or color(display-p3 r g b)"; }
+		return color.inSpace(COLOR_SPACE_SRGB).toOklch().toColor();
+	}
+
+	private void setPalette(string key, Color color) {
+		if (key == "neutral") { self.neutral = color.toOklch(); }
+		else if (key == "primary") { self.primary = color; }
+		else if (key == "secondary") { self.secondary = color; }
+		else if (key == "success") { self.success = color; }
+		else if (key == "warning") { self.warning = color; }
+		else { self.danger = color; }
+	}
+
+	private void readVariant(ColorScheme scheme, TOMLTable table, string prefix) {
+		for key in table.keys() {
+			TOMLValue? value = table.entry(key);
+			if (value == null) { continue; }
+			string name = prefix.isEmpty() ? key : f"{prefix}.{key}";
+			if (value.kind() == TOMLKind.TOML_TABLE) {
+				self.readVariant(scheme, value.asTable(), name);
+				continue;
+			}
+			if (ThemeDefinition.isPaletteKey(name)) {
+				ThemeDefinition.colorOf(value);
+				self.overrideEntry(scheme, name, ThemeEntry(value.asString(), value.location()));
+			} else if (ThemeDefinition.isSemanticToken(name)) {
+				self.overrideEntry(scheme, name, ThemeDefinition.entryOf(value));
+			} else {
+				throw f"{value.location()}: unknown theme key; [theme.light] and [theme.dark] take palette keys and semantic tokens";
+			}
+		}
+	}
+
+	private class ThemeEntry entryOf(TOMLValue value) {
+		if (value.kind() == TOMLKind.TOML_INTEGER || value.kind() == TOMLKind.TOML_FLOAT) { return ThemeEntry.ofNumber(value.asDouble(), value.location()); }
+		if (value.kind() != TOMLKind.TOML_STRING) { throw f"{value.location()}: expected a colour, a token name or a number, found {value.describe()}"; }
+		return ThemeEntry(value.asString().trim(), value.location());
+	}
+
+	private void readTokens(TOMLTable table, string prefix) {
+		for key in table.keys() {
+			TOMLValue? value = table.entry(key);
+			if (value == null) { continue; }
+			string name = prefix.isEmpty() ? key : f"{prefix}.{key}";
+			if (value.kind() == TOMLKind.TOML_TABLE && ThemeDefinition.isVariantPair(value.asTable())) {
+				TOMLTable pair = value.asTable();
+				TOMLValue? light = pair.entry("light");
+				TOMLValue? dark = pair.entry("dark");
+				if (light == null || dark == null) { throw f"{value.location()}: a token with variants needs both light and dark"; }
+				self.addToken(name, ThemeDefinition.entryOf(light), ThemeDefinition.entryOf(dark), value.location());
+			} else if (value.kind() == TOMLKind.TOML_TABLE) {
+				self.readTokens(value.asTable(), name);
+			} else {
+				ThemeEntry entry = ThemeDefinition.entryOf(value);
+				self.addToken(name, entry, entry, value.location());
+			}
+		}
+	}
+
+	private class bool isVariantPair(TOMLTable table) {
+		if (table.length == 0) { return false; }
+		for key in table.keys() {
+			if (key != "light" && key != "dark") { return false; }
+		}
+		return true;
+	}
+
+	private void addToken(string name, ThemeEntry light, ThemeEntry dark, string location) {
+		if (ThemeDefinition.isSemanticToken(name)) { throw f"{location}: '{name}' is a semantic token; override it in [theme.light] or [theme.dark]"; }
+		if (!self._tokensLight.has(name)) { self._tokenNames.push(name); }
+		self._tokensLight.put(name, light);
+		self._tokensDark.put(name, dark);
+	}
+
+	private void overrideEntry(ColorScheme scheme, string name, ThemeEntry entry) {
+		if (scheme == COLOR_SCHEME_DARK) {
+			if (!self._dark.has(name)) { self._darkKeys.push(name); }
+			self._dark.put(name, entry);
+		} else {
+			if (!self._light.has(name)) { self._lightKeys.push(name); }
+			self._light.put(name, entry);
+		}
+	}
+
+	/// Overrides a palette key or a semantic token for one variant, as
+	/// `[theme.light]` or `[theme.dark]` does.
+	///
+	/// @param value a colour, a token name, or a number as text for a number
+	/// token
+	/// @throws when `name` is neither a palette key nor a semantic token
+	public void setVariant(ColorScheme scheme, string name, string value) {
+		if (!ThemeDefinition.isPaletteKey(name) && !ThemeDefinition.isSemanticToken(name)) { throw f"'{name}' is neither a palette key nor a semantic token"; }
+		double number = Color.parseNumber(value);
+		ThemeEntry entry = Math.isFinite(number) && !ThemeDefinition.isPaletteKey(name) ? ThemeEntry.ofNumber(number, "<override>") : ThemeEntry(value, "<override>");
+		self.overrideEntry(scheme, name, entry);
+	}
+
+	/// Adds an application token, as `[theme.tokens]` does.
+	///
+	/// @param light the value in the light variant: a colour, a token name or
+	/// a number as text
+	/// @param dark the value in the dark variant
+	/// @throws when `name` is a semantic token
+	public void setToken(string name, string light, string dark) { self.addToken(name, ThemeDefinition.textEntry(light), ThemeDefinition.textEntry(dark), "<token>"); }
+
+	private class ThemeEntry textEntry(string text) {
+		double number = Color.parseNumber(text);
+		return Math.isFinite(number) ? ThemeEntry.ofNumber(number, "<token>") : ThemeEntry(text, "<token>");
+	}
+
+	/// An independent copy: changing it leaves this definition as it is.
+	///
+	/// @returns the copy
+	public ThemeDefinition copy() {
+		var copy = ThemeDefinition();
+		copy.name = self.name;
+		copy.mode = self.mode;
+		copy.neutral = Oklch(self.neutral.lightness, self.neutral.chroma, self.neutral.hue);
+		copy.primary = self.primary;
+		copy.systemAccent = self.systemAccent;
+		copy.secondary = self.secondary;
+		copy.success = self.success;
+		copy.warning = self.warning;
+		copy.danger = self.danger;
+		copy.contrast = self.contrast;
+		copy.surfaces = self.surfaces;
+		copy.radius = self.radius;
+		copy.spacing = self.spacing;
+		copy.elevation = self.elevation;
+		for key in self._lightKeys { copy.overrideEntry(COLOR_SCHEME_LIGHT, key, self._light.get(key)); }
+		for key in self._darkKeys { copy.overrideEntry(COLOR_SCHEME_DARK, key, self._dark.get(key)); }
+		for name in self._tokenNames { copy.addToken(name, self._tokensLight.get(name), self._tokensDark.get(name), "<copy>"); }
+		return copy;
+	}
+
+	/// The variant `mode` shows, given the system's reading.
+	///
+	/// @param mode the application's choice; `THEME_MODE_SYSTEM` defers to
+	/// `system`
+	/// @param system the system reading; light when null
+	/// @returns the scheme to resolve
+	class ColorScheme schemeFor(ThemeMode mode, SystemAppearance? system = null) {
+		if (mode == THEME_MODE_LIGHT) { return COLOR_SCHEME_LIGHT; }
+		if (mode == THEME_MODE_DARK) { return COLOR_SCHEME_DARK; }
+		return system != null ? system.scheme : COLOR_SCHEME_LIGHT;
+	}
+
+	/// Derives every token of one variant.
+	///
+	/// @param scheme light or dark
+	/// @param system the system reading, which supplies the accent when
+	/// `systemAccent` is set, high contrast under `THEME_CONTRAST_SYSTEM`, and
+	/// reduced transparency; null reads as no system settings
+	/// @returns the variant's tokens
+	/// @throws `source:line: path: ...` when an override or application token
+	/// names a missing token or holds a bad value
+	public ThemeTokens resolve(ColorScheme scheme, SystemAppearance? system = null) {
+		bool dark = scheme == COLOR_SCHEME_DARK;
+		bool high = self.contrast == THEME_CONTRAST_HIGH || (self.contrast == THEME_CONTRAST_SYSTEM && system != null && system.highContrast);
+		bool reduced = system != null && system.reducedTransparency;
+		bool translucent = self.surfaces == THEME_SURFACES_GLASS && !reduced;
+		var tokens = ThemeTokens(self.name, scheme, high, translucent);
+		Map<string, ThemeEntry> overrides = dark ? self._dark : self._light;
+		Vector<string> overrideKeys = dark ? self._darkKeys : self._lightKeys;
+		Map<string, Color> palette = {};
+		palette.put("neutral", self.neutral.toColor());
+		Color? accent = system?.accent;
+		palette.put("primary", self.systemAccent && accent != null ? accent : self.primary);
+		palette.put("secondary", self.secondary);
+		palette.put("success", self.success);
+		palette.put("warning", self.warning);
+		palette.put("danger", self.danger);
+		for key in overrideKeys {
+			if (ThemeDefinition.isPaletteKey(key)) { palette.put(key, ThemeDefinition.colorAt(overrides.get(key))); }
+		}
+		self.derive(tokens, palette, dark, high, translucent, reduced);
+		for key in overrideKeys {
+			if (!ThemeDefinition.isPaletteKey(key)) { ThemeDefinition.apply(tokens, key, overrides.get(key)); }
+		}
+		Map<string, ThemeEntry> appTokens = dark ? self._tokensDark : self._tokensLight;
+		for name in self._tokenNames { ThemeDefinition.apply(tokens, name, appTokens.get(name)); }
+		return tokens;
+	}
+
+	private class Color colorAt(ThemeEntry entry) {
+		Color? color = Color.parse(entry.text);
+		if (color == null) { throw f"{entry.location}: '{entry.text}' is not a colour"; }
+		return color.inSpace(COLOR_SPACE_SRGB).toOklch().toColor();
+	}
+
+	/// Sets `name` from an entry: a number, a colour, or a copy of another
+	/// token.
+	private class void apply(ThemeTokens tokens, string name, ThemeEntry entry) {
+		if (entry.isNumber) {
+			tokens.setNumber(name, entry.number);
+			return;
+		}
+		Color? color = Color.parse(entry.text);
+		if (color != null) {
+			tokens.setColor(name, color.inSpace(COLOR_SPACE_SRGB).toOklch().toColor());
+			return;
+		}
+		if (entry.text == name) { throw f"{entry.location}: '{name}' refers to itself"; }
+		if (tokens.hasColor(entry.text)) {
+			tokens.setColor(name, tokens.color(entry.text));
+		} else if (tokens.hasNumber(entry.text)) {
+			tokens.setNumber(name, tokens.number(entry.text));
+		} else {
+			throw f"{entry.location}: '{entry.text}' is neither a colour nor a token defined before '{name}'";
+		}
+	}
+
+	/// The neutral ramp at `lightness`, with the neutral chroma scaled by
+	/// `chromaScale`.
+	private Color gray(double lightness, double chromaScale) { return Oklch(lightness, Math.minDouble(self.neutral.chroma, 0.06) * chromaScale, self.neutral.hue).toColor(); }
+
+	/// Ramp lightness of the neutral tokens: window, content, elevated,
+	/// sunken, control background, hover, pressed, border, separator, then
+	/// primary, secondary and disabled text.
+	private class Vector<double> ramp(bool dark, bool high) {
+		if (dark && high) { return [0.10, 0.13, 0.16, 0.07, 0.17, 0.22, 0.27, 0.88, 0.70, 1.0, 0.92, 0.74]; }
+		if (dark) { return [0.18, 0.21, 0.25, 0.15, 0.28, 0.32, 0.36, 0.40, 0.30, 0.96, 0.78, 0.55]; }
+		if (high) { return [1.0, 1.0, 0.985, 0.95, 0.97, 0.93, 0.89, 0.22, 0.35, 0.10, 0.26, 0.45]; }
+		return [0.965, 0.995, 1.0, 0.935, 0.955, 0.925, 0.89, 0.80, 0.89, 0.21, 0.45, 0.64];
+	}
+
+	private void derive(ThemeTokens tokens, Map<string, Color> palette, bool dark, bool high, bool translucent, bool reduced) {
+		Vector<double> ramp = ThemeDefinition.ramp(dark, high);
+		double surfaceChroma = high ? 0.5 : (dark ? 1.0 : 0.6);
+		double margin = 0.1;
+		double textTarget = (high ? 7.0 : 4.5) + margin;
+		double graphicTarget = (high ? 4.5 : 3.0) + margin;
+		Color window = self.gray(ramp.get(0), surfaceChroma);
+		tokens.setColor("surface.window", window);
+		tokens.setColor("surface.content", self.gray(ramp.get(1), surfaceChroma).withAlpha(translucent ? 0.72 : 1.0));
+		tokens.setColor("surface.elevated", self.gray(ramp.get(2), surfaceChroma).withAlpha(translucent ? 0.82 : 1.0));
+		tokens.setColor("surface.sunken", self.gray(ramp.get(3), surfaceChroma));
+		double glassAlpha = reduced ? 1.0 : (translucent ? 0.6 : (dark ? 0.86 : 0.8));
+		tokens.setColor("surface.glass", self.gray(ramp.get(2), surfaceChroma).withAlpha(glassAlpha));
+		tokens.setColor("surface.scrim", Color.black().withAlpha(dark ? 0.5 : 0.32));
+		tokens.setColor("control.background", self.gray(ramp.get(4), surfaceChroma));
+		tokens.setColor("control.hover", self.gray(ramp.get(5), surfaceChroma));
+		tokens.setColor("control.pressed", self.gray(ramp.get(6), surfaceChroma));
+		Vector<Color> main = [window, tokens.opaque("surface.content"), tokens.opaque("surface.elevated")];
+		Color border = self.gray(ramp.get(7), surfaceChroma);
+		tokens.setColor("control.border", high ? Contrast.adjust(border, main, graphicTarget) : border);
+		Color primary = palette.get("primary");
+		tokens.setColor("control.focus", Contrast.adjust(primary.withAlpha(1.0), main, graphicTarget));
+		tokens.setColor("separator", self.gray(ramp.get(8), surfaceChroma));
+		tokens.setColor("selection", primary.withAlpha(dark ? 0.3 : 0.22));
+		tokens.setColor("shadow", Color.black().withAlpha(Math.minDouble(1.0, (dark ? 0.5 : 0.16) * (high ? 1.5 : 1.0))));
+		Vector<Color> surfaces = [];
+		for surface in ThemeTokens.surfaceTokens() { surfaces.push(tokens.opaque(surface)); }
+		tokens.setColor("text.primary", Contrast.adjust(self.gray(ramp.get(9), 0.4), surfaces, textTarget));
+		tokens.setColor("text.secondary", Contrast.adjust(self.gray(ramp.get(10), 0.4), surfaces, textTarget));
+		Vector<Color> disabledOn = [window, tokens.opaque("surface.content"), tokens.opaque("surface.elevated"), tokens.color("control.background")];
+		tokens.setColor("text.disabled", Contrast.adjust(self.gray(ramp.get(11), 0.4), disabledOn, graphicTarget));
+		tokens.setColor("text.accent", Contrast.adjust(primary.withAlpha(1.0), surfaces, textTarget));
+		for status in ["success", "warning", "danger"] { tokens.setColor(f"text.{status}", Contrast.adjust(palette.get(status).withAlpha(1.0), surfaces, textTarget)); }
+		Color lightText = Color.white();
+		Color darkText = high ? Color.black() : self.gray(0.18, 0.4);
+		for accentName in ThemeTokens.accentNames() {
+			Vector<Color> pair = ThemeDefinition.accentFill(palette.get(accentName).withAlpha(1.0), window, lightText, darkText, graphicTarget, textTarget);
+			tokens.setColor(f"accent.{accentName}", pair.get(0));
+			tokens.setColor(f"text.on_{accentName}", pair.get(1));
+		}
+		tokens.setNumber("radius.small", self.radius * 0.5);
+		tokens.setNumber("radius.medium", self.radius);
+		tokens.setNumber("radius.large", self.radius * 1.5);
+		tokens.setNumber("space.xs", self.spacing);
+		tokens.setNumber("space.small", self.spacing * 2.0);
+		tokens.setNumber("space.medium", self.spacing * 3.0);
+		tokens.setNumber("space.large", self.spacing * 5.0);
+		tokens.setNumber("space.xl", self.spacing * 8.0);
+		tokens.setNumber("elevation.raised", 2.0 * self.elevation);
+		tokens.setNumber("elevation.floating", 8.0 * self.elevation);
+		tokens.setNumber("elevation.modal", 24.0 * self.elevation);
+	}
+
+	/// The accent fill nearest `color` in lightness that reaches
+	/// `fillTarget` against `window` while `light` or `dark` text reaches
+	/// `textTarget` on it, and that text colour.
+	///
+	/// @returns the fill, then its text colour
+	class Vector<Color> accentFill(Color color, Color window, Color light, Color dark, double fillTarget, double textTarget) {
+		Oklch start = color.toOklch();
+		for (int step = 0; step <= 200; step++) {
+			for direction in [1.0, -1.0] {
+				if (step == 0 && direction < 0.0) { continue; }
+				double lightness = start.lightness + direction * (double)step * 0.005;
+				if (lightness < 0.0 || lightness > 1.0) { continue; }
+				Color fill = start.withLightness(lightness).toColor().withAlpha(1.0);
+				if (Contrast.ratio(fill, window) < fillTarget) { continue; }
+				double lightRatio = Contrast.ratio(light, fill);
+				double darkRatio = Contrast.ratio(dark, fill);
+				if (lightRatio >= textTarget || darkRatio >= textTarget) { return [fill, lightRatio >= darkRatio ? light : dark]; }
+			}
+		}
+		Color fallback = window.luminance() < 0.18 ? Color.white() : Color.black();
+		return [fallback, Contrast.foreground(fallback, CONTRAST_AAA)];
+	}
+}
