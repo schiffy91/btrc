@@ -557,7 +557,8 @@
         "tests/unit/python/test_windows_http.py",
         "tests/unit/python/test_windows_process.py",
         "tests/unit/python/test_native_gamepad.py",
-        "tests/unit/python/test_native_sqlite.py"
+        "tests/unit/python/test_native_sqlite.py",
+        "tests/unit/python/test_wave_f1_safety_durability.py"
       ],
       "reason": "^(?:(?:macos|ios)-[a-z0-9_-]+ is Mac-bound|requires target toolchain/sysroot for (?:macos|ios)-[a-z0-9_-]+): no toolchain for ",
       "category": "platform",

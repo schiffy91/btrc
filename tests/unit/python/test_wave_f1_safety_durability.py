@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -791,7 +792,22 @@ int main() {{
     assert run.returncode == 0, run.stderr
     assert "PASS_FS_DURABILITY" in run.stdout
 
-    # Verify target-specific durability syscalls emitted in generated C.
+
+@pytest.mark.skipif(not HOST_C_COMPILERS or os.name == "nt", reason="POSIX filesystem test")
+def test_filesystem_durability_syscalls_follow_the_target(tmp_path: Path) -> None:
+    """The macOS row syncs through F_FULLFSYNC and Linux does not; both sync the parent directory."""
+    from src.compiler.python.frontend.packages import PackageTarget
+    from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
+    from tests.harness.runner import TargetEnvironment, TargetRows
+
+    # FileSystem imports a native header, which the macOS row reads through its SDK.
+    row = PackageTarget.parse("macos-aarch64").row
+    try:
+        toolchain = TargetToolchain(row)
+        if not TargetRows.is_host(row):
+            toolchain.sysroot()
+    except NativePlanError as error:
+        pytest.skip(f"requires target toolchain/sysroot for {row.label}: {error}")
     probe_src = tmp_path / "FsSyncProbe.btrc"
     probe_src.write_text(
         'import Library.System.FileSystem;\nint main() { return FileSystem.writeAtomic("/tmp/x", "a") ? 0 : 1; }\n',
@@ -799,7 +815,9 @@ int main() {{
     )
     mac_c = tmp_path / "FsSyncProbe_mac.c"
     lin_c = tmp_path / "FsSyncProbe_lin.c"
-    assert _transpile(probe_src, mac_c, target="macos-aarch64").returncode == 0
+    with TargetEnvironment(row, toolchain, tmp_path / f"env-{row.label}").applied():
+        mac_res = _transpile(probe_src, mac_c, target="macos-aarch64")
+    assert mac_res.returncode == 0, mac_res.stderr
     lin_res = _transpile(
         probe_src,
         lin_c,
@@ -821,6 +839,9 @@ def test_background_process_kill_on_drop_os_parent_death(tmp_path: Path) -> None
     middleman_src = tmp_path / "Middleman.btrc"
     middleman_c = tmp_path / "Middleman.c"
     middleman_exe = tmp_path / "Middleman"
+    # The child is the host's sleep wherever it lives: NixOS has no /bin/sleep.
+    sleep = shutil.which("sleep")
+    assert sleep is not None, "sleep is not on PATH"
     middleman_src.write_text(
         """
 import Library.Core.Time.Timer;
@@ -831,7 +852,7 @@ import Library.System.Process.Command;
 
 int main() {
     BackgroundProcess child = BackgroundProcess.start(
-        "/bin/sleep",
+        "SLEEP_PATH",
         ["60"],
         stdout=COMMAND_OUTPUT_SUPPRESS,
         stderr=COMMAND_OUTPUT_SUPPRESS,
@@ -846,7 +867,7 @@ int main() {
     }
     return 0;
 }
-""",
+""".replace("SLEEP_PATH", sleep),
         encoding="utf-8",
     )
     transpiled = _transpile(middleman_src, middleman_c)
