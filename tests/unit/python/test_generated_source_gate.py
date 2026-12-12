@@ -44,6 +44,7 @@ CODEGEN_IMPORT_GRAPH = {
             "gpu",
             "hosted_abi",
             "intrinsic_effects",
+            "native_headers",
             "runtime",
             "stdlib_symbols",
             "textmate",
@@ -51,6 +52,7 @@ CODEGEN_IMPORT_GRAPH = {
             "vocabulary",
         }
     ),
+    "native_headers": frozenset(),
     "runtime": frozenset({"__init__", "intrinsic_effects", "manifest_fields"}),
     "stdlib_symbols": frozenset({"__init__", "hosted_abi"}),
     "textmate": frozenset({"__init__", "builtins", "vocabulary"}),

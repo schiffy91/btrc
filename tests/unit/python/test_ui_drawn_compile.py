@@ -62,6 +62,9 @@ def test_the_ui_automation_mapping_runs_on_the_host(tmp_path):
             cc,
             *STRICT,
             *sanitizers,
+            # The probe implements the backend hooks directly. There is no
+            # toolkit dispatcher to forward calls to the element store.
+            "-DBTRC_SHIM_DISPATCHED=0",
             ROOT / "tests/native/gui/UIAMappingCheck.c",
             NATIVE / "Shim/ShimAccessibility.c",
             "-o",
