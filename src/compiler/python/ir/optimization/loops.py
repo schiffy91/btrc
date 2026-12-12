@@ -22,7 +22,7 @@ from __future__ import annotations
 import dataclasses
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from ..nodes import (
     CType,
@@ -63,9 +63,6 @@ from ..nodes import (
     IRWhile,
 )
 from .exceptions.guards import ErrorGuardPruner
-
-if TYPE_CHECKING:
-    from .arc_elision import ArcElisionPass
 
 _RAISE_PATH_CALLEES = frozenset({"snprintf", "__btrc_string_alloc", "__btrc_error_raise", "__btrc_string_release"})
 _RETAIN_HELPERS = frozenset(
@@ -354,6 +351,14 @@ class _FunctionFacts:
         return next(iter(types)) if len(types) == 1 else ""
 
 
+class LoopAnalysis(Protocol):
+    """The traversal and mutation facts the bounds proof needs from its caller."""
+
+    def statement_lists(self, root: IRNode | None) -> list[list[IRNode]]: ...
+
+    def nodes_modify_field(self, nodes: list[IRNode], field_name: str) -> bool: ...
+
+
 class BoundsCheckVersioning:
     """Version counted innermost loops whose element accesses provably stay in range."""
 
@@ -361,7 +366,7 @@ class BoundsCheckVersioning:
         self,
         module: IRModule,
         accessors: dict[str, ElementAccessor],
-        arc: ArcElisionPass,
+        arc: LoopAnalysis,
         *,
         restrict_allowed: bool = True,
     ) -> None:
@@ -392,7 +397,7 @@ class BoundsCheckVersioning:
 
     def _version_function(self, function: IRFunctionDef) -> None:
         candidates: list[tuple[list[IRNode], IRFor]] = []
-        for stmts in self._arc._iter_statement_lists(function.body):
+        for stmts in self._arc.statement_lists(function.body):
             for statement in stmts:
                 if isinstance(statement, IRFor) and self._is_candidate(statement):
                     candidates.append((stmts, statement))
@@ -602,7 +607,7 @@ class BoundsCheckVersioning:
         """
 
         guards: dict[int, tuple[IRIf, list[IRNode]]] = {}
-        for stmts in self._arc._iter_statement_lists(body):
+        for stmts in self._arc.statement_lists(body):
             for index, statement in enumerate(stmts):
                 label = self._guard_label(function, statement)
                 if not label or index == 0:

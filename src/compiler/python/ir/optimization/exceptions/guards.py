@@ -9,8 +9,6 @@ introduced.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from ...nodes import (
     IRCall,
     IRCxxNew,
@@ -26,10 +24,8 @@ from ...nodes import (
     IRVar,
     IRVarDecl,
 )
+from .. import FunctionMap
 from .effects import ErrorEffectAnalysis, ErrorEffectError, ErrorEffectSolution, ErrorFunctionFlow
-
-if TYPE_CHECKING:
-    from ..arc_elision import FunctionMap
 
 
 class ErrorGuardPruner:

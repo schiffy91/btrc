@@ -61,6 +61,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
+from . import FunctionMap
 from .loops import ElementAccessor, ElementAccessors, PureScalarCalls
 
 _ARC_RETAIN_HELPERS = frozenset({"__btrc_arc_retain", "__btrc_arc_retain_nonnull", "__btrc_arc_retain_local"})
@@ -78,11 +79,6 @@ _ARC_RELEASE_HELPERS = frozenset(
 )
 _STRING_RELEASE_HELPERS = frozenset({"__btrc_string_release"})
 _RELEASE_HELPERS = _ARC_RELEASE_HELPERS | _STRING_RELEASE_HELPERS
-
-# ``function_map(functions, analyze)`` returns ``[analyze(f) for f in functions]``,
-# computed wherever the map chooses; ``analyze`` must only read the program.
-FunctionMap = Callable[[Sequence[IRFunctionDef], Callable[[IRFunctionDef], Any]], list[Any]]
-
 
 _SAFE_SINGLE_THREADED_EXTERNALS = frozenset(
     {
@@ -365,7 +361,7 @@ class FieldModSummary:
 class ArcElisionPass:
     """Stage 5 ARC optimization pass (pin/borrow/alias elision, stack promotion, thread-local ARC)."""
 
-    # ``ArcElisionPass._iter_statement_lists``: for each node kind, in the order
+    # ``ArcElisionPass.statement_lists``: for each node kind, in the order
     # the kinds are tested, the field holding a statement list (or None) and the
     # children pushed after it, in push order (so the last pushed is visited
     # first): 0 pushes a field, 1 a list field's items last first, 2 the values
@@ -550,7 +546,7 @@ class ArcElisionPass:
         return slot_name, tmp_name, rel[1]
 
     @classmethod
-    def _iter_statement_lists(cls, root: IRNode | None) -> list[list[IRNode]]:
+    def statement_lists(cls, root: IRNode | None) -> list[list[IRNode]]:
         """Return every mutable statement list reachable under ``root``, in pre-order.
 
         Each node type's step is chosen once, by the first of
@@ -630,7 +626,7 @@ class ArcElisionPass:
         cleanup_load_ids: set[int] = set()
         cleanup_null_ids: set[int] = set()
         cleanup_rel_ids: set[int] = set()
-        for stmts in self._iter_statement_lists(fn.body):
+        for stmts in self.statement_lists(fn.body):
             idx = 0
             while idx < len(stmts):
                 triple = self.match_cleanup_triple(stmts, idx)
@@ -739,7 +735,7 @@ class ArcElisionPass:
         elided_released_vars: set[str] = set()
 
         # Items a & b: elide redundant call-operand pins in statement lists and comma exprs
-        for stmts in self._iter_statement_lists(fn.body):
+        for stmts in self.statement_lists(fn.body):
             self._elide_pins_in_stmts(stmts, facts, summary, elided_kept_slots, elided_released_vars)
         for node in IRNode.walk_value(fn.body):
             if isinstance(node, IRStmtExpr) and isinstance(node.result, IRCommaExpr):
@@ -747,7 +743,7 @@ class ArcElisionPass:
 
         # Item e: elide retain/release on unmutated non-escaping local aliases of parameters
         if isinstance(fn.body, IRBlock):
-            for stmts in self._iter_statement_lists(fn.body):
+            for stmts in self.statement_lists(fn.body):
                 self._elide_local_param_aliases(stmts, facts, elided_kept_slots)
 
         if elided_kept_slots or elided_released_vars:
@@ -1248,7 +1244,7 @@ class ArcElisionPass:
             facts = self._collect_var_facts(fn)
             elided_res_slots: set[str] = set()
             elided_res_rels: set[str] = set()
-            for stmts in self._iter_statement_lists(fn.body):
+            for stmts in self.statement_lists(fn.body):
                 self._rewrite_borrowed_getter_calls(
                     stmts,
                     getter_candidates,
@@ -1309,7 +1305,7 @@ class ArcElisionPass:
 
         # Recursively verify EVERY IRReturn across ALL nested statement lists
         retained_vars: set[str] = set()
-        for stmts in cls._iter_statement_lists(fn.body):
+        for stmts in cls.statement_lists(fn.body):
             for idx, st in enumerate(stmts):
                 if not isinstance(st, IRReturn):
                     continue
@@ -1369,7 +1365,7 @@ class ArcElisionPass:
         twin = deepcopy(fn)
         twin.name = twin_name
         if isinstance(twin.body, IRBlock):
-            for stmts in cls._iter_statement_lists(twin.body):
+            for stmts in cls.statement_lists(twin.body):
                 new_stmts: list[IRNode] = []
                 for idx, st in enumerate(stmts):
                     if idx + 1 < len(stmts) and isinstance(stmts[idx + 1], IRReturn):
@@ -1518,7 +1514,7 @@ class ArcElisionPass:
                     local_types[node.name] = ""
                 elif node.name not in local_types:
                     local_types[node.name] = t
-        for stmts in self._iter_statement_lists(fn.body):
+        for stmts in self.statement_lists(fn.body):
             for st in stmts:
                 if (
                     isinstance(st, IRVarDecl)
@@ -2731,7 +2727,7 @@ class ArcElisionPass:
         params: set[str],
     ) -> dict[str, list[tuple[IRNode, IRNode, IRNode, str, IRCall]]]:
         triples: dict[str, list[tuple[IRNode, IRNode, IRNode, str, IRCall]]] = {}
-        for stmts in cls._iter_statement_lists(root):
+        for stmts in cls.statement_lists(root):
             idx = 0
             while idx < len(stmts):
                 matched = cls.match_cleanup_triple(stmts, idx)

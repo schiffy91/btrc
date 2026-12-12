@@ -56,7 +56,8 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
-from .arc_elision import ArcElisionPass, FunctionMap
+from . import FunctionMap
+from .arc_elision import ArcElisionPass
 from .exceptions.effects import ErrorEffectAnalysis, ErrorEffectSolution
 from .exceptions.guards import ErrorGuardPruner
 from .loops import BoundsCheckVersioning, ElementAccessors
