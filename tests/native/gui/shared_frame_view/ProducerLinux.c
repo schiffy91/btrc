@@ -107,7 +107,7 @@ typedef struct {
     GLuint texture, framebuffer;
 } Target;
 
-static void bind(Target* target, uint32_t format, unsigned width, unsigned height) {
+static void attachTarget(Target* target, uint32_t format, unsigned width, unsigned height) {
     int planes = gbm_bo_get_plane_count(target->bo);
     REQUIRE(planes == 1);
     target->modifier = gbm_bo_get_modifier(target->bo);
@@ -199,7 +199,7 @@ static void deliverRgb(const char* path, unsigned width, const char* mode) {
     unsigned height = width / 2;
     bool driverDefault = !strcmp(mode, "default"), explicitSync = !strcmp(mode, "explicit");
     Target target = { .bo = allocate(width, height, driverDefault) };
-    bind(&target, GBM_FORMAT_XRGB8888, width, height);
+    attachTarget(&target, GBM_FORMAT_XRGB8888, width, height);
     if (explicitSync) {
         fill(width, 0, height, 1, 1, 1, 1);
         finish();
@@ -227,7 +227,7 @@ static void canvas(Target* target, unsigned texels, unsigned rows, uint64_t modi
     REQUIRE(kept);
     target->bo = gbm_bo_create_with_modifiers2(device, texels, rows, GBM_FORMAT_ABGR8888, usable, kept, GBM_BO_USE_RENDERING);
     REQUIRE(target->bo);
-    bind(target, GBM_FORMAT_ABGR8888, texels, rows);
+    attachTarget(target, GBM_FORMAT_ABGR8888, texels, rows);
 }
 
 static void littleEndian16(uint8_t* bytes, unsigned value) {
