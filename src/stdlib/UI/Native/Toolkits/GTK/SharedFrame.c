@@ -5,23 +5,16 @@
  * subsurface of their own when it can and composes them with GTK's
  * renderer when it cannot. */
 #include "Gtk.h"
-#include <errno.h>
-#include <endian.h>
-#include <linux/dma-buf.h>
-#include <poll.h>
-#include <stdio.h>
-#include <sys/ioctl.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
 #include <glib-unix.h>
 #pragma GCC diagnostic pop
-/* The receiver's own code, compiled here so that it stays inside the module. */
+/* Hide the receiver declarations only. Its implementation also includes
+ * system declarations, which must retain their normal visibility. */
 #pragma GCC visibility push(hidden)
-#include "../../Linux/DmaBufReceiver.c"
+#include "../../Linux/DmaBufReceiver.h"
 #pragma GCC visibility pop
+#include "../../Linux/DmaBufReceiver.c"
 
 enum { HELD_LIMIT = 2 };
 

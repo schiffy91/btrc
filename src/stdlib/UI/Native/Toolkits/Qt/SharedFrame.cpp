@@ -10,17 +10,12 @@
 #include <linux/dma-buf.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
-#include <endian.h>
-#include <poll.h>
-#include <stdio.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
-/* The receiver's own code, compiled here so that it stays inside the module;
- * the system's headers come first, so their functions keep their visibility. */
+/* Hide the receiver declarations only. Its implementation also includes
+ * system declarations, which must retain their normal visibility. */
 #pragma GCC visibility push(hidden)
-#include "../../Linux/DmaBufReceiver.c"
+#include "../../Linux/DmaBufReceiver.h"
 #pragma GCC visibility pop
+#include "../../Linux/DmaBufReceiver.c"
 
 namespace {
 
