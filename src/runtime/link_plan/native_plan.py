@@ -39,6 +39,7 @@ from src.compiler.python.artifacts.publication import (
     StagedPublicationPolicy,
 )
 from src.runtime.link_plan.daemon_supervisor import SupervisorImage
+from src.runtime.link_plan.windows_resources import ResourceScriptError, WindowsResources
 
 MAX_PLAN_BYTES = 8 * 1024 * 1024
 # What Asyncify may save of one suspended call stack on the Web. Emscripten's
@@ -92,6 +93,9 @@ SOURCE_LANGUAGE_ARGUMENTS = {
     "objective-c": ("-x", "objective-c"),
     "objective-c++": ("-x", "objective-c++"),
 }
+# A plan's units may also be Windows resource scripts, which the builder
+# compiles itself (windows_resources.py) and nothing else is written in.
+UNIT_STANDARDS = {**SOURCE_STANDARDS, "rc": frozenset({"win32"})}
 NATIVE_NAME = re.compile(r"^[A-Za-z0-9_.+-]+$")
 DEFINE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -448,6 +452,8 @@ class NativePlanReader:
         if "libraries" in root and not libraries:
             raise NativePlanError("native link plan libraries must not be empty")
         units = self._units(root["units"], package_roots)
+        if row.operating_system != "windows" and any(unit.language == "rc" for unit in units):
+            raise NativePlanError(f"native link plan rc units require a windows target, not {row.label}")
         generated_units = (
             self._generated_units(root["generated-units"]) if schema >= 2 and "generated-units" in root else ()
         )
@@ -792,7 +798,7 @@ class NativePlanReader:
             package = PlanJson.text(record["package"], f"native link plan units[{index}].package")
             language = PlanJson.text(record["language"], f"native link plan units[{index}].language")
             standard = PlanJson.text(record["standard"], f"native link plan units[{index}].standard")
-            if package not in roots or language not in SOURCE_STANDARDS or standard not in SOURCE_STANDARDS[language]:
+            if package not in roots or language not in UNIT_STANDARDS or standard not in UNIT_STANDARDS[language]:
                 raise NativePlanError(f"native link plan units[{index}] has unsupported language or standard")
             path = PlanPaths.regular_file(
                 PlanJson.text(record["path"], f"native link plan units[{index}].path"),
@@ -2472,7 +2478,15 @@ class NativePlanBuilder:
                 excluded_runtime_sources,
                 archive_runtime_objects,
             ) = self._resolve_package_archives(package_archives, plan.label)
-            active_native_units = tuple(unit for unit in plan.units if unit.path.resolve() not in excluded_native_units)
+            # Resource scripts become one object the builder writes itself. A
+            # package archive's copy is never linked, since no symbol pulls it
+            # from the archive, so the program always compiles its own.
+            resource_scripts = [unit.path for unit in plan.units if unit.language == "rc"]
+            active_native_units = tuple(
+                unit
+                for unit in plan.units
+                if unit.language != "rc" and unit.path.resolve() not in excluded_native_units
+            )
             active_generated_units = tuple(
                 unit for unit in plan.generated_units if unit.name not in excluded_generated_units
             )
@@ -2799,6 +2813,13 @@ class NativePlanBuilder:
                         )
                     )
                     objects.append(object_path)
+                if resource_scripts and output_kind != "static":
+                    resource_object = temporary / "resources.o"
+                    try:
+                        WindowsResources.compile(resource_scripts, plan.row.architecture, resource_object)
+                    except ResourceScriptError as error:
+                        raise NativePlanError(str(error)) from error
+                    objects.append(resource_object)
                 if stdlib_c_source is not None:
                     stdlib_object = temporary / "btrc_stdlib.o"
                     commands.append(

@@ -1,8 +1,8 @@
 /* The WinUI 3 toolkit module, btrc-toolkit-winui.dll (../../Shim/ShimToolkit.h).
  *
  * Its window system is Win32's, compiled into the module: windows, events,
- * menus, dialogs, clipboard, the GPU surface, the canvas and the shared
- * frame are the Win32 toolkit's. Its controls are WinUI 3 elements, each in
+ * menus, dialogs, clipboard, the GPU surface (for now: surfaceSource),
+ * the canvas and the shared frame are the Win32 toolkit's. Its controls are WinUI 3 elements, each in
  * a XAML island of its own (WinUIControls.c). The probe starts the Windows
  * Runtime, checks the metadata reader on Windows.Foundation, bootstraps the
  * Windows App Runtime and resolves every interface the toolkit calls; any
@@ -37,8 +37,18 @@ static bool start(void) {
 #define BTRC_SHIM_ENTRY(type, function, member, parameters, arguments) .member = function,
 #define BTRC_SHIM_ENTRY_VOID(function, member, parameters, arguments) .member = function,
 
+/* The GPU view's surface: the hook for SwapChainPanel (native-and-themed-ui.md,
+ * 8.5). Today it is Win32's, the content window's HWND, because Vulkan, the
+ * only Windows GPU backend, cannot present to a composition swap chain. Once
+ * the Direct3D 12 backend lands with a surface kind for a SwapChainPanel,
+ * this function creates the panel in a XAML island over the content window,
+ * returns that kind with the panel's ISwapChainPanelNative, and leaves
+ * SetSwapChain, resizing and CompositionScale to the backend. A backend that
+ * cannot take the panel still gets the HWND from here. */
+static bool surfaceSource(BtrcShimWindow* window, BtrcGpuSurfaceSource* source) { return btrcShimWindowSurfaceSource(window, source); }
+
 static BtrcShimCoreFamily core = {.size = sizeof(BtrcShimCoreFamily), BTRC_SHIM_CORE(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
-static const BtrcShimSurfaceFamily surface = {.size = sizeof(BtrcShimSurfaceFamily), BTRC_SHIM_SURFACE(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
+static const BtrcShimSurfaceFamily surface = {.size = sizeof(BtrcShimSurfaceFamily), .windowSurfaceSource = surfaceSource};
 static const BtrcShimCanvasFamily canvas = {.size = sizeof(BtrcShimCanvasFamily), BTRC_SHIM_CANVAS(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
 static const BtrcShimSharedFrameFamily sharedFrame = {.size = sizeof(BtrcShimSharedFrameFamily), BTRC_SHIM_SHARED_FRAME(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
 

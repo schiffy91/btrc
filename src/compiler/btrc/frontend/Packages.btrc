@@ -2581,7 +2581,11 @@ class FeManifestBlock {
 		if (self.tableName == "native.sources") {
 			string language = self.requiredText("language");
 			string standard = self.requiredText("standard");
-			self.validateLanguage(language, standard);
+			/* A Windows resource script, which the builder compiles itself. */
+			if (language == "rc") {
+				if (standard != "win32") { FePackageFailure.fail(f"{self.context()} has unsupported language/standard '{language}/{standard}'"); }
+				if (operatingSystems.length != 1 || operatingSystems.get(0) != "windows") { FePackageFailure.fail(f"{self.context()} in rc must select Windows only"); }
+			} else { self.validateLanguage(language, standard); }
 			return self.selected(FeNativeDeclaration("source", packageName, self.packagePath(root, "path", false), "", language, standard, operatingSystems, architectures, modules), selector);
 		}
 		if (self.tableName == "native.headers") {

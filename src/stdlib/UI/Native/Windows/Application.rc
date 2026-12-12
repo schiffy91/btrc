@@ -1,0 +1,5 @@
+// The application manifest every Windows program with a native UI carries:
+// Common Controls 6, per-monitor DPI v2, long paths, the UTF-8 code page and
+// Windows 10 and 11 as its supported systems. 1 is
+// CREATEPROCESS_MANIFEST_RESOURCE_ID and 24 is RT_MANIFEST.
+1 24 "Application.manifest"

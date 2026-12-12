@@ -1085,12 +1085,15 @@ bool btrcShimInit(void) {
 		return false;
 	}
 	/* Themed controls, cue banners and ideal sizes are Common Controls 6,
-	 * which a program reaches through a manifest of its own or an
-	 * activation context: here the manifest shell32.dll carries as resource
-	 * 124. It stays active on this thread for the life of the process, so
-	 * each control class resolves to version 6's, which the system loads on
-	 * first use. The comctl32 this program imports is the unversioned one,
-	 * whose InitCommonControlsEx knows nothing of version 6: it is not called. */
+	 * which a program reaches through a manifest of its own
+	 * (Application.manifest, which the builder embeds) or an activation
+	 * context. For a program linked without that manifest, this activates
+	 * the manifest shell32.dll carries as resource 124, and keeps it active
+	 * on this thread for the life of the process, so each control class
+	 * resolves to version 6's, which the system loads on first use; with
+	 * the manifest it names the same version. InitCommonControlsEx is not
+	 * called: without the manifest, the comctl32 this program imports is
+	 * the unversioned one, which knows nothing of version 6. */
 	wchar_t system[MAX_PATH];
 	ACTCTXW request;
 	ULONG_PTR cookie = 0u;

@@ -503,11 +503,17 @@ else from the others.
 
 ### 8.5 The Windows toolkits
 
-`win32` is the linked-in toolkit, `Windows/`. Its look follows the
-system's: per-monitor DPI awareness (version 2) with fonts and controls
-remade on `WM_DPICHANGED`; common controls 6 through an activation context
-on Windows' own manifest (shell32 resource 124), since the manifest
-languages have no resource compiler; the message font in Segoe UI
+`win32` is the linked-in toolkit, `Windows/`. A program that links it
+carries an application manifest, `Windows/Application.manifest`, embedded
+from `Windows/Application.rc` by the builder's resource compiler
+(`src/runtime/link_plan/windows_resources.py`): Common Controls 6,
+per-monitor DPI awareness (version 2), long paths where the system enables
+them, the UTF-8 code page and
+Windows 10 and 11 as supported systems. Its look follows the
+system's: per-monitor DPI with fonts and controls
+remade on `WM_DPICHANGED`; common controls 6 from the manifest, and
+otherwise through an activation context on Windows' own manifest (shell32
+resource 124) for a program linked without it; the message font in Segoe UI
 Variable's optical sizes where installed (`Win32Look.c`); dark title bars,
 dark field and list colours and the `DarkMode_Explorer` and
 `DarkMode_CFD` visual styles from build 17763; Mica behind the window
@@ -559,3 +565,199 @@ module calls refuses at the probe instead of calling a wrong slot. The
 module has no `material` family: a material sits beneath the drawn
 content, which on Windows is a Vulkan swap chain in a child window that
 cannot show what is behind it.
+
+The GPU view's surface is the one place `winui` is meant to differ from
+`win32` and does not yet. A WinUI GPU view belongs in a `SwapChainPanel`,
+which composes with the XAML around it, but a panel takes only a swap
+chain made for composition, and Vulkan cannot make one. The Direct3D 12
+backend being built on m2/d3d12 can. Until it lands, `surfaceSource` in
+`WinUIToolkit.c`, the module's only surface entry, returns Win32's
+content window. When it lands, that function is the hook: it creates the
+panel in a XAML island over the content window and returns a new surface
+kind in `btrc_gpu_driver.h` carrying the panel's `ISwapChainPanelNative`,
+for the backend to call `SetSwapChain`, resize the buffers on the panel's
+size changes and follow its `CompositionScale`. A backend that cannot take
+the panel keeps getting the window. The same change can give `winui` a
+`material` family, since a panel whose swap chain has alpha shows what
+lies beneath it.
+
+### 8.6 Proposal: ABI version 2 families
+
+This is a proposal for review; `ShimToolkit.h` stays at version 1 until
+the owner of the seam implements it. It makes the later families of 8.3
+concrete for the components the prefabs need: toolbars, split and
+navigation views, tables, popovers, content dialogs, tab views and window
+backdrops. Version 2 appends one optional family per item after
+`sharedFrame`, appends members to `material`, and keeps every version 1
+rule: no callbacks, since BTRC polls events; programmatic setters raise no
+events; strings are UTF-8, borrowed for the call; everything runs on the
+`init` thread. Each family's functions are `btrcShim<Family><Verb>` with
+the member name in lower camel case, as today's X-macros spell them. Every
+object a family makes is a `BtrcShimControl` with the caller's `id`,
+destroyed by `btrcShimControlDestroy`, and its events carry that id in
+`control`. New event types are appended to `BtrcShimEventType`.
+
+A `symbol` argument is a name from BTRC's symbol set. Each toolkit maps it
+to a glyph of Segoe Fluent Icons on Windows or a freedesktop icon name on
+Linux, and shows the label alone where it has none.
+
+**Hosts** come first, because split panes, popovers, dialogs and tabs each
+return one. A host is a control in which BTRC places controls absolutely,
+as it places them in a window today.
+
+- `hostBeginPlacement(host)`, `hostPlace(host, control, x, y, width,
+  height, clipX, clipY, clipWidth, clipHeight)`, `hostPlaceHole(...)` and
+  `hostEndPlacement(host)` take the parameters of the window calls.
+- `hostWidth(host)` and `hostHeight(host)` in points; event `HOST_RESIZED`.
+
+Win32 makes a host a child window with `WS_CLIPCHILDREN` and reparents
+controls into it. Qt uses a `QWidget` without a layout and GTK a
+`GtkFixed`. WinUI differs: a host inside a XAML container (a pane, flyout,
+dialog or tab) is a `Canvas`, and a control placed there is its XAML
+element itself, positioned with `Canvas.SetLeft`/`SetTop`, not an island of
+its own. The `winui` controls therefore need to move between their own
+island and a host's `Canvas`. A GPU view can sit in a XAML host only once
+the `SwapChainPanel` surface of 8.5 exists.
+
+**Toolbar** (command bar), one per window:
+
+- `toolbarCreate(window, id)`; `toolbarAddButton(toolbar, item, label,
+  symbol, toolTip)`; `toolbarAddToggle(toolbar, item, label, symbol,
+  checked)`; `toolbarAddMenu(toolbar, item, label, symbol, menu)` with a
+  `Menu.h` menu; `toolbarAddSearch(toolbar, item, placeholder)`;
+  `toolbarAddSpace(toolbar, flexible)`; `toolbarAddSeparator(toolbar)`.
+- `toolbarSetItemEnabled`, `toolbarSetItemChecked`, `toolbarSetItemLabel`
+  (each `toolbar, item, value`) and `toolbarContentInset(toolbar)`, the
+  points the bar takes from the content's top.
+- Events `TOOLBAR_ITEM` (`data1` item), `TOOLBAR_TOGGLE` (`data1` item,
+  `data2` checked) and `TOOLBAR_SEARCH` (`data1` item, the text).
+
+| Toolkit | Toolbar |
+|---|---|
+| Win32 | `TOOLBARCLASSNAME` with `TBSTYLE_FLAT` and `TBSTYLE_LIST`, glyphs drawn into its image list, a `WC_EDIT` with a cue banner for search, in a rebar band for the overflow chevron |
+| WinUI | `CommandBar` of `AppBarButton`, `AppBarToggleButton` and `AppBarSeparator`, with an `AutoSuggestBox` as its content for search, in an island across the window's top |
+| Qt | `QToolBar` in a `QMainWindow`: `QAction`s, checkable ones for toggles, a `QLineEdit` with a clear button |
+| GTK | `AdwHeaderBar` in an `AdwToolbarView`: icon `GtkButton`s, `GtkToggleButton`s, `GtkMenuButton`, `GtkSearchEntry` |
+
+**Split** (and navigation view):
+
+- `splitCreate(window, id, panes)` with 2 panes (sidebar, content) or 3
+  (sidebar, content, inspector); `splitPane(split, pane)` returns the
+  pane's host.
+- `splitSetWidths(split, pane, minimum, preferred, maximum)`,
+  `splitSetCollapsed(split, pane, collapsed)`, `splitCollapsed(split,
+  pane)`, `splitWidth(split, pane)`.
+- A sidebar can be a navigation list instead of a host:
+  `splitAddItem(split, item, parent, label, symbol)` (parent -1 for the
+  top level) and `splitSelectItem(split, item)`.
+- Events `SPLIT_RESIZED` (`data1` pane, `x` width), `SPLIT_COLLAPSED`
+  (`data1` pane, `data2` collapsed) and `SPLIT_ITEM` (`data1` item).
+
+| Toolkit | Split |
+|---|---|
+| Win32 | Host windows with a divider the toolkit drags (`IDC_SIZEWE`); the list is a `WC_TREEVIEW` with `TVS_FULLROWSELECT` |
+| WinUI | `NavigationView` (left pane, `NavigationViewItem`s) whose content is the content host; the inspector a `SplitView` with its pane on the right |
+| Qt | `QSplitter` of hosts; the list a `QTreeView` |
+| GTK | `AdwOverlaySplitView`, a second one for the inspector; the list a `GtkListBox` with the `navigation-sidebar` style |
+
+**Table** (and list and outline), realized a page at a time so BTRC keeps
+the rows:
+
+- `tableCreate(id, outline)`; `tableAddColumn(table, column, title, width,
+  flags)` with flags for resizable, sortable, editable and check box.
+- `tableSetRowCount(table, rows)`; `tableSetCell(table, row, column, text,
+  symbol, checked)`; `tableReloadRows(table, first, count)`;
+  `tableSetOutline(table, row, depth, expandable, expanded)`.
+- `tableSetSelection(table, first, count, extend)`,
+  `tableSelectedCount(table)`, `tableSelected(table, index)`,
+  `tableScrollToRow(table, row)`, `tableSetSort(table, column, ascending)`.
+- Events `TABLE_VISIBLE` (`data1` first row, `data2` count): BTRC answers
+  with `tableSetCell` for those rows and a small overscan. Then
+  `TABLE_SELECTION`, `TABLE_ACTIVATED` (`data1` row), `TABLE_SORT`
+  (`data1` column, `data2` ascending), `TABLE_EXPANDED` (`data1` row,
+  `data2` expanded), `TABLE_EDITED` (row, column and the text) and
+  `TABLE_TOGGLED` (row, column, `down` checked).
+
+| Toolkit | Table |
+|---|---|
+| Win32 | `WC_LISTVIEW`, `LVS_REPORT` with `LVS_OWNERDATA`: `LVN_ODCACHEHINT` gives `TABLE_VISIBLE` and `LVN_GETDISPINFO` reads the cells set. An outline is the same list with `LVIF_INDENT` and a drawn expander, since a tree view has neither columns nor a virtual mode |
+| WinUI | WinUI has no data grid: a header `Grid` over an `ItemsRepeater` in a `ScrollViewer`, whose element factory, written in C, builds the rows it is asked for and reports them as `TABLE_VISIBLE` |
+| Qt | `QTableView`, or `QTreeView` for an outline, over a model whose `data` reads the cells set; the visible range from the viewport |
+| GTK | `GtkColumnView` over a `GListModel` of row numbers (`GtkTreeListModel` for an outline), its factory's `bind` giving the visible rows |
+
+**Popover** (flyout):
+
+- `popoverCreate(id)` returns a host; `popoverSetSize(popover, width,
+  height)`.
+- `popoverShow(popover, anchor, window, x, y, width, height, edge)`
+  anchors to a control, or to a rectangle of the window when `anchor` is
+  null; `edge` is the preferred side. `popoverClose(popover)`.
+- Event `POPOVER_CLOSED`, `data1` 1 when the person dismissed it.
+
+| Toolkit | Popover |
+|---|---|
+| Win32 | An owned `WS_POPUP` window with rounded corners and the transient backdrop (`DWMSBT_TRANSIENTWINDOW`), closed when it loses activation |
+| WinUI | A `Popup` with `ShouldConstrainToRootBounds` false, so it is a window of its own and may leave the anchor's small island, holding a `Flyout`-styled presenter |
+| Qt | A `QWidget` with `Qt::Popup` |
+| GTK | `GtkPopover`, parented to the anchor, with `pointing-to` |
+
+**Content dialog**, modal to its window without a nested loop:
+
+- `dialogCreate(window, id, title)`; `dialogSetButtons(dialog, primary,
+  secondary, close, defaultButton)`, a null label omitting a button;
+  `dialogContent(dialog)` returns its host.
+- `dialogShow(dialog)` and `dialogClose(dialog)`.
+- Event `DIALOG_CLOSED`, `data1` the button: 0 close or dismissed, 1
+  primary, 2 secondary.
+
+| Toolkit | Dialog |
+|---|---|
+| Win32 | An owned captioned window with push buttons (`BS_DEFPUSHBUTTON` for the default) while its owner is disabled; not `DialogBox`, whose modal loop would block the poll |
+| WinUI | `ContentDialog` in a window-sized island shown only while it is open, above the other islands, which also gives it its smoke layer: a control island is too small to hold one |
+| Qt | `QDialog` with a `QDialogButtonBox`, opened with `open` (window modal) |
+| GTK | `AdwAlertDialog` with an extra child, `adw_dialog_present` |
+
+**Tab view**:
+
+- `tabsCreate(id, style)`, style 0 for document tabs (closable and
+  reorderable) or 1 for pages; `tabsInsert(tabs, index, tab, label,
+  symbol, closable)` returns the tab's host.
+- `tabsRemove(tabs, tab)`, `tabsSelect(tabs, tab)`, `tabsSetLabel(tabs,
+  tab, label)`, `tabsSetAddButton(tabs, shown)`.
+- Events `TAB_SELECTED` (`data1` tab), `TAB_CLOSE_REQUESTED` (`data1`
+  tab), `TAB_MOVED` (`data1` tab, `data2` new index), `TAB_ADD_REQUESTED`.
+
+| Toolkit | Tabs |
+|---|---|
+| Win32 | `WC_TABCONTROL` with owner-drawn tabs for the close buttons, and the selected tab's host below; reordering dragged by the toolkit |
+| WinUI | `TabView` of `TabViewItem`s (`TabCloseRequested`, `AddTabButtonClick`, `CanReorderTabs`) |
+| Qt | `QTabWidget` with closable, movable tabs |
+| GTK | `AdwTabView` with an `AdwTabBar` (`close-page`, `page-reordered`) |
+
+**Backdrop**, appended to `material`: a window's system backdrop rather
+than a material view.
+
+- `materialSetBackdrop(window, kind)`, kind 0 none, 1 base (Mica), 2 alt
+  (Mica Alt, for tabbed windows), 3 transient (acrylic); false where the
+  toolkit cannot, with `materialLimitation` saying why.
+
+| Toolkit | Backdrop |
+|---|---|
+| Win32 | `DWMWA_SYSTEMBACKDROP_TYPE` (`DWMSBT_MAINWINDOW`, `DWMSBT_TABBEDWINDOW`, `DWMSBT_TRANSIENTWINDOW`) from build 22621, which `Win32Look.c` sets to Mica today |
+| WinUI | The same DWM attribute, since its windows are Win32's, with the islands' backgrounds left transparent |
+| Qt | False: Qt has no backdrop API |
+| GTK | False: GTK has none; the `wayland` toolkit's material views use the compositor's blur |
+
+On Windows a backdrop shows only where nothing opaque covers it. A GPU view
+is a Vulkan swap chain in an opaque child window, so `win32` and `winui`
+show the backdrop around and beneath native controls, and behind drawn
+content only once that content presents with alpha (8.5).
+
+The proposal leaves out one family the Windows toolkits also need,
+accessibility and text input for drawn content (8.3), because it is the
+ui-foundation track's to place. In a toolkit module the element store
+(`ShimAccessibility.c`) stays in the program while the window procedure
+that answers UI Automation and the input method runs in the module, so
+version 2 needs a way for a module to reach the program as well as the
+reverse, for instance a host-services table the dispatcher hands a module
+before `init`.

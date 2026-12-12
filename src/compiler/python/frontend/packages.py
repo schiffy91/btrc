@@ -92,6 +92,10 @@ _SOURCE_STANDARDS = MappingProxyType(
         "objective-c++": frozenset({"c++17", "c++20"}),
     }
 )
+# Native sources may also be Windows resource scripts, which the builder
+# compiles itself (src/runtime/link_plan/windows_resources.py). No binding,
+# generated unit or toolkit module is written in rc.
+_NATIVE_SOURCE_STANDARDS = MappingProxyType({**_SOURCE_STANDARDS, "rc": frozenset({"win32"})})
 
 
 class PackageFileStore:
@@ -1864,10 +1868,12 @@ class PackageManifestValidator:
                     )
                     language = entry.get("language")
                     standard = entry.get("standard")
-                    if language not in _SOURCE_STANDARDS:
+                    if language not in _NATIVE_SOURCE_STANDARDS:
                         raise ValueError(f"{context}.language is unsupported")
-                    if standard not in _SOURCE_STANDARDS[language]:
+                    if standard not in _NATIVE_SOURCE_STANDARDS[language]:
                         raise ValueError(f"{context}.standard is unsupported for {language}")
+                    if language == "rc" and operating_systems != ("windows",):
+                        raise ValueError(f'{context} in rc must select os = ["windows"]')
                     value = self._inside_path(root, entry.get("path"), f"{context}.path", directory=False)
                     declaration = NativeDeclaration(
                         "source",

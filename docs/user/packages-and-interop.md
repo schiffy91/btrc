@@ -219,6 +219,33 @@ toolkit's own `pkg-config` packages and `libraries`. A module whose
 `pkg-config` packages the build machine lacks is left out and named in the
 build report's warnings; the program then runs on the toolkits it has.
 
+A Windows program can carry resources such as its application manifest.
+Declare a resource script as a source in `rc`, selected for Windows only:
+
+```toml
+[[native.sources]]
+path = "Windows/Application.rc"
+language = "rc"
+standard = "win32"
+os = ["windows"]
+```
+
+```text
+// 1 is CREATEPROCESS_MANIFEST_RESOURCE_ID and 24 is RT_MANIFEST.
+1 24 "Application.manifest"
+```
+
+The builder compiles every resource script of a program into one object
+itself, the same bytes for every Windows toolchain. It reads a subset of the
+resource-definition language: resources whose data is a file, named by a
+number or an identifier, of a numbered type, `RCDATA` or a named type of the
+program's own, and `LANGUAGE` statements. It has no preprocessor, so a
+script writes `24` where winuser.h would spell `RT_MANIFEST`, and it refuses
+resources that rc.exe converts from another format, such as `ICON`,
+`DIALOG` and `VERSIONINFO`. A file a script names must sit in the script's
+directory or below. `Library.UI.Native` embeds its application manifest this
+way.
+
 ## Callbacks
 
 A C function pointer is typed `CFunction<Result, Parameters...>`. It carries
