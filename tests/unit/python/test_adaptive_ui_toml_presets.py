@@ -37,6 +37,7 @@ from src.compiler.python.frontend import sources as frontend_sources
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import stub_sysroot
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.python.dom_host_fixtures import keep_host_services
 
 REPO = Path(__file__).resolve().parents[3]
@@ -131,7 +132,7 @@ def preview_build(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, subpr
         capture_output=True,
         text=True,
         check=False,
-        timeout=180,
+        timeout=TRANSPILE_TIMEOUT,
     )
     assert transpile.returncode == 0, f"btrcpy failed:\n{transpile.stdout}\n{transpile.stderr}"
 
@@ -157,7 +158,7 @@ def preview_build(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, subpr
         capture_output=True,
         text=True,
         check=False,
-        timeout=180,
+        timeout=C_COMPILE_TIMEOUT,
     )
     assert link.returncode == 0, f"btrc-native-plan failed:\n{link.stdout}\n{link.stderr}"
     assert binary.is_file()
@@ -437,6 +438,8 @@ def test_btrc_format_and_zero_raw_c_hygiene() -> None:
         assert banned.search(text) is None, f"raw C construct leaked into {path}"
 
 
+# Keep all users of the module-scoped preview binary on one CI worker.
+@pytest.mark.xdist_group(name="ui_preview")
 def test_btrc_ui_preview_zero_warnings_build(preview_build: tuple[Path, subprocess.CompletedProcess[str]]) -> None:
     """Confirm `btrc-ui-preview` compiles and links cleanly under `-Wall -Wextra` with zero warnings."""
     binary, link_proc = preview_build
@@ -724,6 +727,7 @@ int main() {
         ("svm", SVM_LIBRARY_UI_TOML, "grid", ["create_vm"]),
     ],
 )
+@pytest.mark.xdist_group(name="ui_preview")
 def test_all_five_fleet_apps_audit_clean_across_all_seven_screens(
     preview_bin: Path,
     tmp_path: Path,
@@ -802,6 +806,7 @@ def test_all_five_fleet_apps_audit_clean_across_all_seven_screens(
             assert mp["hitTargetViolationCount"] == 0
 
 
+@pytest.mark.xdist_group(name="ui_preview")
 def test_btrc_ui_preview_sizes_filter_error_codes_and_watch_hot_reload(preview_bin: Path, tmp_path: Path) -> None:
     """Verify `--sizes` filtering, error exit codes on invalid TOML/sizes, and `--watch` live mtime hot-reload."""
     ui_file = tmp_path / "live.ui.toml"
@@ -1001,13 +1006,15 @@ int main() {
             env=env,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=TRANSPILE_TIMEOUT,
         )
         assert built.returncode == 0, f"target={label}: {built.stderr}\n{built.stdout}"
         assert out_c.is_file() and out_c.stat().st_size > 1000
         return label
 
-    with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+    # Each xdist worker already has a compiler's share of the host.
+    workers = 1 if "PYTEST_XDIST_WORKER" in os.environ else len(targets)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         compiled_labels = list(pool.map(_compile_target, targets))
 
     for required in ("macos-arm64", "linux-x86_64", "windows-x86_64", "ios-arm64", "android-arm64"):
@@ -1042,7 +1049,7 @@ int main() {
         env=web_env,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=TRANSPILE_TIMEOUT,
     )
     assert web_built.returncode == 0, f"target=web-wasm32: {web_built.stderr}\n{web_built.stdout}"
     assert web_out.is_file() and web_out.stat().st_size > 1000
