@@ -9,6 +9,7 @@
 
 import Library.System.FileSystem;
 import Library.System.Process;
+import Library.System.Terminal.Console;
 
 import ./BundleFiles.btrc;
 import ./BundleManifest.btrc;

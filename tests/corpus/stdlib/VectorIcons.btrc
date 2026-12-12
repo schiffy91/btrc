@@ -1,5 +1,7 @@
 import Library.Core.Collections.Array;
+import Library.Media.Image.Pixels;
 import Library.UI.Icons;
+import Library.UI.Layout.BoundingBox;
 import Library.Testing.Expect;
 
 double area(Image mask) {
