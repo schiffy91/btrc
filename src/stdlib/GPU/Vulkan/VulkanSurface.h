@@ -370,8 +370,12 @@ static bool bvk_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
 static bool bvk_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
     BtrcGpuDevice* device = surface->device;
     if (surface->swapchain == VK_NULL_HANDLE || surface->outdated) {
+        /* A swapchain that a resize made suboptimal or out of date is
+         * recreated by the caller: a drawable retry, not a GPU error. A
+         * surface with no swapchain at all was never configured, or its
+         * configuration failed, and that is an error. */
         btrcGpuTelemetryEmitAcquire(0ull, true);
-        btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_SURFACE_OUTDATED);
+        if (surface->swapchain == VK_NULL_HANDLE) { btrcGpuTelemetryEmitError((int32_t)BTRC_GPU_SURFACE_OUTDATED); }
         bvk_fail(error, BTRC_GPU_SURFACE_OUTDATED, "Vulkan: the surface must be configured again");
         return false;
     }
@@ -401,7 +405,14 @@ static bool bvk_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* fr
             bvk_fail(error, BTRC_GPU_SURFACE_RETRY, "Vulkan: swapchain image not ready");
             return false;
         }
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_SURFACE_LOST_KHR) {
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            /* The window changed size: recreate, a retry rather than an error. */
+            surface->outdated = true;
+            btrcGpuTelemetryEmitAcquire(waitNs, true);
+            bvk_fail(error, BTRC_GPU_SURFACE_OUTDATED, "Vulkan: the swapchain is out of date");
+            return false;
+        }
+        if (result == VK_ERROR_SURFACE_LOST_KHR) {
             surface->outdated = true;
             btrcGpuTelemetryEmitAcquire(waitNs, true);
             return bvk_check(device, result, "acquiring a surface frame", error);

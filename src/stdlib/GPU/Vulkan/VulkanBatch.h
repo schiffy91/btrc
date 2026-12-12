@@ -1656,7 +1656,9 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
             } else {
                 surface->lastPresentNs = 0ull;
             }
-        } else {
+        } else if (result != VK_ERROR_OUT_OF_DATE_KHR) {
+            /* Out of date after a resize is not an error: the next acquire
+             * counts the retry and the caller recreates the swapchain. */
             btrcGpuTelemetryEmitError((int32_t)bvk_status(result));
         }
         surface->holding = false;
