@@ -339,8 +339,8 @@ class SemanticTypeSystem {
 
 	class Node? findValueGenericParam(Node ownerDecl, string paramName) {
 		int vi = 0;
-		while (vi < ownerDecl.genericValueParams.length) {
-			Node gp = ownerDecl.genericValueParams.get(vi);
+		while (vi < ownerDecl.genericValueParams().length) {
+			Node gp = ownerDecl.genericValueParams().get(vi);
 			if (gp.name == paramName) { return gp; }
 			vi = vi + 1;
 		}
@@ -354,7 +354,7 @@ class SemanticTypeSystem {
 		else if (a.classTable.has(t.base)) { ownerDecl = a.classTable.get(t.base); }
 		else if (a.interfaceTable.has(t.base)) { ownerDecl = a.interfaceTable.get(t.base); }
 		if (ownerDecl == null || ownerDecl.genericParams().length != t.genericArgs().length) { return; }
-		if (ownerDecl.genericValueParams.length == 0) {
+		if (ownerDecl.genericValueParams().length == 0) {
 			if (reportErrors) {
 				int idx = 0;
 				while (idx < t.genericArgs().length) {

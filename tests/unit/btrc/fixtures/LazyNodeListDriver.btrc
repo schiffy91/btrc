@@ -16,11 +16,16 @@ int main(int argc, char** argv) {
 	Expect.isTrue(first.argsStorage == null);
 	Expect.isTrue(first.names().length == 0);
 	Expect.isTrue(first.namesStorage == null);
+	Expect.isTrue(first.genericValueParams().length == 0);
+	Expect.isTrue(first.genericValueParamsStorage == null);
 
 	/* A write allocates on the written node only. */
 	first.argsMut().push(second);
 	first.argsMut().push(second);
 	first.namesMut().push("a");
+	first.genericValueParamsMut().push(second);
+	Expect.isTrue(first.genericValueParams().get(0) == second);
+	Expect.isTrue(second.genericValueParamsStorage == null);
 	Expect.isTrue(first.args().length == 2);
 	Expect.isTrue(first.names().length == 1);
 	Expect.isTrue(first.argsStorage != null);

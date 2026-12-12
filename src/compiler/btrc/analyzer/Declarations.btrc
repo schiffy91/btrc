@@ -357,7 +357,7 @@ class DeclarationRegistry {
 			if (declaration.kind == NK_FUNCTION_DECL && declaration.bodyNode != null) {
 				Map<string, bool> params = {};
 				for p in declaration.params() { if (!p.name.isEmpty()) { params.put(p.name, true); } }
-				for gp in declaration.genericValueParams { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
+				for gp in declaration.genericValueParams() { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
 				Map<string, bool> tparams = {};
 				for tp in declaration.genericParams() { tparams.put(tp, true); }
 				Vector<Map<string, bool>> scopes = [params];
@@ -366,13 +366,13 @@ class DeclarationRegistry {
 				Map<string, bool> classTparams = {};
 				for tp in declaration.genericParams() { classTparams.put(tp, true); }
 				Map<string, bool> classVparams = {};
-				for gp in declaration.genericValueParams { if (!gp.name.isEmpty()) { classVparams.put(gp.name, true); } }
+				for gp in declaration.genericValueParams() { if (!gp.name.isEmpty()) { classVparams.put(gp.name, true); } }
 				for member in declaration.members() {
 					if (member.kind == NK_METHOD_DECL && member.bodyNode != null) {
 						Map<string, bool> params = {};
 						for k in classVparams.keys() { params.put(k, true); }
 						for p in member.params() { if (!p.name.isEmpty()) { params.put(p.name, true); } }
-						for gp in member.genericValueParams { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
+						for gp in member.genericValueParams() { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
 						if (member.access != "class") { params.put("self", true); }
 						Map<string, bool> tparams = {};
 						for k in classTparams.keys() { tparams.put(k, true); }
@@ -738,7 +738,7 @@ class DeclarationRegistry {
 			for variant in node.variants() { self.normalizeCallableVoidParams(variant, nextParams); }
 		}
 		if (k == NK_METHOD_DECL) {
-			for child in node.genericValueParams { self.normalizeVoidParamNode(child, nextParams); }
+			for child in node.genericValueParams() { self.normalizeVoidParamNode(child, nextParams); }
 			self.normalizeVoidParamList(node.decoratorsStorage, nextParams);
 			self.normalizeVoidParamNode(node.returnType, nextParams);
 			self.normalizeVoidParamList(node.paramsStorage, nextParams);

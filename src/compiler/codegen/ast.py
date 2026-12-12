@@ -173,11 +173,9 @@ class _BtrcFieldDeclaration:
 class BtrcAstRenderer:
     """Render a schema as the self-hosted compiler's fat AST node.
 
-    The node is data/schema declarations plus one generated storage concern:
-    the list fields named in ``_LAZY_LIST_FIELDS`` keep nullable storage with a
-    generated reader (``name()``) and, unless read-only, a mutator
-    (``nameMut()``). Those accessors own allocation of that storage only; the
-    node owns no lookup, validation, selection or canonical formatting.
+    Each source AST list has nullable storage. The reader (``name()``) returns
+    a shared empty vector until the mutator (``nameMut()``) allocates the list.
+    The node owns no lookup, validation, selection or canonical formatting.
     """
 
     _BUILTIN_TYPES: ClassVar[dict[str, str]] = {
@@ -236,8 +234,7 @@ class BtrcAstRenderer:
         self._emit_simple_enums(lines)
         declarations = self._build_declarations()
 
-        lazy = self._lazy_list_names()
-        self._validate_lazy_list_fields(declarations, lazy)
+        lazy = self._lazy_list_names(declarations)
 
         # Pack fields by alignment (8-byte pointers/strings/doubles first, then
         # 4-byte ints, then 1-byte bools) with a stable sort so every Node? and
@@ -332,44 +329,6 @@ class BtrcAstRenderer:
         lines.append("}")
         return "\n".join(lines) + "\n"
 
-    # List fields converted to lazy storage. Renaming the backing field makes
-    # the compiler name every site that still reads it directly, so a field is
-    # added here only together with its call sites. Each name is the btrc
-    # spelling of an ASDL sequence field; generation fails on any other name.
-    _LAZY_LIST_FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "segments",
-            "captures",
-            "cases",
-            "bodyNodeList",
-            "variants",
-            "args",
-            "entries",
-            "parts",
-            "values",
-            "argNames",
-            "interfaces",
-            "names",
-            "genericParams",
-            "elements",
-            "statements",
-            "methods",
-            "params",
-            "genericArgs",
-            "fields",
-            "declarations",
-            "members",
-            "parentGenericArgs",
-            "docComments",
-            "workgroup",
-            "requiresClauses",
-            "ensuresClauses",
-            "decorators",
-            "forbids",
-            "requiresCaller",
-        }
-    )
-
     # Lazy fields this compiler only ever reads. `Node.captures` is one: lambda
     # capture names are recomputed by CallableValueSemantics rather than stored
     # on the node, so emitting a mutator for it would be dead code. Move a name
@@ -379,31 +338,21 @@ class BtrcAstRenderer:
         {"captures", "docComments", "requiresClauses", "ensuresClauses"}
     )
 
-    def _lazy_list_names(self) -> frozenset[str]:
-        """Lazy list fields, which only the source AST node carries."""
+    def _lazy_list_names(self, declarations: tuple[_BtrcFieldDeclaration, ...]) -> frozenset[str]:
+        """Derive every source AST list from ASDL, including newly added fields."""
 
-        return self._LAZY_LIST_FIELDS if self._node_name == "Node" else frozenset()
-
-    def _validate_lazy_list_fields(self, declarations: tuple[_BtrcFieldDeclaration, ...], lazy: frozenset[str]) -> None:
-        """Reject a lazy name that is not a generated ASDL list field."""
-
-        if not lazy:
-            return
-        list_fields = frozenset(
+        if self._node_name != "Node":
+            return frozenset()
+        lists = frozenset(
             declaration.name for declaration in declarations if declaration.declared_type.startswith("Vector<")
         )
-        unknown = sorted(lazy - list_fields)
-        if unknown:
-            raise GeneratedSourceError(
-                f"{type(self).__name__}._LAZY_LIST_FIELDS names fields that are not ASDL list fields of "
-                f"{self._node_name} in {self._schema_path}: " + ", ".join(unknown)
-            )
-        stray = sorted(self._LAZY_READ_ONLY_FIELDS - lazy)
+        stray = sorted(self._LAZY_READ_ONLY_FIELDS - lists)
         if stray:
             raise GeneratedSourceError(
-                f"{type(self).__name__}._LAZY_READ_ONLY_FIELDS names fields missing from _LAZY_LIST_FIELDS: "
-                + ", ".join(stray)
+                f"{type(self).__name__}._LAZY_READ_ONLY_FIELDS names fields that are not ASDL lists "
+                f"in {self._schema_path}: " + ", ".join(stray)
             )
+        return lists
 
     @staticmethod
     def _storage_name(name: str) -> str:

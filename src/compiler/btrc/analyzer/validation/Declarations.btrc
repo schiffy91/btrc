@@ -500,8 +500,8 @@ class DeclarationValidator {
 
 	public void validateValueGenericParams(Node owner, string ownerLabel) {
 		int index = 0;
-		while (index < owner.genericValueParams.length) {
-			Node gp = owner.genericValueParams.get(index);
+		while (index < owner.genericValueParams().length) {
+			Node gp = owner.genericValueParams().get(index);
 			if (!SemanticTypeSystem.isValidValueGenericType(gp.valueType, self.state.analyzed)) {
 				TypeValidator.fail("Value generic parameter '" + gp.name + "' on " + ownerLabel + " must have an integral, bool, or plain enum type", gp);
 			}
@@ -511,12 +511,12 @@ class DeclarationValidator {
 
 	public void validateClassFieldArrayBounds(Node declaration, Map<string, Node> globals) {
 		bool pushed = false;
-		if (declaration.genericValueParams.length > 0) {
+		if (declaration.genericValueParams().length > 0) {
 			self.state.enterVarScope();
 			pushed = true;
 			int vgIdx = 0;
-			while (vgIdx < declaration.genericValueParams.length) {
-				Node gp = declaration.genericValueParams.get(vgIdx);
+			while (vgIdx < declaration.genericValueParams().length) {
+				Node gp = declaration.genericValueParams().get(vgIdx);
 				if (gp.valueType != null) {
 					Node ct = TypeShape.clone(gp.valueType);
 					ct.isConst = true;
@@ -903,8 +903,8 @@ class DeclarationValidator {
 		Map<string, bool> previousConstGenericParams = self.types.cloneFlags(self.state.constGenericParams);
 		self.state.constGenericParams = {};
 		int vgIdx = 0;
-		while (vgIdx < declaration.genericValueParams.length) {
-			Node gp = declaration.genericValueParams.get(vgIdx);
+		while (vgIdx < declaration.genericValueParams().length) {
+			Node gp = declaration.genericValueParams().get(vgIdx);
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
@@ -939,8 +939,8 @@ class DeclarationValidator {
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
-					bool potentiallyManaged = self.state.typeParams.has(elementType.base) && declaration.genericValueParams.length == 0;
-					if ((self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams.length == 0) || potentiallyManaged) {
+					bool potentiallyManaged = self.state.typeParams.has(elementType.base) && declaration.genericValueParams().length == 0;
+					if ((self.ownership.managedOwnershipType(elementType) && declaration.genericValueParams().length == 0) || potentiallyManaged) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' cannot contain managed elements " + "without elementwise ownership support", member);
 					}
 				}
@@ -1162,8 +1162,8 @@ class DeclarationValidator {
 		self.state.constGenericParams = {};
 		if (classDeclaration != null) {
 			int cvg = 0;
-			while (cvg < classDeclaration.genericValueParams.length) {
-				Node gp = classDeclaration.genericValueParams.get(cvg);
+			while (cvg < classDeclaration.genericValueParams().length) {
+				Node gp = classDeclaration.genericValueParams().get(cvg);
 				if (gp.valueType != null) {
 					Node ct = TypeShape.clone(gp.valueType);
 					ct.isConst = true;
@@ -1175,8 +1175,8 @@ class DeclarationValidator {
 			}
 		}
 		int mvg = 0;
-		while (mvg < callable.genericValueParams.length) {
-			Node gp = callable.genericValueParams.get(mvg);
+		while (mvg < callable.genericValueParams().length) {
+			Node gp = callable.genericValueParams().get(mvg);
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;

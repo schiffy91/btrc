@@ -2323,7 +2323,7 @@ class Parser {
 				gp.valueType = vtype;
 				gp.line = ntok.line;
 				gp.col = ntok.col;
-				owner.genericValueParams.push(gp);
+				owner.genericValueParamsMut().push(gp);
 			} else {
 				owner.genericParamsMut().push(self.expect("IDENT").value);
 			}

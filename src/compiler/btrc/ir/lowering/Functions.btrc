@@ -363,8 +363,8 @@ class FunctionLowerer {
 	public void bindValueGenericVarTypes(Node? ownerDecl, Map<string, Node> vt) {
 		if (ownerDecl == null) { return; }
 		int i = 0;
-		while (i < ownerDecl.genericValueParams.length) {
-			Node gp = ownerDecl.genericValueParams.get(i);
+		while (i < ownerDecl.genericValueParams().length) {
+			Node gp = ownerDecl.genericValueParams().get(i);
 			if (gp.valueType != null) {
 				Node ct = TypeShape.clone(gp.valueType);
 				ct.isConst = true;
