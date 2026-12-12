@@ -179,8 +179,17 @@ class UIMountStats {
 	public int forEachRecycledCount() { return self._forEachRecycledCount; }
 }
 
+/// Work a mounted view does once it is in a window, such as subscribing to
+/// input, which some platforms refuse for a view outside one.
+interface IUIInWindow {
+	/// Runs once the view is in its window.
+	void inWindow();
+}
+
 /// Flat registry of mounted native controls for inspection and lookup by ID.
 class UIMountRegistry {
+	private Vector<IUIInWindow> _waiting = [];
+	private bool _inWindow = false;
 	private Vector<ILabel> _labels = [];
 	private Vector<ISlider> _sliders = [];
 	private Vector<IButton> _buttons = [];
@@ -192,6 +201,27 @@ class UIMountRegistry {
 
 	/// Creates an empty mounted-control registry.
 	public UIMountRegistry() {}
+
+	/// Runs `item` once the views mounted with this registry are in their
+	/// window: at the first flush after `enterWindow`, when the view that
+	/// asked has been attached.
+	///
+	/// @param item the work
+	public void whenInWindow(IUIInWindow item) { self._waiting.push(item); }
+
+	/// Marks the mounted views as in their window and runs what waited.
+	public void enterWindow() {
+		self._inWindow = true;
+		self.runWaiting();
+	}
+
+	/// Runs what waited for the window, once the views are in it.
+	public void runWaiting() {
+		if (!self._inWindow || self._waiting.length == 0) { return; }
+		var waiting = self._waiting;
+		self._waiting = [];
+		for item in waiting { item.inWindow(); }
+	}
 
 	/// Records a mounted native label.
 	public void registerLabel(ILabel label) { self._labels.push(label); }
@@ -354,12 +384,13 @@ class UIMountContext implements IUIDisposable {
 
 	/// Applies all deferred logical size arrangements and clears the queue.
 	public void flushPendingArranges() {
-		if (self._disposed || self._pendingArranges.length == 0) { return; }
+		if (self._disposed) { return; }
 		for (int i = 0; i < self._pendingArranges.length; i++) {
 			UIPendingArrange item = self._pendingArranges.get(i);
 			if (item.view.isOpen()) { item.view.arrange(0.0, 0.0, item.width, item.height); }
 		}
 		self._pendingArranges = [];
+		self._registry.runWaiting();
 	}
 
 	/// Creates a disposable child context for keyed dynamic items such as `UI.forEach`.

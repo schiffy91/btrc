@@ -16,7 +16,9 @@
 //! import Library.UI.Declarative.UIPresentation;
 //!
 //! int main() {
-//! 	var use = UIPrefabNode("Button", PrefabProps(UIPrefabRegistry.find("Button").schema()), PrefabBindings()).presentation(UI_PRESENTATION_THEMED);
+//! 	IUIPrefab? button = UIPrefabRegistry.find("Button");
+//! 	if (button == null) { return 1; }
+//! 	var use = UIPrefabNode("Button", PrefabProps(button.schema()), PrefabBindings()).presentation(UI_PRESENTATION_THEMED);
 //! 	var mounted = UI.mount(UI.window("Themed", 320.0, 200.0).body(use));
 //! 	bool drawn = use.themedHost() != null;
 //! 	mounted.close();
@@ -74,7 +76,7 @@ class ThemedPrefabSlotView {
 
 /// Hosts one themed prefab, and the themed prefab uses in its slots, on a
 /// GPU view.
-class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlotPlacer, IAccessibleActions, ITextInputClient, IWindowKeyHandler, ICommandObserver, IUIDisposable {
+class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlotPlacer, IAccessibleActions, ITextInputClient, IWindowKeyHandler, ICommandObserver, IUIInWindow, IUIDisposable {
 	private class ThemedPrefabHost? _keyboard = null;
 	private class Vector<ThemedPrefabHost>? _live = null;
 	/// The prefab's name.
@@ -121,8 +123,8 @@ class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlo
 		bindings.placer = self;
 	}
 
-	/// Creates the views, measures the prefab within the window's content
-	/// size, and starts drawing.
+	/// Creates the views and measures the prefab within the window's content
+	/// size; `inWindow` starts drawing once the views are in the window.
 	///
 	/// @returns the view holding the GPU view and placed slot content
 	/// @throws when the context has no window
@@ -136,9 +138,18 @@ class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlo
 		root.attach(view);
 		self._root = root;
 		self._view = view;
+		// The container is arranged once its parent attaches it.
 		self.measure(window.contentWidth(), window.contentHeight());
-		root.arrange(0.0, 0.0, self.width, self.height);
 		self.surface.setClearColor(self._tokens.color("surface.window").toFloat4());
+		return root;
+	}
+
+	/// Starts drawing, input and accessibility once the views are in their
+	/// window, which some platforms need before a view takes input.
+	public void inWindow() {
+		var window = self._context.window();
+		var view = self._view;
+		if (self._closed || window == null || view == null) { return; }
 		self.surface.attach(window, view);
 		self.surface.arrange(0.0, 0.0, self.width, self.height);
 		self._access = AccessibilityBridge.attach(view, self);
@@ -150,7 +161,6 @@ class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlo
 			self._observing = true;
 		}
 		ThemedPrefabHost.live().push(self);
-		return root;
 	}
 
 	private class Vector<ThemedPrefabHost> live() {

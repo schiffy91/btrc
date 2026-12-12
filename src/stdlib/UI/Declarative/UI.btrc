@@ -137,6 +137,7 @@ class UI {
 				rootView = body.mount(context);
 				window.attachRoot(rootView);
 				context.flushPendingArranges();
+				context.registry().enterWindow();
 				if (context.hasAdaptiveTargets()) {
 					WindowState currentState = window.state();
 					ViewportMetrics initialMetrics = currentState.width > 0.0 && currentState.height > 0.0 ? currentState.viewportMetrics() : ViewportMetrics(spec.width(), spec.height(), 1.0, ViewportMetrics.defaultPlatformModality());

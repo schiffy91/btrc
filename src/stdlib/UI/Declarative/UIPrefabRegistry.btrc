@@ -405,6 +405,7 @@ class UIPrefabNode implements IUINode, IPrefabUse, IUIPrefabListener, IUIDisposa
 				var host = ThemedPrefabHost(themed, self.bindings, mounted, self.name);
 				mounted.track(host);
 				IView view = host.mount();
+				mounted.registry().whenInWindow(host);
 				self._themed = host;
 				return view;
 			}
@@ -440,6 +441,7 @@ class UIPrefabNode implements IUINode, IPrefabUse, IUIPrefabListener, IUIDisposa
 		host.attach(view);
 		self.sizeThemed(view);
 		host.layout();
+		parent.registry().runWaiting();
 		self._view = view;
 		self._rebuilds++;
 		self._lastError = "";
