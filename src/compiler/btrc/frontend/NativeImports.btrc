@@ -141,9 +141,9 @@ class FeNativeHeaderDescriptions {
 	}
 
 	/* The reader's arguments, independent of the checkout. */
-	class Vector<string> arguments(Vector<string> arguments, string root) {
+	class Vector<string> arguments(Vector<string> values, string root) {
 		Vector<string> result = [];
-		for argument in arguments { result.push(FeNativeHeaderDescriptions.relative(argument, root)); }
+		for value in values { result.push(FeNativeHeaderDescriptions.relative(value, root)); }
 		return result;
 	}
 
