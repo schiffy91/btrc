@@ -485,15 +485,20 @@ def _hot_plug_between_processes(executable: Path, environment: dict[str, str]) -
 def test_core_midi_conformance_leaks_nothing(tmp_path: Path, request: pytest.FixtureRequest) -> None:
     """`leaks` finds no unreachable allocation when the conformance program exits."""
     executable = _core_midi_program(tmp_path, "python", request, "")
-    ran = subprocess.run(
-        ["/usr/bin/leaks", "--atExit", "--", str(executable)],
-        env={**_system_environment(), "MallocStackLogging": "1"},
-        capture_output=True,
-        text=True,
-        timeout=RUN_TIMEOUT * 2,
-    )
-    assert PASS in ran.stdout, ran.stdout + ran.stderr
-    assert re.search(r"^Process \d+: 0 leaks for 0 total leaked bytes\.$", ran.stdout, re.M), ran.stdout + ran.stderr
+    # A descendant can keep a pipe open after leaks prints its report and
+    # exits. Wait for the tool itself, then read the complete report on disk.
+    report = tmp_path / "leaks.txt"
+    with report.open("wb") as stream:
+        ran = subprocess.run(
+            ["/usr/bin/leaks", "--atExit", "--", str(executable)],
+            env={**_system_environment(), "MallocStackLogging": "1"},
+            stdout=stream,
+            stderr=subprocess.STDOUT,
+            timeout=RUN_TIMEOUT * 2,
+        )
+    output = report.read_text()
+    assert ran.returncode == 0 and PASS in output, output
+    assert re.search(r"^Process \d+: 0 leaks for 0 total leaked bytes\.$", output, re.M), output
 
 
 @pytest.mark.parametrize("label", ["linux-x86_64", "linux-aarch64", "windows-x86_64", "windows-aarch64"])
