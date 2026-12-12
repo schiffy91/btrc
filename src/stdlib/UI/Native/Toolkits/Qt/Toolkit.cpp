@@ -47,8 +47,19 @@ const BtrcShimToolkit toolkit = {
 	.canvas = &btrcQtCanvasFamily,
 	.material = nullptr,
 	.sharedFrame = &btrcQtSharedFrameFamily,
+	.accessibility = nullptr,
 	.external = &btrcQtExternalFamily,
 	.portal = &btrcQtPortalFamily,
+	.host = nullptr,
+	.toolbar = nullptr,
+	.split = nullptr,
+	.table = nullptr,
+	.popover = nullptr,
+	.dialog = nullptr,
+	.tabs = nullptr,
+	.backdrop = nullptr,
+	.accessibilityHooks = nullptr,
+	.connect = nullptr,
 };
 
 } // namespace
