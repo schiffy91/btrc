@@ -48,28 +48,42 @@ path is relative to the workspace root and may not leave it.
 ### `[build]`
 
 Development builds compile with `-g` and choose the optimization level per
-unit. A unit compiles at `-O1` when it holds code from a `.btrc` file that
-declares `@realtime`, `@dsp` or `@gpu` code, or from a package listed in
-`optimize`; every other unit compiles at `-O0`, so an edit to UI or glue code
-recompiles quickly while the audio and GPU paths still run at speed. Release
-builds compile everything at `-O2`.
+unit. The workspace's own code compiles at `-O0`, so an edit recompiles
+quickly. These units compile at `-O1`, so the app still runs at speed:
+
+- units with code from a `.btrc` file that declares `@realtime`, `@dsp` or
+  `@gpu` code (an annotation inside a comment or a string does not count);
+- units of the packages listed in `optimize`;
+- units with no code from the workspace: the standard library, the runtime
+  and the program's primary unit. An edit never touches them, so they cost
+  only a cold build.
+
+Release builds compile everything at `-O2`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `optimize` | `[]` | Packages whose units always compile at `-O1` in development builds, each named by its `[package].name`, its `[dependencies]` alias or its directory (`"packages/engine"` or `"engine"`) |
 
+List the packages whose plain code runs per sample or per frame. In btrdaw
+the mixer and graph code in `engine` carries no annotation. On the Linux PC a
+32 s offline bounce of its demo song takes 9.8 s without `optimize` and 8.1 s
+with `optimize = ["engine", "plugin-sdk"]`, against 7.9 s with everything at
+`-O1` and 24.8 s with everything at `-O0`. A one-file edit recompiles one
+unit either way, so the level adds little to it; it is the cold build that
+pays, 27 s of native build for btrdaw-ui against 19 s at `-O0` and 33 s at
+`-O1`.
+
 ```toml
 [build]
-optimize = ["engine"]
+optimize = ["engine", "plugin-sdk"]
 ```
 
 With module units each `.btrc` file is a unit of its own. Without them the
 program is one unit, which compiles at `-O1` if any of its code is hot.
 `btrc-native-plan` makes the choice from the `#line` directives of the
-generated C (`--hot-optimization 1`, plus `--hot-path DIR` for each
-`optimize` package). An annotation inside a comment or a string does not
-count. The object cache keys each object by its level, so a unit that becomes
-hot or stops being hot recompiles once.
+generated C: `--hot-optimization 1 --workspace-path ROOT`, plus `--hot-path
+DIR` for each `optimize` package. The object cache keys each object by its
+level, so a unit that becomes hot or stops being hot recompiles once.
 
 ### `[bin.NAME]`
 
