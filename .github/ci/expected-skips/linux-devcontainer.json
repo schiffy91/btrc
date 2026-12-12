@@ -84,7 +84,11 @@
         "tests/unit/python/test_image_grid.py",
         "tests/unit/python/test_shim_painter_shaders.py",
         "tests/unit/python/test_shim_painter_color_spaces.py",
-        "tests/unit/python/test_ui_telemetry_and_driver.py"
+        "tests/unit/python/test_ui_accessibility_gui.py",
+        "tests/unit/python/test_ui_prefab_gui.py",
+        "tests/unit/python/test_ui_surface_gui.py",
+        "tests/unit/python/test_ui_telemetry_and_driver.py",
+        "tests/unit/python/test_ui_text_input_gui.py"
       ],
       "reason": "^requires macOS and the explicitly built native header reader$",
       "category": "platform",
@@ -899,6 +903,8 @@
         "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
+        "tests/unit/python/test_native_ui_material_web.py::test_a_backdrop_filter_material_shows_through_a_premultiplied_canvas",
+        "tests/unit/python/test_native_ui_theme_appearance_web.py::test_web_appearance_monitor_follows_emulated_media_changes[[]*]",
         "tests/unit/python/test_ui_surface_web.py::*",
         "tests/unit/python/test_ui_web_accessibility.py::*"
       ],

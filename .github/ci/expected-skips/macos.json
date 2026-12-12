@@ -245,6 +245,7 @@
         "*::test_linux_hinted_outlines_after_unlink*",
         "*::test_linux_cff_measurement_and_retained_fallback*",
         "*::test_linux_installed_font_catalog*",
+        "*::test_linux_system_text_falls_back_to_cff_and_variable_cff2[[]*]",
         "*::test_linux_system_text_runs*",
         "*::test_linux_gui_shutdown_deadline*",
         "*::test_linux_gui_gpu_view_reparent*",
@@ -693,7 +694,7 @@
         "tests/unit/python/test_ui_prefab_wayland.py",
         "tests/unit/python/test_wayland_*.py"
       ],
-      "reason": "^(headless GUI sessions are Linux-only|requires Linux and the explicitly built native header reader|the native Wayland (client|transport) requires Linux|requires Linux Wayland client and compositor|the independent physical keyboard oracle requires the host xkbcommon SDK|requires the desktop's AT-SPI client library, bus launcher, and gdbus|requires Linux ELF and empty-root tools)$",
+      "reason": "^(headless GUI sessions are Linux-only|requires Linux and the explicitly built native header reader|the native Wayland (client|transport) requires Linux|the Wayland provider's sources build on Linux|requires Linux Wayland client and compositor|the independent physical keyboard oracle requires the host xkbcommon SDK|requires the desktop's AT-SPI client library, bus launcher, and gdbus|requires Linux ELF and empty-root tools)$",
       "category": "platform",
       "covered_by": [
         "linux-devcontainer"
@@ -894,6 +895,8 @@
         "tests/unit/python/test_filesystem_web.py::*",
         "tests/unit/python/test_gpu_webgpu_driver.py::*",
         "tests/unit/python/test_media_dsp_parity.py::test_media_dsp_compiles_for_web_wasm32",
+        "tests/unit/python/test_native_ui_material_web.py::test_a_backdrop_filter_material_shows_through_a_premultiplied_canvas",
+        "tests/unit/python/test_native_ui_theme_appearance_web.py::test_web_appearance_monitor_follows_emulated_media_changes[[]*]",
         "tests/unit/python/test_ui_surface_web.py::*",
         "tests/unit/python/test_ui_web_accessibility.py::*"
       ],

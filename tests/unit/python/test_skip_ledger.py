@@ -788,6 +788,48 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         assert rule.id == "native-reader-macos-only" and rule.covered_by == ("macos-hosted",), nodeid
 
 
+@pytest.mark.parametrize("runner", ["macos", "macos-hosted"])
+def test_macos_gui_partitions_classify_linux_font_and_buffer_probes(runner):
+    manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
+    for node, reason in (
+        (
+            "test_native_font_runtime.py::test_linux_system_text_falls_back_to_cff_and_variable_cff2[True-python]",
+            "requires Linux and the explicitly built native header reader",
+        ),
+        (
+            "test_wayland_shared_frame_buffers.py::test_more_distinct_frames_than_the_cache_keeps_reuse_no_freed_buffer",
+            "the Wayland provider's sources build on Linux",
+        ),
+    ):
+        path = f"tests/unit/python/{node}"
+        assert manifest.classify(path, reason).covered_by == ("linux-devcontainer",)
+        assert manifest.classify(path, "the sanitizer is unavailable") is None
+
+
+@pytest.mark.parametrize("runner", ["linux-devcontainer", "linux"])
+def test_linux_gui_partitions_classify_the_appkit_fixtures(runner):
+    manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
+    for suite in ("accessibility", "prefab", "surface", "text_input"):
+        node = f"tests/unit/python/test_ui_{suite}_gui.py::test_drawn[reference-True]"
+        rule = manifest.classify(node, "requires macOS and the explicitly built native header reader")
+        assert rule.id == "native-reader-macos-only" and rule.covered_by == ("macos-hosted",)
+        assert manifest.classify(node, "the Metal device was lost") is None
+
+
+@pytest.mark.parametrize("runner", ["linux-devcontainer", "linux", "macos-hosted", "macos"])
+def test_web_gui_skips_require_the_browser_prerequisite_and_a_known_node(runner):
+    manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
+    reason = "a live Web run needs emcc with a built sysroot (EM_CACHE) and Chrome (BTRC_CHROME)"
+    for node in (
+        "test_native_ui_material_web.py::test_a_backdrop_filter_material_shows_through_a_premultiplied_canvas",
+        "test_native_ui_theme_appearance_web.py::test_web_appearance_monitor_follows_emulated_media_changes[python]",
+    ):
+        path = f"tests/unit/python/{node}"
+        assert manifest.classify(path, reason).id == "webgpu-browser-bound"
+        assert manifest.classify(path, "requires a GPU device") is None
+        assert manifest.classify(path.split("::")[0] + "::test_unrelated", reason) is None
+
+
 @pytest.mark.parametrize("runner", ["linux-devcontainer", "linux"])
 def test_linux_manifests_classify_the_nine_macos_only_unit_tests(runner):
     manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
