@@ -20,6 +20,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.modules import (
+    ForkedFunctionMap,
     ForkedModuleUnitWorkers,
     ModuleUnitCompiler,
     ModuleUnitGraph,
@@ -27,7 +28,6 @@ from src.compiler.python.application.modules import (
     SharedDeclarations,
     _GroupState,
 )
-from src.compiler.python.application.pipeline import ForkedFunctionMap
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import CompilerCache
 from src.compiler.python.frontend.native.models import (
@@ -2098,8 +2098,7 @@ def test_suggested_worker_count_matches_the_self_hosted_pools():
 # beside another thread, and a pytest-xdist worker runs one.
 _FUNCTION_MAP_PROBE = """
 import json, os, sys
-from src.compiler.python.application.modules import ForkedModuleUnitWorkers
-from src.compiler.python.application.pipeline import ForkedFunctionMap
+from src.compiler.python.application.modules import ForkedFunctionMap, ForkedModuleUnitWorkers
 from src.compiler.python.ir.lowering.types import CodegenError
 
 mode, jobs = sys.argv[1], int(sys.argv[2])

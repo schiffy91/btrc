@@ -778,6 +778,65 @@ class ForkedModuleUnitWorkers:
         self._workers = []
 
 
+class ForkedFunctionMap:
+    """Run a read-only per-function analysis on forked worker processes.
+
+    The workers are forked from the owner as the program stands, copy-on-write,
+    as the module-unit workers are. Worker ``k`` of ``n`` answers functions
+    ``k, k + n, k + 2n, ...`` and sends the answers back; they are returned in
+    function order, so the result is the same for every worker count. A
+    worker stops at its first function that raises, and the owner raises the
+    error of the first such function in function order, as one process would.
+    With fewer than two workers' worth of functions, or where no worker can
+    be forked, the analysis runs in this process.
+    """
+
+    # Below this many functions per worker, a fork costs more than it saves.
+    MINIMUM_FUNCTIONS_PER_WORKER = 64
+
+    def __init__(self, jobs: int) -> None:
+        self.jobs = jobs
+
+    def __call__(self, functions: Sequence[object], analyze: Callable[[object], object]) -> list[object]:
+        count = min(self.jobs, len(functions) // self.MINIMUM_FUNCTIONS_PER_WORKER)
+        workers = (
+            ForkedModuleUnitWorkers.start(count, lambda request: self._answer(functions, analyze, request["indices"]))
+            if count > 1
+            else None
+        )
+        if workers is None:
+            return [analyze(function) for function in functions]
+        answers: list[object] = [None] * len(functions)
+        failures: dict[int, Exception] = {}
+        try:
+            for worker in range(count):
+                workers.send(worker, {"indices": range(worker, len(functions), count)})
+            for _ in range(count):
+                worker, reply = workers.await_reply()
+                for index, answer in zip(range(worker, len(functions), count), reply["answers"], strict=False):
+                    answers[index] = answer
+                if reply["failed"] is not None:
+                    failures[reply["failed"]] = reply["error"]
+            workers.close()
+        except BaseException:
+            workers.terminate()
+            raise
+        if failures:
+            raise failures[min(failures)]
+        return answers
+
+    @staticmethod
+    def _answer(functions: Sequence[object], analyze: Callable[[object], object], indices: range) -> dict:
+        """A worker's answers for ``indices``, up to the first that raises."""
+        answers: list[object] = []
+        for index in indices:
+            try:
+                answers.append(analyze(functions[index]))
+            except Exception as error:  # raised by the owner, in function order
+                return {"answers": answers, "failed": index, "error": error}
+        return {"answers": answers, "failed": None, "error": None}
+
+
 class ProgramInterface:
     """Digest the declaration-level facts every group's lowering may read.
 
