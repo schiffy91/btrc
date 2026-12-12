@@ -38,7 +38,10 @@ def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
     try:
         address = receiver.btrcDmaBufAddress(endpoint)
         header = struct.pack("<4sIIIQII8I", b"BTF1", 16, 16, 0x34325258, 0, 1, 0, 64, *([0] * 7))
-        frame = ctypes.create_string_buffer(80)
+        second = b"BTF2" + header[4:]
+        # BTF2's extension: encoding, range, sync, reserved, acquire point.
+        synced = second + struct.pack("<IIIIQ", 0, 0, 1, 0, 1)
+        frame = ctypes.create_string_buffer(256)
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender, (tmp_path / "regular").open("w+b") as file:
             file.truncate(4096)
             initial = len(os.listdir("/proc/self/fd"))
@@ -49,6 +52,15 @@ def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
                 (header, 30),
                 (header[:-1], 1),
                 (header + b"!", 1),
+                # A BTF2 header without its extension, or with values it does not define.
+                (second, 1),
+                (second + struct.pack("<IIIIQ", 7, 0, 0, 0, 0), 1),
+                (second + struct.pack("<IIIIQ", 0, 2, 0, 0, 0), 1),
+                (second + struct.pack("<IIIIQ", 0, 0, 0, 9, 0), 1),
+                # An acquire point without its syncobj, and a syncobj that is not one.
+                (synced, 1),
+                (synced, 2),
+                (synced, 5),
             ]:
                 rights = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array("i", [file.fileno()] * count))] if count else []
                 sender.sendmsg([payload], rights, 0, address)
