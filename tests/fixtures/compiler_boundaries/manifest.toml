@@ -12343,8 +12343,8 @@ channel = "asset.os_c"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.os_c.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.os_c.bin"
-accepted_sha256 = "1a32f661d5f692c7889da750061b081e0396937640aeefd32580955008807e6a"
-reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+accepted_sha256 = "1c228786095f00983938b09e8ecce0e66359595f86c985e761426b07980a77b4"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations. Re-recorded at dd1b7677a: the D-Bus header field helpers in __btrc_posix_desktop_open test len >= sizeof so GCC 16 at -O3 accepts them."
 regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
 
 [[records]]
@@ -14065,8 +14065,8 @@ channel = "helper.__btrc_posix_desktop_open"
 baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0837.bin"
 baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
 accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0837.bin"
-accepted_sha256 = "14c8d8c1968df0d7a07b053358916920e12cdacf2f53b958f7e06d4f4e8f158a"
-reason = "Move System.Platform host CPU/memory and desktop open/reveal primitives into core runtime helpers in src/runtime/core/os.c and src/runtime/windows-win32/windows_os.h so compiler and stdlib cross-target builds stay native-header-reader-free."
+accepted_sha256 = "d01203c0f04270116d7e8c916c8fecd6f78e2c8b1492db64846875b6a09b990f"
+reason = "Move System.Platform host CPU/memory and desktop open/reveal primitives into core runtime helpers in src/runtime/core/os.c and src/runtime/windows-win32/windows_os.h so compiler and stdlib cross-target builds stay native-header-reader-free. Re-recorded at dd1b7677a: the D-Bus header field helpers in __btrc_posix_desktop_open test len >= sizeof so GCC 16 at -O3 accepts them."
 regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_hosted_abi_contract.py", "tests/unit/python/test_stdlib_archive.py"]
 
 [[records]]

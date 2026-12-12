@@ -771,9 +771,12 @@ static void __btrc_dbus_sig(__BtrcDesktopDbusBuf* b, const char* s) {
     b->data[b->len++] = 0u;
 }
 
+/* `len < sizeof` rather than `len + 1 > sizeof`: GCC 16 at -O3 lets len be
+ * SIZE_MAX in the wrapped sum and reports the write at offset -1
+ * (-Wstringop-overflow). align() never leaves len past the buffer. */
 static void __btrc_dbus_hdr_str(__BtrcDesktopDbusBuf* b, uint8_t code, const char* sig, const char* val) {
     __btrc_dbus_align(b, 8u);
-    if (b->len + 1u > sizeof(b->data)) return;
+    if (b->len >= sizeof(b->data)) return;
     b->data[b->len++] = code;
     __btrc_dbus_sig(b, sig);
     if (sig[0] == 'g') __btrc_dbus_sig(b, val);
@@ -782,7 +785,7 @@ static void __btrc_dbus_hdr_str(__BtrcDesktopDbusBuf* b, uint8_t code, const cha
 
 static void __btrc_dbus_hdr_u32(__BtrcDesktopDbusBuf* b, uint8_t code, uint32_t val) {
     __btrc_dbus_align(b, 8u);
-    if (b->len + 1u > sizeof(b->data)) return;
+    if (b->len >= sizeof(b->data)) return;
     b->data[b->len++] = code;
     __btrc_dbus_sig(b, "u");
     __btrc_dbus_u32(b, val);
