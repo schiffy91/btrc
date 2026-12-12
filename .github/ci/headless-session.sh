@@ -88,6 +88,14 @@ case "$renderer" in
     [[ "$mode" == wayland ]] || fail "the $renderer renderer is a Wayland session's"
     nodes=(/dev/dri/renderD*)
     [[ -e "${nodes[0]}" ]] || fail "the $renderer renderer needs a GPU render node (/dev/dri/renderD*)"
+    # A nested session may inherit the private software display's drivers.
+    # Restore hardware discovery before starting labwc and its clients.
+    if [[ -n "${BTRC_LAVAPIPE_ICD:-}" && "${VK_DRIVER_FILES:-}" == "$BTRC_LAVAPIPE_ICD" ]]; then
+      unset VK_DRIVER_FILES
+    fi
+    if [[ -n "${BTRC_MESA_EGL:-}" && "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" == "$BTRC_MESA_EGL" ]]; then
+      unset __EGL_VENDOR_LIBRARY_FILENAMES
+    fi
     ;;
   *) fail "the renderer must be pixman, gles2 or vulkan, not $renderer" ;;
 esac

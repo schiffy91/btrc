@@ -438,8 +438,14 @@ def test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers(renderer):
         pytest.skip("requires a GPU render node")
     seen = _probe(str(SESSION), "--wayland", f"--renderer={renderer}", "--")
     assert seen["wayland"] is None
-    assert seen["environ"]["VK_DRIVER_FILES"] == os.environ.get("VK_DRIVER_FILES")
-    assert seen["environ"]["__EGL_VENDOR_LIBRARY_FILENAMES"] == os.environ.get("__EGL_VENDOR_LIBRARY_FILENAMES")
+    for variable, software in (
+        ("VK_DRIVER_FILES", "BTRC_LAVAPIPE_ICD"),
+        ("__EGL_VENDOR_LIBRARY_FILENAMES", "BTRC_MESA_EGL"),
+    ):
+        driver = os.environ.get(variable)
+        if driver and driver == os.environ.get(software):
+            driver = None
+        assert seen["environ"][variable] == driver
     assert _stopped(seen["socket"], seen["inode"])
 
 
