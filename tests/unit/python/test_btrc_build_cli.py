@@ -51,6 +51,10 @@ def _repo_python_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     if fmt:
         env["BTRC_FORMAT"] = fmt
     if extra:
+        # The devcontainer's shell startup file resets PKG_CONFIG_PATH when
+        # the pkg-config wrapper starts. Keep the fixture's explicit search path.
+        if "PKG_CONFIG_PATH" in extra:
+            env.pop("BASH_ENV", None)
         env.update(extra)
     return env
 
