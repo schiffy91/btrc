@@ -32337,6 +32337,11 @@ name = "start"
 doc = "UTF-8 byte offset where the run's text starts."
 
 [[members]]
+type = "SystemSymbol"
+name = "mask"
+doc = "Draws the prepared symbol without reading theme files."
+
+[[members]]
 type = "SystemSymbols"
 name = "render"
 doc = "Draws the system's symbol for `symbol`, fitted and centred in a `pixels` by `pixels` square."
@@ -46099,7 +46104,7 @@ doc = "The logical name, or the name given to an SVG icon."
 [[members]]
 type = "VectorIcon"
 name = "named"
-doc = "The icon for a logical name, such as `search` or `chevron-left`."
+doc = "The icon for a logical name, such as `search` or `chevron-left`. Create it before drawing. Linux reads the icon theme here."
 
 [[members]]
 type = "VectorIcon"

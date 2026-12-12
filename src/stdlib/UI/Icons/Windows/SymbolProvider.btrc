@@ -5,18 +5,25 @@ import Library.UI.Icons.IconSymbols;
 
 /// Draws logical icons from the Windows icon font.
 class PlatformSymbols {
+	private IconSymbol _symbol;
+
+	/// Keeps the logical icon for drawing at any size.
+	///
+	/// @param symbol the logical icon
+	public PlatformSymbols(IconSymbol symbol) { self._symbol = symbol; }
+
 	/// The symbol set icons come from.
 	///
 	/// @returns a short name for reports
 	class string source() { return "Segoe Fluent Icons"; }
 
-	/// Draws the glyph for `symbol` at `pixels` by `pixels`.
+	/// Draws the symbol at `pixels` by `pixels`.
 	///
-	/// @param symbol the logical icon
 	/// @param pixels the mask's side in pixels
 	/// @returns a white mask whose alpha is the coverage, or null when
 	/// neither icon font is installed or has the glyph
-	class Image? render(IconSymbol symbol, int pixels) {
+	public Image? mask(int pixels) {
+		var symbol = self._symbol;
 		var image = Image(pixels, pixels);
 		if (!btrcIconsRenderFluentGlyph(symbol.fluentCodepoint, pixels, image.data)) { return null; }
 		return image;

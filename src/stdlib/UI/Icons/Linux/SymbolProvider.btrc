@@ -51,11 +51,50 @@ class IconTheme {
 	public IconTheme(string name) { self.name = name; }
 }
 
+/* One size variant, kept in theme order to break ties. */
+class IconThemeDrawing {
+	public IconThemeDirectory directory;
+	public VectorDrawing? drawing = null;
+
+	public IconThemeDrawing(IconThemeDirectory directory, string path) {
+		self.directory = directory;
+		try {
+			self.drawing = VectorDrawing.parse(FileSystem.readText(path));
+		} catch (string error) {
+			/* An unsupported image uses the bundled drawing at this size. */
+		}
+	}
+}
+
 /// Draws logical icons from the freedesktop icon theme in use.
 class PlatformSymbols {
 	private class Vector<IconTheme>? _chain = null;
 	private class string _themeName = "";
-	private class Map<string, string>? _paths = null;
+	private Vector<IconThemeDrawing> _drawings = [];
+
+	/// Loads each size of the first matching name and theme.
+	///
+	/// @param symbol the logical icon
+	public PlatformSymbols(IconSymbol symbol) {
+		Vector<string> variants = [];
+		for name in symbol.freedesktopNames { variants.push(f"{name}-symbolic"); }
+		for name in symbol.freedesktopNames { variants.push(name); }
+		var chain = PlatformSymbols.chain();
+		for variant in variants {
+			for theme in chain {
+				for directory in theme.directories {
+					for root in theme.roots {
+						string path = f"{root}/{directory.path}/{variant}.svg";
+						if (FileSystem.isFile(path)) {
+							self._drawings.push(IconThemeDrawing(directory, path));
+							break;
+						}
+					}
+				}
+				if (!self._drawings.isEmpty()) { return; }
+			}
+		}
+	}
 
 	/// The symbol set icons come from.
 	///
@@ -65,72 +104,25 @@ class PlatformSymbols {
 		return f"freedesktop icon theme {PlatformSymbols._themeName}";
 	}
 
-	/// Draws the theme's icon for `symbol` at `pixels` by `pixels`.
+	/// Rasterizes the nearest size in the theme.
 	///
-	/// @param symbol the logical icon
 	/// @param pixels the mask's side in pixels
-	/// @returns a white mask whose alpha is the coverage, or null when the
-	/// theme has no SVG icon under any of the symbol's names, or the file
-	/// is not SVG this reader understands
-	class Image? render(IconSymbol symbol, int pixels) {
-		string path = PlatformSymbols.find(symbol, pixels);
-		if (path.isEmpty()) { return null; }
-		try {
-			var drawing = VectorDrawing.parse(FileSystem.readText(path));
-			return VectorRasterizer.render(drawing, pixels, pixels);
-		} catch (string error) {
-			return null;
-		}
-	}
-
-	/// The file the theme draws `symbol` from at `pixels`.
-	///
-	/// @param symbol the logical icon
-	/// @param pixels the size wanted
-	/// @returns the path, or an empty string when the theme has none
-	class string find(IconSymbol symbol, int pixels) {
-		string key = f"{symbol.name}@{pixels}";
-		var paths = PlatformSymbols._paths;
-		if (paths == null) {
-			paths = {};
-			PlatformSymbols._paths = paths;
-		}
-		if (paths.has(key)) { return paths.get(key); }
-		string found = "";
-		Vector<string> variants = [];
-		for name in symbol.freedesktopNames { variants.push(f"{name}-symbolic"); }
-		for name in symbol.freedesktopNames { variants.push(name); }
-		var chain = PlatformSymbols.chain();
-		for variant in variants {
-			for theme in chain {
-				found = PlatformSymbols.lookup(theme, variant, pixels);
-				if (!found.isEmpty()) { break; }
+	/// @returns the mask, or null for a missing or unsupported drawing
+	public Image? mask(int pixels) {
+		if (self._drawings.isEmpty()) { return null; }
+		var best = self._drawings.get(0);
+		int distance = best.directory.distance(pixels);
+		for candidate in self._drawings {
+			int next = candidate.directory.distance(pixels);
+			if (next < distance) {
+				best = candidate;
+				distance = next;
 			}
-			if (!found.isEmpty()) { break; }
+			if (distance == 0) { break; }
 		}
-		paths.put(key, found);
-		return found;
-	}
-
-	private class string lookup(IconTheme theme, string variant, int pixels) {
-		/* Nearest size first; equal distances keep the theme's order. */
-		Vector<IconThemeDirectory> ordered = [];
-		for directory in theme.directories {
-			int at = ordered.length;
-			ordered.push(directory);
-			while (at > 0 && ordered.get(at - 1).distance(pixels) > directory.distance(pixels)) {
-				ordered.set(at, ordered.get(at - 1));
-				at--;
-			}
-			ordered.set(at, directory);
-		}
-		for directory in ordered {
-			for root in theme.roots {
-				string path = f"{root}/{directory.path}/{variant}.svg";
-				if (FileSystem.isFile(path)) { return path; }
-			}
-		}
-		return "";
+		var drawing = best.drawing;
+		if (drawing == null) { return null; }
+		return VectorRasterizer.render(drawing, pixels, pixels);
 	}
 
 	/* The directories icon themes live in, most specific first. */

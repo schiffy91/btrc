@@ -18,6 +18,8 @@ void check(bool condition, string what) {
 	if (!condition) { throw f"failed: {what}"; }
 }
 
+@ui Image draw(VectorIcon icon, int pixels) { return icon.mask(pixels); }
+
 int main() {
 	check(SystemSymbols.source() == "freedesktop icon theme TestTheme", f"the theme GTK names: {SystemSymbols.source()}");
 	var search = IconSymbols.find("search");
@@ -38,7 +40,10 @@ int main() {
 	check(plus.source() == VECTOR_ICON_BUNDLED, "add falls back to its bundled drawing");
 	var found = VectorIcon.named("search");
 	if (found == null) { return 4; }
-	found.mask(16);
+	check(share(draw(found, 16)) > 0.99, "the first size wins a tie without file I/O");
+	double coverage = share(draw(found, 48));
+	check(coverage > 0.55 && coverage < 0.58, "a new size uses the prepared scalable drawing");
+	check(found.cachedSizes() == 2 && draw(found, 48) == found.mask(48), "the frame reuses each mask");
 	check(found.source() == VECTOR_ICON_SYSTEM, "search stays the theme's");
 	print("PASS: the freedesktop theme in use, its nearest size, its parent and the bundled fallback");
 	return 0;

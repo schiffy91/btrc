@@ -7,6 +7,11 @@ import Library.UI.Icons.IconSymbols;
 
 /// Reports that this platform has no system symbol set.
 class PlatformSymbols {
+	/// Accepts a logical name for the bundled fallback.
+	///
+	/// @param symbol the logical icon
+	public PlatformSymbols(IconSymbol symbol) {}
+
 	/// The symbol set icons come from.
 	///
 	/// @returns a short name for reports
@@ -14,8 +19,7 @@ class PlatformSymbols {
 
 	/// There is no system symbol to draw here.
 	///
-	/// @param symbol the logical icon
 	/// @param pixels the mask's side in pixels
 	/// @returns null: `VectorIcon` draws the bundled drawing instead
-	class Image? render(IconSymbol symbol, int pixels) { return null; }
+	public Image? mask(int pixels) { return null; }
 }

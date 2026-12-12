@@ -46,7 +46,7 @@ class VectorIcon {
 	public int id;
 	private VectorDrawing _drawing;
 	private IconSymbol? _symbol = null;
-	private bool _system = false;
+	private SystemSymbol? _prepared = null;
 	private Map<int, Image> _masks = {};
 
 	private VectorIcon(string name, VectorDrawing drawing) {
@@ -57,6 +57,7 @@ class VectorIcon {
 	}
 
 	/// The icon for a logical name, such as `search` or `chevron-left`.
+	/// Create it before drawing. Linux reads the icon theme here.
 	///
 	/// @param name the logical name; `IconSymbols.names()` lists them
 	/// @param system whether to draw the system's symbol where it has one;
@@ -67,7 +68,7 @@ class VectorIcon {
 		if (symbol == null) { return null; }
 		var icon = VectorIcon(name, VectorDrawing.parse(symbol.svg));
 		icon._symbol = symbol;
-		icon._system = system;
+		if (system) { icon._prepared = SystemSymbol(symbol); }
 		return icon;
 	}
 
@@ -86,7 +87,7 @@ class VectorIcon {
 	/// @returns the source
 	public VectorIconSource source() {
 		if (self._symbol == null) { return VECTOR_ICON_SVG; }
-		return self._system ? VECTOR_ICON_SYSTEM : VECTOR_ICON_BUNDLED;
+		return self._prepared != null ? VECTOR_ICON_SYSTEM : VECTOR_ICON_BUNDLED;
 	}
 
 	/// The drawing the icon falls back to, or draws from when it is not a
@@ -104,12 +105,12 @@ class VectorIcon {
 	public Image mask(int pixels) {
 		if (self._masks.has(pixels)) { return self._masks.get(pixels); }
 		Image? image = null;
-		var symbol = self._symbol;
-		if (self._system && symbol != null) {
-			image = SystemSymbols.render(symbol, pixels);
+		var symbol = self._prepared;
+		if (symbol != null) {
+			image = symbol.mask(pixels);
 			if (image == null) {
 				/* Every size of an icon comes from one source. */
-				self._system = false;
+				self._prepared = null;
 				self._masks = {};
 			}
 		}
@@ -125,5 +126,9 @@ class VectorIcon {
 
 	/// Drops every cached mask, for example after the system's symbols or
 	/// icon theme changed.
-	public void clearCache() { self._masks = {}; }
+	public void clearCache() {
+		self._masks = {};
+		var symbol = self._symbol;
+		if (self._prepared != null && symbol != null) { self._prepared = SystemSymbol(symbol); }
+	}
 }
