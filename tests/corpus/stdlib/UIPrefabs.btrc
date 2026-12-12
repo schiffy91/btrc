@@ -127,7 +127,7 @@ bool files() {
 	if (TOMLPrefab.number(12.0) != "12.0" || TOMLPrefab.number(-2.5) != "-2.5" || TOMLPrefab.number(1.0e300).isEmpty()) { return false; }
 
 	string head = "[prefab]\nname = \"Badge\"\n\n";
-	if (refusal(f"{head}[props.text]\ntype = \"text\"\n\n[body]\npreset = \"label\"\n", "a.prefab.toml") != "a.prefab.toml:5: props.text.type: 'text' is not a prop type: use bool, int, number, string, choice, command, token or symbol") { return false; }
+	if (refusal(f"{head}[props.text]\ntype = \"text\"\n\n[body]\npreset = \"label\"\n", "a.prefab.toml") != "a.prefab.toml:5: props.text.type: 'text' is not a prop type: use bool, int, number, string, choice, command, token, symbol or list") { return false; }
 	if (refusal(f"{head}[props.count]\ntype = \"int\"\ndefault = \"three\"\n\n[body]\npreset = \"label\"\n", "b.prefab.toml") != "b.prefab.toml:6: props.count.default: expected an integer, found a string") { return false; }
 	if (refusal(f"{head}[body]\npreset = \"label\"\ntext = \"{{missing}}\"\n", "c.prefab.toml") != "c.prefab.toml:4: body: Badge has no prop missing for {missing}") { return false; }
 	if (refusal(f"{head}[body]\npreset = \"slot\"\nslot = \"icon\"\n", "d.prefab.toml") != "d.prefab.toml:4: body: Badge has no slot icon") { return false; }

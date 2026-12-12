@@ -84,7 +84,7 @@ class App {
 	public App() {
 		self.commands.registry.add(CommandSpec.action("transport.play", "Play"), Record(self.log, "play"));
 		self.commands.registry.add(CommandSpec.action("transport.loop", "Loop"), self.loop, self.loop);
-		self.commands.registry.addPreview(CommandSpec.action("track.volume", "Volume").argument(ArgumentSpec.number("value")), Volume(self.log));
+		self.commands.registry.addPreview(CommandSpec.edit("track.volume", "Volume").argument(ArgumentSpec.number("value")), Volume(self.log));
 		self.commands.registry.add(CommandSpec.action("track.rename", "Rename").argument(ArgumentSpec.text("text")), Record(self.log, "rename"));
 		self.commands.registry.add(CommandSpec.action("track.pick", "Pick").argument(ArgumentSpec.integer("index")).argument(ArgumentSpec.text("row")), Record(self.log, "pick"));
 		self.commands.registry.add(CommandSpec.action("view.tab", "Tab").argument(ArgumentSpec.integer("index")).argument(ArgumentSpec.text("tab")), Record(self.log, "tab"));
@@ -223,12 +223,14 @@ void sliders() {
 	stage.prefab.pointer(track, stage.event(APP_POINTER_RELEASED, (double)(box.x + box.width), y));
 	stage.frame();
 	Expect.isTrue(props.number("value") == 1.0, "the knob follows the pointer to the end");
-	Expect.isTrue(app.log.lines.join("|") == "preview|preview|cancel|volume 100", "dragging previews and letting go commits once");
+	string log = app.log.lines.join("|");
+	Expect.isTrue(log == "preview|preview|cancel|volume 100", f"dragging previews and letting go commits once, not {log}");
 	Expect.isTrue(stage.press(APP_KEY_LEFT) && props.number("value") > 0.9499 && props.number("value") < 0.9501, "a key steps a twentieth");
 	stage.assist(stage.id, ACCESSIBLE_ACTION_INCREMENT);
 	var node = stage.node(stage.id);
 	Expect.isTrue(node != null && node.numeric && node.current == 1.0, "the slider reports its value");
-	Expect.isTrue(app.log.lines.join("|") == "preview|preview|cancel|volume 100|volume 95|volume 100", "each step commits");
+	log = app.log.lines.join("|");
+	Expect.isTrue(log == "preview|preview|cancel|volume 100|volume 95|volume 100", f"each step commits, not {log}");
 	print("PASS: a themed slider previews while dragged and commits on release, keys and assistive steps");
 }
 
