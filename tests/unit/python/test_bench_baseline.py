@@ -12,9 +12,21 @@ import pytest
 from tests.benchmarks.baseline import PEAK_FLOOR, Baseline, Finding
 from tests.benchmarks.main import main
 from tests.benchmarks.perf import TimingReport
-from tests.benchmarks.suite import PROGRAMS, Peak, Program, Workload
+from tests.benchmarks.suite import PROGRAMS, Peak, Program, Suite, Workload
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_benchmark_rejects_even_a_line_ending_difference_in_emitted_c(tmp_path: Path, monkeypatch) -> None:
+    reference = "int main(void) { return 0; }\n"
+    emitted = reference.replace("\n", "\r\n").encode()
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a, 0, emitted, b""))
+    monkeypatch.setattr(Suite, "_reference", lambda self, program: (1.0, reference))
+    suite = Suite(Path("btrcc"), ["cc"], 1, tmp_path)
+    with pytest.raises(RuntimeError, match="emitted different C"):
+        suite._program(Program("Example", tmp_path / "Example.btrc"), {})
+    assert (tmp_path / "Example.c").read_bytes() == emitted
+    assert (tmp_path / "Example.reference.c").read_bytes() == reference.encode()
 
 
 def test_metric_kinds_are_declared_by_the_name() -> None:
