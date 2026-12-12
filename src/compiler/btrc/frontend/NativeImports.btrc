@@ -113,6 +113,93 @@ class FeNativeSysroot {
 	}
 }
 
+/* The header reader's committed answers, for compiles without a reader
+ * (NativeHeaderDescriptions in the reference compiler). Each package keeps
+ * btrc.headers beside its btrc.toml: one entry per typed header binding,
+ * target triple and reader argument list, holding the reader's semantics
+ * document. An entry answers a read only while its header text (line endings
+ * aside) hashes the same and the compile would pass the same arguments,
+ * spelled relative to the package root with the sysroot as ${sysroot}. */
+class FeNativeHeaderDescriptions {
+	private FeSourceFileReader sourceFiles;
+	private Map<string, JSONValue> files = {};
+	/* Why the last semantics() call answered nothing. */
+	public string error = "";
+
+	public FeNativeHeaderDescriptions(FeSourceFileReader sourceFiles) { self.sourceFiles = sourceFiles; }
+
+	class string schema() { return "btrc.native-headers.v1"; }
+
+	class string sysrootMark() { return "${sysroot}"; }
+
+	class string slashes(string path) { return path.replace("\\", "/"); }
+
+	class string relative(string path, string root) {
+		string prefix = FeNativeHeaderDescriptions.slashes(root);
+		while (prefix.endsWith("/")) { prefix = prefix.substring(0, prefix.length - 1); }
+		return FeNativeHeaderDescriptions.slashes(path).replace(prefix + "/", "");
+	}
+
+	/* The reader's arguments, independent of the checkout. */
+	class Vector<string> arguments(Vector<string> arguments, string root) {
+		Vector<string> result = [];
+		for argument in arguments { result.push(FeNativeHeaderDescriptions.relative(argument, root)); }
+		return result;
+	}
+
+	private JSONValue? entries(string root) {
+		if (!self.files.has(root)) {
+			string path = PathTools.join(root, "btrc.headers");
+			JSONValue entries = JSONValue.makeArray();
+			if (FileSystem.isFile(path)) {
+				JSONValue document = JSONValue.parse(self.sourceFiles.readRequired(path));
+				if (document.isError() || !document.isObject() || !document.get("schema").isString() || document.get("schema").asString() != FeNativeHeaderDescriptions.schema()) {
+					self.error = path + ": expected a " + FeNativeHeaderDescriptions.schema() + " document";
+					return null;
+				}
+				entries = document.get("entries");
+				if (!entries.isArray()) {
+					self.error = path + ": entries must be a list";
+					return null;
+				}
+			}
+			self.files.put(root, entries);
+		}
+		return self.files.get(root);
+	}
+
+	private bool matches(JSONValue recorded, Vector<string> arguments) {
+		if (!recorded.isArray() || recorded.length != arguments.length) { return false; }
+		for index in range(arguments.length) {
+			JSONValue item = recorded.at(index);
+			if (!item.isString() || item.asString() != arguments.get(index)) { return false; }
+		}
+		return true;
+	}
+
+	private string text(JSONValue entry, string key) {
+		JSONValue value = entry.get(key);
+		return value.isString() ? value.asString() : "";
+	}
+
+	public string semantics(FeNativeBinding binding, string root, string target, Vector<string> arguments) {
+		string module = FeNativeHeaderDescriptions.relative(binding.module, root);
+		string digest = SHA256.digest(self.sourceFiles.readRequired(binding.header).replace("\r\n", "\n"));
+		bool stale = false;
+		JSONValue? entries = self.entries(root);
+		if (entries == null) { return ""; }
+		for index in range(entries.length) {
+			JSONValue entry = entries.at(index);
+			if (!entry.isObject() || self.text(entry, "module") != module || self.text(entry, "target") != target) { continue; }
+			if (self.text(entry, "header") == digest && self.matches(entry.get("arguments"), arguments) && entry.get("semantics").isString()) { return entry.get("semantics").asString(); }
+			stale = true;
+		}
+		if (stale) { self.error = "btrc.headers does not match this header or its arguments for " + target + "; regenerate it with a header reader (make native-headers) or set BTRC_NATIVE_HEADER_READER"; }
+		else { self.error = "typed header imports for " + target + " need BTRC_NATIVE_HEADER_READER or a btrc.headers entry (make native-headers)"; }
+		return "";
+	}
+}
+
 class FeNativeDeclarationImporter {
 	private SHA256 resolvedIdentity = SHA256();
 	private FeSourceFileReader sourceFiles;
@@ -517,8 +604,9 @@ class FeNativeDeclarationImporter {
 			}
 		}
 		string reader = Environment.get("BTRC_NATIVE_HEADER_READER", "");
-		if (reader.isEmpty()) { plan.requireResolvedBindings(); }
-		string readerIdentity = PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "";
+		/* Without a reader, each package's btrc.headers answers the reads. */
+		bool described = reader.isEmpty();
+		string readerIdentity = described ? "described\x1f" + FeNativeHeaderDescriptions.schema() : (PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "");
 		self.lastReaderIdentity = readerIdentity;
 		self.cacheable = !readerIdentity.isEmpty();
 		self.resolvedIdentity.appendText(readerIdentity);
@@ -527,11 +615,15 @@ class FeNativeDeclarationImporter {
 		 * canonical cc1 triple. */
 		GeneratedTargetRow row = plan.target.row();
 		self.state.pointerBits = row.sizeofPointer * 8;
-		string requested = Environment.get("BTRC_NATIVE_TARGET", "");
-		if (requested != row.triple && !row.tripleAliases.contains(requested)) { throw "native imports for " + row.label + " require BTRC_NATIVE_TARGET " + row.triple; }
 		string target = row.triple;
-		string sysroot = Environment.get("BTRC_NATIVE_SYSROOT", "");
-		string sysrootIdentity = FeNativeSysroot(row, sysroot).validate();
+		string sysroot = FeNativeHeaderDescriptions.sysrootMark();
+		string sysrootIdentity = "";
+		if (!described) {
+			string requested = Environment.get("BTRC_NATIVE_TARGET", "");
+			if (requested != row.triple && !row.tripleAliases.contains(requested)) { throw "native imports for " + row.label + " require BTRC_NATIVE_TARGET " + row.triple; }
+			sysroot = Environment.get("BTRC_NATIVE_SYSROOT", "");
+			sysrootIdentity = FeNativeSysroot(row, sysroot).validate();
+		}
 		self.lastSysrootIdentity = sysrootIdentity;
 		/* The link plan records which sysroot the headers were read through. */
 		plan.sysrootIdentity = sysrootIdentity;
@@ -549,10 +641,17 @@ class FeNativeDeclarationImporter {
 		}
 		Vector<FeNativeBinding> allBindings = bindings;
 		bindings = headerBindings;
+		var descriptions = FeNativeHeaderDescriptions(self.sourceFiles);
+		Map<string, string> roots = {};
+		for package in plan.packages { roots.put(package.name, package.root); }
 		for index in range(bindings.length) {
 			var binding = bindings.get(index);
 			self.state.module = binding.module;
 			if (binding.language != "c" && binding.language != "objective-c" && binding.language != "c++") { self.state.fail("Objective-C++ call adapters are not implemented"); }
+			if (described) {
+				commands.push(FeNativeHeaderDescriptions.arguments(self.readerArguments(binding, plan, target, sysroot), roots.get(binding.packageName)));
+				continue;
+			}
 			if (self.headerReader == null) { self.state.fail("SDK header scanning is unavailable in this compiler host build"); }
 			var arguments = self.readerArguments(binding, plan, target, sysroot);
 			commands.push(arguments);
@@ -564,13 +663,17 @@ class FeNativeDeclarationImporter {
 			groups.get(key).push(index);
 		}
 
-		Map<string, FeNativeHeaderRead> prepared = useCache ? self.prepareReaders(reader, commands, groups) : {};
+		Map<string, FeNativeHeaderRead> prepared = useCache && !described ? self.prepareReaders(reader, commands, groups) : {};
 		BtrccPhaseTimer.mark("n-prepare");
 
 		for index in range(bindings.length) {
 			var binding = bindings.get(index);
 			self.state.module = binding.module;
-			string response = self.readHeader(index, reader, commands, groups, prepared, pending, responses);
+			string response = "";
+			if (described) {
+				response = descriptions.semantics(binding, roots.get(binding.packageName), target, commands.get(index));
+				if (response.isEmpty()) { self.state.fail(descriptions.error); }
+			} else { response = self.readHeader(index, reader, commands, groups, prepared, pending, responses); }
 			string respHash = BtrccFastDigest.digest(response);
 			string readerHash = BtrccFastDigest.digest(reader);
 			self.resolvedIdentity.appendText(respHash);
