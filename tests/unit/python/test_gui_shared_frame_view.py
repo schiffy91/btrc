@@ -333,7 +333,12 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
         width, height, rgba = decode_png_rgba(screenshot)
         scale = width // 640
         assert scale >= 1 and height == 320 * scale, (width, height)
-        for x, y, color in ((64, 64, (255, 0, 0)), (560, 64, (255, 0, 0)), (64, 256, (0, 0, 255)), (560, 280, (0, 255, 0))):
+        for x, y, color in (
+            (64, 64, (255, 0, 0)),
+            (560, 64, (255, 0, 0)),
+            (64, 256, (0, 0, 255)),
+            (560, 280, (0, 255, 0)),
+        ):
             offset = (y * scale * width + x * scale) * 4
             assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
         (tmp_path / "finish").touch()

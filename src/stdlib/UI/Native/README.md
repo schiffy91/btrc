@@ -420,8 +420,16 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   `zwp_linux_dmabuf_v1` (version 3 `modifier` events or the version 4 default
   feedback) when the compositor advertises its format and modifier and offers
   `wp_viewporter` and `wl_subcompositor`. It shows on a child surface above
-  the window's own content and is not part of `GUI.capture`. A buffer the
-  compositor does not advertise or refuses is rejected.
+  the window's own content. `GUI.capture` and the app driver's screenshot
+  read such a frame back through `Library.GPU`'s Vulkan DMA-BUF import
+  (`Linux/Wayland/SharedFrameCapture.c`) and draw it in the view's place, in
+  scene order, so a control attached after the view covers it in the capture
+  even though the child surface is on top on screen. The capture reads the
+  four 8-bit RGB formats on the first Vulkan device that imports the
+  buffer's modifier; when none does (NVIDIA's compressed block-linear
+  layouts, which its Vulkan driver does not list) the capture fails instead
+  of leaving a hole. A buffer the compositor does not advertise or refuses
+  is rejected.
 - `Canvas2DView` (`Linux/Wayland/Canvas2D.c`, `Canvas2DRaster.c`) rasterizes a
   recorded drawing in memory when the drawing, the view's size or the scale
   changes, and the software scene composes the kept pixels.
