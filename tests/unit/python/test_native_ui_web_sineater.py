@@ -692,6 +692,7 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
         if b.operating_systems == ("web",)
     ]
     assert sorted({Path(binding.header).name for binding in web_bindings}) == [
+        "WebAccessibility.h",
         "WebDom.h",
         "WebDomCanvas2D.h",
         "WebDomFrame.h",
@@ -791,6 +792,10 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
     text = text.replace('implementation = "Shim.GUIProvider"', 'implementation = "DomHost.WebApplication"')
     text = text.replace('implementation = "MacOS.WebViewProvider"', 'implementation = "DomHost.WebView"')
     text = text.replace('implementation = "Shim.WebViewProvider"', 'implementation = "DomHost.WebView"')
+    # The overlay's DOM host also answers the accessibility and text input bridges on every host.
+    for bridge in ("AccessibilityProvider", "TextInputProvider"):
+        for host in ("MacOS", "Shim"):
+            text = text.replace(f'implementation = "{host}.{bridge}"', f'implementation = "DomHost.Web{bridge}"')
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
     # Also expose host test/mock helpers inside the overlay test package so BTRC test code can drive events/mocks.
@@ -813,6 +818,8 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
         '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "MaterialView"\nimplementation = "DomHost.WebMaterialView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "AccessibilityBridge"\nimplementation = "DomHost.WebAccessibilityProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "TextInputBridge"\nimplementation = "DomHost.WebTextInputProvider"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

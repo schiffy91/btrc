@@ -55,7 +55,11 @@ PLATFORM_SOURCES = tuple(
         "TextField",
         "AccessibleField",
     )
-) + (ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c", ROOT / "src/stdlib/Core/Text/Unicode/Grapheme.c")
+) + (
+    ROOT / "src/stdlib/UI/Native/Shim/ShimAccessibility.c",
+    ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c",
+    ROOT / "src/stdlib/Core/Text/Unicode/Grapheme.c",
+)
 SYSTEM_TEXT = ROOT / "src/stdlib/UI/Fonts/Linux/Fonts/SystemText.c"
 
 
