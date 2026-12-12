@@ -1,0 +1,11 @@
+PASS: a spring reaches the same point at 60 and 240 Hz and stops exactly on its target
+PASS: a moved element springs from its old place and its children move with it
+PASS: an element sharing a transition id starts where the old one was and settles exactly
+PASS: with reduced motion a moved element jumps to its place
+PASS: Tab order, an arrow-key group that remembers its member, and a modal trap that hands focus back
+PASS: the focus ring is drawn around the focused element
+PASS: a tap waits for a double tap, a drag goes to the ancestor that drags, and a held press is a long press only
+PASS: a card dragged onto a bin is dropped there and its source hears the move
+PASS: a measured slot offers its room down, takes its content's size up, and remeasures only when the room changes
+PASS: commands mirror for right-to-left layouts and Arabic reads right to left
+PASS: an accessibility description takes frames from the layout and announces live changes

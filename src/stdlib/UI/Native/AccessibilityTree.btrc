@@ -1,0 +1,389 @@
+//! A description of drawn elements for assistive technology: each element's
+//! role, label, value, state and frame, and the announcements a live region
+//! makes.
+//!
+//! A view that draws its own elements (a GPU view under `UISurface`) has
+//! nothing the platform can read. Each frame the content describes what it
+//! drew: `begin`, one `add` per element in tree order (a parent before its
+//! children), then `end`. `AccessibilityBridge` hands the description to the
+//! platform's accessibility API and sends assistive actions back.
+//!
+//! An element's key is the caller's stable number for it (a layout id
+//! works) and must not be negative. A node marked `live` is a live region:
+//! when its label or value changes between descriptions, the change is
+//! announced, politely or at once.
+//!
+//! @example
+//!     import Library.UI.Native.AccessibilityTree;
+//!
+//!     var tree = AccessibilityTree();
+//!     for (int frame = 0; frame < 2; frame++) {
+//!     	tree.begin();
+//!     	var status = tree.add(1LL, ACCESSIBLE_TEXT, "Status");
+//!     	status.value = frame == 0 ? "Idle" : "Saved";
+//!     	status.live = ACCESSIBLE_LIVE_POLITE;
+//!     	var save = tree.add(2LL, ACCESSIBLE_BUTTON, "Save");
+//!     	save.frame(10.0, 40.0, 80.0, 30.0);
+//!     	tree.end();
+//!     }
+//!     if (tree.length != 2 || tree.announcementCount != 1 || tree.announcement(0) != "Status Saved") { return 1; }
+
+import Library.Core.Collections.Vector;
+
+/// What a drawn element is, to assistive technology.
+enum AccessibleRole {
+	/// A container with no role of its own.
+	ACCESSIBLE_GROUP = 0,
+	/// Something that acts when pressed.
+	ACCESSIBLE_BUTTON = 1,
+	/// A box that is checked, unchecked or mixed.
+	ACCESSIBLE_CHECKBOX = 2,
+	/// One choice of several.
+	ACCESSIBLE_RADIO = 3,
+	/// An on and off switch.
+	ACCESSIBLE_SWITCH = 4,
+	/// A value between a minimum and a maximum.
+	ACCESSIBLE_SLIDER = 5,
+	/// Text to read.
+	ACCESSIBLE_TEXT = 6,
+	/// Text to edit.
+	ACCESSIBLE_TEXT_FIELD = 7,
+	/// A link.
+	ACCESSIBLE_LINK = 8,
+	/// An image; its label describes it.
+	ACCESSIBLE_IMAGE = 9,
+	/// A list.
+	ACCESSIBLE_LIST = 10,
+	/// An item of a list.
+	ACCESSIBLE_LIST_ITEM = 11,
+	/// A heading.
+	ACCESSIBLE_HEADING = 12,
+	/// A tab of a tab list.
+	ACCESSIBLE_TAB = 13,
+	/// A row of tabs.
+	ACCESSIBLE_TAB_LIST = 14,
+	/// An item of a menu.
+	ACCESSIBLE_MENU_ITEM = 15,
+	/// A scrolling region.
+	ACCESSIBLE_SCROLL_AREA = 16,
+	/// Progress toward an end.
+	ACCESSIBLE_PROGRESS = 17,
+	/// A dialog.
+	ACCESSIBLE_DIALOG = 18
+};
+
+/// What assistive technology asks an element to do.
+enum AccessibleAction {
+	/// Nothing.
+	ACCESSIBLE_ACTION_NONE = 0,
+	/// Press it, as a click would.
+	ACCESSIBLE_ACTION_PRESS = 1,
+	/// Raise its value by a step.
+	ACCESSIBLE_ACTION_INCREMENT = 2,
+	/// Lower its value by a step.
+	ACCESSIBLE_ACTION_DECREMENT = 3,
+	/// Give it keyboard focus.
+	ACCESSIBLE_ACTION_FOCUS = 4,
+	/// Dismiss it, as Escape would.
+	ACCESSIBLE_ACTION_CANCEL = 5
+};
+
+/// How a live region's changes are announced.
+enum AccessibleLive {
+	/// Not a live region.
+	ACCESSIBLE_LIVE_OFF,
+	/// After what is being spoken.
+	ACCESSIBLE_LIVE_POLITE,
+	/// At once, interrupting.
+	ACCESSIBLE_LIVE_ASSERTIVE
+};
+
+/// One drawn element.
+class AccessibleNode {
+	/// The caller's stable number for the element, not negative.
+	public long long key = 0LL;
+	/// The parent's key, or -1 for a top-level element.
+	public long long parent = -1LL;
+	/// What it is.
+	public AccessibleRole role = ACCESSIBLE_GROUP;
+	/// Its name, as "Save".
+	public string label = "";
+	/// Its value as text, as a field's contents.
+	public string value = "";
+	/// What it does, when the label does not say.
+	public string hint = "";
+	/// Its frame in view points from the top left.
+	public double x = 0.0;
+	/// Its frame in view points from the top left.
+	public double y = 0.0;
+	/// Its frame's width in points.
+	public double width = 0.0;
+	/// Its frame's height in points.
+	public double height = 0.0;
+	/// Whether it can be used.
+	public bool enabled = true;
+	/// Whether it has keyboard focus.
+	public bool focused = false;
+	/// Whether it is selected, as a tab or a list item.
+	public bool selected = false;
+	/// Whether it is checked, as a checkbox or a switch.
+	public bool checked = false;
+	/// Whether a checkbox is partly checked.
+	public bool mixed = false;
+	/// Whether it can expand and collapse.
+	public bool expandable = false;
+	/// Whether it is expanded, when expandable.
+	public bool expanded = false;
+	/// Whether it has a numeric value from `minimum` to `maximum`.
+	public bool numeric = false;
+	/// The least numeric value.
+	public double minimum = 0.0;
+	/// The greatest numeric value.
+	public double maximum = 0.0;
+	/// The numeric value.
+	public double current = 0.0;
+	/// Whether changes to it are announced.
+	public AccessibleLive live = ACCESSIBLE_LIVE_OFF;
+
+	/// An empty node.
+	public AccessibleNode() {}
+
+	/// Sets the frame.
+	///
+	/// @param x the left edge in view points
+	/// @param y the top edge in view points
+	/// @param width the width in points
+	/// @param height the height in points
+	/// @returns the node
+	public AccessibleNode frame(double x, double y, double width, double height) {
+		self.x = x;
+		self.y = y;
+		self.width = width;
+		self.height = height;
+		return self;
+	}
+
+	/// Sets a numeric value and its range.
+	///
+	/// @param current the value
+	/// @param minimum the least value
+	/// @param maximum the greatest value
+	/// @returns the node
+	public AccessibleNode range(double current, double minimum, double maximum) {
+		self.numeric = true;
+		self.current = current;
+		self.minimum = minimum;
+		self.maximum = maximum;
+		return self;
+	}
+
+	/// The state as the bits the platform bridges read: 1 disabled, 2
+	/// focused, 4 selected, 8 checked, 16 mixed, 32 expanded, 64 collapsed,
+	/// 128 numeric.
+	///
+	/// @returns the bits
+	public int stateBits() {
+		int bits = 0;
+		if (!self.enabled) { bits |= 1; }
+		if (self.focused) { bits |= 2; }
+		if (self.selected) { bits |= 4; }
+		if (self.checked) { bits |= 8; }
+		if (self.mixed) { bits |= 16; }
+		if (self.expandable && self.expanded) { bits |= 32; }
+		if (self.expandable && !self.expanded) { bits |= 64; }
+		if (self.numeric) { bits |= 128; }
+		return bits;
+	}
+
+	/// Clears the node for reuse with a new identity, as `AccessibilityTree`
+	/// does each frame.
+	///
+	/// @param key the element's number
+	/// @param role what it is
+	/// @param label its name
+	/// @param parent the parent's key, or -1
+	public void describe(long long key, AccessibleRole role, string label, long long parent) {
+		self.key = key;
+		self.parent = parent;
+		self.role = role;
+		self.label = label;
+		self.value = "";
+		self.hint = "";
+		self.x = 0.0;
+		self.y = 0.0;
+		self.width = 0.0;
+		self.height = 0.0;
+		self.enabled = true;
+		self.focused = false;
+		self.selected = false;
+		self.checked = false;
+		self.mixed = false;
+		self.expandable = false;
+		self.expanded = false;
+		self.numeric = false;
+		self.minimum = 0.0;
+		self.maximum = 0.0;
+		self.current = 0.0;
+		self.live = ACCESSIBLE_LIVE_OFF;
+	}
+}
+
+/// Receives the actions assistive technology performs on drawn elements.
+interface IAccessibleActions {
+	/// Performs an action.
+	///
+	/// @param key the element's key
+	/// @param action what to do
+	/// @returns true when the element did it
+	bool accessibleAction(long long key, AccessibleAction action);
+}
+
+/// One frame's description of the drawn elements.
+class AccessibilityTree {
+	private Vector<AccessibleNode> _nodes = [];
+	private int _count = 0;
+	private Vector<long long> _liveKeys = [];
+	private Vector<string> _liveTexts = [];
+	private Vector<string> _announcements = [];
+	private Vector<bool> _assertive = [];
+	private bool _building = false;
+	/// Mirrors every frame across this width before the platform reads it,
+	/// for a surface drawn right to left; 0 leaves frames as they are.
+	public double mirrorWidth = 0.0;
+	/// How many descriptions have ended.
+	public int revision = 0;
+
+	/// An empty description.
+	public AccessibilityTree() {}
+
+	/// Starts a new description. Nodes from the last one are reused.
+	public void begin() {
+		self._count = 0;
+		self._announcements.clear();
+		self._assertive.clear();
+		self._building = true;
+	}
+
+	/// Adds an element after its parent.
+	///
+	/// @param key its stable number, not negative
+	/// @param role what it is
+	/// @param label its name
+	/// @param parent the parent's key, or -1 for a top-level element
+	/// @returns the node, to fill in
+	public AccessibleNode add(long long key, AccessibleRole role, string label, long long parent = -1LL) {
+		if (!self._building) { throw "AccessibilityTree: add between begin and end"; }
+		if (key < 0LL) { throw "AccessibilityTree: keys must not be negative"; }
+		if (self._count == self._nodes.length) { self._nodes.push(AccessibleNode()); }
+		var node = self._nodes.get(self._count);
+		node.describe(key, role, label, parent);
+		self._count++;
+		return node;
+	}
+
+	/// Queues an announcement for assistive technology to speak.
+	///
+	/// @param text what to say
+	/// @param assertive true to interrupt what is being spoken
+	public void announce(string text, bool assertive = false) {
+		self._announcements.push(text);
+		self._assertive.push(assertive);
+	}
+
+	/// Ends the description and queues an announcement for every live
+	/// region whose label or value changed since the last one.
+	public void end() {
+		self._building = false;
+		Vector<long long> keys = [];
+		Vector<string> texts = [];
+		for (int index = 0; index < self._count; index++) {
+			var node = self._nodes.get(index);
+			if (node.live == ACCESSIBLE_LIVE_OFF) { continue; }
+			string text = node.value == "" ? node.label : f"{node.label} {node.value}";
+			keys.push(node.key);
+			texts.push(text);
+			bool known = false;
+			for (int seen = 0; seen < self._liveKeys.length; seen++) {
+				if (self._liveKeys.get(seen) != node.key) { continue; }
+				known = true;
+				if (self._liveTexts.get(seen) != text) { self.announce(text, node.live == ACCESSIBLE_LIVE_ASSERTIVE); }
+			}
+			if (!known && self.revision > 0) { self.announce(text, node.live == ACCESSIBLE_LIVE_ASSERTIVE); }
+		}
+		self._liveKeys = keys;
+		self._liveTexts = texts;
+		self.revision++;
+	}
+
+	/// How many elements the description holds.
+	public int length {
+		get { return self._count; }
+	}
+
+	/// An element of the description.
+	///
+	/// @param index from 0 to `length - 1`
+	/// @returns the node
+	public AccessibleNode node(int index) {
+		if (index < 0 || index >= self._count) { throw "AccessibilityTree: node index out of range"; }
+		return self._nodes.get(index);
+	}
+
+	/// The element with a key.
+	///
+	/// @param key its number
+	/// @returns the node, or null
+	public AccessibleNode? find(long long key) {
+		for (int index = 0; index < self._count; index++) {
+			if (self._nodes.get(index).key == key) { return self._nodes.get(index); }
+		}
+		return null;
+	}
+
+	/// How many announcements the last description queued.
+	public int announcementCount {
+		get { return self._announcements.length; }
+	}
+
+	/// A queued announcement's text.
+	///
+	/// @param index from 0 to `announcementCount - 1`
+	/// @returns the text
+	public string announcement(int index) { return self._announcements.get(index); }
+
+	/// Whether a queued announcement interrupts.
+	///
+	/// @param index from 0 to `announcementCount - 1`
+	/// @returns true when assertive
+	public bool isAssertive(int index) { return self._assertive.get(index); }
+}
+
+/// An element as the platform's accessibility API reports it, read back
+/// for tests and audits.
+class ExposedAccessible {
+	/// The platform's role name, as `AXButton`.
+	public string role = "";
+	/// The platform's subrole name, or "".
+	public string subrole = "";
+	/// The label.
+	public string label = "";
+	/// The value as text.
+	public string value = "";
+	/// How deep it sits: 0 for a child of the view.
+	public int depth = 0;
+	/// Whether it can be used.
+	public bool enabled = true;
+	/// Whether it has focus.
+	public bool focused = false;
+	/// The frame on screen, in the platform's screen coordinates.
+	public double x = 0.0;
+	/// The frame on screen, in the platform's screen coordinates.
+	public double y = 0.0;
+	/// The frame's width.
+	public double width = 0.0;
+	/// The frame's height.
+	public double height = 0.0;
+
+	/// An empty reading.
+	public ExposedAccessible() {}
+}

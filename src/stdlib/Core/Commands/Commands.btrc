@@ -1,0 +1,792 @@
+//! The one way to run a command: `Commands` validates arguments, checks
+//! availability, stale revisions and confirmations, runs the handler,
+//! records undo history, and tells observers.
+//!
+//! It owns the document revision: a count that grows each time the
+//! document changes through it (an edit, an undo, a redo, a rollback) and
+//! never otherwise, so callers can send `expectRevision` and get `Stale`
+//! instead of acting on a document that moved on. When the application
+//! gives it an `IDocument`, it also keeps the document's digest after
+//! each change and refuses to undo or redo over a change made outside a
+//! command, because undoing a step recorded before it would silently
+//! revert the user's change. With `strict` set, as in QA builds, that
+//! throws instead.
+//!
+//! Continuous input runs as a session (`begin`, `update`, `commit`,
+//! `cancel`) that ends as one history step. Repeats with a coalescing key
+//! join one step within the history's window. `transaction` runs several
+//! commands as one atomic step: when any of them is rejected or throws,
+//! the edits already made are undone newest first.
+//!
+//! Every registry gets the built-in commands `history.undo`,
+//! `history.redo`, `history.list`, `commands.state` and, with a document,
+//! `document.digest`.
+//!
+//! @example
+//!     import Library.Core.Commands.Arguments;
+//!     import Library.Core.Commands.Command;
+//!     import Library.Core.Commands;
+//!     import Library.Core.Commands.UndoHistory;
+//!
+//!     class Counter { public int value = 0; }
+//!
+//!     class Step implements IEdit {
+//!     	private Counter _counter;
+//!     	private int _by;
+//!     	public Step(Counter counter, int by) { self._counter = counter; self._by = by; }
+//!     	public void undo() { self._counter.value -= self._by; }
+//!     	public void redo() { self._counter.value += self._by; }
+//!     	public long long sizeBytes() { return 16LL; }
+//!     	public bool merge(IEdit later) { return false; }
+//!     }
+//!
+//!     class Add implements ICommand {
+//!     	private Counter _counter;
+//!     	public Add(Counter counter) { self._counter = counter; }
+//!     	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+//!     	public CommandResult perform(CommandArguments args, CommandContext context) {
+//!     		int by = (int)args.integer("by");
+//!     		self._counter.value += by;
+//!     		return CommandResult.done(Step(self._counter, by));
+//!     	}
+//!     }
+//!
+//!     int main() {
+//!     	var counter = Counter();
+//!     	var commands = Commands();
+//!     	commands.registry.add(CommandSpec.edit("counter.add", "Add").argument(ArgumentSpec.integer("by")), Add(counter));
+//!     	commands.invoke("counter.add", JSONValue.parse("{\"by\": 5}"), COMMAND_SOURCE_SCRIPT);
+//!     	commands.undo();
+//!     	return counter.value == 0 && commands.history.canRedo ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.CommandRegistry;
+import Library.Core.Commands.UndoHistory;
+import Library.Core.Data.JSON;
+
+/// The document a dispatcher guards, when it can describe its own state.
+interface IDocument {
+	/// A digest of the document's whole content: equal digests mean equal
+	/// documents. Leave out view state such as zoom or selection, which
+	/// undo does not restore.
+	string digest();
+}
+
+/// What happened, for observers.
+enum CommandEventKind {
+	/// A command ran.
+	COMMAND_EVENT_PERFORMED = 0,
+	/// A step was undone.
+	COMMAND_EVENT_UNDONE = 1,
+	/// A step was redone.
+	COMMAND_EVENT_REDONE = 2,
+	/// A call was rejected, was stale, failed or needs confirmation.
+	COMMAND_EVENT_REJECTED = 3
+};
+
+/// One thing that happened in a dispatcher.
+class CommandEvent {
+	/// What happened.
+	public CommandEventKind kind;
+	/// The command, or the undone or redone step's command.
+	public string name;
+	/// The call's arguments, or JSON null for undo and redo.
+	public JSONValue args;
+	/// Where the call came from.
+	public CommandSource source;
+	/// The outcome.
+	public CommandOutcome outcome;
+
+	/// An event.
+	///
+	/// @param kind what happened
+	/// @param name the command
+	/// @param args the arguments
+	/// @param source where the call came from
+	/// @param outcome how it ended
+	public CommandEvent(CommandEventKind kind, string name, JSONValue args, CommandSource source, CommandOutcome outcome) {
+		self.kind = kind;
+		self.name = name;
+		self.args = args;
+		self.source = source;
+		self.outcome = outcome;
+	}
+}
+
+/// Hears what a dispatcher does: for menus to refresh, journals, autosave and telemetry.
+interface ICommandObserver {
+	/// Called after every invocation, undo and redo, including rejected ones.
+	void commandEvent(CommandEvent event);
+}
+
+/// The body of a transaction.
+interface ITransactionBody {
+	/// Invokes the transaction's commands on `commands`.
+	void run(Commands commands);
+}
+
+/// A pending confirmation for a destructive command.
+class CommandConfirmation {
+	/// The command.
+	public string name;
+	/// The arguments, as compact JSON.
+	public string args;
+	/// The revision the confirmation is for.
+	public long long revision;
+
+	/// A confirmation.
+	///
+	/// @param name the command
+	/// @param args the arguments
+	/// @param revision the revision
+	public CommandConfirmation(string name, string args, long long revision) {
+		self.name = name;
+		self.args = args;
+		self.revision = revision;
+	}
+}
+
+/// A continuous interaction (a drag, a scrub, a pinch) that ends as one
+/// history step. Previewing handlers show each update without recording
+/// it; other handlers perform each update and the session merges their
+/// edits.
+class CommandSession {
+	private Commands _commands;
+	private CommandEntry _entry;
+	private CommandSource _source;
+	private HistoryStep? _step = null;
+	private bool _previewed = false;
+	private ISnapshot? _before = null;
+	/// Whether the session is still open.
+	public bool open = true;
+
+	/// A session; `Commands.begin` makes it.
+	///
+	/// @param commands the dispatcher
+	/// @param entry the command
+	/// @param source where the interaction comes from
+	public CommandSession(Commands commands, CommandEntry entry, CommandSource source) {
+		self._commands = commands;
+		self._entry = entry;
+		self._source = source;
+		var snapshots = entry.spec.snapshotSource;
+		if (snapshots != null) { self._before = snapshots.capture(); }
+	}
+
+	/// The command's name.
+	public string name {
+		get { return self._entry.spec.name; }
+	}
+
+	/// Shows the interaction at `args`.
+	///
+	/// @param args the arguments so far
+	/// @returns done, or why the update was rejected
+	public CommandOutcome update(JSONValue? args) {
+		if (!self.open) { return CommandOutcome.rejected("the session has ended"); }
+		var spec = self._entry.spec;
+		string? problem = spec.validate(args);
+		if (problem != null) { return CommandOutcome.rejected(problem); }
+		var values = spec.complete(args);
+		var preview = self._entry.preview;
+		if (preview != null) {
+			preview.preview(values, CommandContext(self._source, true));
+			self._previewed = true;
+			return self._commands.settled(OUTCOME_DONE);
+		}
+		return self.perform(values);
+	}
+
+	private CommandOutcome perform(CommandArguments values) {
+		var command = self._entry.command;
+		if (command == null) { return CommandOutcome.rejected(f"{self.name} cannot run"); }
+		var result = command.perform(values, CommandContext(self._source, true));
+		if (result.rejected) { return CommandOutcome.rejected(result.reason); }
+		var edit = result.edit;
+		var snapshots = self._entry.spec.snapshotSource;
+		var before = self._before;
+		if (edit == null && snapshots != null && before != null) { edit = SnapshotEdit(snapshots, before, snapshots.capture()); }
+		if (edit != null) {
+			var step = self._step;
+			if (step == null) {
+				var spec = self._entry.spec;
+				step = self._commands.history.open(spec.title, spec.caption, spec.name);
+				step.source = CommandSources.name(self._source);
+				self._step = step;
+			}
+			step.absorb(edit);
+			step.selection = result.selection;
+			self._commands.changed();
+		}
+		var outcome = self._commands.settled(OUTCOME_DONE);
+		var value = result.value;
+		if (value != null) { outcome.result = value; }
+		return outcome;
+	}
+
+	/// Ends the interaction at `args` as one history step.
+	///
+	/// @param args the final arguments
+	/// @returns the outcome; a rejection cancels the session
+	public CommandOutcome commit(JSONValue? args) {
+		if (!self.open) { return CommandOutcome.rejected("the session has ended"); }
+		var spec = self._entry.spec;
+		string? problem = spec.validate(args);
+		if (problem != null) {
+			self.cancel();
+			return CommandOutcome.rejected(problem);
+		}
+		var preview = self._entry.preview;
+		if (preview != null && self._previewed) {
+			preview.cancelPreview(CommandContext(self._source, true));
+			self._previewed = false;
+		}
+		var outcome = CommandOutcome.failed("");
+		try {
+			outcome = self.perform(spec.complete(args));
+		} catch (string error) {
+			self.cancel();
+			return self._commands.report(spec.name, args, self._source, CommandOutcome.failed(error));
+		}
+		if (!outcome.ok()) {
+			self.cancel();
+			return self._commands.report(spec.name, args, self._source, outcome);
+		}
+		self.open = false;
+		self._commands.sessionEnded(self);
+		var step = self._step;
+		if (step != null) { self._commands.recordStep(step); }
+		return self._commands.report(spec.name, args, self._source, self._commands.settled(OUTCOME_DONE));
+	}
+
+	/// Abandons the interaction: removes the preview, or undoes the updates, newest first.
+	public void cancel() {
+		if (!self.open) { return; }
+		self.open = false;
+		self._commands.sessionEnded(self);
+		var preview = self._entry.preview;
+		if (preview != null && self._previewed) { preview.cancelPreview(CommandContext(self._source, true)); }
+		var step = self._step;
+		if (step == null) { return; }
+		for (int index = step.edits.length - 1; index >= 0; index--) { step.edits.get(index).undo(); }
+		self._step = null;
+		self._commands.changed();
+	}
+}
+
+/// The dispatcher: the only way commands run and the only writer of the
+/// document revision and its history.
+class Commands {
+	/// The commands offered.
+	public CommandRegistry registry;
+	/// The document's undo history.
+	public UndoHistory history;
+	/// The document, when it can give a digest; null skips the outside-change check.
+	public IDocument? document = null;
+	/// Whether a change made outside a command throws (for QA) instead of refusing the undo.
+	public bool strict = false;
+	private long long _revision = 0LL;
+	private string _digest = "";
+	private Vector<ICommandObserver> _observers = [];
+	private Map<string, CommandConfirmation> _confirmations = {};
+	private unsigned long long _confirmationCount = 0ULL;
+	private CommandSession? _session = null;
+	private HistoryStep? _transaction = null;
+	private int _transactionDepth = 0;
+	private string _transactionFailure = "";
+
+	/// A dispatcher with an empty registry and history, holding the built-in commands.
+	///
+	/// @param document the document, or null
+	public Commands(IDocument? document = null) {
+		self.registry = CommandRegistry();
+		self.history = UndoHistory();
+		self.document = document;
+		self.registry.add(CommandSpec.edit("history.undo", "Undo").describe("Undoes the last step."), HistoryCommand(self, false));
+		self.registry.add(CommandSpec.edit("history.redo", "Redo").describe("Redoes the last undone step."), HistoryCommand(self, true));
+		self.registry.addQuery(CommandSpec.query("history.list", "History").describe("Lists the undo and redo steps, the position and whether the document is dirty."), HistoryList(self));
+		self.registry.addQuery(CommandSpec.query("commands.state", "Command State").describe("Lists every command with whether it is enabled, visible and checked."), StateList(self));
+		self.registry.addQuery(CommandSpec.query("document.digest", "Document Digest").describe("A digest of the document's content and its revision; equal digests mean equal documents."), DigestQuery(self));
+		self.resetDigest();
+	}
+
+	/// The document revision: it grows each time the document changes through this dispatcher.
+	public long long revision {
+		get { return self._revision; }
+	}
+
+	/// Adds an observer.
+	///
+	/// @param observer who hears every event
+	public void observe(ICommandObserver observer) { self._observers.push(observer); }
+
+	/// Rereads the document's digest, as after loading it.
+	public void resetDigest() {
+		var document = self.document;
+		self._digest = document == null ? "" : document.digest();
+	}
+
+	/// The document's current digest, or "" without a document.
+	///
+	/// @returns the digest
+	public string digest() {
+		var document = self.document;
+		return document == null ? "" : document.digest();
+	}
+
+	/// Records that the document changed through this dispatcher. Handlers never call this.
+	public void changed() {
+		self._revision++;
+		self._confirmations.clear();
+		self.resetDigest();
+	}
+
+	/// An outcome of `kind` stamped with the current position and revision.
+	///
+	/// @param kind how it ended
+	/// @returns the outcome
+	public CommandOutcome settled(CommandOutcomeKind kind) {
+		var outcome = CommandOutcome(kind);
+		outcome.position = self.history.position;
+		outcome.revision = self._revision;
+		return outcome;
+	}
+
+	/// Tells observers about a call and returns its outcome.
+	///
+	/// @param name the command
+	/// @param args the arguments
+	/// @param source where the call came from
+	/// @param outcome how it ended
+	/// @returns `outcome`
+	public CommandOutcome report(string name, JSONValue? args, CommandSource source, CommandOutcome outcome) {
+		outcome.position = self.history.position;
+		outcome.revision = self._revision;
+		var kind = outcome.kind == OUTCOME_DONE || outcome.kind == OUTCOME_PENDING ? COMMAND_EVENT_PERFORMED : COMMAND_EVENT_REJECTED;
+		var event = CommandEvent(kind, name, args ?? JSONValue.makeObject(), source, outcome);
+		for observer in self._observers { observer.commandEvent(event); }
+		return outcome;
+	}
+
+	/// Records a finished step: the step joins the open transaction, or the history.
+	///
+	/// @param step the step
+	public void recordStep(HistoryStep step) {
+		step.revision = self._revision;
+		var open = self._transaction;
+		if (open != null) {
+			for edit in step.edits { open.edits.push(edit); }
+			if (step.selection != null) { open.selection = step.selection; }
+			return;
+		}
+		self.history.record(step);
+	}
+
+	/// Notes that `session` ended.
+	///
+	/// @param session the session
+	public void sessionEnded(CommandSession session) {
+		if (self._session == session) { self._session = null; }
+	}
+
+	private string confirmationToken(string name, string args) {
+		self._confirmationCount++;
+		unsigned long long hash = 14695981039346656037ULL;
+		string material = f"{name}\n{args}\n{self._revision}\n{self._confirmationCount}";
+		for (int index = 0; index < material.length; index++) {
+			hash = hash ^ (unsigned long long)(unsigned char)material[index];
+			hash = hash * 1099511628211ULL;
+		}
+		return f"confirm-{self._confirmationCount}-{hash}";
+	}
+
+	/// Runs a command.
+	///
+	/// @param name the command
+	/// @param args its arguments as a JSON object, or null for none
+	/// @param source where the call comes from
+	/// @param expectRevision the revision the caller saw, or -1 not to check
+	/// @param confirmation the token a destructive command's first call returned, or ""
+	/// @returns the outcome
+	public CommandOutcome invoke(string name, JSONValue? args = null, CommandSource source = COMMAND_SOURCE_INTERNAL, long long expectRevision = -1LL, string confirmation = "") {
+		var entry = self.registry.entry(name);
+		if (entry == null) { return self.report(name, args, source, CommandOutcome.rejected(f"no command named {name}")); }
+		var spec = entry.spec;
+		if (self._transactionDepth > 0 && !self._transactionFailure.isEmpty()) {
+			return self.report(name, args, source, CommandOutcome.rejected("the transaction has already failed"));
+		}
+		if (expectRevision >= 0LL && expectRevision != self._revision) {
+			var stale = self.settled(OUTCOME_STALE);
+			stale.reason = f"the document is at revision {self._revision}, not {expectRevision}";
+			return self.failInTransaction(self.report(name, args, source, stale));
+		}
+		string? problem = spec.validate(args);
+		if (problem != null) { return self.failInTransaction(self.report(name, args, source, CommandOutcome.rejected(problem))); }
+		var values = spec.complete(args);
+		if (name == "history.undo") { return self.undo(source); }
+		if (name == "history.redo") { return self.redo(source); }
+
+		var reader = entry.query;
+		if (reader != null) {
+			var answer = self.settled(OUTCOME_DONE);
+			try {
+				answer.result = reader.read(values);
+			} catch (string error) {
+				return self.report(name, args, source, CommandOutcome.failed(error));
+			}
+			return self.report(name, args, source, answer);
+		}
+
+		var availability = entry.availability(values);
+		if (!availability.isEnabled()) {
+			return self.failInTransaction(self.report(name, args, source, CommandOutcome.rejected(availability.reason.isEmpty() ? f"{name} is not available" : availability.reason)));
+		}
+
+		if (spec.kind == COMMAND_DESTRUCTIVE) {
+			string encoded = values.encoded();
+			if (confirmation.isEmpty() || !self._confirmations.has(confirmation)) {
+				string token = self.confirmationToken(name, encoded);
+				self._confirmations.put(token, CommandConfirmation(name, encoded, self._revision));
+				var ask = self.settled(OUTCOME_NEEDS_CONFIRMATION);
+				ask.token = token;
+				ask.reason = spec.summary.isEmpty() ? spec.title : spec.summary;
+				return self.report(name, args, source, ask);
+			}
+			var pending = self._confirmations.get(confirmation);
+			self._confirmations.remove(confirmation);
+			if (pending.name != name || pending.args != encoded || pending.revision != self._revision) {
+				return self.report(name, args, source, CommandOutcome.rejected("the confirmation is for another call"));
+			}
+		}
+
+		return self.run(entry, values, args, source);
+	}
+
+	private CommandOutcome failInTransaction(CommandOutcome outcome) {
+		if (self._transactionDepth > 0 && self._transactionFailure.isEmpty() && !outcome.ok()) {
+			self._transactionFailure = outcome.reason.isEmpty() ? outcome.status() : outcome.reason;
+		}
+		return outcome;
+	}
+
+	private CommandOutcome run(CommandEntry entry, CommandArguments values, JSONValue? args, CommandSource source) {
+		var spec = entry.spec;
+		var command = entry.command;
+		if (command == null) { return self.report(spec.name, args, source, CommandOutcome.rejected(f"{spec.name} cannot run")); }
+		var snapshots = spec.snapshotSource;
+		ISnapshot? before = null;
+		bool records = spec.kind == COMMAND_EDIT || spec.kind == COMMAND_DESTRUCTIVE;
+		if (snapshots != null && records) { before = snapshots.capture(); }
+		var result = CommandResult();
+		try {
+			result = command.perform(values, CommandContext(source, self._transactionDepth > 0));
+		} catch (string error) {
+			if (before != null) { before.restore(); }
+			return self.failInTransaction(self.report(spec.name, args, source, CommandOutcome.failed(error)));
+		}
+		if (result.rejected) { return self.failInTransaction(self.report(spec.name, args, source, CommandOutcome.rejected(result.reason))); }
+		var edit = result.edit;
+		if (edit == null && snapshots != null && before != null) { edit = SnapshotEdit(snapshots, before, snapshots.capture()); }
+
+		if (records) {
+			self.changed();
+			if (edit != null) {
+				self.recordEdit(spec, values, source, edit, result.selection);
+			} else if (spec.kind == COMMAND_DESTRUCTIVE && self._transactionDepth == 0) {
+				var barrier = self.history.open(spec.title, spec.caption, spec.name);
+				barrier.barrier = true;
+				barrier.source = CommandSources.name(source);
+				barrier.revision = self._revision;
+				self.history.record(barrier);
+			}
+		} else {
+			/* View and action commands are not steps, but they ran through
+			 * the dispatcher, so what they changed is not an outside change. */
+			self.resetDigest();
+		}
+		var outcome = self.settled(result.job.isEmpty() ? OUTCOME_DONE : OUTCOME_PENDING);
+		outcome.job = result.job;
+		var value = result.value;
+		if (value != null) { outcome.result = value; }
+		outcome.selection = result.selection;
+		return self.report(spec.name, args, source, outcome);
+	}
+
+	private void recordEdit(CommandSpec spec, CommandArguments values, CommandSource source, IEdit edit, JSONValue? selection) {
+		var open = self._transaction;
+		if (open != null) {
+			open.edits.push(edit);
+			if (selection != null) { open.selection = selection; }
+			return;
+		}
+		string key = spec.coalescingKey(values);
+		var last = self.history.joinable(spec.name, key);
+		if (last != null) {
+			last.absorb(edit);
+			last.revision = self._revision;
+			if (selection != null) { last.selection = selection; }
+			self.history.joined(last);
+			return;
+		}
+		var step = self.history.open(spec.title, spec.caption, spec.name);
+		step.key = key;
+		step.source = CommandSources.name(source);
+		step.selection = selection;
+		step.edits.push(edit);
+		step.revision = self._revision;
+		self.history.record(step);
+	}
+
+	/// Starts a continuous interaction with `name`. Only one session is
+	/// open at a time; starting another cancels the first.
+	///
+	/// @param name the command; an edit
+	/// @param source where the interaction comes from
+	/// @returns the session, or null when the command is unknown, not an edit, or unavailable
+	public CommandSession? begin(string name, CommandSource source = COMMAND_SOURCE_GESTURE) {
+		var entry = self.registry.entry(name);
+		if (entry == null || entry.spec.kind != COMMAND_EDIT || !entry.availability(null).isEnabled()) { return null; }
+		var open = self._session;
+		if (open != null) { open.cancel(); }
+		var session = CommandSession(self, entry, source);
+		self._session = session;
+		return session;
+	}
+
+	/// Runs `body`'s commands as one atomic step titled `title`.
+	/// Transactions nest; the outermost names the step. When any inner
+	/// command is rejected or the body throws, every edit already made
+	/// is undone, newest first, and nothing is recorded.
+	///
+	/// @param title the step's name
+	/// @param body the commands
+	/// @param source where the transaction comes from
+	/// @returns done, or why it rolled back
+	public CommandOutcome transaction(string title, ITransactionBody body, CommandSource source = COMMAND_SOURCE_INTERNAL) {
+		if (self._transactionDepth > 0) {
+			self._transactionDepth++;
+			try {
+				body.run(self);
+			} catch (string error) {
+				if (self._transactionFailure.isEmpty()) { self._transactionFailure = error; }
+			}
+			self._transactionDepth--;
+			return self._transactionFailure.isEmpty() ? self.settled(OUTCOME_DONE) : CommandOutcome.rejected(self._transactionFailure);
+		}
+		var open = self.history.open(title, title, "transaction");
+		open.source = CommandSources.name(source);
+		self._transaction = open;
+		self._transactionDepth = 1;
+		self._transactionFailure = "";
+		try {
+			body.run(self);
+		} catch (string error) {
+			if (self._transactionFailure.isEmpty()) { self._transactionFailure = error; }
+		}
+		self._transaction = null;
+		self._transactionDepth = 0;
+		string failure = self._transactionFailure;
+		self._transactionFailure = "";
+		if (!failure.isEmpty()) {
+			for (int index = open.edits.length - 1; index >= 0; index--) { open.edits.get(index).undo(); }
+			if (open.edits.length > 0) { self.changed(); }
+			return self.report(title, null, source, CommandOutcome.rejected(f"{title} rolled back: {failure}"));
+		}
+		if (open.edits.length > 0) {
+			open.revision = self._revision;
+			self.history.record(open);
+		}
+		return self.report(title, null, source, self.settled(OUTCOME_DONE));
+	}
+
+	private string? outsideChange() {
+		var document = self.document;
+		if (document == null) { return null; }
+		if (document.digest() == self._digest) { return null; }
+		string message = "the document changed outside a command since the last step; undoing would revert that change";
+		if (self.strict) { throw f"Commands: {message}"; }
+		return message;
+	}
+
+	private CommandOutcome replay(bool redo, CommandSource source) {
+		var open = self._session;
+		if (open != null) {
+			open.cancel();
+			if (!redo) { return self.reportStep(COMMAND_EVENT_UNDONE, "", source, self.settled(OUTCOME_DONE)); }
+		}
+		if (self._transactionDepth > 0) { return CommandOutcome.rejected("undo and redo wait for the transaction to end"); }
+		string? outside = self.outsideChange();
+		if (outside != null) { return self.reportStep(COMMAND_EVENT_REJECTED, "", source, CommandOutcome.rejected(outside)); }
+		if (redo ? !self.history.canRedo : !self.history.canUndo) {
+			var top = self.history.nextUndo;
+			string reason = redo ? "there is nothing to redo" : (top != null && top.barrier ? f"{top.title} cannot be undone" : "there is nothing to undo");
+			return self.reportStep(COMMAND_EVENT_REJECTED, "", source, CommandOutcome.rejected(reason));
+		}
+		HistoryStep? next = redo ? self.history.nextRedo : self.history.nextUndo;
+		if (next == null) { return CommandOutcome.rejected("there is no step"); }
+		HistoryStep step = next;
+		int done = 0;
+		try {
+			if (redo) {
+				for edit in step.edits {
+					edit.redo();
+					done++;
+				}
+			} else {
+				for (int index = step.edits.length - 1; index >= 0; index--) {
+					step.edits.get(index).undo();
+					done++;
+				}
+			}
+		} catch (string error) {
+			if (redo) {
+				for (int index = done - 1; index >= 0; index--) { step.edits.get(index).undo(); }
+			} else {
+				for (int index = step.edits.length - done; index < step.edits.length; index++) { step.edits.get(index).redo(); }
+			}
+			return self.reportStep(COMMAND_EVENT_REJECTED, step.command, source, CommandOutcome.failed(error));
+		}
+		if (redo) { self.history.moveToUndo(); } else { self.history.moveToRedo(); }
+		self.changed();
+		var outcome = self.settled(OUTCOME_DONE);
+		outcome.selection = step.selection;
+		outcome.result = JSONValue.makeString(step.title);
+		return self.reportStep(redo ? COMMAND_EVENT_REDONE : COMMAND_EVENT_UNDONE, step.command, source, outcome);
+	}
+
+	private CommandOutcome reportStep(CommandEventKind kind, string name, CommandSource source, CommandOutcome outcome) {
+		outcome.position = self.history.position;
+		outcome.revision = self._revision;
+		var event = CommandEvent(kind, name, JSONValue.makeNull(), source, outcome);
+		for observer in self._observers { observer.commandEvent(event); }
+		return outcome;
+	}
+
+	/// Undoes the last step; an open session is cancelled instead.
+	///
+	/// @param source where the call comes from
+	/// @returns done with the step's title and selection, or why not
+	public CommandOutcome undo(CommandSource source = COMMAND_SOURCE_INTERNAL) { return self.replay(false, source); }
+
+	/// Redoes the last undone step.
+	///
+	/// @param source where the call comes from
+	/// @returns done with the step's title and selection, or why not
+	public CommandOutcome redo(CommandSource source = COMMAND_SOURCE_INTERNAL) { return self.replay(true, source); }
+
+	/// Records that the document was saved: it is clean until the history moves off this position.
+	public void markSaved() { self.history.markSaved(); }
+
+	/// Whether a transaction is running.
+	public bool inTransaction {
+		get { return self._transactionDepth > 0; }
+	}
+
+	/// Whether the document differs from its last save.
+	public bool isDirty {
+		get { return self.history.isDirty; }
+	}
+
+	/// Forgets the history, as when the document closes or another one loads, and rereads the digest.
+	public void reset() {
+		var open = self._session;
+		if (open != null) { open.cancel(); }
+		self.history.clear();
+		self._confirmations.clear();
+		self.resetDigest();
+	}
+}
+
+/// The built-in `history.undo` and `history.redo` commands.
+class HistoryCommand implements ICommand {
+	private Commands _commands;
+	private bool _redo;
+
+	/// The undo or redo command of `commands`.
+	///
+	/// @param commands the dispatcher
+	/// @param redo true for redo
+	public HistoryCommand(Commands commands, bool redo) {
+		self._commands = commands;
+		self._redo = redo;
+	}
+
+	/// Enabled when there is a step to undo or redo.
+	///
+	/// @param args unused
+	/// @returns the availability
+	public CommandAvailability availability(CommandArguments? args) {
+		bool can = self._redo ? self._commands.history.canRedo : self._commands.history.canUndo;
+		return can ? CommandAvailability.enabled() : CommandAvailability.disabled(self._redo ? "there is nothing to redo" : "there is nothing to undo");
+	}
+
+	/// Not used: the dispatcher runs undo and redo itself.
+	///
+	/// @param args unused
+	/// @param context unused
+	/// @returns a refusal, because `Commands.invoke` never reaches it
+	public CommandResult perform(CommandArguments args, CommandContext context) { return CommandResult.refuse("history steps are run by the dispatcher"); }
+}
+
+/// The built-in `history.list` query.
+class HistoryList implements IQuery {
+	private Commands _commands;
+
+	/// The history query of `commands`.
+	///
+	/// @param commands the dispatcher
+	public HistoryList(Commands commands) { self._commands = commands; }
+
+	/// The history as JSON.
+	///
+	/// @param args unused
+	/// @returns the steps, position and dirty state
+	public JSONValue read(CommandArguments args) { return self._commands.history.toJSON(); }
+}
+
+/// The built-in `commands.state` query.
+class StateList implements IQuery {
+	private Commands _commands;
+
+	/// The state query of `commands`.
+	///
+	/// @param commands the dispatcher
+	public StateList(Commands commands) { self._commands = commands; }
+
+	/// Every command's state.
+	///
+	/// @param args unused
+	/// @returns a list of states
+	public JSONValue read(CommandArguments args) {
+		var states = JSONValue.makeArray();
+		for state in self._commands.registry.stateOfAll() { states.push(state.toJSON()); }
+		return states;
+	}
+}
+
+/// The built-in `document.digest` query.
+class DigestQuery implements IQuery {
+	private Commands _commands;
+
+	/// The digest query of `commands`.
+	///
+	/// @param commands the dispatcher
+	public DigestQuery(Commands commands) { self._commands = commands; }
+
+	/// The digest, revision, position and dirty state.
+	///
+	/// @param args unused
+	/// @returns the object
+	public JSONValue read(CommandArguments args) {
+		var json = JSONValue.makeObject();
+		json.set("digest", JSONValue.makeString(self._commands.digest()));
+		json.set("revision", JSONValue.makeIntegral((double)self._commands.revision));
+		json.set("position", JSONValue.makeIntegral((double)self._commands.history.position));
+		json.set("dirty", JSONValue.makeBool(self._commands.isDirty));
+		return json;
+	}
+}

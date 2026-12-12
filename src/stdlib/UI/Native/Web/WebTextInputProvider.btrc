@@ -1,0 +1,140 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Native.IView;
+import Library.UI.Native.TextInputBridge;
+import Library.UI.Native.Web.WebAccessibility;
+import Library.UI.Native.Web.WebView;
+
+/* Text input through a hidden textarea kept at the drawn caret
+ * (WebAccessibility.h). Its reports wait in the page until `pump` hands them
+ * to the client: the application pumps each turn, and the deliver calls pump
+ * at once because the DOM delivers their events synchronously. A failure is
+ * kept for the next call to throw, never thrown into the event loop. */
+class WebTextInputHost implements ITextInputHost {
+	private class Vector<WebTextInputHost>? _open = null;
+	private int _input;
+	private ITextInputClient _client;
+	private bool _active = false;
+	private string _failure = "";
+
+	public WebTextInputHost(int input, ITextInputClient client) {
+		self._input = input;
+		self._client = client;
+		if (WebTextInputHost._open == null) {
+			Vector<WebTextInputHost> hosts = [];
+			WebTextInputHost._open = hosts;
+		}
+		var hosts = WebTextInputHost._open;
+		if (hosts != null) { hosts.push(self); }
+	}
+
+	/* Hands every waiting report to its textarea's client. */
+	class void pump() {
+		var hosts = WebTextInputHost._open;
+		for (int round = 0; round < 256; round++) {
+			int kind = btrcWebTextInputTake();
+			if (kind == 0) { return; }
+			if (hosts == null) { continue; }
+			int input = btrcWebTextInputTakenInput();
+			string text = Strings.copy((char*)btrcWebTextInputTakenText());
+			int start = btrcWebTextInputTakenStart();
+			int length = btrcWebTextInputTakenLength();
+			for host in hosts {
+				if (host._input == input) { host.deliver(kind, text, start, length); }
+			}
+		}
+	}
+
+	private void deliver(int kind, string text, int start, int length) {
+		if (!self._active) { return; }
+		try {
+			if (kind == 1) { self._client.insertText(text); }
+			else if (kind == 2) { self._client.composeText(text, start, length); }
+			else { self._client.textCommand(TextInputBridge.commandOf(text), text); }
+		} catch (string error) { self._failure = error; }
+	}
+
+	private void check() {
+		if (self._input == 0) { throw "TextInputBridge: used after close"; }
+		WebTextInputHost.pump();
+		string failure = self._failure;
+		if (failure != "") {
+			self._failure = "";
+			throw failure;
+		}
+	}
+
+	public bool activate() {
+		self.check();
+		self._active = btrcWebTextInputActivate(self._input, true);
+		return self._active;
+	}
+
+	public void deactivate() {
+		self.check();
+		btrcWebTextInputActivate(self._input, false);
+		WebTextInputHost.pump();
+		self._active = false;
+	}
+
+	public bool isActive() { return self._input != 0 && self._active && btrcWebTextInputIsActive(self._input); }
+
+	public void setCaret(double x, double y, double width, double height) {
+		self.check();
+		btrcWebTextInputSetCaret(self._input, x, y, Math.maxDouble(1.0, width), Math.maxDouble(1.0, height));
+	}
+
+	public void close() {
+		if (self._input == 0) { return; }
+		if (self._active) { self.deactivate(); }
+		btrcWebTextInputClose(self._input);
+		self._input = 0;
+		var hosts = WebTextInputHost._open;
+		if (hosts == null) { return; }
+		for (int index = hosts.length - 1; index >= 0; index--) {
+			if (hosts.get(index) == self) { hosts.remove(index); }
+		}
+	}
+
+	private void delivered(bool accepted, string what) {
+		if (!accepted) { throw f"TextInputBridge: the input method refused the {what}"; }
+		self.check();
+	}
+
+	public void deliverText(string text) {
+		self.check();
+		self.delivered(btrcWebTextInputDeliverText(self._input, text), "text");
+	}
+
+	public void deliverComposition(string text, int selectionStart, int selectionLength) {
+		self.check();
+		self.delivered(btrcWebTextInputDeliverComposition(self._input, text, selectionStart, selectionLength), "composition");
+	}
+
+	public void deliverCommand(string name) {
+		self.check();
+		self.delivered(btrcWebTextInputDeliverCommand(self._input, name), "command");
+	}
+
+	public void deliverKey(string characters, int keyCode) {
+		self.check();
+		self.delivered(btrcWebTextInputDeliverKey(self._input, characters, keyCode), "key");
+	}
+
+	public Float4 caretOnScreen() {
+		self.check();
+		return Float4((float)btrcWebTextInputCaret(self._input, 0), (float)btrcWebTextInputCaret(self._input, 1), (float)btrcWebTextInputCaret(self._input, 3), 0.0f);
+	}
+}
+
+class TextInputHostProvider {
+	class string platformApi() { return "textarea composition events"; }
+
+	class ITextInputHost? attach(IView view, ITextInputClient client) {
+		IWebDomView? element = (IWebDomView?)view;
+		if (element == null) { return null; }
+		int input = btrcWebTextInputOpen(element.elementId());
+		if (input == 0) { return null; }
+		return WebTextInputHost(input, client);
+	}
+}

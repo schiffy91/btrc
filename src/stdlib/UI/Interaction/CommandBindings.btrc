@@ -1,0 +1,445 @@
+//! Binds menus, shortcuts, `.ui.toml` actions and sliders to commands, so
+//! every way a person changes the document goes through one `Commands`
+//! dispatcher with one undo history.
+//!
+//! `CommandMenus` adds menu items named after commands, titled, enabled
+//! and checked from their current state, and invokes the one chosen.
+//! `CommandKeymap` binds key chords to commands, with the platform's undo
+//! and redo shortcuts built in, and reads more from a TOML `[keys]` table.
+//! `CommandBindingSource` lets a declarative template name commands as
+//! actions (`action = "note.add"`) and read `enabled:<command>` and
+//! `checked:<command>` as bool cells. `CommandSlider` turns a slider's
+//! preview, commit and cancel into one command session, so a drag is one
+//! undo step.
+//!
+//! @example
+//!     import Library.Core.Commands.Command;
+//!     import Library.Core.Commands;
+//!     import Library.UI.Interaction.CommandBindings;
+//!     import Library.UI.Native.Menu;
+//!
+//!     int main() {
+//!     	var commands = Commands();
+//!     	var menus = CommandMenus(commands);
+//!     	var edit = menus.addUndoRedo(Menu());
+//!     	return edit.items.get(0).title == "Undo" && !edit.items.get(0).enabled ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands.CommandRegistry;
+import Library.Core.Commands;
+import Library.Core.Data.JSON;
+import Library.Core.Data.TOML;
+import Library.Core.Reactive.StateCell;
+import Library.Interop.Callback;
+import Library.System.Platform;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Native.App;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IView;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+
+/// One command a menu item or shortcut invokes, with fixed arguments.
+class CommandBinding {
+	/// The command.
+	public string name;
+	/// Its arguments, or null for none.
+	public JSONValue? args;
+
+	/// A binding of `name` with `args`.
+	///
+	/// @param name the command
+	/// @param args its arguments, or null
+	public CommandBinding(string name, JSONValue? args = null) {
+		self.name = name;
+		self.args = args;
+	}
+}
+
+/// Menu items for commands.
+class CommandMenus {
+	/// The dispatcher items invoke.
+	public Commands commands;
+	private int _next;
+	private Map<int, CommandBinding> _items = {};
+	private Map<string, int> _ids = {};
+
+	/// Menus for `commands`, numbering items from `firstId`.
+	///
+	/// @param commands the dispatcher
+	/// @param firstId the first menu action id to hand out; keep the
+	/// application's own ids below it
+	public CommandMenus(Commands commands, int firstId = 10000) {
+		self.commands = commands;
+		self._next = firstId;
+	}
+
+	/// The menu action id of a command with its arguments, the same id each
+	/// time it is asked for.
+	///
+	/// @param name the command
+	/// @param args its arguments, or null
+	/// @returns the id
+	public int id(string name, JSONValue? args = null) {
+		string key = args == null ? name : f"{name} {args.stringify()}";
+		if (self._ids.has(key)) { return self._ids.get(key); }
+		int id = self._next;
+		self._next++;
+		self._ids.put(key, id);
+		self._items.put(id, CommandBinding(name, args));
+		return id;
+	}
+
+	/// Appends an item for a command, titled after it and enabled and
+	/// checked from its current state. A hidden command adds nothing.
+	///
+	/// @param menu the menu
+	/// @param name the command
+	/// @param shortcut the shortcut to show, such as "Primary+N", or ""
+	/// @param args the arguments the item invokes it with, or null
+	/// @returns the menu
+	/// @throws when the command is not registered
+	public Menu item(Menu menu, string name, string shortcut = "", JSONValue? args = null) {
+		var state = self.commands.registry.state(name, args);
+		if (!state.visible) { return menu; }
+		KeyChord? chord = shortcut.isEmpty() ? null : KeyChord.parse(shortcut);
+		menu.add(self.id(name, args), state.title, state.enabled, state.checked, chord);
+		return menu;
+	}
+
+	/// Appends Undo and Redo, named after the steps they would undo and
+	/// redo, with the platform's shortcuts.
+	///
+	/// @param menu the Edit menu
+	/// @returns the menu
+	public Menu addUndoRedo(Menu menu) {
+		var history = self.commands.history;
+		string undo = history.canUndo ? f"Undo {history.undoTitle}" : "Undo";
+		string redo = history.canRedo ? f"Redo {history.redoTitle}" : "Redo";
+		menu.add(self.id("history.undo"), undo, history.canUndo, false, KeyChord.parse("Primary+Z"));
+		menu.add(self.id("history.redo"), redo, history.canRedo, false, KeyChord.parse(CommandKeymap.redoShortcut()));
+		return menu;
+	}
+
+	/// Invokes the command behind a chosen menu item.
+	///
+	/// @param id the chosen action id
+	/// @returns the outcome, or null when `id` is not a command item
+	public CommandOutcome? choose(int id) {
+		if (!self._items.has(id)) { return null; }
+		var binding = self._items.get(id);
+		return self.commands.invoke(binding.name, binding.args, COMMAND_SOURCE_MENU);
+	}
+}
+
+/// Key chords bound to commands.
+class CommandKeymap implements IKeyChordHandler {
+	/// The dispatcher shortcuts invoke.
+	public Commands commands;
+	/// The chords; add other bindings through `bind`.
+	public KeyChordMap chords;
+	private Vector<CommandBinding> _bindings = [];
+	private Vector<string> _chordTexts = [];
+	/// The outcome of the last shortcut, or null before one.
+	public CommandOutcome? last = null;
+
+	/// A keymap for `commands`, with the platform's undo and redo shortcuts.
+	///
+	/// @param commands the dispatcher
+	public CommandKeymap(Commands commands) {
+		self.commands = commands;
+		self.chords = KeyChordMap(self);
+		self.bind("Primary+Z", "history.undo");
+		self.bind(CommandKeymap.redoShortcut(), "history.redo");
+	}
+
+	/// The redo shortcut of the platform the program runs on.
+	///
+	/// @returns "Primary+Y" on Windows, "Primary+Shift+Z" elsewhere
+	class string redoShortcut() { return Platform.isWindows() ? "Primary+Y" : "Primary+Shift+Z"; }
+
+	/// Binds a chord to a command, replacing what the chord did before.
+	///
+	/// @param chord the chord, such as "Primary+Shift+N"
+	/// @param name the command
+	/// @param args its arguments, or null
+	/// @param repeats whether holding the keys repeats the command
+	/// @returns this keymap
+	/// @throws when the chord does not parse or the command is not registered
+	public CommandKeymap bind(string chord, string name, JSONValue? args = null, bool repeats = false) {
+		if (self.commands.registry.entry(name) == null) { throw f"CommandKeymap: no command named {name}"; }
+		var parsed = KeyChord.parse(chord);
+		self.chords.unbind(parsed);
+		self.chords.bind(self._bindings.length, parsed, repeats);
+		self._bindings.push(CommandBinding(name, args));
+		self._chordTexts.push(chord);
+		return self;
+	}
+
+	/// The chord bound to a command, as it was bound, for a menu item or
+	/// tooltip to show. A chord rebound to another command no longer counts.
+	///
+	/// @param name the command
+	/// @returns the most recent chord still bound to it, or ""
+	public string shortcut(string name) {
+		for (int i = self._bindings.length - 1; i >= 0; i--) {
+			if (self._bindings.get(i).name != name) { continue; }
+			string text = self._chordTexts.get(i);
+			if (self.chords.actionFor(CommandKeymap.pressOf(KeyChord.parse(text))) == i) { return text; }
+		}
+		return "";
+	}
+
+	private class AppKeyboardEvent pressOf(KeyChord chord) { return AppKeyboardEvent(APP_KEY_PRESSED, chord.key, chord.modifiers); }
+
+	/// Binds each `"chord" = "command"` entry of a TOML table, such as an
+	/// app's `[keys]` table.
+	///
+	/// @param keys the table
+	/// @returns this keymap
+	/// @throws when a value is not a string, a chord does not parse, or a command is not registered
+	public CommandKeymap load(TOMLTable keys) {
+		for chord in keys.keys() {
+			var value = keys.entry(chord);
+			if (value == null || value.kind() != TOMLKind.TOML_STRING) { throw f"CommandKeymap: {chord} must name a command"; }
+			self.bind(chord, value.asString());
+		}
+		return self;
+	}
+
+	/// Handles a key event: invokes the command its chord is bound to.
+	///
+	/// @param event the key event
+	/// @returns true when a chord matched
+	public bool key(AppKeyboardEvent event) { return self.chords.key(event); }
+
+	/// Invokes a matched chord's command; `KeyChordMap` calls it.
+	///
+	/// @param action the binding's index
+	/// @param event the key event
+	public void chord(int action, AppKeyboardEvent event) {
+		var binding = self._bindings.get(action);
+		self.last = self.commands.invoke(binding.name, binding.args, COMMAND_SOURCE_SHORTCUT);
+	}
+}
+
+/// A template action that invokes a command, as `CommandBindingSource`
+/// resolves `action = "<command>"`.
+class CommandAction implements IUIAction {
+	private Commands _commands;
+	private string _name;
+
+	/// An action that invokes `name` on `commands`.
+	///
+	/// @param commands the dispatcher
+	/// @param name the command
+	public CommandAction(Commands commands, string name) {
+		self._commands = commands;
+		self._name = name;
+	}
+
+	/// Invokes the command with no arguments, from a button.
+	public void invoke() { self._commands.invoke(self._name, null, COMMAND_SOURCE_BUTTON); }
+}
+
+/// A template binding source that resolves actions to commands and
+/// `enabled:<command>` and `checked:<command>` to bool cells, and passes
+/// every other name to the source it wraps.
+class CommandBindingSource implements IUITemplateBindingSource, ICommandObserver {
+	/// The dispatcher actions invoke.
+	public Commands commands;
+	private IUITemplateBindingSource _inner;
+	private Map<string, StateCell<bool>> _flags = {};
+	private Vector<string> _unresolved = [];
+
+	/// A source over `inner` whose actions may also name commands.
+	///
+	/// @param commands the dispatcher
+	/// @param inner the application's own bindings
+	public CommandBindingSource(Commands commands, IUITemplateBindingSource inner) {
+		self.commands = commands;
+		self._inner = inner;
+		commands.observe(self);
+	}
+
+	/// The action or command a template names; the application's own
+	/// actions come first.
+	///
+	/// @param name the action name
+	/// @returns the action, or null when neither knows the name
+	public IUIAction? action(string name) {
+		var own = self._inner.action(name);
+		if (own != null) { return own; }
+		if (self.commands.registry.entry(name) != null) { return CommandAction(self.commands, name); }
+		if (!self._unresolved.contains(name)) { self._unresolved.push(name); }
+		return null;
+	}
+
+	/// A bool cell; `enabled:<command>` and `checked:<command>` follow the
+	/// command's state.
+	///
+	/// @param name the cell name
+	/// @returns the cell, or null
+	public StateCell<bool>? boolCell(string name) {
+		var own = self._inner.boolCell(name);
+		if (own != null) { return own; }
+		if (self._flags.has(name)) { return self._flags.get(name); }
+		string command = name.startsWith("enabled:") ? name.substring(8, name.length - 8) : (name.startsWith("checked:") ? name.substring(8, name.length - 8) : "");
+		if (command.isEmpty() || self.commands.registry.entry(command) == null) { return null; }
+		StateCell<bool> cell = StateCell(self.flag(name));
+		self._flags.put(name, cell);
+		return cell;
+	}
+
+	private bool flag(string name) {
+		var state = self.commands.registry.state(name.substring(8, name.length - 8));
+		return name.startsWith("enabled:") ? state.enabled : state.checked;
+	}
+
+	/// Rereads every command flag a template asked for. The source does it
+	/// after each command; call it after the document changes another way.
+	public void refresh() {
+		for name in self._flags.keys() {
+			var cell = self._flags.get(name);
+			bool value = self.flag(name);
+			if (cell.peek() != value) { cell.set(value); }
+		}
+	}
+
+	/// Refreshes the flags after a command.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) { self.refresh(); }
+
+	/// The action names a template asked for that neither the application
+	/// nor the registry knows, for an audit that every control does something.
+	///
+	/// @returns the names, in the order first asked
+	public Vector<string> unresolved() { return self._unresolved; }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the cell name
+	/// @returns the cell, or null
+	public StateCell<double>? doubleCell(string name) { return self._inner.doubleCell(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the cell name
+	/// @returns the cell, or null
+	public StateCell<string>? stringCell(string name) { return self._inner.stringCell(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the cell name
+	/// @returns the cell, or null
+	public StateCell<int>? intCell(string name) { return self._inner.intCell(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the cell name
+	/// @returns the cell, or null
+	public StateCell<Vector<string>>? stringListCell(string name) { return self._inner.stringListCell(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the handler name
+	/// @returns the handler, or null
+	public IContinuousTransformHandler? transformHandler(string name) { return self._inner.transformHandler(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param name the handler name
+	/// @returns the handler, or null
+	public IViewContextActionHandler? contextActionHandler(string name) { return self._inner.contextActionHandler(name); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param templateText the template
+	/// @returns the provider
+	public IStringProvider makeTextProvider(string templateText) { return self._inner.makeTextProvider(templateText); }
+
+	/// Passed to the wrapped source.
+	///
+	/// @param templateText the template
+	/// @returns the text
+	public string evaluateTextOnce(string templateText) { return self._inner.evaluateTextOnce(templateText); }
+}
+
+/// A slider that drives one command argument through a session: moving it
+/// previews, letting go commits one undo step, and a cancelled drag leaves
+/// the document as it was. Keyboard and assistive changes that arrive as a
+/// commit alone run as one command.
+class CommandSlider implements ISliderControlEventHandler {
+	/// The dispatcher.
+	public Commands commands;
+	/// The command.
+	public string name;
+	/// The argument the slider's value goes in.
+	public string argument;
+	/// The command's other arguments.
+	public JSONValue fixed;
+	private CommandSession? _session = null;
+	/// The outcome of the last commit, or null before one.
+	public CommandOutcome? last = null;
+
+	/// A slider that sets `argument` of `name`.
+	///
+	/// @param commands the dispatcher
+	/// @param name the command; it should be an `IPreviewCommand`
+	/// @param argument the argument the value goes in
+	/// @param fixed the other arguments, or null
+	public CommandSlider(Commands commands, string name, string argument, JSONValue? fixed = null) {
+		self.commands = commands;
+		self.name = name;
+		self.argument = argument;
+		self.fixed = fixed ?? JSONValue.makeObject();
+	}
+
+	/// Subscribes to a slider's preview, commit and cancel events.
+	///
+	/// @param slider the slider
+	/// @param owner the scope that owns the subscriptions
+	public void attach(ISlider slider, CallbackScope owner) {
+		slider.onPreview(self, owner);
+		slider.onCommit(self, owner);
+		slider.onCancel(self, owner);
+	}
+
+	private JSONValue args(double value) {
+		var args = JSONValue.parse(self.fixed.stringify());
+		args.set(self.argument, JSONValue.makeFloat(value));
+		return args;
+	}
+
+	/// Routes one slider event.
+	///
+	/// @param event the event
+	public void sliderEvent(SliderControlEvent event) {
+		var session = self._session;
+		if (event.phase == CONTROL_PHASE_CANCEL) {
+			if (session != null) { session.cancel(); }
+			self._session = null;
+			return;
+		}
+		if (event.phase == CONTROL_PHASE_COMMIT) {
+			if (session != null && session.open) {
+				self.last = session.commit(self.args(event.value));
+			} else {
+				self.last = self.commands.invoke(self.name, self.args(event.value), COMMAND_SOURCE_INSPECTOR);
+			}
+			self._session = null;
+			return;
+		}
+		if (session == null || !session.open) {
+			session = self.commands.begin(self.name, COMMAND_SOURCE_INSPECTOR);
+			self._session = session;
+		}
+		if (session != null) { session.update(self.args(event.value)); }
+	}
+}

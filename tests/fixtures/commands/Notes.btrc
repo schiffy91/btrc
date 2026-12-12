@@ -1,0 +1,319 @@
+/* A small notes app built on the stdlib command system. Every change is a
+ * command; the same registry answers a scripted run, an MCP client on
+ * standard input and output, and an MCP client on a local socket.
+ *
+ *   notes                    runs a short script and prints the document
+ *   notes --mcp-stdio        serves MCP on standard input and output
+ *   notes --mcp-socket PATH  serves MCP on a socket until app.quit
+ *   notes --mcp-relay PATH   relays MCP on standard input and output to a
+ *                            running notes app's socket
+ *   notes --window           opens a window: an Add Note button and
+ *                            Primary+N add a note, Primary+Z undoes; with
+ *                            BTRC_DRIVER_SOCK set, btrc-drive reaches its
+ *                            commands (tests/fixtures/commands/notes.cuj.toml)
+ */
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Commands.UndoHistory;
+import Library.Core.Time.Timer;
+import Library.Interop.Callback;
+import Library.Interop.MCP.ChannelTransport;
+import Library.Interop.MCP.MCPServer;
+import Library.Interop.MCP.StdioTransport;
+import Library.UI.Interaction.CommandBindings;
+import Library.UI.Native;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.UIAppDriver;
+
+class Note {
+	public string id;
+	public string text;
+
+	public Note(string id, string text) {
+		self.id = id;
+		self.text = text;
+	}
+}
+
+class NotesDocument implements IDocument, IIdentifierDomain {
+	public Vector<Note> notes = [];
+	public int created = 0;
+	public bool quit = false;
+
+	public int indexOf(string id) {
+		for i in range(self.notes.length) {
+			if (self.notes.get(i).id == id) { return i; }
+		}
+		return -1;
+	}
+
+	public string digest() {
+		var parts = StringBuilder();
+		for note in self.notes { parts.append(f"{note.id}:{note.text}\n"); }
+		return parts.toString();
+	}
+
+	public Vector<string> identifiers(string domain) {
+		Vector<string> ids = [];
+		for note in self.notes { ids.push(note.id); }
+		return ids;
+	}
+
+	public JSONValue toJSON() {
+		var list = JSONValue.makeArray();
+		for note in self.notes {
+			var item = JSONValue.makeObject();
+			item.set("id", JSONValue.makeString(note.id));
+			item.set("text", JSONValue.makeString(note.text));
+			list.push(item);
+		}
+		return list;
+	}
+}
+
+/* Inserting and removing are each other's inverse. */
+class PlaceNote implements IEdit {
+	private NotesDocument _document;
+	private Note _note;
+	private int _index;
+	private bool _insert;
+
+	public PlaceNote(NotesDocument document, Note note, int index, bool insert) {
+		self._document = document;
+		self._note = note;
+		self._index = index;
+		self._insert = insert;
+	}
+
+	public void undo() { self.apply(!self._insert); }
+
+	public void redo() { self.apply(self._insert); }
+
+	private void apply(bool insert) {
+		if (insert) {
+			self._document.notes.insert(self._index, self._note);
+		} else {
+			self._document.notes.remove(self._index);
+		}
+	}
+
+	public long long sizeBytes() { return (long long)self._note.text.length + 32LL; }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class SetNoteText implements IEdit {
+	private Note _note;
+	private string _before;
+	private string _after;
+
+	public SetNoteText(Note note, string after) {
+		self._note = note;
+		self._before = note.text;
+		self._after = after;
+	}
+
+	public void undo() { self._note.text = self._before; }
+
+	public void redo() { self._note.text = self._after; }
+
+	public long long sizeBytes() { return (long long)(self._before.length + self._after.length); }
+
+	public bool merge(IEdit later) { return false; }
+}
+
+class AddNote implements ICommand {
+	private NotesDocument _document;
+	public AddNote(NotesDocument document) { self._document = document; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._document.created++;
+		var note = Note(f"n{self._document.created}", args.text("text"));
+		var edit = PlaceNote(self._document, note, self._document.notes.length, true);
+		edit.redo();
+		return CommandResult.done(edit, JSONValue.makeString(note.id)).selecting(JSONValue.makeString(note.id));
+	}
+}
+
+class EditNote implements ICommand {
+	private NotesDocument _document;
+	public EditNote(NotesDocument document) { self._document = document; }
+
+	public CommandAvailability availability(CommandArguments? args) {
+		if (args != null && self._document.indexOf(args.text("id")) < 0) { return CommandAvailability.disabled("there is no such note"); }
+		return self._document.notes.length > 0 ? CommandAvailability.enabled() : CommandAvailability.disabled("there are no notes");
+	}
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		var note = self._document.notes.get(self._document.indexOf(args.text("id")));
+		var edit = SetNoteText(note, args.text("text"));
+		edit.redo();
+		return CommandResult.done(edit);
+	}
+}
+
+class RemoveNote implements ICommand {
+	private NotesDocument _document;
+	public RemoveNote(NotesDocument document) { self._document = document; }
+
+	public CommandAvailability availability(CommandArguments? args) {
+		if (args != null && self._document.indexOf(args.text("id")) < 0) { return CommandAvailability.disabled("there is no such note"); }
+		return self._document.notes.length > 0 ? CommandAvailability.enabled() : CommandAvailability.disabled("there are no notes");
+	}
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		int index = self._document.indexOf(args.text("id"));
+		var edit = PlaceNote(self._document, self._document.notes.get(index), index, false);
+		edit.redo();
+		return CommandResult.done(edit);
+	}
+}
+
+/* Clearing has no undo: the dispatcher asks for confirmation and history
+ * stops at it. */
+class ClearNotes implements ICommand {
+	private NotesDocument _document;
+	public ClearNotes(NotesDocument document) { self._document = document; }
+
+	public CommandAvailability availability(CommandArguments? args) { return self._document.notes.length > 0 ? CommandAvailability.enabled() : CommandAvailability.disabled("there are no notes"); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._document.notes.clear();
+		return CommandResult.done();
+	}
+}
+
+class ListNotes implements IQuery {
+	private NotesDocument _document;
+	public ListNotes(NotesDocument document) { self._document = document; }
+
+	public JSONValue read(CommandArguments args) {
+		var result = JSONValue.makeObject();
+		result.set("notes", self._document.toJSON());
+		result.set("count", JSONValue.makeInt(self._document.notes.length));
+		return result;
+	}
+}
+
+class Quit implements ICommand {
+	private NotesDocument _document;
+	public Quit(NotesDocument document) { self._document = document; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._document.quit = true;
+		return CommandResult.done();
+	}
+}
+
+Commands notesCommands(NotesDocument document) {
+	var commands = Commands(document);
+	commands.registry.add(CommandSpec.edit("note.add", "Add Note").describe("Adds a note at the end and returns its id.").argument(ArgumentSpec.text("text").longest(1000).describe("The note's text.")).returns(JSONValue.parse("{\"type\": \"string\"}")), AddNote(document));
+	commands.registry.add(CommandSpec.edit("note.edit", "Edit Note").describe("Replaces a note's text. Edits to one note in quick succession undo together.").argument(ArgumentSpec.identifier("id", "note").describe("The note's id.")).argument(ArgumentSpec.text("text").longest(1000).describe("The new text.")).coalesce(["id"]), EditNote(document));
+	commands.registry.add(CommandSpec.edit("note.remove", "Remove Note").describe("Removes one note.").argument(ArgumentSpec.identifier("id", "note").describe("The note's id.")), RemoveNote(document));
+	commands.registry.add(CommandSpec.destructive("notes.clear", "Clear All Notes").describe("Removes every note. It cannot be undone."), ClearNotes(document));
+	commands.registry.addQuery(CommandSpec.query("notes.list", "List Notes").describe("Lists every note with its id and text, and how many there are.").returns(JSONValue.parse("{\"type\": \"object\"}")), ListNotes(document));
+	commands.registry.add(CommandSpec.action("app.quit", "Quit").describe("Stops serving and exits."), Quit(document));
+	commands.registry.addDomain("note", document);
+	return commands;
+}
+
+/* The window's button adds a note through the same command a shortcut or
+ * the driver would run. */
+class AddNoteButton implements IButtonAction {
+	private Commands _commands;
+	public AddNoteButton(Commands commands) { self._commands = commands; }
+
+	public void invoke() { self._commands.invoke("note.add", JSONValue.parse("{\"text\": \"note\"}"), COMMAND_SOURCE_BUTTON); }
+}
+
+/* Keeps the count label in step with the document. */
+class CountLabel implements ICommandObserver {
+	private ILabel _label;
+	private NotesDocument _document;
+
+	public CountLabel(ILabel label, NotesDocument document) {
+		self._label = label;
+		self._document = document;
+	}
+
+	public void commandEvent(CommandEvent event) { self._label.setText(f"{self._document.notes.length} notes"); }
+}
+
+int runWindow(Commands commands, NotesDocument document) {
+	GUI.initialize();
+	var scope = CallbackScope();
+	try {
+		UIAppDriver.attachCommands(commands);
+		var keys = CommandKeymap(commands);
+		keys.bind("Primary+N", "note.add", JSONValue.parse("{\"text\": \"note\"}"));
+		var window = GUI.createWindow("Notes", 360.0, 160.0);
+		var content = GUI.createColumn(12.0);
+		content.setPadding(20.0, 20.0, 20.0, 20.0);
+		var count = GUI.createLabel("0 notes");
+		var add = GUI.createButton("Add Note");
+		window.attachRoot(content);
+		content.attach(count);
+		content.attach(add);
+		add.onAction(AddNoteButton(commands), scope);
+		window.onKey(keys.chords, scope);
+		commands.observe(CountLabel(count, document));
+		window.show();
+		GUI.run();
+	} finally {
+		scope.cancel();
+		UIAppDriver.attachCommands(null);
+		GUI.close();
+	}
+	return 0;
+}
+
+int main(Vector<string> args) {
+	var document = NotesDocument();
+	var commands = notesCommands(document);
+	var server = MCPServer(commands, "notes", "1.0");
+	server.instructions = "A list of notes. Read notes.list first; note ids look like n1.";
+
+	if (args.contains("--mcp-stdio")) {
+		MCPStdio.serve(server);
+		return 0;
+	}
+	if (args.contains("--window")) { return runWindow(commands, document); }
+	int relayAt = args.indexOf("--mcp-relay");
+	if (relayAt >= 0 && relayAt + 1 < args.length) {
+		MCPStdio.relay(args.get(relayAt + 1));
+		return 0;
+	}
+	int at = args.indexOf("--mcp-socket");
+	if (at >= 0 && at + 1 < args.length) {
+		var channel = MCPChannelServer.open(server, args.get(at + 1));
+		if (channel == null) {
+			fprintf(stderr, "notes: could not open the socket\n");
+			return 1;
+		}
+		/* The app's event loop: answer requests on this thread, and drain
+		 * the reply to app.quit before closing. */
+		int drain = 0;
+		while (drain < 50) {
+			if (!channel.poll()) { Timer.sleepMillis(2); }
+			if (document.quit) { drain++; }
+		}
+		channel.close();
+		return 0;
+	}
+
+	commands.invoke("note.add", JSONValue.parse("{\"text\": \"buy milk\"}"));
+	commands.invoke("note.add", JSONValue.parse("{\"text\": \"call Sam\"}"));
+	commands.invoke("note.edit", JSONValue.parse("{\"id\": \"n1\", \"text\": \"buy oat milk\"}"));
+	commands.undo();
+	print(document.digest());
+	return 0;
+}

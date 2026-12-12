@@ -81,6 +81,8 @@ class ShimViewHost {
 	public double width = 0.0;
 	public double height = 0.0;
 	public double wakeSeconds = -1.0;
+	/* Finds an attached view and its origin in the window (the window). */
+	public IShimLocator? locator = null;
 
 	public ShimViewHost(BtrcShimWindow* window, ShimContext context) { self.window = window; self.context = context; self.invalidation = ShimInvalidation(); self.events = context.createSemanticQueue(); }
 
@@ -226,6 +228,30 @@ class ShimAttachmentTransition {
 	public void abort() { self._channels.abort(); self._routes.clear(); }
 
 	public void __del__() { try { if (self._committed) { self.finish(); } else { self.abort(); } } finally { self.releasePreparation(); } }
+}
+
+/* Finds an attached view by id with its origin in the window. */
+interface IShimLocator {
+	ShimHit? locateView(int id);
+}
+
+/* Hears the assistive actions on a drawn view's elements (ShimAccessibility.h). */
+interface IShimAccessibilitySink {
+	void accessibleAction(long long key, int action);
+}
+
+/* Hears the input method for a drawn view that took text input from the
+ * window: committed text, the composition and editing commands. */
+interface IShimTextSink {
+	void textInput(string value);
+	void textEditing(string value, int start, int length);
+	void textCommand(string name);
+	/* A key pressed while the view has focus: true when it was an editing
+	 * key the sink sent on as a command, so the view does not hear it. */
+	bool textKey(unsigned int key, unsigned int modifiers);
+	/* The view took focus at this origin in the window: ask for text input
+	 * there if it is wanted. */
+	void textInputArea(ShimViewHost host, double x, double y);
 }
 
 /* A focused control that hosts an input-method composition. */
@@ -416,6 +442,14 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 	public bool focusable = false;
 	public string toolTip = "";
 	public string accessibilityLabel = "";
+	/// What the driver's `inspect` calls the view, as the AppKit driver does: "view", "button", "label" or "text_field".
+	public string role = "view";
+	/// The title or text `inspect` reports, so a driver can find a control by name.
+	public string title = "";
+	/* Who hears assistive actions and input-method text for the view's own
+	 * drawn elements, when a bridge is attached. */
+	public IShimAccessibilitySink? accessibilitySink = null;
+	public IShimTextSink? textSink = null;
 	public int cursor = 0;
 	public CursorImage? pixelCursor = null;
 	private IShimView? _owner = null;

@@ -1,0 +1,454 @@
+//! Implicit layout transitions: elements spring from where they were to
+//! where the solver put them, fade in when they appear and fade out when
+//! they go, and an element that leaves while another with the same
+//! transition id arrives flies from the old place to the new one.
+//!
+//! An element opts in each frame with `animate(id)`, and joins a shared
+//! transition with `share(id, transitionId)`. After the arena's
+//! `endFrame`, `update(layout)` reads the solver's changes (appeared,
+//! disappeared, moved, resized), starts or retargets springs, advances them
+//! on the driver's clock and works out every element's shown box. Children
+//! move with an animated parent unless they animate themselves. The record
+//! pass draws with `box(layout, element)` and `opacity(element)`, and draws
+//! the elements that are fading out from `exit(index)`.
+//!
+//! With reduced motion every transition jumps to its end.
+//!
+//! @example
+//!     import Library.UI.Interaction.LayoutMotion;
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!
+//!     var driver = MotionDriver();
+//!     driver.clock.setTime(0.0);
+//!     var motion = LayoutMotion(driver);
+//!     var layout = UILayoutArena();
+//!     var box = UILayoutStyle.row().withSize(UISizing.fixed(50.0f), UISizing.fixed(50.0f));
+//!     float left = 0.0f;
+//!     for (int frame = 0; frame < 3; frame++) {
+//!     	driver.beginFrame();
+//!     	layout.beginFrame(400.0f, 100.0f);
+//!     	layout.open(UIIds.of("row"), UILayoutStyle.row().withPadding(frame == 0 ? 0.0f : 100.0f));
+//!     	layout.leaf(UIIds.of("card"), box);
+//!     	motion.animate(UIIds.of("card"));
+//!     	layout.close();
+//!     	layout.endFrame();
+//!     	motion.update(layout);
+//!     	left = motion.box(layout, layout.find(UIIds.of("card"))).x;
+//!     	driver.clock.advance(0.05);
+//!     }
+//!     if (left <= 0.0f || left >= 100.0f || !motion.isAnimating) { return 1; }
+
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Interaction.Spring;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+
+/// One animated identity's springs.
+struct MotionSlot {
+	/// The element's identity.
+	UIId id;
+	/// The shared transition key, 0 for none.
+	uint64_t share;
+	/// The frame `animate` last named it in.
+	int wanted;
+	/// Whether its element disappeared and it is fading out.
+	bool exiting;
+	/// Whether any of its springs is moving.
+	bool moving;
+	/// Its left edge.
+	SpringValue x;
+	/// Its top edge.
+	SpringValue y;
+	/// Its width.
+	SpringValue width;
+	/// Its height.
+	SpringValue height;
+	/// Its opacity from 0 to 1.
+	SpringValue opacity;
+};
+
+/// An element that left the frame and is fading out where it last was.
+struct MotionExit {
+	/// The element's identity in the frame it left.
+	UIId id;
+	/// Where to draw it.
+	BoundingBox box;
+	/// How opaque to draw it, from 0 to 1.
+	float opacity;
+};
+
+/// Animates the layout changes of one arena.
+class LayoutMotion {
+	private MotionDriver _driver;
+	private MotionSlot* _slots = null;
+	private int _slotCount = 0;
+	private int _slotCapacity = 0;
+	private int* _index = null;
+	private int* _indexStamps = null;
+	private int _indexSlots = 0;
+	private int _indexStamp = 1;
+	private BoundingBox* _boxes = null;
+	private float* _opacities = null;
+	private int* _slotOfElement = null;
+	private int _elementCapacity = 0;
+	private int _elements = 0;
+	private MotionExit* _exits = null;
+	private int _exitCount = 0;
+	private int _frame = 1;
+	private double _lastTime = 0.0;
+	private bool _started = false;
+	private bool _animating = false;
+	private int _wantedOverflow = 0;
+	/// How positions and sizes move.
+	public SpringCurve curve;
+	/// How appearing and leaving elements fade.
+	public SpringCurve fadeCurve;
+
+	/// Transitions on a driver's clock.
+	///
+	/// @param driver the clock and frame requests
+	public LayoutMotion(MotionDriver driver) {
+		self._driver = driver;
+		self.curve = SpringCurves.of(0.35, 1.0, 0.01);
+		self.fadeCurve = SpringCurves.of(0.25, 1.0, 0.002);
+		self.reserveSlots(64);
+		self.reserveElements(256);
+	}
+
+	private void reserveSlots(int capacity) {
+		if (capacity <= self._slotCapacity) { return; }
+		MotionSlot* slots = (MotionSlot*)__btrc_safe_calloc((size_t)capacity, sizeof(MotionSlot));
+		MotionExit* exits = (MotionExit*)__btrc_safe_calloc((size_t)capacity, sizeof(MotionExit));
+		for (int slot = 0; slot < self._slotCount; slot++) { slots[slot] = self._slots[slot]; }
+		free(self._slots);
+		free(self._exits);
+		self._slots = slots;
+		self._exits = exits;
+		self._slotCapacity = capacity;
+		free(self._index);
+		free(self._indexStamps);
+		self._indexSlots = capacity * 4;
+		self._index = (int*)__btrc_safe_calloc((size_t)self._indexSlots, sizeof(int));
+		self._indexStamps = (int*)__btrc_safe_calloc((size_t)self._indexSlots, sizeof(int));
+		self.reindex();
+	}
+
+	private void reserveElements(int capacity) {
+		if (capacity <= self._elementCapacity) { return; }
+		free(self._boxes);
+		free(self._opacities);
+		free(self._slotOfElement);
+		self._boxes = (BoundingBox*)__btrc_safe_calloc((size_t)capacity, sizeof(BoundingBox));
+		self._opacities = (float*)__btrc_safe_calloc((size_t)capacity, sizeof(float));
+		self._slotOfElement = (int*)__btrc_safe_calloc((size_t)capacity, sizeof(int));
+		self._elementCapacity = capacity;
+	}
+
+	@alloc(none)
+	private void reindex() {
+		self._indexStamp++;
+		for (int slot = 0; slot < self._slotCount; slot++) { self.indexSlot(slot); }
+	}
+
+	@alloc(none)
+	private void indexSlot(int slot) {
+		int mask = self._indexSlots - 1;
+		int position = (int)(self._slots[slot].id.value & (uint64_t)mask);
+		while (self._indexStamps[position] == self._indexStamp) { position = (position + 1) & mask; }
+		self._indexStamps[position] = self._indexStamp;
+		self._index[position] = slot;
+	}
+
+	@alloc(none)
+	private int find(UIId id) {
+		if (self._indexSlots == 0) { return -1; }
+		int mask = self._indexSlots - 1;
+		int position = (int)(id.value & (uint64_t)mask);
+		while (self._indexStamps[position] == self._indexStamp) {
+			int slot = self._index[position];
+			if (self._slots[slot].id.value == id.value) { return slot; }
+			position = (position + 1) & mask;
+		}
+		return -1;
+	}
+
+	/* The slot for `id`, made at rest when it is new; -1 when full. */
+	@alloc(none)
+	private int slotFor(UIId id) {
+		int slot = self.find(id);
+		if (slot >= 0) { return slot; }
+		if (self._slotCount >= self._slotCapacity) { return -1; }
+		slot = self._slotCount;
+		self._slotCount++;
+		MotionSlot fresh;
+		fresh.id = id;
+		fresh.share = 0ULL;
+		fresh.wanted = 0;
+		fresh.exiting = false;
+		fresh.moving = false;
+		fresh.x = Springs.at(0.0);
+		fresh.y = Springs.at(0.0);
+		fresh.width = Springs.at(0.0);
+		fresh.height = Springs.at(0.0);
+		fresh.opacity = Springs.at(1.0);
+		self._slots[slot] = fresh;
+		self.indexSlot(slot);
+		return slot;
+	}
+
+	/// Animates element `id`'s changes this frame. Call it every frame the
+	/// element should animate, while building.
+	///
+	/// @param id the element
+	@alloc(none)
+	public void animate(UIId id) {
+		int slot = self.slotFor(id);
+		if (slot < 0) {
+			self._wantedOverflow++;
+			return;
+		}
+		self._slots[slot].wanted = self._frame;
+		self._slots[slot].exiting = false;
+	}
+
+	/// Animates element `id` and gives it a transition id: when it appears
+	/// in the frame another element with the same transition id leaves, it
+	/// flies from the leaving element's box.
+	///
+	/// @param id the element
+	/// @param transitionId the shared name, such as `"photo-42"`
+	@alloc(none)
+	public void share(UIId id, string transitionId) {
+		self.animate(id);
+		int slot = self.find(id);
+		if (slot >= 0) { self._slots[slot].share = UIIds.of(transitionId).value; }
+	}
+
+	@alloc(none)
+	private void jumpTo(int slot, BoundingBox box) {
+		self._slots[slot].x = Springs.at((double)box.x);
+		self._slots[slot].y = Springs.at((double)box.y);
+		self._slots[slot].width = Springs.at((double)box.width);
+		self._slots[slot].height = Springs.at((double)box.height);
+	}
+
+	@alloc(none)
+	private void retarget(int slot, BoundingBox box) {
+		self._slots[slot].x = Springs.retarget(self._slots[slot].x, (double)box.x);
+		self._slots[slot].y = Springs.retarget(self._slots[slot].y, (double)box.y);
+		self._slots[slot].width = Springs.retarget(self._slots[slot].width, (double)box.width);
+		self._slots[slot].height = Springs.retarget(self._slots[slot].height, (double)box.height);
+		self._slots[slot].moving = true;
+	}
+
+	@alloc(none)
+	private BoundingBox shown(int slot) {
+		MotionSlot* item = &self._slots[slot];
+		return BoundingBoxes.of((float)item->x.position, (float)item->y.position, (float)item->width.position, (float)item->height.position);
+	}
+
+	/* The leaving slot with a shared key, or -1. */
+	@alloc(none)
+	private int leaving(uint64_t share, int except) {
+		if (share == 0ULL) { return -1; }
+		for (int slot = 0; slot < self._slotCount; slot++) {
+			if (slot != except && self._slots[slot].exiting && self._slots[slot].share == share) { return slot; }
+		}
+		return -1;
+	}
+
+	/// Reads the solved frame's changes, moves the springs to the driver's
+	/// frame time and works out each element's shown box. Call it after the
+	/// arena's `endFrame` and before drawing.
+	///
+	/// @param layout the solved arena
+	public void update(UILayoutArena layout) {
+		if (self._slotCount * 2 > self._slotCapacity || self._wantedOverflow > 0) { self.reserveSlots(self._slotCapacity * 2 + self._wantedOverflow); }
+		self._wantedOverflow = 0;
+		if (layout.length > self._elementCapacity) {
+			int capacity = self._elementCapacity;
+			while (capacity < layout.length) { capacity *= 2; }
+			self.reserveElements(capacity);
+		}
+		self.step(layout);
+	}
+
+	@alloc(none)
+	private void step(UILayoutArena layout) {
+		double now = self._driver.now;
+		double elapsed = self._started ? now - self._lastTime : 0.0;
+		if (elapsed < 0.0) { elapsed = 0.0; }
+		self._lastTime = now;
+		self._started = true;
+		int frame = self._frame;
+		for (int change = 0; change < layout.changeCount; change++) {
+			UILayoutChange item = layout.change(change);
+			if (!item.disappeared) { continue; }
+			int slot = self.find(item.id);
+			if (slot < 0 || self._slots[slot].wanted < frame - 1) { continue; }
+			self._slots[slot].exiting = true;
+			self._slots[slot].opacity = Springs.retarget(self._slots[slot].opacity, 0.0);
+			self._slots[slot].moving = true;
+		}
+		for (int change = 0; change < layout.changeCount; change++) {
+			UILayoutChange item = layout.change(change);
+			if (item.disappeared) { continue; }
+			int slot = self.find(item.id);
+			if (slot < 0 || self._slots[slot].wanted != frame) { continue; }
+			if (item.appeared) {
+				int from = self.leaving(self._slots[slot].share, slot);
+				if (from >= 0) {
+					self._slots[slot].x = self._slots[from].x;
+					self._slots[slot].y = self._slots[from].y;
+					self._slots[slot].width = self._slots[from].width;
+					self._slots[slot].height = self._slots[from].height;
+					self._slots[slot].opacity = Springs.at(1.0);
+					self._slots[from].exiting = false;
+					self._slots[from].wanted = 0;
+					self._slots[from].opacity = Springs.at(0.0);
+					self.retarget(slot, item.to);
+				} else {
+					self.jumpTo(slot, item.to);
+					self._slots[slot].opacity = Springs.retarget(Springs.at(0.0), 1.0);
+					self._slots[slot].moving = true;
+				}
+			} else {
+				if (!self._slots[slot].moving) { self.jumpTo(slot, item.from); }
+				self.retarget(slot, item.to);
+			}
+		}
+		bool reduced = self._driver.reducedMotion;
+		self._animating = false;
+		self._exitCount = 0;
+		int kept = 0;
+		for (int slot = 0; slot < self._slotCount; slot++) {
+			MotionSlot item = self._slots[slot];
+			bool live = item.wanted == frame || item.exiting;
+			if (!live) { continue; }
+			if (item.moving) {
+				if (reduced) {
+					item.x = Springs.settle(item.x);
+					item.y = Springs.settle(item.y);
+					item.width = Springs.settle(item.width);
+					item.height = Springs.settle(item.height);
+					item.opacity = Springs.settle(item.opacity);
+				} else {
+					item.x = Springs.advance(item.x, self.curve, elapsed);
+					item.y = Springs.advance(item.y, self.curve, elapsed);
+					item.width = Springs.advance(item.width, self.curve, elapsed);
+					item.height = Springs.advance(item.height, self.curve, elapsed);
+					item.opacity = Springs.advance(item.opacity, self.fadeCurve, elapsed);
+				}
+				item.moving = !(item.x.resting && item.y.resting && item.width.resting && item.height.resting && item.opacity.resting);
+			}
+			if (item.exiting && !item.moving) { continue; }
+			if (item.moving) { self._animating = true; }
+			if (item.exiting) {
+				MotionExit exit;
+				exit.id = item.id;
+				exit.box = BoundingBoxes.of((float)item.x.position, (float)item.y.position, (float)item.width.position, (float)item.height.position);
+				exit.opacity = (float)item.opacity.position;
+				self._exits[self._exitCount] = exit;
+				self._exitCount++;
+			}
+			self._slots[kept] = item;
+			kept++;
+		}
+		self._slotCount = kept;
+		self.reindex();
+		self.place(layout);
+		self._frame++;
+		if (self._animating) { self._driver.keepRunning(); }
+	}
+
+	/* Shown boxes in tree order: an element with moving springs shows its
+	 * springs' box; any other element moves with its nearest animated
+	 * ancestor. */
+	@alloc(none)
+	private void place(UILayoutArena layout) {
+		self._elements = layout.length;
+		for (int element = 0; element < self._elements; element++) {
+			BoundingBox solved = layout.box(element);
+			int slot = self.find(layout.idAt(element));
+			self._slotOfElement[element] = slot;
+			int parent = layout.parentOf(element);
+			if (slot >= 0 && self._slots[slot].moving && !self._slots[slot].exiting) {
+				self._boxes[element] = self.shown(slot);
+				self._opacities[element] = (float)self._slots[slot].opacity.position;
+				if (parent >= 0) { self._opacities[element] *= self._opacities[parent]; }
+				continue;
+			}
+			if (parent < 0) {
+				self._boxes[element] = solved;
+				self._opacities[element] = 1.0f;
+				continue;
+			}
+			BoundingBox parentSolved = layout.box(parent);
+			BoundingBox parentShown = self._boxes[parent];
+			self._boxes[element] = BoundingBoxes.of(solved.x + parentShown.x - parentSolved.x, solved.y + parentShown.y - parentSolved.y, solved.width, solved.height);
+			self._opacities[element] = self._opacities[parent];
+		}
+	}
+
+	/// Whether any transition is still moving.
+	public bool isAnimating {
+		get { return self._animating; }
+	}
+
+	/// Where to draw an element of the solved frame this frame.
+	///
+	/// @param layout the solved arena `update` read
+	/// @param element the element's index
+	/// @returns its shown box: its solved box when nothing moves it
+	@alloc(none)
+	public BoundingBox box(UILayoutArena layout, int element) {
+		if (element < 0 || element >= self._elements) { return layout.box(element); }
+		return self._boxes[element];
+	}
+
+	/// How opaque to draw an element: below 1 while it fades in, and for
+	/// the children of a fading element.
+	///
+	/// @param element the element's index
+	/// @returns the opacity from 0 to 1
+	@alloc(none)
+	public float opacity(int element) {
+		if (element < 0 || element >= self._elements) { return 1.0f; }
+		return self._opacities[element];
+	}
+
+	/// How many elements are fading out this frame.
+	public int exitCount {
+		get { return self._exitCount; }
+	}
+
+	/// One element fading out.
+	///
+	/// @param index from 0 to `exitCount - 1`
+	/// @returns its identity, box and opacity
+	@alloc(none)
+	public MotionExit exit(int index) {
+		if (index < 0 || index >= self._exitCount) { throw "LayoutMotion: exit index out of range"; }
+		return self._exits[index];
+	}
+
+	/// Frees the storage.
+	public void __del__() {
+		free(self._slots);
+		free(self._exits);
+		free(self._index);
+		free(self._indexStamps);
+		free(self._boxes);
+		free(self._opacities);
+		free(self._slotOfElement);
+		self._slots = null;
+		self._exits = null;
+		self._index = null;
+		self._indexStamps = null;
+		self._boxes = null;
+		self._opacities = null;
+		self._slotOfElement = null;
+	}
+}

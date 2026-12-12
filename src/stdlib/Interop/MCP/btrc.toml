@@ -1,0 +1,10 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_interop_mcp"
+exports = ["ChannelTransport", "JSONRPC", "MCPServer", "MCPTools", "StdioTransport"]
+
+[dependencies]
+core = { path = "../../Core" }
+net_ipc = { path = "../../Net/IPC" }
+system_terminal = { path = "../../System/Terminal" }

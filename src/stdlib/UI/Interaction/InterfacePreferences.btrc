@@ -1,0 +1,92 @@
+//! The interface preferences drawn views follow: reduced motion, the text
+//! size scale and the layout direction.
+//!
+//! `InterfaceMonitor` reads them from the platform. Tests and previews set
+//! them directly instead and pass them to `MotionDriver.interfaceChanged`
+//! and the other observers; that is the engine's override hook, so nothing
+//! changes the system's own settings.
+//!
+//! @example
+//!     import Library.UI.Interaction.InterfacePreferences;
+//!
+//!     var preferences = InterfacePreferences();
+//!     if (preferences.reducedMotion || preferences.isRightToLeft) { return 1; }
+//!     preferences.direction = InterfacePreferences.directionOfLanguage("he_IL.UTF-8");
+//!     if (!preferences.isRightToLeft || preferences.scaled(17.0f) != 17.0f) { return 1; }
+
+/// Which way a layout reads.
+enum LayoutDirection {
+	/// Left to right: leading is left.
+	LAYOUT_LEFT_TO_RIGHT,
+	/// Right to left: leading is right, as in Arabic and Hebrew.
+	LAYOUT_RIGHT_TO_LEFT
+};
+
+/// One reading of the interface preferences.
+class InterfacePreferences {
+	/// The user asked for less motion: springs and scrolling settle at
+	/// once.
+	public bool reducedMotion = false;
+	/// The user's text size over the platform's default, 1 when unchanged.
+	public double fontScale = 1.0;
+	/// Which way the interface reads.
+	public LayoutDirection direction = LAYOUT_LEFT_TO_RIGHT;
+
+	/// The defaults: motion on, text unscaled, left to right.
+	public InterfacePreferences() {}
+
+	/// Whether the interface reads right to left.
+	public bool isRightToLeft {
+		get { return self.direction == LAYOUT_RIGHT_TO_LEFT; }
+	}
+
+	/// A text size scaled by `fontScale`.
+	///
+	/// @param size the size at the default scale, in points
+	/// @returns the size to use
+	public float scaled(float size) { return (float)((double)size * self.fontScale); }
+
+	/// Whether two readings hold the same values.
+	///
+	/// @param other the other reading
+	/// @returns true when they match
+	public bool same(InterfacePreferences other) { return self.reducedMotion == other.reducedMotion && self.fontScale == other.fontScale && self.direction == other.direction; }
+
+	/// A copy of the reading.
+	///
+	/// @returns the copy
+	public InterfacePreferences copy() {
+		var copied = InterfacePreferences();
+		copied.reducedMotion = self.reducedMotion;
+		copied.fontScale = self.fontScale;
+		copied.direction = self.direction;
+		return copied;
+	}
+
+	/// The direction of a language, from a locale name such as `ar_EG.UTF-8`
+	/// or a tag such as `he-IL`.
+	///
+	/// @param locale the locale or language tag
+	/// @returns right to left for Arabic, Hebrew, Persian, Urdu, Yiddish,
+	/// Pashto, Dhivehi, Uyghur, Sindhi, Syriac and Central Kurdish
+	class LayoutDirection directionOfLanguage(string locale) {
+		string language = locale;
+		for separator in ["_", "-", ".", "@"] {
+			int at = language.indexOf(separator);
+			if (at >= 0) { language = language.substring(0, at); }
+		}
+		language = language.toLower();
+		for rtl in ["ar", "he", "iw", "fa", "ur", "yi", "ps", "dv", "ug", "sd", "syr", "ckb"] {
+			if (language == rtl) { return LAYOUT_RIGHT_TO_LEFT; }
+		}
+		return LAYOUT_LEFT_TO_RIGHT;
+	}
+}
+
+/// Hears new interface preferences.
+interface IInterfaceObserver {
+	/// The preferences changed.
+	///
+	/// @param preferences the new reading
+	void interfaceChanged(InterfacePreferences preferences);
+}

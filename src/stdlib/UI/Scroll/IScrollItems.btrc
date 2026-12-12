@@ -1,0 +1,48 @@
+//! What a virtual list or grid shows: items by index, each with a stable
+//! key, built and drawn on demand.
+//!
+//! @example
+//!     import Library.UI.Layout;
+//!     import Library.UI.Render.UIRenderCommandBuffer;
+//!     import Library.UI.Scroll.IScrollItems;
+//!
+//!     class Names implements IScrollItems {
+//!     	public Vector<string> names = ["Ada", "Grace"];
+//!     	public int itemKey(int index) { return index; }
+//!     	public void buildItem(UILayoutArena layout, int index) { layout.text(UIIds.none(), self.names.get(index), UITextStyle(13.0f)); }
+//!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
+//!     }
+//!
+//!     int main() {
+//!     	IScrollItems items = Names();
+//!     	if (items.itemKey(1) != 1) { return 1; }
+//!     	return 0;
+//!     }
+
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Render.UIRenderCommandBuffer;
+
+/// Builds and draws the items of a virtual container.
+interface IScrollItems {
+	/// A stable key for the item now at `index`. An item keeps its key when
+	/// items are inserted or removed before it, so it keeps its identity
+	/// and measured size. Return `index` when items never move.
+	///
+	/// @param index the item
+	/// @returns its key
+	int itemKey(int index);
+	/// Declares item `index`'s content inside the element the container
+	/// opened for it (a column that fills the item's width and fits its
+	/// content's height).
+	///
+	/// @param layout the arena
+	/// @param index the item
+	void buildItem(UILayoutArena layout, int index);
+	/// Draws item `index` from its solved element.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param index the item
+	/// @param element the item element's index in the solved frame
+	void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element);
+}

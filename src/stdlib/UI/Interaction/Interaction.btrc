@@ -1,0 +1,26 @@
+//! Imports the interaction engine for drawn views: springs and the motion
+//! driver, layout transitions, focus, gestures, drag and drop, measured
+//! slots, interface preferences and accessibility descriptions.
+//! `InterfaceMonitor` reads the platform and exists only where a provider
+//! does, so it is imported on its own. `CommandBindings` and
+//! `CommandDriver` connect menus, shortcuts, templates, sliders and the
+//! driver socket to `Library.Core.Commands`, which owns undo; they bring in
+//! the declarative layer and MCP, so they are imported on their own too.
+//!
+//! @example
+//!     import Library.UI.Interaction;
+//!
+//!     var spring = Spring(0.0, SpringCurves.snappy());
+//!     spring.target = 1.0;
+//!     while (spring.advance(1.0 / 60.0)) {}
+//!     if (spring.value != 1.0) { return 1; }
+
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Interaction.DragAndDrop;
+import Library.UI.Interaction.FocusScope;
+import Library.UI.Interaction.GestureArbiter;
+import Library.UI.Interaction.InterfacePreferences;
+import Library.UI.Interaction.LayoutMotion;
+import Library.UI.Interaction.MeasuredSlot;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Interaction.Spring;

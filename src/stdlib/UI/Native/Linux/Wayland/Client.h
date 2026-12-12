@@ -178,6 +178,7 @@ bool btrcWaylandSeatBind(BtrcWaylandDisplay *display, uint32_t name, uint32_t ve
 void btrcWaylandSeatRemove(BtrcWaylandDisplay *display, uint32_t name);
 bool btrcWaylandBindGestures(BtrcWaylandDisplay *display);
 bool btrcWaylandBindTextInputs(BtrcWaylandDisplay *display);
+bool btrcWaylandDeliverKey(BtrcWaylandWindow *window, uint32_t code);
 void btrcWaylandUpdateTextInputs(BtrcWaylandWindow *window, bool reset);
 void btrcWaylandWindowCursor(BtrcWaylandWindow *window, int kind);
 bool btrcWaylandWindowPixelCursor(BtrcWaylandWindow *window, const unsigned char *rgba, int width, int height, int hotX, int hotY, double scale);

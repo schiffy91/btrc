@@ -1,0 +1,100 @@
+//! JSON-RPC 2.0 messages: requests, notifications, results and errors,
+//! with the standard error codes. Transports frame them; this module only
+//! builds and reads the objects.
+
+import Library.Core.Data.JSON;
+
+/// The standard JSON-RPC error codes.
+enum JSONRPCErrorCode {
+	/// The text was not JSON.
+	JSONRPC_PARSE_ERROR = -32700,
+	/// The JSON was not a request object.
+	JSONRPC_INVALID_REQUEST = -32600,
+	/// No such method.
+	JSONRPC_METHOD_NOT_FOUND = -32601,
+	/// The method's parameters were wrong.
+	JSONRPC_INVALID_PARAMS = -32602,
+	/// The server failed while handling the request.
+	JSONRPC_INTERNAL_ERROR = -32603
+};
+
+/// Builds and reads JSON-RPC 2.0 messages.
+class JSONRPC {
+	private class JSONValue message() {
+		var json = JSONValue.makeObject();
+		json.set("jsonrpc", JSONValue.makeString("2.0"));
+		return json;
+	}
+
+	/// A request that expects a reply.
+	///
+	/// @param id the request's id, a number or a string
+	/// @param method the method
+	/// @param params the parameters, or null for none
+	/// @returns the request
+	class JSONValue request(JSONValue id, string method, JSONValue? params = null) {
+		var json = JSONRPC.message();
+		json.set("id", id);
+		json.set("method", JSONValue.makeString(method));
+		if (params != null) { json.set("params", params); }
+		return json;
+	}
+
+	/// A notification, which gets no reply.
+	///
+	/// @param method the method
+	/// @param params the parameters, or null for none
+	/// @returns the notification
+	class JSONValue notification(string method, JSONValue? params = null) {
+		var json = JSONRPC.message();
+		json.set("method", JSONValue.makeString(method));
+		if (params != null) { json.set("params", params); }
+		return json;
+	}
+
+	/// A successful reply.
+	///
+	/// @param id the request's id
+	/// @param result the result
+	/// @returns the reply
+	class JSONValue result(JSONValue id, JSONValue result) {
+		var json = JSONRPC.message();
+		json.set("id", id);
+		json.set("result", result);
+		return json;
+	}
+
+	/// An error reply.
+	///
+	/// @param id the request's id, or JSON null when it could not be read
+	/// @param code the error code
+	/// @param message what went wrong
+	/// @returns the reply
+	class JSONValue error(JSONValue id, JSONRPCErrorCode code, string message) {
+		var detail = JSONValue.makeObject();
+		detail.set("code", JSONValue.makeInt((int)code));
+		detail.set("message", JSONValue.makeString(message));
+		var json = JSONRPC.message();
+		json.set("id", id);
+		json.set("error", detail);
+		return json;
+	}
+
+	/// Whether `message` is a notification: a method and no id.
+	///
+	/// @param message a parsed message
+	/// @returns true for a notification
+	class bool isNotification(JSONValue message) { return message.isObject() && message.has("method") && !message.has("id"); }
+
+	/// Whether `message` is a well-formed request or notification.
+	///
+	/// @param message a parsed message
+	/// @returns true when it has version 2.0, a string method, and at most a number or string id
+	class bool isRequest(JSONValue message) {
+		if (!message.isObject() || !message.has("method") || !message.get("method").isString()) { return false; }
+		if (!message.has("jsonrpc") || !message.get("jsonrpc").isString() || message.get("jsonrpc").asString() != "2.0") { return false; }
+		if (!message.has("id")) { return true; }
+		var id = message.get("id");
+		return id.isNumber() || id.isString();
+	}
+}

@@ -377,6 +377,20 @@ static bool sendKey(BtrcWaylandSeat *s, uint32_t code, BtrcWaylandKey key, bool 
     return !s->display->routeInput || s->display->routeInput(s->display, &text, &handled);
 }
 
+/* Runs evdev key `code` through the first seat's keymap as a press and a
+ * release on `window`, as the keyboard events of that seat would. */
+bool btrcWaylandDeliverKey(BtrcWaylandWindow *window, uint32_t code) {
+    BtrcWaylandSeat *s = window->display->seats;
+    while (s && !s->keymap) { s = s->next; }
+    if (!s) { return false; }
+    BtrcWaylandWindow *focused = s->keyboardFocus;
+    s->keyboardFocus = window;
+    BtrcWaylandKey key = btrcWaylandKey(s->keymap, code, s->active, s->group);
+    bool sent = sendKey(s, code, key, true, false) && sendKey(s, code, key, false, false);
+    s->keyboardFocus = focused;
+    return sent;
+}
+
 int btrcWaylandRepeatTimeout(BtrcWaylandDisplay *d, int timeout) {
     long long now = btrcWaylandMilliseconds();
     for (BtrcWaylandSeat *s = d->seats; s; s = s->next) {

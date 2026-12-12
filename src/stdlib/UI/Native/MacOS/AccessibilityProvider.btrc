@@ -1,0 +1,111 @@
+import Library.Interop.Callback;
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.AppKitAccessibility;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSView;
+
+/* The host's target: AppKit sends it each assistive action on the main
+ * thread. The actions are taken from the host at once and performed;
+ * a failure is kept for the next update to throw, never thrown into
+ * AppKit. */
+class MacOSAccessibilityActions implements IAppKitAccessibilityActions {
+	private BtrcAccessibilityHost _host;
+	private IAccessibleActions _actions;
+	public string failure = "";
+	public bool open = true;
+
+	public MacOSAccessibilityActions(BtrcAccessibilityHost host, IAccessibleActions actions) {
+		self._host = host;
+		self._actions = actions;
+	}
+
+	public void invoke() {
+		while (self._host.takeAction()) {
+			if (!self.open) { continue; }
+			long long key = (long long)self._host.actionKey();
+			var action = (AccessibleAction)(int)self._host.actionKind();
+			try { self._actions.accessibleAction(key, action); }
+			catch (string error) { self.failure = error; }
+		}
+	}
+}
+
+/* NSAccessibilityElement children of the view's NSView. */
+class MacOSAccessibilityHost implements IAccessibilityHost {
+	private BtrcAccessibilityHost _host;
+	private MacOSAccessibilityActions _target;
+	private CallbackScope _scope = CallbackScope();
+	private bool _closed = false;
+
+	public MacOSAccessibilityHost(NSView view, IAccessibleActions actions) {
+		var host = BtrcAccessibilityHost.new();
+		if (host == null) { throw "Cannot create the accessibility host"; }
+		self._host = host;
+		self._target = MacOSAccessibilityActions(host, actions);
+		host.attachToView(view);
+		host.setTarget(self._target, self._scope);
+	}
+
+	public void update(AccessibilityTree tree) {
+		if (self._closed) { throw "AccessibilityBridge: update after close"; }
+		string failure = self._target.failure;
+		if (failure != "") {
+			self._target.failure = "";
+			throw failure;
+		}
+		var host = self._host;
+		host.begin();
+		for (int index = 0; index < tree.length; index++) {
+			var node = tree.node(index);
+			double x = tree.mirrorWidth > 0.0 ? tree.mirrorWidth - node.x - node.width : node.x;
+			host.addKey(node.key, node.parent, (long)(int)node.role, AppKitText.nativeValue(node.label), AppKitText.nativeValue(node.value), AppKitText.nativeValue(node.hint), x, node.y, node.width, node.height, (long)node.stateBits(), node.minimum, node.maximum, node.current);
+		}
+		host.commit();
+		for (int index = 0; index < tree.announcementCount; index++) { host.announce(AppKitText.nativeValue(tree.announcement(index)), tree.isAssertive(index)); }
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self._target.open = false;
+		self._host.detach();
+		self._scope.cancel();
+	}
+
+	public int exposedCount() { return (int)self._host.exposedCount(); }
+
+	public ExposedAccessible exposed(int index) {
+		var host = self._host;
+		long at = (long)index;
+		var reading = ExposedAccessible();
+		reading.role = AppKitText.ownedValue(host.exposedRole(at));
+		reading.subrole = AppKitText.ownedValue(host.exposedSubrole(at));
+		reading.label = AppKitText.ownedValue(host.exposedLabel(at));
+		reading.value = AppKitText.ownedValue(host.exposedValue(at));
+		reading.depth = (int)host.exposedDepth(at);
+		reading.enabled = host.exposedEnabled(at);
+		reading.focused = host.exposedFocused(at);
+		reading.x = host.exposedX(at);
+		reading.y = host.exposedY(at);
+		reading.width = host.exposedWidth(at);
+		reading.height = host.exposedHeight(at);
+		return reading;
+	}
+
+	public bool performExposed(int index, AccessibleAction action) { return self._host.exposedPerform((long)index, (long)(int)action); }
+
+	public long long keyAt(double x, double y) { return (long long)self._host.exposedKeyAtX(x, y); }
+}
+
+class AccessibilityHostProvider {
+	class string platformApi() { return "NSAccessibility"; }
+
+	class IAccessibilityHost? attach(IView view, IAccessibleActions actions) {
+		if (!NSThread.isMainThread()) { throw "AccessibilityBridge requires the main thread"; }
+		IMacOSView? native = (IMacOSView?)view;
+		if (native == null) { return null; }
+		return MacOSAccessibilityHost(native.nativeView(), actions);
+	}
+}

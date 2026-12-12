@@ -1,0 +1,253 @@
+//! The lengths of a long run of items, most of them never built, and the
+//! offsets they add up to.
+//!
+//! Every item starts at an estimated length. Once an item is built and
+//! solved its measured length replaces the estimate and is kept, so
+//! scrolling back finds it where it was. Offsets and lookups by offset use a
+//! Fenwick tree of the lengths: finding which item is at an offset, the
+//! offset of an item, and changing one item's length each take O(log n)
+//! steps and allocate nothing. Growing, inserting and removing rebuild the
+//! tree in O(n).
+//!
+//! @example
+//!     import Library.UI.Scroll.ScrollExtents;
+//!
+//!     var extents = ScrollExtents(20.0);
+//!     extents.resize(1000);
+//!     extents.setLength(0, 50.0);
+//!     if (extents.offsetOf(2) != 70.0 || extents.indexAt(60.0) != 1 || extents.total != 20030.0) { return 1; }
+
+/// Item lengths along one axis, estimated until measured.
+class ScrollExtents {
+	private double* _tree = null;
+	private float* _lengths = null;
+	private bool* _measured = null;
+	private int _count = 0;
+	private int _capacity = 0;
+	private int _measuredCount = 0;
+	private double _estimate;
+	private int _highBit = 0;
+
+	/// Lengths for no items yet.
+	///
+	/// @param estimate the length an item has until it is measured
+	public ScrollExtents(double estimate) { self._estimate = estimate > 0.0 ? estimate : 1.0; }
+
+	/// How many items there are.
+	public int length {
+		get { return self._count; }
+	}
+
+	/// How many items have a measured length.
+	public int measuredCount {
+		get { return self._measuredCount; }
+	}
+
+	/// The length of an item not yet measured. Setting it changes every
+	/// unmeasured item, in O(n).
+	public double estimate {
+		get { return self._estimate; }
+		set {
+			if (value <= 0.0 || value == self._estimate) { return; }
+			self._estimate = value;
+			for (int index = 0; index < self._count; index++) {
+				if (!self._measured[index]) { self._lengths[index] = (float)value; }
+			}
+			self.rebuild();
+		}
+	}
+
+	private void reserve(int count) {
+		if (count <= self._capacity) { return; }
+		int capacity = self._capacity < 64 ? 64 : self._capacity;
+		while (capacity < count) { capacity *= 2; }
+		double* tree = (double*)__btrc_safe_calloc((size_t)(capacity + 1), sizeof(double));
+		float* lengths = (float*)__btrc_safe_calloc((size_t)capacity, sizeof(float));
+		bool* measured = (bool*)__btrc_safe_calloc((size_t)capacity, sizeof(bool));
+		for (int index = 0; index < self._count; index++) {
+			lengths[index] = self._lengths[index];
+			measured[index] = self._measured[index];
+		}
+		free(self._tree);
+		free(self._lengths);
+		free(self._measured);
+		self._tree = tree;
+		self._lengths = lengths;
+		self._measured = measured;
+		self._capacity = capacity;
+	}
+
+	/* Rebuilds the Fenwick tree from the lengths in O(n). */
+	@alloc(none)
+	private void rebuild() {
+		int count = self._count;
+		for (int index = 1; index <= count; index++) { self._tree[index] = (double)self._lengths[index - 1]; }
+		for (int index = 1; index <= count; index++) {
+			int parent = index + (index & -index);
+			if (parent <= count) { self._tree[parent] += self._tree[index]; }
+		}
+		int bit = 1;
+		while (bit * 2 <= count) { bit *= 2; }
+		self._highBit = count > 0 ? bit : 0;
+	}
+
+	/// Sets the number of items. New items take the estimate; items past
+	/// the new end are forgotten.
+	///
+	/// @param count the item count
+	public void resize(int count) {
+		int wanted = count > 0 ? count : 0;
+		if (wanted == self._count) { return; }
+		self.reserve(wanted);
+		for (int index = wanted; index < self._count; index++) {
+			if (self._measured[index]) { self._measuredCount--; }
+		}
+		for (int index = self._count; index < wanted; index++) {
+			self._lengths[index] = (float)self._estimate;
+			self._measured[index] = false;
+		}
+		self._count = wanted;
+		self.rebuild();
+	}
+
+	/// Makes room for `count` items at `index`, each at the estimate.
+	///
+	/// @param index where the new items go, from 0 to `length`
+	/// @param count how many
+	public void insert(int index, int count) {
+		if (index < 0 || index > self._count) { throw "ScrollExtents: insert position outside the items"; }
+		if (count <= 0) { return; }
+		self.reserve(self._count + count);
+		for (int from = self._count - 1; from >= index; from--) {
+			self._lengths[from + count] = self._lengths[from];
+			self._measured[from + count] = self._measured[from];
+		}
+		for (int offset = 0; offset < count; offset++) {
+			self._lengths[index + offset] = (float)self._estimate;
+			self._measured[index + offset] = false;
+		}
+		self._count += count;
+		self.rebuild();
+	}
+
+	/// Removes `count` items starting at `index`.
+	///
+	/// @param index the first item to remove
+	/// @param count how many
+	public void remove(int index, int count) {
+		if (index < 0 || count < 0 || index + count > self._count) { throw "ScrollExtents: removed range outside the items"; }
+		if (count == 0) { return; }
+		for (int at = index; at < index + count; at++) {
+			if (self._measured[at]) { self._measuredCount--; }
+		}
+		for (int from = index + count; from < self._count; from++) {
+			self._lengths[from - count] = self._lengths[from];
+			self._measured[from - count] = self._measured[from];
+		}
+		self._count -= count;
+		self.rebuild();
+	}
+
+	/// Forgets every measurement.
+	public void clearMeasurements() {
+		for (int index = 0; index < self._count; index++) {
+			self._lengths[index] = (float)self._estimate;
+			self._measured[index] = false;
+		}
+		self._measuredCount = 0;
+		self.rebuild();
+	}
+
+	@alloc(none)
+	private void check(int index) {
+		if (index < 0 || index >= self._count) { throw "ScrollExtents: item index outside the items"; }
+	}
+
+	/// An item's length.
+	///
+	/// @param index the item
+	/// @returns its measured length, or the estimate
+	@alloc(none)
+	public double lengthOf(int index) {
+		self.check(index);
+		return (double)self._lengths[index];
+	}
+
+	/// Whether an item has been measured.
+	///
+	/// @param index the item
+	/// @returns true once `setLength` recorded it
+	@alloc(none)
+	public bool isMeasured(int index) {
+		self.check(index);
+		return self._measured[index];
+	}
+
+	/// Records an item's measured length.
+	///
+	/// @param index the item
+	/// @param length its length in points
+	/// @returns how much the item grew, negative when it shrank
+	@alloc(none)
+	public double setLength(int index, double length) {
+		self.check(index);
+		if (!self._measured[index]) {
+			self._measured[index] = true;
+			self._measuredCount++;
+		}
+		double old = (double)self._lengths[index];
+		self._lengths[index] = (float)length;
+		double delta = (double)self._lengths[index] - old;
+		if (delta == 0.0) { return 0.0; }
+		for (int node = index + 1; node <= self._count; node += node & -node) { self._tree[node] += delta; }
+		return delta;
+	}
+
+	/// The offset of an item's start: the sum of the lengths before it.
+	///
+	/// @param index from 0 to `length`; `length` gives the total
+	/// @returns the offset in points
+	@alloc(none)
+	public double offsetOf(int index) {
+		if (index < 0 || index > self._count) { throw "ScrollExtents: offset index outside the items"; }
+		double sum = 0.0;
+		for (int node = index; node > 0; node -= node & -node) { sum += self._tree[node]; }
+		return sum;
+	}
+
+	/// The sum of every length.
+	public double total {
+		get { return self.offsetOf(self._count); }
+	}
+
+	/// The item that covers an offset.
+	///
+	/// @param offset points from the start
+	/// @returns the item's index: 0 before the start, the last item past the
+	/// end, -1 when there are none
+	@alloc(none)
+	public int indexAt(double offset) {
+		if (self._count == 0) { return -1; }
+		if (offset <= 0.0) { return 0; }
+		int position = 0;
+		double remaining = offset;
+		for (int step = self._highBit; step > 0; step /= 2) {
+			int next = position + step;
+			if (next <= self._count && self._tree[next] <= remaining) {
+				position = next;
+				remaining -= self._tree[next];
+			}
+		}
+		return position < self._count ? position : self._count - 1;
+	}
+
+	/// Frees the storage.
+	public void __del__() {
+		free(self._tree);
+		free(self._lengths);
+		free(self._measured);
+		self._tree = null;
+		self._lengths = null;
+		self._measured = null;
+	}
+}

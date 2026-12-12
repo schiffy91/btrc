@@ -17,6 +17,8 @@ class ShimLabel extends ShimNodeView implements ILabel {
 	public ShimLabel(ShimContext context, string text) {
 		self.adoptNode(ShimViewNode(context));
 		self._text = text;
+		self.node().role = "label";
+		self.node().title = text;
 		self._control = btrcShimLabelCreate((unsigned int)self.node().id, text);
 		if (self._control == null) { throw "Cannot create native label"; }
 		btrcShimControlSetFont(self._control, 13.0, false);
@@ -39,6 +41,7 @@ class ShimLabel extends ShimNodeView implements ILabel {
 		if (text == null) { throw "Native label text is missing"; }
 		if (self._text == text) { return; }
 		self._text = text;
+		self.node().title = text;
 		btrcShimLabelSetText(self.control(), text);
 		self.node().invalidate();
 	}

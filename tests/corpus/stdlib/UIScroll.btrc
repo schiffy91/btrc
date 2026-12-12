@@ -1,0 +1,208 @@
+import Library.Testing.Expect;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll;
+
+class Rows implements IScrollItems {
+	public UILayoutStyle small = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(20.0f));
+	public UILayoutStyle big = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(60.0f));
+	public int built = 0;
+	/* Rows inserted at the top: the data that was at row i is now at row
+	 * i + inserted, with the same key and height. */
+	public int inserted = 0;
+
+	public int itemKey(int index) { return index < self.inserted ? 2000000 + index : index - self.inserted; }
+
+	public void buildItem(UILayoutArena layout, int index) {
+		self.built++;
+		layout.leaf(UIIds.none(), self.itemKey(index) % 3 == 0 ? self.big : self.small);
+	}
+
+	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) { commands.rectangle(layout.box(element), UIColors.hex(0xFFFFFFFF)); }
+}
+
+class Tiles implements IScrollItems {
+	public UILayoutStyle tile = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(100.0f));
+	public int itemKey(int index) { return index; }
+
+	public void buildItem(UILayoutArena layout, int index) { layout.leaf(UIIds.none(), self.tile); }
+
+	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
+}
+
+class Contacts implements IScrollSections {
+	public UILayoutStyle header = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(28.0f));
+	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(44.0f));
+	public int itemKey(int section, int index) { return index; }
+
+	public void buildHeader(UILayoutArena layout, int section, bool collapsed) { layout.leaf(UIIds.none(), self.header); }
+
+	public void buildItem(UILayoutArena layout, int section, int index) { layout.leaf(UIIds.none(), self.row); }
+
+	public void recordHeader(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int element, bool pinned) {}
+
+	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int section, int index, int element) {}
+}
+
+bool near(double a, double b, double tolerance) { return a - b <= tolerance && b - a <= tolerance; }
+
+void frame(MotionDriver driver, UILayoutArena layout, VirtualList list) {
+	driver.clock.advance(1.0 / 60.0);
+	driver.beginFrame();
+	layout.beginFrame(320.0f, 300.0f);
+	list.build(layout);
+	layout.endFrame();
+}
+
+void virtualList() {
+	var rows = Rows();
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var list = VirtualList(UIIds.of("list"), rows, driver, 30.0);
+	list.setCount(1000000);
+	var layout = UILayoutArena();
+	var commands = UIRenderCommandBuffer();
+	int most = 0;
+	for (int index = 0; index < 4; index++) {
+		frame(driver, layout, list);
+		commands.reset();
+		list.record(layout, commands);
+		if (layout.length > most) { most = layout.length; }
+	}
+	Expect.isTrue(list.builtCount <= 20 && layout.length <= 32 && most <= 64 && !driver.isRunning);
+	print(f"PASS: a million rows build {list.builtCount} rows, {layout.length} elements a frame once measured, {most} at most");
+	list.scrollToItem(500000, SCROLL_ALIGN_START, false);
+	for (int index = 0; index < 4; index++) { frame(driver, layout, list); }
+	Expect.isTrue(layout.boxOf(list.itemId(500000)).y == 0.0f && list.firstBuilt >= 499990);
+	Expect.isTrue(list.builtCount <= 20);
+	print("PASS: scrolling to row 500000 puts it at the top");
+	double before = list.offset;
+	list.scroll(AppScrollEvent(0.0, -3.0, 10.0, 10.0, false));
+	for (int index = 0; index < 60 && (index == 0 || driver.isRunning); index++) { frame(driver, layout, list); }
+	Expect.isTrue(near(list.offset - before, 120.0, 0.01) && !driver.isRunning);
+	print("PASS: three wheel notches glide 120 points and stop");
+	float top = layout.boxOf(list.itemId(500004)).y;
+	rows.inserted = 10;
+	list.insertItems(0, 10);
+	frame(driver, layout, list);
+	Expect.isTrue(layout.boxOf(list.itemId(500014)).y == top);
+	print("PASS: rows inserted above keep the visible row in place");
+	list.current = 500020;
+	list.key(AppKeyboardEvent(APP_KEY_PRESSED, APP_KEY_DOWN, AppKeyModifiers(false, false, false, false)));
+	Expect.isTrue(list.current == 500021);
+}
+
+void virtualGrid() {
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var grid = VirtualGrid(UIIds.of("photos"), Tiles(), driver, 100.0f, 100.0);
+	grid.setCount(100000);
+	var layout = UILayoutArena();
+	for (int index = 0; index < 3; index++) {
+		driver.beginFrame();
+		layout.beginFrame(400.0f, 300.0f);
+		grid.build(layout);
+		layout.endFrame();
+	}
+	Expect.isTrue(grid.columns == 4 && grid.rows.builtCount <= 8 && layout.length <= 60);
+	print(f"PASS: a grid of 100000 cells lays out {grid.columns} columns and builds {grid.rows.builtCount} rows");
+}
+
+void lazyPanel() {
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var panel = LazyScrollPanel(UIIds.of("page"), driver, 100.0);
+	var block = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fixed(250.0f));
+	var layout = UILayoutArena();
+	int built = 0;
+	for (int index = 0; index < 3; index++) {
+		driver.beginFrame();
+		layout.beginFrame(320.0f, 300.0f);
+		panel.begin(layout);
+		built = 0;
+		for (int key = 0; key < 100; key++) {
+			if (panel.child(layout, key, block)) {
+				built++;
+				panel.endChild(layout);
+			}
+		}
+		panel.end(layout);
+		layout.endFrame();
+	}
+	Expect.isTrue(built == 2 && panel.heightOf(0) == 250.0 && panel.contentHeight >= 2.0 * 250.0 + 98.0 * 100.0 && panel.contentHeight < 100.0 * 250.0);
+	print("PASS: a lazy panel of 100 blocks builds the 2 it shows, measures them and estimates the rest");
+}
+
+void sections() {
+	var driver = MotionDriver();
+	driver.clock.setTime(0.0);
+	var contacts = ScrollSections(UIIds.of("contacts"), Contacts(), driver, 44.0);
+	contacts.setSectionCount(26);
+	for (int letter = 0; letter < 26; letter++) { contacts.setSection(letter, 100); }
+	contacts.scrollToItem(3, 50, SCROLL_ALIGN_START, false);
+	var layout = UILayoutArena();
+	for (int index = 0; index < 4; index++) {
+		driver.beginFrame();
+		layout.beginFrame(320.0f, 400.0f);
+		contacts.build(layout);
+		layout.endFrame();
+	}
+	Expect.isTrue(contacts.pinnedSection == 3);
+	Expect.isTrue(layout.boxOf(contacts.headerId(3, true)).y == 0.0f);
+	Expect.isTrue(layout.isWithin(layout.hitTestIndex(10.0f, 5.0f), layout.find(contacts.headerId(3, true))));
+	float item = layout.boxOf(contacts.itemId(3, 50)).y;
+	contacts.setCollapsed(0, true);
+	driver.beginFrame();
+	layout.beginFrame(320.0f, 400.0f);
+	contacts.build(layout);
+	layout.endFrame();
+	Expect.isTrue(contacts.rows.extents.length == 2526 && layout.boxOf(contacts.itemId(3, 50)).y == item);
+	print("PASS: section headers pin, and collapsing a section above keeps the visible row in place");
+}
+
+void physics() {
+	ScrollFeel feels[3] = {SCROLL_FEEL_APPLE, SCROLL_FEEL_ANDROID, SCROLL_FEEL_DESKTOP};
+	double coasted[3];
+	for (int feel = 0; feel < 3; feel++) {
+		var physics = ScrollPhysics(feels[feel]);
+		physics.setLengths(10000.0, 500.0);
+		double time = 0.0;
+		physics.beginDrag(time);
+		for (int step = 0; step < 10; step++) {
+			time += 0.008;
+			physics.dragBy(20.0, time);
+		}
+		physics.endDrag(time);
+		double released = physics.offset;
+		while (physics.update(time + 1.0 / 120.0)) { time += 1.0 / 120.0; }
+		coasted[feel] = physics.offset - released;
+		physics.beginDrag(time);
+		physics.dragBy(-5000.0, time + 0.01);
+		physics.endDrag(time + 0.2);
+		time += 0.2;
+		int frames = 0;
+		while (physics.update(time + 1.0 / 60.0) && frames < 600) {
+			time += 1.0 / 60.0;
+			frames++;
+		}
+		Expect.isTrue(physics.offset == 0.0 && physics.motion == SCROLL_IDLE);
+	}
+	Expect.isTrue(coasted[0] > coasted[1] && coasted[1] > coasted[2] && coasted[2] > 0.0);
+	print("PASS: a fling coasts farthest with Apple's feel, then Android's, then desktop's, and every overscroll settles exactly at 0");
+	var extents = ScrollExtents(10.0);
+	extents.resize(1000000);
+	extents.setLength(500000, 50.0f);
+	Expect.isTrue(extents.offsetOf(500001) == 5000050.0 && extents.indexAt(5000020.0) == 500000);
+	print("PASS: extents find offsets and rows among a million in logarithmic time");
+}
+
+int main() {
+	virtualList();
+	virtualGrid();
+	lazyPanel();
+	sections();
+	physics();
+	return 0;
+}

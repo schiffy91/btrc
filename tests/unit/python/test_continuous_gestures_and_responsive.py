@@ -109,6 +109,7 @@ class FrameCollector implements IContinuousTransformHandler {
 int main() {
 	var collector = FrameCollector();
 	var solver = ContinuousTransformSolver(collector);
+	solver.allowRotate = true;
 
 	// 1. Simultaneous horizontal pan + vertical pan + pinch zoom + rotation in ONE 2-finger continuous motion
 	// Initial fingers: F1=(100, 200), F2=(300, 200) -> centroid=(200, 200), spread=100.0
@@ -219,8 +220,10 @@ int main() {
 	}
 	if (!sawMomEnd || momSteps < 5 || solver.isMomentumActive()) { return 32; }
 
-	// 4. Hybrid mouse wheel, Shift+wheel horizontal pan, Primary+wheel zoom, and simultaneous scroll+magnify
-	var plainWheel = solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_CHANGED));
+	// 4. Hybrid mouse wheel, Shift+wheel horizontal pan, Primary+wheel zoom, and simultaneous scroll+magnify.
+	// After the lift the system's own scroll and magnify for those fingers are dropped until a new gesture begins.
+	if (solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_CHANGED)) != null) { return 39; }
+	var plainWheel = solver.feedScroll(AppScrollEvent(12.0, -24.0, 150.0, 120.0, true, APP_SCROLL_BEGAN));
 	if (plainWheel == null || Math.absDouble(plainWheel.deltaX - 12.0) > 1e-6 || Math.absDouble(plainWheel.deltaY - (-24.0)) > 1e-6 || plainWheel.scaleFactor != 1.0) { return 40; }
 
 	var shiftMods = AppKeyModifiers(true, false, false, false);
@@ -231,7 +234,7 @@ int main() {
 	var zoomWheel = solver.feedScroll(AppScrollEvent(10.0, 1.0, 150.0, 120.0, false, APP_SCROLL_NONE, APP_SCROLL_NONE, primaryMods));
 	if (zoomWheel == null || !(zoomWheel.scaleFactor > 1.05) || Math.absDouble(zoomWheel.deltaX - 10.0 * solver.discreteWheelPointsPerNotch) > 1e-6) { return 42; }
 
-	var mag = solver.feedMagnify(AppMagnifyEvent(0.2, 150.0, 120.0, APP_GESTURE_CHANGED));
+	var mag = solver.feedMagnify(AppMagnifyEvent(0.2, 150.0, 120.0, APP_GESTURE_BEGAN));
 	if (mag == null || Math.absDouble(mag.scaleFactor - Math.expDouble(0.2)) > 1e-6) { return 43; }
 
 	// 5. Wayland / iPadOS compositor AppTouchGesture emits simultaneous translation + scale + rotation
@@ -492,6 +495,19 @@ def test_web_provider_e2e_context_action_long_press_and_viewport_metrics(
             btrc_path.read_text(encoding="utf-8").replace("Library.UI.Native.Web.", "Library.UI.Native.DomHost."),
             encoding="utf-8",
         )
+    # The page's ARIA mirror and textarea need a browser; the desktop host keeps its own
+    # accessibility and text input, so the DOM host application stops pumping the page's.
+    application = ui_native / "DomHost/WebApplication.btrc"
+    source = application.read_text(encoding="utf-8")
+    for line in (
+        "import Library.UI.Native.DomHost.WebAccessibilityProvider;\n",
+        "import Library.UI.Native.DomHost.WebTextInputProvider;\n",
+        "\t\tWebAccessibilityHost.pump();\n",
+        "\t\tWebTextInputHost.pump();\n",
+    ):
+        assert line in source, line
+        source = source.replace(line, "", 1)
+    application.write_text(source, encoding="utf-8")
 
     manifest_path = ui_native / "btrc.toml"
     text = manifest_path.read_text(encoding="utf-8")
@@ -501,6 +517,7 @@ def test_web_provider_e2e_context_action_long_press_and_viewport_metrics(
     text = text.replace('implementation = "Shim.WebViewProvider"', 'implementation = "DomHost.WebView"')
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
+    text = text.replace("Web/WebAccessibility", "DomHost/WebAccessibility")
     text = text.replace(
         '"btrcWebDomDownloadFile",',
         '"btrcWebDomDownloadFile", "btrcWebDomPushEvent", "btrcWebDomTestSetInputModality", "btrcWebDomTestSetSafeAreaInsets",',
@@ -515,6 +532,8 @@ def test_web_provider_e2e_context_action_long_press_and_viewport_metrics(
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "AccessibilityBridge"\nimplementation = "DomHost.WebAccessibilityProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "TextInputBridge"\nimplementation = "DomHost.WebTextInputProvider"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")

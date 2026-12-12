@@ -1,0 +1,186 @@
+//! An element whose size custom code measures: constraints go down, sizes
+//! come up.
+//!
+//! The slot is an element laid out by its style (by default as wide as its
+//! parent offers and as tall as its content). Each frame it offers its
+//! content the room the slot had in the solved frame before, less the
+//! style's padding, and the content answers the size it wants within it.
+//! The slot holds the content as a leaf of exactly that size. The content
+//! is measured again only when the offered room changes or after
+//! `invalidate`, so an unchanged slot costs a comparison.
+//!
+//! The room comes from the frame before, so after a resize the first frame
+//! measures against the old room. `settle` notices that and asks the driver
+//! for one more frame, in which the content fits the new room.
+//!
+//! @example
+//!     import Library.UI.Interaction.MeasuredSlot;
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!
+//!     class Paragraph implements IMeasuredContent {
+//!     	public MeasuredSize measure(float maxWidth, float maxHeight) {
+//!     		float lines = Math.ceil(600.0f / maxWidth);
+//!     		return MeasuredSizes.of(maxWidth, lines * 20.0f);
+//!     	}
+//!     }
+//!
+//!     int main() {
+//!     	var driver = MotionDriver();
+//!     	var slot = MeasuredSlot(UIIds.of("text"), Paragraph(), driver);
+//!     	var layout = UILayoutArena();
+//!     	for (int frame = 0; frame < 3; frame++) {
+//!     		layout.beginFrame(200.0f, 400.0f);
+//!     		slot.build(layout);
+//!     		layout.endFrame();
+//!     		slot.settle(layout);
+//!     	}
+//!     	if (layout.boxOf(UIIds.of("text")).height != 60.0f) { return 1; }
+//!     	return 0;
+//!     }
+
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.BoundingBox;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+
+/// A width and a height in points.
+struct MeasuredSize {
+	/// The width in points.
+	float width;
+	/// The height in points.
+	float height;
+};
+
+/// Makes `MeasuredSize` values.
+class MeasuredSizes {
+	/// A size.
+	///
+	/// @param width the width in points
+	/// @param height the height in points
+	/// @returns the size
+	@alloc(none)
+	class MeasuredSize of(float width, float height) {
+		MeasuredSize size;
+		size.width = width;
+		size.height = height;
+		return size;
+	}
+}
+
+/// Content that measures itself.
+interface IMeasuredContent {
+	/// The size the content wants within the room offered.
+	///
+	/// @param maxWidth the most width available, in points
+	/// @param maxHeight the most height available, in points;
+	/// `UISizing.unbounded()` when the slot grows to fit its content
+	/// @returns the size wanted; values beyond the room overflow the slot
+	MeasuredSize measure(float maxWidth, float maxHeight);
+}
+
+/// An element sized by its content's own measurement.
+class MeasuredSlot {
+	private IMeasuredContent _content;
+	private MotionDriver _driver;
+	private float _maxWidth = -1.0f;
+	private float _maxHeight = -1.0f;
+	private MeasuredSize _size;
+	private bool _dirty = true;
+	private int _measures = 0;
+	/// The slot's identity.
+	public UIId id;
+	/// The slot's style. Its width and height decide the room offered: a
+	/// fitting axis offers unbounded room, any other offers the solved size.
+	public UILayoutStyle style;
+	/// The room offered before the slot has been solved once.
+	public float initialWidth = 600.0f;
+
+	/// A slot.
+	///
+	/// @param id its identity
+	/// @param content what it measures
+	/// @param driver asks for another frame when the room changed
+	public MeasuredSlot(UIId id, IMeasuredContent content, MotionDriver driver) {
+		self.id = id;
+		self._content = content;
+		self._driver = driver;
+		self._size = MeasuredSizes.of(0.0f, 0.0f);
+		self.style = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+	}
+
+	/// The content element's identity: the slot's child holding the
+	/// measured size.
+	public UIId contentId {
+		get { return UIIds.child(self.id, "content"); }
+	}
+
+	/// The last measured size.
+	public MeasuredSize size {
+		get { return self._size; }
+	}
+
+	/// How many times the content has been measured.
+	public int measures {
+		get { return self._measures; }
+	}
+
+	/// Measures the content again next frame, as after its own data
+	/// changed.
+	public void invalidate() {
+		self._dirty = true;
+		self._driver.wake();
+	}
+
+	/* The room the solved slot offers, less padding. */
+	private float roomWidth(UILayoutArena layout) {
+		if (self.style.width.mode == UI_SIZING_FIT) { return UISizing.unbounded(); }
+		int element = layout.find(self.id);
+		if (element < 0) { return self.initialWidth; }
+		return Math.fmax(0.0f, layout.box(element).width - self.style.paddingLeft - self.style.paddingRight);
+	}
+
+	private float roomHeight(UILayoutArena layout) {
+		if (self.style.height.mode == UI_SIZING_FIT) { return UISizing.unbounded(); }
+		int element = layout.find(self.id);
+		if (element < 0) { return UISizing.unbounded(); }
+		return Math.fmax(0.0f, layout.box(element).height - self.style.paddingTop - self.style.paddingBottom);
+	}
+
+	/// Adds the slot and its measured content to the frame being built.
+	///
+	/// @param layout the arena
+	public void build(UILayoutArena layout) {
+		float maxWidth = self.roomWidth(layout);
+		float maxHeight = self.roomHeight(layout);
+		if (self._dirty || maxWidth != self._maxWidth || maxHeight != self._maxHeight) {
+			self._size = self._content.measure(maxWidth, maxHeight);
+			self._maxWidth = maxWidth;
+			self._maxHeight = maxHeight;
+			self._dirty = false;
+			self._measures++;
+		}
+		layout.open(self.id, self.style);
+		/* On an axis the slot does not fit to its content, the content may
+		 * shrink to nothing, so its size never widens the room it is
+		 * offered next frame. */
+		var width = self.style.width.mode == UI_SIZING_FIT ? UISizing.fixed(self._size.width) : UISizing.grow(0.0f, self._size.width);
+		var height = self.style.height.mode == UI_SIZING_FIT ? UISizing.fixed(self._size.height) : UISizing.grow(0.0f, self._size.height);
+		layout.leaf(self.contentId, UILayoutStyle.column().withSize(width, height));
+		layout.close();
+	}
+
+	/// Checks the solved frame: when the slot was given different room
+	/// than its content was measured for, asks for another frame.
+	///
+	/// @param layout the solved arena
+	/// @returns true when the content fits the room it was measured for
+	public bool settle(UILayoutArena layout) {
+		if (self.roomWidth(layout) == self._maxWidth && self.roomHeight(layout) == self._maxHeight) { return true; }
+		self._driver.keepRunning();
+		return false;
+	}
+}

@@ -1,0 +1,125 @@
+//! MCP tool descriptions generated from command specs, and tool results
+//! from command outcomes.
+//!
+//! Each command becomes a tool named after it, with its title, summary
+//! and an input schema from its arguments that allows no other
+//! properties. Two optional control arguments are added: `expectRevision`
+//! on every tool that is not a query, so a late call becomes `stale`
+//! instead of acting on a document that moved on, and `confirmation` on
+//! destructive tools, which takes the token a first call returned. A
+//! command may not declare arguments with those names. Annotations mark
+//! queries read-only and destructive commands destructive.
+//!
+//! @example
+//!     import Library.Core.Commands.Arguments;
+//!     import Library.Core.Commands.Command;
+//!     import Library.Interop.MCP.MCPTools;
+//!
+//!     int main() {
+//!     	var spec = CommandSpec.edit("note.add", "Add Note").argument(ArgumentSpec.text("text"));
+//!     	var tool = MCPTools.tool(spec);
+//!     	return tool.get("inputSchema").get("required").at(0).asString() == "text" ? 0 : 1;
+//!     }
+
+import Library.Core.Commands.Command;
+import Library.Core.Commands.CommandRegistry;
+import Library.Core.Data.JSON;
+
+/// Generates MCP tools from commands.
+class MCPTools {
+	/// The argument name that carries the revision the caller saw.
+	class string expectRevisionArgument() { return "expectRevision"; }
+
+	/// The argument name that carries a destructive command's confirmation token.
+	class string confirmationArgument() { return "confirmation"; }
+
+	/// The tool for one command.
+	///
+	/// @param spec the command
+	/// @returns name, title, description, inputSchema, outputSchema when declared, and annotations
+	/// @throws when the command declares an argument with a reserved name
+	class JSONValue tool(CommandSpec spec) {
+		var schema = spec.inputSchema();
+		var properties = schema.get("properties");
+		if (spec.kind != COMMAND_QUERY) {
+			if (properties.has(MCPTools.expectRevisionArgument())) { throw f"MCPTools: {spec.name} declares the reserved argument expectRevision"; }
+			var revision = JSONValue.makeObject();
+			revision.set("type", JSONValue.makeString("integer"));
+			revision.set("description", JSONValue.makeString("The document revision the caller last saw; the call is refused as stale when the document has moved on."));
+			properties.set(MCPTools.expectRevisionArgument(), revision);
+		}
+		if (spec.kind == COMMAND_DESTRUCTIVE) {
+			if (properties.has(MCPTools.confirmationArgument())) { throw f"MCPTools: {spec.name} declares the reserved argument confirmation"; }
+			var token = JSONValue.makeObject();
+			token.set("type", JSONValue.makeString("string"));
+			token.set("description", JSONValue.makeString("The token the first call returned; it confirms this exact call once."));
+			properties.set(MCPTools.confirmationArgument(), token);
+		}
+		var annotations = JSONValue.makeObject();
+		annotations.set("title", JSONValue.makeString(spec.title));
+		annotations.set("readOnlyHint", JSONValue.makeBool(spec.kind == COMMAND_QUERY));
+		annotations.set("destructiveHint", JSONValue.makeBool(spec.kind == COMMAND_DESTRUCTIVE));
+		annotations.set("idempotentHint", JSONValue.makeBool(spec.idempotent));
+		annotations.set("openWorldHint", JSONValue.makeBool(spec.kind == COMMAND_ACTION || spec.kind == COMMAND_DESTRUCTIVE));
+		var tool = JSONValue.makeObject();
+		tool.set("name", JSONValue.makeString(spec.name));
+		tool.set("title", JSONValue.makeString(spec.title));
+		tool.set("description", JSONValue.makeString(spec.summary.isEmpty() ? spec.title : spec.summary));
+		tool.set("inputSchema", schema);
+		var output = spec.resultSchema;
+		if (output != null) { tool.set("outputSchema", MCPTools.outcomeSchema(output)); }
+		tool.set("annotations", annotations);
+		return tool;
+	}
+
+	/* Tool results carry the whole outcome as structured content, with the
+	 * command's own result under "result". */
+	private class JSONValue outcomeSchema(JSONValue result) {
+		var properties = JSONValue.makeObject();
+		var status = JSONValue.makeObject();
+		status.set("type", JSONValue.makeString("string"));
+		properties.set("status", status);
+		properties.set("result", result);
+		var schema = JSONValue.makeObject();
+		schema.set("type", JSONValue.makeString("object"));
+		schema.set("properties", properties);
+		var required = JSONValue.makeArray();
+		required.push(JSONValue.makeString("status"));
+		schema.set("required", required);
+		return schema;
+	}
+
+	/// The `tools/list` result for a registry.
+	///
+	/// @param registry the commands
+	/// @returns `{"tools": [...]}` in registration order
+	class JSONValue list(CommandRegistry registry) {
+		var tools = JSONValue.makeArray();
+		for spec in registry.all() { tools.push(MCPTools.tool(spec)); }
+		var result = JSONValue.makeObject();
+		result.set("tools", tools);
+		return result;
+	}
+
+	/// The `tools/call` result for an outcome.
+	///
+	/// @param outcome how the command ended
+	/// @returns content with the outcome as text, structuredContent with it as JSON, and isError unless it ran or awaits confirmation
+	class JSONValue callResult(CommandOutcome outcome) {
+		var structured = outcome.toJSON();
+		var text = JSONValue.makeObject();
+		text.set("type", JSONValue.makeString("text"));
+		string body = structured.stringify();
+		if (outcome.kind == OUTCOME_NEEDS_CONFIRMATION) {
+			body = f"{outcome.reason} Call the tool again with the same arguments and \"confirmation\": \"{outcome.token}\" to go ahead. {body}";
+		}
+		text.set("text", JSONValue.makeString(body));
+		var content = JSONValue.makeArray();
+		content.push(text);
+		var result = JSONValue.makeObject();
+		result.set("content", content);
+		result.set("structuredContent", structured);
+		result.set("isError", JSONValue.makeBool(!outcome.ok() && outcome.kind != OUTCOME_NEEDS_CONFIRMATION));
+		return result;
+	}
+}

@@ -1,0 +1,258 @@
+//! A vertical list of any length that builds only the items in view.
+//!
+//! Each frame the list builds the items that intersect its viewport plus
+//! `overscan` items on each side, however many items there are, so a list
+//! of a million rows costs the same per frame as a list of fifty. Items may
+//! be any height: each starts at the estimate and keeps the height it was
+//! solved at once built. When items above the viewport change height or
+//! are inserted or removed, the first visible item stays where it is on
+//! screen.
+//!
+//! The list's items come from an `IScrollItems`: `buildItem` declares an
+//! item's content inside the element the list opened for it, and
+//! `recordItem` draws it. Keys keep an item's identity, and with it its
+//! measured height, focus and animations, when items move.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Layout;
+//!     import Library.UI.Render.UIRenderCommandBuffer;
+//!     import Library.UI.Scroll.IScrollItems;
+//!     import Library.UI.Scroll.VirtualList;
+//!
+//!     class Rows implements IScrollItems {
+//!     	public UILayoutStyle row = UILayoutStyle.row().withSize(UISizing.grow(), UISizing.fixed(30.0f));
+//!     	public int itemKey(int index) { return index; }
+//!     	public void buildItem(UILayoutArena layout, int index) { layout.leaf(UIIds.none(), self.row); }
+//!     	public void recordItem(UILayoutArena layout, UIRenderCommandBuffer commands, int index, int element) {}
+//!     }
+//!
+//!     int main() {
+//!     	var driver = MotionDriver();
+//!     	var list = VirtualList(UIIds.of("list"), Rows(), driver, 30.0);
+//!     	list.setCount(1000000);
+//!     	var layout = UILayoutArena();
+//!     	for (int frame = 0; frame < 2; frame++) {
+//!     		driver.beginFrame();
+//!     		layout.beginFrame(320.0f, 300.0f);
+//!     		list.build(layout);
+//!     		layout.endFrame();
+//!     	}
+//!     	if (list.builtCount != 13) { return 1; }
+//!     	return 0;
+//!     }
+
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Layout.UILayoutStyle;
+import Library.UI.Layout.UISizing;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Scroll.IScrollItems;
+import Library.UI.Scroll.ScrollBody;
+import Library.UI.Scroll.ScrollRows;
+
+/// A virtualized vertical list.
+class VirtualList {
+	private IScrollItems _items;
+	private int _count = 0;
+	private int _current = -1;
+	private UILayoutStyle _itemStyle;
+	/// The list container's identity.
+	public UIId id;
+	/// The rows, their heights and the scroll position.
+	public ScrollRows rows;
+	/// The container's layout: by default it fills its parent and clips.
+	public UILayoutStyle style;
+
+	/// An empty list.
+	///
+	/// @param id the container's identity
+	/// @param items builds and draws the items
+	/// @param driver the clock and frame requests
+	/// @param estimate an item's height before it is measured
+	public VirtualList(UIId id, IScrollItems items, MotionDriver driver, double estimate = 44.0) {
+		self.id = id;
+		self._items = items;
+		self.rows = ScrollRows(driver, estimate);
+		self.style = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.grow()).withClip(true, true);
+		self._itemStyle = UILayoutStyle.column().withSize(UISizing.grow(), UISizing.fit());
+	}
+
+	/// How many items the list has.
+	public int length {
+		get { return self._count; }
+	}
+
+	/// Space between items in points.
+	public float gap {
+		get { return self.rows.gap; }
+		set { self.rows.gap = value; }
+	}
+
+	/// Sets the number of items. Measured heights of the items that remain
+	/// are kept.
+	///
+	/// @param count the item count
+	public void setCount(int count) {
+		self._count = count > 0 ? count : 0;
+		self.rows.resize(self._count);
+		if (self._current >= self._count) { self._current = self._count - 1; }
+	}
+
+	/// Inserts items before `index`, keeping the visible items in place.
+	///
+	/// @param index the position of the first new item
+	/// @param count how many
+	public void insertItems(int index, int count) {
+		self.rows.insert(index, count);
+		self._count += count;
+		if (self._current >= index) { self._current += count; }
+	}
+
+	/// Removes items, keeping the visible items in place.
+	///
+	/// @param index the first item removed
+	/// @param count how many
+	public void removeItems(int index, int count) {
+		self.rows.remove(index, count);
+		self._count -= count;
+		if (self._current >= index + count) {
+			self._current -= count;
+		} else if (self._current >= index) {
+			self._current = index < self._count ? index : self._count - 1;
+		}
+	}
+
+	/// Forgets every measured height, for when every item may have changed.
+	public void reload() { self.rows.extents.clearMeasurements(); }
+
+	/// The identity of item `index`'s element.
+	///
+	/// @param index the item
+	/// @returns the identity, derived from the item's key
+	@alloc(none)
+	public UIId itemId(int index) { return UIIds.child(self.id, "item", self._items.itemKey(index)); }
+
+	/// Builds the container and the items in view. Call it inside the
+	/// content's `build`, after the driver's `beginFrame`.
+	///
+	/// @param layout the arena
+	/// @returns the container's element index
+	public int build(UILayoutArena layout) {
+		self.rows.begin(layout, self.id);
+		int element = self.rows.openBody(layout, self.id, self.style);
+		for (int index = self.rows.first; index < self.rows.end; index++) {
+			UIId item = self.itemId(index);
+			layout.open(item, self._itemStyle);
+			self._items.buildItem(layout, index);
+			layout.close();
+			self.rows.built(index, item);
+		}
+		self.rows.closeBody(layout);
+		layout.close();
+		return element;
+	}
+
+	/// Draws the built items, clipped to the container. Call it inside the
+	/// content's `record`.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		int container = layout.find(self.id);
+		if (container < 0) { return; }
+		commands.clipBegin(layout.box(container));
+		for (int built = 0; built < self.rows.builtCount; built++) {
+			int element = layout.find(self.rows.builtId(built));
+			if (element >= 0) { self._items.recordItem(layout, commands, self.rows.builtRow(built), element); }
+		}
+		commands.clipEnd();
+	}
+
+	/// How many items the last `build` built.
+	public int builtCount {
+		get { return self.rows.builtCount; }
+	}
+
+	/// The first item built.
+	public int firstBuilt {
+		get { return self.rows.first; }
+	}
+
+	/// The item an element belongs to, such as the target of a click.
+	///
+	/// @param layout the solved arena
+	/// @param element the element's index
+	/// @returns the item, or -1 outside the built items
+	public int itemOfElement(UILayoutArena layout, int element) { return self.rows.rowOfElement(layout, element); }
+
+	/// The vertical scroll position in points.
+	public double offset {
+		get { return self.rows.body.offsetY; }
+	}
+
+	/// Scrolls so item `index` sits where `alignment` says, and keeps it
+	/// there while the items around it are measured.
+	///
+	/// @param index the item
+	/// @param alignment where it should sit
+	/// @param animated whether to spring there
+	public void scrollToItem(int index, ScrollAlignment alignment = SCROLL_ALIGN_START, bool animated = true) { self.rows.scrollToRow(index, alignment, animated); }
+
+	/// The item the keyboard is on, or -1.
+	public int current {
+		get { return self._current; }
+		set {
+			if (value < -1 || value >= self._count) { throw "VirtualList: current item outside the list"; }
+			self._current = value;
+		}
+	}
+
+	/// Handles a wheel or trackpad event over the list.
+	///
+	/// @param event the event
+	/// @returns true when the list can scroll
+	public bool scroll(AppScrollEvent event) { return self.rows.body.scroll(event); }
+
+	/// Handles a pointer event: direct touches drag the list.
+	///
+	/// @param event the event, in surface points
+	/// @returns true once a touch is dragging
+	public bool pointer(AppPointerEvent event) { return self.rows.body.pointer(event); }
+
+	/// Moves the current item with the arrows, Page Up and Page Down, Home
+	/// and End, and scrolls it into view. With no current item the keys
+	/// scroll the list.
+	///
+	/// @param event the key event
+	/// @returns true when the key was used
+	public bool key(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_RELEASED || self._count == 0) { return false; }
+		if (self._current < 0) { return self.rows.body.key(event); }
+		int page = self.rows.builtCount - 2 * self.rows.overscan - 1;
+		if (page < 1) { page = 1; }
+		int next = self._current;
+		if (event.key == APP_KEY_DOWN) {
+			next++;
+		} else if (event.key == APP_KEY_UP) {
+			next--;
+		} else if (event.key == APP_KEY_PAGE_DOWN) {
+			next += page;
+		} else if (event.key == APP_KEY_PAGE_UP) {
+			next -= page;
+		} else if (event.key == APP_KEY_HOME) {
+			next = 0;
+		} else if (event.key == APP_KEY_END) {
+			next = self._count - 1;
+		} else {
+			return false;
+		}
+		if (next < 0) { next = 0; }
+		if (next >= self._count) { next = self._count - 1; }
+		self._current = next;
+		self.scrollToItem(next, SCROLL_ALIGN_NEAREST, !self.rows.body.driver().reducedMotion);
+		return true;
+	}
+}

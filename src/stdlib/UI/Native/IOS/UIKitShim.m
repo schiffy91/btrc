@@ -978,7 +978,7 @@ static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
 		if (down) {
 			[held addObject:code];
 			NSString* typed = key.characters;
-			if (typed.length > 0 && [typed characterAtIndex:0] >= 0x20 && [typed characterAtIndex:0] != 0x7f && ![typed hasPrefix:@"UIKeyInput"] && (modifiers & (BTRC_SHIM_MOD_CTRL | BTRC_SHIM_MOD_GUI)) == 0u) {
+			if (!btrcUIKitDrawnTextActive(owner) && typed.length > 0 && [typed characterAtIndex:0] >= 0x20 && [typed characterAtIndex:0] != 0x7f && ![typed hasPrefix:@"UIKeyInput"] && (modifiers & (BTRC_SHIM_MOD_CTRL | BTRC_SHIM_MOD_GUI)) == 0u) {
 				memset(&pushed, 0, sizeof pushed);
 				pushed.type = BTRC_SHIM_EVENT_TEXT_INPUT;
 				pushed.window = owner->identifier;
@@ -1629,6 +1629,11 @@ static void btrcUIKitStopDisplayLinkOnMain(BtrcUIKitWindow* window) {
 	}
 }
 
+BOOL btrcUIKitHardwareKeyHeld(BtrcUIKitWindow* window) {
+	BtrcUIKitNativeWindow* native = (BtrcUIKitNativeWindow*)window->native;
+	return native != nil && native->held.count > 0;
+}
+
 void btrcShimWindowDestroy(BtrcShimWindow* handle) {
 	if (handle == NULL) { return; }
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
@@ -1637,6 +1642,8 @@ void btrcShimWindowDestroy(BtrcShimWindow* handle) {
 		if (btrcUIKitLockOwner == window) { btrcUIKitLockEnd(BTRC_SHIM_WINDOW_MODE_REQUESTED, NO); }
 		btrcUIKitStopDisplayLinkOnMain(window);
 		btrcUIKitControlsLeave(window);
+		btrcUIKitDrawnTextForget(window);
+		btrcUIKitDrawnForget(window);
 		btrcUIKitDismissSheet(window, NO);
 		for (BtrcUIKitSlot* slot in window->placed) {
 			if (slot->owner != nil) { slot->owner->window = nil; }
@@ -2222,23 +2229,6 @@ void btrcShimWindowShowPicture(BtrcShimWindow* window, const unsigned char* pixe
 	(void)pixels;
 	(void)pixelWidth;
 	(void)pixelHeight;
-}
-
-/* Text entry is UIKit's fields' own; the provider's editor is not used here. */
-void btrcShimWindowStartTextInput(BtrcShimWindow* window) { btrcUIKitWindow(window)->textInput = YES; }
-
-void btrcShimWindowStopTextInput(BtrcShimWindow* window) { btrcUIKitWindow(window)->textInput = NO; }
-
-bool btrcShimWindowTextInputActive(BtrcShimWindow* window) { return btrcUIKitWindow(window)->textInput; }
-
-void btrcShimWindowClearComposition(BtrcShimWindow* window) { (void)window; }
-
-void btrcShimWindowSetTextInputArea(BtrcShimWindow* window, int x, int y, int width, int height) {
-	(void)window;
-	(void)x;
-	(void)y;
-	(void)width;
-	(void)height;
 }
 
 bool btrcShimSetClipboardText(const char* text) {

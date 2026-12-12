@@ -41,6 +41,8 @@ import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.UIAppDriver;
 import Library.UI.Native.UITelemetry;
 import Library.UI.Native.Web.WebGPUCanvas;
+import Library.UI.Native.Web.WebAccessibilityProvider;
+import Library.UI.Native.Web.WebTextInputProvider;
 import Library.UI.Native.Web.WebView;
 import Library.UI.Native.Web.WebWindow;
 
@@ -1035,6 +1037,8 @@ class WebApplication implements IApplication, IScopeRetirer {
 		if (self._closed) { return; }
 		btrcWebUiDrainDestructors(64);
 		self.drainEvents();
+		WebAccessibilityHost.pump();
+		WebTextInputHost.pump();
 		for publisher in self._publishers {
 			if (publisher.isOpen() && publisher.pending()) { publisher.deliverOne(); }
 		}

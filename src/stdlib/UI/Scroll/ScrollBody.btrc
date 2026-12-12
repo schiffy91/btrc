@@ -1,0 +1,311 @@
+//! A scrolling region's position on both axes and the input that moves it.
+//!
+//! Every scroll container keeps one `ScrollBody`. It turns wheel and
+//! trackpad events (with their phases and the platform's momentum), direct
+//! touch drags and keyboard steps into `ScrollPhysics` motion, advances that
+//! motion once per frame on its `MotionDriver`'s clock, and keeps the
+//! surface drawing while it moves.
+//!
+//! Signs follow the platform events: a positive `deltaY` moves the content
+//! down, toward the start, so the offset falls.
+//!
+//! @example
+//!     import Library.UI.Interaction.MotionDriver;
+//!     import Library.UI.Native.App;
+//!     import Library.UI.Scroll.ScrollBody;
+//!     import Library.UI.Scroll.ScrollPhysics;
+//!
+//!     var driver = MotionDriver();
+//!     driver.clock.setTime(0.0);
+//!     var body = ScrollBody(driver, false, true, SCROLL_FEEL_DESKTOP);
+//!     body.setLengths(300.0, 5000.0, 300.0, 500.0);
+//!     body.scroll(AppScrollEvent(0.0, -120.0, 10.0, 10.0, true));
+//!     if (body.offsetY != 120.0) { return 1; }
+
+import Library.Core.Math;
+import Library.UI.Interaction.MotionDriver;
+import Library.UI.Native.App;
+import Library.UI.Scroll.ScrollPhysics;
+
+/// Where an item should sit in the viewport after scrolling to it.
+enum ScrollAlignment {
+	/// At the viewport's start.
+	SCROLL_ALIGN_START,
+	/// In the middle.
+	SCROLL_ALIGN_CENTER,
+	/// At the viewport's end.
+	SCROLL_ALIGN_END,
+	/// Wherever it moves least to be fully visible; not at all when it
+	/// already is.
+	SCROLL_ALIGN_NEAREST
+};
+
+/// Two axes of scroll position and the input that drives them.
+class ScrollBody {
+	private MotionDriver _driver;
+	private bool _scrollsX;
+	private bool _scrollsY;
+	private bool _touching = false;
+	private bool _touchDragging = false;
+	private double _touchX = 0.0;
+	private double _touchY = 0.0;
+	/// The horizontal axis.
+	public ScrollPhysics horizontal;
+	/// The vertical axis.
+	public ScrollPhysics vertical;
+	/// How far a touch moves before it becomes a drag, in points.
+	public double touchSlop = 8.0;
+
+	/// A body at the start of empty content.
+	///
+	/// @param driver the clock and frame requests it uses
+	/// @param scrollsX whether it scrolls horizontally
+	/// @param scrollsY whether it scrolls vertically
+	/// @param feel the platform behaviour
+	public ScrollBody(MotionDriver driver, bool scrollsX, bool scrollsY, ScrollFeel feel = ScrollPhysics.platformFeel()) {
+		self._driver = driver;
+		self._scrollsX = scrollsX;
+		self._scrollsY = scrollsY;
+		self.horizontal = ScrollPhysics(feel);
+		self.vertical = ScrollPhysics(feel);
+	}
+
+	/// The driver whose clock and frames the body uses.
+	///
+	/// @returns the driver
+	public MotionDriver driver() { return self._driver; }
+
+	/// The horizontal position in points.
+	public double offsetX {
+		get { return self.horizontal.offset; }
+	}
+
+	/// The vertical position in points.
+	public double offsetY {
+		get { return self.vertical.offset; }
+	}
+
+	/// Whether either axis is coasting or springing.
+	public bool isAnimating {
+		get { return self.horizontal.isAnimating || self.vertical.isAnimating; }
+	}
+
+	/// Sets the content and viewport sizes.
+	///
+	/// @param contentWidth the content's width in points
+	/// @param contentHeight the content's height in points
+	/// @param viewportWidth the viewport's width in points
+	/// @param viewportHeight the viewport's height in points
+	@alloc(none)
+	public void setLengths(double contentWidth, double contentHeight, double viewportWidth, double viewportHeight) {
+		self.horizontal.setLengths(self._scrollsX ? contentWidth : viewportWidth, viewportWidth);
+		self.vertical.setLengths(self._scrollsY ? contentHeight : viewportHeight, viewportHeight);
+	}
+
+	/// Advances any motion to the driver's frame time and asks for another
+	/// frame while it continues. Call once per frame before reading the
+	/// offsets.
+	public void update() {
+		double now = self._driver.now;
+		bool moving = self.horizontal.update(now);
+		moving = self.vertical.update(now) || moving;
+		if (moving) {
+			if (self._driver.reducedMotion) {
+				self.horizontal.jumpTo(self.horizontal.restingOffset());
+				self.vertical.jumpTo(self.vertical.restingOffset());
+			} else {
+				self._driver.keepRunning();
+			}
+		}
+	}
+
+	/// Moves to a position, by animation unless reduced motion is on.
+	///
+	/// @param x the horizontal position
+	/// @param y the vertical position
+	/// @param animated whether to spring there
+	public void scrollTo(double x, double y, bool animated) {
+		if (animated && !self._driver.reducedMotion) {
+			double now = self._driver.clock.now();
+			if (self._scrollsX) { self.horizontal.animateTo(x, now); }
+			if (self._scrollsY) { self.vertical.animateTo(y, now); }
+		} else {
+			if (self._scrollsX) { self.horizontal.jumpTo(x); }
+			if (self._scrollsY) { self.vertical.jumpTo(y); }
+		}
+		self._driver.wake();
+	}
+
+	/// The vertical position that shows a span of content as asked.
+	///
+	/// @param start the span's start in content points
+	/// @param length the span's length
+	/// @param alignment where it should sit
+	/// @returns the position, inside the content
+	@alloc(none)
+	public double verticalTarget(double start, double length, ScrollAlignment alignment) { return ScrollBody.target(self.vertical, start, length, alignment); }
+
+	/// The horizontal position that shows a span of content as asked.
+	///
+	/// @param start the span's start in content points
+	/// @param length the span's length
+	/// @param alignment where it should sit
+	/// @returns the position, inside the content
+	@alloc(none)
+	public double horizontalTarget(double start, double length, ScrollAlignment alignment) { return ScrollBody.target(self.horizontal, start, length, alignment); }
+
+	@alloc(none)
+	private class double target(ScrollPhysics axis, double start, double length, ScrollAlignment alignment) {
+		double viewport = axis.viewportLength;
+		double current = axis.restingOffset();
+		double wanted = start;
+		if (alignment == SCROLL_ALIGN_CENTER) {
+			wanted = start - (viewport - length) * 0.5;
+		} else if (alignment == SCROLL_ALIGN_END) {
+			wanted = start + length - viewport;
+		} else if (alignment == SCROLL_ALIGN_NEAREST) {
+			if (start >= current && start + length <= current + viewport) {
+				wanted = current;
+			} else if (start < current || length > viewport) {
+				wanted = start;
+			} else {
+				wanted = start + length - viewport;
+			}
+		}
+		double maximum = axis.maximum;
+		if (wanted > maximum) { wanted = maximum; }
+		return wanted < 0.0 ? 0.0 : wanted;
+	}
+
+	/// Moves by a wheel or trackpad event. Phased trackpad events follow the
+	/// fingers and then the platform's momentum; events without phases
+	/// glide by `lineStep` per notch, or move by their exact delta when
+	/// precise.
+	///
+	/// @param event the event
+	/// @returns true when either axis can move
+	public bool scroll(AppScrollEvent event) {
+		bool canMove = (self._scrollsX && self.horizontal.maximum > 0.0) || (self._scrollsY && self.vertical.maximum > 0.0);
+		if (!canMove) { return false; }
+		double now = self._driver.clock.now();
+		double dx = self._scrollsX ? -event.deltaX : 0.0;
+		double dy = self._scrollsY ? -event.deltaY : 0.0;
+		if (event.momentumPhase != APP_SCROLL_NONE) {
+			if (event.momentumPhase == APP_SCROLL_ENDED || event.momentumPhase == APP_SCROLL_CANCELLED) {
+				self.horizontal.endMomentum(now);
+				self.vertical.endMomentum(now);
+			} else {
+				if (self._scrollsX) { self.horizontal.momentumBy(dx); }
+				if (self._scrollsY) { self.vertical.momentumBy(dy); }
+			}
+		} else if (event.phase == APP_SCROLL_MAY_BEGIN) {
+			self.horizontal.stop();
+			self.vertical.stop();
+		} else if (event.phase == APP_SCROLL_BEGAN) {
+			if (self._scrollsX) { self.horizontal.beginDrag(now); self.horizontal.dragBy(dx, now); }
+			if (self._scrollsY) { self.vertical.beginDrag(now); self.vertical.dragBy(dy, now); }
+		} else if (event.phase == APP_SCROLL_CHANGED || event.phase == APP_SCROLL_STATIONARY) {
+			if (self._scrollsX) { self.horizontal.dragBy(dx, now); }
+			if (self._scrollsY) { self.vertical.dragBy(dy, now); }
+		} else if (event.phase == APP_SCROLL_ENDED || event.phase == APP_SCROLL_CANCELLED) {
+			if (self._scrollsX) { self.horizontal.endDrag(now); }
+			if (self._scrollsY) { self.vertical.endDrag(now); }
+		} else if (event.precise) {
+			if (self._scrollsX && dx != 0.0) { self.horizontal.jumpTo(self.horizontal.restingOffset() + dx); }
+			if (self._scrollsY && dy != 0.0) { self.vertical.jumpTo(self.vertical.restingOffset() + dy); }
+		} else {
+			if (self._scrollsX && dx != 0.0) { self.horizontal.step(dx * self.horizontal.lineStep, now); }
+			if (self._scrollsY && dy != 0.0) { self.vertical.step(dy * self.vertical.lineStep, now); }
+		}
+		self._driver.wake();
+		return true;
+	}
+
+	/// Follows a direct touch: a press starts tracking, movement past
+	/// `touchSlop` becomes a drag, and the release flings. Mouse events are
+	/// left alone.
+	///
+	/// @param event the pointer event, in surface points
+	/// @returns true once the touch has become a drag
+	public bool pointer(AppPointerEvent event) {
+		if (!event.isDirectTouch) { return false; }
+		double now = self._driver.clock.now();
+		if (event.action == APP_POINTER_PRESSED) {
+			self._touching = true;
+			self._touchDragging = false;
+			self._touchX = event.logicalX;
+			self._touchY = event.logicalY;
+			self.horizontal.stop();
+			self.vertical.stop();
+			return false;
+		}
+		if (!self._touching) { return false; }
+		if (event.action == APP_POINTER_DRAGGED || event.action == APP_POINTER_MOVED) {
+			double dx = event.logicalX - self._touchX;
+			double dy = event.logicalY - self._touchY;
+			if (!self._touchDragging) {
+				double moved = Math.sqrtDouble(dx * dx + dy * dy);
+				if (moved < self.touchSlop) { return false; }
+				self._touchDragging = true;
+				if (self._scrollsX) { self.horizontal.beginDrag(now); }
+				if (self._scrollsY) { self.vertical.beginDrag(now); }
+			}
+			if (self._scrollsX) { self.horizontal.dragBy(-dx, now); }
+			if (self._scrollsY) { self.vertical.dragBy(-dy, now); }
+			self._touchX = event.logicalX;
+			self._touchY = event.logicalY;
+			self._driver.wake();
+			return true;
+		}
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) {
+			bool dragged = self._touchDragging;
+			self._touching = false;
+			self._touchDragging = false;
+			if (dragged) {
+				if (self._scrollsX) { self.horizontal.endDrag(now); }
+				if (self._scrollsY) { self.vertical.endDrag(now); }
+				self._driver.wake();
+			}
+			return dragged;
+		}
+		return false;
+	}
+
+	/// Scrolls by a keyboard step on the vertical axis (the horizontal one
+	/// when it is the only axis): arrows by `lineStep`, Page Up and Page Down
+	/// by most of the viewport, Home and End to either end.
+	///
+	/// @param event the key event
+	/// @returns true when the key scrolled
+	public bool key(AppKeyboardEvent event) {
+		if (event.action == APP_KEY_RELEASED) { return false; }
+		var axis = self._scrollsY ? self.vertical : self.horizontal;
+		double now = self._driver.clock.now();
+		double page = axis.viewportLength * 0.9;
+		bool forward = self._scrollsY ? event.key == APP_KEY_DOWN : event.key == APP_KEY_RIGHT;
+		bool back = self._scrollsY ? event.key == APP_KEY_UP : event.key == APP_KEY_LEFT;
+		double target = axis.restingOffset();
+		if (forward) {
+			target += axis.lineStep;
+		} else if (back) {
+			target -= axis.lineStep;
+		} else if (event.key == APP_KEY_PAGE_DOWN || (event.key == APP_KEY_SPACE && !event.modifiers.shift)) {
+			target += page;
+		} else if (event.key == APP_KEY_PAGE_UP || (event.key == APP_KEY_SPACE && event.modifiers.shift)) {
+			target -= page;
+		} else if (event.key == APP_KEY_HOME) {
+			target = 0.0;
+		} else if (event.key == APP_KEY_END) {
+			target = axis.maximum;
+		} else {
+			return false;
+		}
+		if (self._driver.reducedMotion) {
+			axis.jumpTo(target);
+		} else {
+			axis.animateTo(target, now);
+		}
+		self._driver.wake();
+		return true;
+	}
+}

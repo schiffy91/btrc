@@ -3,5 +3,6 @@ PASS: min, max and grow sharing
 PASS: aspect ratio and alignment
 PASS: text measurement and wrapping
 PASS: scroll offsets, clipping and hit testing
+PASS: right to left placement and a scrolling element's minimum
 PASS: layout transitions
 PASS: identities and growth

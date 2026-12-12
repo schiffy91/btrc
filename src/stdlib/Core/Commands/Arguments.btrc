@@ -1,0 +1,389 @@
+//! Typed command arguments: the schema each argument declares, the JSON
+//! Schema generated from it, validation, and typed readers over a
+//! validated call.
+//!
+//! A command declares its arguments once with `ArgumentSpec`. Every caller
+//! (a menu, a shortcut, a slider, an MCP agent, the driver socket, a
+//! script) passes JSON, which is checked against the same schema before
+//! the handler runs. Nested objects are not an argument type: each field
+//! is its own argument, which keeps every argument visible to generated
+//! CLIs and tool schemas.
+//!
+//! @example
+//!     import Library.Core.Commands.Arguments;
+//!
+//!     int main() {
+//!     	var beat = ArgumentSpec.number("beat").atLeast(0.0).describe("Where to split.");
+//!     	if (beat.check(JSONValue.makeFloat(-1.0)) == null) { return 1; }
+//!     	if (beat.check(JSONValue.makeFloat(4.5)) != null) { return 1; }
+//!     	return beat.schema().get("minimum").asFloat() == 0.0 ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+
+/// What an argument holds.
+enum ArgumentType {
+	/// true or false.
+	ARGUMENT_FLAG = 0,
+	/// A whole number, optionally bounded.
+	ARGUMENT_INTEGER = 1,
+	/// A number, optionally bounded, with an optional unit.
+	ARGUMENT_NUMBER = 2,
+	/// Text, optionally limited in length.
+	ARGUMENT_TEXT = 3,
+	/// One of a fixed set of strings.
+	ARGUMENT_CHOICE = 4,
+	/// The identifier of a live object in a named domain, such as a clip or an asset.
+	ARGUMENT_IDENTIFIER = 5,
+	/// A file system path; a UI binding asks for it with a picker when it is missing.
+	ARGUMENT_PATH = 6,
+	/// A list of values of one item type.
+	ARGUMENT_LIST = 7
+};
+
+/// Lists the identifiers that are live in a domain, so tool schemas can
+/// hint them and generated tests can pick valid ones.
+interface IIdentifierDomain {
+	/// The identifiers that exist now.
+	///
+	/// @param domain the domain's name, such as "clip"
+	/// @returns the identifiers, in a stable order
+	Vector<string> identifiers(string domain);
+}
+
+/// One argument of a command: its name, type, limits and default.
+class ArgumentSpec {
+	/// The argument's name, as the JSON key.
+	public string name;
+	/// What it holds.
+	public ArgumentType type;
+	/// One sentence for tool schemas, help text and the palette.
+	public string summary = "";
+	/// Whether a call must supply it; optional arguments take `defaultValue` when it is set.
+	public bool required = true;
+	/// The value an omitted optional argument takes, or null for none.
+	public JSONValue? defaultValue = null;
+	/// Whether `minimum` bounds a number or an integer.
+	public bool hasMinimum = false;
+	/// The smallest allowed number, when `hasMinimum`.
+	public double minimum = 0.0;
+	/// Whether `maximum` bounds a number or an integer.
+	public bool hasMaximum = false;
+	/// The largest allowed number, when `hasMaximum`.
+	public double maximum = 0.0;
+	/// The unit of a number, such as "beats" or "dB", or "".
+	public string unitName = "";
+	/// The most characters of text, or -1 for no limit.
+	public int maximumLength = -1;
+	/// The allowed strings of a choice.
+	public Vector<string> choices = [];
+	/// The domain of an identifier, such as "clip".
+	public string domain = "";
+	/// For a path, "file" or "directory".
+	public string pathKind = "";
+	/// The type of a list's items.
+	public ArgumentSpec? item = null;
+	/// The most items of a list, or -1 for no limit.
+	public int maximumItems = -1;
+
+	/// An argument of `type` named `name`; the named factories read better.
+	///
+	/// @param name the JSON key
+	/// @param type what it holds
+	public ArgumentSpec(string name, ArgumentType type) {
+		self.name = name;
+		self.type = type;
+	}
+
+	/// A true-or-false argument.
+	///
+	/// @param name the JSON key
+	/// @returns the spec
+	class ArgumentSpec flag(string name) { return ArgumentSpec(name, ARGUMENT_FLAG); }
+
+	/// A whole-number argument.
+	///
+	/// @param name the JSON key
+	/// @returns the spec
+	class ArgumentSpec integer(string name) { return ArgumentSpec(name, ARGUMENT_INTEGER); }
+
+	/// A number argument.
+	///
+	/// @param name the JSON key
+	/// @returns the spec
+	class ArgumentSpec number(string name) { return ArgumentSpec(name, ARGUMENT_NUMBER); }
+
+	/// A text argument.
+	///
+	/// @param name the JSON key
+	/// @returns the spec
+	class ArgumentSpec text(string name) { return ArgumentSpec(name, ARGUMENT_TEXT); }
+
+	/// An argument that is one of `values`.
+	///
+	/// @param name the JSON key
+	/// @param values the allowed strings
+	/// @returns the spec
+	class ArgumentSpec choice(string name, Vector<string> values) {
+		var spec = ArgumentSpec(name, ARGUMENT_CHOICE);
+		spec.choices = values;
+		return spec;
+	}
+
+	/// The identifier of a live object in `domain`.
+	///
+	/// @param name the JSON key
+	/// @param domain the domain, such as "clip"
+	/// @returns the spec
+	class ArgumentSpec identifier(string name, string domain) {
+		var spec = ArgumentSpec(name, ARGUMENT_IDENTIFIER);
+		spec.domain = domain;
+		return spec;
+	}
+
+	/// A path to a file or a directory.
+	///
+	/// @param name the JSON key
+	/// @param kind "file" or "directory"
+	/// @returns the spec
+	class ArgumentSpec path(string name, string kind = "file") {
+		var spec = ArgumentSpec(name, ARGUMENT_PATH);
+		spec.pathKind = kind;
+		return spec;
+	}
+
+	/// A list of `item` values.
+	///
+	/// @param name the JSON key
+	/// @param item the type of each item; its name is not used
+	/// @returns the spec
+	class ArgumentSpec list(string name, ArgumentSpec item) {
+		var spec = ArgumentSpec(name, ARGUMENT_LIST);
+		spec.item = item;
+		return spec;
+	}
+
+	/// Sets the one-sentence summary.
+	///
+	/// @param text the summary
+	/// @returns this spec
+	public ArgumentSpec describe(string text) {
+		self.summary = text;
+		return self;
+	}
+
+	/// Makes the argument optional, taking `value` when omitted.
+	///
+	/// @param value the default, or null for none
+	/// @returns this spec
+	public ArgumentSpec optional(JSONValue? value = null) {
+		self.required = false;
+		self.defaultValue = value;
+		return self;
+	}
+
+	/// Bounds a number or integer from below.
+	///
+	/// @param value the smallest allowed value
+	/// @returns this spec
+	public ArgumentSpec atLeast(double value) {
+		self.hasMinimum = true;
+		self.minimum = value;
+		return self;
+	}
+
+	/// Bounds a number or integer from above.
+	///
+	/// @param value the largest allowed value
+	/// @returns this spec
+	public ArgumentSpec atMost(double value) {
+		self.hasMaximum = true;
+		self.maximum = value;
+		return self;
+	}
+
+	/// Names a number's unit.
+	///
+	/// @param value the unit, such as "beats"
+	/// @returns this spec
+	public ArgumentSpec unit(string value) {
+		self.unitName = value;
+		return self;
+	}
+
+	/// Limits text to `count` characters.
+	///
+	/// @param count the most characters
+	/// @returns this spec
+	public ArgumentSpec longest(int count) {
+		self.maximumLength = count;
+		return self;
+	}
+
+	/// Limits a list to `count` items.
+	///
+	/// @param count the most items
+	/// @returns this spec
+	public ArgumentSpec upTo(int count) {
+		self.maximumItems = count;
+		return self;
+	}
+
+	/// The argument's JSON Schema, as tool schemas embed it.
+	///
+	/// @returns a JSON Schema object
+	public JSONValue schema() {
+		var schema = JSONValue.makeObject();
+		if (self.type == ARGUMENT_FLAG) {
+			schema.set("type", JSONValue.makeString("boolean"));
+		} else if (self.type == ARGUMENT_INTEGER || self.type == ARGUMENT_NUMBER) {
+			schema.set("type", JSONValue.makeString(self.type == ARGUMENT_INTEGER ? "integer" : "number"));
+			if (self.hasMinimum) { schema.set("minimum", JSONValue.makeIntegral(self.minimum)); }
+			if (self.hasMaximum) { schema.set("maximum", JSONValue.makeIntegral(self.maximum)); }
+		} else if (self.type == ARGUMENT_LIST) {
+			schema.set("type", JSONValue.makeString("array"));
+			var item = self.item;
+			if (item != null) { schema.set("items", item.schema()); }
+			if (self.maximumItems >= 0) { schema.set("maxItems", JSONValue.makeInt(self.maximumItems)); }
+		} else {
+			schema.set("type", JSONValue.makeString("string"));
+			if (self.type == ARGUMENT_TEXT && self.maximumLength >= 0) { schema.set("maxLength", JSONValue.makeInt(self.maximumLength)); }
+			if (self.type == ARGUMENT_CHOICE) {
+				var values = JSONValue.makeArray();
+				for value in self.choices { values.push(JSONValue.makeString(value)); }
+				schema.set("enum", values);
+			}
+			if (self.type == ARGUMENT_PATH) { schema.set("format", JSONValue.makeString(self.pathKind == "directory" ? "directory-path" : "file-path")); }
+		}
+		string description = self.summary;
+		if (self.type == ARGUMENT_IDENTIFIER) { description = ArgumentSpec.joined(description, f"Identifier of a {self.domain}."); }
+		if (!self.unitName.isEmpty()) { description = ArgumentSpec.joined(description, f"In {self.unitName}."); }
+		if (!description.isEmpty()) { schema.set("description", JSONValue.makeString(description)); }
+		var value = self.defaultValue;
+		if (value != null) { schema.set("default", value); }
+		return schema;
+	}
+
+	private class string joined(string first, string second) { return first.isEmpty() ? second : f"{first} {second}"; }
+
+	/// Checks a value against this argument.
+	///
+	/// @param value the supplied value
+	/// @returns null when it is valid, otherwise why not
+	public string? check(JSONValue value) {
+		if (self.type == ARGUMENT_FLAG) { return value.isBool() ? null : f"{self.name} must be true or false"; }
+		if (self.type == ARGUMENT_INTEGER || self.type == ARGUMENT_NUMBER) {
+			if (!value.isNumber()) { return f"{self.name} must be a number"; }
+			double number = value.asFloat();
+			if (!Math.isFinite(number)) { return f"{self.name} must be finite"; }
+			if (self.type == ARGUMENT_INTEGER && Math.floorDouble(number) != number) { return f"{self.name} must be a whole number"; }
+			if (self.hasMinimum && number < self.minimum) { return f"{self.name} must be at least {JSONValue.makeIntegral(self.minimum).stringify()}"; }
+			if (self.hasMaximum && number > self.maximum) { return f"{self.name} must be at most {JSONValue.makeIntegral(self.maximum).stringify()}"; }
+			return null;
+		}
+		if (self.type == ARGUMENT_LIST) {
+			if (!value.isArray()) { return f"{self.name} must be a list"; }
+			var items = value.elements();
+			if (self.maximumItems >= 0 && items.length > self.maximumItems) { return f"{self.name} holds at most {self.maximumItems} items"; }
+			var item = self.item;
+			if (item == null) { return null; }
+			for (int index = 0; index < items.length; index++) {
+				string? problem = item.check(items.get(index));
+				if (problem != null) { return f"{self.name}[{index}]: {problem}"; }
+			}
+			return null;
+		}
+		if (!value.isString()) { return f"{self.name} must be a string"; }
+		string text = value.asString();
+		if (self.type == ARGUMENT_TEXT && self.maximumLength >= 0 && text.length > self.maximumLength) { return f"{self.name} holds at most {self.maximumLength} characters"; }
+		if (self.type == ARGUMENT_CHOICE && !self.choices.contains(text)) {
+			string allowed = Strings.join(self.choices, ", ");
+			return f"{self.name} must be one of {allowed}";
+		}
+		if ((self.type == ARGUMENT_IDENTIFIER || self.type == ARGUMENT_PATH) && text.isEmpty()) { return f"{self.name} must not be empty"; }
+		return null;
+	}
+}
+
+/// A validated call's arguments, read by type.
+///
+/// Readers throw when the argument is missing or of another type; after
+/// validation that only happens for an optional argument with no default,
+/// which `has` tells apart.
+class CommandArguments {
+	private JSONValue _values;
+
+	/// Arguments over a JSON object, normally made by the dispatcher after validation.
+	///
+	/// @param values the argument object
+	public CommandArguments(JSONValue values) { self._values = values.isObject() ? values : JSONValue.makeObject(); }
+
+	/// No arguments.
+	///
+	/// @returns an empty argument set
+	class CommandArguments none() { return CommandArguments(JSONValue.makeObject()); }
+
+	private JSONValue value(string name) {
+		if (!self._values.has(name)) { throw f"CommandArguments: no argument {name}"; }
+		return self._values.get(name);
+	}
+
+	/// Whether the call has `name`, given or defaulted.
+	///
+	/// @param name the argument
+	/// @returns true when present
+	public bool has(string name) { return self._values.has(name); }
+
+	/// A flag argument.
+	///
+	/// @param name the argument
+	/// @returns its value
+	public bool flag(string name) { return self.value(name).asBool(); }
+
+	/// An integer argument.
+	///
+	/// @param name the argument
+	/// @returns its value
+	public long long integer(string name) { return (long long)self.value(name).asFloat(); }
+
+	/// A number argument.
+	///
+	/// @param name the argument
+	/// @returns its value
+	public double number(string name) { return self.value(name).asFloat(); }
+
+	/// A text, choice, identifier or path argument.
+	///
+	/// @param name the argument
+	/// @returns its value
+	public string text(string name) { return self.value(name).asString(); }
+
+	/// A list argument.
+	///
+	/// @param name the argument
+	/// @returns its items
+	public Vector<JSONValue> list(string name) { return self.value(name).elements(); }
+
+	/// A list of strings.
+	///
+	/// @param name the argument
+	/// @returns its items as strings
+	public Vector<string> texts(string name) {
+		Vector<string> values = [];
+		for item in self.list(name) { values.push(item.asString()); }
+		return values;
+	}
+
+	/// The arguments as JSON.
+	///
+	/// @returns the argument object
+	public JSONValue json() { return self._values; }
+
+	/// The arguments as compact JSON, with keys in the order the call gave them.
+	///
+	/// @returns the text
+	public string encoded() { return self._values.stringify(); }
+}

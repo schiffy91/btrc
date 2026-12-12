@@ -1,0 +1,5 @@
+PASS: menu items follow command state and invoke commands through the history
+PASS: shortcuts invoke commands, load from TOML, and undo and redo with the platform's chords
+PASS: templates name commands as actions and read their enabled and checked state
+PASS: a slider drag is one command session and one undo step
+PASS: the driver socket answers MCP and the btrc-drive command channel, behind the run's token

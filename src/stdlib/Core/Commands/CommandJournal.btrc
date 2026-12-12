@@ -1,0 +1,178 @@
+//! A replayable record of what a dispatcher did, one JSON object per
+//! entry: `{"seq", "name", "args", "source", "position", "outcome"}`.
+//! Undo and redo are entries named `history.undo` and `history.redo`, and a
+//! transaction that kept its commands is one entry named `transaction`
+//! whose args hold its `title` and its `commands`. Calls that were refused
+//! are recorded with their outcome (`rejected`, `stale`,
+//! `needs-confirmation`, `failed`) and skipped on replay. Replaying a
+//! journal into a fresh document reproduces the session, which serves crash
+//! recovery from the last save, macro recording, and the journeys
+//! `btrc-drive cuj` compares.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+
+/// Receives journal lines as they are written, to append them to a file or send them elsewhere.
+interface IJournalSink {
+	/// Takes one line, without its newline.
+	void append(string line);
+}
+
+/// Records a dispatcher's calls as journal entries.
+class CommandJournal implements ICommandObserver {
+	/// The entries so far as compact JSON, one per line.
+	public Vector<string> lines = [];
+	/// Where lines also go as they are written, or null.
+	public IJournalSink? sink = null;
+	/// Whether queries are recorded too; off by default because they change nothing.
+	public bool includeQueries = false;
+	private Commands _commands;
+	private Vector<JSONValue> _entries = [];
+	private Vector<JSONValue> _held = [];
+
+	/// A journal of `commands`, which it starts observing.
+	///
+	/// @param commands the dispatcher
+	public CommandJournal(Commands commands) {
+		self._commands = commands;
+		commands.observe(self);
+	}
+
+	/// The sequence number the next entry gets; entries count from 0.
+	public int next {
+		get { return self._entries.length; }
+	}
+
+	/// The entries from sequence number `since` on.
+	///
+	/// @param since the first sequence number wanted
+	/// @returns the entries, oldest first
+	public JSONValue since(int since) {
+		var list = JSONValue.makeArray();
+		for (int seq = since < 0 ? 0 : since; seq < self._entries.length; seq++) { list.push(self._entries.get(seq)); }
+		return list;
+	}
+
+	/// Records one event. Commands inside a transaction are held until it
+	/// ends and dropped when it rolls back.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) {
+		bool command = self._commands.registry.spec(event.name) != null;
+		bool move = event.kind == COMMAND_EVENT_UNDONE || event.kind == COMMAND_EVENT_REDONE;
+		if (move) {
+			/* An undo that only cancelled an open session moved no step. */
+			if (event.name.isEmpty()) { return; }
+			self.add(event.kind == COMMAND_EVENT_UNDONE ? "history.undo" : "history.redo", JSONValue.makeObject(), event);
+			return;
+		}
+		if (!command) {
+			if (self._commands.inTransaction) { return; }
+			/* A transaction ended: keep its commands when it was done. */
+			if (event.kind == COMMAND_EVENT_PERFORMED && self._held.length > 0) {
+				var inner = JSONValue.makeArray();
+				for held in self._held { inner.push(held); }
+				var args = JSONValue.makeObject();
+				args.set("title", JSONValue.makeString(event.name));
+				args.set("commands", inner);
+				self.add("transaction", args, event);
+			}
+			self._held.clear();
+			return;
+		}
+		var spec = self._commands.registry.spec(event.name);
+		if (spec != null && spec.kind == COMMAND_QUERY && !self.includeQueries) { return; }
+		if (self._commands.inTransaction) {
+			if (event.kind != COMMAND_EVENT_PERFORMED) { return; }
+			var held = JSONValue.makeObject();
+			held.set("name", JSONValue.makeString(event.name));
+			held.set("args", event.args);
+			self._held.push(held);
+			return;
+		}
+		self.add(event.name, event.args, event);
+	}
+
+	private void add(string name, JSONValue args, CommandEvent event) {
+		var entry = JSONValue.makeObject();
+		entry.set("seq", JSONValue.makeInt(self._entries.length));
+		entry.set("name", JSONValue.makeString(name));
+		entry.set("args", args);
+		entry.set("source", JSONValue.makeString(CommandSources.name(event.source)));
+		entry.set("position", JSONValue.makeIntegral((double)event.outcome.position));
+		entry.set("outcome", JSONValue.makeString(event.outcome.status()));
+		self._entries.push(entry);
+		string text = entry.stringify();
+		self.lines.push(text);
+		var sink = self.sink;
+		if (sink != null) { sink.append(text); }
+	}
+
+	/// Replays journal lines into `commands`, as a script. Entries that did
+	/// not run the first time are skipped; a transaction replays as one.
+	///
+	/// @param commands the dispatcher to replay into
+	/// @param lines the journal's lines
+	/// @returns how many entries replayed
+	/// @throws when a line is not a journal entry or a call does not run as it did
+	class int replay(Commands commands, Vector<string> lines) {
+		int count = 0;
+		for text in lines {
+			if (text.trim().isEmpty()) { continue; }
+			var entry = JSONValue.parse(text);
+			if (entry.isError() || !entry.isObject() || !entry.has("name") || !entry.get("name").isString()) { throw f"CommandJournal: not a journal entry: {text}"; }
+			if (entry.has("outcome") && entry.get("outcome").asString() != "done") { continue; }
+			string name = entry.get("name").asString();
+			var outcome = CommandOutcome.failed("");
+			if (name == "history.undo") {
+				outcome = commands.undo(COMMAND_SOURCE_SCRIPT);
+			} else if (name == "history.redo") {
+				outcome = commands.redo(COMMAND_SOURCE_SCRIPT);
+			} else if (name == "transaction") {
+				var args = entry.get("args");
+				outcome = commands.transaction(args.get("title").asString(), JournalTransaction(args.get("commands")), COMMAND_SOURCE_SCRIPT);
+			} else {
+				outcome = CommandJournal.run(commands, entry);
+			}
+			if (!outcome.ok()) { throw f"CommandJournal: {text} did not replay: {outcome.reason}"; }
+			count++;
+		}
+		return count;
+	}
+
+	/// Runs one journaled command, confirming it when it is destructive.
+	///
+	/// @param commands the dispatcher
+	/// @param line the command's journal object
+	/// @returns the outcome
+	class CommandOutcome run(Commands commands, JSONValue line) {
+		string name = line.get("name").asString();
+		JSONValue? args = line.has("args") ? line.get("args") : null;
+		var outcome = commands.invoke(name, args, COMMAND_SOURCE_SCRIPT);
+		if (outcome.kind != OUTCOME_NEEDS_CONFIRMATION) { return outcome; }
+		return commands.invoke(name, args, COMMAND_SOURCE_SCRIPT, -1LL, outcome.token);
+	}
+}
+
+/// A journaled transaction's commands, replayed as one transaction.
+class JournalTransaction implements ITransactionBody {
+	private JSONValue _commands;
+
+	/// The commands of a journal line.
+	///
+	/// @param commands the line's command objects
+	public JournalTransaction(JSONValue commands) { self._commands = commands; }
+
+	/// Runs each command; a failure rolls the transaction back.
+	///
+	/// @param commands the dispatcher
+	public void run(Commands commands) {
+		for line in self._commands.elements() {
+			var outcome = CommandJournal.run(commands, line);
+			if (!outcome.ok()) { throw f"{line.stringify()} did not replay: {outcome.reason}"; }
+		}
+	}
+}

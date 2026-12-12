@@ -20,6 +20,11 @@ struct BtrcShimWindow {
 	int askedHeight;
 	bool sized;
 	bool textInput;
+	/* The drawn caret text input asks for, in points (AndroidDrawn.c). */
+	int textX;
+	int textY;
+	int textWidth;
+	int textHeight;
 	/* The placement in progress: a handle (zero for a hole) and eight numbers each. */
 	jint* handles;
 	jfloat* rectangles;
@@ -59,6 +64,8 @@ void btrcAndroidFail(const char* message);
  * converted through UTF-16 (JavaText.h) so any Unicode text crosses intact. */
 JNIEnv* btrcAndroidEnv(void);
 jclass btrcAndroidShimClass(void);
+/* dev.btrc.shim.ShimDrawn, the drawn views' accessibility and text input (AndroidDrawn.c). */
+jclass btrcAndroidDrawnClass(void);
 jmethodID btrcAndroidMethod(JNIEnv* env, jclass class, const char* name, const char* signature);
 jstring btrcAndroidString(JNIEnv* env, const char* text);
 /* A Java string as allocated UTF-8 for the caller to free, or NULL. */

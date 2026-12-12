@@ -1,0 +1,42 @@
+# A journey through the notes example's window (Notes.btrc --window), for
+# `btrc-drive cuj`: once through commands and once through the button and the
+# shortcut, after which both runs' journals must hold the same calls.
+name = "add notes"
+args = ["--window"]
+undo_check = true
+
+[[step]]
+name = "add with the button"
+command = "note.add"
+arguments = { text = "note" }
+input = [ { action = "click", role = "button", title = "Add Note" } ]
+source = "BUTTON"
+history = 1
+label = "one"
+
+[[step]]
+assert = "query"
+query = "notes.list"
+expect = { count = 1 }
+
+[[step]]
+name = "add with the shortcut"
+command = "note.add"
+arguments = { text = "note" }
+input = [ { action = "key", key = "n", modifiers = ["primary"] } ]
+source = "SHORTCUT"
+history = 1
+
+[[step]]
+assert = "query"
+query = "notes.list"
+expect = { count = 2 }
+
+[[step]]
+assert = "digest"
+differs = "one"
+
+[[step]]
+assert = "history"
+dirty = true
+count = 2

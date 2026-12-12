@@ -49,6 +49,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -212,6 +213,17 @@ class DevTools:
     def evaluate(self, expression: str) -> Any:
         """The value of a JavaScript expression in the page."""
         return self.send("Runtime.evaluate", {"expression": expression, "returnByValue": True})["result"].get("value")
+
+    def wait_for(self, expression: str, timeout: float = 30.0) -> Any:
+        """Polls until a JavaScript expression is truthy in the page; its value."""
+        deadline = time.monotonic() + timeout
+        while True:
+            value = self.evaluate(expression)
+            if value:
+                return value
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"timed out waiting for {expression}")
+            threading.Event().wait(0.05)
 
 
 @dataclass
@@ -447,15 +459,21 @@ class WebProgram:
 
 
 def run_script(
-    toolchain: WebToolchain, directory: Path, script: str, body: str = "", timeout: float = 120.0
+    toolchain: WebToolchain,
+    directory: Path,
+    script: str,
+    body: str = "",
+    timeout: float = 120.0,
+    devtools: Callable[[DevTools, str], None] | None = None,
 ) -> WebReport:
     """Runs an Emscripten script already built into `directory`, for a C probe.
 
-    The program prints ``BTRC_WEB_EXIT <status>`` itself.
+    The program prints ``BTRC_WEB_EXIT <status>`` itself. `devtools` drives
+    the page as in `BrowserRun.devtools`.
     """
     page = PAGE.replace("__BODY__", body).replace("__SCRIPT__", script)
     (directory / "index.html").write_text(page, encoding="utf-8")
-    raw = BrowserRun(directory, toolchain.chrome, timeout=timeout).run()
+    raw = BrowserRun(directory, toolchain.chrome, timeout=timeout, devtools=devtools).run()
     assert raw is not None, f"the page sent no report within {timeout} seconds"
     decoded = json.loads(raw)
     return WebReport(int(decoded["status"]), tuple(decoded["output"]), decoded["error"])

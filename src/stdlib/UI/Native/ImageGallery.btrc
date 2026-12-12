@@ -9,6 +9,7 @@
  * content fit (Cover / Contain), and tile shapes (Rect, Squircle, Circle, Capsule) with zero re-decode. */
 
 import Library.UI.Native.App;
+import Library.UI.Native.ContinuousGesture;
 import Library.Interop.Callback;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUReadback;
@@ -121,6 +122,17 @@ class ImageGalleryMagnifyAdapter implements IViewMagnifyHandler {
 	public bool magnify(AppMagnifyEvent event) { return self._gallery.onMagnify(event); }
 }
 
+/// Forwards the grid's two-finger scroll and pinch from its transform solver to the image gallery.
+class ImageGalleryGridTransformAdapter implements IContinuousTransformHandler {
+	private ImageGallery _gallery;
+
+	/// Binds the grid's transform solver to this gallery.
+	public ImageGalleryGridTransformAdapter(ImageGallery gallery) { self._gallery = gallery; }
+
+	/// Forwards a transform frame to its gallery's grid.
+	public void transform(ContinuousTransformFrame frame) { self._gallery.onGridTransform(frame); }
+}
+
 /// Forwards native keyboard input to the image gallery.
 class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 	private ImageGallery _gallery;
@@ -220,6 +232,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	private GPUReadback? _readback = null;
 	private MediaPagerInteraction _pager;
 	private ZoomGridInteraction _zoomGrid;
+	/* The grid's two-finger contacts: vertical scroll with momentum, and tile size once the
+	 * spread has changed by 5%, with no zoom momentum. */
+	private ContinuousTransformSolver _gridTouch;
+	private bool _gridPinching = false;
 	private FilmstripScrubber _scrubber;
 	/// Mode selected for this operation.
 	public ImageGalleryMode mode = GALLERY_MODE_GRID;
@@ -285,6 +301,13 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self._verifyCapture = verifyCapture;
 		self._pager = MediaPagerInteraction();
 		self._zoomGrid = ZoomGridInteraction(180.0, 56.0, 0.56, 1.18);
+		self._gridTouch = ContinuousTransformSolver(ImageGalleryGridTransformAdapter(self));
+		self._gridTouch.allowPanX = false;
+		self._gridTouch.allowPanY = true;
+		self._gridTouch.allowZoom = true;
+		self._gridTouch.allowRotate = false;
+		self._gridTouch.allowPanMomentum = true;
+		self._gridTouch.allowScaleMomentum = false;
 		self._scrubber = FilmstripScrubber();
 		self._clock = Timer();
 		self._clock.start();
@@ -818,6 +841,9 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self._suppressGridScrollUntilMs = 0.0;
 		self._suppressGridMagnifyUntilNewGesture = false;
 		self._wheelScrollActive = false;
+		/* A pinch that opens the viewer carries on there; the grid lets go of its contacts. */
+		self._gridTouch.reset();
+		self._gridPinching = false;
 		var g = self._grid;
 		self._savedGridScrollY = g != null ? g.scrollY : -1.0f;
 		self._savedGridOpenItem = itemIndex;
@@ -1043,10 +1069,20 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return false;
 	}
 
-	/// Handles viewer contacts in the gallery's own subscription scope.
+	/// Handles the view's contacts in the gallery's own subscription scope: in the viewer they
+	/// page, pan and zoom the photo; in the grid two fingers scroll it and pinch the tile size.
 	public bool touches(AppTouchEvent event) {
-		if (self.mode != GALLERY_MODE_VIEWER || self._toolDrag || self._lastVw <= 0 || self._lastVh <= 0) { return false; }
+		if (self._toolDrag || self._lastVw <= 0 || self._lastVh <= 0) { return false; }
 		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
+		if (self.mode != GALLERY_MODE_VIEWER) {
+			if (self._pointerX >= 0.0) { self._gridTouch.setPointerAnchor(self._pointerX, self._pointerY); }
+			self._gridTouch.setViewportSize((double)self._lastVw / scale, (double)self._lastVh / scale);
+			if (!self._gridTouch.touches(event)) { return false; }
+			self._touchScrollTail = true;
+			self._touchMagnifyTail = true;
+			self.markInteractive(300.0);
+			return true;
+		}
 		double x = self._pointerX < 0.0 ? (double)self._lastVw * 0.5 : self._pointerX * scale;
 		double y = self._pointerY < 0.0 ? (double)self._lastVh * 0.5 : self._pointerY * scale;
 		if (!self._pager.touches(event, scale, (double)self._lastVw, (double)self._lastVh, x, y, self.nowMs())) { return false; }
@@ -1065,7 +1101,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	public bool onScroll(AppScrollEvent ev) {
 		double now = self.nowMs();
 		if (ev.precise && self._touchScrollTail) {
-			if (self._pager.ownsTouches() || self._pager.closing) { return true; }
+			if (self._pager.ownsTouches() || self._pager.closing || self._gridTouch.isTouchSessionActive()) { return true; }
 			if (ev.momentumPhase != APP_SCROLL_NONE) {
 				if (ev.momentumPhase == APP_SCROLL_ENDED || ev.momentumPhase == APP_SCROLL_CANCELLED) { self._touchScrollTail = false; }
 				return true;
@@ -1121,6 +1157,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 		self._scrollQuietUntilMs = now + 180.0;
 		self._restoreGridScrollPending = false;
+		self._gridTouch.cancelMomentum();
 		float maxY = g.maxScrollYFor(self._source, self._visibleOrder, self._lastVw, self._lastVh);
 		if (ev.precise) {
 			/* Trackpad / Magic Mouse: natural 1:1 finger tracking + OS inertial momentum. */
@@ -1157,7 +1194,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	/// Routes magnification input to grid sizing or viewer zoom.
 	public bool onMagnify(AppMagnifyEvent ev) {
 		if (self._touchMagnifyTail) {
-			if (self._pager.ownsTouches()) { return true; }
+			if (self._pager.ownsTouches() || self._gridTouch.isTouchSessionActive()) { return true; }
 			if (ev.phase == APP_GESTURE_BEGAN || ev.phase == APP_GESTURE_NONE) { self._touchMagnifyTail = false; }
 			else {
 				if (ev.phase == APP_GESTURE_ENDED || ev.phase == APP_GESTURE_CANCELLED) { self._touchMagnifyTail = false; }
@@ -1189,10 +1226,17 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			}
 		}
 
+		self.magnifyGrid(g, ev);
+		return true;
+	}
+
+	/* Sizes the grid's tiles around the item under the pinch, opening it past the largest size. */
+	private void magnifyGrid(ImageGrid g, AppMagnifyEvent ev) {
+		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
 		float px = (float)(ev.logicalX * scale);
 		float py = (float)(ev.logicalY * scale);
 		int hitItem = g.nearestVisibleItem(px, py);
-		self._scrollQuietUntilMs = now + 200.0;
+		self._scrollQuietUntilMs = self.nowMs() + 200.0;
 		self._userPinchedGrid = true;
 		var action = self._zoomGrid.magnify(ev, (double)self._lastVh, hitItem);
 		g.setTargetTileSize((float)self._zoomGrid.cellWidth);
@@ -1200,9 +1244,39 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			g.anchorItemAtY(self._zoomGrid.focalItemIndex, py, self._source, self._visibleOrder, self._lastVw, self._lastVh);
 		}
 		if (action.tag == ZoomGridAction.OpenItem && action.data.OpenItem.focalItemIndex >= 0) {
+			self._gridPinching = false;
 			self.openViewer(action.data.OpenItem.focalItemIndex);
 		}
-		return true;
+	}
+
+	/// Applies one frame of the grid's two-finger gesture: vertical scroll, including its momentum,
+	/// and tile size once the pinch has engaged. Frames that arrive outside the grid are ignored.
+	public void onGridTransform(ContinuousTransformFrame frame) {
+		var g = self._grid;
+		if (g == null || self.mode != GALLERY_MODE_GRID) { return; }
+		double scale = self._lastScale > 0.0 ? self._lastScale : 1.0;
+		if (frame.deltaY != 0.0) {
+			self._wheelScrollActive = false;
+			self._restoreGridScrollPending = false;
+			self._scrollQuietUntilMs = self.nowMs() + 180.0;
+			float maxY = g.maxScrollYFor(self._source, self._visibleOrder, self._lastVw, self._lastVh);
+			float nextY = g.scrollY - (float)(frame.deltaY * scale);
+			if (nextY < 0.0f) { nextY = 0.0f; }
+			if (nextY > maxY) { nextY = maxY; }
+			g.scrollY = nextY;
+			if (frame.isMomentum && (nextY <= 0.0f || nextY >= maxY)) { self._gridTouch.cancelMomentum(); }
+		}
+		if (frame.scaleFactor != 1.0 && frame.scaleFactor > 0.0 && Math.isFinite(frame.scaleFactor)) {
+			var phase = self._gridPinching ? APP_GESTURE_CHANGED : APP_GESTURE_BEGAN;
+			self._gridPinching = true;
+			self.magnifyGrid(g, AppMagnifyEvent(Math.logDouble(frame.scaleFactor), frame.anchorX, frame.anchorY, phase));
+		}
+		if (frame.endsTouch() && self._gridPinching) {
+			self._gridPinching = false;
+			var phase = frame.stage == CONTINUOUS_TRANSFORM_CANCELLED ? APP_GESTURE_CANCELLED : APP_GESTURE_ENDED;
+			self.magnifyGrid(g, AppMagnifyEvent(0.0, frame.anchorX, frame.anchorY, phase));
+		}
+		self.markInteractive(120.0);
 	}
 
 	private void stepSelection(int delta) {
@@ -1275,7 +1349,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	public void renderNow() {
 		if (self._closed || self._verifyCapture || self._inRenderFrame) { return; }
 		self.renderFrame(false);
-		if (self._frameLoopStarted && !self._closed && (self._needsRender || self._pager.needsFrame() || self._zoomGrid.active || self._wheelScrollActive || self.nowMs() < self._activeUntilMs)) {
+		if (self._frameLoopStarted && !self._closed && (self._needsRender || self._pager.needsFrame() || self._zoomGrid.active || self._wheelScrollActive || self._gridTouch.isMomentumActive() || self.nowMs() < self._activeUntilMs)) {
 			self.wakeDisplayLink();
 		}
 	}
@@ -1385,7 +1459,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 			/* If a display-link tick fires after an already-settled render, turn off the display link without presenting a redundant frame. */
 			bool hoverPending = self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0;
-			if (scheduleNext && !self._verifyCapture && self._readback == null && !self._needsRender && !self._pager.needsFrame() && !self._zoomGrid.active && !self._wheelScrollActive && !(self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(now)) && !hasStreamingWork && !hoverPending && now >= self._activeUntilMs) {
+			if (scheduleNext && !self._verifyCapture && self._readback == null && !self._needsRender && !self._pager.needsFrame() && !self._zoomGrid.active && !self._wheelScrollActive && !self._gridTouch.isMomentumActive() && !(self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(now)) && !hasStreamingWork && !hoverPending && now >= self._activeUntilMs) {
 				float chkVw = (float)self._view.pixelWidth();
 				float chkVh = (float)self._view.pixelHeight();
 				if (self._grid != null && (chkVw <= 0.0f || chkVh <= 0.0f || (chkVw == self._lastVw && chkVh == self._lastVh))) {
@@ -1407,6 +1481,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 				} else {
 					wg.scrollY += (float)((double)diff * alpha);
 				}
+			}
+			if (self._gridTouch.isMomentumActive()) {
+				if (self.mode == GALLERY_MODE_GRID) { self._gridTouch.stepMomentum(dtSec); }
+				else { self._gridTouch.cancelMomentum(); }
 			}
 			self._needsRender = false;
 
@@ -1570,7 +1648,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		var endStreamer = self._streamer;
 		if (endStreamer != null && endStreamer.pendingCount() > 0) { hasStreamingWork = true; }
 		double nowCheck = self.nowMs();
-		bool needsMoreFrames = !ready || frameRetry || self._needsRender || self._readback != null || self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || self._wheelScrollActive || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs || nowCheck < self._scrollQuietUntilMs || (self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0);
+		bool needsMoreFrames = !ready || frameRetry || self._needsRender || self._readback != null || self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || self._wheelScrollActive || self._gridTouch.isMomentumActive() || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs || nowCheck < self._scrollQuietUntilMs || (self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0);
 		if (self._window.isOpen()) {
 			self._window.setDisplayFrameActive(needsMoreFrames);
 		}
