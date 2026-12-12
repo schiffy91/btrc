@@ -9,6 +9,9 @@
 
 #include <stdatomic.h>
 #include <stddef.h>
+/* The C library's own header, for __GLIBC__: GCC's stdatomic.h and stddef.h
+ * do not include one. */
+#include <stdlib.h>
 
 #if defined(__GLIBC__)
 extern void *__libc_malloc(size_t size);
