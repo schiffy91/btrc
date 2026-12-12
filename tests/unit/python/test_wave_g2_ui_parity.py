@@ -23,6 +23,7 @@ from src.compiler.python.frontend.packages import (
 )
 from src.devex.driver import btrc_drive
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, TargetToolchain
+from tests.unit.python.dom_host_fixtures import keep_host_services
 
 REPO = Path(__file__).resolve().parents[3]
 UI_NATIVE = REPO / "src/stdlib/UI/Native"
@@ -628,6 +629,7 @@ def test_web_telemetry_driver_gpu_canvas_and_ui_affinity_e2e(tmp_path: Path, mon
         '"ApplicationSlot", "DomHost.WebApplication", "DomHost.WebGPUCanvas", "DomHost.WebView", "DomHost.WebWindow", "WebView", "ZoomGridInteraction"]',
     )
     text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    text = keep_host_services(ui_native, text)
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
@@ -1598,6 +1600,7 @@ int main() {
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
     text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    text = keep_host_services(ui_native, text)
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',

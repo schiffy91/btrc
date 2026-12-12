@@ -37,6 +37,7 @@ from src.compiler.python.frontend import sources as frontend_sources
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import stub_sysroot
+from tests.unit.python.dom_host_fixtures import keep_host_services
 
 REPO = Path(__file__).resolve().parents[3]
 DECL_DIR = REPO / "src" / "stdlib" / "UI" / "Declarative"
@@ -1063,20 +1064,6 @@ def test_web_provider_live_declarative_toml_mount_and_resize_e2e(
             btrc_path.read_text(encoding="utf-8").replace("Library.UI.Native.Web.", "Library.UI.Native.DomHost."),
             encoding="utf-8",
         )
-    # The page's ARIA mirror and textarea need a browser; the desktop host keeps its own
-    # accessibility and text input, so the DOM host application stops pumping the page's.
-    application = ui_native / "DomHost/WebApplication.btrc"
-    source = application.read_text(encoding="utf-8")
-    for line in (
-        "import Library.UI.Native.DomHost.WebAccessibilityProvider;\n",
-        "import Library.UI.Native.DomHost.WebTextInputProvider;\n",
-        "\t\tWebAccessibilityHost.pump();\n",
-        "\t\tWebTextInputHost.pump();\n",
-    ):
-        assert line in source, line
-        source = source.replace(line, "", 1)
-    application.write_text(source, encoding="utf-8")
-
     manifest_path = ui_native / "btrc.toml"
     text = manifest_path.read_text(encoding="utf-8")
     text = text.replace('implementation = "MacOS.GUIProvider"', 'implementation = "DomHost.WebApplication"')
@@ -1085,15 +1072,13 @@ def test_web_provider_live_declarative_toml_mount_and_resize_e2e(
     text = text.replace('implementation = "Shim.WebViewProvider"', 'implementation = "DomHost.WebView"')
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
-    text = text.replace("Web/WebAccessibility", "DomHost/WebAccessibility")
     text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    text = keep_host_services(ui_native, text)
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "AccessibilityBridge"\nimplementation = "DomHost.WebAccessibilityProvider"\nos = ["web", "macos", "linux", "windows"]\n',
-        '[[package.providers]]\nmodule = "TextInputBridge"\nimplementation = "DomHost.WebTextInputProvider"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")
