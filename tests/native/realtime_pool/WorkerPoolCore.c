@@ -354,6 +354,14 @@ static void checkArguments(void) {
 
 int main(int argc, char **argv) {
     int runs = argc > 1 ? atoi(argv[1]) : 40;
+#if defined(COUNT_ALLOCATIONS)
+    /* The counter sees an allocation when armed. */
+    atomic_store(&armed, 1);
+    void *probe = malloc(16u);
+    free(probe);
+    atomic_store(&armed, 0);
+    CHECK(atomic_load(&allocations) >= 2);
+#endif
     checkArguments();
     long allocationsSeen = 0;
     long long checked = 0;
@@ -363,6 +371,7 @@ int main(int argc, char **argv) {
         BtrcRealtimePool pool = btrcRealtimePoolOpen(workerCounts[w], 2666667LL);
         CHECK(pool != NULL);
         CHECK(btrcRealtimePoolWorkers(pool) == workerCounts[w]);
+        if (workerCounts[w] == 7) { fprintf(stderr, "promoted: %d of 7\n", btrcRealtimePoolPromotedWorkers(pool)); }
         checked += checkGraphs(pool, runs, &allocationsSeen);
         CHECK(btrcRealtimePoolTimeouts(pool) == 0);
         CHECK(btrcRealtimePoolSkippedTasks(pool) == 0);
