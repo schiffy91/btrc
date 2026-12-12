@@ -102,7 +102,8 @@ class UIPresentations {
 	///
 	/// @returns the font set
 	/// @throws when none was given and the system's cannot be found
-	class @ui(blocking) UIFontSet fonts() {
+	@ui(allowBlocking)
+	class UIFontSet fonts() {
 		var fonts = UIPresentations._fonts;
 		if (fonts != null) { return fonts; }
 		var made = UIFontSet();
@@ -116,7 +117,8 @@ class UIPresentations {
 	/// @param content what the surface draws
 	/// @returns the surface
 	/// @throws when no fonts were given and the system's cannot be found
-	class @ui(blocking) UISurface surface(IUISurfaceContent content) { return UISurface(content, UIPresentations.fonts()); }
+	@ui(allowBlocking)
+	class UISurface surface(IUISurfaceContent content) { return UISurface(content, UIPresentations.fonts()); }
 
 	/// Sets the fonts themed prefabs draw with.
 	///
