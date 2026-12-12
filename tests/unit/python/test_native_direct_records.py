@@ -505,6 +505,26 @@ def _changing_during_compile(program, path: Path, text: str):
 
 
 @pytest.mark.parametrize("program", ["observed"], indirect=True)
+def test_mutable_framework_search_reuses_the_first_compile(program, monkeypatch):
+    header = _observed_program(program)
+    frameworks = program.tmp / "Frameworks"
+    frameworks.mkdir()
+    parse = _DirectRecords._parse_search
+
+    def with_framework(text):
+        return parse(text.replace("End of search list.", f" {frameworks} (framework directory)\nEnd of search list."))
+
+    monkeypatch.setattr(_DirectRecords, "_parse_search", staticmethod(with_framework))
+    output, cold = program.build()
+    assert output == "41\n" and program.compiled() == 1
+    assert cold.units[0].preprocessing_status != "observed"
+    output, warm = program.build()
+    assert output == "41\n" and program.compiled() == 0 and warm.direct_hits == 0
+    header.write_text("#define VALUE 42\n")
+    assert program.build()[0] == "42\n" and program.compiled() == 1
+
+
+@pytest.mark.parametrize("program", ["observed"], indirect=True)
 def test_observed_compile_names_its_object_by_the_files_it_read(program):
     _observed_program(program)
     output, report = program.build()

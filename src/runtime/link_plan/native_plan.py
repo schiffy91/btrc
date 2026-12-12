@@ -5222,6 +5222,15 @@ class _DirectRecords:
             self._fresh_directories[directory] = fresh
         return fresh
 
+    def recordable_search(self, runner: Callable, command: list[str], source: Path) -> dict[str, object] | None:
+        """Return the search list only when a direct record can track its lookups."""
+        search = self._search(runner, command, source)
+        if search is None or any(
+            framework and not self.immutable(directory) for directory, framework in search["angle"]
+        ):
+            return None
+        return search
+
     def record(
         self,
         runner: Callable,
@@ -5239,10 +5248,8 @@ class _DirectRecords:
             arguments = _PreprocessingReceipts._arguments(command)
             if not self.supports(arguments):
                 return False
-            search = self._search(runner, command, source)
+            search = self.recordable_search(runner, command, source)
             if search is None:
-                return False
-            if any(framework and not self.immutable(directory) for directory, framework in search["angle"]):
                 return False
             shape = json.dumps(search, sort_keys=True)
             files = [(self._absolute(path), digest) for path, digest in dict(files).items()]
@@ -5574,7 +5581,7 @@ class _ObjectCache:
         from concurrent.futures import ThreadPoolExecutor
 
         def find(entry: tuple[list[str], Path]) -> _CacheProbe | None:
-            command, _ = entry
+            command, source = entry
             lookup = self._direct_lookup(command)
             if lookup is None:
                 return None
@@ -5583,6 +5590,10 @@ class _ObjectCache:
             found = self._direct.find(lookup)
             if found is None or not self.holds(found[0]):
                 if self._observes and not self._direct.recorded(lookup):
+                    # Only a direct record can find an observed object. If the
+                    # SDK search cannot be recorded, preprocess from build one.
+                    if self._direct.recordable_search(self._runner, command, source) is None:
+                        return None
                     return _CacheProbe(reason="unrecorded")
                 return None
             return _CacheProbe(key=found[0], reason="validated", object_digest=found[1])
