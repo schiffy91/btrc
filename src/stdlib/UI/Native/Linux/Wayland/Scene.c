@@ -1277,28 +1277,61 @@ static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned
 /* A capture draws a picture shown on a child surface from its source, in
  * the picture's place; the screen's own frames leave that place to the
  * child. False when the source could not read the pixels. */
-static bool drawCaptured(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned char *pixels, int width, int height, double scale) {
-    BtrcShimControl *c = p->control;
-    if (!c || c->type != PICTURE || c->closed || c->image || !c->capture) {
-        draw(window, p, pixels, width, height, scale);
-        return true;
+/* A picture whose pixels a capture source holds: on screen it is a child
+ * surface above the window. */
+static bool captured(const BtrcWaylandPlacement *p) {
+    const BtrcShimControl *c = p->control;
+    return c && c->type == PICTURE && !c->closed && !c->image && c->capture;
+}
+
+/* One captured picture and where the scene places it. */
+typedef struct {
+    const BtrcWaylandPlacement *placement;
+    BtrcWaylandCapturedPicture shot;
+} Captured;
+
+static void drawShot(BtrcShimWindow *window, const Captured *item, unsigned char *pixels, int width, int height, double scale) {
+    BtrcShimControl stand = *item->placement->control;
+    stand.image = item->shot.pixels;
+    stand.stride = item->shot.stride;
+    stand.width = item->shot.width;
+    stand.height = item->shot.height;
+    stand.layout = item->shot.layout;
+    BtrcWaylandPlacement placement = *item->placement;
+    placement.control = &stand;
+    draw(window, &placement, pixels, width, height, scale);
+}
+
+/* Reads every captured picture, then draws them over the controls in the
+ * compositor's order. False when a source fails. */
+static bool drawCapturedPictures(BtrcShimWindow *window, unsigned char *pixels, int width, int height, double scale) {
+    size_t count = 0;
+    for (size_t i = 0; i < window->visible.count; i++) { count += captured(&window->visible.items[i]); }
+    if (!count) { return true; }
+    Captured *items = calloc(count, sizeof *items);
+    if (!items) { return false; }
+    size_t taken = 0;
+    bool ok = true;
+    for (size_t i = 0; i < window->visible.count && ok; i++) {
+        const BtrcWaylandPlacement *p = &window->visible.items[i];
+        if (!captured(p)) { continue; }
+        BtrcShimControl *c = p->control;
+        BtrcWaylandCapturedPicture shot = {0};
+        enum BtrcWaylandCaptureResult result = c->capture(c->captureOwner, &shot);
+        if (result == BTRC_WL_CAPTURE_FAILED) { free(shot.pixels); ok = false; }
+        else if (result == BTRC_WL_CAPTURE_PIXELS && shot.pixels && shot.width > 0 && shot.height > 0) {
+            /* Insertion keeps equal keys in the scene's order. */
+            size_t at = taken++;
+            while (at > 0 && items[at - 1].shot.stacking > shot.stacking) { items[at] = items[at - 1]; at--; }
+            items[at] = (Captured){p, shot};
+        } else { free(shot.pixels); }
     }
-    BtrcWaylandCapturedPicture shot = {0};
-    enum BtrcWaylandCaptureResult result = c->capture(c->captureOwner, &shot);
-    if (result == BTRC_WL_CAPTURE_FAILED) { free(shot.pixels); return false; }
-    if (result == BTRC_WL_CAPTURE_PIXELS && shot.pixels && shot.width > 0 && shot.height > 0) {
-        BtrcShimControl stand = *c;
-        stand.image = shot.pixels;
-        stand.stride = shot.stride;
-        stand.width = shot.width;
-        stand.height = shot.height;
-        stand.layout = shot.layout;
-        BtrcWaylandPlacement placement = *p;
-        placement.control = &stand;
-        draw(window, &placement, pixels, width, height, scale);
+    for (size_t i = 0; i < taken; i++) {
+        if (ok) { drawShot(window, &items[i], pixels, width, height, scale); }
+        free(items[i].shot.pixels);
     }
-    free(shot.pixels);
-    return true;
+    free(items);
+    return ok;
 }
 
 static bool drawControls(BtrcShimWindow *window, unsigned char *rgba, int width, int height, bool capture) {
@@ -1308,11 +1341,10 @@ static bool drawControls(BtrcShimWindow *window, unsigned char *rgba, int width,
     unsigned char *overlay = calloc(1, size);
     if (!overlay) { return false; }
     double scale = btrcWaylandWindowPixelDensity(window->native);
-    bool drawn = true;
-    for (size_t i = 0; i < window->visible.count && drawn; i++) {
-        if (capture) { drawn = drawCaptured(window, &window->visible.items[i], overlay, width, height, scale); }
-        else { draw(window, &window->visible.items[i], overlay, width, height, scale); }
+    for (size_t i = 0; i < window->visible.count; i++) {
+        if (!capture || !captured(&window->visible.items[i])) { draw(window, &window->visible.items[i], overlay, width, height, scale); }
     }
+    bool drawn = !capture || drawCapturedPictures(window, overlay, width, height, scale);
     if (drawn) {
         for (size_t i = 0; i < size; i += 4) { over(rgba + i, overlay + i); }
     }

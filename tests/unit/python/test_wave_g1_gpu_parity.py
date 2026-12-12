@@ -753,7 +753,11 @@ int main(void) {
     bvk_collect(&device);
     assert(g_tel_exec_count == 5u);
 
-    /* 7. VK_SUBOPTIMAL_KHR marks swapchain outdated; next acquire triggers clean reconfigure without semaphore leaks. */
+    /* 7. VK_SUBOPTIMAL_KHR marks swapchain outdated; next acquire triggers clean reconfigure without semaphore leaks.
+     * A swapchain a resize outdated is recreated: each acquire that reports it counts a
+     * drawable retry and no GPU error (cases 7 to 9b). */
+    uint32_t resizeErrors = g_tel_error_count;
+    uint32_t resizeRetries = g_tel_acquire_retries;
     g_next_acquire_result = VK_SUBOPTIMAL_KHR;
     assert(bvk_surface_acquire(surface, &frame, &err));
     assert(surface->outdated == true);
@@ -761,6 +765,9 @@ int main(void) {
     memset(&err, 0, sizeof err);
     assert(!bvk_surface_acquire(surface, &frame, &err));
     assert(err.status == BTRC_GPU_SURFACE_OUTDATED);
+    assert(g_tel_last_retried == true);
+    assert(g_tel_acquire_retries == resizeRetries + 1u);
+    assert(g_tel_error_count == resizeErrors);
     assert(bvk_surface_configure(surface, &cfg, &err));
     assert(!surface->outdated);
     assert(g_live_swapchains == 1);
@@ -772,7 +779,8 @@ int main(void) {
     assert(!bvk_surface_acquire(surface, &frame, &err));
     assert(err.status == BTRC_GPU_SURFACE_OUTDATED);
     assert(surface->outdated == true);
-    assert(g_tel_last_error == (int32_t)BTRC_GPU_SURFACE_OUTDATED);
+    assert(g_tel_acquire_retries == resizeRetries + 2u);
+    assert(g_tel_error_count == resizeErrors);
     assert(bvk_surface_configure(surface, &cfg, &err));
     assert(g_live_swapchains == 1);
     assert(g_live_semaphores == 6);
@@ -790,6 +798,47 @@ int main(void) {
     assert(bvk_fence_wait(suboptFence, 1000000ull, &err) == BTRC_GPU_FENCE_SIGNALED);
     bvk_fence_destroy(suboptFence);
     bvk_collect(&device);
+    assert(g_tel_error_count == resizeErrors);
+    memset(&err, 0, sizeof err);
+    assert(!bvk_surface_acquire(surface, &frame, &err));
+    assert(err.status == BTRC_GPU_SURFACE_OUTDATED);
+    assert(g_tel_acquire_retries == resizeRetries + 3u);
+    assert(g_tel_error_count == resizeErrors);
+    assert(bvk_surface_configure(surface, &cfg, &err));
+
+    /* 9b. QueuePresentKHR returning VK_ERROR_OUT_OF_DATE_KHR after a resize drops the frame,
+     * marks the swapchain outdated and counts no GPU error; the next acquire is a retry. */
+    g_next_present_result = VK_ERROR_OUT_OF_DATE_KHR;
+    assert(bvk_surface_acquire(surface, &frame, &err));
+    BtrcGpuBatch* staleBatch = bvk_batch_begin(&device, &err);
+    assert(staleBatch != NULL);
+    assert(bvk_batch_present(staleBatch, surface, &err));
+    BtrcGpuFence* staleFence = bvk_batch_submit(staleBatch, &err);
+    assert(staleFence != NULL);
+    assert(surface->outdated == true);
+    assert(bvk_fence_wait(staleFence, 1000000ull, &err) == BTRC_GPU_FENCE_SIGNALED);
+    bvk_fence_destroy(staleFence);
+    bvk_collect(&device);
+    assert(g_tel_error_count == resizeErrors);
+    memset(&err, 0, sizeof err);
+    assert(!bvk_surface_acquire(surface, &frame, &err));
+    assert(err.status == BTRC_GPU_SURFACE_OUTDATED);
+    assert(g_tel_acquire_retries == resizeRetries + 4u);
+    assert(g_tel_error_count == resizeErrors);
+    g_next_present_result = VK_SUCCESS;
+    assert(bvk_surface_configure(surface, &cfg, &err));
+
+    /* 9c. A lost surface is still a GPU error. */
+    g_next_acquire_result = VK_ERROR_SURFACE_LOST_KHR;
+    memset(&err, 0, sizeof err);
+    assert(!bvk_surface_acquire(surface, &frame, &err));
+    assert(err.status == BTRC_GPU_SURFACE_LOST);
+    assert(g_tel_error_count == resizeErrors + 1u);
+    assert(g_tel_last_error == (int32_t)BTRC_GPU_SURFACE_LOST);
+    g_next_acquire_result = VK_SUCCESS;
+    assert(bvk_surface_configure(surface, &cfg, &err));
+    assert(g_live_swapchains == 1);
+    assert(g_live_semaphores == 6);
 
     /* 10. Memory allocation/free telemetry tracks exact live allocated Vulkan device bytes. */
     BtrcGpuBufferDescriptor bufDesc = {.size = 4096u, .usage = BTRC_GPU_BUFFER_STORAGE, .storage = BTRC_GPU_STORAGE_DEVICE, .label = "vram"};

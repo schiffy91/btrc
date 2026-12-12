@@ -3,6 +3,7 @@
 #
 #   .github/ci/headless-session.sh --x11 -- python -m pytest -c src/compiler/python/pyproject.toml --rootdir=. tests/unit/python/test_native_linux_providers.py -k gui
 #   .github/ci/headless-session.sh --wayland -- ./hello-gtk4
+#   .github/ci/headless-session.sh --wayland --renderer=gles2 -- ./hello-gtk4
 #
 # The session is a private D-Bus session bus carrying the AT-SPI accessibility
 # bus, plus one display server:
@@ -10,19 +11,25 @@
 #   --x11      Xvfb on a free display number, started with -noreset: by
 #              default Xvfb resets whenever its last client leaves, and a test
 #              window that connects during that reset fails to open.
-#   --wayland  labwc, a wlroots compositor, on its headless backend with the
-#              pixman renderer. A test can send real input in it: it offers
-#              the virtual pointer, virtual keyboard and foreign-toplevel
-#              protocols. It centres each new window. Its Xwayland starts
-#              only when an X client connects, and the command is given no
-#              DISPLAY.
+#   --wayland  labwc, a wlroots compositor, on its headless backend. A test
+#              can send real input in it: it offers the virtual pointer,
+#              virtual keyboard and foreign-toplevel protocols. It centres
+#              each new window. Its Xwayland starts only when an X client
+#              connects, and the command is given no DISPLAY.
+#
+# --renderer=pixman|gles2|vulkan (or BTRC_WAYLAND_RENDERER) picks labwc's
+# renderer; pixman, the default, needs no GPU. gles2 and vulkan render on the
+# machine's GPU through its render node, as a desktop compositor does, and
+# import the GPU buffers a client shares with it (a Library.GUI shared frame
+# shows on a child surface then). With either, the machine's own EGL, GBM and
+# Vulkan drivers are left in place for the compositor and the command.
 #
 # The command sees DISPLAY or WAYLAND_DISPLAY (never both), GDK_BACKEND pinned
 # to that protocol so GTK does not probe the other,
 # BTRC_UI_SESSION naming the mode and BTRC_UI_PRIVATE_SESSION=1, which tells a
 # test that the display's one pointer and keyboard are its own to drive, and
-# Mesa's software Vulkan driver (lavapipe) when the dev shell names it and the
-# caller chose no Vulkan driver. Its XDG_RUNTIME_DIR is the session's own: the
+# Mesa's software Vulkan driver (lavapipe) when the dev shell names it, the
+# caller chose no Vulkan driver and the compositor renders with pixman. Its XDG_RUNTIME_DIR is the session's own: the
 # AT-SPI bus always binds <runtime>/at-spi/bus, so two sessions sharing one
 # directory would replace, and on exit delete, each other's socket.
 #
@@ -44,7 +51,7 @@ readonly SCREEN_HEIGHT=1024
 readonly START_TICKS=300
 
 usage() {
-  echo "usage: $0 --x11|--wayland -- <command> [args...]" >&2
+  echo "usage: $0 --x11|--wayland [--renderer=pixman|gles2|vulkan] -- <command> [args...]" >&2
   exit 2
 }
 
@@ -54,8 +61,13 @@ fail() {
 }
 
 mode=""
+renderer="${BTRC_WAYLAND_RENDERER:-pixman}"
 while (($#)); do
   case "$1" in
+    --renderer=*)
+      renderer="${1#--renderer=}"
+      shift
+      ;;
     --x11 | --wayland)
       [[ -z "$mode" ]] || usage
       mode="${1#--}"
@@ -70,6 +82,15 @@ while (($#)); do
 done
 [[ -n "$mode" && $# -gt 0 ]] || usage
 [[ "$(uname -s)" == Linux ]] || fail "headless GUI sessions are Linux-only"
+case "$renderer" in
+  pixman) ;;
+  gles2 | vulkan)
+    [[ "$mode" == wayland ]] || fail "the $renderer renderer is a Wayland session's"
+    nodes=(/dev/dri/renderD*)
+    [[ -e "${nodes[0]}" ]] || fail "the $renderer renderer needs a GPU render node (/dev/dri/renderD*)"
+    ;;
+  *) fail "the renderer must be pixman, gles2 or vulkan, not $renderer" ;;
+esac
 command -v dbus-daemon >/dev/null || fail "dbus-daemon is not installed"
 
 session="$(mktemp -d "${TMPDIR:-/tmp}/btrc-headless.XXXXXX")"
@@ -183,7 +204,7 @@ case "$mode" in
     # labwc names its own socket: the first free wayland-N in the session's
     # private runtime directory, which holds no other.
     unset DISPLAY WAYLAND_DISPLAY
-    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+    WLR_BACKENDS=headless WLR_RENDERER="$renderer" WLR_LIBINPUT_NO_DEVICES=1 \
       WLR_HEADLESS_OUTPUTS=1 \
       labwc -C "$session/labwc" >"$session/labwc.log" 2>&1 &
     pids+=("$!")
@@ -198,13 +219,17 @@ case "$mode" in
     ;;
 esac
 export BTRC_UI_SESSION="$mode" BTRC_UI_PRIVATE_SESSION=1
+[[ "$mode" != wayland ]] || export BTRC_WAYLAND_RENDERER="$renderer"
 
 # GTK's file chooser aborts without its settings schema; the dev shell names GTK's own.
 if [[ -n "${BTRC_GSETTINGS_SCHEMAS:-}" && -d "$BTRC_GSETTINGS_SCHEMAS" ]]; then
   export GSETTINGS_SCHEMA_DIR="$BTRC_GSETTINGS_SCHEMAS"
 fi
 
-if [[ -n "${BTRC_LAVAPIPE_ICD:-}" && -f "$BTRC_LAVAPIPE_ICD" && -z "${VK_DRIVER_FILES:-}${VK_ICD_FILENAMES:-}" ]]; then
+# A GPU renderer keeps the machine's drivers: lavapipe and Mesa's EGL in front
+# of them would hide the GPU the compositor renders on from the command.
+if [[ "$renderer" == pixman && -n "${BTRC_LAVAPIPE_ICD:-}" && -f "$BTRC_LAVAPIPE_ICD" &&
+  -z "${VK_DRIVER_FILES:-}${VK_ICD_FILENAMES:-}" ]]; then
   export VK_DRIVER_FILES="$BTRC_LAVAPIPE_ICD"
   export LD_LIBRARY_PATH="${BTRC_VULKAN_LOADER:+$BTRC_VULKAN_LOADER${LD_LIBRARY_PATH:+:}}${LD_LIBRARY_PATH:-}"
   if [[ -n "${BTRC_MESA_EGL:-}" && -f "$BTRC_MESA_EGL" && -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]]; then

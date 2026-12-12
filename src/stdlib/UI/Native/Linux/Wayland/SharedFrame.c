@@ -263,6 +263,9 @@ struct BtrcLinuxFrameView {
     BtrcWaylandDisplay *display;
     uint32_t hostId, hostSurface;
     uint32_t surface, subsurface, viewport;
+    /* When the child surface was made: a new subsurface goes above its
+     * siblings, so a later one stacks higher. */
+    unsigned long long stacking;
     Buffer *buffers, *attached;
     unsigned long clock;
     bool placed;
@@ -451,6 +454,8 @@ static bool makeChild(BtrcLinuxFrameView *view, BtrcWaylandDisplay *display, Btr
     view->display = display;
     view->hostId = parent->id;
     view->hostSurface = parent->surface;
+    static unsigned long long childrenMade;
+    view->stacking = ++childrenMade;
     view->surface = btrcWaylandObject(wire, "wl_surface", view, childEvent, 0);
     bool made = view->surface && btrcWaylandSend(wire, display->compositor, 0, "u", view->surface);
     if (made) {
@@ -698,8 +703,9 @@ static int pump(void *context) {
 static enum BtrcWaylandCaptureResult capturePicture(void *owner, BtrcWaylandCapturedPicture *picture) {
     BtrcLinuxFrameView *view = owner;
     if (!view->direct) { return BTRC_WL_CAPTURE_NOTHING; }
-    if (!view->reader) { return BTRC_WL_CAPTURE_FAILED; }
-    return view->reader(&view->current, picture) ? BTRC_WL_CAPTURE_PIXELS : BTRC_WL_CAPTURE_FAILED;
+    if (!view->reader || !view->reader(&view->current, picture)) { return BTRC_WL_CAPTURE_FAILED; }
+    picture->stacking = view->stacking;
+    return BTRC_WL_CAPTURE_PIXELS;
 }
 
 void btrcLinuxFrameSetReader(BtrcLinuxFrameView *view, BtrcLinuxFrameReader reader) { view->reader = reader; }

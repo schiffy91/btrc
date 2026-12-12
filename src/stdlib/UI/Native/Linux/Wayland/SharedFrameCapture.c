@@ -3,6 +3,7 @@
 #endif
 #include "../../Shim/ShimBuiltinNames.h"
 #include "SharedFrameCapture.h"
+#include "SharedFrameGles.h"
 #include "../../../../../runtime/gpu/btrc_gpu_driver.h"
 #include <errno.h>
 #include <poll.h>
@@ -12,21 +13,59 @@
 
 /* A capture of a frame the compositor shows directly. The frame never
  * passes through this process's memory, and the compositor gives no pixels
- * back, so the capture imports the frame's planes into a Vulkan device of
- * its own (Library.GPU's DMA-BUF import), copies the image into a buffer it
- * can read, and hands the rows to the scene.
+ * back, so the capture reads the frame's planes itself and hands the rows to
+ * the scene, by one of two routes:
  *
- * The device is the first Vulkan device that imports the frame, so a
- * software device listed before the GPU that rendered it is passed over. It
- * stays open for the next capture. Application thread. */
+ *   * Vulkan (Library.GPU's DMA-BUF import) for 8-bit RGB in a layout the
+ *     driver lists for Vulkan: the image is copied into a buffer it reads;
+ *   * EGL and OpenGL ES (SharedFrameGles.c) for everything else: layouts
+ *     Vulkan will not import, such as NVIDIA's compressed default, 10-bit
+ *     RGB, and YUV, which it converts with the frame's encoding and range.
+ *
+ * The route is picked per format and modifier: Vulkan first where it may
+ * apply, and the route that read a pair is remembered for the next frame.
+ *
+ * The Vulkan device is the first that imports the frame, so a software
+ * device listed before the GPU that rendered it is passed over. It stays
+ * open for the next capture. Application thread. */
 
 enum {
     XRGB8888 = 0x34325258, ARGB8888 = 0x34325241, XBGR8888 = 0x34324258, ABGR8888 = 0x34324241,
+    ARGB2101010 = 0x30335241, ABGR2101010 = 0x30334241,
     /* How long the producer's rendering and the copy may take. */
     WAIT_MS = 2000,
     /* Vulkan devices tried for a frame no open device imports. */
-    DEVICE_LIMIT = 16
+    DEVICE_LIMIT = 16,
+    /* Format and modifier pairs whose route is remembered. */
+    ROUTE_LIMIT = 32
 };
+
+enum Route { ROUTE_UNKNOWN, ROUTE_VULKAN, ROUTE_GLES };
+
+static struct {
+    uint32_t fourcc;
+    uint64_t modifier;
+    enum Route route;
+} routes[ROUTE_LIMIT];
+static size_t routeCount, routeNext;
+
+static enum Route routeFor(const BtrcDmaBufHeader *header) {
+    for (size_t i = 0; i < routeCount; i++) {
+        if (routes[i].fourcc == header->fourcc && routes[i].modifier == header->modifier) { return routes[i].route; }
+    }
+    return ROUTE_UNKNOWN;
+}
+
+/* The oldest remembered pair makes room for a new one. */
+static void remember(const BtrcDmaBufHeader *header, enum Route route) {
+    for (size_t i = 0; i < routeCount; i++) {
+        if (routes[i].fourcc == header->fourcc && routes[i].modifier == header->modifier) { routes[i].route = route; return; }
+    }
+    size_t slot = routeCount < ROUTE_LIMIT ? routeCount++ : routeNext++ % ROUTE_LIMIT;
+    routes[slot].fourcc = header->fourcc;
+    routes[slot].modifier = header->modifier;
+    routes[slot].route = route;
+}
 
 static BtrcGpuDevice *device;
 
@@ -109,15 +148,17 @@ static unsigned char *copyOut(BtrcGpuTexture *texture, uint32_t width, uint32_t 
     return rows;
 }
 
-static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *picture) {
+static bool eightBit(uint32_t fourcc) {
+    return fourcc == XRGB8888 || fourcc == ARGB8888 || fourcc == XBGR8888 || fourcc == ABGR8888;
+}
+
+/* The frame's rows in its own byte order, read through Vulkan. */
+static unsigned char *readVulkan(const BtrcDmaBufFrame *frame) {
     const BtrcDmaBufHeader *header = &frame->header;
-    uint32_t fourcc = header->fourcc;
-    if (fourcc != XRGB8888 && fourcc != ARGB8888 && fourcc != XBGR8888 && fourcc != ABGR8888) { return false; }
-    if (header->planes < 1 || header->planes > 4 || !written(frame)) { return false; }
     BtrcGpuDmaBufDescriptor image = {
         .width = header->width,
         .height = header->height,
-        .fourcc = fourcc,
+        .fourcc = header->fourcc,
         .planeCount = header->planes,
         .modifier = header->modifier,
         .usage = BTRC_GPU_TEXTURE_COPY_SOURCE,
@@ -127,26 +168,47 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
         image.planes[i] = (BtrcGpuDmaBufPlane){.fd = frame->fd[i], .offset = header->plane[i].offset, .stride = header->plane[i].stride};
     }
     BtrcGpuTexture *texture = import(&image);
-    if (!texture) { return false; }
+    if (!texture) { return NULL; }
     unsigned char *rows = copyOut(texture, header->width, header->height);
     btrc_gpu_texture_destroy(texture);
-    if (!rows) { return false; }
-    /* The scene samples B, G, R, A in memory: swap the red and blue of the
-     * formats that keep red first. */
-    if (fourcc == XBGR8888 || fourcc == ABGR8888) {
-        size_t count = (size_t)header->width * header->height;
-        for (size_t i = 0; i < count; i++) {
-            unsigned char red = rows[i * 4];
-            rows[i * 4] = rows[i * 4 + 2];
-            rows[i * 4 + 2] = red;
-        }
+    return rows;
+}
+
+static void swapRedBlue(unsigned char *rows, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        unsigned char red = rows[i * 4];
+        rows[i * 4] = rows[i * 4 + 2];
+        rows[i * 4 + 2] = red;
     }
+}
+
+static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *picture) {
+    const BtrcDmaBufHeader *header = &frame->header;
+    uint32_t fourcc = header->fourcc;
+    if (header->planes < 1 || header->planes > 4 || !written(frame)) { return false; }
+    size_t count = (size_t)header->width * header->height;
+    enum Route route = routeFor(header);
+    unsigned char *rows = NULL;
+    /* Vulkan reads the four 8-bit formats in their own byte order: the
+     * scene samples B, G, R, A in memory, so the formats that keep red
+     * first swap red and blue. */
+    if (route != ROUTE_GLES && eightBit(fourcc) && (rows = readVulkan(frame)) != NULL) {
+        remember(header, ROUTE_VULKAN);
+        if (fourcc == XBGR8888 || fourcc == ABGR8888) { swapRedBlue(rows, count); }
+    }
+    /* GLES reads R, G, B, A for every format. */
+    if (!rows && (rows = btrcLinuxFrameReadGles(frame)) != NULL) {
+        remember(header, ROUTE_GLES);
+        swapRedBlue(rows, count);
+    }
+    if (!rows) { return false; }
+    bool alpha = fourcc == ARGB8888 || fourcc == ABGR8888 || fourcc == ARGB2101010 || fourcc == ABGR2101010;
     *picture = (BtrcWaylandCapturedPicture){
         .pixels = rows,
         .stride = (size_t)header->width * 4,
         .width = (int)header->width,
         .height = (int)header->height,
-        .layout = fourcc == XRGB8888 || fourcc == XBGR8888 ? BTRC_WL_DRM_XRGB : BTRC_WL_DRM_ARGB,
+        .layout = alpha ? BTRC_WL_DRM_ARGB : BTRC_WL_DRM_XRGB,
     };
     return true;
 }

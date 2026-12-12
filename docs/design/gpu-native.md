@@ -1215,6 +1215,11 @@ of time is reported distinctly and cancels nothing:
 | `btrc_gpu_device_wait_idle` | returns false with `BTRC_GPU_TIMEOUT` | returns false with another status |
 | `btrc_gpu_surface_acquire` | returns false with `BTRC_GPU_TIMEOUT` (at most one second) | `SURFACE_OUTDATED`, `SURFACE_LOST`, `DEVICE_LOST` |
 
+`SURFACE_OUTDATED` after a resize is the normal signal to configure the
+surface again. The UI telemetry counts it as a drawable retry and not as a
+GPU error, whether acquire or present reported it; a lost surface, a surface
+that was never configured and a lost device count as errors.
+
 No backend may implement a wait by polling a fixed number of times. Metal uses
 a completion handler and a condition variable with a deadline; Vulkan uses
 timeline semaphores with `vkWaitSemaphores`; CUDA uses `cuEventSynchronize` on
@@ -1241,7 +1246,10 @@ first batch that uses it acquires it from `VK_QUEUE_FAMILY_FOREIGN_EXT` in
 `GENERAL`, which keeps the producer's contents, so the caller makes sure the
 producer finished writing (for example by polling the DMA-BUF for
 `POLLIN`) and imports again to see later writes. The Wayland shared-frame
-capture reads frames this way.
+capture reads 8-bit RGB frames this way. Frames the import refuses (a
+modifier no device lists, such as NVIDIA's compressed default) and formats it
+does not take (10-bit RGB, `NV12`, `P010`) are read through EGL and OpenGL ES
+in `Library.UI.Native` instead, not through this ABI.
 
 ### 5.7 Surfaces
 

@@ -173,7 +173,10 @@ class ShimContainerMutation {
 class ShimContainerView extends ShimNodeView {
 	public void paint(ShimPlacer painter, double x, double y) { ShimComposite.paintChildren(self.node(), painter, x, y); }
 
-	public long long treeRevision() { self.node().requireInspection(); return self.node().treeRevision; }
+	/* Child queries answer on a closing or closed container too, as on macOS:
+	 * a window's close closes its root, and an alias still asks what is left,
+	 * which is nothing once the close completes. */
+	public long long treeRevision() { return self.node().treeRevision; }
 
 	public ContainerBatchResult applyBatch(long long revision, Vector<ContainerEdit> edits) { IShimView owner = self; return ShimContainerMutation(owner).apply(revision, edits); }
 
@@ -201,11 +204,10 @@ class ShimContainerView extends ShimNodeView {
 		if (result.kind != CONTAINER_BATCH_COMMITTED) { throw "Container detach failed: " + result.error; } return child;
 	}
 
-	public int childCount() { self.node().requireInspection(); return self.node().children.length; }
+	public int childCount() { return self.node().children.length; }
 
 	public IView childAt(int index) {
 		var node = self.node();
-		node.requireInspection();
 		if (index < 0 || index >= node.children.length) { throw "Container child index is out of bounds"; }
 		return node.children.get(index);
 	}

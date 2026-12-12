@@ -83,6 +83,11 @@
             # observers (fc-match, gdbus, compositor screenshots, clipboard),
             # with no headers or pkg-config files.
             xvfb dbus (atSpiCore pkgs) labwc wlr-randr fontconfig.bin glib.bin grim wl-clipboard
+            # EGL, GLES and GBM headers and pkg-config files: the GPU shared-frame
+            # producer (tests/native/gui/shared_frame_view/ProducerLinux.c)
+            # allocates and draws through the machine's driver with them. The
+            # libraries dispatch to the system's drivers at run time.
+            libglvnd.dev libgbm
           ];
       };
       files = import ./nix { inherit cfg lib; };
@@ -235,9 +240,12 @@
           # the Wayland provider so Vulkan receives real wl_display
           # and wl_surface objects on the same connection.
           BTRC_WAYLAND_CLIENT_LIB = "${pkgs.wayland}/lib";
-          # Runtime loaders are reached through dlopen in consumer executables.
+          # Runtime loaders are reached through dlopen in consumer executables:
+          # the Vulkan loader, libwayland-client, and libglvnd's libEGL and
+          # libGLESv2, which the shared-frame capture's EGL route opens
+          # (NixOS's /run/opengl-driver/lib holds only the vendor libraries).
           # NIX_LDFLAGS holds options for ld itself, so no -Wl, prefix.
-          NIX_LDFLAGS = "-rpath /run/opengl-driver/lib -rpath ${pkgs.vulkan-loader}/lib -rpath ${pkgs.wayland}/lib";
+          NIX_LDFLAGS = "-rpath /run/opengl-driver/lib -rpath ${pkgs.vulkan-loader}/lib -rpath ${pkgs.wayland}/lib -rpath ${pkgs.libglvnd}/lib";
           # On a virtual display the
           # host's own GPU vendor library has no screen to answer for.
           BTRC_MESA_EGL = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";

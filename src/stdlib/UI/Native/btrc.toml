@@ -1721,11 +1721,25 @@ symbols = ["BtrcLinuxFrameView", "btrcLinuxSupportsSharedFrames", "btrcLinuxFram
 os = ["linux"]
 
 # A capture's reading of a frame the compositor shows directly, through
-# Library.GPU's DMA-BUF import. The view's module reaches the GPU driver.
+# Library.GPU's DMA-BUF import or EGL. The view's module reaches the GPU driver.
 [[native.sources]]
 path = "Linux/Wayland/SharedFrameCapture.c"
 language = "c"
 standard = "c11"
+modules = ["Linux.LinuxSharedFrameView"]
+os = ["linux"]
+
+# The capture's EGL and OpenGL ES route, for frames Vulkan does not import.
+# It opens the system's libEGL and libGLESv2 when it first reads a frame.
+[[native.sources]]
+path = "Linux/Wayland/SharedFrameGles.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.LinuxSharedFrameView"]
+os = ["linux"]
+
+[[native.libraries]]
+name = "dl"
 modules = ["Linux.LinuxSharedFrameView"]
 os = ["linux"]
 

@@ -293,13 +293,24 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
 @pytest.mark.linux_gui
 @pytest.mark.parametrize("frontend", ["python", "selfhost"])
 def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
-    """A frame the compositor shows on a child surface appears in GUI.capture and the app driver's screenshot."""
+    """Frames the compositor shows on a child surface appear in GUI.capture and the app driver's screenshot.
+
+    One viewer receives every kind of frame the GPU producer makes (ProducerLinux.c): a
+    layout Vulkan imports, the driver's own default layout (compressed on NVIDIA, which only
+    EGL imports), a frame sent before it is drawn behind a DRM syncobj acquire point, YUV in
+    BT.709 and BT.601, and the four 10-bit RGB formats.
+
+    The viewer runs in a private labwc session rendering on the machine's GPU, so any Linux
+    machine with a render node runs this, display or not."""
     from src.devex.driver.btrc_drive import AppDriverClient, decode_png_rgba
 
     require_linux_reader()
     nodes = sorted(Path("/dev/dri").glob("renderD*"))
-    if not os.environ.get("WAYLAND_DISPLAY") or not nodes:
-        pytest.skip("requires Wayland and a render node")
+    if not nodes:
+        pytest.skip("requires a GPU render node")
+    missing = [tool for tool in ("labwc", "dbus-daemon", "wlr-randr") if shutil.which(tool) is None]
+    if missing:
+        pytest.skip(f"the GPU-rendered session needs the dev shell's {', '.join(missing)}")
     if subprocess.run(["pkg-config", "--exists", "egl", "glesv2", "gbm"], timeout=TOOL_TIMEOUT).returncode:
         pytest.skip("the GPU producer requires EGL/GBM development files")
     source = REPO / "tests/native/gui/shared_frame_view"
@@ -307,42 +318,129 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
     sender = tmp_path / "egl-producer"
     compile_gpu_producer(source, sender)
     socket_path = tmp_path / "driver.sock"
-    env = provider_environment(False, BTRC_DRIVER_SOCK=str(socket_path))
+    modes = ["1", "default", "explicit", "NV12", "NV12-601", "P010", "XR30", "AR30", "XB30", "AB30"]
+    refused = []
     with contextlib.ExitStack() as stack:
+        session = stack.enter_context(gpu_wayland_session(tmp_path / "session"))
+        env = provider_environment(False, BTRC_DRIVER_SOCK=str(socket_path), **session)
+        for name, software in (
+            ("VK_DRIVER_FILES", "BTRC_LAVAPIPE_ICD"),
+            ("__EGL_VENDOR_LIBRARY_FILENAMES", "BTRC_MESA_EGL"),
+        ):
+            # Software drivers a virtual display put in front would hide the GPU.
+            if env.get(name) and env.get(name) == env.get(software):
+                env.pop(name)
         producer = launch(stack, [sender, str(nodes[0])], env)
         lines = read_output(producer)
         app = launch(stack, [viewer, tmp_path, str(producer.pid)], env)
         address = wait_file(tmp_path / "address", app)
-        assert send(producer, lines, address, 640, "1") == "sent"
-        (tmp_path / "sent").touch()
-        deadline = time.monotonic() + 30
-        while not (tmp_path / "captured").exists() and not (tmp_path / "refused").exists():
-            if app.poll() is not None:
-                pytest.fail(f"viewer exited early: {app.stderr.read()}")
-            assert time.monotonic() < deadline, "the viewer did not capture the direct frame"
-            time.sleep(0.01)
-        if (tmp_path / "refused").exists():
-            assert app.wait(timeout=10) == 0, app.stderr.read()
-            pytest.skip("the compositor does not import the GPU producer's buffers")
-        client = AppDriverClient(socket_path, timeout=30)
-        stack.callback(client.close)
-        client.wait_ready(proc=app)
-        screenshot = tmp_path / "screenshot.png"
-        reply = client.call("screenshot", {"path": str(screenshot)})
-        assert reply.get("ok"), reply
-        width, height, rgba = decode_png_rgba(screenshot)
-        scale = width // 640
-        assert scale >= 1 and height == 320 * scale, (width, height)
-        for x, y, color in (
-            (64, 64, (255, 0, 0)),
-            (560, 64, (255, 0, 0)),
-            (64, 256, (0, 0, 255)),
-            (560, 280, (0, 255, 0)),
-        ):
-            offset = (y * scale * width + x * scale) * 4
-            assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
+        for step, mode in enumerate(modes):
+            assert send(producer, lines, address, 640, mode) == "sent", mode
+            (tmp_path / f"sent-{step}").touch()
+            sent = time.monotonic()
+            deadline = sent + 30
+            while not (tmp_path / f"captured-{step}").exists() and not (tmp_path / f"refused-{step}").exists():
+                if app.poll() is not None:
+                    pytest.fail(f"viewer exited early at {mode}: {app.stderr.read()}")
+                assert time.monotonic() < deadline, f"the viewer did not capture the {mode} frame"
+                time.sleep(0.01)
+            if (tmp_path / f"refused-{step}").exists():
+                if step == 0:
+                    (tmp_path / "finish").touch()
+                    assert app.wait(timeout=10) == 0, app.stderr.read()
+                    pytest.skip("the compositor does not import the GPU producer's buffers")
+                refused.append(mode)
+                continue
+            if mode == "explicit":
+                # The producer signals the acquire point half a second after sending.
+                assert time.monotonic() - sent >= 0.4, "the explicit-sync frame was shown before its acquire point"
+            if step == 0:
+                client = AppDriverClient(socket_path, timeout=30)
+                stack.callback(client.close)
+                client.wait_ready(proc=app)
+                screenshot = tmp_path / "screenshot.png"
+                reply = client.call("screenshot", {"path": str(screenshot)})
+                assert reply.get("ok"), reply
+                width, height, rgba = decode_png_rgba(screenshot)
+                scale = width // 640
+                assert scale >= 1 and height == 400 * scale, (width, height)
+                for x, y, color in (
+                    (64, 64, (255, 0, 0)),
+                    (560, 64, (255, 0, 0)),
+                    (64, 256, (0, 0, 255)),
+                    (560, 280, (0, 0, 255)),
+                    (560, 360, (0, 255, 0)),
+                ):
+                    offset = (y * scale * width + x * scale) * 4
+                    assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
         (tmp_path / "finish").touch()
         assert app.wait(timeout=10) == 0, app.stderr.read()
+    if os.environ.get("BTRC_WAYLAND_RENDERER") == "vulkan":
+        # wlroots' Vulkan renderer imports through Vulkan too, so it refuses the driver's
+        # compressed default layout, as the capture's own Vulkan route does.
+        refused = [mode for mode in refused if mode != "default"]
+    assert not refused, f"the compositor did not show these frames: {refused}"
+
+
+@contextlib.contextmanager
+def gpu_wayland_session(ready):
+    """A private labwc session that renders on the GPU (headless-session.sh --renderer):
+    with GLES2, or Vulkan when BTRC_WAYLAND_RENDERER says so. Yields the variables that
+    reach it, and ends it on exit."""
+    renderer = "vulkan" if os.environ.get("BTRC_WAYLAND_RENDERER") == "vulkan" else "gles2"
+    report = 'printf "%s\\n%s\\n%s" "$XDG_RUNTIME_DIR" "$WAYLAND_DISPLAY" "$DBUS_SESSION_BUS_ADDRESS" > "$1.tmp" && mv "$1.tmp" "$1" && exec sleep 3600'
+    hidden = (
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "GDK_BACKEND",
+        "BTRC_UI_SESSION",
+        "BTRC_UI_PRIVATE_SESSION",
+    )
+    environment = {name: value for name, value in os.environ.items() if name not in hidden}
+    log = ready.with_suffix(".log")
+    with log.open("w") as diagnostics:
+        session = subprocess.Popen(
+            [
+                REPO / ".github/ci/headless-session.sh",
+                "--wayland",
+                f"--renderer={renderer}",
+                "--",
+                "sh",
+                "-c",
+                report,
+                "sh",
+                ready,
+            ],
+            cwd=REPO,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=diagnostics,
+        )
+    try:
+        deadline = time.monotonic() + 60
+        while not ready.exists():
+            if session.poll() is not None:
+                pytest.fail(f"the GPU-rendered session did not start: {log.read_text()}")
+            assert time.monotonic() < deadline, "the GPU-rendered session did not start in time"
+            time.sleep(0.05)
+        runtime, display, bus = ready.read_text().split("\n")
+        yield {
+            "XDG_RUNTIME_DIR": runtime,
+            "WAYLAND_DISPLAY": display,
+            "DBUS_SESSION_BUS_ADDRESS": bus,
+            "GDK_BACKEND": "wayland",
+            "BTRC_UI_SESSION": "wayland",
+            "BTRC_UI_PRIVATE_SESSION": "1",
+        }
+    finally:
+        session.terminate()
+        try:
+            session.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            session.kill()
+            session.wait()
 
 
 def observe_shared_pixels(mixed=False, red=255):

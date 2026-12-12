@@ -429,6 +429,35 @@ def test_stand_in_watcher_never_runs_its_command_without_a_bus(tmp_path):
     assert not marker.exists()
 
 
+@pytest.mark.parametrize("renderer", ["gles2", "vulkan"])
+def test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers(renderer):
+    """labwc renders on the GPU's render node, and neither it nor the command is
+    pointed at lavapipe or Mesa's EGL in front of the machine's own drivers."""
+    _require_session_tools("labwc")
+    if not list(Path("/dev/dri").glob("renderD*")):
+        pytest.skip("requires a GPU render node")
+    seen = _probe(str(SESSION), "--wayland", f"--renderer={renderer}", "--")
+    assert seen["wayland"] is None
+    assert seen["environ"]["VK_DRIVER_FILES"] == os.environ.get("VK_DRIVER_FILES")
+    assert seen["environ"]["__EGL_VENDOR_LIBRARY_FILENAMES"] == os.environ.get("__EGL_VENDOR_LIBRARY_FILENAMES")
+    assert _stopped(seen["socket"], seen["inode"])
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error"),
+    [
+        (["--wayland", "--renderer=metal", "--", "true"], "the renderer must be pixman, gles2 or vulkan, not metal"),
+        (["--x11", "--renderer=gles2", "--", "true"], "the gles2 renderer is a Wayland session's"),
+    ],
+)
+def test_session_rejects_a_renderer_it_cannot_use(arguments, error):
+    if sys.platform != "linux":
+        pytest.skip("headless GUI sessions are Linux-only")
+    result = subprocess.run([str(SESSION), *arguments], cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT)
+    assert result.returncode == 1
+    assert f"headless-session: {error}" in result.stderr
+
+
 @pytest.mark.parametrize("arguments", [[], ["--x11"], ["--x11", "--"], ["--x11", "--wayland", "--", "true"], ["--vnc"]])
 def test_session_rejects_a_malformed_invocation(arguments):
     result = subprocess.run([str(SESSION), *arguments], cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT)

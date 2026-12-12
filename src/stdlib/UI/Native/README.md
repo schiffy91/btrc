@@ -449,15 +449,30 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   feedback) when the compositor advertises its format and modifier and offers
   `wp_viewporter` and `wl_subcompositor`. It shows on a child surface above
   the window's own content. `GUI.capture` and the app driver's screenshot
-  read such a frame back through `Library.GPU`'s Vulkan DMA-BUF import
-  (`Linux/Wayland/SharedFrameCapture.c`) and draw it in the view's place, in
-  scene order, so a control attached after the view covers it in the capture
-  even though the child surface is on top on screen. The capture reads the
-  four 8-bit RGB formats on the first Vulkan device that imports the
-  buffer's modifier; when none does (NVIDIA's compressed block-linear
-  layouts, which its Vulkan driver does not list) the capture fails instead
-  of leaving a hole. A buffer the compositor does not advertise or refuses
-  is rejected.
+  read such a frame back (`Linux/Wayland/SharedFrameCapture.c`) and draw it
+  in the view's place after every control, as the compositor stacks the
+  child surface above the window, with a later child surface above an
+  earlier one. The 8-bit RGB formats are read through `Library.GPU`'s Vulkan
+  DMA-BUF import on the first Vulkan device that imports the buffer's
+  modifier. Everything else goes through EGL and OpenGL ES
+  (`Linux/Wayland/SharedFrameGles.c`, the system's `libEGL` and `libGLESv2`
+  opened at the first such capture): modifiers no Vulkan device lists, such
+  as NVIDIA's compressed block-linear default, the 10-bit `XR30`, `AR30`,
+  `XB30` and `AB30`, and `NV12` and `P010`, converted to RGB with the
+  frame's encoding and range (BT.709 limited range unless the frame says
+  otherwise). The route that read a format and modifier is remembered. A
+  capture that no route can read fails instead of leaving a hole.
+
+  The producer protocol is in `Linux/DmaBufReceiver.h`. A `BTF1` datagram
+  is a 64-byte header and one descriptor per plane, for an image already
+  complete. `BTF2` adds a 24-byte extension with the YUV encoding and range
+  and, optionally, a DRM timeline syncobj descriptor and acquire point: a
+  producer that synchronizes explicitly, as `linux-drm-syncobj-v1` clients
+  do, may send the frame before its rendering finishes. The receiver holds
+  such a frame, and the frames queued behind it, until the point signals
+  (through the syncobj eventfd on Linux 6.6 and later, or a wait of at most
+  250 ms before it), and refuses it after 5 s. A buffer the compositor does
+  not advertise or refuses is rejected.
 - `Canvas2DView` (`Linux/Wayland/Canvas2D.c`, `Canvas2DRaster.c`) rasterizes a
   recorded drawing in memory when the drawing, the view's size or the scale
   changes, and the software scene composes the kept pixels.
