@@ -1717,7 +1717,7 @@ module = "Linux.LinuxSharedFrameView"
 header = "Linux/SharedFrame.h"
 language = "c"
 standard = "c11"
-symbols = ["BtrcLinuxFrameView", "btrcLinuxSupportsSharedFrames", "btrcLinuxFrameCreate", "btrcLinuxFrameDestroy", "btrcLinuxFramePicture", "btrcLinuxFrameListen", "btrcLinuxFrameDisconnect", "btrcLinuxFramePresent", "btrcLinuxFrameAnnounce", "btrcLinuxFrameTakeAnnouncement", "btrcLinuxFrameWidth", "btrcLinuxFrameHeight", "btrcLinuxFrameDirect", "btrcLinuxFrameCaptureWithGpu"]
+symbols = ["BtrcLinuxFrameView", "btrcLinuxSupportsSharedFrames", "btrcLinuxFrameCreate", "btrcLinuxFrameDestroy", "btrcLinuxFramePicture", "btrcLinuxFrameListen", "btrcLinuxFrameDisconnect", "btrcLinuxFramePresent", "btrcLinuxFrameAnnounce", "btrcLinuxFrameTakeAnnouncement", "btrcLinuxFrameWidth", "btrcLinuxFrameHeight", "btrcLinuxFrameDirect", "btrcLinuxFrameCaptureWithGpu", "btrcLinuxFrameTelemetry"]
 os = ["linux"]
 
 # A capture's reading of a frame the compositor shows directly, through

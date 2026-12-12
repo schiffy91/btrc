@@ -38,6 +38,10 @@
  * reads the frame itself through the view's reader (SharedFrameCapture.c)
  * and draws it where the scene places the view.
  *
+ * A frame with a release point (DmaBufReceiver.h) is released once nothing
+ * reads it: the view has a newer frame, and the compositor has released the
+ * wl_buffer it was last committed in, or the software scene has unmapped it.
+ *
  * Application thread throughout. */
 
 /* DRM fourcc numbers are little-endian even on big-endian hosts. */
@@ -235,8 +239,10 @@ typedef struct Buffer {
     ino_t inode[4];
     /* Plane zero, held so the kernel cannot give its inode to another buffer. */
     int descriptor;
-    /* Committed and not yet released by the compositor. */
+    /* Committed and not yet released by the compositor, and the release
+     * point of the frame last committed in it, held until then. */
     bool busy;
+    BtrcDmaBufLease *lease;
     /* Leaves when the compositor releases it. */
     bool doomed;
     bool refused;
@@ -292,6 +298,7 @@ static void freeBuffer(BtrcLinuxFrameView *view, Buffer *buffer, bool send) {
     if (view->attached == buffer) { view->attached = NULL; }
     if (send) { destroyObject(view->display->wire, &buffer->object); }
     if (buffer->descriptor >= 0) { close(buffer->descriptor); }
+    btrcDmaBufLetGo(buffer->lease);
     free(buffer);
 }
 
@@ -303,6 +310,8 @@ static bool bufferEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEv
     Buffer *buffer = owner;
     if (!buffer) { return true; }
     buffer->busy = false;
+    btrcDmaBufLetGo(buffer->lease);
+    buffer->lease = NULL;
     if (buffer->doomed && buffer->view->attached != buffer) { freeBuffer(buffer->view, buffer, true); }
     return true;
 }
@@ -544,6 +553,10 @@ static void place(BtrcLinuxFrameView *view) {
         if (display->compositorVersion >= 4) { btrcWaylandSend(wire, view->surface, 9, "iiii", 0, 0, view->width, view->height); }
         else { btrcWaylandSend(wire, view->surface, 2, "iiii", 0, 0, wide, high); }
         buffer->busy = true;
+        /* The frame committed before in the same planes is the compositor's
+         * until this commit replaces it. */
+        btrcDmaBufLetGo(buffer->lease);
+        buffer->lease = btrcDmaBufHold(&view->current);
         buffer->used = ++view->clock;
         view->attached = buffer;
         view->fresh = false;
@@ -562,6 +575,7 @@ typedef struct {
     void *memory;
     size_t length;
     int descriptor;
+    BtrcDmaBufLease *lease;
 } ReadMapping;
 
 static bool synchronize(int fd, uint64_t action) {
@@ -576,6 +590,7 @@ static void releaseMapping(void *owner) {
     synchronize(mapping->descriptor, DMA_BUF_SYNC_END);
     munmap(mapping->memory, mapping->length);
     close(mapping->descriptor);
+    btrcDmaBufLetGo(mapping->lease);
     free(mapping);
 }
 
@@ -614,7 +629,7 @@ static bool presentLinear(BtrcShimControl *picture, BtrcDmaBufFrame *packet) {
         free(mapping);
         return false;
     }
-    *mapping = (ReadMapping){memory, (size_t)length, fd};
+    *mapping = (ReadMapping){memory, (size_t)length, fd, btrcDmaBufHold(packet)};
     packet->fd[0] = -1;
     enum BtrcWaylandPixelLayout layout = header->fourcc == XRGB8888 ? BTRC_WL_DRM_XRGB : BTRC_WL_DRM_ARGB;
     btrcWaylandPictureStorage(picture, (unsigned char *)memory + offset, stride,
@@ -636,6 +651,7 @@ static bool show(BtrcLinuxFrameView *view, BtrcDmaBufFrame *frame) {
     releaseCurrent(view);
     view->current = *frame;
     for (int i = 0; i < 4; i++) { frame->fd[i] = -1; }
+    frame->lease = NULL;
     view->direct = view->fresh = true;
     view->width = (int)view->current.header.width;
     view->height = (int)view->current.header.height;

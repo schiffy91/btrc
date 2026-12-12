@@ -1,19 +1,25 @@
 /* Independent EGL producer for the Linux Library.GUI frame test.
  *
- * Reads "address width mode" lines and sends one frame per line: red in the
- * upper half and blue in the lower half, whatever the format. Modes:
+ * Reads "address width mode" lines and sends one frame per line: TOP in the
+ * upper half and BOTTOM in the lower half, whatever the format. Modes:
  *
  *   1         XRGB8888 in a layout Vulkan imports (linear, or uncompressed);
  *   default   XRGB8888 in the driver's own choice of layout, which on NVIDIA
  *             is a compressed one that only EGL imports;
- *   explicit  as 1, sent before it is drawn with a DRM syncobj acquire point
- *             that is signaled once it is (the image is white until then);
- *   NV12, NV12-601, P010, XR30, AR30, XB30, AB30
- *             YUV (BT.709 limited range unless named) and 10-bit RGB, written
- *             byte for byte through ABGR8888 render targets of the same
- *             uncompressed layout;
+ *   explicit  as 1, sent (BTF3) before it is drawn, with one DRM timeline
+ *             syncobj for an acquire point signaled once it is drawn (the
+ *             image is white until then) and a release point after it; the
+ *             buffer is kept until "released" asks after it;
+ *   NV12, NV12-601, NV12-2020, NV12-full, P010, P010-2020
+ *             YUV, BT.709 limited range unless named;
+ *   XR30, AR30, XB30, AB30
+ *             10-bit RGB;
  *
- * and any other mode sends 1 with an out-of-bounds plane offset. */
+ * the YUV and 10-bit formats written byte for byte through ABGR8888 render
+ * targets of the same uncompressed layout. The mode "released" sends
+ * nothing: it waits up to five seconds for the last explicit frame's release
+ * point and answers "released" or "unreleased". Any other mode sends 1 with
+ * an out-of-bounds plane offset. */
 #define _GNU_SOURCE
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -25,6 +31,11 @@
 #include <sys/ioctl.h>
 #include <time.h>
 #include "LinuxFramePacket.h"
+
+/* The two colors, chosen so that a YUV image decoded with the wrong
+ * encoding or range misses at least one of them by more than the test's
+ * tolerance. */
+static const uint8_t TOP[3] = {204, 102, 51}, BOTTOM[3] = {51, 102, 204};
 
 static int drm;
 static struct gbm_device* device;
@@ -163,6 +174,16 @@ static void fillBytes(unsigned width, unsigned top, unsigned bottom, const uint8
     fill(width, top, bottom, bytes[0] / 255.0f, bytes[1] / 255.0f, bytes[2] / 255.0f, bytes[3] / 255.0f);
 }
 
+static void fillColor(unsigned width, unsigned top, unsigned bottom, const uint8_t color[3]) {
+    fill(width, top, bottom, color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1);
+}
+
+/* The image: TOP over BOTTOM, in the bound target. */
+static void drawHalves(unsigned width, unsigned height) {
+    fillColor(width, 0, height / 2, TOP);
+    fillColor(width, height / 2, height, BOTTOM);
+}
+
 static void finish(void) {
     glFinish();
     REQUIRE(glGetError() == GL_NO_ERROR);
@@ -174,25 +195,55 @@ static void announce(const char* mode, uint64_t modifier, unsigned planes) {
 
 /* ---- XRGB8888 ---- */
 
+/* The last explicit frame: its buffer stays drawn until its release point
+ * says the receiver is done with it. */
+static struct {
+    bool waiting;
+    Target target;
+    uint32_t syncobj;
+} explicitFrame;
+
 static void sendSyncobj(const char* path, Target* target, unsigned width, unsigned height) {
     struct drm_syncobj_create create = {0};
     REQUIRE(ioctl(drm, DRM_IOCTL_SYNCOBJ_CREATE, &create) == 0);
-    struct drm_syncobj_handle exported = { .handle = create.handle, .fd = -1 };
+    struct drm_syncobj_handle exported = { .handle = create.handle, .fd = -1 }, again = exported;
     REQUIRE(ioctl(drm, DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD, &exported) == 0);
-    /* Sent first, then drawn: the receiver must wait for point 1. */
-    FrameExtension extension = { .acquirePoint = 1, .syncobj = exported.fd };
+    REQUIRE(ioctl(drm, DRM_IOCTL_SYNCOBJ_HANDLE_TO_FD, &again) == 0);
+    /* Sent first, then drawn: the receiver must wait for point 1, and
+     * signals point 2 of the same timeline when it is done. */
+    FrameExtension extension = { .acquirePoint = 1, .releasePoint = 2, .syncobj = exported.fd, .releaseSyncobj = again.fd };
     sendExtended(path, &target->fd, 1, width, height, GBM_FORMAT_XRGB8888, target->modifier, &target->stride, &target->offset, &extension);
     close(exported.fd);
+    close(again.fd);
     struct timespec pause = { .tv_nsec = 500000000 };
     nanosleep(&pause, NULL);
-    fill(width, 0, height, 0, 0, 1, 1);
-    fill(width, 0, height / 2, 1, 0, 0, 1);
+    drawHalves(width, height);
     finish();
     uint64_t point = 1;
     struct drm_syncobj_timeline_array signal = { .handles = (uint64_t)(uintptr_t)&create.handle, .points = (uint64_t)(uintptr_t)&point, .count_handles = 1 };
     REQUIRE(ioctl(drm, DRM_IOCTL_SYNCOBJ_TIMELINE_SIGNAL, &signal) == 0);
-    struct drm_syncobj_destroy destroy = { .handle = create.handle };
-    ioctl(drm, DRM_IOCTL_SYNCOBJ_DESTROY, &destroy);
+    explicitFrame.syncobj = create.handle;
+}
+
+/* Wait for the explicit frame's release point, then free its buffer. */
+static void awaitRelease(void) {
+    bool released = false;
+    if (explicitFrame.waiting) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        uint64_t point = 2;
+        struct drm_syncobj_timeline_wait wait = {
+            .handles = (uint64_t)(uintptr_t)&explicitFrame.syncobj, .points = (uint64_t)(uintptr_t)&point,
+            .timeout_nsec = (int64_t)now.tv_sec * 1000000000 + now.tv_nsec + 5000000000LL,
+            .count_handles = 1, .flags = DRM_SYNCOBJ_WAIT_FLAGS_WAIT_FOR_SUBMIT };
+        released = ioctl(drm, DRM_IOCTL_SYNCOBJ_TIMELINE_WAIT, &wait) == 0;
+        struct drm_syncobj_destroy destroy = { .handle = explicitFrame.syncobj };
+        ioctl(drm, DRM_IOCTL_SYNCOBJ_DESTROY, &destroy);
+        release(&explicitFrame.target);
+        explicitFrame.waiting = false;
+    }
+    puts(released ? "released" : "unreleased");
+    fflush(stdout);
 }
 
 static void deliverRgb(const char* path, unsigned width, const char* mode) {
@@ -201,16 +252,19 @@ static void deliverRgb(const char* path, unsigned width, const char* mode) {
     Target target = { .bo = allocate(width, height, driverDefault) };
     attachTarget(&target, GBM_FORMAT_XRGB8888, width, height);
     if (explicitSync) {
+        if (explicitFrame.waiting) { awaitRelease(); }
         fill(width, 0, height, 1, 1, 1, 1);
         finish();
         sendSyncobj(path, &target, width, height);
-    } else {
-        fill(width, 0, height, 0, 0, 1, 1);
-        fill(width, 0, height / 2, 1, 0, 0, 1);
-        finish();
-        uint32_t offset = strcmp(mode, "1") && !driverDefault ? UINT32_MAX : target.offset;
-        sendPlanes(path, &target.fd, 1, width, height, GBM_FORMAT_XRGB8888, target.modifier, &target.stride, &offset);
+        announce(mode, target.modifier, 1);
+        explicitFrame.target = target;
+        explicitFrame.waiting = true;
+        return;
     }
+    drawHalves(width, height);
+    finish();
+    uint32_t offset = strcmp(mode, "1") && !driverDefault ? UINT32_MAX : target.offset;
+    sendPlanes(path, &target.fd, 1, width, height, GBM_FORMAT_XRGB8888, target.modifier, &target.stride, &offset);
     announce(mode, target.modifier, 1);
     release(&target);
 }
@@ -239,34 +293,48 @@ static void littleEndian32(uint8_t* bytes, uint32_t value) {
     for (int i = 0; i < 4; i++) { bytes[i] = (uint8_t)(value >> (8 * i)); }
 }
 
-/* Red and blue as 4:2:0 samples: Y, then Cb and Cr. */
-typedef struct { unsigned y[2], cb[2], cr[2]; } Samples;
+/* One color's Y, Cb and Cr in `bits`-bit samples, with BT.709, BT.601 or
+ * BT.2020 (encoding 0, 1, 2) in limited or full range. */
+static void encodeYuv(const uint8_t color[3], unsigned encoding, bool full, unsigned bits, unsigned samples[3]) {
+    static const double kr[] = {0.2126, 0.299, 0.2627}, kb[] = {0.0722, 0.114, 0.0593};
+    double red = color[0] / 255.0, green = color[1] / 255.0, blue = color[2] / 255.0;
+    double luma = kr[encoding] * red + (1 - kr[encoding] - kb[encoding]) * green + kb[encoding] * blue;
+    double pb = (blue - luma) / (2 * (1 - kb[encoding])), pr = (red - luma) / (2 * (1 - kr[encoding]));
+    double most = (double)((1u << bits) - 1), scale = (double)(1u << (bits - 8));
+    double values[3] = {
+        full ? luma * most : (16 + 219 * luma) * scale,
+        full ? 128 * scale + pb * most : (128 + 224 * pb) * scale,
+        full ? 128 * scale + pr * most : (128 + 224 * pr) * scale,
+    };
+    for (int i = 0; i < 3; i++) {
+        double rounded = values[i] + 0.5;
+        samples[i] = rounded < 0 ? 0 : rounded > most ? (unsigned)most : (unsigned)rounded;
+    }
+}
 
 static void deliverYuv(const char* path, unsigned width, const char* mode, uint32_t fourcc) {
     unsigned height = width / 2;
-    bool wide = fourcc == P010, bt601 = !strcmp(mode, "NV12-601");
-    /* BT.709 and BT.601 limited range, 8 bits; P010 is BT.709 at 10 bits in
-     * a sample's high bits. Red, then blue. */
-    static const Samples bt709 = {{63, 32}, {102, 240}, {240, 118}};
-    static const Samples bt601Samples = {{82, 41}, {90, 240}, {240, 110}};
-    static const Samples bt709Ten = {{250, 127}, {409, 960}, {960, 471}};
-    const Samples* samples = wide ? &bt709Ten : bt601 ? &bt601Samples : &bt709;
+    bool wide = fourcc == P010, full = strstr(mode, "-full") != NULL;
+    unsigned encoding = strstr(mode, "-601") ? 1 : strstr(mode, "-2020") ? 2 : 0;
     unsigned sampleBytes = wide ? 2 : 1;
     unsigned texels = width * sampleBytes / 4;
     Target luma = {0}, chroma = {0};
     canvas(&luma, texels, height, 0);
     canvas(&chroma, texels, height / 2, luma.modifier);
     for (int half = 0; half < 2; half++) {
+        unsigned samples[3];
+        encodeYuv(half ? BOTTOM : TOP, encoding, full, wide ? 10 : 8, samples);
         uint8_t y[4], c[4];
         if (wide) {
-            littleEndian16(y, samples->y[half] << 6);
-            littleEndian16(y + 2, samples->y[half] << 6);
-            littleEndian16(c, samples->cb[half] << 6);
-            littleEndian16(c + 2, samples->cr[half] << 6);
+            /* P010 keeps a 10-bit sample in the high bits of 16. */
+            littleEndian16(y, samples[0] << 6);
+            littleEndian16(y + 2, samples[0] << 6);
+            littleEndian16(c, samples[1] << 6);
+            littleEndian16(c + 2, samples[2] << 6);
         } else {
-            y[0] = y[1] = y[2] = y[3] = (uint8_t)samples->y[half];
-            c[0] = c[2] = (uint8_t)samples->cb[half];
-            c[1] = c[3] = (uint8_t)samples->cr[half];
+            y[0] = y[1] = y[2] = y[3] = (uint8_t)samples[0];
+            c[0] = c[2] = (uint8_t)samples[1];
+            c[1] = c[3] = (uint8_t)samples[2];
         }
         glBindFramebuffer(GL_FRAMEBUFFER, luma.framebuffer);
         fillBytes(texels, half * height / 2, (half + 1) * height / 2, y);
@@ -276,8 +344,8 @@ static void deliverYuv(const char* path, unsigned width, const char* mode, uint3
     finish();
     int fds[2] = {luma.fd, chroma.fd};
     uint32_t strides[2] = {luma.stride, chroma.stride}, offsets[2] = {luma.offset, chroma.offset};
-    if (wide || bt601) {
-        FrameExtension extension = { .encoding = bt601 ? 1 : 0, .syncobj = -1 };
+    if (wide || encoding || full) {
+        FrameExtension extension = { .encoding = encoding, .range = full ? 1 : 0, .syncobj = -1, .releaseSyncobj = -1 };
         sendExtended(path, fds, 2, width, height, fourcc, luma.modifier, strides, offsets, &extension);
     } else {
         sendPlanes(path, fds, 2, width, height, fourcc, luma.modifier, strides, offsets);
@@ -286,6 +354,8 @@ static void deliverYuv(const char* path, unsigned width, const char* mode, uint3
     release(&luma);
     release(&chroma);
 }
+
+static unsigned ten(uint8_t value) { return (value * 1023u + 127u) / 255u; }
 
 static uint32_t pack30(uint32_t fourcc, unsigned red, unsigned green, unsigned blue) {
     unsigned high = fourcc == XR30 || fourcc == AR30 ? red : blue, low = fourcc == XR30 || fourcc == AR30 ? blue : red;
@@ -296,11 +366,11 @@ static void deliverTenBit(const char* path, unsigned width, const char* mode, ui
     unsigned height = width / 2;
     Target target = {0};
     canvas(&target, width, height, 0);
-    uint8_t red[4], blue[4];
-    littleEndian32(red, pack30(fourcc, 1023, 0, 0));
-    littleEndian32(blue, pack30(fourcc, 0, 0, 1023));
-    fillBytes(width, 0, height / 2, red);
-    fillBytes(width, height / 2, height, blue);
+    uint8_t top[4], bottom[4];
+    littleEndian32(top, pack30(fourcc, ten(TOP[0]), ten(TOP[1]), ten(TOP[2])));
+    littleEndian32(bottom, pack30(fourcc, ten(BOTTOM[0]), ten(BOTTOM[1]), ten(BOTTOM[2])));
+    fillBytes(width, 0, height / 2, top);
+    fillBytes(width, height / 2, height, bottom);
     finish();
     sendPlanes(path, &target.fd, 1, width, height, fourcc, target.modifier, &target.stride, &target.offset);
     announce(mode, target.modifier, 1);
@@ -308,7 +378,8 @@ static void deliverTenBit(const char* path, unsigned width, const char* mode, ui
 }
 
 static void deliver(const char* path, unsigned width, const char* mode) {
-    static const struct { const char* name; uint32_t fourcc; } yuv[] = {{"NV12", NV12}, {"NV12-601", NV12}, {"P010", P010}};
+    static const struct { const char* name; uint32_t fourcc; } yuv[] = {
+        {"NV12", NV12}, {"NV12-601", NV12}, {"NV12-2020", NV12}, {"NV12-full", NV12}, {"P010", P010}, {"P010-2020", P010}};
     static const struct { const char* name; uint32_t fourcc; } tenBit[] = {{"XR30", XR30}, {"AR30", AR30}, {"XB30", XB30}, {"AB30", AB30}};
     for (size_t i = 0; i < sizeof yuv / sizeof yuv[0]; i++) {
         if (!strcmp(mode, yuv[i].name)) { deliverYuv(path, width, mode, yuv[i].fourcc); return; }
@@ -325,6 +396,7 @@ int main(int argc, char** argv) {
     char address[108], mode[16];
     unsigned width;
     while (scanf("%107s %u %15s", address, &width, mode) == 3) {
+        if (!strcmp(mode, "released")) { awaitRelease(); continue; }
         REQUIRE(width == 320 || width == 640);
         deliver(address, width, mode);
     }

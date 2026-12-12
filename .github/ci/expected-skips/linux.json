@@ -725,16 +725,18 @@
       "id": "linux-gpu-render-node",
       "files": [
         "tests/unit/python/test_gui_shared_frame_view.py",
-        "tests/unit/python/test_headless_session.py"
+        "tests/unit/python/test_headless_session.py",
+        "tests/unit/python/test_linux_dmabuf_receiver.py"
       ],
       "nodes": [
         "*::test_wayland_direct_shared_frame_capture*",
-        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*"
+        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*",
+        "*::test_refused_frames_signal_their_release_point*"
       ],
       "reason": "^requires a GPU render node$",
       "category": "capability",
       "covered_by": [],
-      "note": "This desktop has a GPU render node, so its headless gate runs these cases, each in a private labwc session that renders with GLES2 or Vulkan (.github/ci/headless-session.sh --renderer). The rule is the container's, repeated unchanged; it would explain the skip on a desktop without a GPU."
+      "note": "This desktop has a GPU render node, so its headless gate runs these cases: the receiver's release point on the node itself, the others each in a private labwc session that renders with GLES2 or Vulkan (.github/ci/headless-session.sh --renderer). The rule is the container's, repeated unchanged; it would explain the skip on a desktop without a GPU."
     },
     {
       "id": "gpu-metal-device",

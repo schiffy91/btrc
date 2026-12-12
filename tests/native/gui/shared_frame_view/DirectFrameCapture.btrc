@@ -5,7 +5,8 @@ import Library.UI.Native.SharedFrameView;
 import Library.Media.Image;
 
 /* Frames the compositor shows directly, on a child surface, appear in a
- * capture of the window: each frame's red upper and blue lower halves, above
+ * capture of the window: each frame's upper half in 204 102 51 and lower
+ * half in 51 102 204 (ProducerLinux.c), above
  * a green panel the scene places over the frame's lower right corner, as the
  * compositor stacks a child surface above the window. The panel shows below
  * the frame. The producer allocates through a GPU driver, so no frame
@@ -52,10 +53,10 @@ class DirectFrameWork implements IApplicationWork {
 		if (self.frame.frameWidth() != 640 || self.frame.frameHeight() != 320) { throw "The direct frame has the wrong size"; }
 		Vector<GUICaptureLayer> layers = [];
 		var captured = GUI.capture(self.root, layers);
-		self.check(captured, 64, 64, 255, 0, 0);
-		self.check(captured, 560, 64, 255, 0, 0);
-		self.check(captured, 64, 256, 0, 0, 255);
-		self.check(captured, 560, 280, 0, 0, 255);
+		self.check(captured, 64, 64, 204, 102, 51);
+		self.check(captured, 560, 64, 204, 102, 51);
+		self.check(captured, 64, 256, 51, 102, 204);
+		self.check(captured, 560, 280, 51, 102, 204);
 		self.check(captured, 560, 360, 0, 255, 0);
 	}
 

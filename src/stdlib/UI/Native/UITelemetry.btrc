@@ -38,12 +38,43 @@ import Library.Core.Text.Strings;
 import Library.System.Platform;
 import Library.UI.Native.DriverBridge;
 
+/// A part of every telemetry snapshot that another module keeps, such as a
+/// view's counts of how it received frames, under its own key.
+interface IUITelemetrySection {
+	/// The key the section appears under in the snapshot.
+	string telemetryKey();
+	/// The section's current value: one JSON value.
+	string telemetryJson();
+}
+
 /// Process-wide game-dev telemetry controller for main-thread hitches, Metal
 /// frame pacing, input coalescing, GPU memory, and OS memory/CPU pressure.
 class UITelemetry {
 	private class bool _autoStarted = false;
 	private class string _outputPath = "";
 	private class unsigned long long _fallbackInputEvents = 0ULL;
+	private class Vector<IUITelemetrySection>? _sections = null;
+
+	/// Adds a section to every snapshot. A section under the same key as an
+	/// earlier one replaces it.
+	///
+	/// @param section the section
+	class void addSection(IUITelemetrySection section) {
+		var sections = UITelemetry._sections;
+		if (sections == null) {
+			Vector<IUITelemetrySection> created = [];
+			UITelemetry._sections = created;
+			sections = created;
+		}
+		string key = section.telemetryKey();
+		for (int index = 0; index < sections.length; index++) {
+			if (sections.get(index).telemetryKey() == key) {
+				sections.set(index, section);
+				return;
+			}
+		}
+		sections.push(section);
+	}
 
 	/// Starts the background 5 ms hitch watchdog and Metal telemetry hooks.
 	///
@@ -197,6 +228,21 @@ class UITelemetry {
 	///
 	/// @returns JSON object string describing current telemetry
 	class string snapshotJson() {
+		string text = UITelemetry.platformSnapshotJson();
+		var sections = UITelemetry._sections;
+		if (sections == null || sections.length == 0) { return text; }
+		var root = JSONValue.parse(text);
+		if (root.isError() || !root.isObject()) { return text; }
+		for (int index = 0; index < sections.length; index++) {
+			var section = sections.get(index);
+			var value = JSONValue.parse(section.telemetryJson());
+			if (!value.isError()) { root.set(section.telemetryKey(), value); }
+		}
+		return root.stringify();
+	}
+
+	/* The platform's snapshot, without the added sections. */
+	private class string platformSnapshotJson() {
 		var bridge = UITelemetryBridgeSlot.current();
 		if (bridge != null) { return bridge.snapshotJson(); }
 #if defined(__APPLE__) && TARGET_OS_OSX
@@ -260,7 +306,8 @@ class UITelemetry {
 #endif
 	}
 
-	/// Writes the current telemetry JSON snapshot to `path`.
+	/// Writes the current telemetry JSON snapshot to `path`, as the platform
+	/// records it: sections added with `addSection` are in `snapshotJson` only.
 	///
 	/// @param path destination file path
 	/// @returns true when the snapshot file was written successfully

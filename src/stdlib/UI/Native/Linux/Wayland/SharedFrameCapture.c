@@ -6,7 +6,9 @@
 #include "SharedFrameGles.h"
 #include "../../../../../runtime/gpu/btrc_gpu_driver.h"
 #include <errno.h>
+#include <inttypes.h>
 #include <poll.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -20,10 +22,14 @@
  *     driver lists for Vulkan: the image is copied into a buffer it reads;
  *   * EGL and OpenGL ES (SharedFrameGles.c) for everything else: layouts
  *     Vulkan will not import, such as NVIDIA's compressed default, 10-bit
- *     RGB, and YUV, which it converts with the frame's encoding and range.
+ *     RGB, and YUV, which it converts with the frame's encoding and range,
+ *     from the planes' samples where their layout allows ("egl-planes" in
+ *     the telemetry) and through the driver otherwise.
  *
  * The route is picked per format and modifier: Vulkan first where it may
  * apply, and the route that read a pair is remembered for the next frame.
+ * The remembered routes and the receivers' counts are the view's telemetry
+ * (btrcLinuxFrameTelemetry).
  *
  * The Vulkan device is the first that imports the frame, so a software
  * device listed before the GPU that rendered it is passed over. It stays
@@ -40,7 +46,9 @@ enum {
     ROUTE_LIMIT = 32
 };
 
-enum Route { ROUTE_UNKNOWN, ROUTE_VULKAN, ROUTE_GLES };
+/* EGL converts YUV itself from the planes' samples (ROUTE_GLES_PLANES) or
+ * leaves it to the driver (ROUTE_GLES). */
+enum Route { ROUTE_UNKNOWN, ROUTE_VULKAN, ROUTE_GLES, ROUTE_GLES_PLANES };
 
 static struct {
     uint32_t fourcc;
@@ -48,6 +56,8 @@ static struct {
     enum Route route;
 } routes[ROUTE_LIMIT];
 static size_t routeCount, routeNext;
+/* Captures read by each route, and captures neither could read. */
+static uint64_t readByVulkan, readByGles, unread;
 
 static enum Route routeFor(const BtrcDmaBufHeader *header) {
     for (size_t i = 0; i < routeCount; i++) {
@@ -192,16 +202,19 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
     /* Vulkan reads the four 8-bit formats in their own byte order: the
      * scene samples B, G, R, A in memory, so the formats that keep red
      * first swap red and blue. */
-    if (route != ROUTE_GLES && eightBit(fourcc) && (rows = readVulkan(frame)) != NULL) {
+    if ((route == ROUTE_UNKNOWN || route == ROUTE_VULKAN) && eightBit(fourcc) && (rows = readVulkan(frame)) != NULL) {
         remember(header, ROUTE_VULKAN);
         if (fourcc == XBGR8888 || fourcc == ABGR8888) { swapRedBlue(rows, count); }
     }
     /* GLES reads R, G, B, A for every format. */
-    if (!rows && (rows = btrcLinuxFrameReadGles(frame)) != NULL) {
-        remember(header, ROUTE_GLES);
+    bool planes = false;
+    if (!rows && (rows = btrcLinuxFrameReadGles(frame, &planes)) != NULL) {
+        remember(header, planes ? ROUTE_GLES_PLANES : ROUTE_GLES);
         swapRedBlue(rows, count);
     }
-    if (!rows) { return false; }
+    if (!rows) { unread++; return false; }
+    if (routeFor(header) == ROUTE_VULKAN) { readByVulkan++; }
+    else { readByGles++; }
     bool alpha = fourcc == ARGB8888 || fourcc == ABGR8888 || fourcc == ARGB2101010 || fourcc == ABGR2101010;
     *picture = (BtrcWaylandCapturedPicture){
         .pixels = rows,
@@ -214,3 +227,41 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
 }
 
 void btrcLinuxFrameCaptureWithGpu(BtrcLinuxFrameView *view) { btrcLinuxFrameSetReader(view, readFrame); }
+
+static const char *waitName(enum BtrcDmaBufWait wait) {
+    switch (wait) {
+    case BTRC_DMABUF_SIGNALED: return "signaled";
+    case BTRC_DMABUF_EVENTFD: return "eventfd";
+    case BTRC_DMABUF_BLOCKING: return "blocking";
+    case BTRC_DMABUF_IMPLICIT: break;
+    }
+    return "implicit";
+}
+
+const char *btrcLinuxFrameTelemetry(void) {
+    static char text[4096];
+    BtrcDmaBufStatistics counts;
+    btrcDmaBufStatistics(&counts);
+    int used = snprintf(text, sizeof text,
+                        "{\"acquire\":{\"implicit\":%" PRIu64 ",\"signaled\":%" PRIu64 ",\"eventfd\":%" PRIu64
+                        ",\"blocking\":%" PRIu64 ",\"unacquired\":%" PRIu64 ",\"last\":\"%s\"},"
+                        "\"release\":{\"signaled\":%" PRIu64 ",\"fenced\":%" PRIu64 "},\"sync_device_open\":%s,"
+                        "\"capture\":{\"vulkan\":%" PRIu64 ",\"egl\":%" PRIu64 ",\"failed\":%" PRIu64 ",\"routes\":[",
+                        counts.implicit, counts.signaled, counts.eventfd, counts.blocking, counts.unacquired,
+                        waitName(counts.lastWait), counts.released, counts.fenced, counts.syncDeviceOpen ? "true" : "false",
+                        readByVulkan, readByGles, unread);
+    for (size_t i = 0; i < routeCount && used > 0 && (size_t)used < sizeof text; i++) {
+        char name[5];
+        for (int c = 0; c < 4; c++) {
+            unsigned char letter = (unsigned char)(routes[i].fourcc >> (8 * c));
+            name[c] = letter >= '0' && letter <= 'Z' ? (char)letter : '?';
+        }
+        name[4] = '\0';
+        used += snprintf(text + used, sizeof text - (size_t)used, "%s{\"fourcc\":\"%s\",\"modifier\":\"0x%016" PRIx64 "\",\"route\":\"%s\"}",
+                         i ? "," : "", name, routes[i].modifier,
+                         routes[i].route == ROUTE_VULKAN ? "vulkan" : routes[i].route == ROUTE_GLES_PLANES ? "egl-planes" : "egl");
+    }
+    if (used > 0 && (size_t)used + 3 < sizeof text) { memcpy(text + used, "]}}", 4); }
+    else { snprintf(text, sizeof text, "{}"); }
+    return text;
+}

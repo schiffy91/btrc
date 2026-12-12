@@ -460,19 +460,40 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   as NVIDIA's compressed block-linear default, the 10-bit `XR30`, `AR30`,
   `XB30` and `AB30`, and `NV12` and `P010`, converted to RGB with the
   frame's encoding and range (BT.709 limited range unless the frame says
-  otherwise). The route that read a format and modifier is remembered. A
+  otherwise). Where the planes' layout is byte-addressed (linear, Intel's or
+  NVIDIA's tiling), each plane is imported as a one-channel `R8` or `R16`
+  image and the capture converts the samples itself; otherwise the driver
+  converts with the encoding and range as hints, and NVIDIA's ignores a full
+  range. The route that read a format and modifier is remembered. A
   capture that no route can read fails instead of leaving a hole.
 
-  The producer protocol is in `Linux/DmaBufReceiver.h`. A `BTF1` datagram
-  is a 64-byte header and one descriptor per plane, for an image already
-  complete. `BTF2` adds a 24-byte extension with the YUV encoding and range
-  and, optionally, a DRM timeline syncobj descriptor and acquire point: a
-  producer that synchronizes explicitly, as `linux-drm-syncobj-v1` clients
-  do, may send the frame before its rendering finishes. The receiver holds
-  such a frame, and the frames queued behind it, until the point signals
-  (through the syncobj eventfd on Linux 6.6 and later, or a wait of at most
-  250 ms before it), and refuses it after 5 s. A buffer the compositor does
+  The producer protocol is in `Linux/DmaBufReceiver.h`, and the receiver
+  takes all three versions. A `BTF1` datagram is a 64-byte header and one
+  descriptor per plane, for an image already complete. `BTF2` adds a 24-byte
+  extension with the YUV encoding and range and, optionally, a DRM timeline
+  syncobj descriptor and acquire point: a producer that synchronizes
+  explicitly, as `linux-drm-syncobj-v1` clients do, may send the frame before
+  its rendering finishes. The receiver holds such a frame, and the frames
+  queued behind it, until the point signals (through the syncobj eventfd on
+  Linux 6.6 and later, or a wait of at most 250 ms before it), and refuses it
+  after 5 s. `BTF3` extends the extension to 32 bytes with a release point on
+  a second syncobj descriptor (it may name the same timeline). The receiver
+  signals it once nothing reads the planes: the view has a newer frame, the
+  compositor has released the `wl_buffer` the frame was last committed in,
+  and the software scene has unmapped it. The point carries the DMA-BUF's
+  fences for reads still running on the GPU, so a producer that waits for it
+  may draw into the buffer again. A refused frame is released at once. The
+  render node syncobjs are imported on is open only while a stream sends
+  syncobjs or a release point is outstanding. A buffer the compositor does
   not advertise or refuses is rejected.
+
+  `UITelemetry.snapshotJson()`, and with it the app driver's `telemetry`
+  call, carries a `shared_frames` section: delivered frames by how their
+  acquire point was waited for (`implicit`, `signaled`, `eventfd`,
+  `blocking`), release points signaled and how many waited on fences,
+  whether the syncobj render node is open, and the route (`vulkan`, `egl`,
+  or `egl-planes` for YUV converted from the planes) each captured format and
+  modifier was read by.
 - `Canvas2DView` (`Linux/Wayland/Canvas2D.c`, `Canvas2DRaster.c`) rasterizes a
   recorded drawing in memory when the drawing, the view's size or the scale
   changes, and the software scene composes the kept pixels.
