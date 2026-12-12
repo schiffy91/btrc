@@ -1,8 +1,6 @@
 """Dual-compiler parity tests for `@dsp`, `dsp_only` manifests, and algebraic operator overloading.
 
-Proves 100% parity between the Python reference compiler (`btrcpy`) and the
-self-hosted BTRC compiler (`btrcc`, built into a temporary `build/btrcc-dsp-test-<pid>`
-and deleted on teardown):
+Compares btrcpy with the suite's immutable btrcc on the following cases.
 
 1. Extended `btrc.toml` package manifests (`[package].dsp_only` + optional
    `btrc-build` top-level tables `[workspace]`, `[defaults]`, `[bin.*]`,
@@ -28,7 +26,6 @@ import shutil
 import struct
 import subprocess
 import sys
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,12 +33,8 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.toolchains import C_COMPILE_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
-# One per process: pytest-xdist workers each build their own, and one worker's
-# teardown must not delete the compiler another is still running.
-TEMP_BTRCC = REPO / "build" / f"btrcc-dsp-test-{os.getpid()}"
 
 SPIRV_PAYLOAD = re.compile(r"static const (?:uint32_t|unsigned int) (\w+)__spirv\[\] = \{([0-9a-fxA-FXuU,\s]*)\};")
 WGSL_PAYLOAD = re.compile(r"static const char (\w+)__wgsl\[\] = \{([0-9,\s]*)\};")
@@ -92,72 +85,12 @@ class CompileOutcome:
 
 
 @pytest.fixture(scope="module")
-def btrcc_dsp_binary() -> Iterator[Path]:
-    """Build the modified self-hosted compiler to `build/btrcc-dsp-test-<pid>` and remove it on exit."""
+def btrcc_dsp_binary(request: pytest.FixtureRequest) -> Path:
+    """Use the same compiler as the rest of the shard unless testing an explicit DSP build."""
     prebuilt = os.environ.get("BTRCC_DSP_TEST_BIN")
     if prebuilt and Path(prebuilt).is_file():
-        yield Path(prebuilt)
-        return
-
-    TEMP_BTRCC.parent.mkdir(parents=True, exist_ok=True)
-    c_out = TEMP_BTRCC.with_name(f"{TEMP_BTRCC.name}.c")
-    plan_out = TEMP_BTRCC.with_name(f"{TEMP_BTRCC.name}.plan.json")
-    entry = REPO / "src" / "compiler" / "btrc" / "BtrccMain.btrc"
-    bootstrap = REPO / "bin" / "btrcc"
-    try:
-        if bootstrap.is_file():
-            transpile = subprocess.run(
-                [
-                    str(bootstrap),
-                    str(entry),
-                    "--emit-c",
-                    "-o",
-                    str(c_out),
-                    "--emit-link-plan",
-                    str(plan_out),
-                    "--no-cache",
-                ],
-                cwd=REPO,
-                capture_output=True,
-                text=True,
-                # The whole compiler: the host's transpile budget, since a
-                # hosted macOS runner took longer than a fixed 180 s.
-                timeout=TRANSPILE_TIMEOUT,
-            )
-            assert transpile.returncode == 0, f"btrcc transpile failed:\n{transpile.stdout}\n{transpile.stderr}"
-        else:
-            source = entry.read_text(encoding="utf-8")
-            result = Compiler().compile(
-                source,
-                str(entry),
-                CompilerOptions(strict_imports=True, use_cache=False, use_ast_cache=False),
-            )
-            assert result.successful and result.c_source is not None and result.native_plan is not None, (
-                f"btrcpy transpile failed: {result.failure} {result.diagnostics}"
-            )
-            c_out.write_text(result.c_source, encoding="utf-8")
-            plan_out.write_text(_canonical_json(result.native_plan.as_dict()), encoding="utf-8")
-
-        cc_cmd = [
-            _host_cc(),
-            "-std=c11",
-            "-O0",
-            "-DBTRC_SINGLE_THREADED=1",
-            "-DBTRC_BATCH_FAST_RUNTIME=1",
-            str(c_out),
-            "-o",
-            str(TEMP_BTRCC),
-            "-lm",
-            "-lpthread",
-        ]
-        compiled = subprocess.run(cc_cmd, cwd=REPO, capture_output=True, text=True, timeout=C_COMPILE_TIMEOUT)
-        assert compiled.returncode == 0, f"clang failed building btrcc-dsp-test:\n{compiled.stdout}\n{compiled.stderr}"
-        assert TEMP_BTRCC.is_file()
-        yield TEMP_BTRCC
-    finally:
-        for artifact in (TEMP_BTRCC, c_out, plan_out):
-            if artifact.exists():
-                artifact.unlink()
+        return Path(prebuilt)
+    return request.getfixturevalue("immutable_btrcc")
 
 
 def _compile_with(
@@ -460,9 +393,12 @@ def test_dsp_single_source_dual_lowering_four_targets_and_live_metal_parity(
         btrcc_dsp_binary,
         DUAL_LOWERING_SOURCE,
         tmp_path / f"live_{backend}.btrc",
+        # openForCompute prefers CUDA when present. Linux auto embeds only
+        # SPIR-V, so include the opt-in PTX payload for the same executable.
+        gpu_target="spirv,ptx" if sys.platform == "linux" else None,
     )
     run = _build_and_run_c(host_outcome, tmp_path, f"live_{backend}", use_plan=True)
-    print(f"\n[{backend} live Metal parity]\n{run.stdout.strip()}")
+    print(f"\n[{backend} live GPU parity]\n{run.stdout.strip()}")
     assert "elementwise_max_diff=" in run.stdout
     assert "per_track_max_diff=" in run.stdout
 
