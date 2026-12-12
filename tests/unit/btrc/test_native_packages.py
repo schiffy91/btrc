@@ -187,7 +187,7 @@ def test_native_binding_selection_has_frontend_parity(
     for result in (reference, selfhost):
         if selected:
             assert result.returncode != 0
-            assert "requires BTRC_NATIVE_HEADER_READER" in result.stderr
+            assert "need BTRC_NATIVE_HEADER_READER or a btrc.headers entry" in result.stderr
             assert str(tmp_path / "src/Api.btrc") in result.stderr
         else:
             assert result.returncode == 0, result.stderr

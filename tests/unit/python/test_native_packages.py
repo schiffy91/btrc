@@ -525,7 +525,7 @@ def test_native_binding_is_owned_by_loaded_module_and_target(tmp_path: Path, mon
         source.read_text(), str(source), CompilerOptions(include_stdlib=False, use_cache=False, target="macos-aarch64")
     )
     assert not macos.successful
-    assert "requires BTRC_NATIVE_HEADER_READER" in macos.failure.message
+    assert "need BTRC_NATIVE_HEADER_READER or a btrc.headers entry" in macos.failure.message
 
 
 @pytest.mark.parametrize(
