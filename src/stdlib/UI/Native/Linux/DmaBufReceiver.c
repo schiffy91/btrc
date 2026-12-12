@@ -65,6 +65,14 @@ struct BtrcDmaBufReceiver {
     struct sockaddr_un address;
 };
 
+/* Initializers name every member, so the file stays warning-free as C++. */
+static struct epoll_event readableEvent(void) {
+    struct epoll_event event;
+    memset(&event, 0, sizeof event);
+    event.events = EPOLLIN;
+    return event;
+}
+
 BtrcDmaBufReceiver* btrcDmaBufListen(int producerPid) {
     if (producerPid <= 0) { return NULL; }
     BtrcDmaBufReceiver* receiver = (BtrcDmaBufReceiver*)calloc(1, sizeof *receiver);
@@ -79,7 +87,7 @@ BtrcDmaBufReceiver* btrcDmaBufListen(int producerPid) {
     receiver->socket = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     receiver->watch = epoll_create1(EPOLL_CLOEXEC);
     int enabled = 1;
-    struct epoll_event readable = { .events = EPOLLIN };
+    struct epoll_event readable = readableEvent();
     if (receiver->socket < 0 || receiver->watch < 0 ||
         setsockopt(receiver->socket, SOL_SOCKET, SO_PASSCRED, &enabled, sizeof enabled) < 0 ||
         bind(receiver->socket, (struct sockaddr*)&receiver->address, sizeof receiver->address) < 0 ||
@@ -152,7 +160,7 @@ static int syncDevice(BtrcDmaBufReceiver* receiver) {
         snprintf(path, sizeof path, "/dev/dri/renderD%d", minor);
         int fd = open(path, O_RDWR | O_CLOEXEC);
         if (fd < 0) { continue; }
-        DrmGetCap cap = { .capability = CAP_SYNCOBJ_TIMELINE };
+        DrmGetCap cap = { CAP_SYNCOBJ_TIMELINE, 0 };
         if (ioctl(fd, SYNC_GET_CAP, &cap) == 0 && cap.value) { receiver->drm = fd; }
         else { close(fd); }
     }
@@ -162,8 +170,7 @@ static int syncDevice(BtrcDmaBufReceiver* receiver) {
 /* 1 once the point has signaled, 0 before, -1 on an error. The timeout is
  * absolute on CLOCK_MONOTONIC, and 0 only looks. */
 static int reached(int drm, uint32_t handle, uint64_t point, int64_t timeout) {
-    DrmSyncobjTimelineWait wait = { .handles = (uint64_t)(uintptr_t)&handle, .points = (uint64_t)(uintptr_t)&point,
-                                    .timeout = timeout, .count = 1, .flags = WAIT_FOR_SUBMIT };
+    DrmSyncobjTimelineWait wait = { (uint64_t)(uintptr_t)&handle, (uint64_t)(uintptr_t)&point, timeout, 1, WAIT_FOR_SUBMIT, 0, 0 };
     if (ioctl(drm, SYNC_TIMELINE_WAIT, &wait) == 0) { return 1; }
     return errno == ETIME || errno == EINTR ? 0 : -1;
 }
@@ -174,12 +181,12 @@ static void unhold(BtrcDmaBufReceiver* receiver) {
         close(receiver->heldEvent);
         receiver->heldEvent = -1;
     }
-    DrmSyncobjDestroy destroy = { .handle = receiver->heldSyncobj };
+    DrmSyncobjDestroy destroy = { receiver->heldSyncobj, 0 };
     if (receiver->heldSyncobj) { ioctl(receiver->drm, SYNC_DESTROY, &destroy); }
     receiver->heldSyncobj = 0;
     receiver->holding = false;
     /* The queue behind the held frame is watched again. */
-    struct epoll_event readable = { .events = EPOLLIN };
+    struct epoll_event readable = readableEvent();
     epoll_ctl(receiver->watch, EPOLL_CTL_ADD, receiver->socket, &readable);
 }
 
@@ -188,20 +195,20 @@ static void unhold(BtrcDmaBufReceiver* receiver) {
  * point has already signaled, 0 when held, -1 when it cannot be awaited. */
 static int await(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame, int syncobj) {
     int drm = syncDevice(receiver);
-    DrmSyncobjHandle imported = { .fd = syncobj };
+    DrmSyncobjHandle imported = { 0, 0, syncobj, 0 };
     int status = drm >= 0 && ioctl(drm, SYNC_FD_TO_HANDLE, &imported) == 0 ? 0 : -1;
     close(syncobj);
     if (status < 0) { return -1; }
     uint64_t point = frame->extension.acquirePoint;
     int already = reached(drm, imported.handle, point, 0);
     if (already != 0) {
-        DrmSyncobjDestroy destroy = { .handle = imported.handle };
+        DrmSyncobjDestroy destroy = { imported.handle, 0 };
         ioctl(drm, SYNC_DESTROY, &destroy);
         return already;
     }
     int event = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    DrmSyncobjEventfd notify = { .handle = imported.handle, .point = point, .fd = event };
-    struct epoll_event readable = { .events = EPOLLIN };
+    DrmSyncobjEventfd notify = { imported.handle, 0, point, event, 0 };
+    struct epoll_event readable = readableEvent();
     if (event >= 0 && ioctl(drm, SYNC_EVENTFD, &notify) == 0 &&
         epoll_ctl(receiver->watch, EPOLL_CTL_ADD, event, &readable) == 0) {
         epoll_ctl(receiver->watch, EPOLL_CTL_DEL, receiver->socket, NULL);
@@ -218,7 +225,7 @@ static int await(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame, int synco
     clock_gettime(CLOCK_MONOTONIC, &now);
     int64_t deadline = (int64_t)now.tv_sec * 1000000000 + now.tv_nsec + (int64_t)BLOCKING_MS * 1000000;
     int done = reached(drm, imported.handle, point, deadline);
-    DrmSyncobjDestroy destroy = { .handle = imported.handle };
+    DrmSyncobjDestroy destroy = { imported.handle, 0 };
     ioctl(drm, SYNC_DESTROY, &destroy);
     return done == 1 ? 1 : -1;
 }
