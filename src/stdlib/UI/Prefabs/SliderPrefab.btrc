@@ -1,0 +1,281 @@
+//! `Slider`: a value between a minimum and a maximum. Its `value` prop
+//! follows the slider; with a `command`, dragging previews the command with
+//! the value in its `argument`, letting go commits one undo step, and a key
+//! or assistive step commits at once. Native mode mounts the platform's
+//! slider; themed mode draws a track, fill and knob.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.SliderPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(SliderPrefab().schema()).setNumber("value", 0.5);
+//!     	var slider = ThemedSlider(props, PrefabBindings());
+//!     	slider.step(1);
+//!     	return props.number("value") > 0.5 ? 0 : 1;
+//!     }
+
+import Library.Core.Math;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Interaction.CommandBindings;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Slider` prefab.
+class SliderPrefab implements IUIPrefab {
+	/// The prefab.
+	public SliderPrefab() {}
+
+	/// `title`, `value`, `minimum`, `maximum`, `step`, `command` and
+	/// `argument`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Slider");
+		schema.summary = "A value between a minimum and a maximum, which can drive a command.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("The slider's label."));
+		schema.prop(PrefabPropSpec.number("value", 0.0).describe("The value."));
+		schema.prop(PrefabPropSpec.number("minimum", 0.0).describe("The least value."));
+		schema.prop(PrefabPropSpec.number("maximum", 1.0).describe("The greatest value."));
+		schema.prop(PrefabPropSpec.number("step", 0.0).describe("The step for keys and assistive actions; 0 means a twentieth of the range."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command the value drives, previewed while dragging."));
+		schema.prop(PrefabPropSpec.text("argument", "value").describe("The command argument the value goes in."));
+		return schema;
+	}
+
+	/// The platform's slider.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the slider
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		double minimum = props.number("minimum");
+		double maximum = props.number("maximum");
+		ISlider slider = GUI.createSlider(minimum, maximum, 0);
+		context.stats().recordNativeControl();
+		if (props.number("step") > 0.0) { slider.setRange(minimum, maximum, props.number("step")); }
+		var cell = props.prop("value").numbers();
+		slider.setValue(cell.peek());
+		var binding = UISliderBinding(slider, cell, null, context.stats());
+		slider.onPreview(binding, context.scope());
+		slider.onCommit(binding, context.scope());
+		context.track(binding);
+		var commands = bindings.commands;
+		string command = props.text("command");
+		if (commands != null && !command.isEmpty()) {
+			CommandSlider(commands, command, props.text("argument")).attach(slider, context.scope());
+			var cells = CommandCells(props, "command", bindings);
+			context.track(cells);
+			var enabled = UIControlEnabledEffect.forSlider(slider, UITemplateBoolCellProvider(cells.enabled), context.stats());
+			enabled.applyInitial();
+			context.track(enabled);
+		}
+		string title = props.text("title");
+		if (!title.isEmpty()) { slider.setAccessibilityLabel(title); }
+		return slider;
+	}
+
+	/// The drawn slider.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedSlider(props, bindings); }
+
+	/// Reports a command that is not registered and an empty range.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		audit.command("Slider", props.text("command"));
+		if (props.number("maximum") <= props.number("minimum")) { audit.report("Slider", "has a maximum that is not above its minimum"); }
+	}
+}
+
+/// A slider drawn from theme tokens.
+class ThemedSlider implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private CommandSlider? _driver = null;
+	private bool _dragging = false;
+	private double _value = 0.0;
+
+	/// A slider for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedSlider(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId track() { return UIIds.child(self._id, "track"); }
+
+	/// The title and a track at least 140 points wide. Reading the value
+	/// here redraws the slider when it changes.
+	///
+	/// @param layout the frame's arena
+	/// @param id the slider's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		self._value = self._props.number("value");
+		layout.open(id, UILayoutStyle.row().withGap(10.0f).withHeight(UISizing.fit(24.0f)).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER));
+		string title = self._props.text("title");
+		if (!title.isEmpty()) { layout.text(UIIds.child(id, "title"), title, ThemedPaint.body()); }
+		layout.leaf(self.track(), UILayoutStyle.row().withSize(UISizing.grow(140.0f), UISizing.fixed(20.0f)));
+		layout.close();
+	}
+
+	/// The value as a fraction of the range.
+	///
+	/// @returns 0 to 1
+	public double fraction() {
+		double minimum = self._props.number("minimum");
+		double span = self._props.number("maximum") - minimum;
+		if (span <= 0.0) { return 0.0; }
+		return Math.clampDouble((self._props.number("value") - minimum) / span, 0.0, 1.0);
+	}
+
+	/// The track, its filled part, and the knob at the value.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self.track());
+		float rail = 4.0f;
+		float y = box.y + (box.height - rail) / 2.0f;
+		float knob = 16.0f;
+		float reach = box.width - knob;
+		float x = box.x + reach * (float)self.fraction();
+		commands.rectangle(BoundingBoxes.of(box.x, y, box.width, rail), ThemedPaint.color(tokens, "control.background"), rail / 2.0f, 1);
+		commands.rectangle(BoundingBoxes.of(box.x, y, x - box.x + knob / 2.0f, rail), ThemedPaint.color(tokens, "accent.primary"), rail / 2.0f, 1);
+		BoundingBox thumb = BoundingBoxes.of(x, box.y + (box.height - knob) / 2.0f, knob, knob);
+		commands.shadow(thumb, ThemedPaint.color(tokens, "shadow"), 3.0f, knob / 2.0f, 0.0f, 1.0f, 1);
+		commands.rectangle(thumb, ThemedPaint.color(tokens, self._dragging ? "control.pressed" : "surface.elevated"), knob / 2.0f, 2);
+		commands.border(thumb, ThemedPaint.color(tokens, "control.border"), 1.0f, knob / 2.0f, 2);
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, "text.primary");
+	}
+
+	/// A slider with its value and range.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		var node = AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_SLIDER, self._props.text("title"));
+		if (node != null) { node.range(self._props.number("value"), self._props.number("minimum"), self._props.number("maximum")); }
+	}
+
+	/// Pressing on the track moves the knob there and previews; dragging
+	/// previews; letting go commits.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the slider took the event
+	public bool pointer(UIId target, AppPointerEvent event) {
+		var layout = self._press.layout;
+		if (layout == null) { return false; }
+		if (event.action == APP_POINTER_PRESSED) {
+			if (!self._press.within(target, self._id)) { return false; }
+			self._dragging = true;
+			self.send(CONTROL_PHASE_PREVIEW, self.valueAt(layout, event.logicalX));
+			return true;
+		}
+		if (!self._dragging) { return false; }
+		if (event.action == APP_POINTER_DRAGGED) {
+			self.send(CONTROL_PHASE_PREVIEW, self.valueAt(layout, event.logicalX));
+		} else if (event.action == APP_POINTER_RELEASED) {
+			self._dragging = false;
+			self.send(CONTROL_PHASE_COMMIT, self.valueAt(layout, event.logicalX));
+		} else if (event.action == APP_POINTER_CANCELLED) {
+			self._dragging = false;
+			self.send(CONTROL_PHASE_CANCEL, self._props.number("value"));
+		}
+		return true;
+	}
+
+	private double valueAt(UILayoutArena layout, double x) {
+		BoundingBox box = layout.boxOf(self.track());
+		double knob = 16.0;
+		double reach = (double)box.width - knob;
+		double fraction = reach > 0.0 ? Math.clampDouble((x - (double)box.x - knob / 2.0) / reach, 0.0, 1.0) : 0.0;
+		double minimum = self._props.number("minimum");
+		return minimum + fraction * (self._props.number("maximum") - minimum);
+	}
+
+	/* Moves the value and drives the command the way a native slider's
+	 * events do. */
+	private void send(ControlPhase phase, double value) {
+		if (phase != CONTROL_PHASE_CANCEL) { self._props.setNumber("value", value); }
+		var driver = self.driver();
+		if (driver == null) { return; }
+		var event = SliderControlEvent();
+		event.phase = phase;
+		event.value = value;
+		driver.sliderEvent(event);
+	}
+
+	private CommandSlider? driver() {
+		var commands = self._bindings.commands;
+		string command = self._props.text("command");
+		if (commands == null || command.isEmpty() || commands.registry.entry(command) == null) { return null; }
+		var driver = self._driver;
+		if (driver != null && driver.name == command) { return driver; }
+		var made = CommandSlider(commands, command, self._props.text("argument"));
+		self._driver = made;
+		return made;
+	}
+
+	/// Steps the value and commits it.
+	///
+	/// @param direction 1 to raise, -1 to lower
+	/// @returns true
+	public bool step(int direction) {
+		double minimum = self._props.number("minimum");
+		double maximum = self._props.number("maximum");
+		double step = self._props.number("step");
+		if (step <= 0.0) { step = (maximum - minimum) / 20.0; }
+		double value = Math.clampDouble(self._props.number("value") + step * (double)direction, minimum, maximum);
+		self.send(CONTROL_PHASE_COMMIT, value);
+		return true;
+	}
+
+	/// Right and Up raise the value a step; Left and Down lower it.
+	///
+	/// @param event the event
+	/// @returns true when it stepped
+	public bool key(AppKeyboardEvent event) {
+		if (ThemedKeys.pressed(event, APP_KEY_RIGHT) || ThemedKeys.pressed(event, APP_KEY_UP)) { return self.step(1); }
+		if (ThemedKeys.pressed(event, APP_KEY_LEFT) || ThemedKeys.pressed(event, APP_KEY_DOWN)) { return self.step(-1); }
+		return false;
+	}
+
+	/// A slider edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Steps on an assistive increment or decrement.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it stepped
+	public bool perform(long long key, AccessibleAction action) {
+		if (key != AccessibleElements.keyOf(self._id)) { return false; }
+		if (action == ACCESSIBLE_ACTION_INCREMENT) { return self.step(1); }
+		if (action == ACCESSIBLE_ACTION_DECREMENT) { return self.step(-1); }
+		return false;
+	}
+}

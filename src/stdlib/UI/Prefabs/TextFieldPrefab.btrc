@@ -1,0 +1,264 @@
+//! `TextField`: one line of editable text. Its `text` prop follows what is
+//! typed; Return runs the `command`, if any, with the text in its
+//! `argument`. Native mode mounts the platform's text field; themed mode
+//! draws the field and takes text from the platform's input method,
+//! composition included.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.TextFieldPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(TextFieldPrefab().schema());
+//!     	var field = ThemedTextField(props, PrefabBindings());
+//!     	field.insertText("Kick");
+//!     	return props.text("text") == "Kick" ? 0 : 1;
+//!     }
+
+import Library.Core.Data.JSON;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.TextInputBridge;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `TextField` prefab.
+class TextFieldPrefab implements IUIPrefab {
+	/// The prefab.
+	public TextFieldPrefab() {}
+
+	/// `text`, `placeholder`, `command` and `argument`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("TextField");
+		schema.summary = "One line of editable text; Return runs a command with it.";
+		schema.prop(PrefabPropSpec.text("text", "").describe("The text."));
+		schema.prop(PrefabPropSpec.text("placeholder", "").describe("What shows while the field is empty."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command Return runs."));
+		schema.prop(PrefabPropSpec.text("argument", "text").describe("The command argument the text goes in."));
+		return schema;
+	}
+
+	/// The platform's text field.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the field
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		var field = UITextField(props.prop("text").texts(), props.text("placeholder")).onCommit(TextFieldSubmit(props, bindings));
+		field.accessibilityLabel(props.text("placeholder"));
+		return field.mount(context);
+	}
+
+	/// The drawn field.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedTextField(props, bindings); }
+
+	/// Reports a command that is not registered.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) { audit.command("TextField", props.text("command")); }
+}
+
+/// Runs a text field's command with its text.
+class TextFieldSubmit implements IStringHandler {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+
+	/// The submit action for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public TextFieldSubmit(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// Runs the command with `value`.
+	///
+	/// @param value the text
+	public void accept(string value) { self.submit(value); }
+
+	/// Runs the command with `value` in its argument.
+	///
+	/// @param value the text
+	/// @returns true when it ran
+	public bool submit(string value) {
+		var args = JSONValue.makeObject();
+		args.set(self._props.text("argument"), JSONValue.makeString(value));
+		return self._bindings.run(self._props.text("command"), args);
+	}
+}
+
+/// A text field drawn from theme tokens.
+class ThemedTextField implements IThemedPrefab, IThemedTextInput {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private bool _focused = false;
+	private string _composing = "";
+
+	/// A field for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedTextField(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId label() { return UIIds.child(self._id, "text"); }
+
+	/* The text with any open composition after it. */
+	private string shown() {
+		string text = self._props.text("text") + self._composing;
+		return text.isEmpty() ? self._props.text("placeholder") : text;
+	}
+
+	/// A box at least 180 by 26 points holding the text or the placeholder.
+	///
+	/// @param layout the frame's arena
+	/// @param id the field's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		layout.open(id, UILayoutStyle.row().withPaddingSides(8.0f, 4.0f, 8.0f, 4.0f).withSize(UISizing.grow(180.0f), UISizing.fit(26.0f)).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER));
+		layout.text(self.label(), self.shown(), ThemedPaint.body());
+		layout.close();
+	}
+
+	/// The sunken box, the focus ring while focused, the text or
+	/// placeholder, the composition's underline and the caret.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self._id);
+		float radius = ThemedPaint.radius(tokens, "radius.small");
+		commands.rectangle(box, ThemedPaint.color(tokens, "surface.sunken"), radius, 1);
+		commands.border(box, ThemedPaint.color(tokens, "control.border"), 1.0f, radius, 1);
+		if (self._focused) { ThemedPaint.focus(commands, box, tokens); }
+		bool empty = (self._props.text("text") + self._composing).isEmpty();
+		ThemedPaint.text(commands, layout, self.label(), tokens, empty ? "text.secondary" : "text.primary");
+		BoundingBox caret = self.caret(layout);
+		if (!self._composing.isEmpty()) {
+			/* The composed text is the end of the text; its share of the
+			 * width is a fair estimate of where it starts. */
+			BoundingBox text = layout.boxOf(self.label());
+			float share = text.width * (float)self._composing.length / (float)self.shown().length;
+			commands.rectangle(BoundingBoxes.of(text.x + text.width - share, text.y + text.height, share, 1.0f), ThemedPaint.color(tokens, "text.accent"), 0.0f, 2);
+		}
+		if (self._focused) { commands.rectangle(caret, ThemedPaint.color(tokens, "text.accent"), 0.0f, 3); }
+	}
+
+	/// A text field whose value is the text.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		var node = AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_TEXT_FIELD, self._props.text("placeholder"));
+		if (node == null) { return; }
+		node.value = self._props.text("text");
+		node.focused = self._focused;
+	}
+
+	/// A press inside the field focuses it; one outside leaves it.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over the field
+	public bool pointer(UIId target, AppPointerEvent event) {
+		bool over = self._press.within(target, self._id);
+		if (event.action == APP_POINTER_PRESSED) { self._focused = over; }
+		return over;
+	}
+
+	/// Return submits; Backspace deletes a character.
+	///
+	/// @param event the event
+	/// @returns true when the field used the key
+	public bool key(AppKeyboardEvent event) {
+		if (!self._focused || event.textEditing) { return false; }
+		if (ThemedKeys.pressed(event, APP_KEY_ENTER)) { return self.submit(); }
+		if (ThemedKeys.pressed(event, APP_KEY_BACKSPACE)) {
+			self._props.setText("text", PrefabEditing.dropLast(self._props.text("text")));
+			return true;
+		}
+		return false;
+	}
+
+	/// The field edits text.
+	///
+	/// @returns itself
+	public IThemedTextInput? textInput() { return self; }
+
+	/// Focuses on an assistive focus.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it took focus
+	public bool perform(long long key, AccessibleAction action) {
+		if (key != AccessibleElements.keyOf(self._id) || action != ACCESSIBLE_ACTION_FOCUS) { return false; }
+		self._focused = true;
+		return true;
+	}
+
+	/// Whether the field has focus.
+	///
+	/// @returns true after a press inside it
+	public bool focused() { return self._focused; }
+
+	/// The caret after the text.
+	///
+	/// @param layout the solved arena
+	/// @returns a two point wide box the text's height
+	public BoundingBox caret(UILayoutArena layout) {
+		BoundingBox text = layout.boxOf(self.label());
+		float x = (self._props.text("text") + self._composing).isEmpty() ? text.x : text.x + text.width;
+		return BoundingBoxes.of(x, text.y, 2.0f, text.height > 0.0f ? text.height : 16.0f);
+	}
+
+	/// Appends committed text and closes any composition.
+	///
+	/// @param text the text
+	public void insertText(string text) {
+		self._composing = "";
+		self._props.setText("text", self._props.text("text") + text);
+	}
+
+	/// Shows the open composition after the text.
+	///
+	/// @param text the composed text; "" when the composition closes
+	/// @param selectionStart the selection's start within it
+	/// @param selectionLength the selection's length
+	public void composeText(string text, int selectionStart, int selectionLength) { self._composing = text; }
+
+	/// Deletes on Delete Backward and submits on a new line.
+	///
+	/// @param command the command
+	/// @param name the platform's name for it
+	public void textCommand(TextCommand command, string name) {
+		if (command == TEXT_COMMAND_DELETE_BACKWARD) { self._props.setText("text", PrefabEditing.dropLast(self._props.text("text"))); }
+		if (command == TEXT_COMMAND_NEWLINE) { self.submit(); }
+		if (command == TEXT_COMMAND_CANCEL) { self._focused = false; }
+	}
+
+	/// Runs the command with the text.
+	///
+	/// @returns true when it ran
+	public bool submit() { return TextFieldSubmit(self._props, self._bindings).submit(self._props.text("text")); }
+}

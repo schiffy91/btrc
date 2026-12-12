@@ -1,0 +1,188 @@
+//! `Toggle`: an on and off switch. With a `command` the switch shows the
+//! command's checked state and runs it when flipped; without one it flips
+//! its `value` prop, which a template may bind to a cell. Native mode
+//! mounts the platform's toggle button; themed mode draws a switch.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.TogglePrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(TogglePrefab().schema()).setText("title", "Loop");
+//!     	var toggle = ThemedToggle(props, PrefabBindings());
+//!     	toggle.flip();
+//!     	return props.flag("value") ? 0 : 1;
+//!     }
+
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Toggle` prefab.
+class TogglePrefab implements IUIPrefab {
+	/// The prefab.
+	public TogglePrefab() {}
+
+	/// `title`, `command` and `value`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Toggle");
+		schema.summary = "An on and off switch that runs a command or flips a value.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("The switch's label."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command flipping runs; its checked state is the switch's."));
+		schema.prop(PrefabPropSpec.flag("value", false).describe("The switch's state when it has no command."));
+		return schema;
+	}
+
+	/// The platform's toggle button.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the toggle
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		if (props.text("command").isEmpty()) { return UIToggle(props.text("title"), props.prop("value").flags()).mount(context); }
+		var cells = CommandCells(props, "command", bindings);
+		context.track(cells);
+		return UIToggle(props.text("title"), cells.checked, false, PrefabCommandAction(props, "command", bindings)).enabled(UITemplateBoolCellProvider(cells.enabled)).mount(context);
+	}
+
+	/// The drawn switch.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedToggle(props, bindings); }
+
+	/// Reports a command that is not registered.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) { audit.command("Toggle", props.text("command")); }
+}
+
+/// A switch drawn from theme tokens.
+class ThemedToggle implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private bool _value = false;
+
+	/// A switch for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedToggle(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// Whether the switch is on: the command's checked state, or the value.
+	///
+	/// @returns true when on
+	public bool on() {
+		string command = self._props.text("command");
+		return command.isEmpty() ? self._props.flag("value") : self._bindings.checked(command);
+	}
+
+	private bool enabled() {
+		string command = self._props.text("command");
+		return command.isEmpty() || self._bindings.enabled(command);
+	}
+
+	/// A 36 by 20 track and the title. Reading the value here redraws the
+	/// switch when it changes.
+	///
+	/// @param layout the frame's arena
+	/// @param id the switch's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		self._value = self._props.flag("value");
+		layout.open(id, UILayoutStyle.row().withGap(8.0f).withHeight(UISizing.fit(24.0f)).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER));
+		layout.leaf(UIIds.child(id, "track"), UILayoutStyle.row().withSize(UISizing.fixed(36.0f), UISizing.fixed(20.0f)));
+		string title = self._props.text("title");
+		if (!title.isEmpty()) { layout.text(UIIds.child(id, "title"), title, ThemedPaint.body()); }
+		layout.close();
+	}
+
+	/// The track, the accent when on, the knob at the side it is on, and
+	/// the title.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		bool on = self.on();
+		bool enabled = self.enabled();
+		BoundingBox track = layout.boxOf(UIIds.child(self._id, "track"));
+		Float4 fill = ThemedPaint.color(tokens, on ? "accent.primary" : "control.background");
+		if (!enabled) { fill = UIColors.withAlpha(fill, fill.w * 0.5f); }
+		commands.rectangle(track, fill, track.height / 2.0f, 1);
+		if (!on) { commands.border(track, ThemedPaint.color(tokens, "control.border"), 1.0f, track.height / 2.0f, 1); }
+		float knob = track.height - 4.0f;
+		float x = on ? track.x + track.width - knob - 2.0f : track.x + 2.0f;
+		commands.rectangle(BoundingBoxes.of(x, track.y + 2.0f, knob, knob), ThemedPaint.color(tokens, on ? "text.on_primary" : "text.secondary"), knob / 2.0f, 2);
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, enabled ? "text.primary" : "text.disabled");
+	}
+
+	/// A switch, checked when on.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		var node = AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_SWITCH, self._props.text("title"));
+		if (node == null) { return; }
+		node.checked = self.on();
+		node.enabled = self.enabled();
+		node.hint = PrefabShortcuts.of(self._props.text("command"));
+	}
+
+	/// Flips when a press is released over the switch or its title.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over the switch
+	public bool pointer(UIId target, AppPointerEvent event) {
+		if (self._press.track(target, event, self._id)) { self.flip(); }
+		return self._press.within(target, self._id) || self._press.holds(self._id);
+	}
+
+	/// Flips on Space or Return.
+	///
+	/// @param event the event
+	/// @returns true when it flipped
+	public bool key(AppKeyboardEvent event) { return ThemedKeys.activates(event) && self.flip(); }
+
+	/// A switch edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Flips on an assistive press.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it flipped
+	public bool perform(long long key, AccessibleAction action) { return key == AccessibleElements.keyOf(self._id) && action == ACCESSIBLE_ACTION_PRESS && self.flip(); }
+
+	/// Runs the command, or flips the value when there is none.
+	///
+	/// @returns true when the state changed or the command ran
+	public bool flip() {
+		string command = self._props.text("command");
+		if (!command.isEmpty()) { return self._bindings.run(command); }
+		self._props.setBool("value", !self._props.flag("value"));
+		return true;
+	}
+}

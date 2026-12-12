@@ -1,0 +1,238 @@
+//! `Tabs`: a row of tabs over content. Choosing a tab sets the `selected`
+//! prop and runs the `command`, if any, with the tab's `index` and `tab`
+//! title; the `content` slot holds what shows under them. Native mode
+//! mounts the platform's segmented control; themed mode draws tabs with
+//! the selected one underlined, and Left and Right move between them.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.TabsPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(TabsPrefab().schema()).setList("tabs", ["Mix", "Edit"]);
+//!     	ThemedTabs(props, PrefabBindings()).choose(1);
+//!     	return props.integer("selected") == 1 ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Tabs` prefab.
+class TabsPrefab implements IUIPrefab {
+	/// The prefab.
+	public TabsPrefab() {}
+
+	/// `tabs`, `selected` and `command`, and the `content` slot.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Tabs");
+		schema.summary = "A row of tabs over content.";
+		schema.prop(PrefabPropSpec.list("tabs", []).describe("The tabs' titles."));
+		schema.prop(PrefabPropSpec.integer("selected", 0).describe("The selected tab."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command choosing a tab runs, with its index and title."));
+		schema.slot("content", false);
+		return schema;
+	}
+
+	/// The platform's segmented control over the slot's content.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	/// @param context the mount's lifetime
+	/// @returns the column
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		var tabs = UISegmented(props.list("tabs"), props.prop("selected").integers()).onChange(TabChoice(props, bindings));
+		Vector<IUINode> children = [tabs];
+		IUINode? content = bindings.slot("content");
+		if (content != null) { children.push(content); }
+		return UIStack(true, children, 10.0, 0.0).mount(context);
+	}
+
+	/// The drawn tabs.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedTabs(props, bindings); }
+
+	/// Reports a command that is not registered and a selection past the
+	/// last tab.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		audit.command("Tabs", props.text("command"));
+		if (props.integer("selected") >= props.list("tabs").length) { audit.report("Tabs", "selects a tab it does not have"); }
+	}
+}
+
+/// Chooses a tab: sets the selection and runs the command.
+class TabChoice implements IIntHandler {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+
+	/// The choice for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public TabChoice(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// Chooses tab `value`.
+	///
+	/// @param value the tab
+	public void accept(int value) { TabChoice.choose(self._props, self._bindings, value); }
+
+	/// Selects tab `index` and runs the command with its `index` and `tab`.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param index the tab
+	/// @returns true when the tab exists
+	class bool choose(PrefabProps props, PrefabBindings bindings, int index) {
+		Vector<string> tabs = props.list("tabs");
+		if (index < 0 || index >= tabs.length) { return false; }
+		if (props.integer("selected") != index) { props.setInt("selected", index); }
+		var args = JSONValue.makeObject();
+		args.set("index", JSONValue.makeInt(index));
+		args.set("tab", JSONValue.makeString(tabs.get(index)));
+		bindings.run(props.text("command"), args);
+		return true;
+	}
+}
+
+/// Tabs drawn from theme tokens.
+class ThemedTabs implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private int _count = 0;
+	private int _selected = 0;
+
+	/// Tabs for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	public ThemedTabs(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId tab(int index) { return UIIds.child(self._id, "tab", index); }
+
+	/// A row of padded tab titles over the slot's content.
+	///
+	/// @param layout the frame's arena
+	/// @param id the element of the tabs and their content
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		Vector<string> tabs = self._props.list("tabs");
+		self._count = tabs.length;
+		self._selected = self._props.integer("selected");
+		layout.open(id, UILayoutStyle.column().withGap(10.0f).withWidth(UISizing.grow()));
+		layout.open(UIIds.child(id, "bar"), UILayoutStyle.row().withGap(4.0f).withWidth(UISizing.grow()));
+		for (int index = 0; index < tabs.length; index++) {
+			UIId tab = self.tab(index);
+			layout.open(tab, UILayoutStyle.row().withPaddingSides(12.0f, 6.0f, 12.0f, 8.0f).withHeight(UISizing.fit(30.0f)).withAlignment(UI_ALIGN_CENTER, UI_ALIGN_CENTER));
+			layout.text(UIIds.child(tab, "title"), tabs.get(index), ThemedPaint.body());
+			layout.close();
+		}
+		layout.close();
+		self._bindings.placeSlot(layout, UIIds.child(id, "content"), "content", true);
+		layout.close();
+	}
+
+	/// The bar's separator, the selected tab's underline, and the titles.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox bar = layout.boxOf(UIIds.child(self._id, "bar"));
+		commands.rectangle(BoundingBoxes.of(bar.x, bar.y + bar.height - 1.0f, bar.width, 1.0f), ThemedPaint.color(tokens, "separator"), 0.0f, 0);
+		for (int index = 0; index < self._count; index++) {
+			UIId tab = self.tab(index);
+			BoundingBox box = layout.boxOf(tab);
+			bool selected = index == self._selected;
+			if (self._press.holds(tab)) { commands.rectangle(box, ThemedPaint.color(tokens, "control.pressed"), ThemedPaint.radius(tokens, "radius.small"), 1); }
+			if (selected) { commands.rectangle(BoundingBoxes.of(box.x, box.y + box.height - 2.0f, box.width, 2.0f), ThemedPaint.color(tokens, "accent.primary"), 1.0f, 2); }
+			ThemedPaint.text(commands, layout, UIIds.child(tab, "title"), tokens, selected ? "text.primary" : "text.secondary");
+		}
+	}
+
+	/// A tab list whose tabs mark the selected one.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		UIId bar = UIIds.child(self._id, "bar");
+		if (AccessibleElements.add(tree, layout, bar, ACCESSIBLE_TAB_LIST, "Tabs") == null) { return; }
+		Vector<string> tabs = self._props.list("tabs");
+		for (int index = 0; index < tabs.length && index < self._count; index++) {
+			var node = AccessibleElements.add(tree, layout, self.tab(index), ACCESSIBLE_TAB, tabs.get(index), bar);
+			if (node != null) { node.selected = index == self._selected; }
+		}
+	}
+
+	/// Chooses the tab a press is released over.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over a tab
+	public bool pointer(UIId target, AppPointerEvent event) {
+		for (int index = 0; index < self._count; index++) {
+			if (self._press.track(target, event, self.tab(index))) { self.choose(index); }
+		}
+		return self._press.within(target, UIIds.child(self._id, "bar"));
+	}
+
+	/// Left and Right choose the tab before or after.
+	///
+	/// @param event the event
+	/// @returns true when the selection moved
+	public bool key(AppKeyboardEvent event) {
+		int selected = self._props.integer("selected");
+		if (ThemedKeys.pressed(event, APP_KEY_RIGHT)) { return self.choose(selected + 1); }
+		if (ThemedKeys.pressed(event, APP_KEY_LEFT)) { return self.choose(selected - 1); }
+		return false;
+	}
+
+	/// Tabs edit no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Chooses a tab on an assistive press of it.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it chose one
+	public bool perform(long long key, AccessibleAction action) {
+		if (action != ACCESSIBLE_ACTION_PRESS) { return false; }
+		for (int index = 0; index < self._count; index++) {
+			if (key == AccessibleElements.keyOf(self.tab(index))) { return self.choose(index); }
+		}
+		return false;
+	}
+
+	/// Selects a tab and runs the command with it.
+	///
+	/// @param index the tab
+	/// @returns true when the tab exists
+	public bool choose(int index) { return TabChoice.choose(self._props, self._bindings, index); }
+}

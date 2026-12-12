@@ -1,0 +1,146 @@
+//! `Toolbar`: a bar of controls with an optional title. Its `content` slot
+//! holds the controls, usually `Button` and `Toggle` uses. Native mode
+//! mounts a padded row; themed mode draws a bar from the elevated surface
+//! token with a separator under it, and themed uses in the slot draw on
+//! the same surface.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.ToolbarPrefab;
+//!
+//!     int main() {
+//!     	var schema = ToolbarPrefab().schema();
+//!     	return schema.findSlot("content") != null ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Toolbar` prefab.
+class ToolbarPrefab implements IUIPrefab {
+	/// The prefab.
+	public ToolbarPrefab() {}
+
+	/// `title`, and the `content` slot.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Toolbar");
+		schema.summary = "A bar of controls with an optional title.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("The bar's title, before its controls."));
+		schema.slot("content", false);
+		return schema;
+	}
+
+	/// A padded row of the title and the slot's controls.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @param context the mount's lifetime
+	/// @returns the row
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		Vector<IUINode> children = [];
+		if (!props.text("title").isEmpty()) { children.push(UILabel(PrefabText(props, "title")).font(13.0, true)); }
+		IUINode? content = bindings.slot("content");
+		if (content != null) { children.push(content); }
+		return UIStack(false, children, 10.0, 8.0).mount(context);
+	}
+
+	/// The drawn bar.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedToolbar(props, bindings); }
+
+	/// Finds nothing: the controls in the slot audit themselves.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {}
+}
+
+/// A toolbar drawn from theme tokens.
+class ThemedToolbar implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+
+	/// A bar for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	public ThemedToolbar(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// A row across the available width, at least 40 points tall, of the
+	/// title and the slot.
+	///
+	/// @param layout the frame's arena
+	/// @param id the bar's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		layout.open(id, UILayoutStyle.row().withPaddingSides(12.0f, 6.0f, 12.0f, 6.0f).withGap(10.0f).withSize(UISizing.grow(), UISizing.fit(40.0f)).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER));
+		string title = self._props.text("title");
+		if (!title.isEmpty()) { layout.text(UIIds.child(id, "title"), title, ThemedPaint.body(13.0f)); }
+		self._bindings.placeSlot(layout, UIIds.child(id, "content"), "content");
+		layout.close();
+	}
+
+	/// The bar's fill, the separator under it, and the title.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self._id);
+		commands.rectangle(box, ThemedPaint.color(tokens, "surface.elevated"), 0.0f, 0);
+		commands.rectangle(BoundingBoxes.of(box.x, box.y + box.height - 1.0f, box.width, 1.0f), ThemedPaint.color(tokens, "separator"), 0.0f, 0);
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, "text.primary");
+	}
+
+	/// A group named by the title.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		string title = self._props.text("title");
+		AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_GROUP, title.isEmpty() ? "Toolbar" : title);
+	}
+
+	/// The bar itself takes no pointer input; its controls do.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns false
+	public bool pointer(UIId target, AppPointerEvent event) { return false; }
+
+	/// The bar takes no keys.
+	///
+	/// @param event the event
+	/// @returns false
+	public bool key(AppKeyboardEvent event) { return false; }
+
+	/// A bar edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// The bar has no actions.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns false
+	public bool perform(long long key, AccessibleAction action) { return false; }
+}

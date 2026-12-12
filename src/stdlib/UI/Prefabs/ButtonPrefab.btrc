@@ -1,0 +1,174 @@
+//! `Button`: a push button that runs a command. Native mode mounts the
+//! platform's button; themed mode draws one from the theme's control
+//! tokens. Both show the command's enabled state, run it on a press,
+//! Space or Return, or an assistive press, and show its chord in the
+//! tooltip and accessibility hint.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.ButtonPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(ButtonPrefab().schema()).setText("title", "Play").setText("command", "transport.play");
+//!     	return props.text("role") == "normal" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Button` prefab.
+class ButtonPrefab implements IUIPrefab {
+	/// The prefab.
+	public ButtonPrefab() {}
+
+	/// `title`, `command`, `role` (normal, primary or destructive) and
+	/// `symbol`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Button");
+		schema.summary = "A push button that runs a command.";
+		schema.prop(PrefabPropSpec.text("title", "Button").describe("The button's title."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command a press runs."));
+		schema.prop(PrefabPropSpec.choice("role", ["normal", "primary", "destructive"], "normal").describe("How prominent the button is."));
+		schema.prop(PrefabPropSpec.symbol("symbol", "").describe("A system symbol shown before the title."));
+		return schema;
+	}
+
+	/// The platform's button.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the button
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		var cells = CommandCells(props, "command", bindings);
+		context.track(cells);
+		var button = UIButton(props.text("title"), PrefabCommandAction(props, "command", bindings)).titleFn(PrefabText(props, "title")).enabled(UITemplateBoolCellProvider(cells.enabled));
+		button.toolTip(PrefabShortcuts.tooltip(props.text("title"), props.text("command")));
+		string role = props.text("role");
+		if (role == "primary") { button.primary(); }
+		if (role == "destructive") { button.destructive(); }
+		string symbol = props.text("symbol");
+		if (!symbol.isEmpty()) { button.symbol(symbol); }
+		return button.mount(context);
+	}
+
+	/// The drawn button.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedButton(props, bindings); }
+
+	/// Reports a command that is not registered and a title that is empty.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		audit.command("Button", props.text("command"));
+		if (props.text("title").trim().isEmpty() && props.text("symbol").isEmpty()) { audit.report("Button", "has neither a title nor a symbol"); }
+	}
+}
+
+/// A button drawn from theme tokens.
+class ThemedButton implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+
+	/// A button for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedButton(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// A padded title, at least 28 points tall.
+	///
+	/// @param layout the frame's arena
+	/// @param id the button's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		layout.open(id, UILayoutStyle.row().withPaddingSides(14.0f, 6.0f, 14.0f, 6.0f).withHeight(UISizing.fit(28.0f)).withAlignment(UI_ALIGN_CENTER, UI_ALIGN_CENTER));
+		layout.text(UIIds.child(id, "title"), self._props.text("title"), ThemedPaint.body());
+		layout.close();
+	}
+
+	/// The control fill, the accent for primary and destructive buttons,
+	/// and the title.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		bool enabled = self._bindings.enabled(self._props.text("command"));
+		string role = self._props.text("role");
+		bool pressed = self._press.holds(self._id);
+		BoundingBox box = layout.boxOf(self._id);
+		if (role == "destructive") {
+			commands.rectangle(box, UIColors.withAlpha(ThemedPaint.color(tokens, "accent.danger"), enabled ? (pressed ? 0.8f : 1.0f) : 0.5f), ThemedPaint.radius(tokens), 1);
+		} else {
+			ThemedPaint.control(commands, box, tokens, pressed, enabled, role == "primary");
+		}
+		string ink = !enabled ? "text.disabled" : (role == "primary" ? "text.on_primary" : (role == "destructive" ? "text.on_danger" : "text.primary"));
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, ink);
+	}
+
+	/// A button with the title as its label and the chord as its hint.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		var node = AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_BUTTON, self._props.text("title"));
+		if (node == null) { return; }
+		node.enabled = self._bindings.enabled(self._props.text("command"));
+		node.hint = PrefabShortcuts.of(self._props.text("command"));
+	}
+
+	/// Runs the command when a press is released over the button.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over the button
+	public bool pointer(UIId target, AppPointerEvent event) {
+		if (self._press.track(target, event, self._id)) { self.press(); }
+		return self._press.within(target, self._id) || self._press.holds(self._id);
+	}
+
+	/// Runs the command on Space or Return.
+	///
+	/// @param event the event
+	/// @returns true when it ran
+	public bool key(AppKeyboardEvent event) { return ThemedKeys.activates(event) && self.press(); }
+
+	/// A button edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Runs the command on an assistive press.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it ran
+	public bool perform(long long key, AccessibleAction action) { return key == AccessibleElements.keyOf(self._id) && action == ACCESSIBLE_ACTION_PRESS && self.press(); }
+
+	/// Runs the command, as a press does.
+	///
+	/// @returns true when it ran
+	public bool press() { return self._bindings.run(self._props.text("command")); }
+}

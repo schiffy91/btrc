@@ -1,0 +1,224 @@
+//! `Dialog`: a titled message with a confirm and a cancel button, each
+//! running a command. Native mode mounts a padded panel of the platform's
+//! labels and buttons; themed mode draws a raised card, where Return
+//! confirms and Escape cancels.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.DialogPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(DialogPrefab().schema()).setText("title", "Delete Track?");
+//!     	return props.text("confirm_title") == "OK" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Dialog` prefab.
+class DialogPrefab implements IUIPrefab {
+	/// The prefab.
+	public DialogPrefab() {}
+
+	/// `title`, `message`, `confirm`, `cancel`, `confirm_title`,
+	/// `cancel_title` and `destructive`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Dialog");
+		schema.summary = "A titled message with confirm and cancel buttons that run commands.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("The dialog's title.").require());
+		schema.prop(PrefabPropSpec.text("message", "").describe("What the dialog asks or tells."));
+		schema.prop(PrefabPropSpec.command("confirm", "").describe("The command the confirm button runs."));
+		schema.prop(PrefabPropSpec.command("cancel", "").describe("The command the cancel button and Escape run."));
+		schema.prop(PrefabPropSpec.text("confirm_title", "OK").describe("The confirm button's title."));
+		schema.prop(PrefabPropSpec.text("cancel_title", "Cancel").describe("The cancel button's title."));
+		schema.prop(PrefabPropSpec.flag("destructive", false).describe("Whether confirming destroys something, which colours the button."));
+		return schema;
+	}
+
+	/// A padded column of the title, the message and a row of the two
+	/// buttons.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the panel
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		var confirmCells = CommandCells(props, "confirm", bindings);
+		var cancelCells = CommandCells(props, "cancel", bindings);
+		context.track(confirmCells);
+		context.track(cancelCells);
+		var cancel = UIButton(props.text("cancel_title"), PrefabCommandAction(props, "cancel", bindings)).titleFn(PrefabText(props, "cancel_title")).enabled(UITemplateBoolCellProvider(cancelCells.enabled));
+		var confirm = UIButton(props.text("confirm_title"), PrefabCommandAction(props, "confirm", bindings)).titleFn(PrefabText(props, "confirm_title")).enabled(UITemplateBoolCellProvider(confirmCells.enabled));
+		if (props.flag("destructive")) { confirm.destructive(); } else { confirm.primary(); }
+		Vector<IUINode> children = [UILabel(PrefabText(props, "title")).font(15.0, true)];
+		if (!props.text("message").isEmpty()) { children.push(UILabel(PrefabText(props, "message")).wrap()); }
+		children.push(UIStack(false, [cancel, confirm], 8.0, 0.0));
+		return UIStack(true, children, 12.0, 18.0).mount(context);
+	}
+
+	/// The drawn dialog.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedDialog(props, bindings); }
+
+	/// Reports commands that are not registered and a dialog nothing can
+	/// close.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		audit.command("Dialog", props.text("confirm"));
+		audit.command("Dialog", props.text("cancel"));
+		if (props.text("confirm").isEmpty() && props.text("cancel").isEmpty()) { audit.report("Dialog", "runs no command, so nothing closes it"); }
+	}
+}
+
+/// A dialog drawn from theme tokens.
+class ThemedDialog implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+
+	/// A dialog for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedDialog(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId button(string name) { return UIIds.child(self._id, name); }
+
+	/// A card 320 to 480 points wide: the title, the message, and the
+	/// buttons at the trailing edge.
+	///
+	/// @param layout the frame's arena
+	/// @param id the dialog's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		layout.open(id, UILayoutStyle.column().withPadding(20.0f).withGap(12.0f).withWidth(UISizing.fit(320.0f, 480.0f)));
+		layout.text(UIIds.child(id, "title"), self._props.text("title"), ThemedPaint.body(15.0f));
+		string message = self._props.text("message");
+		if (!message.isEmpty()) { layout.text(UIIds.child(id, "message"), message, UITextStyle(13.0f)); }
+		layout.open(UIIds.child(id, "buttons"), UILayoutStyle.row().withGap(8.0f).withWidth(UISizing.grow()).withAlignment(UI_ALIGN_END, UI_ALIGN_CENTER));
+		for name in ["cancel", "confirm"] {
+			layout.open(self.button(name), UILayoutStyle.row().withPaddingSides(14.0f, 6.0f, 14.0f, 6.0f).withSize(UISizing.fit(80.0f), UISizing.fit(28.0f)).withAlignment(UI_ALIGN_CENTER, UI_ALIGN_CENTER));
+			layout.text(UIIds.child(self.button(name), "title"), self._props.text(f"{name}_title"), ThemedPaint.body());
+			layout.close();
+		}
+		layout.close();
+		layout.close();
+	}
+
+	/// The card's shadow and fill, the text, and the two buttons.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self._id);
+		float radius = ThemedPaint.radius(tokens, "radius.large");
+		commands.shadow(box, ThemedPaint.color(tokens, "shadow"), (float)tokens.number("elevation.modal"), radius, 0.0f, 4.0f, 0);
+		commands.rectangle(box, ThemedPaint.color(tokens, "surface.elevated"), radius, 0);
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, "text.primary");
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "message"), tokens, "text.secondary");
+		bool destructive = self._props.flag("destructive");
+		for name in ["cancel", "confirm"] {
+			UIId button = self.button(name);
+			bool enabled = self._bindings.enabled(self._props.text(name));
+			bool pressed = self._press.holds(button);
+			BoundingBox area = layout.boxOf(button);
+			string ink = enabled ? "text.primary" : "text.disabled";
+			if (name == "confirm" && destructive) {
+				commands.rectangle(area, UIColors.withAlpha(ThemedPaint.color(tokens, "accent.danger"), enabled ? (pressed ? 0.8f : 1.0f) : 0.5f), ThemedPaint.radius(tokens), 1);
+				ink = "text.on_danger";
+			} else {
+				ThemedPaint.control(commands, area, tokens, pressed, enabled, name == "confirm");
+				if (name == "confirm") { ink = "text.on_primary"; }
+			}
+			ThemedPaint.text(commands, layout, UIIds.child(button, "title"), tokens, ink);
+		}
+	}
+
+	/// A dialog named by its title, with the message as its value and the
+	/// two buttons inside it.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		var dialog = AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_DIALOG, self._props.text("title"));
+		if (dialog == null) { return; }
+		dialog.value = self._props.text("message");
+		for name in ["cancel", "confirm"] {
+			var node = AccessibleElements.add(tree, layout, self.button(name), ACCESSIBLE_BUTTON, self._props.text(f"{name}_title"), self._id);
+			if (node != null) {
+				node.enabled = self._bindings.enabled(self._props.text(name));
+				node.hint = PrefabShortcuts.of(self._props.text(name));
+			}
+		}
+	}
+
+	/// Runs a button's command when a press is released over it.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over the dialog
+	public bool pointer(UIId target, AppPointerEvent event) {
+		for name in ["cancel", "confirm"] {
+			if (self._press.track(target, event, self.button(name))) { self.answer(name); }
+		}
+		return self._press.within(target, self._id);
+	}
+
+	/// Return confirms; Escape cancels.
+	///
+	/// @param event the event
+	/// @returns true when a command ran
+	public bool key(AppKeyboardEvent event) {
+		if (ThemedKeys.pressed(event, APP_KEY_ENTER)) { return self.answer("confirm"); }
+		if (ThemedKeys.pressed(event, APP_KEY_ESCAPE)) { return self.answer("cancel"); }
+		return false;
+	}
+
+	/// A dialog edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Presses a button on an assistive press; cancels on an assistive
+	/// cancel of the dialog.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when a command ran
+	public bool perform(long long key, AccessibleAction action) {
+		if (action == ACCESSIBLE_ACTION_CANCEL && key == AccessibleElements.keyOf(self._id)) { return self.answer("cancel"); }
+		if (action != ACCESSIBLE_ACTION_PRESS) { return false; }
+		for name in ["cancel", "confirm"] {
+			if (key == AccessibleElements.keyOf(self.button(name))) { return self.answer(name); }
+		}
+		return false;
+	}
+
+	/// Runs the confirm or cancel command.
+	///
+	/// @param name "confirm" or "cancel"
+	/// @returns true when it ran
+	public bool answer(string name) { return self._bindings.run(self._props.text(name)); }
+}

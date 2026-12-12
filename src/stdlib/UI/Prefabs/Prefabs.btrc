@@ -1,0 +1,20 @@
+//! Imports the built-in prefab library: ten semantic components, each with
+//! a native and a themed renderer, and `PrefabLibrary` to register them.
+//!
+//! @example
+//!     import Library.UI.Prefabs;
+//!
+//!     int main() { return PrefabLibrary.all().length == 10 ? 0 : 1; }
+
+import Library.UI.Prefabs.ButtonPrefab;
+import Library.UI.Prefabs.DialogPrefab;
+import Library.UI.Prefabs.InspectorPrefab;
+import Library.UI.Prefabs.ListPrefab;
+import Library.UI.Prefabs.PrefabLibrary;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Prefabs.SliderPrefab;
+import Library.UI.Prefabs.SplitPrefab;
+import Library.UI.Prefabs.TabsPrefab;
+import Library.UI.Prefabs.TextFieldPrefab;
+import Library.UI.Prefabs.TogglePrefab;
+import Library.UI.Prefabs.ToolbarPrefab;

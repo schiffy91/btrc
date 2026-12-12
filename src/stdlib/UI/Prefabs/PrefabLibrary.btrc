@@ -1,0 +1,49 @@
+//! The built-in prefabs: `Button`, `Toggle`, `Slider`, `TextField`,
+//! `List`, `Toolbar`, `Split`, `Inspector`, `Tabs` and `Dialog`. Each has a
+//! native renderer, from the platform's controls, and a themed one, drawn
+//! from theme tokens; which one a use gets follows its presentation
+//! setting (see `UIPresentations`). Both run the same commands.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefabRegistry;
+//!     import Library.UI.Prefabs.PrefabLibrary;
+//!
+//!     int main() {
+//!     	PrefabLibrary.addAll();
+//!     	bool found = UIPrefabRegistry.find("Dialog") != null;
+//!     	PrefabLibrary.removeAll();
+//!     	return found && UIPrefabRegistry.find("Button") == null ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPrefabRegistry;
+import Library.UI.Prefabs.ButtonPrefab;
+import Library.UI.Prefabs.DialogPrefab;
+import Library.UI.Prefabs.InspectorPrefab;
+import Library.UI.Prefabs.ListPrefab;
+import Library.UI.Prefabs.SliderPrefab;
+import Library.UI.Prefabs.SplitPrefab;
+import Library.UI.Prefabs.TabsPrefab;
+import Library.UI.Prefabs.TextFieldPrefab;
+import Library.UI.Prefabs.TogglePrefab;
+import Library.UI.Prefabs.ToolbarPrefab;
+
+/// Registers the built-in prefabs.
+class PrefabLibrary {
+	/// The built-in prefabs, in documentation order.
+	///
+	/// @returns a new instance of each
+	class Vector<IUIPrefab> all() { return [ButtonPrefab(), TogglePrefab(), SliderPrefab(), TextFieldPrefab(), ListPrefab(), ToolbarPrefab(), SplitPrefab(), InspectorPrefab(), TabsPrefab(), DialogPrefab()]; }
+
+	/// Registers every built-in prefab under its name, replacing any
+	/// registered under the same name.
+	class void addAll() {
+		for prefab in PrefabLibrary.all() { UIPrefabRegistry.add(prefab); }
+	}
+
+	/// Unregisters the built-in prefabs.
+	class void removeAll() {
+		for prefab in PrefabLibrary.all() { UIPrefabRegistry.remove(prefab.schema().name); }
+	}
+}

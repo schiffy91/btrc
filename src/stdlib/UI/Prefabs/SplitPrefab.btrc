@@ -1,0 +1,189 @@
+//! `Split`: a sidebar beside the main content. The `sidebar` and `content`
+//! slots hold each side; `width` is the sidebar's width, which dragging
+//! the divider changes between `minimum` and `maximum` in themed mode.
+//! Native mode mounts a row of the two sides; themed mode draws the
+//! sidebar on the sunken surface with a divider.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.SplitPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(SplitPrefab().schema());
+//!     	var split = ThemedSplit(props, PrefabBindings());
+//!     	split.resize(1000.0);
+//!     	return props.number("width") == props.number("maximum") ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Split` prefab.
+class SplitPrefab implements IUIPrefab {
+	/// The prefab.
+	public SplitPrefab() {}
+
+	/// `title`, `width`, `minimum` and `maximum`, and the `sidebar` and
+	/// `content` slots.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Split");
+		schema.summary = "A sidebar beside the main content, with a divider between them.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("What the sidebar holds, for assistive technology."));
+		schema.prop(PrefabPropSpec.number("width", 220.0).describe("The sidebar's width in points."));
+		schema.prop(PrefabPropSpec.number("minimum", 140.0).describe("The narrowest the divider makes the sidebar."));
+		schema.prop(PrefabPropSpec.number("maximum", 420.0).describe("The widest the divider makes the sidebar."));
+		schema.slot("sidebar", true);
+		schema.slot("content", true);
+		return schema;
+	}
+
+	/// A row of the sidebar, at its width, and the content.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @param context the mount's lifetime
+	/// @returns the row
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		Vector<IUINode> sidebar = [UISpacer(props.number("width"), 0.0)];
+		IUINode? side = bindings.slot("sidebar");
+		if (side != null) { sidebar.insert(0, side); }
+		Vector<IUINode> children = [UIStack(true, sidebar, 8.0, 8.0)];
+		IUINode? content = bindings.slot("content");
+		if (content != null) { children.push(content); }
+		return UIStack(false, children, 1.0, 0.0).mount(context);
+	}
+
+	/// The drawn split.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedSplit(props, bindings); }
+
+	/// Reports a width outside the range the divider allows.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		double width = props.number("width");
+		if (width < props.number("minimum") || width > props.number("maximum")) { audit.report("Split", "has a sidebar width outside its minimum and maximum"); }
+	}
+}
+
+/// A split drawn from theme tokens.
+class ThemedSplit implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private bool _dragging = false;
+
+	/// A split for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	public ThemedSplit(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId divider() { return UIIds.child(self._id, "divider"); }
+
+	/// The sidebar at its width, a six point divider, and the content
+	/// taking the rest.
+	///
+	/// @param layout the frame's arena
+	/// @param id the split's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		layout.open(id, UILayoutStyle.row().withSize(UISizing.grow(), UISizing.grow()));
+		UIId sidebar = UIIds.child(id, "sidebar");
+		layout.open(sidebar, UILayoutStyle.column().withPadding(10.0f).withGap(6.0f).withSize(UISizing.fixed((float)self._props.number("width")), UISizing.grow()));
+		self._bindings.placeSlot(layout, UIIds.child(sidebar, "slot"), "sidebar", true);
+		layout.close();
+		layout.leaf(self.divider(), UILayoutStyle.row().withSize(UISizing.fixed(6.0f), UISizing.grow()));
+		UIId content = UIIds.child(id, "content");
+		layout.open(content, UILayoutStyle.column().withPadding(12.0f).withGap(8.0f).withSize(UISizing.grow(), UISizing.grow()));
+		self._bindings.placeSlot(layout, UIIds.child(content, "slot"), "content", true);
+		layout.close();
+		layout.close();
+	}
+
+	/// The sidebar's sunken fill, the content's fill, and the divider's
+	/// line, in the accent while dragged.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		commands.rectangle(layout.boxOf(UIIds.child(self._id, "sidebar")), ThemedPaint.color(tokens, "surface.sunken"), 0.0f, 0);
+		commands.rectangle(layout.boxOf(UIIds.child(self._id, "content")), ThemedPaint.color(tokens, "surface.content"), 0.0f, 0);
+		BoundingBox divider = layout.boxOf(self.divider());
+		float line = self._dragging ? 2.0f : 1.0f;
+		commands.rectangle(BoundingBoxes.of(divider.x + (divider.width - line) / 2.0f, divider.y, line, divider.height), ThemedPaint.color(tokens, self._dragging ? "accent.primary" : "separator"), 0.0f, 1);
+	}
+
+	/// A group for the sidebar, named by the title, and one for the content.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		string title = self._props.text("title");
+		AccessibleElements.add(tree, layout, UIIds.child(self._id, "sidebar"), ACCESSIBLE_GROUP, title.isEmpty() ? "Sidebar" : title);
+		AccessibleElements.add(tree, layout, UIIds.child(self._id, "content"), ACCESSIBLE_GROUP, "Content");
+	}
+
+	/// Dragging the divider resizes the sidebar.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true while the divider is held
+	public bool pointer(UIId target, AppPointerEvent event) {
+		var layout = self._press.layout;
+		if (layout == null) { return false; }
+		if (event.action == APP_POINTER_PRESSED && self._press.within(target, self.divider())) {
+			self._dragging = true;
+			return true;
+		}
+		if (!self._dragging) { return false; }
+		self.resize(event.logicalX - (double)layout.boxOf(self._id).x);
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) { self._dragging = false; }
+		return true;
+	}
+
+	/// Sets the sidebar's width, kept between the minimum and maximum.
+	///
+	/// @param width the width wanted
+	public void resize(double width) { self._props.setNumber("width", Math.clampDouble(width, self._props.number("minimum"), self._props.number("maximum"))); }
+
+	/// The split takes no keys.
+	///
+	/// @param event the event
+	/// @returns false
+	public bool key(AppKeyboardEvent event) { return false; }
+
+	/// A split edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// The split has no actions.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns false
+	public bool perform(long long key, AccessibleAction action) { return false; }
+}
