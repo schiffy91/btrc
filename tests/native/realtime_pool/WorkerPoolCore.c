@@ -355,9 +355,10 @@ static void checkArguments(void) {
 int main(int argc, char **argv) {
     int runs = argc > 1 ? atoi(argv[1]) : 40;
 #if defined(COUNT_ALLOCATIONS)
-    /* The counter sees an allocation when armed. */
+    /* The counter sees an allocation when armed (volatile, so the pair is not
+     * optimized away). */
     atomic_store(&armed, 1);
-    void *probe = malloc(16u);
+    void *volatile probe = malloc(16u);
     free(probe);
     atomic_store(&armed, 0);
     CHECK(atomic_load(&allocations) >= 2);
