@@ -57,7 +57,9 @@ def compile_both(btrcc: Path, source: Path, target: str, environment: dict[str, 
     return reference, selfhost
 
 
-@pytest.mark.parametrize("target", ["windows-x86_64", "windows-aarch64", "linux-x86_64"])
+@pytest.mark.parametrize(
+    "target", ["windows-x86_64", "windows-aarch64", "linux-x86_64", "linux-aarch64", "macos-x86_64", "macos-aarch64"]
+)
 def test_both_compilers_read_the_committed_descriptions_without_a_reader(semantic_btrcc, tmp_path, target):
     source = tmp_path / "Exists.btrc"
     source.write_text(PROGRAM, encoding="utf-8")
