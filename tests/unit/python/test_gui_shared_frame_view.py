@@ -320,7 +320,6 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
     viewer = build_provider_program(source / "DirectFrameCapture.btrc", tmp_path, frontend, False, request)
     sender = tmp_path / "egl-producer"
     compile_gpu_producer(source, sender)
-    socket_path = tmp_path / "driver.sock"
     modes = [
         "1",
         "default",
@@ -339,6 +338,9 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
     refused = []
     with contextlib.ExitStack() as stack:
         session = stack.enter_context(gpu_wayland_session(tmp_path / "session"))
+        # Pytest's worker path can exceed sun_path. The private session
+        # already fits a Wayland socket here and owns the directory.
+        socket_path = Path(session["XDG_RUNTIME_DIR"]) / "driver"
         env = provider_environment(False, BTRC_DRIVER_SOCK=str(socket_path), **session)
         for name, software in (
             ("VK_DRIVER_FILES", "BTRC_LAVAPIPE_ICD"),

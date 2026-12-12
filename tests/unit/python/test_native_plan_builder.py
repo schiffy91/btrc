@@ -1172,13 +1172,13 @@ def test_flake_installs_adapter_and_runs_native_plan_check() -> None:
 
 
 def test_object_cache_skips_unchanged_compiles(tmp_path: Path) -> None:
-    project = tmp_path / "project"
-    shutil.copytree(EXAMPLE, project, ignore=shutil.ignore_patterns(".btrc-cache", "build"))
     generated = tmp_path / "program.c"
     plan = tmp_path / "program.link.json"
     output = tmp_path / "program"
     cache = tmp_path / "objects"
-    _emit_plan(project, generated, plan)
+    # Copying the headers gives them a fresh ctime. Within the cache's clock
+    # tolerance that requires a second compile to rule out a concurrent edit.
+    _emit_plan(EXAMPLE, generated, plan)
 
     commands: list[list[str]] = []
 
@@ -1217,12 +1217,10 @@ def test_object_cache_skips_unchanged_compiles(tmp_path: Path) -> None:
 
 def test_object_cache_reports_the_receipt_path_it_took(tmp_path: Path) -> None:
     """Off Darwin the object cache stands on its dependency scan and every build relinks."""
-    project = tmp_path / "project"
-    shutil.copytree(EXAMPLE, project, ignore=shutil.ignore_patterns(".btrc-cache", "build"))
     generated = tmp_path / "program.c"
     plan = tmp_path / "program.link.json"
     output = tmp_path / "program"
-    _emit_plan(project, generated, plan)
+    _emit_plan(EXAMPLE, generated, plan)
     options = {"plan_path": plan, "generated_c": generated, "output": output, "object_cache": tmp_path / "objects"}
     cold = NativePlanBuilder().build(**options)
     warm = NativePlanBuilder().build(**options)
