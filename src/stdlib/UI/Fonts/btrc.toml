@@ -12,6 +12,7 @@ exports = [
 	"Linux.Fonts.SystemTextABI",
 	"Linux.Fonts.SystemTextFont",
 	"Raster",
+	"SystemTextBridge",
 	"TextRun",
 ]
 
@@ -34,5 +35,5 @@ os = ["linux"]
 path = "Linux/Fonts/SystemText.c"
 language = "c"
 standard = "c11"
-modules = ["Linux.Fonts.SystemTextABI"]
+modules = ["SystemTextBridge", "Linux.Fonts.SystemTextABI"]
 os = ["linux"]

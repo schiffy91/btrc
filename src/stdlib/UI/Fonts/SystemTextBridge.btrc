@@ -1,0 +1,2 @@
+//! Links the native text callbacks used by controls that measure or draw system text.
+//! The platform provider installs the callbacks when its application starts.

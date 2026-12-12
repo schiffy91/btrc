@@ -1,3 +1,5 @@
-/* The GTK shim declarations selected by the GUI manifest. No application policy. */
+/* The native controls need the text bridge even in hosts that supply
+ * their own application and never import the toolkit's GUI provider. */
 import Library.Core.Text.Grapheme;
 import Library.Core.Text.LineBreak;
+import Library.UI.Fonts.SystemTextBridge;
