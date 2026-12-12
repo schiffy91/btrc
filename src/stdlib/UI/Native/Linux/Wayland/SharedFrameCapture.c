@@ -21,7 +21,9 @@
  *     driver lists for Vulkan: the image is copied into a buffer it reads;
  *   * EGL and OpenGL ES (SharedFrameGles.c) for everything else: layouts
  *     Vulkan will not import, such as NVIDIA's compressed default, 10-bit
- *     RGB, and YUV, which it converts with the frame's encoding and range.
+ *     RGB, and YUV, which it converts with the frame's encoding and range,
+ *     from the planes' samples where their layout allows ("egl-planes" in
+ *     the telemetry) and through the driver otherwise.
  *
  * The route is picked per format and modifier: Vulkan first where it may
  * apply, and the route that read a pair is remembered for the next frame.
@@ -43,7 +45,9 @@ enum {
     ROUTE_LIMIT = 32
 };
 
-enum Route { ROUTE_UNKNOWN, ROUTE_VULKAN, ROUTE_GLES };
+/* EGL converts YUV itself from the planes' samples (ROUTE_GLES_PLANES) or
+ * leaves it to the driver (ROUTE_GLES). */
+enum Route { ROUTE_UNKNOWN, ROUTE_VULKAN, ROUTE_GLES, ROUTE_GLES_PLANES };
 
 static struct {
     uint32_t fourcc;
@@ -197,13 +201,14 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
     /* Vulkan reads the four 8-bit formats in their own byte order: the
      * scene samples B, G, R, A in memory, so the formats that keep red
      * first swap red and blue. */
-    if (route != ROUTE_GLES && eightBit(fourcc) && (rows = readVulkan(frame)) != NULL) {
+    if ((route == ROUTE_UNKNOWN || route == ROUTE_VULKAN) && eightBit(fourcc) && (rows = readVulkan(frame)) != NULL) {
         remember(header, ROUTE_VULKAN);
         if (fourcc == XBGR8888 || fourcc == ABGR8888) { swapRedBlue(rows, count); }
     }
     /* GLES reads R, G, B, A for every format. */
-    if (!rows && (rows = btrcLinuxFrameReadGles(frame)) != NULL) {
-        remember(header, ROUTE_GLES);
+    bool planes = false;
+    if (!rows && (rows = btrcLinuxFrameReadGles(frame, &planes)) != NULL) {
+        remember(header, planes ? ROUTE_GLES_PLANES : ROUTE_GLES);
         swapRedBlue(rows, count);
     }
     if (!rows) { unread++; return false; }
@@ -252,7 +257,8 @@ const char *btrcLinuxFrameTelemetry(void) {
         }
         name[4] = '\0';
         used += snprintf(text + used, sizeof text - (size_t)used, "%s{\"fourcc\":\"%s\",\"modifier\":\"0x%016" PRIx64 "\",\"route\":\"%s\"}",
-                         i ? "," : "", name, routes[i].modifier, routes[i].route == ROUTE_VULKAN ? "vulkan" : "egl");
+                         i ? "," : "", name, routes[i].modifier,
+                         routes[i].route == ROUTE_VULKAN ? "vulkan" : routes[i].route == ROUTE_GLES_PLANES ? "egl-planes" : "egl");
     }
     if (used > 0 && (size_t)used + 3 < sizeof text) { memcpy(text + used, "]}}", 4); }
     else { snprintf(text, sizeof text, "{}"); }

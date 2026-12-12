@@ -418,7 +418,11 @@ def check_frame_telemetry(shared, node, refused):
     assert routes, shared
     for entry in routes:
         modifier = int(entry["modifier"], 16)
-        if entry["fourcc"] not in eight_bit or nvidia_compressed(modifier):
+        if entry["fourcc"] in {"NV12", "P010"}:
+            # Converted from the planes' samples where the layout allows: NVIDIA's EGL
+            # ignores a full-range hint.
+            assert entry["route"] == "egl-planes" if nvidia else entry["route"].startswith("egl"), entry
+        elif entry["fourcc"] not in eight_bit or nvidia_compressed(modifier):
             assert entry["route"] == "egl", entry
         elif nvidia:
             assert entry["route"] == "vulkan", entry

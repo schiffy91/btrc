@@ -432,7 +432,11 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   as NVIDIA's compressed block-linear default, the 10-bit `XR30`, `AR30`,
   `XB30` and `AB30`, and `NV12` and `P010`, converted to RGB with the
   frame's encoding and range (BT.709 limited range unless the frame says
-  otherwise). The route that read a format and modifier is remembered. A
+  otherwise). Where the planes' layout is byte-addressed (linear, Intel's or
+  NVIDIA's tiling), each plane is imported as a one-channel `R8` or `R16`
+  image and the capture converts the samples itself; otherwise the driver
+  converts with the encoding and range as hints, and NVIDIA's ignores a full
+  range. The route that read a format and modifier is remembered. A
   capture that no route can read fails instead of leaving a hole.
 
   The producer protocol is in `Linux/DmaBufReceiver.h`, and the receiver
@@ -459,8 +463,9 @@ compositor's socket with no GTK4, X11, Pango, Cairo, or link-time
   call, carries a `shared_frames` section: delivered frames by how their
   acquire point was waited for (`implicit`, `signaled`, `eventfd`,
   `blocking`), release points signaled and how many waited on fences,
-  whether the syncobj render node is open, and the route (`vulkan` or `egl`)
-  each captured format and modifier was read by.
+  whether the syncobj render node is open, and the route (`vulkan`, `egl`,
+  or `egl-planes` for YUV converted from the planes) each captured format and
+  modifier was read by.
 - `Canvas2DView` (`Linux/Wayland/Canvas2D.c`, `Canvas2DRaster.c`) rasterizes a
   recorded drawing in memory when the drawing, the view's size or the scale
   changes, and the software scene composes the kept pixels.
