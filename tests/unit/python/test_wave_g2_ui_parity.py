@@ -1156,13 +1156,27 @@ def test_shim_clipboard_and_manifest_parity_across_all_platforms() -> None:
     assert "btrc_register_ui_destructor_dispatcher(WebApplication.dispatchUiDestroy" in web_app
     assert "btrc_clear_ui_destructor_dispatcher()" in web_app
 
-    # 7. Zero third-party Python imports in btrc_drive.py
-    drive_src = (REPO / "src/devex/driver/btrc_drive.py").read_text(encoding="utf-8")
-    for line in drive_src.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(("import ", "from ")):
-            mod = stripped.split()[1].split(".")[0]
-            assert mod in sys.stdlib_module_names or mod == "__future__", f"Non-stdlib import in btrc_drive.py: {mod}"
+    # 7. Zero third-party Python imports in btrc_drive.py and the driver modules it imports
+    driver_package = "src.devex.driver"
+    pending = ["btrc_drive"]
+    seen: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        source = (REPO / "src/devex/driver" / f"{name}.py").read_text(encoding="utf-8")
+        for line in source.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("import ", "from ")):
+                module = stripped.split()[1]
+                if module.startswith(f"{driver_package}."):
+                    pending.append(module.removeprefix(f"{driver_package}.").split(".")[0])
+                    continue
+                top = module.split(".")[0]
+                assert top in sys.stdlib_module_names or top == "__future__", (
+                    f"Non-stdlib import in {name}.py: {module}"
+                )
 
 
 def test_gpu_telemetry_bridge_end_to_end_shim_and_appkit_asan(tmp_path: Path) -> None:
