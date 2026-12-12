@@ -50,6 +50,9 @@ int main() {
 	Expect.isTrue(failure == "Native subtree shutdown did not complete");
 	Expect.isTrue(clock.elapsedMillis() >= 9000.0f);
 	Expect.isTrue(stuck.polls > 1);
+	/* A closing container still answers child queries, as on macOS: the
+	 * stalled child is still its own. */
+	Expect.isTrue(root.childCount() == 1);
 	/* The stalled owners are retained, so releasing the subtree lets close finish. */
 	stuck.released = true;
 	var result = GUI.close();
@@ -58,7 +61,7 @@ int main() {
 		result = GUI.close();
 	}
 	Expect.isTrue(result == CALLBACK_CANCELLATION_COMPLETE);
-	Expect.isTrue(!root.isOpen() && !stuck.isOpen());
+	Expect.isTrue(!root.isOpen() && !stuck.isOpen() && root.childCount() == 0);
 	Console.log("PASS: linux gui shutdown deadline");
 	return 0;
 }
