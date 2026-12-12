@@ -23,4 +23,7 @@ int btrcLinuxFrameWidth(BtrcLinuxFrameView* view);
 int btrcLinuxFrameHeight(BtrcLinuxFrameView* view);
 /* True while the compositor reads the frame directly. */
 bool btrcLinuxFrameDirect(BtrcLinuxFrameView* view);
+/* Lets a capture of the window read a direct frame through a Vulkan device
+ * (Linux/Wayland/SharedFrameCapture.c) instead of leaving it out. */
+void btrcLinuxFrameCaptureWithGpu(BtrcLinuxFrameView* view);
 #endif

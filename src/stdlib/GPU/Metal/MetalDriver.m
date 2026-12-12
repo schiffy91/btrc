@@ -2289,6 +2289,8 @@ const BtrcGpuDriver* btrc_gpu_metal_driver(void) {
 		.surface_capabilities = btrcMetalSurfaceCapabilities,
 		.blas_gemm = btrcMetalBlasGemm,
 		.fused_pipeline_create = btrcMetalFusedPipelineCreate,
+		/* DMA-BUF import is Linux-only. */
+		.texture_import_dmabuf = NULL,
 	};
 	return &driver;
 }

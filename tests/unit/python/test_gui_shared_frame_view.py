@@ -278,7 +278,7 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
                 (folder / "observe-overlay").touch()
                 wait_file(folder / "mixed", app)
                 # A compositor that imports the driver's buffers shows the frame on a child
-                # surface; the viewer says so, and the overlay capture has nothing to compare.
+                # surface; the viewer checks its own capture of it and adds no overlay to compare.
                 if not (folder / "direct").exists():
                     observe_shared_pixels(mixed=True)
                 if case == "capture":
@@ -288,6 +288,61 @@ def test_wayland_preview_shared_frame_view(tmp_path, request, frontend, case):
                     observe_shared_pixels(mixed=True, red=128)
                 (folder / "finish").touch()
                 assert app.wait(timeout=5) == 0, app.stderr.read()
+
+
+@pytest.mark.linux_gui
+@pytest.mark.parametrize("frontend", ["python", "selfhost"])
+def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
+    """A frame the compositor shows on a child surface appears in GUI.capture and the app driver's screenshot."""
+    from src.devex.driver.btrc_drive import AppDriverClient, decode_png_rgba
+
+    require_linux_reader()
+    nodes = sorted(Path("/dev/dri").glob("renderD*"))
+    if not os.environ.get("WAYLAND_DISPLAY") or not nodes:
+        pytest.skip("requires Wayland and a render node")
+    if subprocess.run(["pkg-config", "--exists", "egl", "glesv2", "gbm"], timeout=TOOL_TIMEOUT).returncode:
+        pytest.skip("the GPU producer requires EGL/GBM development files")
+    source = REPO / "tests/native/gui/shared_frame_view"
+    viewer = build_provider_program(source / "DirectFrameCapture.btrc", tmp_path, frontend, False, request)
+    sender = tmp_path / "egl-producer"
+    compile_gpu_producer(source, sender)
+    socket_path = tmp_path / "driver.sock"
+    env = provider_environment(False, BTRC_DRIVER_SOCK=str(socket_path))
+    with contextlib.ExitStack() as stack:
+        producer = launch(stack, [sender, str(nodes[0])], env)
+        lines = read_output(producer)
+        app = launch(stack, [viewer, tmp_path, str(producer.pid)], env)
+        address = wait_file(tmp_path / "address", app)
+        assert send(producer, lines, address, 640, "1") == "sent"
+        (tmp_path / "sent").touch()
+        deadline = time.monotonic() + 30
+        while not (tmp_path / "captured").exists() and not (tmp_path / "refused").exists():
+            if app.poll() is not None:
+                pytest.fail(f"viewer exited early: {app.stderr.read()}")
+            assert time.monotonic() < deadline, "the viewer did not capture the direct frame"
+            time.sleep(0.01)
+        if (tmp_path / "refused").exists():
+            assert app.wait(timeout=10) == 0, app.stderr.read()
+            pytest.skip("the compositor does not import the GPU producer's buffers")
+        client = AppDriverClient(socket_path, timeout=30)
+        stack.callback(client.close)
+        client.wait_ready(proc=app)
+        screenshot = tmp_path / "screenshot.png"
+        reply = client.call("screenshot", {"path": str(screenshot)})
+        assert reply.get("ok"), reply
+        width, height, rgba = decode_png_rgba(screenshot)
+        scale = width // 640
+        assert scale >= 1 and height == 320 * scale, (width, height)
+        for x, y, color in (
+            (64, 64, (255, 0, 0)),
+            (560, 64, (255, 0, 0)),
+            (64, 256, (0, 0, 255)),
+            (560, 280, (0, 255, 0)),
+        ):
+            offset = (y * scale * width + x * scale) * 4
+            assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
+        (tmp_path / "finish").touch()
+        assert app.wait(timeout=10) == 0, app.stderr.read()
 
 
 def observe_shared_pixels(mixed=False, red=255):

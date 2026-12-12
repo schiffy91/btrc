@@ -76,7 +76,8 @@ struct wl_surface;
     X(GetPhysicalDeviceSurfaceFormatsKHR) \
     X(GetPhysicalDeviceSurfacePresentModesKHR) \
     X(CreateDebugUtilsMessengerEXT) \
-    X(DestroyDebugUtilsMessengerEXT)
+    X(DestroyDebugUtilsMessengerEXT) \
+    X(GetPhysicalDeviceFormatProperties2)
 
 /* Device-level entry points of Vulkan 1.1. */
 #define BVK_DEVICE_FUNCTIONS(X) \
@@ -166,7 +167,10 @@ struct wl_surface;
     X(GetSwapchainImagesKHR) \
     X(AcquireNextImageKHR) \
     X(QueuePresentKHR) \
-    X(GetMemoryHostPointerPropertiesEXT)
+    X(GetMemoryHostPointerPropertiesEXT) \
+    X(GetMemoryFdPropertiesKHR) \
+    X(GetImageMemoryRequirements2) \
+    X(BindImageMemory2)
 
 #define BVK_DECLARE(name) PFN_vk##name name;
 

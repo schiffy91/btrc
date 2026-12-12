@@ -2012,6 +2012,8 @@ static const BtrcGpuDriver wg_driver = {
     /* No stage fusion: the front dispatches the stages one by one. */
     .fused_pipeline_create = NULL,
     .surface_capabilities = wg_surface_capabilities,
+    /* DMA-BUF import is Linux-only. */
+    .texture_import_dmabuf = NULL,
 };
 
 const BtrcGpuDriver* btrc_gpu_webgpu_driver(void) { return &wg_driver; }

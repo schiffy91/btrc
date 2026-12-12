@@ -408,7 +408,10 @@ unsigned char *btrcShimCaptureWindowRgba(unsigned int windowId, int *outWidth, i
             rgba[i + 3u] = 255u;
         }
     }
-    (void)btrcShimWindowDrawControls(w, rgba, pw, ph);
+    if (!btrcShimWindowDrawControls(w, rgba, pw, ph)) {
+        free(rgba);
+        return NULL;
+    }
     *outWidth = pw;
     *outHeight = ph;
     return rgba;

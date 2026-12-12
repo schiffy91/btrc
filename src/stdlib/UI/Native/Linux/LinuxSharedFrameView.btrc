@@ -18,6 +18,7 @@ class LinuxSharedFrameView extends ShimNodeView implements ISharedFrameView, ISh
 		self.adoptNode(ShimViewNode(context));
 		self._frame = btrcLinuxFrameCreate((unsigned int)self.node().id);
 		if (self._frame == null) { throw "Cannot create shared frame view"; }
+		btrcLinuxFrameCaptureWithGpu(self._frame);
 		self._events = ShimFrameEvents(self.node(), self);
 	}
 

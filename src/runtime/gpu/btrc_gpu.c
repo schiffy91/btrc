@@ -1319,6 +1319,85 @@ void btrc_gpu_texture_describe(BtrcGpuTexture* handle, BtrcGpuTextureDescriptor*
     *descriptor = front_texture(handle)->descriptor;
 }
 
+/* The texture format of a DRM fourcc a DMA-BUF import accepts; UNDEFINED
+ * for any other. DRM codes name channels from the most significant bit of a
+ * little-endian word, so XRGB8888 lies in memory as B, G, R, X. */
+static uint32_t front_dmabuf_format(uint32_t fourcc) {
+    switch (fourcc) {
+    case 0x34325258u: /* XRGB8888 */
+    case 0x34325241u: /* ARGB8888 */
+        return BTRC_GPU_FORMAT_BGRA8_UNORM;
+    case 0x34324258u: /* XBGR8888 */
+    case 0x34324241u: /* ABGR8888 */
+        return BTRC_GPU_FORMAT_RGBA8_UNORM;
+    default:
+        return BTRC_GPU_FORMAT_UNDEFINED;
+    }
+}
+
+BtrcGpuTexture* btrc_gpu_texture_import_dmabuf(BtrcGpuDevice* handle, const BtrcGpuDmaBufDescriptor* image, BtrcGpuError* error) {
+    FrontDevice* device = front_device(handle);
+    BtrcGpuTextureDescriptor descriptor;
+    FrontTexture* texture;
+    BtrcGpuTexture* backend;
+    const char* label;
+    uint32_t limit;
+    uint32_t plane;
+    if (device == NULL || image == NULL) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "importing a DMA-BUF needs a device and a descriptor");
+        return NULL;
+    }
+    label = front_text(image->label, "");
+    if (device->driver->texture_import_dmabuf == NULL) {
+        front_fail(error, BTRC_GPU_UNSUPPORTED, "the %s GPU backend imports no DMA-BUF", front_text(device->driver->name, "unnamed"));
+        return NULL;
+    }
+    memset(&descriptor, 0, sizeof descriptor);
+    descriptor.dimension = BTRC_GPU_TEXTURE_2D;
+    descriptor.format = front_dmabuf_format(image->fourcc);
+    descriptor.width = image->width;
+    descriptor.height = image->height;
+    descriptor.depthOrLayers = 1u;
+    descriptor.mipLevels = 1u;
+    descriptor.sampleCount = 1u;
+    descriptor.usage = image->usage;
+    if (descriptor.format == BTRC_GPU_FORMAT_UNDEFINED) {
+        front_fail(error, BTRC_GPU_UNSUPPORTED, "DMA-BUF '%.60s' has DRM format 0x%08x; XRGB8888, ARGB8888, XBGR8888 and ABGR8888 are imported", label, (unsigned)image->fourcc);
+        return NULL;
+    }
+    limit = device->info.maxTextureDimension2D;
+    if (image->width == 0u || image->height == 0u || (limit != 0u && (image->width > limit || image->height > limit))) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "DMA-BUF '%.60s' is %u x %u texels; each edge must be between 1 and %u", label, (unsigned)image->width, (unsigned)image->height, (unsigned)limit);
+        return NULL;
+    }
+    if (image->usage == 0u || (image->usage & ~(uint32_t)(BTRC_GPU_TEXTURE_SAMPLED | BTRC_GPU_TEXTURE_COPY_SOURCE)) != 0u) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "DMA-BUF '%.60s' has usage 0x%x; an imported image is sampled or copied from", label, (unsigned)image->usage);
+        return NULL;
+    }
+    if (image->planeCount == 0u || image->planeCount > 4u) {
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "DMA-BUF '%.60s' has %u planes; 1 to 4 are allowed", label, (unsigned)image->planeCount);
+        return NULL;
+    }
+    for (plane = 0u; plane < image->planeCount; plane++) {
+        if (image->planes[plane].fd < 0 || image->planes[plane].stride == 0u) {
+            front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "plane %u of DMA-BUF '%.60s' needs a descriptor and a row stride", (unsigned)plane, label);
+            return NULL;
+        }
+    }
+    backend = device->driver->texture_import_dmabuf(device->backend, &descriptor, image, error);
+    if (backend == NULL) { return NULL; }
+    texture = (FrontTexture*)calloc(1u, sizeof *texture);
+    if (texture == NULL) {
+        device->driver->texture_destroy(backend);
+        front_out_of_memory(error);
+        return NULL;
+    }
+    texture->device = device;
+    texture->backend = backend;
+    texture->descriptor = descriptor;
+    return (BtrcGpuTexture*)(void*)texture;
+}
+
 BtrcGpuTexture* btrc_gpu_backend_texture(BtrcGpuTexture* handle, uint32_t backend) {
     FrontTexture* texture = front_texture(handle);
     return texture != NULL && !texture->retired && texture->device->driver->backend == backend ? texture->backend : NULL;

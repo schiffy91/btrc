@@ -704,6 +704,19 @@
       "note": "Kernel-backed DMA-BUF shared-frame producers require read/write access to /dev/udmabuf or /dev/dma_heap/system, which rootless podman on hosted Linux runners does not expose."
     },
     {
+      "id": "linux-direct-frame-capture",
+      "files": [
+        "tests/unit/python/test_gui_shared_frame_view.py"
+      ],
+      "nodes": [
+        "*::test_wayland_direct_shared_frame_capture*"
+      ],
+      "reason": "^(requires Wayland and a render node|the GPU producer requires EGL/GBM development files|the compositor does not import the GPU producer's buffers)$",
+      "category": "capability",
+      "covered_by": [],
+      "note": "A frame the compositor shows directly needs a Wayland session whose compositor imports GPU-allocated DMA-BUFs (labwc on its GLES2 or Vulkan renderer over a render node), an EGL/GBM producer, and a Vulkan device for the capture. Neither this gate (no display) nor the devcontainer (Xvfb, no render node) has one; it ran on the owner's NixOS desktop in a private labwc session."
+    },
+    {
       "id": "gpu-metal-device",
       "files": [
         "tests/unit/python/test_gpu_metal_driver.py",

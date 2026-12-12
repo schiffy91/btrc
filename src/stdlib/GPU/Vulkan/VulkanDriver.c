@@ -68,6 +68,11 @@
 #if !defined(_WIN32)
 #include <time.h>
 #endif
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "../../../runtime/gpu/btrc_gpu_driver.h"
 #include "../../../runtime/gpu/btrc_gpu_spirv_fuse.h"
@@ -192,6 +197,7 @@ struct BtrcGpuDevice {
     bool independentBlend;
     bool anisotropy;
     bool swapchains;        /* VK_KHR_swapchain is enabled */
+    bool dmabuf;            /* DMA-BUF images can be imported (texture_import_dmabuf) */
     bool isVulkan12;        /* instance and physical device run Vulkan 1.2+ */
     bool hasTimeline;       /* timeline semaphores (1.2 core or KHR) are active */
     VkDeviceSize hostPointerAlignment; /* zero without VK_EXT_external_memory_host */
@@ -279,6 +285,13 @@ struct BtrcGpuTexture {
     uint32_t viewCount;
     uint32_t viewCapacity;
     BvkImageUse* uses; /* mips * layers records */
+    /* An imported DMA-BUF that no batch has used yet: the first takes it
+     * over from its producer (bvk_flush_image). The memory of its second to
+     * fourth plane when the planes lie in separate buffers. */
+    bool foreignOwned;
+    uint32_t planeMemoryCount;
+    VkDeviceMemory planeMemory[3];
+    uint64_t planeMemorySize[3];
 };
 
 struct BtrcGpuSampler {
@@ -825,7 +838,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
         return NULL;
     }
     bvk.EnumerateDeviceExtensionProperties(physical, NULL, &extensionCount, extensions);
-    const char* enabled[5];
+    const char* enabled[10];
     uint32_t enabledCount = 0;
     if (bvk.surfaces && bvk_has_extension(extensions, extensionCount, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
         enabled[enabledCount++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
@@ -840,6 +853,23 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
     bool isVulkan12 = !forceV11 && bvk.apiVersion >= VK_API_VERSION_1_2 && baseProperties.apiVersion >= VK_API_VERSION_1_2;
     device->isVulkan12 = isVulkan12;
     bool hasTimelineExt = !isVulkan12 && !forceV11 && bvk_has_extension(extensions, extensionCount, VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
+#if defined(__linux__) && !defined(__ANDROID__)
+    /* DMA-BUF import: the memory, the image layout a modifier names, and the
+     * hand-over from the producer. Vulkan 1.2 has the format list in core. */
+    bool formatList = isVulkan12 || bvk_has_extension(extensions, extensionCount, VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
+    if (formatList && bvk.GetPhysicalDeviceFormatProperties2 != NULL
+        && bvk_has_extension(extensions, extensionCount, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)
+        && bvk_has_extension(extensions, extensionCount, VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME)
+        && bvk_has_extension(extensions, extensionCount, VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME)
+        && bvk_has_extension(extensions, extensionCount, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) {
+        enabled[enabledCount++] = VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME;
+        enabled[enabledCount++] = VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME;
+        enabled[enabledCount++] = VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME;
+        enabled[enabledCount++] = VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME;
+        if (!isVulkan12) { enabled[enabledCount++] = VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME; }
+        device->dmabuf = true;
+    }
+#endif
     free(extensions);
 
     /* What the adapter offers. Vulkan 1.1 devices cannot be queried with the
@@ -966,6 +996,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
         device->hasTimeline = device->vk.WaitSemaphores != NULL && device->vk.GetSemaphoreCounterValue != NULL;
     }
     device->vk.GetDeviceQueue(device->device, queueFamily, 0, &device->queue);
+    device->dmabuf = device->dmabuf && device->vk.GetMemoryFdPropertiesKHR != NULL && device->vk.GetImageMemoryRequirements2 != NULL && device->vk.BindImageMemory2 != NULL;
 
     if (hostPointers && device->vk.GetMemoryHostPointerPropertiesEXT != NULL) {
         VkPhysicalDeviceExternalMemoryHostPropertiesEXT host = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT};
@@ -1354,6 +1385,7 @@ static void bvk_texture_free(BtrcGpuTexture* texture) {
     if (texture->surface == NULL) {
         if (texture->image != VK_NULL_HANDLE) { device->vk.DestroyImage(device->device, texture->image, NULL); }
         if (texture->memory != VK_NULL_HANDLE) { bvk_memory_free(device, texture->memory, texture->memorySize); }
+        for (uint32_t plane = 0; plane < texture->planeMemoryCount; plane++) { bvk_memory_free(device, texture->planeMemory[plane], texture->planeMemorySize[plane]); }
     }
     free(texture->views);
     free(texture->uses);
@@ -1476,6 +1508,222 @@ static VkImageView bvk_texture_view(BtrcGpuTexture* texture, uint32_t layer, uin
     texture->views[texture->viewCount++] = (BvkView){layer, mip, view};
     return view;
 }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+/* ---- DMA-BUF import ------------------------------------------------ */
+
+/* Whether the device reads `format` laid out by `modifier` with
+ * `planeCount` memory planes for every feature in `needed`, and whether its
+ * planes may be bound to separate memory. */
+static bool bvk_modifier_supported(BtrcGpuDevice* device, VkFormat format, uint64_t modifier, uint32_t planeCount, VkFormatFeatureFlags needed, bool* disjoint) {
+    VkDrmFormatModifierPropertiesListEXT list = {.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT};
+    VkFormatProperties2 properties = {.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2, .pNext = &list};
+    bvk.GetPhysicalDeviceFormatProperties2(device->physical, format, &properties);
+    if (list.drmFormatModifierCount == 0) { return false; }
+    VkDrmFormatModifierPropertiesEXT* modifiers = calloc(list.drmFormatModifierCount, sizeof *modifiers);
+    if (modifiers == NULL) { return false; }
+    list.pDrmFormatModifierProperties = modifiers;
+    bvk.GetPhysicalDeviceFormatProperties2(device->physical, format, &properties);
+    bool supported = false;
+    for (uint32_t index = 0; index < list.drmFormatModifierCount; index++) {
+        if (modifiers[index].drmFormatModifier != modifier) { continue; }
+        VkFormatFeatureFlags features = modifiers[index].drmFormatModifierTilingFeatures;
+        supported = modifiers[index].drmFormatModifierPlaneCount == planeCount && (features & needed) == needed;
+        *disjoint = (features & VK_FORMAT_FEATURE_DISJOINT_BIT) != 0;
+        break;
+    }
+    free(modifiers);
+    return supported;
+}
+
+/* Imports one buffer of the image: the whole image, or with `aspect` one
+ * memory plane of a disjoint image. The descriptor is duplicated; Vulkan
+ * owns the copy once the import succeeds. */
+static bool bvk_import_plane(BtrcGpuTexture* texture, int fd, VkImageAspectFlagBits aspect, VkDeviceMemory* memory, uint64_t* size, BtrcGpuError* error) {
+    BtrcGpuDevice* device = texture->device;
+    VkMemoryFdPropertiesKHR fdProperties = {.sType = VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR};
+    VkResult result = device->vk.GetMemoryFdPropertiesKHR(device->device, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, fd, &fdProperties);
+    if (!bvk_check(device, result, "reading a DMA-BUF's memory types", error)) { return false; }
+    VkImagePlaneMemoryRequirementsInfo planeInfo = {.sType = VK_STRUCTURE_TYPE_IMAGE_PLANE_MEMORY_REQUIREMENTS_INFO, .planeAspect = aspect};
+    VkImageMemoryRequirementsInfo2 requirementsInfo = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2,
+        .pNext = aspect != 0 ? &planeInfo : NULL,
+        .image = texture->image,
+    };
+    VkMemoryRequirements2 requirements = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
+    device->vk.GetImageMemoryRequirements2(device->device, &requirementsInfo, &requirements);
+    uint32_t type = bvk_memory_type(device, fdProperties.memoryTypeBits & requirements.memoryRequirements.memoryTypeBits, 0, 0);
+    if (type == UINT32_MAX) {
+        bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: no memory type of device '%s' holds this DMA-BUF", device->info.name);
+        return false;
+    }
+    /* A unit that fixed its feature macros before this file (strict C11
+     * includes first) lacks the POSIX 2008 F_DUPFD_CLOEXEC. */
+#if defined(F_DUPFD_CLOEXEC)
+    int copy = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+#else
+    int copy = fcntl(fd, F_DUPFD, 0);
+    if (copy >= 0 && fcntl(copy, F_SETFD, FD_CLOEXEC) != 0) {
+        close(copy);
+        copy = -1;
+    }
+#endif
+    if (copy < 0) {
+        bvk_fail(error, BTRC_GPU_INTERNAL, "Vulkan: cannot duplicate a DMA-BUF descriptor");
+        return false;
+    }
+    VkMemoryDedicatedAllocateInfo dedicated = {.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, .image = texture->image};
+    VkImportMemoryFdInfoKHR import = {
+        .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR,
+        /* A disjoint image's planes cannot share one dedicated allocation. */
+        .pNext = aspect == 0 ? &dedicated : NULL,
+        .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+        .fd = copy,
+    };
+    VkMemoryAllocateInfo allocate = {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .pNext = &import,
+        .allocationSize = requirements.memoryRequirements.size,
+        .memoryTypeIndex = type,
+    };
+    result = bvk_memory_allocate(device, &allocate, memory, size);
+    if (result != VK_SUCCESS) { close(copy); }
+    return bvk_check(device, result, "importing a DMA-BUF", error);
+}
+
+/* The same buffer reached through two descriptors. */
+static bool bvk_same_buffer(int first, int second) {
+    struct stat a, b;
+    return first == second || (fstat(first, &a) == 0 && fstat(second, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino);
+}
+
+static BtrcGpuTexture* bvk_texture_import_dmabuf(BtrcGpuDevice* device, const BtrcGpuTextureDescriptor* descriptor, const BtrcGpuDmaBufDescriptor* image, BtrcGpuError* error) {
+    if (!device->dmabuf) {
+        bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: device '%s' lacks DMA-BUF import (VK_EXT_external_memory_dma_buf, VK_EXT_image_drm_format_modifier, VK_EXT_queue_family_foreign)", device->info.name);
+        return NULL;
+    }
+    const BvkFormat* format = bvk_format(descriptor->format);
+    VkFormatFeatureFlags needed = 0;
+    VkImageUsageFlags usage = 0;
+    if ((descriptor->usage & BTRC_GPU_TEXTURE_SAMPLED) != 0) {
+        needed |= VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+        usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+    }
+    if ((descriptor->usage & BTRC_GPU_TEXTURE_COPY_SOURCE) != 0) {
+        needed |= VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
+        usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    }
+    bool canSplit = false;
+    if (!bvk_modifier_supported(device, format->format, image->modifier, image->planeCount, needed, &canSplit)) {
+        bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: device '%s' cannot read DRM format 0x%08x with modifier 0x%016llx and %u planes", device->info.name, (unsigned)image->fourcc, (unsigned long long)image->modifier, (unsigned)image->planeCount);
+        return NULL;
+    }
+    bool disjoint = false;
+    for (uint32_t plane = 1; plane < image->planeCount; plane++) {
+        if (!bvk_same_buffer(image->planes[0].fd, image->planes[plane].fd)) { disjoint = true; }
+    }
+    if (disjoint && !canSplit) {
+        bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: device '%s' cannot bind this modifier's planes to separate buffers", device->info.name);
+        return NULL;
+    }
+    BtrcGpuTexture* texture = calloc(1, sizeof *texture);
+    if (texture == NULL) {
+        bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory importing a DMA-BUF");
+        return NULL;
+    }
+    texture->object.kind = BVK_KIND_TEXTURE;
+    texture->device = device;
+    texture->descriptor = *descriptor;
+    texture->descriptor.label = NULL;
+    texture->format = format->format;
+    texture->aspect = format->aspect;
+    texture->mips = 1;
+    texture->layers = 1;
+    texture->foreignOwned = true;
+
+    VkSubresourceLayout layouts[4];
+    memset(layouts, 0, sizeof layouts);
+    for (uint32_t plane = 0; plane < image->planeCount; plane++) {
+        layouts[plane].offset = image->planes[plane].offset;
+        layouts[plane].rowPitch = image->planes[plane].stride;
+    }
+    VkImageDrmFormatModifierExplicitCreateInfoEXT layout = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT,
+        .drmFormatModifier = image->modifier,
+        .drmFormatModifierPlaneCount = image->planeCount,
+        .pPlaneLayouts = layouts,
+    };
+    VkExternalMemoryImageCreateInfo external = {
+        .sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO,
+        .pNext = &layout,
+        .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+    };
+    VkImageCreateInfo create = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .pNext = &external,
+        .flags = disjoint ? VK_IMAGE_CREATE_DISJOINT_BIT : 0,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .format = format->format,
+        .extent = {image->width, image->height, 1u},
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT,
+        .usage = usage,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        /* External memory starts UNDEFINED (VUID-VkImageCreateInfo-pNext-01443);
+         * the producer's contents are kept by the first barrier, which
+         * acquires the image from the foreign queue family in GENERAL. */
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };
+    bool imported = bvk_check(device, device->vk.CreateImage(device->device, &create, NULL, &texture->image), "creating a DMA-BUF image", error);
+    if (imported && !disjoint) {
+        imported = bvk_import_plane(texture, image->planes[0].fd, 0, &texture->memory, &texture->memorySize, error)
+            && bvk_check(device, device->vk.BindImageMemory(device->device, texture->image, texture->memory, 0), "binding a DMA-BUF", error);
+    } else if (imported) {
+        static const VkImageAspectFlagBits aspects[4] = {
+            VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT,
+            VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT,
+        };
+        VkBindImagePlaneMemoryInfo planes[4];
+        VkBindImageMemoryInfo binds[4];
+        for (uint32_t plane = 0; imported && plane < image->planeCount; plane++) {
+            VkDeviceMemory* memory = plane == 0 ? &texture->memory : &texture->planeMemory[plane - 1];
+            uint64_t* size = plane == 0 ? &texture->memorySize : &texture->planeMemorySize[plane - 1];
+            imported = bvk_import_plane(texture, image->planes[plane].fd, aspects[plane], memory, size, error);
+            if (imported && plane > 0) { texture->planeMemoryCount = plane; }
+            planes[plane] = (VkBindImagePlaneMemoryInfo){.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO, .planeAspect = aspects[plane]};
+            binds[plane] = (VkBindImageMemoryInfo){.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_MEMORY_INFO, .pNext = &planes[plane], .image = texture->image, .memory = *memory};
+        }
+        imported = imported && bvk_check(device, device->vk.BindImageMemory2(device->device, image->planeCount, binds), "binding a DMA-BUF's planes", error);
+    }
+    if (imported) {
+        texture->uses = calloc(1, sizeof *texture->uses);
+        if (texture->uses == NULL) {
+            bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory importing a DMA-BUF");
+            imported = false;
+        } else {
+            texture->uses[0].layout = VK_IMAGE_LAYOUT_GENERAL;
+        }
+    }
+    /* A view exists only where one can be made: for sampling. */
+    if (imported && (usage & VK_IMAGE_USAGE_SAMPLED_BIT) != 0) {
+        VkImageViewCreateInfo view = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .image = texture->image,
+            .viewType = VK_IMAGE_VIEW_TYPE_2D,
+            .format = texture->format,
+            .subresourceRange = {texture->aspect, 0, 1, 0, 1},
+        };
+        imported = bvk_check(device, device->vk.CreateImageView(device->device, &view, NULL, &texture->view), "vkCreateImageView", error);
+    }
+    if (!imported) {
+        bvk_texture_free(texture);
+        return NULL;
+    }
+    return texture;
+}
+#endif
 
 static VkSamplerAddressMode bvk_address(uint32_t mode) {
     if (mode == BTRC_GPU_ADDRESS_REPEAT) { return VK_SAMPLER_ADDRESS_MODE_REPEAT; }
@@ -2252,6 +2500,11 @@ static const BtrcGpuDriver bvk_driver = {
     .blas_gemm = NULL,
     .fused_pipeline_create = bvk_fused_pipeline_create,
     .surface_capabilities = bvk_surface_capabilities,
+#if defined(__linux__) && !defined(__ANDROID__)
+    .texture_import_dmabuf = bvk_texture_import_dmabuf,
+#else
+    .texture_import_dmabuf = NULL,
+#endif
 };
 
 

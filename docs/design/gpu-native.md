@@ -1228,6 +1228,21 @@ There is one pattern: copy into a `READBACK` buffer inside a batch (or bind a
 `Library.GPU` builds `GPUBuffer.read`, `toArray`, the texture `readback*`
 methods and `GPUReadback` on that pattern.
 
+A texture can also come from outside: `btrc_gpu_texture_import_dmabuf` wraps
+a Linux DMA-BUF (DRM fourcc, modifier, up to four planes with offset and
+stride) as a 2D texture with `SAMPLED` and `COPY_SOURCE` usage. The driver
+member `texture_import_dmabuf` is optional and NULL on every backend but
+Vulkan on Linux, so the front reports `BTRC_GPU_UNSUPPORTED` elsewhere; the
+ABI word did not change. Vulkan needs `VK_EXT_external_memory_dma_buf`,
+`VK_EXT_image_drm_format_modifier` and `VK_EXT_queue_family_foreign`, and
+reads only a modifier the device lists for the format with the same plane
+count. The image is created `UNDEFINED`, as external memory must be; the
+first batch that uses it acquires it from `VK_QUEUE_FAMILY_FOREIGN_EXT` in
+`GENERAL`, which keeps the producer's contents, so the caller makes sure the
+producer finished writing (for example by polling the DMA-BUF for
+`POLLIN`) and imports again to see later writes. The Wayland shared-frame
+capture reads frames this way.
+
 ### 5.7 Surfaces
 
 `Library.UI.Native` produces a `BtrcGpuSurfaceSource` for a window or view and

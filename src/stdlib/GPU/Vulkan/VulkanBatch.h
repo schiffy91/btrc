@@ -783,7 +783,11 @@ static void bvk_flush_image(BvkEncoder* encoder, const BvkPendingImage* pending)
     VkPipelineStageFlags nextStages = pending->writeStages | pending->readStages;
     VkAccessFlags nextAccess = pending->writeAccess | pending->readAccess;
     bool writes = pending->writeAccess != 0;
-    bool layoutChanged = use->layout != pending->layout;
+    /* An imported DMA-BUF's first use takes it over from its producer,
+     * which makes the producer's writes visible; the barrier is needed even
+     * where the layout stays. */
+    bool acquire = texture->foreignOwned;
+    bool layoutChanged = use->layout != pending->layout || acquire;
 
     if (!layoutChanged && !writes) {
         if (use->syncStages == 0) {
@@ -835,13 +839,14 @@ static void bvk_flush_image(BvkEncoder* encoder, const BvkPendingImage* pending)
         .dstAccessMask = nextAccess,
         .oldLayout = use->layout,
         .newLayout = pending->layout,
-        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .srcQueueFamilyIndex = acquire ? VK_QUEUE_FAMILY_FOREIGN_EXT : VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = acquire ? texture->device->queueFamily : VK_QUEUE_FAMILY_IGNORED,
         .image = texture->image,
         .subresourceRange = {texture->aspect, pending->level, 1, pending->slice, 1},
     };
     encoder->sourceStages |= srcStages;
     encoder->destinationStages |= nextStages;
+    texture->foreignOwned = false;
     use->layout = pending->layout;
     if (writes) {
         use->syncStages = pending->writeStages;

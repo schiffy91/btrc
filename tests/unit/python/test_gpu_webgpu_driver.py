@@ -137,7 +137,7 @@ def test_webgpu_driver_javascript_fits_c11_string_literals() -> None:
 
 
 def test_webgpu_driver_fills_the_whole_table_but_the_optional_members() -> None:
-    """Every member of BtrcGpuDriver is set; only the two optional ones are NULL."""
+    """Every member of BtrcGpuDriver is set; only the optional ones are NULL."""
     header = (REPO / "src/runtime/gpu/btrc_gpu_driver.h").read_text(encoding="utf-8")
     table = header[header.index("struct BtrcGpuDriver {") :]
     table = table[: table.index("\n} BtrcGpuDriver;")]
@@ -148,7 +148,11 @@ def test_webgpu_driver_fills_the_whole_table_but_the_optional_members() -> None:
     initializer = initializer[: initializer.index("\n};")]
     assigned = dict(re.findall(r"\.(\w+) = (\w+)", initializer))
     assert members - set(assigned) == set()
-    assert {name for name, value in assigned.items() if value == "NULL"} == {"blas_gemm", "fused_pipeline_create"}
+    assert {name for name, value in assigned.items() if value == "NULL"} == {
+        "blas_gemm",
+        "fused_pipeline_create",
+        "texture_import_dmabuf",
+    }
     # The browser API is bound here, not through Emscripten's WebGPU header or a port.
     included = set(re.findall(r'^#include [<"]([^>"]+)[>"]', source, re.MULTILINE))
     assert "../../../runtime/gpu/btrc_gpu_driver.h" in included and "emscripten.h" in included

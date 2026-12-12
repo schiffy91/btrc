@@ -701,6 +701,8 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
     # /dev/snd/seq, which only the Linux desktop has, and it writes no CI report.
     # The drawn UI's Windows and Android compile rows need zig, the NDK and an
     # Android platform, which no CI runner sets up for them.
+    # A frame the compositor shows directly needs a GPU render node and a
+    # compositor that imports its buffers; no CI runner has either.
     uncovered = {rule_id for rule_id, rule in rules.items() if not rule.covered_by}
     assert uncovered == {
         "alsa-sequencer-device",
@@ -712,6 +714,7 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "linux-snd-aloop",
         "linux-pulse-monitor",
         "linux-dmabuf-device",
+        "linux-direct-frame-capture",
         "macos-only-fskit",
         "vulkan-metal-parity-needs-macos",
         "windows-daemon-native",
