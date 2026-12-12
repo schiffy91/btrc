@@ -15,7 +15,12 @@ failure names the module, the target and the dependency.
 
 | Dependency | Module | Targets | How it is required | Replacement |
 | --- | --- | --- | --- | --- |
+| GTK 4 | `UI/Native/Toolkits/gtk` | linux | headers `gdk/gdkkeysyms.h`; headers `gdk/wayland/gdkwayland.h`; headers `gdk/x11/gdkx.h`; headers `glib-unix.h`; pkg-config `gtk4` | The gtk toolkit module, a library of its own that a program loads only when BTRC_UI_TOOLKIT or the automatic choice picks it (docs/design/native-and-themed-ui.md 8.5); the linked-in wayland toolkit needs none of it |
+| Qt 6 | `UI/Native/Toolkits/qt` | linux | headers `QtCore/QAbstractEventDispatcher`; headers `QtCore/QCoreApplication`; headers `QtCore/QDeadlineTimer`; headers `QtCore/QElapsedTimer`; headers `QtCore/QList`; headers `QtCore/QMutex`; headers `QtCore/QPointer`; headers `QtCore/QRect`; headers `QtCore/QSocketNotifier`; headers `QtCore/QThread`; headers `QtCore/QTimer`; headers `QtGui/QAction`; headers `QtGui/QClipboard`; headers `QtGui/QCursor`; headers `QtGui/QFontDatabase`; headers `QtGui/QFontMetricsF`; headers `QtGui/QFontMetrics`; headers `QtGui/QGuiApplication`; headers `QtGui/QImage`; headers `QtGui/QInputMethod`; headers `QtGui/QKeyEvent`; headers `QtGui/QKeySequence`; headers `QtGui/QLinearGradient`; headers `QtGui/QPainterPath`; headers `QtGui/QPainter`; headers `QtGui/QPixmap`; headers `QtGui/QRadialGradient`; headers `QtGui/QScreen`; headers `QtGui/QStandardItemModel`; headers `QtGui/QStyleHints`; headers `QtGui/QWindow`; headers `QtWidgets/QAbstractItemView`; headers `QtWidgets/QAbstractSpinBox`; headers `QtWidgets/QApplication`; headers `QtWidgets/QComboBox`; headers `QtWidgets/QFileDialog`; headers `QtWidgets/QInputDialog`; headers `QtWidgets/QLabel`; headers `QtWidgets/QLineEdit`; headers `QtWidgets/QMainWindow`; headers `QtWidgets/QMenuBar`; headers `QtWidgets/QMenu`; headers `QtWidgets/QMessageBox`; headers `QtWidgets/QPlainTextEdit`; headers `QtWidgets/QProgressBar`; headers `QtWidgets/QPushButton`; headers `QtWidgets/QScrollBar`; headers `QtWidgets/QSlider`; headers `QtWidgets/QStyleOption`; headers `QtWidgets/QStylePainter`; headers `QtWidgets/QTextEdit`; headers `QtWidgets/QVBoxLayout`; headers `QtWidgets/QWidget`; pkg-config `Qt6Widgets` | The qt toolkit module, a library of its own that a program loads only when BTRC_UI_TOOLKIT or the automatic choice picks it (docs/design/native-and-themed-ui.md 8.5); the linked-in wayland toolkit needs none of it |
 | WebKitGTK | `UI/Native/WebView/Linux/Install` | linux | headers `webkit/webkit.h`; pkg-config `webkitgtk-6.0` | Optional WebKitGTK-backed Linux web view package moved from packages/embedded-web into src/stdlib/UI/Native/WebView; keep isolated behind explicit import until Slice 1C unifies UI/Native |
+| libadwaita | `UI/Native/Toolkits/gtk` | linux | headers `adwaita.h`; pkg-config `libadwaita-1` | The gtk toolkit module's windows, header bars and alerts; loaded with that module only |
+| libwayland-client | `UI/Native/Toolkits/gtk` | linux | headers `wayland-client.h`; pkg-config `wayland-client` | The gtk toolkit module's GPU subsurfaces on the toolkit's own Wayland connection; loaded with that module only |
+| libwayland-client | `UI/Native/Toolkits/qt` | linux | headers `wayland-client.h`; pkg-config `wayland-client` | The qt toolkit module's GPU subsurfaces and portal exports on Qt's Wayland connection; loaded with that module only |
 
 ## Standards data used by first-party implementations
 
@@ -62,6 +67,14 @@ extension loading, no deprecated or shared-cache interfaces).
 
 ## Owner decisions
 
+### Native toolkits on Linux (GTK 4 and Qt 6)
+
+Native UI on Linux offers the desktop's own toolkits besides the first-party wayland
+one: a gtk module over GTK 4 and libadwaita and a qt module over Qt 6 Widgets. Each is a
+separate library behind the toolkit seam (docs/design/native-and-themed-ui.md section 8),
+built beside a program where the host has the packages and loaded only when chosen. A
+program that does not choose one requires neither.
+
 ### A web view on Linux (WebKitGTK)
 
 Move the Linux embedded web view into an optional WebKitGTK-backed package. Preserve
@@ -98,6 +111,7 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 | libcuda | `GPU/Driver` | linux, windows | loads `libcuda.so.1`; loads `libcuda.so`; loads `nvcuda.dll` |
 | libwayland-client | `UI/Native/Shim/Shim` | linux | loads `libwayland-client.so.0` |
 | nccl | `GPU/Cuda/CollectiveBinding` | linux | loads `libnccl.so.2` |
+| the Windows App Runtime | `UI/Native/Toolkits/winui` | windows | loads `Microsoft.Internal.FrameworkUdk.dll`; loads `Microsoft.WindowsAppRuntime.Bootstrap.dll` |
 
 ## What each operating system supplies, as the stdlib uses it
 
@@ -105,4 +119,4 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 - **ios**: frameworks: `AVFAudio`, `AudioToolbox`, `CFNetwork`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreHaptics`, `CoreImage`, `CoreMIDI`, `CoreText`, `CoreVideo`, `Foundation`, `GameController`, `IOSurface`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UIKit`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `dl`, `m`, `pthread`, `sqlite3`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`
 - **linux**: libraries: `dl`, `m`, `pthread`, `rt`, `util`; programs: `/bin/sh`
 - **macos**: frameworks: `AVFoundation`, `AppKit`, `AudioToolbox`, `CFNetwork`, `CoreAudio`, `CoreBluetooth`, `CoreFoundation`, `CoreGraphics`, `CoreHaptics`, `CoreMIDI`, `CoreMedia`, `CoreServices`, `CoreText`, `CoreVideo`, `Foundation`, `GameController`, `IOBluetooth`, `IOKit`, `IOSurface`, `IOUSBHost`, `ImageIO`, `Metal`, `MetalPerformanceShaders`, `Network`, `QuartzCore`, `Security`, `UniformTypeIdentifiers`, `Vision`, `WebKit`; libraries: `bsm`, `sqlite3`; loads: `/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`, `/System/Library/Frameworks/Foundation.framework/Foundation`, `/System/Library/Frameworks/Security.framework/Security`, `/usr/lib/libobjc.A.dylib`; programs: `/bin/sh`
-- **windows**: libraries: `advapi32`, `avrt`, `bcrypt`, `bthprops`, `comctl32`, `d2d1`, `d3d11`, `dwmapi`, `dwrite`, `dxgi`, `dxguid`, `gdi32`, `hid`, `imm32`, `kernel32`, `ole32`, `oleaut32`, `setupapi`, `shell32`, `shlwapi`, `synchronization`, `uiautomationcore`, `user32`, `uuid`, `windowscodecs`, `winhttp`, `winmm`, `winusb`, `ws2_32`, `xinput1_4`; loads: `ProjectedFSLib.dll`, `comctl32.dll`, `crypt32.dll`, `dxgi.dll`, `ole32.dll`, `powrprof.dll`, `shell32.dll`, `user32.dll`, `uxtheme.dll`, `winsqlite3.dll`
+- **windows**: libraries: `advapi32`, `avrt`, `bcrypt`, `bthprops`, `comctl32`, `d2d1`, `d3d11`, `dwmapi`, `dwrite`, `dxgi`, `dxguid`, `gdi32`, `hid`, `imm32`, `kernel32`, `ole32`, `oleaut32`, `setupapi`, `shell32`, `shlwapi`, `synchronization`, `uiautomationcore`, `user32`, `uuid`, `windowscodecs`, `winhttp`, `winmm`, `winusb`, `ws2_32`, `xinput1_4`; loads: `ProjectedFSLib.dll`, `api-ms-win-ro-typeresolution-l1-1-0.dll`, `combase.dll`, `comctl32.dll`, `crypt32.dll`, `d3d12.dll`, `dxgi.dll`, `ole32.dll`, `powrprof.dll`, `rometadata.dll`, `shell32.dll`, `user32.dll`, `uxtheme.dll`, `winsqlite3.dll`, `wintypes.dll`
