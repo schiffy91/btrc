@@ -10,6 +10,10 @@ struct TransformSlot {
 
 @realtime int invokeField(struct TransformSlot* slot, int value) { return slot->transform(value); }
 
+/* Realtime code that names a @realtime function as a value: the value runs on
+ * the realtime thread, so its body is part of this function's proof. */
+@realtime int invokeNamed(int value) { return invokeCopy(increment, value); }
+
 ProvenTransform relay(ProvenTransform transform) { return transform; }
 
 int main() {
@@ -20,6 +24,7 @@ int main() {
 	CFunction<int, int> downgraded = slot.transform;
 	if (invokeCopy(direct, 2) != 3) { return 1; }
 	if (invokeField(&slot, 3) != 4) { return 2; }
+	if (invokeNamed(5) != 6) { return 4; }
 	if (downgraded(4) != 5) { return 3; }
 	printf("PASS RealtimeFunction\n");
 	return 0;

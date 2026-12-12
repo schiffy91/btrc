@@ -1,0 +1,513 @@
+//! A fixed pool of realtime worker threads that runs the tasks of a
+//! dependency graph alongside an audio callback, without allocating, locking
+//! or waiting unboundedly on the callback's path.
+//!
+//! A `RealtimeTaskGraph` names a number of tasks and which tasks wait for
+//! which. Sealing it checks it has no cycle, orders the tasks into levels (a
+//! task's level is one past its deepest prerequisite's) and allocates what a
+//! run needs. A `RealtimeWorkerPool` starts its threads once, each with
+//! realtime scheduling sized to the device period. Both are made and closed
+//! on a control thread.
+//!
+//! The callback runs a graph with `RealtimeWorkers.run`. The calling thread
+//! and the workers claim tasks as their prerequisites finish, so a task
+//! starts as soon as the tasks it waits for are done, not when its whole
+//! level is; `RealtimeWorkers.runLevel` runs one level's tasks instead. A
+//! run returns when every task has finished, or when its timeout passes:
+//! then the tasks still running are left to finish on their own and are left
+//! out of the next run if they are still running when it starts. A task is a
+//! named `@realtime` function, so the compiler proves the whole run free of
+//! allocation, locks and blocking calls.
+//!
+//! Realtime code holds plain-data views of the graph and the pool, never the
+//! objects: take them with `view()` on the control thread, before the
+//! callback starts. Keep both objects open until the callback has stopped
+//! running them and `RealtimeWorkerPool.waitIdle` has returned true.
+//!
+//! Idle workers spin for at most 50 microseconds (a quarter of a short
+//! period) and then sleep on a futex (Linux, Android), `os_sync_wait_on_address`
+//! or a Mach semaphore (macOS, iOS) or `WaitOnAddress` (Windows). Between
+//! `RealtimeWorkers.beginPeriod` and `endPeriod` they spin between runs
+//! instead of sleeping, so several runs in one callback wake nobody.
+//!
+//! What each system does for the workers:
+//!
+//! - macOS and iOS: the Mach time-constraint policy, with the period as the
+//!   constraint and three quarters of it as the computation. On macOS the
+//!   workers can join a CoreAudio device's IO workgroup, so Apple silicon
+//!   schedules them with the device thread; on both, the pool can make its own
+//!   audio work interval.
+//! - Linux: `SCHED_FIFO` at priority 70 when `RLIMIT_RTPRIO` allows it, else
+//!   through RealtimeKit when the system runs it and polkit lets the process
+//!   ask (usually only a process of the active local session). RealtimeKit
+//!   requires a finite `RLIMIT_RTTIME`, so asking it lowers the process's limit
+//!   to the service's maximum for good. Linux has no audio workgroup.
+//! - Windows: MMCSS "Pro Audio" at critical priority, the workers sharing one
+//!   MMCSS task; time-critical thread priority when MMCSS refuses. No workgroup.
+//! - Android: the urgent-audio nice level, since apps may not use `SCHED_FIFO`,
+//!   and on Android 13 or later an ADPF performance hint session over the
+//!   workers with the period as its target. Worker 1 reports each period's
+//!   duration, measured between `beginPeriod` and `endPeriod`, while it is idle.
+//! - Web: a web build has one thread and an AudioWorklet may neither start
+//!   threads nor wait, so the pool starts no workers and every run executes
+//!   its tasks in level order on the calling thread.
+//!
+//! @example Mixing four tracks into two buses and a master
+//!     import Library.Media.Realtime.RealtimeWorkerPool;
+//!
+//!     struct Mix {
+//!     	float levels[7];
+//!     };
+//!
+//!     @realtime void render(void* context, int task, int worker) {
+//!     	struct Mix* mix = (struct Mix*)context;
+//!     	if (task < 4) { mix->levels[task] = (float)(task + 1); }
+//!     	else if (task == 4) { mix->levels[4] = mix->levels[0] + mix->levels[1]; }
+//!     	else if (task == 5) { mix->levels[5] = mix->levels[2] + mix->levels[3]; }
+//!     	else { mix->levels[6] = mix->levels[4] + mix->levels[5]; }
+//!     }
+//!
+//!     int main() {
+//!     	var graph = RealtimeTaskGraph(7);
+//!     	graph.dependsOn(4, 0);
+//!     	graph.dependsOn(4, 1);
+//!     	graph.dependsOn(5, 2);
+//!     	graph.dependsOn(5, 3);
+//!     	graph.dependsOn(6, 4);
+//!     	graph.dependsOn(6, 5);
+//!     	if (!graph.seal() || graph.levelCount() != 3) { return 1; }
+//!     	var pool = RealtimeWorkerPool(2, 2666667LL);
+//!     	struct Mix mix;
+//!     	var status = RealtimeWorkers.run(pool.view(), graph.view(), render, (void*)&mix, 0LL);
+//!     	if (status != REALTIME_RUN_COMPLETE || mix.levels[6] != 10.0f) { return 1; }
+//!     	return pool.waitIdle(1000) ? 0 : 1;
+//!     }
+
+/// One task of a run: the context the run was given, the task's index in
+/// the graph, and the worker slot running it.
+///
+/// The slot is 0 on the thread that called the run and 1 to the pool's
+/// worker count on the pool's own threads, so a task can keep per-thread
+/// scratch space in an array indexed by it. Only a named `@realtime` function
+/// can be one.
+typedef RealtimeFunction<void, void*, int, int> RealtimeTask;
+
+/// The outcome of a run.
+enum RealtimeRunStatus {
+	/// Every task finished. A task that was still running from a run that
+	/// timed out was left out and counted in
+	/// `RealtimeWorkerPool.skippedTasks`.
+	REALTIME_RUN_COMPLETE = 0,
+	/// The timeout passed first. Tasks no thread had claimed did not run;
+	/// tasks still running finish on their own.
+	REALTIME_RUN_TIMED_OUT = 1,
+	/// The graph was not sealed or was closed, or the level does not exist.
+	REALTIME_RUN_INVALID = 2
+};
+
+/// The audio workgroup a pool's workers join.
+enum RealtimeWorkgroup {
+	/// None: the system has no workgroup, or none was chosen.
+	REALTIME_WORKGROUP_NONE = 0,
+	/// The IO workgroup of a CoreAudio device (macOS).
+	REALTIME_WORKGROUP_DEVICE = 1,
+	/// An audio work interval the pool made (macOS, iOS).
+	REALTIME_WORKGROUP_INTERVAL = 2
+};
+
+/// A sealed graph as realtime code holds it: plain data, copied by value.
+///
+/// Take it with `RealtimeTaskGraph.view` and pass it to `RealtimeWorkers`.
+/// It stays valid until the graph is closed.
+struct RealtimeTaskGraphView {
+	/// The native graph; opaque, and null for a closed graph.
+	void* storage;
+};
+
+/// A pool as realtime code holds it: plain data, copied by value.
+///
+/// Take it with `RealtimeWorkerPool.view` and pass it to `RealtimeWorkers`.
+/// It stays valid until the pool is closed. A view whose storage is null
+/// stands for no pool: runs then execute on the calling thread.
+struct RealtimeWorkerPoolView {
+	/// The native pool; opaque, and null for no pool.
+	void* storage;
+};
+
+/// Tasks and the dependencies between them, built on a control thread.
+///
+/// Add dependencies, then `seal`. A sealed graph takes no more
+/// dependencies; its levels and order are fixed.
+///
+/// @example
+///     import Library.Media.Realtime.RealtimeWorkerPool;
+///
+///     var graph = RealtimeTaskGraph(4);
+///     graph.dependsOn(3, 1);
+///     graph.dependsOn(1, 0);
+///     if (!graph.seal() || graph.levelCount() != 3 || graph.levelOf(3) != 2) { return 1; }
+///     if (graph.levelSize(0) != 2 || graph.taskAt(0, 1) != 2) { return 1; }
+///     var cycle = RealtimeTaskGraph(2);
+///     cycle.dependsOn(0, 1);
+///     cycle.dependsOn(1, 0);
+///     if (cycle.seal()) { return 1; }
+class RealtimeTaskGraph {
+	private BtrcRealtimeGraph _graph;
+
+	/// Makes a graph of tasks that wait for nothing yet.
+	///
+	/// @param taskCount the number of tasks, from 0 to 1,048,576; tasks are
+	/// numbered from 0
+	/// @throws "RealtimeTaskGraph: <count> tasks is out of range" for a bad
+	/// count, or "RealtimeTaskGraph: out of memory"
+	public RealtimeTaskGraph(int taskCount) {
+		if (taskCount < 0 || taskCount > BTRC_REALTIME_MAX_TASKS) { throw f"RealtimeTaskGraph: {taskCount} tasks is out of range"; }
+		self._graph = btrcRealtimeGraphOpen(taskCount);
+		if (self._graph == null) { throw "RealtimeTaskGraph: out of memory"; }
+	}
+
+	/// The number of tasks, or 0 after `close`.
+	public int taskCount() { return btrcRealtimeGraphTaskCount(self._graph); }
+
+	/// The number of dependencies added, repeats included, or 0 after
+	/// `close`.
+	public int dependencyCount() { return btrcRealtimeGraphDependencyCount(self._graph); }
+
+	/// Makes `task` wait for `prerequisite` in every run.
+	///
+	/// Adding the same dependency twice changes no run.
+	///
+	/// @param task the task that waits
+	/// @param prerequisite the task it waits for
+	/// @throws "RealtimeTaskGraph.dependsOn: ..." when either task is out of
+	/// range or they are the same, when the graph is sealed or closed, or when
+	/// memory runs out
+	public void dependsOn(int task, int prerequisite) {
+		if (self._graph == null) { throw "RealtimeTaskGraph.dependsOn: the graph is closed"; }
+		int status = btrcRealtimeGraphDepend(self._graph, task, prerequisite);
+		if (status == BTRC_REALTIME_GRAPH_INVALID) { throw f"RealtimeTaskGraph.dependsOn: task {task} cannot wait for task {prerequisite}"; }
+		if (status == BTRC_REALTIME_GRAPH_SEALED) { throw "RealtimeTaskGraph.dependsOn: the graph is sealed"; }
+		if (status != BTRC_REALTIME_GRAPH_OK) { throw "RealtimeTaskGraph.dependsOn: out of memory"; }
+	}
+
+	/// Orders the tasks into levels and makes the graph ready to run.
+	///
+	/// @returns true when the graph is sealed, now or before; false when its
+	/// dependencies form a cycle, which leaves it unsealed and unusable
+	/// @throws "RealtimeTaskGraph.seal: ..." when the graph is closed or memory
+	/// runs out
+	public bool seal() {
+		if (self._graph == null) { throw "RealtimeTaskGraph.seal: the graph is closed"; }
+		int status = btrcRealtimeGraphSeal(self._graph);
+		if (status == BTRC_REALTIME_GRAPH_OK || status == BTRC_REALTIME_GRAPH_SEALED) { return true; }
+		if (status == BTRC_REALTIME_GRAPH_CYCLE) { return false; }
+		throw "RealtimeTaskGraph.seal: out of memory";
+	}
+
+	/// Whether the graph is sealed and open.
+	public bool sealed() { return btrcRealtimeGraphSealed(self._graph) != 0; }
+
+	/// The number of levels of a sealed graph: one more than the longest
+	/// chain of dependencies, and 0 for no tasks or an unsealed graph.
+	public int levelCount() { return btrcRealtimeGraphLevelCount(self._graph); }
+
+	/// The level of a task in a sealed graph.
+	///
+	/// @param task the task
+	/// @returns 0 for a task that waits for nothing, else one more than its
+	/// deepest prerequisite's level; -1 when the task is out of range or the
+	/// graph is not sealed
+	public int levelOf(int task) { return btrcRealtimeGraphLevelOf(self._graph, task); }
+
+	/// The number of tasks in one level of a sealed graph.
+	///
+	/// @param level the level
+	/// @returns 0 when the level does not exist
+	public int levelSize(int level) { return btrcRealtimeGraphLevelSize(self._graph, level); }
+
+	/// One task of a level, in task order.
+	///
+	/// @param level the level
+	/// @param index from 0 to `levelSize(level) - 1`
+	/// @returns the task, or -1 when either is out of range
+	public int taskAt(int level, int index) { return btrcRealtimeGraphTaskAt(self._graph, level, index); }
+
+	/// The graph as realtime code holds it.
+	///
+	/// @returns a view that stays valid until `close`
+	public struct RealtimeTaskGraphView view() {
+		struct RealtimeTaskGraphView view = {(void*)self._graph};
+		return view;
+	}
+
+	/// Frees the graph; later calls do nothing.
+	///
+	/// Call it only once no run uses the graph: after the realtime thread
+	/// has stopped running it and the pool's `waitIdle` has returned true.
+	public void close() {
+		BtrcRealtimeGraph graph = self._graph;
+		self._graph = null;
+		btrcRealtimeGraphClose(graph);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// A fixed set of realtime worker threads, made and closed on a control
+/// thread.
+///
+/// The workers start when the pool is made and each asks for realtime
+/// scheduling for the period before the constructor returns.
+///
+/// @example
+///     import Library.Media.Realtime.RealtimeWorkerPool;
+///
+///     var pool = RealtimeWorkerPool(RealtimeWorkerPool.defaultWorkerCount(), 2666667LL);
+///     if (pool.workers() > 15 || pool.promotedWorkers() > pool.workers()) { return 1; }
+///     if (pool.periodNanoseconds() != 2666667LL || pool.runs() != 0LL) { return 1; }
+///     pool.close();
+///     if (pool.workers() != 0) { return 1; }
+class RealtimeWorkerPool {
+	private BtrcRealtimePool _pool;
+
+	/// Starts the workers.
+	///
+	/// @param workers how many threads to start besides the one that calls
+	/// the runs, from 0 to 64; 0 runs every task on the calling thread
+	/// @param periodNanoseconds the device period (frames per buffer over the
+	/// sample rate), which sizes the workers' realtime scheduling and bounds
+	/// how long idle workers spin; 0 when it is not known
+	/// @throws "RealtimeWorkerPool: ..." when an argument is out of range or
+	/// memory runs out
+	public RealtimeWorkerPool(int workers, long long periodNanoseconds) {
+		if (workers < 0 || workers > BTRC_REALTIME_MAX_WORKERS) { throw f"RealtimeWorkerPool: {workers} workers is out of range"; }
+		if (periodNanoseconds < 0LL) { throw "RealtimeWorkerPool: the period is negative"; }
+		self._pool = btrcRealtimePoolOpen(workers, periodNanoseconds);
+		if (self._pool == null) { throw "RealtimeWorkerPool: out of memory"; }
+	}
+
+	/// A worker count that suits this machine: one fewer than its
+	/// performance cores, since the thread calling the runs is the last one,
+	/// and at most 15.
+	///
+	/// @returns from 0 to 15
+	class int defaultWorkerCount() {
+		int workers = btrcRealtimePerformanceCores() - 1;
+		return workers < 0 ? 0 : (workers > 15 ? 15 : workers);
+	}
+
+	/// The number of worker threads running, or 0 after `close`.
+	///
+	/// It is fewer than asked for when the system would not start more; on
+	/// the web it is always 0.
+	public int workers() { return btrcRealtimePoolWorkers(self._pool); }
+
+	/// How many workers the system gave realtime scheduling (on Android, the
+	/// urgent-audio priority).
+	public int promotedWorkers() { return btrcRealtimePoolPromotedWorkers(self._pool); }
+
+	/// The period the pool was made with, in nanoseconds.
+	public long long periodNanoseconds() { return btrcRealtimePoolPeriodNanoseconds(self._pool); }
+
+	/// Runs made through the pool.
+	public long long runs() { return btrcRealtimePoolRuns(self._pool); }
+
+	/// Runs that returned `REALTIME_RUN_TIMED_OUT`.
+	public long long timeouts() { return btrcRealtimePoolTimeouts(self._pool); }
+
+	/// Tasks left out of a run because they were still running from a run
+	/// that timed out.
+	public long long skippedTasks() { return btrcRealtimePoolSkippedTasks(self._pool); }
+
+	/// Tasks the workers ran, as opposed to the threads calling the runs.
+	/// Each worker adds its count when it leaves a run.
+	public long long workerTasks() { return btrcRealtimePoolWorkerTasks(self._pool); }
+
+	/// Waits until no worker is inside a run.
+	///
+	/// Call it after the realtime thread has stopped making runs, before
+	/// closing a graph or freeing what the tasks use: a run that timed out
+	/// can leave workers still running its tasks.
+	///
+	/// @param milliseconds the longest wait
+	/// @returns true when the workers are idle; false on timeout or after
+	/// `close`
+	public bool waitIdle(int milliseconds) {
+		if (self._pool == null) { return false; }
+		return btrcRealtimePoolWaitIdle(self._pool, milliseconds) != 0;
+	}
+
+	/// Makes the workers join an audio device's IO workgroup, so the system
+	/// schedules them with the device's thread (macOS).
+	///
+	/// The device is the duplex aggregate the stdlib's CoreAudio backend made
+	/// for this process when there is one, else the device with UID
+	/// `deviceId`, else the default output. Workers join at their next idle
+	/// moment. Elsewhere it does nothing and returns false.
+	///
+	/// @param deviceId a CoreAudio device UID, or "" for the default output
+	/// @returns true when the device has a workgroup
+	public bool joinDeviceWorkgroup(string deviceId) {
+		if (self._pool == null) { return false; }
+		return btrcRealtimePoolJoinDeviceWorkgroup(self._pool, deviceId) != 0;
+	}
+
+	/// Makes a new audio work interval that the calling thread and the
+	/// workers join, for a thread that is not a device's (macOS, iOS).
+	///
+	/// The calling thread should be the one that makes the runs: each
+	/// `RealtimeWorkers.beginPeriod` then starts an interval that ends one
+	/// period later and `endPeriod` finishes it, as CoreAudio does for its own
+	/// thread. Leave it with `leaveWorkgroup` on the same thread. Elsewhere it
+	/// does nothing and returns false.
+	///
+	/// @returns true when the interval was made
+	public bool joinNewWorkInterval() {
+		if (self._pool == null) { return false; }
+		return btrcRealtimePoolJoinNewWorkInterval(self._pool) != 0;
+	}
+
+	/// Makes the workers leave their workgroup at their next idle moment, and
+	/// the calling thread leave the work interval it joined.
+	public void leaveWorkgroup() {
+		if (self._pool != null) { btrcRealtimePoolLeaveWorkgroup(self._pool); }
+	}
+
+	/// The workgroup the workers join.
+	public RealtimeWorkgroup workgroup() { return (RealtimeWorkgroup)btrcRealtimePoolWorkgroup(self._pool); }
+
+	/// The pool as realtime code holds it.
+	///
+	/// @returns a view that stays valid until `close`
+	public struct RealtimeWorkerPoolView view() {
+		struct RealtimeWorkerPoolView view = {(void*)self._pool};
+		return view;
+	}
+
+	/// Stops and joins the workers and frees the pool; later calls do
+	/// nothing.
+	///
+	/// Call it only after the realtime thread has stopped using the pool.
+	public void close() {
+		BtrcRealtimePool pool = self._pool;
+		self._pool = null;
+		btrcRealtimePoolClose(pool);
+	}
+
+	public void __del__() { self.close(); }
+}
+
+/// The calls a realtime thread makes: runs, period brackets and the clock.
+///
+/// None of them allocates, locks or makes a call that can block. Waking a
+/// sleeping worker is one system call by the thread that has work for it.
+/// One thread at a time runs a given graph, and one at a time uses a given
+/// pool.
+///
+/// @example Calling a pool from an audio callback
+///     import Library.Media.Realtime.RealtimeWorkerPool;
+///
+///     struct Engine {
+///     	struct RealtimeWorkerPoolView pool;
+///     	struct RealtimeTaskGraphView graph;
+///     	float gains[8];
+///     };
+///
+///     @realtime void scale(void* context, int task, int worker) {
+///     	struct Engine* engine = (struct Engine*)context;
+///     	engine->gains[task] = engine->gains[task] * 0.5f;
+///     }
+///
+///     @realtime bool process(struct Engine* engine) {
+///     	RealtimeWorkers.beginPeriod(engine->pool);
+///     	var status = RealtimeWorkers.run(engine->pool, engine->graph, scale, (void*)engine, 1000000LL);
+///     	RealtimeWorkers.endPeriod(engine->pool);
+///     	return status == REALTIME_RUN_COMPLETE;
+///     }
+///
+///     int main() {
+///     	var pool = RealtimeWorkerPool(1, 1333333LL);
+///     	var graph = RealtimeTaskGraph(8);
+///     	if (!graph.seal()) { return 1; }
+///     	struct Engine engine;
+///     	engine.pool = pool.view();
+///     	engine.graph = graph.view();
+///     	for (int i = 0; i < 8; i++) { engine.gains[i] = 1.0f; }
+///     	if (!process(&engine) || engine.gains[7] != 0.5f) { return 1; }
+///     	return pool.waitIdle(1000) ? 0 : 1;
+///     }
+class RealtimeWorkers {
+	/// Runs every task of a sealed graph, each after the tasks it waits for.
+	///
+	/// The calling thread runs tasks too. With no pool, or a pool of no
+	/// workers, it runs them all, in level order.
+	///
+	/// @param pool the workers, or a view with null storage for none
+	/// @param graph a sealed graph
+	/// @param task what each task does
+	/// @param context passed to every task call
+	/// @param timeoutNanoseconds the longest the run may take from its
+	/// start while the calling thread waits for workers; 0 for no limit. A task
+	/// the calling thread is running is never cut short.
+	/// @returns `REALTIME_RUN_COMPLETE`, `REALTIME_RUN_TIMED_OUT` or
+	/// `REALTIME_RUN_INVALID`
+	@realtime
+	class RealtimeRunStatus run(struct RealtimeWorkerPoolView pool, struct RealtimeTaskGraphView graph, RealtimeTask task, void* context, long long timeoutNanoseconds) { return (RealtimeRunStatus)btrcRealtimePoolRun((BtrcRealtimePool)pool.storage, (BtrcRealtimeGraph)graph.storage, -1, task, context, timeoutNanoseconds); }
+
+	/// Runs the tasks of one level of a sealed graph, side by side.
+	///
+	/// It does not wait for the earlier levels: run them first, in order, to
+	/// get the whole graph's result one level at a time.
+	///
+	/// @param pool the workers, or a view with null storage for none
+	/// @param graph a sealed graph
+	/// @param level from 0 to the graph's `levelCount() - 1`
+	/// @param task what each task does
+	/// @param context passed to every task call
+	/// @param timeoutNanoseconds as for `run`
+	/// @returns as for `run`
+	@realtime
+	class RealtimeRunStatus runLevel(struct RealtimeWorkerPoolView pool, struct RealtimeTaskGraphView graph, int level, RealtimeTask task, void* context, long long timeoutNanoseconds) {
+		if (level < 0) { return REALTIME_RUN_INVALID; }
+		return (RealtimeRunStatus)btrcRealtimePoolRun((BtrcRealtimePool)pool.storage, (BtrcRealtimeGraph)graph.storage, level, task, context, timeoutNanoseconds);
+	}
+
+	/// Marks the start of one device period on the thread that makes the
+	/// runs.
+	///
+	/// Until `endPeriod`, idle workers spin between runs instead of sleeping.
+	/// With a work interval it starts an interval that ends one period later;
+	/// on Android it starts the period's duration measurement.
+	///
+	/// @param pool the workers; nothing happens for none
+	@realtime
+	class void beginPeriod(struct RealtimeWorkerPoolView pool) { btrcRealtimePoolBeginPeriod((BtrcRealtimePool)pool.storage); }
+
+	/// Marks the end of the period `beginPeriod` started.
+	///
+	/// @param pool the workers; nothing happens for none
+	@realtime
+	class void endPeriod(struct RealtimeWorkerPoolView pool) { btrcRealtimePoolEndPeriod((BtrcRealtimePool)pool.storage); }
+
+	/// A monotonic clock for timing callbacks, in nanoseconds.
+	@realtime
+	class long long nowNanoseconds() { return btrcRealtimeNowNanoseconds(); }
+}
+
+/// Realtime scheduling for threads the pool does not own.
+class RealtimeThreads {
+	/// Gives the calling thread realtime scheduling, as the pool gives its
+	/// workers: for a thread that makes runs and is not a device's own.
+	///
+	/// @param periodNanoseconds the device period, or 0 when it is not known
+	/// (macOS and iOS then assume 128 frames at 48 kHz)
+	/// @returns true when the system granted it
+	class bool promoteCurrentThread(long long periodNanoseconds) { return btrcRealtimePromoteCurrentThread(periodNanoseconds) != 0; }
+
+	/// The machine's performance cores: Apple silicon's P-cores, the cores of
+	/// the highest efficiency class on Windows, the CPUs with the highest
+	/// maximum clock on Linux and Android, and 1 on the web.
+	///
+	/// @returns at least 1
+	class int performanceCores() { return btrcRealtimePerformanceCores(); }
+}

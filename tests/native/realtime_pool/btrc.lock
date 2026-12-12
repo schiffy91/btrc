@@ -1,0 +1,1 @@
+{"manifest-hash":"cd25deb887c8d5da28e43da363af79a5f58c5fa8dd1206e93465aaf417b19e66","packages":[{"dependencies":{},"manifest-hash":"b5941c6df17b3d2d382250607dbbda9b9d379079578c266a6158c1363abd5b1e","name":"realtimePoolCheck","source":{"path":"."}}],"root":"realtimePoolCheck","schema":3}

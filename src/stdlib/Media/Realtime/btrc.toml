@@ -2,7 +2,116 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_media_realtime"
-exports = ["AudioBlockPool", "AudioRing", "AudioTap", "BankSwitch", "MPSC", "OwnedBuffer", "SPSC", "RealtimeClock"]
+exports = ["AudioBlockPool", "AudioRing", "AudioTap", "BankSwitch", "MPSC", "OwnedBuffer", "SPSC", "RealtimeClock", "RealtimeWorkerPool"]
 
 [dependencies]
 core = { path = "../../Core" }
+
+# The worker pool is the package's one native part. Native/WorkerPool.c is the
+# portable core; each platform's file supplies the hooks in
+# Native/WorkerPoolPlatform.h.
+[[native.bindings]]
+module = "RealtimeWorkerPool"
+header = "Native/WorkerPool.h"
+language = "c"
+standard = "c11"
+os = ["macos", "ios", "linux", "windows", "android", "web"]
+symbols = [
+	"BtrcRealtimeGraph", "BtrcRealtimePool", "BtrcRealtimeTask",
+	"BTRC_REALTIME_RUN_COMPLETE", "BTRC_REALTIME_RUN_TIMED_OUT", "BTRC_REALTIME_RUN_INVALID",
+	"BTRC_REALTIME_GRAPH_OK", "BTRC_REALTIME_GRAPH_INVALID", "BTRC_REALTIME_GRAPH_SEALED",
+	"BTRC_REALTIME_GRAPH_OUT_OF_MEMORY", "BTRC_REALTIME_GRAPH_CYCLE",
+	"BTRC_REALTIME_MAX_TASKS", "BTRC_REALTIME_MAX_WORKERS",
+	"btrcRealtimeGraphOpen", "btrcRealtimeGraphDepend", "btrcRealtimeGraphSeal", "btrcRealtimeGraphSealed",
+	"btrcRealtimeGraphTaskCount", "btrcRealtimeGraphDependencyCount", "btrcRealtimeGraphLevelCount",
+	"btrcRealtimeGraphLevelOf", "btrcRealtimeGraphLevelSize", "btrcRealtimeGraphTaskAt", "btrcRealtimeGraphClose",
+	"btrcRealtimePoolOpen", "btrcRealtimePoolWorkers", "btrcRealtimePoolPromotedWorkers", "btrcRealtimePoolPeriodNanoseconds",
+	"btrcRealtimePoolRuns", "btrcRealtimePoolTimeouts", "btrcRealtimePoolSkippedTasks", "btrcRealtimePoolWorkerTasks",
+	"btrcRealtimePoolWaitIdle", "btrcRealtimePoolJoinDeviceWorkgroup", "btrcRealtimePoolJoinNewWorkInterval",
+	"btrcRealtimePoolLeaveWorkgroup", "btrcRealtimePoolWorkgroup", "btrcRealtimePoolClose",
+	"btrcRealtimePoolRun", "btrcRealtimePoolBeginPeriod", "btrcRealtimePoolEndPeriod", "btrcRealtimeNowNanoseconds",
+	"btrcRealtimePromoteCurrentThread", "btrcRealtimePerformanceCores"
+]
+read-only-borrows = ["btrcRealtimePoolJoinDeviceWorkgroup.deviceId"]
+# A run, the period brackets and the clock: atomics, a bounded spin, one futex
+# (or os_sync, Mach semaphore, WaitOnAddress) wake, os_workgroup interval
+# start and finish, and the tasks, which are RealtimeFunctions. No lock,
+# allocation or call that can block.
+realtime-safe = ["btrcRealtimePoolRun", "btrcRealtimePoolBeginPeriod", "btrcRealtimePoolEndPeriod", "btrcRealtimeNowNanoseconds"]
+
+[[native.sources]]
+path = "Native/WorkerPool.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["macos", "ios", "linux", "windows", "android", "web"]
+
+[[native.sources]]
+path = "Apple/WorkerThreads.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["macos", "ios"]
+
+[[native.frameworks]]
+name = "CoreAudio"
+modules = ["RealtimeWorkerPool"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "CoreFoundation"
+modules = ["RealtimeWorkerPool"]
+os = ["macos"]
+
+[[native.frameworks]]
+name = "AudioToolbox"
+modules = ["RealtimeWorkerPool"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "Linux/WorkerThreads.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["linux", "android"]
+
+[[native.sources]]
+path = "Linux/RealtimeKit.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["linux"]
+
+[[native.libraries]]
+name = "pthread"
+modules = ["RealtimeWorkerPool"]
+os = ["linux"]
+
+[[native.libraries]]
+name = "dl"
+modules = ["RealtimeWorkerPool"]
+os = ["android"]
+
+[[native.sources]]
+path = "Windows/WorkerThreads.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "avrt"
+modules = ["RealtimeWorkerPool"]
+os = ["windows"]
+
+[[native.libraries]]
+name = "synchronization"
+modules = ["RealtimeWorkerPool"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Web/WorkerThreads.c"
+language = "c"
+standard = "c11"
+modules = ["RealtimeWorkerPool"]
+os = ["web"]

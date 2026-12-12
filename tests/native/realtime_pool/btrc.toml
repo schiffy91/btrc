@@ -1,0 +1,20 @@
+manifest-version = 1
+
+[package]
+name = "realtimePoolCheck"
+
+# The conformance program's allocation probe: it replaces the C allocator on
+# glibc and counts calls while armed.
+[[native.bindings]]
+module = "AllocationProbe"
+header = "AllocationProbe.h"
+language = "c"
+standard = "c11"
+symbols = ["allocationProbeAvailable", "allocationProbeArm", "allocationProbeDisarm"]
+realtime-safe = ["allocationProbeArm", "allocationProbeDisarm"]
+
+[[native.sources]]
+path = "AllocationProbe.c"
+language = "c"
+standard = "c11"
+modules = ["AllocationProbe"]

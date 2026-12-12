@@ -15,5 +15,10 @@
 //! another returns. `BankSwitch` publishes one of two banks of state to
 //! realtime readers so a control thread can rebuild the other.
 //!
-//! Everything is btrc source with no native dependency, the same on every
-//! target.
+//! `RealtimeWorkerPool` runs the tasks of a dependency graph on a fixed set
+//! of realtime worker threads alongside a callback, without allocating,
+//! locking or waiting unboundedly on the callback's path.
+//!
+//! Everything but the worker pool is btrc source with no native dependency,
+//! the same on every target. The pool's threads, waits and scheduling are C,
+//! one file per system, over what each system supplies.
