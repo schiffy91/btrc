@@ -763,10 +763,13 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           BTRC_WIN32_EVIDENCE_DIR: win32
+          # The ARM64 runner also has the Windows App Runtime. Select Win32
+          # explicitly here. The WinUI probes clear the choice before launch.
+          BTRC_UI_TOOLKIT: win32
         run: |
           python -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs tests/unit/python/test_native_ui_shell_windows.py -k "runs and ${{ matrix.target }}" --skip-report=build/skip-report-windows-win32-native-${{ matrix.target }}.json
           python -m tests.harness.skips skip-gate build/skip-report-windows-win32-native-${{ matrix.target }}.json
-          python -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs --durations=12 tests/unit/python/test_native_ui_conformance_windows.py -k "case and ${{ matrix.target }}" --skip-report=build/skip-report-windows-gui-conformance-${{ matrix.target }}.json
+          python -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs --durations=12 tests/unit/python/test_native_ui_conformance_windows.py -k "(case or windows_winui) and ${{ matrix.target }}" --skip-report=build/skip-report-windows-gui-conformance-${{ matrix.target }}.json
           python -m tests.harness.skips skip-gate build/skip-report-windows-gui-conformance-${{ matrix.target }}.json
       - name: Retain the GUI shell evidence and UI Automation trees
         if: always()

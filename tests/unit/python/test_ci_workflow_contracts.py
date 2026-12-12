@@ -1842,6 +1842,9 @@ def test_windows_cross_build_reports_use_hosted_linux_and_enforce_runtime_only_s
     assert "continue-on-error" not in steps[gated]
     native = jobs["win32-native"]
     assert native["needs"] == ["scope", "win32-native-build"]
+    gui = next(step for step in native["steps"] if "test_native_ui_conformance_windows.py" in step.get("run", ""))
+    assert gui["env"]["BTRC_UI_TOOLKIT"] == "win32"
+    assert '-k "(case or windows_winui) and ${{ matrix.target }}"' in gui["run"]
     sessions = [step["run"] for step in native["steps"] if "--skip-report=" in step.get("run", "")]
     for filename, selector in (("test_native_ui_shell_windows.py", "runs"), ("test_windows_http.py", "preserved")):
         session = next(run for run in sessions if filename in run)
