@@ -183,6 +183,7 @@ class FeNativeHeaderDescriptions {
 	}
 
 	public string semantics(FeNativeBinding binding, string root, string target, Vector<string> arguments) {
+		self.error = "";
 		string module = FeNativeHeaderDescriptions.relative(binding.module, root);
 		string digest = SHA256.digest(self.sourceFiles.readRequired(binding.header).replace("\r\n", "\n"));
 		bool stale = false;
@@ -194,10 +195,12 @@ class FeNativeHeaderDescriptions {
 			if (self.text(entry, "header") == digest && self.matches(entry.get("arguments"), arguments) && entry.get("semantics").isString()) { return entry.get("semantics").asString(); }
 			stale = true;
 		}
-		if (stale) { self.error = "btrc.headers does not match this header or its arguments for " + target + "; regenerate it with a header reader (make native-headers) or set BTRC_NATIVE_HEADER_READER"; }
-		else { self.error = "typed header imports for " + target + " need BTRC_NATIVE_HEADER_READER or a btrc.headers entry (make native-headers)"; }
+		/* No entry names this module and target: the caller words the error. */
+		self.error = stale ? "btrc.headers does not match this header or its arguments for " + target + "; regenerate it with a header reader (make native-headers) or set BTRC_NATIVE_HEADER_READER" : "";
 		return "";
 	}
+
+	class string missing(string target) { return "typed header imports for " + target + " need BTRC_NATIVE_HEADER_READER or a btrc.headers entry (make native-headers)"; }
 }
 
 class FeNativeDeclarationImporter {
@@ -604,23 +607,22 @@ class FeNativeDeclarationImporter {
 			}
 		}
 		string reader = Environment.get("BTRC_NATIVE_HEADER_READER", "");
-		/* Without a reader, each package's btrc.headers answers the reads. */
-		bool described = reader.isEmpty();
+		/* The reader reads for the row BTRC_NATIVE_TARGET names (or one of its
+		 * aliases; it always receives the row's canonical cc1 triple). Without
+		 * a reader for this row, each package's btrc.headers answers the reads. */
+		GeneratedTargetRow row = plan.target.row();
+		string requested = Environment.get("BTRC_NATIVE_TARGET", "");
+		bool described = reader.isEmpty() || (requested != row.triple && !row.tripleAliases.contains(requested));
+		string missing = reader.isEmpty() ? "" : "native imports for " + row.label + " require BTRC_NATIVE_TARGET " + row.triple;
 		string readerIdentity = described ? "described\x1f" + FeNativeHeaderDescriptions.schema() : (PathTools.isAbsolute(reader) ? self.sourceFiles.binaryIdentity(reader) : "");
 		self.lastReaderIdentity = readerIdentity;
 		self.cacheable = !readerIdentity.isEmpty();
 		self.resolvedIdentity.appendText(readerIdentity);
-		/* The row names the triple; BTRC_NATIVE_TARGET must spell it or one of
-		 * its aliases. The reader always receives, and reports, the row's
-		 * canonical cc1 triple. */
-		GeneratedTargetRow row = plan.target.row();
 		self.state.pointerBits = row.sizeofPointer * 8;
 		string target = row.triple;
 		string sysroot = FeNativeHeaderDescriptions.sysrootMark();
 		string sysrootIdentity = "";
 		if (!described) {
-			string requested = Environment.get("BTRC_NATIVE_TARGET", "");
-			if (requested != row.triple && !row.tripleAliases.contains(requested)) { throw "native imports for " + row.label + " require BTRC_NATIVE_TARGET " + row.triple; }
 			sysroot = Environment.get("BTRC_NATIVE_SYSROOT", "");
 			sysrootIdentity = FeNativeSysroot(row, sysroot).validate();
 		}
@@ -672,7 +674,11 @@ class FeNativeDeclarationImporter {
 			string response = "";
 			if (described) {
 				response = descriptions.semantics(binding, roots.get(binding.packageName), target, commands.get(index));
-				if (response.isEmpty()) { self.state.fail(descriptions.error); }
+				if (response.isEmpty()) {
+					if (!descriptions.error.isEmpty()) { self.state.fail(descriptions.error); }
+					if (!missing.isEmpty()) { throw missing; }
+					self.state.fail(FeNativeHeaderDescriptions.missing(target));
+				}
 			} else { response = self.readHeader(index, reader, commands, groups, prepared, pending, responses); }
 			string respHash = BtrccFastDigest.digest(response);
 			string readerHash = BtrccFastDigest.digest(reader);
