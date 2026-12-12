@@ -38,9 +38,10 @@
 //!   schedules them with the device thread; on both, the pool can make its own
 //!   audio work interval.
 //! - Linux: `SCHED_FIFO` at priority 70 when `RLIMIT_RTPRIO` allows it, else
-//!   through RealtimeKit when the system runs it. RealtimeKit requires a finite
-//!   `RLIMIT_RTTIME`, so asking it lowers the process's limit to the service's
-//!   maximum for good. Linux has no audio workgroup.
+//!   through RealtimeKit when the system runs it and polkit lets the process
+//!   ask (usually only a process of the active local session). RealtimeKit
+//!   requires a finite `RLIMIT_RTTIME`, so asking it lowers the process's limit
+//!   to the service's maximum for good. Linux has no audio workgroup.
 //! - Windows: MMCSS "Pro Audio" at critical priority, the workers sharing one
 //!   MMCSS task; time-critical thread priority when MMCSS refuses. No workgroup.
 //! - Android: the urgent-audio nice level, since apps may not use `SCHED_FIFO`,
