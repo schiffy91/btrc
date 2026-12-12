@@ -26,4 +26,9 @@ bool btrcLinuxFrameDirect(BtrcLinuxFrameView* view);
 /* Lets a capture of the window read a direct frame through a Vulkan device
  * (Linux/Wayland/SharedFrameCapture.c) instead of leaving it out. */
 void btrcLinuxFrameCaptureWithGpu(BtrcLinuxFrameView* view);
+/* The process's shared-frame telemetry as one JSON object: how acquire
+ * points were waited for, release points signaled, whether the syncobj
+ * render node is open, and the route each captured format and modifier was
+ * read by. Valid until the next call; application thread. */
+const char* btrcLinuxFrameTelemetry(void);
 #endif

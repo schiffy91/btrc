@@ -7,6 +7,16 @@ import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
 import Library.UI.Native.Shim.ShimFrameEvents;
 import Library.UI.Native.Shim;
+import Library.UI.Native.UITelemetry;
+
+/* The process's shared-frame telemetry, under "shared_frames": how acquire
+ * points were waited for, release points signaled, and the route each
+ * captured format and modifier was read by. */
+class LinuxSharedFrameTelemetry implements IUITelemetrySection {
+	public string telemetryKey() { return "shared_frames"; }
+
+	public string telemetryJson() { return Strings.copy((char*)btrcLinuxFrameTelemetry()); }
+}
 
 class LinuxSharedFrameView extends ShimNodeView implements ISharedFrameView, IShimFrameSource {
 	private BtrcLinuxFrameView* _frame;
@@ -19,6 +29,7 @@ class LinuxSharedFrameView extends ShimNodeView implements ISharedFrameView, ISh
 		self._frame = btrcLinuxFrameCreate((unsigned int)self.node().id);
 		if (self._frame == null) { throw "Cannot create shared frame view"; }
 		btrcLinuxFrameCaptureWithGpu(self._frame);
+		UITelemetry.addSection(LinuxSharedFrameTelemetry());
 		self._events = ShimFrameEvents(self.node(), self);
 	}
 
