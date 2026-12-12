@@ -9,6 +9,7 @@ from typing import ClassVar
 from ..analyzer.gpu import GpuLiterals
 from ..gpu.catalog import GpuCatalog, GpuType
 from .nodes import (
+    SCALAR_FIELD_ANNOTATIONS,
     CType,
     IRAddressOf,
     IRAssign,
@@ -872,13 +873,32 @@ class IRVerifier:
                         raise ValueError(f"Duplicate IR label '{value.name}' in this function")
                     labels[value.name] = (path, region)
                 continue
-            boundary_fields = set()
-            if isinstance(value, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)):
-                boundary_fields = {"body", "failure", "allocation_failure"}
-            for field in reversed(fields(value)):
-                if field.metadata.get("ir_traverse", True):
-                    child_region = (id(value), field.name) if field.name in boundary_fields else region
-                    pending.append((getattr(value, field.name), path, child_region, in_expression))
+            traversed, boundary = self._jump_fields(type(value))
+            for name in traversed:
+                child_region = (id(value), name) if boundary and name in self._BOUNDARY_FIELDS else region
+                pending.append((getattr(value, name), path, child_region, in_expression))
+
+    _BOUNDARY_FIELDS: ClassVar[frozenset[str]] = frozenset({"body", "failure", "allocation_failure"})
+    _JUMP_FIELDS: ClassVar[dict[type, tuple[tuple[str, ...], bool]]] = {}
+
+    @classmethod
+    def _jump_fields(cls, node_type: type) -> tuple[tuple[str, ...], bool]:
+        """The fields a jump-site walk enters, last first, and whether the type
+        is an exception or autorelease boundary. A field annotated to hold only
+        scalars can hold no jump and is left out, as in ``IRNode.walk_value``."""
+        found = cls._JUMP_FIELDS.get(node_type)
+        if found is None:
+            names = tuple(
+                field.name
+                for field in reversed(fields(node_type))
+                if field.metadata.get("ir_traverse", True)
+                and not (isinstance(field.type, str) and field.type in SCALAR_FIELD_ANNOTATIONS)
+            )
+            boundary = issubclass(
+                node_type, (IRObjectiveCAutoreleasePool, IRObjectiveCExceptionBoundary, IRCxxExceptionBoundary)
+            )
+            found = cls._JUMP_FIELDS[node_type] = (names, boundary)
+        return found
 
     def _validate_register_storage(self) -> None:
         if not self._has_register_storage:
@@ -1180,6 +1200,34 @@ class IRVerifier:
                 raise ValueError(f"Java adapter {name}: unsupported {type(statement).__name__} in a JNI adapter")
         return state
 
+    # Every node type the schema walk below checks; nodes of any other type
+    # are passed over without testing each check in turn.
+    _SCHEMA_TYPES: ClassVar[tuple[type, ...]] = (
+        IRGoto,
+        IRLabel,
+        IRVarDecl,
+        IRParam,
+        IRCall,
+        IRAddressOf,
+        IRDesignation,
+        IRInitializerList,
+        IRCompoundLiteral,
+        IRFunctionDecl,
+        IRFunctionDef,
+        IRCxxNew,
+        IRCxxDelete,
+        IRCxxExceptionBoundary,
+        IRCast,
+        IRObjectiveCMessage,
+        IRObjectiveCSelector,
+        IRObjectiveCBlock,
+        IRObjectiveCClass,
+        IRObjectiveCMethod,
+        IRObjectiveCAutoreleasePool,
+        IRObjectiveCExceptionBoundary,
+    )
+    _SCHEMA_CHECKED: ClassVar[dict[type, bool]] = {}
+
     def validate_schema(self) -> None:
         """Reject raw strings and values in the wrong declaration category."""
         if self.module.gpu_module is not None:
@@ -1205,7 +1253,14 @@ class IRVerifier:
             IRVerifier(unit).validate_schema()
         designations: list[IRDesignation] = []
         designation_slots: set[int] = set()
+        checked = self._SCHEMA_CHECKED
         for node in self.module.walk():
+            node_type = type(node)
+            relevant = checked.get(node_type)
+            if relevant is None:
+                relevant = checked[node_type] = issubclass(node_type, self._SCHEMA_TYPES)
+            if not relevant:
+                continue
             if isinstance(node, (IRGoto, IRLabel)):
                 self._jump_nodes.add(id(node))
                 if not isinstance(node.name, str) or not node.name.isascii() or not node.name.isidentifier():

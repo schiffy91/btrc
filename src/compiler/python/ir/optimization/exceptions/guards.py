@@ -9,6 +9,8 @@ introduced.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from ...nodes import (
     IRCall,
     IRCxxNew,
@@ -26,14 +28,29 @@ from ...nodes import (
 )
 from .effects import ErrorEffectAnalysis, ErrorEffectError, ErrorEffectSolution, ErrorFunctionFlow
 
+if TYPE_CHECKING:
+    from ..arc_elision import FunctionMap
+
 
 class ErrorGuardPruner:
     """Apply the deletion rules to one module and its native units."""
 
-    def __init__(self, module: IRModule, analysis: ErrorEffectAnalysis, solution: ErrorEffectSolution) -> None:
+    def __init__(
+        self,
+        module: IRModule,
+        analysis: ErrorEffectAnalysis,
+        solution: ErrorEffectSolution,
+        *,
+        function_map: FunctionMap | None = None,
+    ) -> None:
         self._module = module
         self._analysis = analysis
         self._solution = solution
+        # Where verification checks the functions; the default checks them here.
+        self._function_map: FunctionMap = function_map or (
+            lambda functions, check: [check(function) for function in functions]
+        )
+        self._observer_names: set[str] | None = None
 
     def prune(self, flows: tuple[ErrorFunctionFlow, ...]) -> None:
         """Delete dead error structure from every function, then the forwarder
@@ -307,63 +324,63 @@ class ErrorGuardPruner:
     # -- verification ------------------------------------------------------
 
     def verify(self) -> None:
-        """Check the error-return protocol on the pruned module (section 4.5)."""
+        """Check the error-return protocol on the pruned module (section 4.5).
+
+        Each function is checked on its own, possibly on a forked worker; the
+        first violation in function order is the one raised.
+        """
+
+        functions = self._analysis.functions()
+        c11_functions = {id(function) for function in self._module.function_defs}
+        for violation in self._function_map(
+            functions, lambda function: self._violation(function, id(function) in c11_functions)
+        ):
+            if violation is not None:
+                raise ErrorEffectError(violation)
+
+    def _violation(self, function: IRFunctionDef, c11: bool) -> str | None:
+        """The first way ``function`` breaks the protocol, or None."""
 
         analysis = self._analysis
-        # D15: an Objective-C message or C++ `new` runs only in a native unit,
-        # which the C11 module enters through a guarded foreign call.
-        c11_functions = {id(function) for function in self._module.function_defs}
-        observers: set[str] | None = None
-        for function in analysis.functions():
-            # Reading the flow again pairs every unwind with its guard.
-            flow = analysis.flow(function)
-            c11 = id(function) in c11_functions
-            labels: set[str] = set()
-            gotos: set[str] = set()
-            native_bad = False
-            try_retains: list[IRCall] = []
-            for node in function.walk():
-                if isinstance(node, IRLabel):
-                    labels.add(node.name)
-                elif isinstance(node, IRGoto):
-                    gotos.add(node.name)
-                elif c11 and isinstance(node, (IRObjectiveCMessage, IRCxxNew)):
-                    native_bad = True
-                elif isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in analysis.TRY_RETAINS:
-                    try_retains.append(node)
-            for name in sorted(labels - gotos):
-                if name.startswith("__btrc_"):
-                    raise ErrorEffectError(
-                        f"internal compiler error: unreferenced error label '{name}' in '{function.name}'"
-                    )
-            if function.is_realtime and (flow.edges or flow.raises):
-                raise ErrorEffectError(
-                    f"internal compiler error: realtime function '{function.name}' has an error edge"
-                )
-            if function.role == "visit" and flow.edges:
-                raise ErrorEffectError(f"internal compiler error: visit function '{function.name}' has an error edge")
-            if native_bad:
-                raise ErrorEffectError(
-                    f"internal compiler error: native operation outside a native unit in '{function.name}'"
-                )
-            for node in try_retains:
-                if not node.unwind:
-                    raise ErrorEffectError(
-                        f"internal compiler error: unpaired error guard '{node.callee}' in '{function.name}'"
-                    )
-                if function.role not in ("destructor_hook", "destroy"):
-                    raise ErrorEffectError(
-                        f"internal compiler error: try retain '{node.callee}' outside a destructor in '{function.name}'"
-                    )
-            if (
-                function.role == "foreign_entry"
-                and flow.thunk_target
-                and not self._solution.may_throw(flow.thunk_target)
-                and not self._solution.holds(self._analysis.entry_handler(function.name))
-            ):
-                if observers is None:
-                    observers = self._observers()
-                if flow.thunk_target not in observers:
-                    raise ErrorEffectError(
-                        f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"
-                    )
+        # Reading the flow again pairs every unwind with its guard.
+        flow = analysis.flow(function)
+        labels: set[str] = set()
+        gotos: set[str] = set()
+        native_bad = False
+        try_retains: list[IRCall] = []
+        for node in function.walk():
+            if isinstance(node, IRLabel):
+                labels.add(node.name)
+            elif isinstance(node, IRGoto):
+                gotos.add(node.name)
+            # D15: an Objective-C message or C++ `new` runs only in a native
+            # unit, which the C11 module enters through a guarded foreign call.
+            elif c11 and isinstance(node, (IRObjectiveCMessage, IRCxxNew)):
+                native_bad = True
+            elif isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in analysis.TRY_RETAINS:
+                try_retains.append(node)
+        for name in sorted(labels - gotos):
+            if name.startswith("__btrc_"):
+                return f"internal compiler error: unreferenced error label '{name}' in '{function.name}'"
+        if function.is_realtime and (flow.edges or flow.raises):
+            return f"internal compiler error: realtime function '{function.name}' has an error edge"
+        if function.role == "visit" and flow.edges:
+            return f"internal compiler error: visit function '{function.name}' has an error edge"
+        if native_bad:
+            return f"internal compiler error: native operation outside a native unit in '{function.name}'"
+        for node in try_retains:
+            if not node.unwind:
+                return f"internal compiler error: unpaired error guard '{node.callee}' in '{function.name}'"
+            if function.role not in ("destructor_hook", "destroy"):
+                return f"internal compiler error: try retain '{node.callee}' outside a destructor in '{function.name}'"
+        if (
+            function.role == "foreign_entry"
+            and flow.thunk_target
+            and not self._solution.may_throw(flow.thunk_target)
+            and not self._solution.holds(self._analysis.entry_handler(function.name))
+        ):
+            if self._observer_names is None:
+                self._observer_names = self._observers()
+            if flow.thunk_target not in self._observer_names:
+                return f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"
+        return None

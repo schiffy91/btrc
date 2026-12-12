@@ -7,8 +7,10 @@ temporary renumbering. Mirrors src/compiler/btrc/ir/optimization/ArcElision.btrc
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
+from typing import Any, ClassVar
 
 from ..nodes import (
     CType,
@@ -76,6 +78,12 @@ _ARC_RELEASE_HELPERS = frozenset(
 )
 _STRING_RELEASE_HELPERS = frozenset({"__btrc_string_release"})
 _RELEASE_HELPERS = _ARC_RELEASE_HELPERS | _STRING_RELEASE_HELPERS
+
+# ``function_map(functions, analyze)`` returns ``[analyze(f) for f in functions]``,
+# computed wherever the map chooses; ``analyze`` must only read the program.
+FunctionMap = Callable[[Sequence[IRFunctionDef], Callable[[IRFunctionDef], Any]], list[Any]]
+
+
 _SAFE_SINGLE_THREADED_EXTERNALS = frozenset(
     {
         "abort",
@@ -357,10 +365,75 @@ class FieldModSummary:
 class ArcElisionPass:
     """Stage 5 ARC optimization pass (pin/borrow/alias elision, stack promotion, thread-local ARC)."""
 
-    def __init__(self, module: IRModule, accessors: dict[str, ElementAccessor] | None = None) -> None:
+    # ``ArcElisionPass._iter_statement_lists``: for each node kind, in the order
+    # the kinds are tested, the field holding a statement list (or None) and the
+    # children pushed after it, in push order (so the last pushed is visited
+    # first): 0 pushes a field, 1 a list field's items last first, 2 the values
+    # of a list of (name, value) pairs last first.
+    _STATEMENT_LIST_STEPS: ClassVar[tuple[tuple[tuple[type, ...], str | None, tuple[tuple[int, str], ...]], ...]] = (
+        ((IRBlock,), "stmts", ()),
+        ((IRStmtExpr,), "stmts", ((0, "result"),)),
+        ((IRCase,), "body", ((0, "value"),)),
+        ((IRIf,), None, ((0, "else_block"), (0, "then_block"), (0, "condition"))),
+        ((IRWhile, IRDoWhile), None, ((0, "body"), (0, "condition"))),
+        ((IRFor,), None, ((0, "body"), (0, "update"), (0, "condition"), (0, "init"))),
+        ((IRSwitch,), None, ((1, "cases"), (0, "value"))),
+        ((IRExprStmt,), None, ((0, "expr"),)),
+        ((IRVarDecl,), None, ((0, "init"), (0, "array_size"))),
+        ((IRAssign,), None, ((0, "value"), (0, "target"))),
+        ((IRReturn,), None, ((0, "value"),)),
+        ((IRBinOp,), None, ((0, "right"), (0, "left"))),
+        ((IRCommaExpr,), None, ((1, "expressions"),)),
+        ((IRUnaryOp,), None, ((0, "operand"),)),
+        ((IRCall,), None, ((1, "args"), (0, "callee"))),
+        ((IRCast, IRAddressOf, IRDeref), None, ((0, "expr"),)),
+        ((IRTernary,), None, ((0, "false_expr"), (0, "true_expr"), (0, "condition"))),
+        ((IRIndex,), None, ((0, "index"), (0, "obj"))),
+        ((IRFieldAccess,), None, ((0, "obj"),)),
+        ((IRSizeof,), None, ((0, "operand"),)),
+        ((IRInitializerList,), None, ((1, "elements"),)),
+        ((IRCompoundLiteral,), None, ((2, "fields"),)),
+        ((IRDesignation,), None, ((0, "value"), (0, "index"))),
+        ((IRObjectiveCAutoreleasePool, IRObjectiveCBlock), None, ((0, "body"),)),
+        ((IRObjectiveCExceptionBoundary,), None, ((0, "failure"), (0, "body"))),
+        ((IRCxxExceptionBoundary,), None, ((0, "allocation_failure"), (0, "failure"), (0, "body"))),
+        ((IRCxxDelete,), None, ((0, "value"),)),
+        ((IRCxxNew,), None, ((1, "args"),)),
+        ((IRObjectiveCMessage,), None, ((1, "args"), (0, "receiver"))),
+    )
+    _STATEMENT_LIST_STEP_BY_TYPE: ClassVar[dict[type, tuple[str | None, tuple[tuple[int, str], ...]] | None]] = {}
+    _UNKNOWN_STEP: ClassVar[object] = object()
+
+    @classmethod
+    def _statement_list_step(cls, node_type: type) -> tuple[str | None, tuple[tuple[int, str], ...]] | None:
+        step = next(
+            (
+                (list_field, children)
+                for kinds, list_field, children in cls._STATEMENT_LIST_STEPS
+                if issubclass(node_type, kinds)
+            ),
+            None,
+        )
+        cls._STATEMENT_LIST_STEP_BY_TYPE[node_type] = step
+        return step
+
+    @staticmethod
+    def _map_here(functions: Sequence[IRFunctionDef], analyze: Callable[[IRFunctionDef], Any]) -> list[Any]:
+        return [analyze(function) for function in functions]
+
+    def __init__(
+        self,
+        module: IRModule,
+        accessors: dict[str, ElementAccessor] | None = None,
+        *,
+        function_map: FunctionMap | None = None,
+    ) -> None:
         self._module = module
         self._accessors = ElementAccessors.collect(module) if accessors is None else accessors
         self._summary: FieldModSummary | None = None
+        # Runs a read-only per-function analysis over a list of functions and
+        # returns the results in list order; the default runs it here.
+        self._function_map: FunctionMap = function_map or self._map_here
         self._elided_pins = 0
         self._elided_field_borrows = 0
         self._elided_getters = 0
@@ -478,138 +551,37 @@ class ArcElisionPass:
 
     @classmethod
     def _iter_statement_lists(cls, root: IRNode | None) -> list[list[IRNode]]:
-        """Return every mutable statement list reachable under ``root``."""
+        """Return every mutable statement list reachable under ``root``, in pre-order.
+
+        Each node type's step is chosen once, by the first of
+        ``_STATEMENT_LIST_STEPS`` it belongs to. A step pushes the node's
+        children last first; a pushed ``None`` or name has no step.
+        """
         lists: list[list[IRNode]] = []
         if root is None:
             return lists
         stack: list[object] = [root]
+        pop = stack.pop
+        steps = cls._STATEMENT_LIST_STEP_BY_TYPE
+        unknown = cls._UNKNOWN_STEP
         while stack:
-            cur = stack.pop()
-            if isinstance(cur, (IRBlock, IRStmtExpr)):
-                lists.append(cur.stmts)
-                for st in reversed(cur.stmts):
-                    stack.append(st)
-                if isinstance(cur, IRStmtExpr) and cur.result is not None:
-                    stack.append(cur.result)
-            elif isinstance(cur, IRCase):
-                lists.append(cur.body)
-                for st in reversed(cur.body):
-                    stack.append(st)
-                if cur.value is not None:
-                    stack.append(cur.value)
-            elif isinstance(cur, IRIf):
-                if cur.else_block is not None:
-                    stack.append(cur.else_block)
-                if cur.then_block is not None:
-                    stack.append(cur.then_block)
-                if cur.condition is not None:
-                    stack.append(cur.condition)
-            elif isinstance(cur, (IRWhile, IRDoWhile)):
-                if cur.body is not None:
-                    stack.append(cur.body)
-                if cur.condition is not None:
-                    stack.append(cur.condition)
-            elif isinstance(cur, IRFor):
-                if cur.body is not None:
-                    stack.append(cur.body)
-                if cur.update is not None:
-                    stack.append(cur.update)
-                if cur.condition is not None:
-                    stack.append(cur.condition)
-                if cur.init is not None:
-                    stack.append(cur.init)
-            elif isinstance(cur, IRSwitch):
-                for case in reversed(cur.cases):
-                    stack.append(case)
-                if cur.value is not None:
-                    stack.append(cur.value)
-            elif isinstance(cur, IRExprStmt):
-                if cur.expr is not None:
-                    stack.append(cur.expr)
-            elif isinstance(cur, IRVarDecl):
-                if cur.init is not None:
-                    stack.append(cur.init)
-                if cur.array_size is not None:
-                    stack.append(cur.array_size)
-            elif isinstance(cur, IRAssign):
-                if cur.value is not None:
-                    stack.append(cur.value)
-                if cur.target is not None:
-                    stack.append(cur.target)
-            elif isinstance(cur, IRReturn):
-                if cur.value is not None:
-                    stack.append(cur.value)
-            elif isinstance(cur, IRBinOp):
-                if cur.right is not None:
-                    stack.append(cur.right)
-                if cur.left is not None:
-                    stack.append(cur.left)
-            elif isinstance(cur, IRCommaExpr):
-                for elem in reversed(cur.expressions):
-                    stack.append(elem)
-            elif isinstance(cur, IRUnaryOp):
-                if cur.operand is not None:
-                    stack.append(cur.operand)
-            elif isinstance(cur, IRCall):
-                for arg in reversed(cur.args):
-                    stack.append(arg)
-                if isinstance(cur.callee, IRNode):
-                    stack.append(cur.callee)
-            elif isinstance(cur, (IRCast, IRAddressOf, IRDeref)):
-                if cur.expr is not None:
-                    stack.append(cur.expr)
-            elif isinstance(cur, IRTernary):
-                if cur.false_expr is not None:
-                    stack.append(cur.false_expr)
-                if cur.true_expr is not None:
-                    stack.append(cur.true_expr)
-                if cur.condition is not None:
-                    stack.append(cur.condition)
-            elif isinstance(cur, IRIndex):
-                if cur.index is not None:
-                    stack.append(cur.index)
-                if cur.obj is not None:
-                    stack.append(cur.obj)
-            elif isinstance(cur, IRFieldAccess):
-                if cur.obj is not None:
-                    stack.append(cur.obj)
-            elif isinstance(cur, IRSizeof):
-                if isinstance(cur.operand, IRNode):
-                    stack.append(cur.operand)
-            elif isinstance(cur, IRInitializerList):
-                for elem in reversed(cur.elements):
-                    stack.append(elem)
-            elif isinstance(cur, IRCompoundLiteral):
-                for _fname, val in reversed(cur.fields):
-                    stack.append(val)
-            elif isinstance(cur, IRDesignation):
-                if cur.value is not None:
-                    stack.append(cur.value)
-                if cur.index is not None:
-                    stack.append(cur.index)
-            elif isinstance(cur, (IRObjectiveCAutoreleasePool, IRObjectiveCBlock)):
-                if cur.body is not None:
-                    stack.append(cur.body)
-            elif isinstance(cur, IRObjectiveCExceptionBoundary):
-                if cur.failure is not None:
-                    stack.append(cur.failure)
-                if cur.body is not None:
-                    stack.append(cur.body)
-            elif isinstance(cur, IRCxxExceptionBoundary):
-                if cur.allocation_failure is not None:
-                    stack.append(cur.allocation_failure)
-                if cur.failure is not None:
-                    stack.append(cur.failure)
-                if cur.body is not None:
-                    stack.append(cur.body)
-            elif isinstance(cur, IRCxxDelete):
-                if cur.value is not None:
-                    stack.append(cur.value)
-            elif isinstance(cur, (IRCxxNew, IRObjectiveCMessage)):
-                for arg in reversed(cur.args):
-                    stack.append(arg)
-                if isinstance(cur, IRObjectiveCMessage) and cur.receiver is not None:
-                    stack.append(cur.receiver)
+            cur = pop()
+            step = steps.get(type(cur), unknown)
+            if step is unknown:
+                step = cls._statement_list_step(type(cur))
+            if step is not None:
+                list_field, children = step
+                if list_field is not None:
+                    statements = getattr(cur, list_field)
+                    lists.append(statements)
+                    stack.extend(reversed(statements))
+                for many, name in children:
+                    if many == 0:
+                        stack.append(getattr(cur, name))
+                    elif many == 1:
+                        stack.extend(reversed(getattr(cur, name)))
+                    else:
+                        stack.extend(value for _name, value in reversed(getattr(cur, name)))
         return lists
 
     # -- main pass --------------------------------------------------------------
@@ -2493,54 +2465,22 @@ class ArcElisionPass:
         """Greatest fixed point of (fn_name, param_index) pairs whose pointer parameter never escapes."""
         candidates: set[tuple[str, int]] = set()
         param_deps: dict[tuple[str, int], set[tuple[str, int]]] = {}
-        empty_ignored: set[int] = set()
-        for fn in self._module.function_defs:
-            if fn.body is None or fn.name in summary.destructor_reachable or fn.role != "":
-                continue
-            class_params: list[tuple[int, str, str]] = []
-            for p_idx, param in enumerate(fn.params):
-                cls_name = self._strip_class_ptr_type(param.c_type.text)
-                if cls_name:
-                    class_params.append((p_idx, param.name, cls_name))
-            if not class_params:
-                continue
-            facts = self._collect_var_facts(fn)
-            decl_counts = facts.decl_counts
-            used_params: list[tuple[int, str, str]] = []
-            for p_idx, pname, cls_name in class_params:
-                if (
-                    pname in facts.escaped
-                    or pname in facts.non_cleanup_assigned
-                    or pname in facts.directly_released
-                    or decl_counts.get(pname, 0) > 0
-                ):
-                    continue
-                if facts.var_use_counts.get(pname, 0) == 0:
-                    key = (fn.name, p_idx)
-                    candidates.add(key)
-                    param_deps[key] = set()
-                else:
-                    used_params.append((p_idx, pname, cls_name))
-            if not used_params:
-                continue
-            assignments = self._collect_alias_temp_assignments(fn.body, empty_ignored)
-            for p_idx, pname, cls_name in used_params:
-                safe_aliases = self._resolve_safe_alias_temps(assignments, pname, facts)
-                deps: set[tuple[str, int]] = set()
-                if not self._node_escapes_group(
-                    fn.body,
-                    "other",
-                    {pname} | safe_aliases,
-                    safe_aliases,
-                    cls_name,
-                    defined_fns,
-                    empty_ignored,
-                    None,
-                    deps,
-                ):
-                    key = (fn.name, p_idx)
-                    candidates.add(key)
-                    param_deps[key] = deps
+        functions = [
+            fn
+            for fn in self._module.function_defs
+            if fn.body is not None and fn.name not in summary.destructor_reachable and fn.role == ""
+        ]
+        # Each function's answer reads only the program; the map may compute
+        # them elsewhere, and they are recorded here in function order.
+        for fn, found in zip(
+            functions,
+            self._function_map(functions, lambda fn: self._non_escaping_function_params(fn, defined_fns)),
+            strict=True,
+        ):
+            for p_idx, deps in found:
+                key = (fn.name, p_idx)
+                candidates.add(key)
+                param_deps[key] = set(deps)
 
         changed = True
         while changed:
@@ -2550,6 +2490,55 @@ class ArcElisionPass:
                     candidates.remove(key)
                     changed = True
         return candidates
+
+    def _non_escaping_function_params(
+        self, fn: IRFunctionDef, defined_fns: dict[str, IRFunctionDef]
+    ) -> tuple[tuple[int, tuple[tuple[str, int], ...]], ...]:
+        """``fn``'s class parameters that do not escape its body, each with the
+        callee parameters it is passed to (sorted), in parameter order."""
+        found: list[tuple[int, tuple[tuple[str, int], ...]]] = []
+        empty_ignored: set[int] = set()
+        class_params: list[tuple[int, str, str]] = []
+        for p_idx, param in enumerate(fn.params):
+            cls_name = self._strip_class_ptr_type(param.c_type.text)
+            if cls_name:
+                class_params.append((p_idx, param.name, cls_name))
+        if not class_params:
+            return ()
+        facts = self._collect_var_facts(fn)
+        decl_counts = facts.decl_counts
+        used_params: list[tuple[int, str, str]] = []
+        for p_idx, pname, cls_name in class_params:
+            if (
+                pname in facts.escaped
+                or pname in facts.non_cleanup_assigned
+                or pname in facts.directly_released
+                or decl_counts.get(pname, 0) > 0
+            ):
+                continue
+            if facts.var_use_counts.get(pname, 0) == 0:
+                found.append((p_idx, ()))
+            else:
+                used_params.append((p_idx, pname, cls_name))
+        if not used_params:
+            return tuple(found)
+        assignments = self._collect_alias_temp_assignments(fn.body, empty_ignored)
+        for p_idx, pname, cls_name in used_params:
+            safe_aliases = self._resolve_safe_alias_temps(assignments, pname, facts)
+            deps: set[tuple[str, int]] = set()
+            if not self._node_escapes_group(
+                fn.body,
+                "other",
+                {pname} | safe_aliases,
+                safe_aliases,
+                cls_name,
+                defined_fns,
+                empty_ignored,
+                None,
+                deps,
+            ):
+                found.append((p_idx, tuple(sorted(deps))))
+        return tuple(found)
 
     def _collect_stack_promotable_classes(
         self,

@@ -6635,3 +6635,189 @@ went through string digests, and these 500 checks are the only large ones;
 that is most of the 0.8 s `u-record-parse` (the Mac's CommonCrypto provider
 makes it cheaper). The digest exists only in btrcc, so a cheaper form changes no
 emitted C.
+
+## btrcpy single-unit transpile of the self-hosted driver (December 11)
+
+Goal of the `pyfast` track: btrcpy transpiles `cli/MacOSMain.btrc` in 20 to
+30 s on the Mac, with the same C. That target was not reached. Cold is about
+1.5 times faster; warm was already about 2.5 s through the whole-program
+artifact cache. Every number below is one cold run with `--no-cache` unless
+it says otherwise. The PC runs `BtrccMain.btrc --target linux-x86_64`,
+because MacOSMain's native imports need the macOS SDK; it is the same driver
+closure and its stage profile matches the Mac's.
+
+### Where the time went before
+
+Reference compiler at `ec663a3d3`, PC: 6:59 wall, 401 s user, 16 s system,
+2.14 GB max RSS. By stage: resolve 8.9 s, lex 4.0 s, parse 11.9 s, analyze
+54.6 s, lower 88.9 s, optimize 192.6 s, emit 23.9 s. The Mac (MacOSMain):
+436 s wall, 419 s user, 2.43 GB max RSS, with the same shape (analyze 60 s,
+lower 94 s, optimize 197 s, emit 25 s).
+
+py-spy (PC) put the waste in a few places: 87 s inside `IRNode.walk_value`
+across about 40 whole-module walks of 6.8M nodes, 30 s in `os.path.realpath`
+from the visibility check rebuilding canonical paths per query, the IR
+verifier run twice (once at the end of the optimizer, again before emission,
+about 39 s together), and ARC elision's statement-list iteration testing a
+29-way `isinstance` chain per node.
+
+### Changes, each measured on the PC
+
+| Commit | Change | Wall | User | Max RSS |
+|---|---|---|---|---|
+| `ec663a3d3` | reference | 6:59 | 401 s | 2.14 GB |
+| `e9f39cf4d` | canonical visibility graph built once; IR verified once before emission | 6:04 | 360 s | 2.15 GB |
+| `6d799cf84` | walks skip fields whose annotation holds only scalars; verifier picks fields per type; ARC elision steps through a per-type table | 5:07 | 304 s | 2.15 GB |
+| `b9d0e4755` | lexer consumes whitespace, comments and identifiers as runs; one module walk for helper and provider references; `--jobs` forks ARC elision's non-escaping parameter analysis (default 4 workers) | 4:53 | 304 s | 2.16 GB |
+| `6e4b3dddf` | `--jobs` also forks the error-return protocol check | see the merged rows | | |
+
+Max RSS is the largest single process. Every row emitted the same bytes as
+the reference.
+
+On the merged base (`0a59d1829`, main with ci-green and fastbuild) against
+`8abc17be9`, PC, with total PSS sampled every 0.25 s over the owner and its
+workers:
+
+| Run | Wall | User | Peak PSS, all processes | Stages (resolve, lex, parse, analyze, lower, optimize, emit) |
+|---|---|---|---|---|
+| reference, cold | 7:06 | 408 s | 2.00 GB | 5.3, 3.9, 12.3, 55.3, 92.8, 195.8, 23.6 s |
+| reference, warm | 2.6 s | 1.7 s | 0.41 GB | artifact hit |
+| head, cold, 4 workers | 4:42 | 297 s | 3.22 GB | 4.1, 2.8, 5.1, 55.2, 89.5, 114.3, 3.4 s |
+| head, warm | 2.5 s | 1.7 s | 0.31 GB | artifact hit |
+| head, `--no-cache --jobs 1` | 5:06 | 303 s | 1.89 GB | 6.6, 2.8, 5.0, 55.2, 90.2, 130.3, 3.5 s |
+| head, `--no-cache --jobs 4` | 4:41 | 297 s | 3.21 GB | 6.6, 2.9, 5.2, 55.2, 90.0, 111.8, 3.4 s |
+
+The forked analyses save about 18 s of optimize and cost about 1.3 GB of
+total memory: each worker starts copy-on-write from the owner, but reference
+counting writes the pages it reads, so each worker adds about 330 MB of
+its own.
+
+The Mac, MacOSMain, same two compilers, one run each under the build lock.
+The Mac was loaded by other work during the reference's cold run (15-minute
+load average about 17 soon after, and its parse took 36.6 s against 12 s on
+the PC), so that wall time is inflated; instructions retired, counted for the
+owner process only, are steadier:
+
+| Run | Wall | User | Instructions | Max RSS (owner) |
+|---|---|---|---|---|
+| reference, cold | 600.7 s | 434 s | 6.40e12 | 2.57 GB |
+| reference, warm | 3.3 s | 2.6 s | 4.0e10 | 0.61 GB |
+| head, cold, 4 workers | 292.5 s | 310 s | 3.92e12 | 2.58 GB |
+| head, warm | 3.3 s | 2.6 s | 3.9e10 | 0.61 GB |
+| head, `--no-cache --jobs 1` | 314.3 s | 312 s | 4.44e12 | 2.44 GB |
+| head, `--no-cache --jobs 4` | 309.4 s | 318 s | 3.94e12 | 2.40 GB |
+
+On a quieter Mac earlier the same day, the `ec663a3d3` reference took
+436.5 s wall and 419 s user with 6.36e12 instructions, so the cold speedup
+on the Mac is about 1.4 to 1.5 times, as on the PC.
+
+After main brought in loops (`8c474bb76`, which adds bounds-check
+versioning to the optimizer), the PC again, both cold with `--no-cache`:
+the reference took 7:20 wall, 420 s user, 1.98 GB peak PSS (optimize
+207.9 s); the head (`b46b1bfd3`, 4 workers) took 4:54 wall, 309 s user,
+3.29 GB peak PSS (optimize 124.7 s). The BtrccMain C was the same once each
+tree's own path was normalized, and all 1,147 programs of the C output
+parity manifest gave the same C through both compilers, the head at one
+worker and at four. On the Mac, on a quieter machine, MacOSMain with no
+cache: the reference took 422.8 s wall, 407 s user, 6.49e12 instructions,
+2.45 GB max RSS; the head took 280.7 s wall, 300 s user, 4.00e12
+instructions, 2.45 GB max RSS for the owner, with the same C.
+
+### What remains
+
+Profile of the head with `--jobs 1` (PC, py-spy, 309 s): lowering 93 s
+(`ClassLowerer.emit_method` 75 s, error-guard placement 18 s), analysis 56 s
+(class bodies 25 s, `_close_reached_bodies` 17 s, generic instance closure
+12 s), optimize 119 s (ARC elision 51 s, error effects and guard pruning
+32 s), and 47 s of self time still in `IRNode.walk_value`. Lex, parse,
+resolve and emit together are under 20 s.
+
+Analysis and lowering are single stateful passes over one program: the
+analyzer closes generic instances and reached bodies over the whole program,
+and lowering threads counters, deferred specializations, pending lambdas and
+error definitions through one session. Lowering methods on workers would
+mean shipping millions of IR nodes back through pickling and proving the
+session's numbering independent of order; module units already do this, but
+their output is split into units, so it is not the same bytes as a
+single-unit transpile.
+
+Parts of the owner's list were already in btrcpy or would not pay here. The
+AST cache (`use_ast_cache`) and the preloaded `btrc.symbols` index exist.
+Lex and parse are now 8 s, so parallel lex and parse could save at most
+about 6 s. Emission is 3.5 s, so per-module emission has nothing to win.
+A persistent analysis cache would have to serialize the analyzed program;
+when nothing changed the artifact cache already answers in 2.5 s, and when
+something changed the analyzer reruns over the whole program anyway.
+
+Since `88a81c300` a one-unit transpile forks only when asked: `--jobs N`
+without `--module-units` sizes its analysis workers and the default is 1, so
+the 1.3 GB above is opt-in. btrcc accepts the same flag with the same
+meaning; its own default for body analysis stays the pool's suggestion.
+
+### Other interpreters and compiled modules
+
+Both measured against CPython 3.14.10 on one tree: an archive of
+`88a81c300` with the syntax newer than Python 3.11 rewritten mechanically
+(below), so all three runs read the same source. One process each,
+`--no-cache`, `--jobs 1`.
+
+| Machine, program | Run | Wall | User | Max RSS | Stages (resolve, lex, parse, analyze, lower, optimize, emit) |
+|---|---|---|---|---|---|
+| PC, BtrccMain | CPython | 5:23 | 318 s | 2.17 GB | 6.7, 2.9, 5.4, 57.8, 94.1, 146.0, 3.4 s |
+| PC, BtrccMain | PyPy 7.3.20 | 2:45 | 160 s | 2.99 GB | 2.5, 0.8, 2.5, 39.1, 52.7, 61.2, 2.5 s |
+| PC, BtrccMain | mypyc, IR passes | 4:40 | 277 s | 2.16 GB | 6.4, 2.7, 5.0, 53.1, 87.1, 116.5, 3.5 s |
+| PC, BtrccMain | mypyc, IR nodes and passes | 4:07 | 244 s | 2.02 GB | 6.6, 2.8, 5.1, 53.7, 88.1, 81.0, 3.5 s |
+| PC, BtrccMain | mypyc, also lowering | 4:09 | 245 s | 2.02 GB | 6.8, 2.9, 5.3, 54.3, 75.7, 93.5, 3.4 s |
+| Mac, MacOSMain | CPython | 319.1 s | 317 s | 2.45 GB | 6.7, 2.7, 5.3, 59.9, 96.8, 137.6, 3.3 s |
+| Mac, MacOSMain | PyPy 7.3.20 | 200.5 s | 197 s | 3.73 GB | 3.0, 0.9, 3.1, 47.5, 68.6, 69.2, 2.8 s |
+
+The Mac has no mypyc row: the run was built but cancelled while it waited
+for the shared build lock, since the PC numbers already settled against
+adopting mypyc and the lock queue was holding up other work.
+
+Every run emitted the same C as CPython, and so did all 1,147 programs of
+the C output parity manifest under PyPy and under the mypyc build with
+lowering.
+
+PyPy halves the large transpile on the PC and takes 37 percent off on the
+Mac, at 38 and 52 percent more memory. It loses on short compiles, where its
+JIT has not warmed up: Hello took 2.5 s against 1.1 s, ChildProcess 11.2 s
+against 4.4 s, UIRenderer 21.6 s against 14.6 s, and the parity manifest
+(1,147 programs over 24 parallel slices) 179 s against 110 s. Test runs are
+mostly short compiles, and modular compilation will make even the driver's
+compiles short, so PyPy as the default interpreter would slow the common case.
+It also does not run the source as written: nixpkgs' PyPy implements Python
+3.11 and btrcpy requires 3.14. The measured tree rewrote 23 files: 32 PEP 758
+`except A, B:` clauses, the PEP 695 aliases in `analyzer/aggregates.py` and
+`ir/lowering/generics.py`, the generic class in `ir/lowering/generics.py`,
+`def merge[V]` in `src/compiler/codegen/hosted_abi.py` and
+`def gate[**P, R]` in `tests/harness/skips.py`. PyPy has no `gc.freeze`,
+which the forked worker pools call before forking. No library dependency
+failed: the native header reader is a separate executable.
+
+mypyc compiled the IR nodes and passes (`ir/nodes.py`, `ir/verifier.py`,
+ARC elision, loops, error effects, guards, the optimizer) and, in the last
+row, 18 of the 20 lowering modules (`generics.py` crashed mypyc and
+`translation_unit.py` has a `continue` inside `try`/`finally`, which mypyc
+does not implement). It took the large transpile from 5:23 to 4:07 and did
+nothing for short compiles: the parity manifest took 109 s against 110 s.
+mypyc checks declared and inferred types at run time, and the IR stores
+values its annotations do not describe (mypy reports 206 errors in the seven
+IR modules alone), so the measured build replaced every parameter, return,
+field and local annotation in the compiled modules with `Any`. That gives up
+most of what mypyc gains from types, which is why adding lowering made
+optimize slower again. The build also needed these source changes, each of
+which would be a real change to adopt it: `ClassVar` annotations on class
+constants, exception classes and `object.__new__` construction kept
+non-native, `functools.lru_cache` on a static method replaced, and an
+explicit `__deepcopy__` on the three frozen IR dataclasses (deep copies of
+frozen native dataclasses fail). One difference changed results without an
+error: `walk_value` compares a cached accessor with a sentinel by identity,
+and mypyc unboxes the `tuple | None` it reads, so the identity test never
+held and every walk stopped at its root. Compiling the modules adds about a
+minute of C build on the PC.
+
+Neither reaches the 20 to 30 s target. PyPy would need the source held to
+Python 3.11 and would slow the test suite. mypyc would need the IR's
+annotations made true before it could pay more than the 1.3 times measured
+here, plus a build step and a guard against its identity and copy semantics.

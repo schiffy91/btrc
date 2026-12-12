@@ -141,7 +141,7 @@ class BtrccOptions {
 	public string unitsPrefix = "";
 	/* With unitsPrefix: lower and emit one unit per compilation group. */
 	public bool moduleUnits = false;
-	/* --jobs: module-unit worker processes; 0 picks the host's suggestion, at most two. */
+	/* --jobs: worker processes for module units and for body analysis; 0 picks the host's suggestion. */
 	public int moduleJobs = 0;
 	/* -o: write the generated C here instead of stdout; --debug: #line directives. */
 	public string outputPath = "";

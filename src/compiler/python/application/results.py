@@ -116,9 +116,11 @@ class CompilerOptions:
     units_prefix: str | None = None
     # With units_prefix: lower and emit one unit per compilation group.
     module_units: bool = False
-    # Module-unit worker processes. One keeps the compile in this process,
-    # which is what an embedding host with threads needs; the CLI, a process
-    # of its own, asks for one per online CPU, at most four, as btrcc does.
+    # Worker processes: module units lower on them, and a one-unit compile
+    # runs its read-only per-function analyses on them. One keeps the compile
+    # in this process, which is what an embedding host with threads needs. For
+    # module units the CLI, a process of its own, asks for one per online CPU,
+    # at most four, as btrcc does; a one-unit compile forks only on --jobs.
     module_jobs: int = 1
     # --gpu-unchecked: Stage 4 lowers no bounds guards in GPU code (section 2.9).
     gpu_unchecked: bool = False

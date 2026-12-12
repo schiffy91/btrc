@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -48,7 +48,13 @@ from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser
 from ..runtime.catalog import RuntimeHelperCatalog
 from ..syntax.ast.generated import Program
-from .modules import ModuleUnitCompiler, ModuleUnitStore, ProgramInterface, StdlibArchivePartition
+from .modules import (
+    ForkedModuleUnitWorkers,
+    ModuleUnitCompiler,
+    ModuleUnitStore,
+    ProgramInterface,
+    StdlibArchivePartition,
+)
 from .results import (
     CompilerActionResult,
     CompilerDiagnostic,
@@ -756,6 +762,65 @@ class PackageArchiveAdapter:
         return shared, declarations
 
 
+class ForkedFunctionMap:
+    """Run a read-only per-function analysis on forked worker processes.
+
+    The workers are forked from the owner as the program stands, copy-on-write,
+    as the module-unit workers are. Worker ``k`` of ``n`` answers functions
+    ``k, k + n, k + 2n, ...`` and sends the answers back; they are returned in
+    function order, so the result is the same for every worker count. A
+    worker stops at its first function that raises, and the owner raises the
+    error of the first such function in function order, as one process would.
+    With fewer than two workers' worth of functions, or where no worker can
+    be forked, the analysis runs in this process.
+    """
+
+    # Below this many functions per worker, a fork costs more than it saves.
+    MINIMUM_FUNCTIONS_PER_WORKER = 64
+
+    def __init__(self, jobs: int) -> None:
+        self.jobs = jobs
+
+    def __call__(self, functions: Sequence[object], analyze: Callable[[object], object]) -> list[object]:
+        count = min(self.jobs, len(functions) // self.MINIMUM_FUNCTIONS_PER_WORKER)
+        workers = (
+            ForkedModuleUnitWorkers.start(count, lambda request: self._answer(functions, analyze, request["indices"]))
+            if count > 1
+            else None
+        )
+        if workers is None:
+            return [analyze(function) for function in functions]
+        answers: list[object] = [None] * len(functions)
+        failures: dict[int, Exception] = {}
+        try:
+            for worker in range(count):
+                workers.send(worker, {"indices": range(worker, len(functions), count)})
+            for _ in range(count):
+                worker, reply = workers.await_reply()
+                for index, answer in zip(range(worker, len(functions), count), reply["answers"], strict=False):
+                    answers[index] = answer
+                if reply["failed"] is not None:
+                    failures[reply["failed"]] = reply["error"]
+            workers.close()
+        except BaseException:
+            workers.terminate()
+            raise
+        if failures:
+            raise failures[min(failures)]
+        return answers
+
+    @staticmethod
+    def _answer(functions: Sequence[object], analyze: Callable[[object], object], indices: range) -> dict:
+        """A worker's answers for ``indices``, up to the first that raises."""
+        answers: list[object] = []
+        for index in indices:
+            try:
+                answers.append(analyze(functions[index]))
+            except Exception as error:  # raised by the owner, in function order
+                return {"answers": answers, "failed": index, "error": error}
+        return {"answers": answers, "failed": None, "error": None}
+
+
 class CompilationPipeline:
     """Compose and orchestrate source, syntax, semantic, IR, and C stages."""
 
@@ -1053,6 +1118,7 @@ class CompilationPipeline:
             runtime_catalog=self.runtime_catalog,
             freestanding_runtime=self.freestanding_runtime,
             for_archive=for_archive,
+            function_map=ForkedFunctionMap(options.module_jobs) if options.module_jobs > 1 else None,
         )
         optimized = optimizer.optimize()
         if validator is not None:
@@ -1073,9 +1139,9 @@ class CompilationPipeline:
     def _finalize_module_unit_ir(self, module) -> None:
         self._finalize_optimized_ir(module, canonical=True)
 
-    def emit(self, module, profile: dict[str, float] | None = None) -> str:
+    def emit(self, module, profile: dict[str, float] | None = None, *, validated: bool = False) -> str:
         start = time.perf_counter()
-        c_source = CEmitter().emit(module)
+        c_source = CEmitter().emit(module, validated=validated)
         self._timed(profile, "emit", start)
         return c_source
 
@@ -1355,11 +1421,14 @@ class CompilationPipeline:
                     module,
                     int(os.environ.get("BTRC_UNIT_LINES", "40000")),
                     NativeLinkPlan.output_prefix(options.units_prefix),
+                    validated=True,
                 )
                 self._timed(profile, "emit", start)
                 c_source, c_units = units[0], tuple(units[1:])
             else:
-                c_source = self.emit(module, profile)
+                # Both routes here end in _finalize_optimized_ir, which ran the
+                # complete verification the emitter would repeat.
+                c_source = self.emit(module, profile, validated=True)
         except (CodegenError, IncludeResolutionError, StdlibArchiveError, RecursionError) as error:
             return self._result(source, options, profile, failure=self.failure_for(error), **common)
         return self._result(

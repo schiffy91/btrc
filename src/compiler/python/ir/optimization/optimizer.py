@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import re
 from collections.abc import Iterable
@@ -55,7 +56,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
-from .arc_elision import ArcElisionPass
+from .arc_elision import ArcElisionPass, FunctionMap
 from .exceptions.effects import ErrorEffectAnalysis, ErrorEffectSolution
 from .exceptions.guards import ErrorGuardPruner
 from .loops import BoundsCheckVersioning, ElementAccessors
@@ -127,8 +128,11 @@ class IROptimizer:
         preserve_error_guards: bool = False,
         error_solution: ErrorEffectSolution | None = None,
         for_archive: bool = False,
+        function_map: FunctionMap | None = None,
     ) -> None:
         self._module = module
+        # Where ARC elision runs its read-only per-function analyses.
+        self._function_map = function_map
         self._dce = dce
         self._preserve_error_guards = preserve_error_guards
         self._error_solution = error_solution
@@ -180,7 +184,7 @@ class IROptimizer:
             self._prune_program_reachability()
         self._apply_error_effects()
         accessors = ElementAccessors.collect(self._module)
-        arc = ArcElisionPass(self._module, accessors)
+        arc = ArcElisionPass(self._module, accessors, function_map=self._function_map)
         arc.run()
         BoundsCheckVersioning(
             self._module, accessors, arc, restrict_allowed=not (self._module_unit or self._for_archive)
@@ -843,38 +847,49 @@ class IROptimizer:
         names = set(helpers_by_name)
         pattern = self._identifier_pattern(names)
         used = set(self._module.runtime_roots) & names
-        for root in (*self._module.function_defs, *self._module.global_decls, *self._module.objective_c_classes):
-            self._collect_helper_references(root, names, used)
         provider_helpers: set[str] = set()
-        self._collect_runtime_provider_references(self._module, provider_helpers)
+        self._collect_module_references(names, used, provider_helpers)
         used.update(provider_helpers & names)
         self._scan_macro_replacements(pattern, self._module.preprocessor_decls, used)
         keep = self._helper_dependency_closure(used, helpers_by_name)
         return [helper for helper in helpers if helper.name in keep]
 
-    @staticmethod
-    def _collect_helper_references(root: object, names: set[str], used: set[str]) -> None:
-        for node in IRNode.walk_value(root):
-            if isinstance(node, IRCall):
-                if node.helper_ref in names:
-                    used.add(node.helper_ref)
-                if isinstance(node.callee, str) and node.callee in names:
-                    used.add(node.callee)
-            elif isinstance(node, IRFunctionRef) and node.name in names:
-                used.add(node.name)
+    # The module fields whose code can name a helper directly.
+    _HELPER_REFERENCE_FIELDS = ("function_defs", "global_decls", "objective_c_classes")
 
-    def _collect_runtime_provider_references(self, root: object, used: set[str]) -> None:
-        """Root catalog providers named by structured C declarations."""
+    def _collect_module_references(self, names: set[str], helpers: set[str], providers: set[str]) -> None:
+        """In one walk of the module: add to ``helpers`` the members of ``names``
+        the definitions, globals and Objective-C classes call or take the
+        address of, and to ``providers`` the root catalog helpers that provide
+        a type or object any structured declaration of the module names."""
         type_names: set[str] = set()
         object_names: set[str] = set()
         findall = self._C_IDENTIFIER.findall
-        for node in IRNode.walk_value(root):
-            if isinstance(node, CType):
-                type_names.update(findall(node.text))
-            elif isinstance(node, IRVar):
-                object_names.add(node.name)
-        used.update(self._runtime_catalog.helper_names_providing_types(type_names))
-        used.update(self._runtime_catalog.helper_names_providing_objects(object_names))
+        module = self._module
+        for field_name in self._HELPER_REFERENCE_FIELDS:
+            for node in IRNode.walk_value(getattr(module, field_name)):
+                if isinstance(node, IRCall):
+                    if node.helper_ref in names:
+                        helpers.add(node.helper_ref)
+                    if isinstance(node.callee, str) and node.callee in names:
+                        helpers.add(node.callee)
+                elif isinstance(node, IRFunctionRef):
+                    if node.name in names:
+                        helpers.add(node.name)
+                elif isinstance(node, CType):
+                    type_names.update(findall(node.text))
+                elif isinstance(node, IRVar):
+                    object_names.add(node.name)
+        for module_field in dataclasses.fields(module):
+            if module_field.name in self._HELPER_REFERENCE_FIELDS or not module_field.metadata.get("ir_traverse", True):
+                continue
+            for node in IRNode.walk_value(getattr(module, module_field.name)):
+                if isinstance(node, CType):
+                    type_names.update(findall(node.text))
+                elif isinstance(node, IRVar):
+                    object_names.add(node.name)
+        providers.update(self._runtime_catalog.helper_names_providing_types(type_names))
+        providers.update(self._runtime_catalog.helper_names_providing_objects(object_names))
 
     @staticmethod
     def _helper_dependency_closure(
@@ -1541,7 +1556,7 @@ class IROptimizer:
         solution = self._error_solution or (
             analysis.solve_archive(flows) if self._for_archive else analysis.solve(flows)
         )
-        guards = ErrorGuardPruner(module, analysis, solution)
+        guards = ErrorGuardPruner(module, analysis, solution, function_map=self._function_map)
         if self._preserve_error_guards:
             guards.record_effects()
         else:
@@ -1592,9 +1607,7 @@ class IROptimizer:
 
         known_names = {definition.name for definition in self._runtime_catalog.definitions}
         roots = set(self._module.runtime_roots & known_names)
-        for root in (*self._module.function_defs, *self._module.global_decls, *self._module.objective_c_classes):
-            self._collect_helper_references(root, known_names, roots)
-        self._collect_runtime_provider_references(self._module, roots)
+        self._collect_module_references(known_names, roots, roots)
         self._scan_macro_replacements(
             self._identifier_pattern(known_names),
             self._module.preprocessor_decls,
