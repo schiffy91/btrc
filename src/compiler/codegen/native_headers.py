@@ -1,45 +1,52 @@
 """Write and check each stdlib package's btrc.headers.
 
-A compile without BTRC_NATIVE_HEADER_READER answers its typed header reads
+A compile with no header reader for its target answers its typed header reads
 from these files (NativeHeaderDescriptions in both compilers). Each entry is
-the reader's semantics for one binding, target triple and argument list. A
-binding's arguments depend on which of its package's module-scoped
-declarations a program activates, so every such combination gets an entry.
+the reader's semantics for one binding, target triple and argument list.
+
+Entries cover the reads of the programs in SUBJECTS: the compilers
+themselves, so a host without a reader can always build them, plus any
+program CI transpiles on a host without one. Every other program still needs
+a reader.
 
 Targets in PINNED are read through the sysroot the pinned dev shell
-provides, and every binding must read. Every other target is read through a
-stub sysroot that holds no SDK headers, as the cross-target tests do; only the
-bindings whose headers need nothing beyond the compiler's own headers read,
-and only those get entries.
+provides, and every subject read must succeed. Every other target is read
+through a stub sysroot that holds no SDK headers, as the cross-target tests
+do; only the reads whose headers need nothing beyond the compiler's own
+headers succeed, and only those get entries.
 
 `generate` reads each target this host can read and keeps the committed
-entries of the others. `check` recomputes every entry's key (module, target,
-header digest, arguments) on any host, and with a reader compares the
-reader's answers for the targets this host can read.
+entries of the others that are still wanted. `check` recomputes every
+entry's key (module, target, header digest, arguments) on any host, and with
+a reader compares the reader's answers for the targets this host can read.
 """
 
 from __future__ import annotations
 
-import itertools
 import json
 import os
 import subprocess
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..python.abi.generated import TARGET_ROWS
 from ..python.frontend.native_imports import NativeDeclarationImporter, NativeHeaderDescriptions
-from ..python.frontend.packages import NativeLinkPlan, PackageTarget
+from ..python.frontend.packages import IncludeResolutionError
 
 # Targets whose sysroots come from the pinned dev shell on the Linux hosts
 # that run lint, so a reader there regenerates them exactly.
 PINNED = ("linux-x86_64", "windows-aarch64", "windows-x86_64")
 
-# Module-scoped declarations a binding's arguments can vary by. More optional
-# groups than this get only the none and all combinations.
-EXHAUSTIVE_GROUPS = 4
+# Programs whose reads get entries, each with the targets it is built for
+# (None: every target).
+SUBJECTS = (
+    ("src/compiler/btrc/BtrccMain.btrc", None),
+    ("src/compiler/btrc/cli/WindowsMain.btrc", ("windows-aarch64", "windows-x86_64")),
+    ("src/compiler/btrc/cli/MacOSMain.btrc", ("macos-arm64", "macos-x86_64")),
+)
+
 READ_TIMEOUT = 300
 WORKERS = 8
 
@@ -67,14 +74,65 @@ class HeaderRead:
         return (self.module, self.target, self.header, self.arguments)
 
 
+def _subject_reads(repository: str, subject: str, label: str, reader: str, sysroot: str | None) -> list[HeaderRead]:
+    """Every header read a strict compile of `subject` for `label` asks for, through `reader` and `sysroot`.
+
+    `sysroot` None spells the sysroot as the ${sysroot} mark, for computing keys without one."""
+    from ..python.application.pipeline import CompilationPipeline
+
+    row = next(row for row in TARGET_ROWS if row.label == label)
+    path = os.path.join(repository, subject)
+    with open(path, encoding="utf-8") as handle:
+        source = handle.read()
+    try:
+        resolved = CompilationPipeline().frontend.resolve(
+            source, path, resolve_natives=False, target=label, use_cache=False
+        )
+    except IncludeResolutionError:
+        # A subject that does not build for an unpinned target (the
+        # compiler on web) reads nothing there.
+        if label in PINNED:
+            raise
+        return []
+    plan = resolved.native_plan
+    roots = {package.name: package.root for package in plan.packages}
+    importer = NativeDeclarationImporter()
+    reads = []
+    for binding in plan.bindings:
+        if binding.language == "java":
+            continue
+        root = roots[binding.package]
+        marked = sysroot is None
+        command = importer._reader_arguments(
+            binding, plan, reader, row.triple, NativeHeaderDescriptions.SYSROOT if marked else sysroot
+        )
+        reads.append(
+            HeaderRead(
+                root=root,
+                module=NativeHeaderDescriptions.relative(binding.module, root),
+                target=row.triple,
+                header=NativeHeaderDescriptions.header_digest(binding.header),
+                command=tuple(command),
+                arguments=tuple(NativeHeaderDescriptions.arguments(command[1:], root, "" if marked else sysroot)),
+                sysroot="" if marked else sysroot,
+            )
+        )
+    return reads
+
+
 class NativeHeaderDescriptionSet:
     def __init__(self, repository_root: Path):
+        self._repository = repository_root
         self._stdlib = repository_root / "src" / "stdlib"
         self._importer = NativeDeclarationImporter()
 
     @staticmethod
     def rows():
         return list(TARGET_ROWS)
+
+    @staticmethod
+    def subjects(row) -> list[str]:
+        return [subject for subject, labels in SUBJECTS if labels is None or row.label in labels]
 
     @staticmethod
     def sysroot(row) -> str | None:
@@ -101,61 +159,6 @@ class NativeHeaderDescriptionSet:
             (sysroot / "usr" / "include" / "android").mkdir(parents=True, exist_ok=True)
             (sysroot / "usr" / "include" / "android" / "api-level.h").write_text("/* stub */\n", encoding="utf-8")
         return str(sysroot)
-
-    def reads(self, row, reader: str, sysroot: str | None) -> list[HeaderRead]:
-        """Every read a stdlib program for `row` can ask for, with the reader and sysroot given."""
-        target = PackageTarget.from_row(row)
-        sources = sorted(str(path) for path in self._stdlib.rglob("*.btrc"))
-        plan = NativeLinkPlan(target, (), ()).with_stdlib(str(self._stdlib), sources)
-        roots = {package.name: package.root for package in plan.packages}
-        argument_kinds = {"include-directory", "define", "pkg-config"}
-        reads = {}
-        for binding in plan.bindings:
-            if binding.language == "java":
-                continue
-            root = roots[binding.package]
-            module = os.path.realpath(binding.module)
-            scoped = [
-                declaration
-                for declaration in plan.declarations
-                if declaration.package == binding.package
-                and declaration.kind in argument_kinds
-                and declaration.selected_for(target)
-            ]
-            optional = [
-                declaration
-                for declaration in scoped
-                if declaration.modules and module not in {os.path.realpath(item) for item in declaration.modules}
-            ]
-            if len(optional) <= EXHAUSTIVE_GROUPS:
-                subsets = [
-                    set(chosen)
-                    for size in range(len(optional) + 1)
-                    for chosen in itertools.combinations(range(len(optional)), size)
-                ]
-            else:
-                subsets = [set(), set(range(len(optional)))]
-            for chosen in subsets:
-                inactive = {id(item) for index, item in enumerate(optional) if index not in chosen}
-                declarations = tuple(
-                    declaration for declaration in plan.declarations if id(declaration) not in inactive
-                )
-                variant = NativeLinkPlan(target, plan.packages, declarations)
-                marked = sysroot is None
-                command = self._importer._reader_arguments(
-                    binding, variant, reader, row.triple, NativeHeaderDescriptions.SYSROOT if marked else sysroot
-                )
-                read = HeaderRead(
-                    root=root,
-                    module=NativeHeaderDescriptions.relative(binding.module, root),
-                    target=row.triple,
-                    header=NativeHeaderDescriptions.header_digest(binding.header),
-                    command=tuple(command),
-                    arguments=tuple(NativeHeaderDescriptions.arguments(command[1:], root, "" if marked else sysroot)),
-                    sysroot="" if marked else sysroot,
-                )
-                reads.setdefault(read.key(), read)
-        return list(reads.values())
 
     @staticmethod
     def semantics(read: HeaderRead, required: bool = True) -> str | None:
@@ -213,7 +216,7 @@ class NativeHeaderDescriptionSet:
 
     def _collect(self, reader: str | None, stubs: Path):
         """Each row's expected reads, which rows this host can read, and which rows are stubbed."""
-        expected, readable, stubbed = {}, set(), set()
+        readable, stubbed, work = set(), set(), []
         for row in self.rows():
             if row.label in PINNED:
                 sysroot = self.sysroot(row) if reader else None
@@ -222,8 +225,21 @@ class NativeHeaderDescriptionSet:
                 sysroot = self.stub_sysroot(stubs, row) if reader else None
             if reader and sysroot is not None:
                 readable.add(row.triple)
-            expected[row.triple] = self.reads(row, reader or "", sysroot)
-        return expected, readable, stubbed
+            work.extend((subject, row, sysroot) for subject in self.subjects(row))
+        expected = {row.triple: {} for row in self.rows()}
+        with ProcessPoolExecutor(max_workers=WORKERS) as pool:
+            results = pool.map(
+                _subject_reads,
+                [str(self._repository)] * len(work),
+                [subject for subject, _, _ in work],
+                [row.label for _, row, _ in work],
+                [reader or ""] * len(work),
+                [sysroot for _, _, sysroot in work],
+            )
+            for (_, row, _), reads in zip(work, results, strict=True):
+                for read in reads:
+                    expected[row.triple].setdefault(read.key(), read)
+        return {triple: list(reads.values()) for triple, reads in expected.items()}, readable, stubbed
 
     @staticmethod
     def _read_all(reads: list[HeaderRead], stubbed: set[str]) -> dict[tuple, str]:
@@ -241,7 +257,13 @@ class NativeHeaderDescriptionSet:
             answers = self._read_all(reads, stubbed)
         written = []
         for root in self._package_roots():
-            kept = [entry for entry in self.load(root) if entry["target"] not in readable]
+            wanted = {read.key() for triple in expected for read in expected[triple] if read.root == root}
+            kept = [
+                entry
+                for entry in self.load(root)
+                if entry["target"] not in readable
+                and (entry["module"], entry["target"], entry["header"], tuple(entry["arguments"])) in wanted
+            ]
             fresh = [read.entry(answers[read.key()]) for read in reads if read.root == root and read.key() in answers]
             entries = kept + fresh
             path = Path(root) / NativeHeaderDescriptions.FILENAME

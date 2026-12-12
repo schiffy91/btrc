@@ -2,7 +2,7 @@
 
 Both compilers read the committed descriptions the same way (see "Header
 selection" in src/language/package-manifest.md), so their C must match. A
-target the descriptions do not cover still needs a reader.
+read the descriptions do not cover still needs a reader.
 """
 
 from __future__ import annotations
@@ -68,11 +68,12 @@ def test_both_compilers_read_the_committed_descriptions_without_a_reader(semanti
     assert output.read_text(encoding="utf-8") == selfhost.stdout
 
 
-def test_a_target_without_descriptions_still_needs_a_reader(semantic_btrcc, tmp_path):
-    source = tmp_path / "Exists.btrc"
-    source.write_text(PROGRAM, encoding="utf-8")
+def test_a_read_without_descriptions_still_needs_a_reader(semantic_btrcc, tmp_path):
+    """The descriptions cover the compilers' own reads; a GUI program's Win32 reads are not among them."""
+    source = tmp_path / "Window.btrc"
+    source.write_text("import Library.UI.Native;\nint main() { GUI.initialize(); return 0; }\n", encoding="utf-8")
     reference, selfhost = compile_both(
-        semantic_btrcc, source, "linux-aarch64", without_reader(tmp_path), tmp_path / "Exists.c"
+        semantic_btrcc, source, "windows-x86_64", without_reader(tmp_path), tmp_path / "Window.c"
     )
     for result in (reference, selfhost):
         assert result.returncode != 0

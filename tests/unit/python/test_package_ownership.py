@@ -150,14 +150,13 @@ def test_native_gui_selects_the_uikit_provider_on_ios(tmp_path, package_compile,
     ("target", "label"), [("windows-x86_64", "windows-x86_64"), ("windows-arm64", "windows-aarch64")]
 )
 def test_native_gui_selects_the_win32_provider_on_windows(tmp_path, package_compile, target, label):
-    """The Windows rows select GUI/Windows. Without a reader for the row, its Win32 bindings read the
-    MinGW headers' committed descriptions (btrc.headers), so the program compiles from any host."""
+    """The Windows rows select GUI/Windows, whose Win32 bindings read the row's MinGW headers."""
     source = tmp_path / "Main.btrc"
     source.write_text("import Library.UI.Native;\nint main() { GUI.initialize(); return 0; }\n")
     successful, diagnostic, emitted = package_compile(source, target=target)
-    assert successful, diagnostic
+    assert not successful and emitted == ""
     assert "no provider" not in diagnostic
-    assert "UI/Native/Tray/Windows/Win32Tray.h" in emitted.replace("\\", "/")
+    assert f"native imports for {label} require BTRC_NATIVE_TARGET" in diagnostic
 
 
 def test_source_provider_applies_to_compilation_entrypoint(tmp_path, package_compile):
