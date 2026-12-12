@@ -239,6 +239,21 @@ def test_descendants_die_with_the_program_even_holding_its_stderr(built, tmp_pat
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the child subreaper is Linux's")
+def test_an_orphan_that_dies_while_the_program_runs_leaves_no_zombie_in_its_group(built, tmp_path):
+    # The killed group's sleep is re-parented to the supervisor when its shell
+    # dies. Under init, kill -0 on the group then fails; it must here too.
+    probe = (
+        "setsid /bin/sh -c 'sleep 30 & wait' & group=$!; sleep 0.3; "
+        "kill -0 -- -$group && echo alive; kill -9 -- -$group; wait $group; sleep 0.5; "
+        "if kill -0 -- -$group 2>/dev/null; then echo left; else echo gone; fi"
+    )
+    completed = supervise(built, tmp_path, "/bin/sh", "-c", probe, environment=[f"PATH={os.environ['PATH']}"])
+    # The shell may report the killed job on stderr before the status line.
+    assert completed.stderr.rpartition(STATUS_PREFIX)[2].startswith(b"exit 0 ")
+    assert completed.stdout == b"alive\ngone\n"
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the child subreaper is Linux's")
 def test_a_descendant_that_leaves_the_session_is_still_reaped(built, tmp_path):
     marker = tmp_path / "escaped"
     escape = f"setsid sh -c 'sleep 2; touch {shlex.quote(str(marker))}' </dev/null >/dev/null 2>&1 &"

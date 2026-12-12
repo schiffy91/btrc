@@ -545,7 +545,9 @@ def test_grouped_interfaces_share_cache_and_invalidation(tmp_path, request, monk
     if change == "split":
         data["strict_imports"] = False
     cold = _reference_grouped(data, root, split=change == "split")
-    assert len(cold["writes"]) == 4  # two source groups, inline stdlib, native
+    # Two source groups and the inline stdlib: natives no group owns have no
+    # record, and are digested on every build.
+    assert len(cold["writes"]) == 3
     data["records"] = cold["records"]
     if change == "body":
         data["lines"][0][2] = data["lines"][0][2].replace("return 7", "return 8")
@@ -581,12 +583,13 @@ def test_grouped_interfaces_share_cache_and_invalidation(tmp_path, request, monk
     expected = _reference_grouped(data, root, split=change == "split")
     changed = change in {"signature", "native", "stdlib", "other"}
     assert (cold["digest"] != expected["digest"]) == changed
+    # Unowned natives and ungrouped declarations are rendered on every build.
     if change in {"none", "move", "split"}:
         assert not expected["writes"]
-        assert rendered == ["generatedValue"]
+        assert rendered == ["nativeValue", "generatedValue"]
     if change == "body":
         assert len(expected["writes"]) == 1
-        assert rendered == ["answer", "generatedValue"]
+        assert rendered == ["answer", "nativeValue", "generatedValue"]
     if change == "no-cache":
         assert not expected["writes"]
         assert len(rendered) == 5

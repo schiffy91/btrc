@@ -1,0 +1,62 @@
+// BTRC_TEST_REQUIRES: gpu
+/* GPUReadback.wait blocks on the fence that ends the copy, so a caller that
+ * must have the bytes now (GUI.capture on the shim provider) needs no sleep
+ * and poll loop. A readback that is not MAPPING returns its state at once:
+ * ENCODED before its batch is submitted, CLOSED after close. Runs on
+ * whichever GPU backend the host has; with none it exits 77. */
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUReadback;
+import Library.GPU.GPURenderPass;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+
+string stateName(GPUReadbackState state) {
+	switch (state) {
+		case GPU_READBACK_ENCODED: return "encoded";
+		case GPU_READBACK_MAPPING: return "mapping";
+		case GPU_READBACK_READY: return "ready";
+		case GPU_READBACK_FAILED: return "failed";
+		case GPU_READBACK_CLOSING: return "closing";
+		default: return "closed";
+	}
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+
+	var source = new GPUBuffer<int>(device, 16, GPU_BUFFER_DEVICE);
+	var values = new Array<int>(16);
+	for (int index = 0; index < 16; index++) { values.set(index, index * 7); }
+	source.write(values);
+	var batch = GPUCommandBatch.begin(device);
+	var buffer = GPUReadback.ofBuffer(batch, source, 8, 16);
+	print(f"buffer before submit: {stateName(buffer.wait(0))}");
+	print(f"buffer submit: {buffer.submit()}");
+	print(f"buffer waited: {stateName(buffer.wait(10000))}");
+	Bytes bytes = buffer.takeBytes();
+	print(f"buffer bytes: {bytes.length} first {bytes.get(0)} last {bytes.get(12)}");
+	print(f"after take: {stateName(buffer.wait(10000))}");
+
+	var texture = GPUTexture2D.create(device, 3, 2, GPU_FORMAT_BGRA8_UNORM, GPU_TEXTURE_USE_RENDER_TARGET + GPU_TEXTURE_USE_COPY_SOURCE);
+	var drawn = GPUCommandBatch.begin(device);
+	var pass = drawn.beginRenderPass(GPURenderTargets().color(texture, GPU_LOAD_CLEAR, 0.0, 0.0, 1.0, 1.0));
+	pass.end();
+	var pixels = GPUReadback.ofTexture(drawn, texture);
+	/* The owner submits the batch; wait() picks up its fence without submit(). */
+	var fence = drawn.submit();
+	print(f"texture waited: {stateName(pixels.wait(10000))}");
+	Image image = pixels.takeImage();
+	print(f"texture image: {image.width}x{image.height} first {image.data[0]} {image.data[1]} {image.data[2]} {image.data[3]}");
+	fence.close();
+	device.close();
+	print("PASS: test_gpu_readback_wait");
+	return 0;
+}

@@ -72,6 +72,9 @@ class Arm64EvidenceTests(unittest.TestCase):
                 # source; compiling the complete compiler belongs to CI.
                 command = list(command)
                 command[command.index(str(ROOT / "src/compiler/btrc/cli/WindowsMain.btrc"))] = str(probe)
+                # The stdlib the compiler imports reads C headers for the row.
+                self.assertEqual(env["BTRC_NATIVE_TARGET"], "aarch64-w64-windows-gnu")
+                self.assertTrue(Path(env["BTRC_NATIVE_SYSROOT"], "include/any-windows-any/windows.h").is_file())
                 return run(command, cwd=cwd, env=env, timeout=timeout)
             self.assertEqual(command[:2], ["zig", "cc"])
             self.assertEqual(command[command.index("-target") + 1], TARGET)
@@ -168,7 +171,7 @@ class Arm64EvidenceTests(unittest.TestCase):
         evidence = Evidence(self.root, "zig")
         result = Result(3, b"output", b"exact diagnostic", False)
         with patch("tests.targets.windows_toolchain.arm64.run_process", return_value=result) as command_run:
-            with self.assertRaisesRegex(RuntimeError, "exited 3"):
+            with self.assertRaisesRegex(RuntimeError, "(?s)exited 3.*probe.stderr ---\nexact diagnostic$"):
                 evidence.run(["zig"], "probe", timeout=7)
             self.assertEqual(command_run.call_args.kwargs["timeout"], 7)
         self.assertEqual((self.root / "probe.stderr").read_bytes(), b"exact diagnostic")

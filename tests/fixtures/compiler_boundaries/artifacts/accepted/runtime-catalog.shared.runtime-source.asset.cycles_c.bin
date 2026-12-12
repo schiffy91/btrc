@@ -1,15 +1,17 @@
 /* btrc-runtime-helper:begin __btrc_arc_callback_types */
-/* Type-erased ARC metadata shared by ownership paths. */
+/* Type-erased ARC metadata shared by ownership paths. Macro parameters use
+ * reserved names: this helper is always emitted, and the reference compiler
+ * reads its text for the type names it keeps alive. */
 #ifdef BTRC_SINGLE_THREADED
 typedef int __btrc_arc_count;
-#define __BTRC_ARC_AT(T) T
-#define __BTRC_AL(p, mo) (*(p))
-#define __BTRC_AS(p, v, mo) ((void)(*(p) = (v)))
+#define __BTRC_ARC_AT(__btrc_t) __btrc_t
+#define __BTRC_AL(__btrc_p, __btrc_mo) (*(__btrc_p))
+#define __BTRC_AS(__btrc_p, __btrc_v, __btrc_mo) ((void)(*(__btrc_p) = (__btrc_v)))
 #else
 typedef _Atomic int __btrc_arc_count;
-#define __BTRC_ARC_AT(T) _Atomic(T)
-#define __BTRC_AL(p, mo) atomic_load_explicit((p), (mo))
-#define __BTRC_AS(p, v, mo) atomic_store_explicit((p), (v), (mo))
+#define __BTRC_ARC_AT(__btrc_t) _Atomic(__btrc_t)
+#define __BTRC_AL(__btrc_p, __btrc_mo) atomic_load_explicit((__btrc_p), (__btrc_mo))
+#define __BTRC_AS(__btrc_p, __btrc_v, __btrc_mo) atomic_store_explicit((__btrc_p), (__btrc_v), (__btrc_mo))
 #endif
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
@@ -2002,6 +2004,10 @@ static inline void __btrc_arc_release_leaf_obj(void* object, int edge) {
             exit(1);
         }
     }
+    /* Pinned across the decrement: once it lands another thread may drop the
+     * last reference, and the destroyer waits for pins to clear before it frees,
+     * so the witness check after the decrement reads live memory. */
+    atomic_fetch_add_explicit(&header->pin_lock, 1u, memory_order_acq_rel);
     int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_seq_cst);
     if (prev_rc <= 0) {
         fprintf(stderr, "btrc: reference count underflow\n");
@@ -2028,6 +2034,7 @@ static inline void __btrc_arc_release_leaf_obj(void* object, int edge) {
         atomic_fetch_and_explicit(&header->witness_root, (unsigned char)~1u, memory_order_relaxed);
         __btrc_arc_bump_epoch();
     }
+    atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
 #endif
 }
 
@@ -2546,13 +2553,21 @@ static inline int __btrc_arc_release(
             || !atomic_load_explicit(&__btrc_arc_snapshotting, memory_order_acquire)) {
         int cur = atomic_load_explicit(&header->rc, memory_order_relaxed);
         int erc = atomic_load_explicit(&header->edge_rc, memory_order_relaxed);
-        if (cur > erc + 1
-                && atomic_load_explicit(&header->state, memory_order_acquire) == __BTRC_ARC_LIVE
+        /* Pinned across the decrement: once it lands another thread may drop
+         * the last reference, and the destroyer waits for pins to clear before
+         * it frees, so the edge and witness reads after the decrement read
+         * live memory. */
+        int pinned = cur > erc + 1
+                && atomic_load_explicit(&header->state, memory_order_acquire) == __BTRC_ARC_LIVE;
+        if (pinned)
+            atomic_fetch_add_explicit(&header->pin_lock, 1u, memory_order_acq_rel);
+        if (pinned
                 && atomic_compare_exchange_strong_explicit(
                     &header->rc, &cur, cur - 1,
                     memory_order_seq_cst, memory_order_relaxed)) {
             int erc2 = atomic_load_explicit(&header->edge_rc, memory_order_seq_cst);
             if (cur - 1 > erc2) {
+                atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
                 return 0;
             }
             if (!runtime_type->visit) {
@@ -2560,6 +2575,7 @@ static inline int __btrc_arc_release(
                     atomic_fetch_and_explicit(&header->witness_root, (unsigned char)~1u, memory_order_relaxed);
                     __btrc_arc_bump_epoch();
                 }
+                atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
                 return 0;
             }
             __btrc_tls_record* tls_r = &__btrc_tls;
@@ -2579,12 +2595,15 @@ static inline int __btrc_arc_release(
                 do_suspect = 1;
             }
             __btrc_arc_obj_unlock(object);
+            atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
             if (do_suspect)
                 __btrc_arc_maybe_suspect_pinned(object, runtime_type, stripe_r);
             __btrc_arc_mutator_leave(stripe_r);
             if (tls_r->arc_deferred_head) __btrc_arc_drain_deferred(0);
             return 0;
         }
+        if (pinned)
+            atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
     }
     __btrc_tls_record* tls = &__btrc_tls;
     size_t stripe = __btrc_arc_stripe_for(tls);
@@ -2726,18 +2745,18 @@ static inline int __btrc_arc_release_acyclic(
     return 0;
 #else
     if (!runtime_type->visit) {
+        /* Once the decrement lands another thread may free the object, so the
+         * fast path touches nothing after it. It runs only when the release
+         * cannot leave a witness root to clear: no heap edges and no witness
+         * bit. Anything else takes the locked path below. */
         int cur = atomic_load_explicit(&header->rc, memory_order_relaxed);
         if (cur > 1
                 && atomic_load_explicit(&header->edge_rc, memory_order_relaxed) == 0
+                && !(atomic_load_explicit(&header->witness_root, memory_order_seq_cst) & 1u)
                 && atomic_load_explicit(&header->state, memory_order_acquire) == __BTRC_ARC_LIVE
                 && atomic_compare_exchange_strong_explicit(
                     &header->rc, &cur, cur - 1,
                     memory_order_seq_cst, memory_order_relaxed)) {
-            if ((atomic_load_explicit(&header->witness_root, memory_order_seq_cst) & 1u)
-                    && cur - 1 <= atomic_load_explicit(&header->edge_rc, memory_order_acquire)) {
-                atomic_fetch_and_explicit(&header->witness_root, (unsigned char)~1u, memory_order_relaxed);
-                __btrc_arc_bump_epoch();
-            }
             return 0;
         }
     }
@@ -2750,6 +2769,10 @@ static inline int __btrc_arc_release_acyclic(
             fprintf(stderr, "btrc: release of non-live managed object\n");
             exit(1);
         }
+        /* Pinned across the decrement: once it lands another thread may drop the
+         * last reference, and the destroyer waits for pins to clear before it frees,
+         * so the witness check after the decrement reads live memory. */
+        atomic_fetch_add_explicit(&header->pin_lock, 1u, memory_order_acq_rel);
         int prev_rc = atomic_fetch_sub_explicit(&header->rc, 1, memory_order_seq_cst);
         if (prev_rc <= 0) {
             fprintf(stderr, "btrc: reference count underflow\n");
@@ -2776,6 +2799,7 @@ static inline int __btrc_arc_release_acyclic(
             atomic_fetch_and_explicit(&header->witness_root, (unsigned char)~1u, memory_order_relaxed);
             __btrc_arc_bump_epoch();
         }
+        atomic_fetch_sub_explicit(&header->pin_lock, 1u, memory_order_release);
         __btrc_arc_mutator_leave(stripe);
         if (tls->arc_deferred_head) __btrc_arc_drain_deferred(0);
         return 0;

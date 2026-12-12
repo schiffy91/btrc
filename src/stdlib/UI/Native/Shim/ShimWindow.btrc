@@ -1,6 +1,5 @@
 import Library.UI.Native.Shim.Features;
 import Library.Interop.Callback;
-import Library.Core.Time.Timer;
 import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
@@ -774,13 +773,11 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget,
 		renderer.finishDrawing();
 		var readback = GPUReadback.create(renderer, 268435200, null);
 		if (!readback.submit()) { throw "Cannot submit native capture: " + readback.error(); }
-		var deadline = Timer();
-		deadline.start();
-		while (readback.poll() != GPU_READBACK_READY) {
-			if (readback.state() == GPU_READBACK_FAILED) { throw "Native capture failed: " + readback.error(); }
-			if (deadline.elapsedMillis() > 5000.0) { readback.close(); throw "Native capture timed out"; }
-			Timer.sleepMillis(1);
-		}
+		/* The frame is ready when its present fence signals: wait on that
+		 * instead of polling around a sleep. */
+		var reached = readback.wait(5000);
+		if (reached == GPU_READBACK_FAILED) { throw "Native capture failed: " + readback.error(); }
+		if (reached != GPU_READBACK_READY) { readback.close(); throw "Native capture timed out"; }
 		var image = readback.takeImage();
 		if (!capture) { btrcShimWindowShowPicture(self._window, image.data, image.width, image.height); return null; }
 		/* A capture is what a person sees: the drawn content with GTK's controls over it. */

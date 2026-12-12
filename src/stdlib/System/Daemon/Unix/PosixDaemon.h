@@ -1,6 +1,13 @@
 #ifndef BTRC_SYSTEM_DAEMON_POSIX_H
 #define BTRC_SYSTEM_DAEMON_POSIX_H
 
+/* glibc hides O_CLOEXEC, O_NOFOLLOW, lstat and realpath under strict C11.
+ * The package manifest defines _GNU_SOURCE for Linux ahead of every include;
+ * this covers a translation unit that includes the header first on its own. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE 1
+#endif
+
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>

@@ -1,0 +1,8 @@
+buffer before submit: encoded
+buffer submit: true
+buffer waited: ready
+buffer bytes: 16 first 14 last 35
+after take: closed
+texture waited: ready
+texture image: 3x2 first 0 0 255 255
+PASS: test_gpu_readback_wait

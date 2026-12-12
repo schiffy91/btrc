@@ -24,12 +24,12 @@ int main() {
 	Expect.strEq(UIThemeTokens.named("no-such-theme").name, "studio-dark");
 	Expect.isTrue(!UIThemeTokens.named("system").isDark && UIThemeTokens.named("system", SystemAppearance(COLOR_SCHEME_DARK)).isDark, "system follows the reading");
 
-	var plain = UITomlDocument.parse(document(""), "plain.ui.toml");
+	var plain = UITOMLDocument.parse(document(""), "plain.ui.toml");
 	Expect.strEq(plain.themeTokens().name, "glass-dark");
 	Expect.isTrue(plain.themeTokens().semantic.translucent && plain.hardCodedColors().isEmpty(), "the window's built-in theme");
 
 	string themed = "[theme]\nname = \"probe\"\nprimary = \"#ff2d55\"\nradius = 10\n\n[theme.tokens]\nmeter = { light = \"accent.success\", dark = \"#30d158\" }\n\n[slots.cell]\ntint = \"#ff3b30\"\ntitle = \"#bad\"\nshades = [\"accent.primary\", \"oklch(0.7 0.1 30)\"]\n";
-	var doc = UITomlDocument.parse(document(themed), "themed.ui.toml");
+	var doc = UITOMLDocument.parse(document(themed), "themed.ui.toml");
 	UIThemeTokens tokens = doc.themeTokens();
 	Expect.strEq(tokens.name, "probe");
 	Expect.isTrue(tokens.isDark && tokens.semantic.translucent && tokens.radiusMd == 10.0, "[theme] over glass-dark");
@@ -42,7 +42,7 @@ int main() {
 
 	bool rejected = false;
 	try {
-		UITomlDocument.parse(document("[theme]\nprimery = \"#ff0000\"\n"), "typo.ui.toml");
+		UITOMLDocument.parse(document("[theme]\nprimery = \"#ff0000\"\n"), "typo.ui.toml");
 	} catch (string error) {
 		rejected = error == "typo.ui.toml:12: theme.primery: unknown theme key";
 	}

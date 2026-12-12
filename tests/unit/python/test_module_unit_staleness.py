@@ -807,10 +807,9 @@ def test_changed_instance_set_invalidates_template_units(compiler: str, files, o
     assert len(templates) == 1
     assert incremental.units[templates[0]] != cold.units[templates[0]]
     assert cold.lowered >= 3
-    # The reference's whole-program facts key conservatively invalidates every
-    # group. btrcc keys each group by the program facts it reads, so only the
-    # edited group and the template group whose instance set moved relower.
-    _lowered(incremental, 2 if compiler == "btrc" else cold.lowered)
+    # Each group is keyed by the program facts it reads, so only the edited
+    # group and the template group whose instance set moved relower.
+    _lowered(incremental, 2)
 
 
 _DEPENDENT_INSTANCE_PROGRAM = {

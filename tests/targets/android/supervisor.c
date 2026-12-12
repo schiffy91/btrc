@@ -21,7 +21,8 @@
  * The supervisor waits for PROGRAM and, at the deadline, kills its process
  * group. It then kills every remaining descendant: on Linux it is a child
  * subreaper, so a descendant that leaves the process group is re-parented to
- * it instead of escaping. When the relayed pipes reach end of file -- no
+ * it instead of escaping. While the program runs, the supervisor reaps those
+ * orphans as they die, as init would. When the relayed pipes reach end of file -- no
  * process of the run holds them any more -- the supervisor appends one status
  * line to its standard error and exits 0:
  *
@@ -152,6 +153,26 @@ static void on_child(int number) {
         (void)ignored;
     }
     errno = saved;
+}
+
+/* Reap every child that has ended: the program, whose status goes to `status`,
+ * and the orphans re-parented to this subreaper, as init would. An unreaped
+ * orphan stays a zombie in its process group, so a program that checks a
+ * group it killed with kill(-group, 0) would still find it there. Returns
+ * `child` once the program is reaped, 0 while it runs, -1 on an error. */
+static pid_t reap_ended(pid_t child, int *status) {
+    for (;;) {
+        int raw = 0;
+        pid_t reaped = waitpid(-1, &raw, WNOHANG);
+        if (reaped == child) {
+            *status = raw;
+            return child;
+        }
+        if (reaped > 0 || (reaped < 0 && errno == EINTR)) {
+            continue;
+        }
+        return reaped;
+    }
 }
 
 /* Relay what the program's stderr pipe holds; 1 at end of file. */
@@ -588,12 +609,12 @@ int main(int argc, char **argv) {
     int end_of_file = 0;
     int broken = 0;
     while (!finished) {
-        pid_t reaped = waitpid(child, &status, WNOHANG);
+        pid_t reaped = reap_ended(child, &status);
         if (reaped == child) {
             finished = 1;
             break;
         }
-        if (reaped < 0 && errno != EINTR) {
+        if (reaped < 0) {
             capture_free(&out_cap);
             capture_free(&err_cap);
             return fail("waitpid");

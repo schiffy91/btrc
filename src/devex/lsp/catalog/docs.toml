@@ -11992,6 +11992,11 @@ name = "takeImage"
 doc = "RGBA pixels of an eight-bit color frame or texture; closes the readback."
 
 [[members]]
+type = "GPUReadback"
+name = "wait"
+doc = "Blocks for at most the limit while the copy is MAPPING, on the fence that signals its end (for a frame: the present fence), then returns poll(). MAPPING means the time ran out; the copy keeps running and can be waited on again. Any other state returns at once."
+
+[[members]]
 type = "GPURenderPass"
 name = "device"
 doc = "Returns the GPU device that owns this resource."

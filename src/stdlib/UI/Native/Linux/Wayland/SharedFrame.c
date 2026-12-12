@@ -426,6 +426,9 @@ static Buffer *bufferFor(BtrcLinuxFrameView *view, const BtrcDmaBufFrame *frame)
         destroyObject(wire, &buffer->object);
         return NULL;
     }
+    /* Newest first: with `used` still 0 the new buffer was the oldest, and
+     * past BUFFER_LIMIT evict() freed it before the caller attached it. */
+    buffer->used = ++view->clock;
     evict(view);
     return buffer;
 }

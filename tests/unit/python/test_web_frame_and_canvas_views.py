@@ -7,7 +7,7 @@ No test here runs a browser. Three things are checked instead:
   for the page's message event;
 - both C files compile under strict flags for the host, and with emcc when it is on PATH;
 - when emcc and node are on PATH, the page's own JavaScript (the EM_JS bodies) runs under node
-  against a recording stand-in for the DOM (tests/native/gui/web_views/FakePage.js).
+  against a recording stand-in for the DOM (tests/native/web_views/FakePage.js).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 NATIVE = REPO / "src/stdlib/UI/Native"
-PROGRAMS = REPO / "tests/native/gui/web_views"
+PROGRAMS = REPO / "tests/native/web_views"
 STRICT = ["-std=c11", "-Wall", "-Wextra", "-Werror"]
 
 FRAME_HOOKS = """
@@ -149,7 +149,9 @@ def _overlay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _compile_and_link_host(source_path: Path, tmp_path: Path, name: str) -> Path:
-    source = source_path.read_text(encoding="utf-8")
+    # A program names the Web provider's modules as the standard library does;
+    # the overlay serves them as DomHost.
+    source = source_path.read_text(encoding="utf-8").replace("Library.UI.Native.Web.", "Library.UI.Native.DomHost.")
     main_btrc = tmp_path / f"{name}.btrc"
     main_btrc.write_text(source, encoding="utf-8")
     result = Compiler().compile(
