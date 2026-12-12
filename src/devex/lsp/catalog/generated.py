@@ -2188,6 +2188,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("kindName", "string", "method", (("UIMonkeyActionKind", "kind"),), "Returns the canonical lowercase string label for an action kind."),
     )),
     ("UITelemetry", (
+        BuiltinMemberSpec("addSection", "void", "method", (("IUITelemetrySection", "section"),), "addSection"),
         BuiltinMemberSpec("start", "bool", "method", (), "Starts the background 5 ms hitch watchdog and Metal telemetry hooks."),
         BuiltinMemberSpec("stop", "void", "method", (), "Stops the background hitch watchdog and releases its resources cleanly."),
         BuiltinMemberSpec("isRunning", "bool", "method", (), "Reports whether the telemetry watchdog and GPU frame hooks are active."),

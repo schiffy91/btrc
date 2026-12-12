@@ -1,4 +1,4 @@
-btrc-symbols 1 3e7da31e-6235212-425
+btrc-symbols 1 005ba30e-6237085-425
 ACCESSIBLE_ACTION_CANCEL	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_DECREMENT	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_FOCUS	UI/Native/AccessibilityTree.btrc
@@ -1458,6 +1458,7 @@ IUIStringItemBuilder	UI/Declarative/UINode.btrc
 IUISurfaceChild	UI/Render/UISurface.btrc
 IUISurfaceContent	UI/Render/UISurface.btrc
 IUISurfaceInput	UI/Render/UISurface.btrc
+IUITelemetrySection	UI/Native/UITelemetry.btrc
 IUITemplateBindingSource	UI/Declarative/UIBindings.btrc
 IUITextMeasure	UI/Layout/IUITextMeasure.btrc
 IUSBFunction	Hardware/USB/USBVirtualDevice.btrc
