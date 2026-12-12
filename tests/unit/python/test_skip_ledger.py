@@ -466,6 +466,31 @@ def test_the_ci_runner_manifests_explain_their_recorded_skips(runner):
     assert manifest.classify("tests/unit/python/test_cases.py::test_x", "requires the native Windows CRT") is None
 
 
+@pytest.mark.parametrize("runner", ["linux", "linux-devcontainer", "macos", "macos-hosted"])
+def test_bundle_coverage_is_specific_to_the_host_tool_and_case(runner):
+    manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json")
+    prefix = "tests/unit/python/test_btrc_build_packaging.py::"
+    signing = "macOS bundles are signed with codesign on a macOS host"
+    appdir = "Linux bundles read libraries with ldd on a Linux host"
+    for case in (
+        "test_macos_bundle_relinks_signs_verifies_and_launches",
+        "test_macos_bundle_rejects_a_plist_that_disagrees_with_the_manifest",
+    ):
+        rule = manifest.classify(prefix + case, signing)
+        if runner.startswith("linux"):
+            assert rule and rule.covered_by == ("macos-hosted",)
+        else:
+            assert rule is None
+        assert manifest.classify(prefix + case, appdir) is None
+    case = prefix + "test_linux_appdir_bundles_libraries_in_an_fhs_tree"
+    rule = manifest.classify(case, appdir)
+    if runner.startswith("macos"):
+        assert rule and rule.covered_by == ("linux-devcontainer",)
+    else:
+        assert rule is None
+    assert manifest.classify(case, signing) is None
+
+
 def test_hosted_linux_windows_exceptions_do_not_admit_other_cases_or_reasons():
     manifest = ExpectedSkipManifest.load(MANIFEST_ROOT / "linux-hosted.json")
     assert len(HOSTED_LINUX_WINDOWS_SKIPS) == 14

@@ -5,6 +5,22 @@
   "description": "A physical Linux desktop outside any container (NixOS, x86_64): `.github/ci/headless-gate.sh nix develop --command make NIX= test`. That script runs the gate headless, so that no test reaches the desktop session it is started from: DISPLAY and WAYLAND_DISPLAY unset, a private XDG_RUNTIME_DIR, and none of the caller's environment (started from inside another Nix shell, a build would compile against that shell's CPATH). Classified on 2026-11-17 from this host's runs at 7463a68e. The parallel suite skips 4,535: 4,344 are the platform, SDK and provider skips of a Linux host, which linux-devcontainer.json documents and whose rules are repeated here unchanged; 186 are Linux GUI cases that have no display; four are audio cases that have no sound device; one is the real-desktop session check. The E40 burst stage skips 48, all macOS-only, and the bootstrap none. This qualifies the headless gate only. The check of a real X11 and Wayland session, which this runner alone can run and which linux-devcontainer.json expects of it, is not run by that gate and has no covering runner here: it stays awaiting (.github/ci/tiers.toml, hardware entry linux-desktop).",
   "rules": [
     {
+      "id": "macos-bundle-codesign",
+      "files": [
+        "tests/unit/python/test_btrc_build_packaging.py"
+      ],
+      "nodes": [
+        "*::test_macos_bundle_relinks_signs_verifies_and_launches",
+        "*::test_macos_bundle_rejects_a_plist_that_disagrees_with_the_manifest"
+      ],
+      "reason": "^macOS bundles are signed with codesign on a macOS host$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Signing and checking an app bundle requires codesign on macOS."
+    },
+    {
       "id": "drawn-ui-cross-toolchains",
       "files": [
         "tests/unit/python/test_ui_drawn_compile.py"

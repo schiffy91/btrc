@@ -5,6 +5,22 @@
   "description": "CI's Linux shards and `make linux-ci`, inside the podman devcontainer, classified from CI run 36898564273 on cf28fe7 (2026-10-01): the unit shard skips 3,108 and the btrc shard 34; the corpus, bootstrap and eight strict-C11 shards skip none. About 2,950 are macOS-only native interop. Rules marked 'Delete this rule once stage4/tools-ci ...' expire when that lane's dev-shell tools land (lldb, pugixml, sqlite, BTRC_NATIVE_PROVIDER_CC/CXX). Every covered_by macOS claim was checked against macOS run 36898564246's unit and btrc reports, and again (as macos-hosted) against macOS run 37110991739 in Stage 38. Every shard runs under .github/ci/virtual-display.sh (Xvfb and Mesa lavapipe), so the Linux GUI and GPU compute-adapter tests run and their skips are no longer expected. Its macOS coverage names macos-hosted, the runner macos.yml reports as since Stage 38 (CL-R-36), so every claim is checked against hosted reports on each push; the acceptance Mac runs a superset.",
   "rules": [
     {
+      "id": "macos-bundle-codesign",
+      "files": [
+        "tests/unit/python/test_btrc_build_packaging.py"
+      ],
+      "nodes": [
+        "*::test_macos_bundle_relinks_signs_verifies_and_launches",
+        "*::test_macos_bundle_rejects_a_plist_that_disagrees_with_the_manifest"
+      ],
+      "reason": "^macOS bundles are signed with codesign on a macOS host$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Signing and checking an app bundle requires codesign on macOS."
+    },
+    {
       "id": "drawn-ui-cross-toolchains",
       "files": [
         "tests/unit/python/test_ui_drawn_compile.py"
