@@ -62,9 +62,11 @@ def font():
 
 
 def session(*command, timeout=120):
+    # These probes address the built-in provider's AT-SPI objects and
+    # text-input-v3 seat. A Wayland display alone can also select GTK or Qt.
     return subprocess.run(
         [str(SESSION), "--wayland", "--", *map(str, command)],
-        env=wayland_session_env(),
+        env={**wayland_session_env(), "BTRC_UI_TOOLKIT": "wayland"},
         capture_output=True,
         text=True,
         timeout=timeout,
