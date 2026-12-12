@@ -6,8 +6,8 @@
 //!     import Library.System.Process.ChildProcess;
 //!     import Library.System.Process.Command;
 //!
-//!     Command echo = Command("/bin/echo").arg("two words").flag("-x", "it's");
-//!     if (echo.render() != "/bin/echo 'two words' -x 'it'\\''s'") { return 1; }
+//!     Command echo = Command("echo").arg("two words").flag("-x", "it's");
+//!     if (echo.render() != "echo 'two words' -x 'it'\\''s'") { return 1; }
 //!     ExecResult result = ChildProcess.run(echo.command, echo.arguments);
 //!     if (result.stdout() != "two words -x it's\n") { return 1; }
 
