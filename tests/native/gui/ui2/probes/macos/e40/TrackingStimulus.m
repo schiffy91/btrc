@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <assert.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -9,8 +10,8 @@ static unsigned postedCount, receipts, delivered;
 static CGEventType postedTypes[64];
 static CGPoint postedPoints[64];
 static int64_t postedIdentities[64];
-static void interceptedPost(CGEventTapLocation tap, CGEventRef event) {
-    assert(tap == kCGHIDEventTap && event && postedCount < 64);
+static void interceptedPost(pid_t pid, CGEventRef event) {
+    assert(pid == getpid() && event && postedCount < 64);
     postedTypes[postedCount] = CGEventGetType(event);
     postedPoints[postedCount] = CGEventGetLocation(event);
     postedIdentities[postedCount++] = CGEventGetIntegerValueField(event, kCGEventSourceUserData);
@@ -18,9 +19,9 @@ static void interceptedPost(CGEventTapLocation tap, CGEventRef event) {
 }
 
 /* Exercise the actual scheduler; no system input-posting call may be linked. */
-#define CGEventPost interceptedPost
+#define CGEventPostToPid interceptedPost
 #include "Tracking.m"
-#undef CGEventPost
+#undef CGEventPostToPid
 
 unsigned long long e40LoadNow(void) { return testNow; }
 void e40LoadReceipt(int kind, long long sequence, unsigned long long due, int bytes) {

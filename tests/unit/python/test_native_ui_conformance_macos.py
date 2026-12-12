@@ -9,6 +9,8 @@ session's display.
 import platform
 import subprocess
 import sys
+import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -69,20 +71,24 @@ class MacOSConformancePrograms:
             pytest.skip(MACOS_ONLY)
         NativeBindingPackage.require_reader()
         font = next((str(path) for path in FONTS if path.is_file()), "")
-        return subprocess.run(
-            [str(self.program(request, frontend, sanitized)), argument],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            env={
-                **apple_environment(),
-                "ASAN_OPTIONS": "detect_leaks=0",
-                "UBSAN_OPTIONS": "halt_on_error=1",
-                "BTRC_CONFORMANCE_FONT": font,
-                "BTRC_CONFORMANCE_WEB": str(SUITE / "web"),
-                **({"BTRC_CONFORMANCE_TRACE": "1"} if traced else {}),
-            },
-        )
+        program = self.program(request, frontend, sanitized)
+        environment = {
+            **apple_environment(),
+            "ASAN_OPTIONS": "detect_leaks=0",
+            "UBSAN_OPTIONS": "halt_on_error=1",
+            "BTRC_CONFORMANCE_FONT": font,
+            "BTRC_CONFORMANCE_WEB": str(SUITE / "web"),
+            **({"BTRC_CONFORMANCE_TRACE": "1"} if traced else {}),
+        }
+        # The app driver registers local scroll monitors before the view subscribes.
+        # A short private directory keeps its socket within Darwin's sun_path.
+        socket_dir = tempfile.TemporaryDirectory(prefix="btrc-wheel-", dir="/tmp") if argument == "view.wheel" else None
+        with socket_dir or nullcontext() as directory:
+            if directory:
+                environment["BTRC_DRIVER_SOCK"] = str(Path(directory) / "driver.sock")
+            return subprocess.run(
+                [str(program), argument], capture_output=True, text=True, timeout=120, env=environment
+            )
 
     def explain(self, request, frontend, sanitized, argument):
         """A failed case once more, with the probe saying how long its turns took and what size its windows were."""

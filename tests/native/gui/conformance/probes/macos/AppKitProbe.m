@@ -1,13 +1,11 @@
 /* The conformance probe for the AppKit provider: input queued on the
  * application's own event queue for the window with the given title. The
  * pointer and the keys are synthetic NSEvents, stand-ins for the window
- * server's input. A wheel turn is the real thing, posted to the window
- * server: AppKit offers no way to build a wheel event that names a window.
+ * server's input. Wheel turns use the app driver's local scroll monitors.
  *
  * A hosted AppKit application never dequeues native events itself, and never
  * makes itself a foreground application: its host does both. The suite is the
  * host here, so conformanceProbeService is the host's loop, one bounded step.
- * It waits only for a wheel turn this probe posted, and for at most a second.
  *
  * A pop-up button's menu is modal: AppKit tracks it in a loop of its own,
  * inside the press that opened it, until a choice is made. A script that
@@ -20,7 +18,7 @@
  * what it keeps. */
 #include "../ConformanceProbe.h"
 #import <AppKit/AppKit.h>
-#include <math.h>
+#include "../../../../../../src/stdlib/UI/Native/MacOS/AppKitTelemetry.h"
 #include <string.h>
 
 /* Marks the application-defined events that stand for a queued action, so
@@ -29,7 +27,6 @@ static const short ProbeActionSubtype = 0x4254;
 
 static BOOL buttonDown;
 static NSInteger eventNumber;
-static int awaitedWheels;
 
 static NSMutableArray<void (^)(void)> *queuedActions(void) {
     static NSMutableArray<void (^)(void)> *actions;
@@ -112,23 +109,26 @@ int conformanceProbeRelease(const char *title, double x, double y) {
     return queued;
 }
 
-/* Deltas are wheel notches, positive up and left. The turn goes to the
- * window server at the point's place on the screen, as a wheel's does, and
- * comes back as an event for the window under that point. */
+/* The driver indexes its own windows, which excludes system windows such
+ * as tooltips. Resolve the title in that list when the queued action runs. */
 int conformanceProbeWheel(const char *title, double x, double y, double deltaX, double deltaY) {
     @autoreleasepool {
         NSWindow *window = windowNamed(title);
         if (!window) { return 0; }
         return queueAction(^{
-            NSPoint screen = [window convertPointToScreen:windowPoint(window, x, y)];
-            CGFloat primary = NSMaxY(NSScreen.screens.firstObject.frame);
-            CGEventRef wheel = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 2, (int32_t)lround(deltaY),
-                                                             (int32_t)lround(deltaX));
-            if (!wheel) { return; }
-            CGEventSetLocation(wheel, CGPointMake(screen.x, primary - screen.y));
-            CGEventPost(kCGHIDEventTap, wheel);
-            CFRelease(wheel);
-            awaitedWheels++;
+            BtrcTelemetryBuffer *buffer = btrcDriverInspectWindowsJson();
+            if (!buffer) { return; }
+            const char *text = btrcTelemetryBufferText(buffer);
+            NSData *data = text ? [NSData dataWithBytes:text length:strlen(text)] : nil;
+            btrcTelemetryBufferRelease(buffer);
+            if (!data) { return; }
+            NSArray *windows = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+            for (NSDictionary *entry in windows) {
+                if ([entry[@"title"] isEqualToString:window.title]) {
+                    btrcDriverInjectScroll([entry[@"index"] intValue], x, y, deltaX, deltaY, false, 0, 0, 0, now());
+                    break;
+                }
+            }
         });
     }
 }
@@ -282,10 +282,6 @@ static BOOL hold(NSEvent *event) {
         holding = NO;
         NSEvent *press = held.firstObject;
         releasedPress = press.eventNumber;
-        /* A menu highlights the item under the pointer, and asks the window
-         * server where the pointer is: the pointer goes where the press is. */
-        NSPoint screen = [press.window convertPointToScreen:press.locationInWindow];
-        CGWarpMouseCursorPosition(CGPointMake(screen.x, NSMaxY(NSScreen.screens.firstObject.frame) - screen.y));
         for (NSEvent *queued in held.reverseObjectEnumerator) { [NSApp postEvent:queued atStart:YES]; }
         [held removeAllObjects];
     }
@@ -302,7 +298,6 @@ static void dispatch(NSEvent *event) {
         }
         return;
     }
-    if (event.type == NSEventTypeScrollWheel && awaitedWheels > 0) { awaitedWheels--; }
     BOOL key = event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp;
     if (!key || !event.window) {
         [NSApp sendEvent:event];
@@ -375,20 +370,13 @@ void conformanceProbeService(void) {
     CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
     @autoreleasepool {
         hostApplication();
-        NSDate *deadline = nil;
         for (int count = 0; count < 64; count++) {
-            NSDate *until = NSDate.distantPast;
-            if (awaitedWheels > 0) {
-                if (!deadline) { deadline = [NSDate dateWithTimeIntervalSinceNow:1.0]; }
-                if (deadline.timeIntervalSinceNow <= 0) { awaitedWheels = 0; } else { until = [NSDate dateWithTimeIntervalSinceNow:0.02]; count = 0; }
-            }
             NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                                untilDate:until
+                                                untilDate:NSDate.distantPast
                                                    inMode:NSDefaultRunLoopMode
                                                   dequeue:YES];
-            if (!event) {
-                if (awaitedWheels == 0) { break; }
-            } else if (!hold(event)) {
+            if (!event) { break; }
+            if (!hold(event)) {
                 dispatch(event);
             }
         }

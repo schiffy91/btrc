@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #include <assert.h>
+#include <unistd.h>
 #include <pthread.h>
 
 /* Observe the native window-edge route without waiting for an AppKit dequeue
@@ -39,7 +40,7 @@ static void postInput(CGEventType type, CGPoint point, unsigned sequence) {
     assert(event);
     CGEventSetIntegerValueField(event, kCGEventSourceUserData, inputBase + sequence);
     double before = CACurrentMediaTime();
-    CGEventPost(kCGHIDEventTap, event);
+    CGEventPostToPid(getpid(), event);
     double after = CACurrentMediaTime();
     CFRelease(event);
     pthread_mutex_lock(&lock);

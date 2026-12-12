@@ -3,6 +3,7 @@
 #import <objc/runtime.h>
 #include "Load.h"
 #include <assert.h>
+#include <unistd.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -247,7 +248,7 @@ static void postResize(CGEventType type, CGPoint point) {
     int sequence = reserveInput(type == kCGEventLeftMouseDown ? NSEventTypeLeftMouseDown : type == kCGEventLeftMouseUp ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDragged);
     CGEventRef event = CGEventCreateMouseEvent(NULL, type, point, kCGMouseButtonLeft); assert(event);
     CGEventSetIntegerValueField(event, kCGEventSourceUserData, (int64_t)(TRACK_INPUT_ID + sequence));
-    CGEventPost(kCGHIDEventTap, event);
+    CGEventPostToPid(getpid(), event);
     uint64_t posted = e40LoadNow(); CFRelease(event);
     pthread_mutex_lock(&trackingMutex);
     inputs[sequence - 1].posted = posted;
@@ -258,7 +259,7 @@ static void beginResizeStimulus(void) {
     /* Position the cursor before pressing the edge. Native entry requires drag
      * input, so the producer's clock starts independently of that observation. */
     CGEventRef move = CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, resizeBegin, kCGMouseButtonLeft); assert(move);
-    CGEventPost(kCGHIDEventTap, move); CFRelease(move);
+    CGEventPostToPid(getpid(), move); CFRelease(move);
     pthread_mutex_lock(&trackingMutex);
     injectionStarted = e40LoadNow(); resizeNextInput = injectionStarted + 100000000ULL;
     pthread_mutex_unlock(&trackingMutex);
@@ -283,7 +284,7 @@ static void postMenuKey(bool finish) {
     pthread_mutex_unlock(&trackingMutex);
     /* Quartz feeds the real tracking loop. NSApplication.postEvent is not its
      * input transport. The void post calls acknowledge no AppKit dequeue. */
-    CGEventPost(kCGHIDEventTap, press); CGEventPost(kCGHIDEventTap, release);
+    CGEventPostToPid(getpid(), press); CGEventPostToPid(getpid(), release);
     CFRelease(press); CFRelease(release);
     pthread_mutex_lock(&trackingMutex); inputs[sequence - 1].posted = e40LoadNow(); pthread_mutex_unlock(&trackingMutex);
 }
@@ -340,7 +341,7 @@ static void beginNativeTracking(void) {
         if (trialKind == 4 && target.attachedSheet == sheet) { [target endSheet:sheet]; }
         if (trialKind == 3) {
             CGEventRef release = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, resizeEnd, kCGMouseButtonLeft);
-            if (release) { CGEventPost(kCGHIDEventTap, release); CFRelease(release); }
+            if (release) { CGEventPostToPid(getpid(), release); CFRelease(release); }
         }
     }] retain];
     [[NSRunLoop mainRunLoop] addTimer:watchdog forMode:NSRunLoopCommonModes];

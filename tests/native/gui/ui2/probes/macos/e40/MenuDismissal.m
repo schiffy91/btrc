@@ -2,7 +2,7 @@
  * code is compiled or linked here: this is the platform's own behaviour.
  *
  * The stimulus is the E40 popup trial's (Tracking.m): a 21-item pop-up button,
- * Down posted to the HID tap on a 100 ms cadence once the previous highlight is
+ * Down sent to this process on a 100 ms cadence once the previous highlight is
  * seen, then Return on the last item. Each sample is measured on the trial's
  * clock between the trial's two instants: just before Return is posted, and
  * NSMenuDidEndTrackingNotification. The process is idle apart from the menu, so
@@ -12,6 +12,7 @@
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <assert.h>
+#include <unistd.h>
 #include <mach/mach_time.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -48,7 +49,7 @@ static void postKey(bool finish) {
     CGEventRef release = CGEventCreateKeyboardEvent(NULL, code, false); assert(press && release);
     CGEventSetIntegerValueField(press, kCGKeyboardEventAutorepeat, 0);
     if (finish) { current.returnSubmitted = keySubmitted; returnPending = true; } else { awaiting = true; }
-    CGEventPost(kCGHIDEventTap, press); CGEventPost(kCGHIDEventTap, release);
+    CGEventPostToPid(getpid(), press); CGEventPostToPid(getpid(), release);
     CFRelease(press); CFRelease(release);
 }
 static void progress(void) {

@@ -469,7 +469,7 @@ def e40_program(native_project, native_compile, gui_provider_root, sanitized, re
         "executable_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
         "selfhost_binary": os.environ.get("BTRC_TEST_BTRCC") if frontend == "selfhost" else None,
         "physical_device_latency": "not measured",
-        "input": "synthetic queued AppKit events; popup/resize use CGEventPost with permission preflight",
+        "input": "queued AppKit events, with popup and resize events sent only to the test process after preflight",
     }
     e40_built_programs[key] = executable, deepcopy(provenance)
     return executable, provenance
