@@ -247,6 +247,10 @@ static bool bdx_surface_configure(BtrcGpuSurface* surface, const BtrcGpuSurfaceC
     DXGI_COLOR_SPACE_TYPE space = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
     bool extended = false;
     if (!bdx_surface_choose(configuration, &format, &space, &extended, error)) { return false; }
+    if (configuration->transparent) {
+        bdx_fail(error, BTRC_GPU_UNSUPPORTED, "Direct3D 12: the surface composites opaque frames only");
+        return false;
+    }
     if (configuration->width == 0 || configuration->height == 0) {
         bdx_fail(error, BTRC_GPU_SURFACE_OUTDATED, "Direct3D 12: the surface has no area to present to");
         return false;
@@ -406,7 +410,8 @@ static IDXGIOutput* bdx_surface_output(BtrcGpuSurface* surface) {
 static bool bdx_surface_capabilities(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error) {
     (void)error;
     capabilities->colorSpaces = (1u << BTRC_GPU_COLOR_SPACE_DEFAULT) | (1u << BTRC_GPU_COLOR_SPACE_SRGB);
-    capabilities->reserved = 0;
+    /* Its swap chains present opaque frames: no premultiplied alpha yet. */
+    capabilities->transparent = 0u;
     IDXGIOutput* output = bdx_surface_output(surface);
     if (output == NULL) { return true; }
     IDXGIOutput6* output6 = NULL;
