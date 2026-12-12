@@ -1,0 +1,125 @@
+//! How prefabs render: with the platform's own controls (native, the
+//! default) or drawn by the engine from theme tokens (themed).
+//!
+//! The setting resolves from the most specific place that gives one: a
+//! prefab use (`presentation = "themed"` in a template, or
+//! `UIPrefabNode.presentation` in code), then its window
+//! (`[window] presentation`, or `UIWindowSpec.presentation`), then the
+//! application (`[app] presentation`, or `UIPresentations.setApp`), and
+//! native when none does.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPresentation;
+//!
+//!     int main() {
+//!     	var use = UIPresentations.parse("themed", "Toolbar.ui.toml:4");
+//!     	if (UIPresentations.resolve(use, UI_PRESENTATION_INHERIT) != UI_PRESENTATION_THEMED) { return 1; }
+//!     	if (UIPresentations.resolve(UI_PRESENTATION_INHERIT, UI_PRESENTATION_INHERIT) != UI_PRESENTATION_NATIVE) { return 2; }
+//!     	return UIPresentations.name(UI_PRESENTATION_NATIVE) == "native" ? 0 : 3;
+//!     }
+
+import Library.Core.Data.TOML;
+import Library.UI.Render.UIFontSet;
+import Library.UI.Render.UISurface;
+
+/// How a prefab renders.
+enum UIPresentation {
+	/// Whatever the enclosing window or application says.
+	UI_PRESENTATION_INHERIT = 0,
+	/// The platform's own controls.
+	UI_PRESENTATION_NATIVE = 1,
+	/// Drawn by the engine from theme tokens.
+	UI_PRESENTATION_THEMED = 2
+};
+
+/// Reads, names and resolves presentation settings, and holds the
+/// application's.
+class UIPresentations {
+	private class UIPresentation _app = UI_PRESENTATION_NATIVE;
+	private class UIFontSet? _fonts = null;
+
+	/// A setting from its name.
+	///
+	/// @param text `"native"` or `"themed"`
+	/// @param where the source location for the error
+	/// @returns the setting
+	/// @throws when `text` is neither
+	class UIPresentation parse(string text, string where) {
+		if (text == "native") { return UI_PRESENTATION_NATIVE; }
+		if (text == "themed") { return UI_PRESENTATION_THEMED; }
+		throw f"{where}: presentation must be \"native\" or \"themed\", not \"{text}\"";
+	}
+
+	/// The `presentation` key of a table, such as `[window]` or a prefab
+	/// use.
+	///
+	/// @param table the table
+	/// @returns the setting; inherit when the key is absent
+	/// @throws when the value is not `"native"` or `"themed"`
+	class UIPresentation read(TOMLTable table) {
+		TOMLValue? value = table.entry("presentation");
+		if (value == null) { return UI_PRESENTATION_INHERIT; }
+		if (value.kind() != TOMLKind.TOML_STRING) { throw f"{value.location()}: presentation must be a string, not {value.describe()}"; }
+		return UIPresentations.parse(value.asString(), value.location());
+	}
+
+	/// A setting's name.
+	///
+	/// @param presentation the setting
+	/// @returns `"native"`, `"themed"` or `"inherit"`
+	class string name(UIPresentation presentation) {
+		if (presentation == UI_PRESENTATION_NATIVE) { return "native"; }
+		if (presentation == UI_PRESENTATION_THEMED) { return "themed"; }
+		return "inherit";
+	}
+
+	/// The application's setting, native unless set.
+	///
+	/// @returns the setting
+	class UIPresentation app() { return UIPresentations._app; }
+
+	/// Sets the application's setting, which windows and prefab uses that
+	/// give none follow. Prefabs mounted after the call follow it.
+	///
+	/// @param presentation the setting; inherit means native
+	class void setApp(UIPresentation presentation) { UIPresentations._app = presentation == UI_PRESENTATION_INHERIT ? UI_PRESENTATION_NATIVE : presentation; }
+
+	/// The setting a prefab use renders with.
+	///
+	/// @param use the use's own setting
+	/// @param window its window's setting
+	/// @returns native or themed
+	class UIPresentation resolve(UIPresentation use, UIPresentation window) {
+		if (use != UI_PRESENTATION_INHERIT) { return use; }
+		if (window != UI_PRESENTATION_INHERIT) { return window; }
+		return UIPresentations._app;
+	}
+
+	/// The fonts themed prefabs draw with: the ones `useFonts` gave, or the
+	/// system interface font, loaded on first use. That first load reads and
+	/// unpacks the font on the UI thread when the first themed prefab mounts;
+	/// call `useFonts` at startup to load it before then.
+	///
+	/// @returns the font set
+	/// @throws when none was given and the system's cannot be found
+	class @ui(blocking) UIFontSet fonts() {
+		var fonts = UIPresentations._fonts;
+		if (fonts != null) { return fonts; }
+		var made = UIFontSet();
+		UIPresentations._fonts = made;
+		return made;
+	}
+
+	/// A surface for themed content, drawing with `fonts()`. The first one
+	/// loads the font on the UI thread unless `useFonts` gave it already.
+	///
+	/// @param content what the surface draws
+	/// @returns the surface
+	/// @throws when no fonts were given and the system's cannot be found
+	class @ui(blocking) UISurface surface(IUISurfaceContent content) { return UISurface(content, UIPresentations.fonts()); }
+
+	/// Sets the fonts themed prefabs draw with.
+	///
+	/// @param fonts the font set
+	class void useFonts(UIFontSet fonts) { UIPresentations._fonts = fonts; }
+}

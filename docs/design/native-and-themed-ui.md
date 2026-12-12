@@ -53,6 +53,7 @@ interface IThemedPrefab {
 	void describe(AccessibilityTree tree, UILayoutArena layout);
 	bool pointer(UIId target, AppPointerEvent event);
 	bool key(AppKeyboardEvent event);
+	IThemedTextInput? textInput();                       // the input method's client while focused
 	bool perform(long long key, AccessibleAction action);
 }
 ```
@@ -82,9 +83,33 @@ mode:
 [app]
 presentation = "native"        # default; "themed" draws everything with the engine
 
-[window.main]
+[window]
 presentation = "themed"        # optional per-window override
+
+[layout]
+preset = "flow_bar"
+items = [{ preset = "Toggle", title = "Loop", command = "transport.loop", presentation = "themed" }]
 ```
+
+A use's `presentation` wins over its window's, and the window's over the
+app's (`UIPresentations.resolve`); native is the default. BTRC code sets
+the same with `UIWindowSpec.presentation(...)`,
+`UIPrefabNode.presentation(...)` and `UIPresentations.setApp(...)`.
+
+A prefab resolved to themed, and whose `themed` renderer is not null,
+mounts as a `ThemedPrefabHost`: a GPU view drawn by a `UISurface` in a
+container sized to the prefab, sitting among the window's native views. The
+host lays the prefab out, records its commands with the window's theme
+tokens, publishes its elements through `AccessibilityBridge`, routes the
+input method to a prefab with `textInput()`, routes keys to the host last
+pressed, and redraws when a command it can run changes state. A themed
+prefab's slots go through `PrefabBindings.placeSlot`: a use of a prefab
+with a themed renderer draws on the same surface, and anything else is a
+native view placed over the element the slot reserves. A prefab without a
+themed renderer mounts natively whatever the setting says. The fonts come
+from `UIPresentations.useFonts`, or the system's on first use, which loads
+on the UI thread; an app that mounts themed prefabs from a UI callback
+calls `useFonts` at startup.
 
 A `.prefab.toml` composes other prefabs, so a client prefab built from
 stdlib prefabs works in both modes without extra code:
@@ -123,7 +148,8 @@ items = [
 ```
 
 Prop types are `bool`, `int`, `number`, `string`, `choice` (with
-`values`), `command`, `token` and `symbol`. The body is one widget in the
+`values`), `command`, `token`, `symbol` and `list` (strings, given as an
+array or bound to a `bindStringList` cell). The body is one widget in the
 `.ui.toml` widget language, which gains `row`, `column` and `slot` presets.
 Inside it, `{name}` and `bind = "name"` read props, and `command = "name"`
 runs the command a command prop names, or the command `name` itself. A
@@ -138,6 +164,18 @@ recursive prefab) carry `file:line: path` from `TOMLDocument`'s positions;
 a recursive prefab fails as it mounts with `recursive prefab: A > B > A`.
 `TOMLPrefab.write()` gives a canonical file that parses back to the same
 prefab and writes the same text again, which the tests check.
+
+**The built-in prefabs.** `Library.UI.Prefabs` registers ten prefabs with
+`PrefabLibrary.addAll()`: `Button`, `Toggle`, `Slider`, `TextField`,
+`List`, `Toolbar`, `Split` (sidebar and content), `Inspector`, `Tabs` and
+`Dialog`. Each takes a `command` prop and runs it through `Commands`, so a
+native and a themed use of the same prefab run the same command, show the
+same enabled and checked state, and record the same history; a slider's
+drag previews and commits as one step in both modes. Shortcuts shown in
+tooltips come from `PrefabShortcuts.use(keymap)`. The native renderers use
+`Library.UI.Native` controls; `List` is a column of borderless buttons and
+`Split`, `Toolbar` and `Inspector` are stacks until the views of 8.7 have
+BTRC interfaces.
 
 **Tokens in native mode.** Native controls take the system's colours. Only
 the tokens a platform lets an app set reach a native control: an accent or

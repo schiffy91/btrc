@@ -5,6 +5,7 @@ import Library.Interop.Callback;
 import Library.UI.Declarative.AdaptiveLayout;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Native;
 import Library.UI.Native.ViewportMetrics;
 
@@ -99,6 +100,8 @@ class UIWindowSpec {
 	private IUINode? _body = null;
 	private string _themeName = "";
 	private string _gestureMode = "";
+	private UIThemeTokens? _tokens = null;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
 
 	/// Creates a window specification with logical dimensions `(width, height)`.
 	public UIWindowSpec(string title, double width, double height) {
@@ -148,6 +151,7 @@ class UIWindowSpec {
 	/// Applies studio design tokens (`studio-dark` or `studio-light`) and sets matching native window appearance.
 	public UIWindowSpec theme(UIThemeTokens tokens) {
 		self._themeName = tokens.name;
+		self._tokens = tokens;
 		if (tokens.isDark) {
 			self._appearance = UI_WINDOW_APPEARANCE_DARK;
 		} else {
@@ -164,6 +168,27 @@ class UIWindowSpec {
 		self._gestureMode = mode;
 		return self;
 	}
+
+	/// How the window's prefabs render when a use gives no setting of its
+	/// own.
+	///
+	/// @param presentation the setting; inherit follows the application
+	/// @returns this specification
+	public UIWindowSpec presentation(UIPresentation presentation) {
+		self._presentation = presentation;
+		return self;
+	}
+
+	/// The window's presentation setting.
+	///
+	/// @returns the setting; inherit when none was given
+	public UIPresentation presentationSetting() { return self._presentation; }
+
+	/// The theme `theme` or `themeName` gave, which themed prefabs draw
+	/// with.
+	///
+	/// @returns the theme, or null when none was given
+	public UIThemeTokens? themeTokens() { return self._tokens; }
 
 	/// Configured studio theme name, or `""` when unset.
 	public string configuredThemeName() { return self._themeName; }

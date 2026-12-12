@@ -5,10 +5,13 @@ import Library.Core.Collections.Vector;
 import Library.Core.Reactive.StateCell;
 import Library.Interop.Callback;
 import Library.Media.Image.Pixels;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Native;
 import Library.UI.Native.ContinuousGesture;
 import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.ViewportMetrics;
+import Library.UI.Theme.ThemeTokens;
 
 /// Supplies reactive text evaluated inside a `ReactiveScope`.
 interface IStringProvider {
@@ -284,6 +287,9 @@ class UIMountContext implements IUIDisposable {
 	private ViewportMetrics? _lastViewport = null;
 	private bool _disposed = false;
 	private bool _isRoot = true;
+	private IWindow? _window = null;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
+	private ThemeTokens? _tokens = null;
 
 	/// Creates a root mount context with fresh statistics, registry and callback scope.
 	public UIMountContext() {
@@ -357,7 +363,53 @@ class UIMountContext implements IUIDisposable {
 	}
 
 	/// Creates a disposable child context for keyed dynamic items such as `UI.forEach`.
-	public UIMountContext childContext() { return UIMountContext.createChild(self._stats, self._registry); }
+	public UIMountContext childContext() {
+		var child = UIMountContext.createChild(self._stats, self._registry);
+		child._window = self._window;
+		child._presentation = self._presentation;
+		child._tokens = self._tokens;
+		return child;
+	}
+
+	/// The window the subtree mounts into, or null when mounted outside
+	/// `UI.mount`. Child contexts share it.
+	///
+	/// @returns the window
+	public IWindow? window() { return self._window; }
+
+	/// Sets the window the subtree mounts into.
+	///
+	/// @param window the window
+	public void setWindow(IWindow window) { self._window = window; }
+
+	/// The window's presentation setting, which prefab uses that give none
+	/// follow.
+	///
+	/// @returns the setting; inherit when the window gives none
+	public UIPresentation presentation() { return self._presentation; }
+
+	/// Sets the presentation for prefabs mounted in this context and its
+	/// children.
+	///
+	/// @param presentation the setting
+	public void setPresentation(UIPresentation presentation) { self._presentation = presentation; }
+
+	/// The theme tokens themed prefabs draw with: the window's theme, or
+	/// `studio-dark` when it gives none.
+	///
+	/// @returns the tokens
+	public ThemeTokens themeTokens() {
+		var tokens = self._tokens;
+		if (tokens != null) { return tokens; }
+		var made = UIThemeTokens.studioDark().semantic;
+		self._tokens = made;
+		return made;
+	}
+
+	/// Sets the theme tokens themed prefabs draw with.
+	///
+	/// @param tokens the tokens
+	public void setThemeTokens(ThemeTokens tokens) { self._tokens = tokens; }
 
 	/// Reports whether this context has already been disposed.
 	public bool isDisposed() { return self._disposed; }

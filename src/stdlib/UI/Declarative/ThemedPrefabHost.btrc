@@ -1,0 +1,428 @@
+//! Draws a themed prefab: one GPU view and a `UISurface` whose content is
+//! the prefab's themed renderer. The host routes pointer and key input,
+//! the platform's input method and assistive actions to the renderer, and
+//! redraws when a command runs or a prop the renderer read changes.
+//!
+//! Slot content goes inside the same surface: a prefab use that renders
+//! themed is measured and drawn in place, and any other content mounts as
+//! native views the surface places at the slot's element.
+//!
+//! `UIPrefabNode` creates the host when a use resolves to themed; tests
+//! drive a host through `pointer`, `key` and `accessibleAction` in process.
+//!
+//! @example
+//! ```btrc no-run
+//! import Library.UI.Declarative;
+//! import Library.UI.Declarative.UIPresentation;
+//!
+//! int main() {
+//! 	var use = UIPrefabNode("Button", PrefabProps(UIPrefabRegistry.find("Button").schema()), PrefabBindings()).presentation(UI_PRESENTATION_THEMED);
+//! 	var mounted = UI.mount(UI.window("Themed", 320.0, 200.0).body(use));
+//! 	bool drawn = use.themedHost() != null;
+//! 	mounted.close();
+//! 	return drawn ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPresentation;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityBridge;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.TextInputBridge;
+import Library.UI.Render;
+import Library.UI.Theme.ThemeTokens;
+
+/// A themed prefab drawing inside another one's surface, at its element.
+class ThemedPrefabPart {
+	/// The element the part occupies.
+	public UIId id;
+	/// Its renderer.
+	public IThemedPrefab prefab;
+
+	/// A part.
+	///
+	/// @param id its element
+	/// @param prefab its renderer
+	public ThemedPrefabPart(UIId id, IThemedPrefab prefab) {
+		self.id = id;
+		self.prefab = prefab;
+	}
+}
+
+/// Native slot content placed on a themed prefab's surface.
+class ThemedPrefabSlotView {
+	/// The slot and item it came from, as `slot#index`.
+	public string key;
+	/// The mounted views.
+	public IView view;
+
+	/// A placed view.
+	///
+	/// @param key the slot and item
+	/// @param view the mounted views
+	public ThemedPrefabSlotView(string key, IView view) {
+		self.key = key;
+		self.view = view;
+	}
+}
+
+/// Hosts one themed prefab, and the themed prefab uses in its slots, on a
+/// GPU view.
+class ThemedPrefabHost implements IUISurfaceContent, IUISurfaceInput, IPrefabSlotPlacer, IAccessibleActions, ITextInputClient, IWindowKeyHandler, ICommandObserver, IUIDisposable {
+	private class ThemedPrefabHost? _keyboard = null;
+	private class Vector<ThemedPrefabHost>? _live = null;
+	/// The prefab's name.
+	public string name;
+	/// The prefab's renderer.
+	public IThemedPrefab prefab;
+	/// The surface the prefab draws on.
+	public UISurface surface;
+	/// The width the prefab measured, in points.
+	public double width = 0.0;
+	/// The height the prefab measured, in points.
+	public double height = 0.0;
+	private PrefabBindings _bindings;
+	private UIMountContext _context;
+	private ThemeTokens _tokens;
+	private UIId _id;
+	private IContainer? _root = null;
+	private IGPUView? _view = null;
+	private Vector<ThemedPrefabPart> _parts = [];
+	private Vector<ThemedPrefabSlotView> _placed = [];
+	private AccessibilityTree _tree = AccessibilityTree();
+	private AccessibilityBridge? _access = null;
+	private TextInputBridge? _text = null;
+	private IThemedPrefab? _focus = null;
+	private bool _observing = false;
+	private bool _closed = false;
+
+	/// A host for `prefab`, not yet mounted.
+	///
+	/// @param prefab the renderer
+	/// @param bindings the use's commands and slots
+	/// @param context the use's mount context, whose theme the prefab draws
+	/// with
+	/// @param name the prefab's name, which names its root element
+	public ThemedPrefabHost(IThemedPrefab prefab, PrefabBindings bindings, UIMountContext context, string name) {
+		self.prefab = prefab;
+		self._bindings = bindings;
+		self._context = context;
+		self._tokens = context.themeTokens();
+		self.name = name;
+		self._id = UIIds.of(name);
+		self.surface = UIPresentations.surface(self);
+		self.surface.setInput(self);
+		bindings.placer = self;
+	}
+
+	/// Creates the views, measures the prefab within the window's content
+	/// size, and starts drawing.
+	///
+	/// @returns the view holding the GPU view and placed slot content
+	/// @throws when the context has no window
+	public IView mount() {
+		var window = self._context.window();
+		if (window == null) { throw "a themed prefab needs a window: mount it with UI.mount"; }
+		var root = GUI.createContainer();
+		var view = GUI.createGPUView(false);
+		self._context.stats().recordNativeControl();
+		self._context.stats().recordNativeControl();
+		root.attach(view);
+		self._root = root;
+		self._view = view;
+		self.measure(window.contentWidth(), window.contentHeight());
+		root.arrange(0.0, 0.0, self.width, self.height);
+		self.surface.setClearColor(self._tokens.color("surface.window").toFloat4());
+		self.surface.attach(window, view);
+		self.surface.arrange(0.0, 0.0, self.width, self.height);
+		self._access = AccessibilityBridge.attach(view, self);
+		self._text = TextInputBridge.attach(view, self);
+		window.onKey(self, self._context.scope());
+		var commands = self._bindings.commands;
+		if (commands != null) {
+			commands.observe(self);
+			self._observing = true;
+		}
+		ThemedPrefabHost.live().push(self);
+		return root;
+	}
+
+	private class Vector<ThemedPrefabHost> live() {
+		var live = ThemedPrefabHost._live;
+		if (live != null) { return live; }
+		Vector<ThemedPrefabHost> made = [];
+		ThemedPrefabHost._live = made;
+		return made;
+	}
+
+	/// The hosts mounted and not yet disposed, oldest first, for tests and
+	/// tools that drive themed prefabs.
+	///
+	/// @returns them
+	class Vector<ThemedPrefabHost> mounted() {
+		Vector<ThemedPrefabHost> hosts = [];
+		for host in ThemedPrefabHost.live() { hosts.push(host); }
+		return hosts;
+	}
+
+	/// Measures the prefab within an area, setting `width` and `height`.
+	///
+	/// @param maxWidth the widest the prefab may be
+	/// @param maxHeight the tallest it may be
+	public void measure(double maxWidth, double maxHeight) {
+		var layout = UILayoutArena(256, UIPresentations.fonts());
+		layout.beginFrame((float)maxWidth, (float)maxHeight);
+		self.build(layout);
+		layout.endFrame();
+		BoundingBox box = layout.boxOf(self._id);
+		self.width = (double)box.width;
+		self.height = (double)box.height;
+	}
+
+	/// Declares the prefab's elements and those of the themed uses in its
+	/// slots.
+	///
+	/// @param layout the frame's arena
+	public void build(UILayoutArena layout) {
+		self._parts = [];
+		self.prefab.measure(layout, self._id);
+	}
+
+	/// Records the prefab's commands, then those of the themed uses in its
+	/// slots, and updates what assistive technology sees.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's command buffer
+	public void record(UILayoutArena layout, UIRenderCommandBuffer commands) {
+		self.prefab.emitCommands(layout, commands, self._tokens);
+		for part in self._parts { part.prefab.emitCommands(layout, commands, self._tokens); }
+		self.describe(layout);
+	}
+
+	/// Describes the prefab and its parts to an accessibility tree, and
+	/// gives the tree to the platform when it has a bridge.
+	///
+	/// @param layout the solved arena
+	/// @returns the tree
+	public AccessibilityTree describe(UILayoutArena layout) {
+		self._tree.begin();
+		self.prefab.describe(self._tree, layout);
+		for part in self._parts { part.prefab.describe(self._tree, layout); }
+		self._tree.end();
+		var access = self._access;
+		if (access != null) { access.update(self._tree); }
+		return self._tree;
+	}
+
+	/// Lays out a slot: themed prefab uses in place, and other content as
+	/// leaves the size of its native views.
+	///
+	/// @param layout the frame's arena
+	/// @param id the slot's element
+	/// @param slot the slot
+	/// @param vertical whether the items stack top to bottom rather than
+	/// in a row
+	/// @returns true when the slot has content
+	public bool place(UILayoutArena layout, UIId id, string slot, bool vertical) {
+		Vector<PrefabSlotItem> items = self._bindings.items(slot);
+		if (items.isEmpty()) { return false; }
+		var style = vertical ? UILayoutStyle.column().withGap(10.0f).withWidth(UISizing.grow()) : UILayoutStyle.row().withGap(8.0f).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER);
+		layout.open(id, style);
+		for (int index = 0; index < items.length; index++) {
+			PrefabSlotItem item = items.get(index);
+			UIId itemId = UIIds.child(id, "item", index);
+			var use = item.use;
+			IThemedPrefab? themed = use != null ? use.themedIn(UI_PRESENTATION_THEMED, self) : null;
+			if (themed != null) {
+				self._parts.push(ThemedPrefabPart(itemId, themed));
+				themed.measure(layout, itemId);
+			} else {
+				IView view = self.slotView(f"{slot}#{index}", itemId, item.node);
+				layout.leaf(itemId, UILayoutStyle.row().withSize(UISizing.fixed((float)view.fittingWidth()), UISizing.fixed((float)view.fittingHeight())));
+			}
+		}
+		layout.close();
+		return true;
+	}
+
+	private IView slotView(string key, UIId id, IUINode node) {
+		for placed in self._placed {
+			if (placed.key == key) { return placed.view; }
+		}
+		var root = self._root;
+		if (root == null) { throw "the themed prefab is not mounted"; }
+		IView view = node.mount(self._context);
+		root.attach(view);
+		self.surface.placeView(id, view);
+		self._placed.push(ThemedPrefabSlotView(key, view));
+		return view;
+	}
+
+	/* The renderer whose element holds `target`: the innermost part, or
+	 * the prefab itself. */
+	private IThemedPrefab owner(UIId target) {
+		var layout = self.surface.layout();
+		int element = layout.find(target);
+		if (element >= 0) {
+			for (int index = self._parts.length - 1; index >= 0; index--) {
+				var part = self._parts.get(index);
+				int container = layout.find(part.id);
+				if (container >= 0 && layout.isWithin(element, container)) { return part.prefab; }
+			}
+		}
+		return self.prefab;
+	}
+
+	/// Routes a pointer event to the renderer whose element is under it;
+	/// a press gives that renderer keyboard focus.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event, in surface points
+	/// @returns whether the renderer handled it
+	public bool pointer(UIId target, AppPointerEvent event) {
+		var owner = self.owner(target);
+		if (event.action == APP_POINTER_PRESSED) { self.focus(owner); }
+		bool handled = owner.pointer(target, event);
+		if (handled) { self.surface.invalidate(); }
+		return handled;
+	}
+
+	/// Scroll events are not routed to prefabs.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns false
+	public bool scroll(UIId target, AppScrollEvent event) { return false; }
+
+	private void focus(IThemedPrefab owner) {
+		self._focus = owner;
+		ThemedPrefabHost._keyboard = self;
+		var text = self._text;
+		if (text == null) { return; }
+		IThemedTextInput? input = owner.textInput();
+		if (input != null && input.focused()) {
+			text.activate();
+			BoundingBox caret = input.caret(self.surface.layout());
+			text.setCaret((double)caret.x, (double)caret.y, (double)caret.width, (double)caret.height);
+		} else if (text.isActive) {
+			text.deactivate();
+		}
+	}
+
+	/// Routes a key to the renderer that has focus, while this host was the
+	/// last themed host pressed.
+	///
+	/// @param event the event
+	/// @returns whether the renderer handled it
+	public bool key(AppKeyboardEvent event) {
+		var focused = self._focus;
+		if (self._closed || focused == null || ThemedPrefabHost._keyboard != self) { return false; }
+		bool handled = focused.key(event);
+		if (handled) { self.surface.invalidate(); }
+		return handled;
+	}
+
+	/// Gives a renderer keyboard focus, as a press on it would.
+	///
+	/// @param target an element of the renderer
+	public void focusAt(UIId target) { self.focus(self.owner(target)); }
+
+	/// Performs an assistive action on whichever renderer owns the element.
+	///
+	/// @param key the element's accessibility key
+	/// @param action the action
+	/// @returns whether a renderer performed it
+	public bool accessibleAction(long long key, AccessibleAction action) {
+		bool done = self.prefab.perform(key, action);
+		for part in self._parts {
+			if (!done) { done = part.prefab.perform(key, action); }
+		}
+		if (done) { self.surface.invalidate(); }
+		return done;
+	}
+
+	private IThemedTextInput? textClient() {
+		var focused = self._focus;
+		if (focused == null) { return null; }
+		return focused.textInput();
+	}
+
+	/// Committed text from the input method, for the focused text prefab.
+	///
+	/// @param text the text
+	public void insertText(string text) {
+		var client = self.textClient();
+		if (client == null) { return; }
+		client.insertText(text);
+		self.surface.invalidate();
+	}
+
+	/// The input method's open composition, for the focused text prefab.
+	///
+	/// @param text the composed text
+	/// @param selectionStart the selection's start within it
+	/// @param selectionLength the selection's length
+	public void composeText(string text, int selectionStart, int selectionLength) {
+		var client = self.textClient();
+		if (client == null) { return; }
+		client.composeText(text, selectionStart, selectionLength);
+		self.surface.invalidate();
+	}
+
+	/// An editing command, for the focused text prefab.
+	///
+	/// @param command the command
+	/// @param name the platform's name for it
+	public void textCommand(TextCommand command, string name) {
+		var client = self.textClient();
+		if (client == null) { return; }
+		client.textCommand(command, name);
+		self.surface.invalidate();
+	}
+
+	/// A command ran: its state may show in the prefab, so redraw.
+	///
+	/// @param event the event
+	public void commandEvent(CommandEvent event) { self.surface.invalidate(); }
+
+	/// The accessibility tree of the last recorded frame.
+	///
+	/// @returns the tree
+	public AccessibilityTree tree() { return self._tree; }
+
+	/// The GPU view, once mounted.
+	///
+	/// @returns the view, or null before `mount`
+	public IGPUView? view() { return self._view; }
+
+	/// Stops drawing and hearing commands, and releases the platform
+	/// bridges.
+	public void dispose() {
+		if (self._closed) { return; }
+		self._closed = true;
+		if (ThemedPrefabHost._keyboard == self) { ThemedPrefabHost._keyboard = null; }
+		var live = ThemedPrefabHost.live();
+		for (int index = 0; index < live.length; index++) {
+			if (live.get(index) == self) {
+				live.remove(index);
+				break;
+			}
+		}
+		var commands = self._bindings.commands;
+		if (commands != null && self._observing) { commands.forget(self); }
+		self._observing = false;
+		var access = self._access;
+		if (access != null) { access.close(); }
+		self._access = null;
+		var text = self._text;
+		if (text != null) { text.close(); }
+		self._text = null;
+		self.surface.close();
+	}
+}

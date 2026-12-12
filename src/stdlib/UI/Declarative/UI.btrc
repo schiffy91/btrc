@@ -112,9 +112,13 @@ class UI {
 			if (error != "GUI is already initialized") { throw error; }
 		}
 		var context = UIMountContext();
+		context.setPresentation(spec.presentationSetting());
+		UIThemeTokens? tokens = spec.themeTokens();
+		if (tokens != null) { context.setThemeTokens(tokens.semantic); }
 		IWindow? window = null;
 		try {
 			window = GUI.createWindow(spec.title(), spec.width(), spec.height());
+			context.setWindow(window);
 			if (spec.appearance() == UI_WINDOW_APPEARANCE_DARK) {
 				window.setDarkAppearance(true);
 			} else if (spec.appearance() == UI_WINDOW_APPEARANCE_LIGHT) {

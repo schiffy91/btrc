@@ -19,6 +19,7 @@ import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Declarative.UIPrefab;
 import Library.UI.Declarative.UIPrefabRegistry;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
 import Library.UI.Theme.SystemAppearance;
@@ -275,6 +276,8 @@ class UITOMLDocument {
 	private Vector<string> _modalNames = [];
 	private Commands? _commands = null;
 	private PrefabBindings? _fills = null;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
+	private UIPresentation _appPresentation = UI_PRESENTATION_INHERIT;
 
 	private UITOMLDocument() {}
 
@@ -457,7 +460,8 @@ class UITOMLDocument {
 		if (bindings != null && resolvedTitle.indexOf("{") >= 0) {
 			resolvedTitle = bindings.evaluateTextOnce(resolvedTitle);
 		}
-		UIWindowSpec spec = UI.window(resolvedTitle, self._windowWidth, self._windowHeight).theme(self.themeTokens());
+		if (self._appPresentation != UI_PRESENTATION_INHERIT) { UIPresentations.setApp(self._appPresentation); }
+		UIWindowSpec spec = UI.window(resolvedTitle, self._windowWidth, self._windowHeight).theme(self.themeTokens()).presentation(self._presentation);
 		if (!self._windowGestures.isEmpty()) {
 			spec.gestures(self._windowGestures);
 		}
@@ -612,23 +616,18 @@ class UITOMLDocument {
 		return UI.panel(UI.text(spec.title.isEmpty() ? spec.id : spec.title), self.themeTokens().surfacePanel, self.themeTokens().radiusMd, 8.0).id(spec.id);
 	}
 
-	private IUINode buildPrefabUse(IUIPrefab prefab, UITOMLWidgetSpec spec, IUITemplateBindingSource? bindings) {
+	private UIPrefabNode buildPrefabUse(IUIPrefab prefab, UITOMLWidgetSpec spec, IUITemplateBindingSource? bindings) {
 		PrefabSchema schema = prefab.schema();
 		var fills = PrefabBindings(self._commands);
-		Vector<string> order = [];
-		Map<string, Vector<IUINode>> grouped = {};
 		for child in spec.children {
 			string slotName = child.slot.isEmpty() ? "content" : child.slot;
 			if (schema.findSlot(slotName) == null) { throw f"{child.location()}: {schema.name} has no slot {slotName}"; }
-			if (!grouped.has(slotName)) {
-				grouped.put(slotName, []);
-				order.push(slotName);
+			IUIPrefab? inner = UIPrefabRegistry.find(child.name);
+			if (inner != null) {
+				fills.addUse(slotName, self.buildPrefabUse(inner, child, bindings));
+			} else {
+				fills.add(slotName, self.buildWidgetNode(child, bindings));
 			}
-			grouped.get(slotName).push(self.buildWidgetNode(child, bindings));
-		}
-		for slotName in order {
-			Vector<IUINode> nodes = grouped.get(slotName);
-			fills.fill(slotName, nodes.length == 1 ? nodes.get(0) : UI.row(nodes, 8.0, 0.0));
 		}
 		for slot in schema.slots {
 			if (slot.required && fills.slot(slot.name) == null) { throw f"{spec.location()}: {schema.name} needs content in its {slot.name} slot"; }
@@ -1149,6 +1148,7 @@ class UITOMLDocument {
 			}
 			doc._themeName = winTbl.optionalString("theme", "studio-dark");
 			doc._windowCloseAction = winTbl.optionalString("on_close", winTbl.optionalString("action", ""));
+			doc._presentation = UIPresentations.read(winTbl);
 			TOMLValue? gVal = winTbl.entry("gestures");
 			if (gVal != null) {
 				if (gVal.kind() == TOMLKind.TOML_STRING) {
@@ -1160,6 +1160,10 @@ class UITOMLDocument {
 				}
 			}
 		}
+
+		// [app]
+		TOMLTable? appTbl = root.optionalTable("app");
+		if (appTbl != null) { doc._appPresentation = UIPresentations.read(appTbl); }
 
 		// [theme]: palette, scales and tokens over the window's built-in theme
 		TOMLTable? themeTbl = root.optionalTable("theme");

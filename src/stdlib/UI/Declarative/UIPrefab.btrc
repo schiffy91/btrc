@@ -31,14 +31,16 @@ import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Commands.Command;
 import Library.Core.Commands;
+import Library.Core.Data.JSON;
 import Library.Core.Data.TOML;
 import Library.Core.Reactive.StateCell;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPresentation;
+import Library.UI.Layout.BoundingBox;
 import Library.UI.Layout.UIId;
 import Library.UI.Layout.UILayoutArena;
 import Library.UI.Native.AccessibilityTree;
-import Library.UI.Layout.BoundingBox;
 import Library.UI.Native.App;
 import Library.UI.Native.IView;
 import Library.UI.Native.TextInputBridge;
@@ -62,7 +64,9 @@ enum PrefabPropType {
 	/// The name of a theme token.
 	PROP_TOKEN = 6,
 	/// The name of a system symbol, such as "play.fill".
-	PROP_SYMBOL = 7
+	PROP_SYMBOL = 7,
+	/// A list of strings, such as a list's rows or a tab bar's tabs.
+	PROP_LIST = 8
 };
 
 /// Names for prop types, as `.prefab.toml` spells them.
@@ -70,8 +74,9 @@ class PrefabPropTypes {
 	/// The type's name.
 	///
 	/// @param type the type
-	/// @returns "bool", "int", "number", "string", "choice", "command", "token" or "symbol"
+	/// @returns "bool", "int", "number", "string", "choice", "command", "token", "symbol" or "list"
 	class string name(PrefabPropType type) {
+		if (type == PROP_LIST) { return "list"; }
 		if (type == PROP_BOOL) { return "bool"; }
 		if (type == PROP_INT) { return "int"; }
 		if (type == PROP_NUMBER) { return "number"; }
@@ -86,7 +91,7 @@ class PrefabPropTypes {
 	///
 	/// @param name the name
 	/// @returns true for a name `name` returns
-	class bool known(string name) { return name == "bool" || name == "int" || name == "number" || name == "string" || name == "choice" || name == "command" || name == "token" || name == "symbol"; }
+	class bool known(string name) { return name == "bool" || name == "int" || name == "number" || name == "string" || name == "choice" || name == "command" || name == "token" || name == "symbol" || name == "list"; }
 
 	/// The type a name spells.
 	///
@@ -102,14 +107,15 @@ class PrefabPropTypes {
 		if (name == "command") { return PROP_COMMAND; }
 		if (name == "token") { return PROP_TOKEN; }
 		if (name == "symbol") { return PROP_SYMBOL; }
-		throw f"'{name}' is not a prop type: use bool, int, number, string, choice, command, token or symbol";
+		if (name == "list") { return PROP_LIST; }
+		throw f"'{name}' is not a prop type: use bool, int, number, string, choice, command, token, symbol or list";
 	}
 
 	/// Whether props of `type` hold text.
 	///
 	/// @param type the type
 	/// @returns true for string, choice, command, token and symbol
-	class bool isText(PrefabPropType type) { return type != PROP_BOOL && type != PROP_INT && type != PROP_NUMBER; }
+	class bool isText(PrefabPropType type) { return type != PROP_BOOL && type != PROP_INT && type != PROP_NUMBER && type != PROP_LIST; }
 }
 
 /// One prop a prefab takes: its name, type and default.
@@ -128,6 +134,8 @@ class PrefabPropSpec {
 	public double defaultNumber = 0.0;
 	/// The default of a text prop.
 	public string defaultText = "";
+	/// The default of a list prop.
+	public Vector<string> defaultList = [];
 	/// The values a choice prop may take, in order.
 	public Vector<string> values = [];
 	/// One sentence for documentation and tools, or "".
@@ -219,6 +227,17 @@ class PrefabPropSpec {
 	/// @param fallback the symbol it names by default, or ""
 	/// @returns the prop
 	class PrefabPropSpec symbol(string name, string fallback) { return PrefabPropSpec.typed(name, PROP_SYMBOL, fallback); }
+
+	/// A prop that holds a list of strings.
+	///
+	/// @param name the name
+	/// @param fallback the strings it holds by default
+	/// @returns the prop
+	class PrefabPropSpec list(string name, Vector<string> fallback) {
+		var spec = PrefabPropSpec(name, PROP_LIST);
+		spec.defaultList = fallback;
+		return spec;
+	}
 
 	private class PrefabPropSpec typed(string name, PrefabPropType type, string fallback) {
 		var spec = PrefabPropSpec(name, type);
@@ -387,6 +406,8 @@ class PrefabProp {
 	public StateCell<double>? numberCell = null;
 	/// The cell of a text prop.
 	public StateCell<string>? textCell = null;
+	/// The cell of a list prop.
+	public StateCell<Vector<string>>? listCell = null;
 	/// Whether a user gave it, as a value or a binding.
 	public bool given = false;
 	/// Whether a user bound it to a cell of theirs.
@@ -400,7 +421,21 @@ class PrefabProp {
 		if (spec.type == PROP_BOOL) { self.flagCell = new StateCell<bool>(spec.defaultFlag); }
 		else if (spec.type == PROP_INT) { self.integerCell = new StateCell<int>(spec.defaultInteger); }
 		else if (spec.type == PROP_NUMBER) { self.numberCell = new StateCell<double>(spec.defaultNumber); }
-		else { self.textCell = new StateCell<string>(spec.defaultText); }
+		else if (spec.type == PROP_LIST) {
+			Vector<string> items = [];
+			for item in spec.defaultList { items.push(item); }
+			self.listCell = new StateCell<Vector<string>>(items);
+		} else { self.textCell = new StateCell<string>(spec.defaultText); }
+	}
+
+	/// The cell of a list prop.
+	///
+	/// @returns it
+	/// @throws when the prop is not a list
+	public StateCell<Vector<string>> lists() {
+		var cell = self.listCell;
+		if (cell == null) { throw f"{self.spec.name} is not a list"; }
+		return cell;
 	}
 
 	/// The cell of a bool prop.
@@ -534,6 +569,19 @@ class PrefabProps {
 		return self;
 	}
 
+	/// Gives a list prop a value.
+	///
+	/// @param name the prop
+	/// @param value the strings
+	/// @returns these props
+	/// @throws when the prop is unknown or not a list
+	public PrefabProps setList(string name, Vector<string> value) {
+		var prop = self.typed(name, PROP_LIST, "list");
+		prop.given = true;
+		prop.lists().set(value);
+		return self;
+	}
+
 	/// Binds a bool prop to a cell of the user's.
 	///
 	/// @param name the prop
@@ -589,6 +637,26 @@ class PrefabProps {
 		prop.bound = true;
 		return self;
 	}
+
+	/// Binds a list prop to a cell of the user's.
+	///
+	/// @param name the prop
+	/// @param cell the cell
+	/// @returns these props
+	/// @throws when the prop is unknown or not a list
+	public PrefabProps bindList(string name, StateCell<Vector<string>> cell) {
+		var prop = self.typed(name, PROP_LIST, "list");
+		prop.listCell = cell;
+		prop.given = true;
+		prop.bound = true;
+		return self;
+	}
+
+	/// The value of a list prop.
+	///
+	/// @param name the prop
+	/// @returns the strings
+	public Vector<string> list(string name) { return self.typed(name, PROP_LIST, "list").lists().get(); }
 
 	/// The value of a bool prop; read inside a reactive scope, it tracks the prop.
 	///
@@ -662,6 +730,10 @@ class PrefabProps {
 				StateCell<double>? found = scope.doubleCell(cell);
 				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a number cell"; }
 				self.bindNumber(name, found);
+			} else if (type == PROP_LIST) {
+				StateCell<Vector<string>>? found = scope.stringListCell(cell);
+				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a string list cell"; }
+				self.bindList(name, found);
 			} else {
 				StateCell<string>? found = scope.stringCell(cell);
 				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a string cell"; }
@@ -674,7 +746,22 @@ class PrefabProps {
 		else if (type == PROP_INT && kind == TOMLKind.TOML_INTEGER) { self.setInt(name, value.asInt()); }
 		else if (type == PROP_NUMBER && (kind == TOMLKind.TOML_INTEGER || kind == TOMLKind.TOML_FLOAT)) { self.setNumber(name, value.asDouble()); }
 		else if (PrefabPropTypes.isText(type) && kind == TOMLKind.TOML_STRING) { self.setText(name, value.asString()); }
+		else if (type == PROP_LIST && kind == TOMLKind.TOML_ARRAY) { self.setList(name, PrefabProps.strings(value)); }
 		else { throw f"{self.schema.name}.{name} is a {PrefabPropTypes.name(type)}, not {value.describe()}"; }
+	}
+
+	/// The strings of a TOML array.
+	///
+	/// @param value an array
+	/// @returns its strings
+	/// @throws when an element is not a string
+	class Vector<string> strings(TOMLValue value) {
+		Vector<string> items = [];
+		for element in value.asArray() {
+			if (element.kind() != TOMLKind.TOML_STRING) { throw f"{element.location()}: a list holds strings, not {element.describe()}"; }
+			items.push(element.asString());
+		}
+		return items;
 	}
 
 	/// The cell a value binds: `name` for the string `"{name}"`, else "".
@@ -718,6 +805,7 @@ class PrefabProps {
 			theirs.integerCell = mine.integerCell;
 			theirs.numberCell = mine.numberCell;
 			theirs.textCell = mine.textCell;
+			theirs.listCell = mine.listCell;
 			theirs.given = true;
 			theirs.bound = mine.bound;
 		}
@@ -745,6 +833,7 @@ class PrefabProps {
 				mine.integerCell = theirs.integerCell;
 				mine.numberCell = theirs.numberCell;
 				mine.textCell = theirs.textCell;
+				mine.listCell = theirs.listCell;
 				mine.bound = true;
 			} else if (spec.type == PROP_BOOL) {
 				bool value = theirs.flags().peek();
@@ -755,6 +844,9 @@ class PrefabProps {
 			} else if (spec.type == PROP_NUMBER) {
 				double value = theirs.numbers().peek();
 				if (mine.numbers().peek() != value) { mine.numbers().set(value); }
+			} else if (spec.type == PROP_LIST) {
+				Vector<string> value = theirs.lists().peek();
+				if (mine.lists().peek().join("\n") != value.join("\n")) { mine.lists().set(value); }
 			} else {
 				string value = theirs.texts().peek();
 				if (mine.texts().peek() != value) { mine.texts().set(value); }
@@ -765,16 +857,52 @@ class PrefabProps {
 	}
 }
 
-/// Puts a slot's native content at an element of a themed prefab.
+/// Lays out a slot's content inside a themed prefab.
 interface IPrefabSlotPlacer {
-	/// Declares a leaf `id` the size the slot's content fits, and places
-	/// the content's view at it each frame.
+	/// Declares element `id` holding the slot's content: themed prefab
+	/// uses measured in place, and leaves the size of native content,
+	/// whose views the host places there each frame.
 	///
 	/// @param layout the frame's arena, inside the prefab's element
-	/// @param id the leaf to declare
+	/// @param id the element to declare
 	/// @param slot the slot
+	/// @param vertical whether the content stacks top to bottom rather
+	/// than in a row
 	/// @returns true when the slot has content and was placed
-	bool place(UILayoutArena layout, UIId id, string slot);
+	bool place(UILayoutArena layout, UIId id, string slot, bool vertical);
+}
+
+/// A prefab use that can draw inside an enclosing themed prefab.
+interface IPrefabUse {
+	/// The use as a node, for native mounting.
+	///
+	/// @returns the node
+	IUINode node();
+	/// The use's themed renderer when it renders themed inside a prefab
+	/// that does.
+	///
+	/// @param enclosing the enclosing prefab's presentation
+	/// @param placer who lays out the use's own slots
+	/// @returns the renderer, or null when the use renders native or its
+	/// prefab has no themed renderer
+	IThemedPrefab? themedIn(UIPresentation enclosing, IPrefabSlotPlacer placer);
+}
+
+/// One piece of a slot's content.
+class PrefabSlotItem {
+	/// The content as a node.
+	public IUINode node;
+	/// The content as a prefab use, or null when it is not one.
+	public IPrefabUse? use;
+
+	/// An item.
+	///
+	/// @param node the content
+	/// @param use the content as a prefab use, or null
+	public PrefabSlotItem(IUINode node, IPrefabUse? use) {
+		self.node = node;
+		self.use = use;
+	}
 }
 
 /// What one use of a prefab gets besides its props: the commands its
@@ -783,11 +911,9 @@ class PrefabBindings {
 	/// The commands, or null where none are bound (a preview); a control
 	/// whose command cannot run then shows disabled.
 	public Commands? commands;
-	private Map<string, IUINode> _slots = {};
+	private Map<string, Vector<PrefabSlotItem>> _slots = {};
+	private Vector<string> _order = [];
 
-	/// Bindings with `commands` and empty slots.
-	///
-	/// @param commands the commands, or null
 	/// Who places slot content in themed mode; the themed host sets it.
 	public IPrefabSlotPlacer? placer = null;
 
@@ -796,17 +922,20 @@ class PrefabBindings {
 	/// @param commands the commands, or null
 	public PrefabBindings(Commands? commands = null) { self.commands = commands; }
 
-	/// Declares a slot's content in a themed prefab's layout: a leaf sized
-	/// to the content, at which the host places its native views.
+	/// Declares a slot's content in a themed prefab's layout: prefab uses
+	/// that render themed draw in place, and other content is a leaf sized
+	/// to its native views, which the host places there.
 	///
 	/// @param layout the frame's arena
-	/// @param id the leaf to declare
+	/// @param id the slot's element
 	/// @param slot the slot
+	/// @param vertical whether the content stacks top to bottom rather
+	/// than in a row
 	/// @returns true when the slot has content and a host places it
-	public bool placeSlot(UILayoutArena layout, UIId id, string slot) {
+	public bool placeSlot(UILayoutArena layout, UIId id, string slot, bool vertical = false) {
 		var placer = self.placer;
-		if (placer == null || self.slot(slot) == null) { return false; }
-		return placer.place(layout, id, slot);
+		if (placer == null || !self._slots.has(slot)) { return false; }
+		return placer.place(layout, id, slot, vertical);
 	}
 
 	/// Invokes a command when it is registered.
@@ -847,22 +976,60 @@ class PrefabBindings {
 	/// @param content what goes there
 	/// @returns these bindings
 	public PrefabBindings fill(string name, IUINode content) {
-		self._slots.put(name, content);
+		if (!self._slots.has(name)) { self._order.push(name); }
+		self._slots.put(name, [PrefabSlotItem(content, null)]);
 		return self;
 	}
 
-	/// The content of a slot.
+	/// Adds content after what a slot already holds.
+	///
+	/// @param name the slot
+	/// @param content what goes there
+	/// @returns these bindings
+	public PrefabBindings add(string name, IUINode content) { return self.append(name, PrefabSlotItem(content, null)); }
+
+	/// Adds a prefab use after what a slot already holds. In themed mode the
+	/// use draws inside the enclosing prefab instead of on views of its own.
+	///
+	/// @param name the slot
+	/// @param use the use
+	/// @returns these bindings
+	public PrefabBindings addUse(string name, IPrefabUse use) { return self.append(name, PrefabSlotItem(use.node(), use)); }
+
+	private PrefabBindings append(string name, PrefabSlotItem item) {
+		if (!self._slots.has(name)) {
+			self._order.push(name);
+			self._slots.put(name, []);
+		}
+		self._slots.get(name).push(item);
+		return self;
+	}
+
+	/// The content of a slot: its one node, or a row of its nodes.
 	///
 	/// @param name the slot
 	/// @returns it, or null when the slot is empty
-	public IUINode? slot(string name) { return self._slots.has(name) ? self._slots.get(name) : null; }
+	public IUINode? slot(string name) {
+		if (!self._slots.has(name)) { return null; }
+		Vector<PrefabSlotItem> items = self._slots.get(name);
+		if (items.length == 1) { return items.get(0).node; }
+		Vector<IUINode> nodes = [];
+		for item in items { nodes.push(item.node); }
+		return UIStack(false, nodes, 8.0, 0.0);
+	}
 
-	/// The names of the filled slots.
+	/// The items of a slot, in order.
+	///
+	/// @param name the slot
+	/// @returns them; empty when the slot is
+	public Vector<PrefabSlotItem> items(string name) { return self._slots.has(name) ? self._slots.get(name) : []; }
+
+	/// The names of the filled slots, in the order they were filled.
 	///
 	/// @returns them
 	public Vector<string> filled() {
 		Vector<string> names = [];
-		for name, content in self._slots { names.push(name); }
+		for name in self._order { names.push(name); }
 		return names;
 	}
 }
@@ -942,6 +1109,11 @@ interface IThemedPrefab {
 	/// @param event the event
 	/// @returns true when handled
 	bool pointer(UIId target, AppPointerEvent event);
+	/// A key pressed while the prefab has focus.
+	///
+	/// @param event the key event
+	/// @returns true when handled
+	bool key(AppKeyboardEvent event);
 	/// The prefab's text editing, for a prefab that edits text: the host
 	/// routes the platform's input method to it while the prefab has focus.
 	///

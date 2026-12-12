@@ -28,9 +28,11 @@
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.Core.Data.TOML;
+import Library.UI.Declarative.ThemedPrefabHost;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
 import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Native;
 
 /// Hears that a prefab was registered again, as after its file changed.
@@ -223,7 +225,7 @@ class UIPrefabMounting {
 /// One use of a prefab in a declarative tree. It mounts the prefab inside
 /// a one-child column, so when the prefab is registered again it swaps the
 /// new prefab's views in place.
-class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
+class UIPrefabNode implements IUINode, IPrefabUse, IUIPrefabListener, IUIDisposable {
 	/// The prefab's name.
 	public string name;
 	/// The props this use gives.
@@ -241,6 +243,8 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 	private int _rebuilds = 0;
 	private string _lastError = "";
 	private bool _fresh = false;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
+	private ThemedPrefabHost? _themed = null;
 
 	/// A use with props set in code.
 	///
@@ -256,8 +260,8 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 
 	/// The keys of a template use that are not props.
 	///
-	/// @returns `preset`, `kind`, `id`, `slot` and `items`
-	class Vector<string> reserved() { return ["preset", "kind", "id", "slot", "items"]; }
+	/// @returns `preset`, `kind`, `id`, `slot`, `items` and `presentation`
+	class Vector<string> reserved() { return ["preset", "kind", "id", "slot", "items", "presentation"]; }
 
 	/// A use written in a template, its props read from `use` now, so a
 	/// wrong prop fails as the template is built, and again from `use` each
@@ -277,7 +281,52 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 		node._use = use;
 		node._scope = scope;
 		node._id = use.optionalString("id", "");
+		node._presentation = UIPresentations.read(use);
 		return node;
+	}
+
+	/// Sets how this use renders, over its window's and the application's
+	/// setting.
+	///
+	/// @param value the setting; inherit follows the window
+	/// @returns this node
+	public UIPrefabNode presentation(UIPresentation value) {
+		self._presentation = value;
+		return self;
+	}
+
+	/// The use's own presentation setting.
+	///
+	/// @returns the setting; inherit when it gives none
+	public UIPresentation presentationSetting() { return self._presentation; }
+
+	/// The host drawing this use while it renders themed.
+	///
+	/// @returns the host, or null while it renders native or is not mounted
+	public ThemedPrefabHost? themedHost() { return self._themed; }
+
+	/// The use as a node.
+	///
+	/// @returns this node
+	public IUINode node() { return self; }
+
+	/// This use's themed renderer when it renders themed inside an
+	/// enclosing themed prefab.
+	///
+	/// @param enclosing the enclosing prefab's presentation
+	/// @param placer who lays out this use's slots
+	/// @returns the renderer, or null when it renders native or has none
+	/// @throws when the prefab is not registered or a required prop is
+	/// missing
+	public IThemedPrefab? themedIn(UIPresentation enclosing, IPrefabSlotPlacer placer) {
+		if (UIPresentations.resolve(self._presentation, enclosing) != UI_PRESENTATION_THEMED) { return null; }
+		IUIPrefab? prefab = UIPrefabRegistry.find(self.name);
+		if (prefab == null) { throw f"no prefab is registered as {self.name}"; }
+		Vector<string> absent = self.props.missing();
+		if (!absent.isEmpty()) { throw f"{self.name} needs {absent.join(", ")}"; }
+		IThemedPrefab? themed = prefab.themed(self.props, self.bindings);
+		if (themed != null) { self.bindings.placer = placer; }
+		return themed;
 	}
 
 	/// Gives the mounted column an id `MountedWindow.viewById` finds.
@@ -302,6 +351,7 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 		self._parent = context;
 		IView view = self.build(context);
 		host.attach(view);
+		self.sizeThemed(view);
 		host.layout();
 		self._view = view;
 		self._listener = UIPrefabRegistry.listen(self);
@@ -330,7 +380,7 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 		}
 		UIMountContext mounted = parent.childContext();
 		try {
-			IView view = prefab.mount(props, self.bindings, mounted);
+			IView view = self.render(prefab, props, mounted);
 			UIPrefabMounting.leave();
 			self.props = props;
 			self._mounted = mounted;
@@ -340,6 +390,26 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 			mounted.dispose();
 			throw message;
 		}
+	}
+
+	/* Mounts through the themed host when the use renders themed and the
+	 * prefab has a themed renderer, and natively otherwise. */
+	private IView render(IUIPrefab prefab, PrefabProps props, UIMountContext mounted) {
+		self._themed = null;
+		self.bindings.placer = null;
+		UIPresentation presentation = UIPresentations.resolve(self._presentation, mounted.presentation());
+		mounted.setPresentation(presentation);
+		if (presentation == UI_PRESENTATION_THEMED) {
+			IThemedPrefab? themed = prefab.themed(props, self.bindings);
+			if (themed != null) {
+				var host = ThemedPrefabHost(themed, self.bindings, mounted, self.name);
+				mounted.track(host);
+				IView view = host.mount();
+				self._themed = host;
+				return view;
+			}
+		}
+		return prefab.mount(props, self.bindings, mounted);
 	}
 
 	/// Rebuilds this use when its prefab is registered anew. When the new
@@ -352,11 +422,14 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 		var old = self._view;
 		if (name != self.name || host == null || parent == null || old == null || !host.isOpen()) { return; }
 		var previous = self._mounted;
+		var previousThemed = self._themed;
 		IView? built = null;
 		try {
 			built = self.build(parent);
 		} catch (string message) {
 			self._mounted = previous;
+			self._themed = previousThemed;
+			self.bindings.placer = previousThemed;
 			self._lastError = message;
 			return;
 		}
@@ -365,10 +438,16 @@ class UIPrefabNode implements IUINode, IUIPrefabListener, IUIDisposable {
 		if (previous != null) { previous.dispose(); }
 		host.detach(old);
 		host.attach(view);
+		self.sizeThemed(view);
 		host.layout();
 		self._view = view;
 		self._rebuilds++;
 		self._lastError = "";
+	}
+
+	private void sizeThemed(IView view) {
+		var themed = self._themed;
+		if (themed != null) { view.arrange(0.0, 0.0, themed.width, themed.height); }
 	}
 
 	/// How many times the use rebuilt after its prefab was registered anew.

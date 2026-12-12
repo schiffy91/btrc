@@ -167,7 +167,7 @@ class TOMLPrefab implements IUIPrefab {
 		TOMLPrefab.only(table, ["type", "default", "values", "required", "summary"]);
 		TOMLValue typeValue = table.require("type");
 		string typeName = typeValue.asString();
-		if (!PrefabPropTypes.known(typeName)) { throw f"{typeValue.location()}: '{typeName}' is not a prop type: use bool, int, number, string, choice, command, token or symbol"; }
+		if (!PrefabPropTypes.known(typeName)) { throw f"{typeValue.location()}: '{typeName}' is not a prop type: use bool, int, number, string, choice, command, token, symbol or list"; }
 		PrefabPropType type = PrefabPropTypes.parse(typeName);
 		if (type != PROP_CHOICE && table.has("values")) { throw f"{table.require("values").location()}: only a choice prop has values"; }
 		Vector<string> values = [];
@@ -178,6 +178,8 @@ class TOMLPrefab implements IUIPrefab {
 		int integer = type == PROP_INT ? table.optionalInt("default", 0) : 0;
 		double number = type == PROP_NUMBER ? table.optionalDouble("default", 0.0) : 0.0;
 		string text = PrefabPropTypes.isText(type) ? table.optionalString("default", values.isEmpty() ? "" : values.get(0)) : "";
+		Vector<string> items = [];
+		if (type == PROP_LIST && table.has("default")) { items = PrefabProps.strings(table.require("default")); }
 		bool required = table.optionalBool("required", false);
 		string summary = table.optionalString("summary", "");
 		try {
@@ -187,6 +189,7 @@ class TOMLPrefab implements IUIPrefab {
 			spec.defaultInteger = integer;
 			spec.defaultNumber = number;
 			spec.defaultText = text;
+			spec.defaultList = items;
 			if (required) { spec.require(); }
 			spec.summary = summary;
 			schema.prop(spec);
@@ -314,7 +317,11 @@ class TOMLPrefab implements IUIPrefab {
 			if (prop.type == PROP_BOOL) { out.append(f"default = {prop.defaultFlag ? "true" : "false"}\n"); }
 			else if (prop.type == PROP_INT) { out.append(f"default = {prop.defaultInteger}\n"); }
 			else if (prop.type == PROP_NUMBER) { out.append(f"default = {TOMLPrefab.number(prop.defaultNumber)}\n"); }
-			else { out.append(f"default = {TOMLPrefab.quote(prop.defaultText)}\n"); }
+			else if (prop.type == PROP_LIST) {
+				Vector<string> quoted = [];
+				for item in prop.defaultList { quoted.push(TOMLPrefab.quote(item)); }
+				out.append(f"default = [{quoted.join(", ")}]\n");
+			} else { out.append(f"default = {TOMLPrefab.quote(prop.defaultText)}\n"); }
 			if (prop.required) { out.append("required = true\n"); }
 			if (!prop.summary.isEmpty()) { out.append(f"summary = {TOMLPrefab.quote(prop.summary)}\n"); }
 		}
@@ -506,11 +513,14 @@ class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisp
 		return spec != null && spec.type == PROP_INT ? self.props.prop(name).integers() : null;
 	}
 
-	/// Props hold no lists.
+	/// A list prop's cell.
 	///
-	/// @param name the name
-	/// @returns null
-	public StateCell<Vector<string>>? stringListCell(string name) { return null; }
+	/// @param name the prop
+	/// @returns the cell, or null
+	public StateCell<Vector<string>>? stringListCell(string name) {
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		return spec != null && spec.type == PROP_LIST ? self.props.prop(name).lists() : null;
+	}
 
 	/// Props hold no gesture handlers.
 	///
