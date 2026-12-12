@@ -699,17 +699,19 @@
       "note": "Kernel-backed DMA-BUF shared-frame producers require read/write access to /dev/udmabuf or /dev/dma_heap/system, which rootless podman on hosted Linux runners does not expose."
     },
     {
-      "id": "linux-direct-frame-capture",
+      "id": "linux-gpu-render-node",
       "files": [
-        "tests/unit/python/test_gui_shared_frame_view.py"
+        "tests/unit/python/test_gui_shared_frame_view.py",
+        "tests/unit/python/test_headless_session.py"
       ],
       "nodes": [
-        "*::test_wayland_direct_shared_frame_capture*"
+        "*::test_wayland_direct_shared_frame_capture*",
+        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*"
       ],
-      "reason": "^(requires Wayland and a render node|the GPU producer requires EGL/GBM development files|the compositor does not import the GPU producer's buffers)$",
+      "reason": "^requires a GPU render node$",
       "category": "capability",
       "covered_by": [],
-      "note": "A frame the compositor shows directly needs a Wayland session whose compositor imports GPU-allocated DMA-BUFs (labwc on its GLES2 or Vulkan renderer over a render node), an EGL/GBM producer, and a Vulkan device for the capture. Neither this gate (no display) nor the devcontainer (Xvfb, no render node) has one; it ran on the owner's NixOS desktop in a private labwc session."
+      "note": "This desktop has a GPU render node, so its headless gate runs these cases, each in a private labwc session that renders with GLES2 or Vulkan (.github/ci/headless-session.sh --renderer). The rule is the container's, repeated unchanged; it would explain the skip on a desktop without a GPU."
     },
     {
       "id": "gpu-metal-device",

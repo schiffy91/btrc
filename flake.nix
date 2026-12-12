@@ -83,6 +83,11 @@
             # observers (fc-match, gdbus, compositor screenshots, clipboard),
             # with no headers or pkg-config files.
             xvfb dbus (atSpiCore pkgs) labwc wlr-randr fontconfig.bin glib.bin grim wl-clipboard
+            # EGL, GLES and GBM headers and pkg-config files: the GPU shared-frame
+            # producer (tests/native/gui/shared_frame_view/ProducerLinux.c)
+            # allocates and draws through the machine's driver with them. The
+            # libraries dispatch to the system's drivers at run time.
+            libglvnd.dev libgbm
           ];
       };
       files = import ./nix { inherit cfg lib; };

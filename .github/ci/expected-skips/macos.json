@@ -272,6 +272,23 @@
       "note": "The bench diagnostic traces the compiler's allocations through glibc's malloc hooks, which only a native Linux host has; the devcontainer's unit shard runs the control trace. The diagnostic's other cases, including the refusal when no tracer can be prepared, run on every host."
     },
     {
+      "id": "linux-gpu-render-node",
+      "files": [
+        "tests/unit/python/test_gui_shared_frame_view.py",
+        "tests/unit/python/test_headless_session.py"
+      ],
+      "nodes": [
+        "*::test_wayland_direct_shared_frame_capture*",
+        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*"
+      ],
+      "reason": "^(requires Linux and the explicitly built native header reader|headless GUI sessions are Linux-only)$",
+      "category": "platform",
+      "covered_by": [
+        "linux"
+      ],
+      "note": "A GPU-rendered Wayland session and the capture of a frame the compositor shows directly need Linux and a GPU render node. The Linux desktop's headless gate runs them, each in a private labwc session that renders with GLES2 or Vulkan."
+    },
+    {
       "id": "linux-headless-session",
       "files": [
         "tests/unit/python/test_headless_session.py"
