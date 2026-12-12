@@ -1259,8 +1259,8 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.python.c.artifact.bin"
-accepted_sha256 = "74e733b04264c9e4fb9b8d80f776eab068db1df5a9423c02fcdcd15e3343245f"
-reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps."
+accepted_sha256 = "6e3badd665d62ee9e9fcfccc6ef7c8ed398d084e174eb6a6e53a3949638fa2cf"
+reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary with the __btrc_program_cycle_boundary drain before it, so the raw IR gains both. This fixture releases no cyclable value, so Stage 5 deletes the drain and the temporary stays in the optimized IR and the C. IRFunctionDef.requires_cycle_boundary is gone from the IR dumps. Re-recorded on main after the M2 merges: the C prologue undefines the windows.h near/far/pascal/cdecl/FAR/NEAR macros, and os.c combines main with the bounded D-Bus header writes."
 regressions = ["tests/unit/python/test_boundary_renderers.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
@@ -1343,8 +1343,8 @@ channel = "artifact"
 baseline_path = "baseline/surface.btrc.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.btrc.c.artifact.bin"
-accepted_sha256 = "74e733b04264c9e4fb9b8d80f776eab068db1df5a9423c02fcdcd15e3343245f"
-reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary; this fixture releases no cyclable value, so Stage 5 deletes the __btrc_program_cycle_boundary drain and the temporary stays. The C is byte-identical to the reference compiler's."
+accepted_sha256 = "6e3badd665d62ee9e9fcfccc6ef7c8ed398d084e174eb6a6e53a3949638fa2cf"
+reason = "The current pipeline now reaches this frozen boundary after the reviewed structured-IR and self-host correctness fixes. Error-return exceptions step 4 (error-return-exceptions.md 2.9): cycle boundaries are installed in Stage 4 in both compilers. A program entry's return goes through a __btrc_cycle_return_N temporary; this fixture releases no cyclable value, so Stage 5 deletes the __btrc_program_cycle_boundary drain and the temporary stays. The C is byte-identical to the reference compiler's. Re-recorded on main after the M2 merges: the C prologue undefines the windows.h near/far/pascal/cdecl/FAR/NEAR macros, and os.c combines main with the bounded D-Bus header writes."
 regressions = ["tests/unit/python/test_boundary_renderers.py", "tests/unit/python/test_cycle_boundaries.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/btrc/test_c_output_parity.py"]
 
 [[records]]
@@ -1426,8 +1426,8 @@ channel = "artifact"
 baseline_path = "baseline/managed.python.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.python.c.artifact.bin"
-accepted_sha256 = "01dbdcb51a2701aaac3c3d12ab0165781a8b936c6b2dddb5b666aaad4a97f8ec"
-reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers. Re-recorded at 4552dd178: the Phase A commit (acc6bf36c) changed arc.c, cycles.c and errors.c without re-recording, and the GCC -O2 fix moved the slab string header read in strings.c into __btrc_fast_str_header. Re-recorded at 8017d76c6: 21224233f gave the ARC atomic macros in cycles.c reserved parameter names, 3fb0f1ebc and 9cbe5dc5a changed the acyclic release in cycles.c, and 75e81808d moved __btrc_string_addr_bounds in strings.c into the registry lock helper. Re-recorded at 28fbceb22: so that GCC 16 at -O2 accepts the fast string runtime on a literal, __btrc_string_length reads the long tail and __btrc_trim copies through an integer address, and __btrc_string_release compares slot addresses."
+accepted_sha256 = "e348f0a2176abb49f206b6631815acab0431803d92da50c37ce5bc8e75b7e929"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers. Re-recorded at 4552dd178: the Phase A commit (acc6bf36c) changed arc.c, cycles.c and errors.c without re-recording, and the GCC -O2 fix moved the slab string header read in strings.c into __btrc_fast_str_header. Re-recorded at 8017d76c6: 21224233f gave the ARC atomic macros in cycles.c reserved parameter names, 3fb0f1ebc and 9cbe5dc5a changed the acyclic release in cycles.c, and 75e81808d moved __btrc_string_addr_bounds in strings.c into the registry lock helper. Re-recorded at 28fbceb22: so that GCC 16 at -O2 accepts the fast string runtime on a literal, __btrc_string_length reads the long tail and __btrc_trim copies through an integer address, and __btrc_string_release compares slot addresses. Re-recorded on main after the M2 merges: the C prologue undefines the windows.h near/far/pascal/cdecl/FAR/NEAR macros, and os.c combines main with the bounded D-Bus header writes."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
@@ -1454,8 +1454,8 @@ channel = "artifact"
 baseline_path = "baseline/managed.btrc.c.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/managed.btrc.c.artifact.bin"
-accepted_sha256 = "01dbdcb51a2701aaac3c3d12ab0165781a8b936c6b2dddb5b666aaad4a97f8ec"
-reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers. Re-recorded at 4552dd178: the Phase A commit (acc6bf36c) changed arc.c, cycles.c and errors.c without re-recording, and the GCC -O2 fix moved the slab string header read in strings.c into __btrc_fast_str_header. Re-recorded at 8017d76c6: 21224233f gave the ARC atomic macros in cycles.c reserved parameter names, 3fb0f1ebc and 9cbe5dc5a changed the acyclic release in cycles.c, and 75e81808d moved __btrc_string_addr_bounds in strings.c into the registry lock helper. Re-recorded at 28fbceb22: so that GCC 16 at -O2 accepts the fast string runtime on a literal, __btrc_string_length reads the long tail and __btrc_trim copies through an integer address, and __btrc_string_release compares slot addresses."
+accepted_sha256 = "e348f0a2176abb49f206b6631815acab0431803d92da50c37ce5bc8e75b7e929"
+reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers. Re-recorded at 4552dd178: the Phase A commit (acc6bf36c) changed arc.c, cycles.c and errors.c without re-recording, and the GCC -O2 fix moved the slab string header read in strings.c into __btrc_fast_str_header. Re-recorded at 8017d76c6: 21224233f gave the ARC atomic macros in cycles.c reserved parameter names, 3fb0f1ebc and 9cbe5dc5a changed the acyclic release in cycles.c, and 75e81808d moved __btrc_string_addr_bounds in strings.c into the registry lock helper. Re-recorded at 28fbceb22: so that GCC 16 at -O2 accepts the fast string runtime on a literal, __btrc_string_length reads the long tail and __btrc_trim copies through an integer address, and __btrc_string_release compares slot addresses. Re-recorded on main after the M2 merges: the C prologue undefines the windows.h near/far/pascal/cdecl/FAR/NEAR macros, and os.c combines main with the bounded D-Bus header writes."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
@@ -12347,8 +12347,8 @@ channel = "asset.os_c"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.os_c.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.os_c.bin"
-accepted_sha256 = "396a709cb6dc47069fff97fed57f2ca00620c35a15a1cc20cdceb56caadf5048"
-reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations. Milestone 2 web track: __btrc_posix_flock reports ENOSYS under Emscripten, as on Windows. Re-recorded at dd1b7677a: the D-Bus header field helpers in __btrc_posix_desktop_open test len >= sizeof so GCC 16 at -O3 accepts them."
+accepted_sha256 = "098ff3ac3ce5750d6a21d9a7da37a5d1ef5f276f1e573ff1af4b4cca3f8812e8"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations. Milestone 2 web track: __btrc_posix_flock reports ENOSYS under Emscripten, as on Windows. Re-recorded at dd1b7677a: the D-Bus header field helpers in __btrc_posix_desktop_open test len >= sizeof so GCC 16 at -O3 accepts them. Re-recorded on main after the M2 merges: the C prologue undefines the windows.h near/far/pascal/cdecl/FAR/NEAR macros, and os.c combines main with the bounded D-Bus header writes."
 regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
 
 [[records]]

@@ -11,6 +11,20 @@
 #include <assert.h>
 #include <limits.h>
 #include <stdatomic.h>
+#ifdef _WIN32
+#undef near
+#undef far
+#undef pascal
+#undef cdecl
+#ifdef FAR
+#undef FAR
+#define FAR
+#endif
+#ifdef NEAR
+#undef NEAR
+#define NEAR
+#endif
+#endif
 
 static inline void* __btrc_safe_realloc(void* ptr, size_t size) {
     if (size == 0) { free(ptr); return NULL; }
