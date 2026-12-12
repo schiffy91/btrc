@@ -208,3 +208,53 @@ def test_fast_string_runtime_on_a_literal_is_warning_clean(tmp_path: Path, c_com
         )
         assert build.returncode == 0, f"{level}: {build.stderr}"
         assert subprocess.run([str(executable)], timeout=RUN_TIMEOUT).returncode == 0, level
+
+
+# Platform.openPath and revealPath on Linux go through the desktop portal's
+# D-Bus helpers in os.c. GCC 16 at -O3, with or without AddressSanitizer,
+# reported a false -Wstringop-overflow for the header field write in
+# __btrc_dbus_hdr_u32. The program is only compiled: running it would ask the
+# desktop to open a file manager.
+_DESKTOP_OPEN_PROGRAM = (
+    "import Library.System.Platform;\n\n"
+    "int main() {\n"
+    '    if (!Environment.has("BTRC_NEVER_SET_DESKTOP_PATH")) { return 0; }\n'
+    '    string path = Environment.get("BTRC_NEVER_SET_DESKTOP_PATH", "");\n'
+    "    return Platform.openPath(path) && Platform.revealPath(path) ? 0 : 1;\n"
+    "}\n"
+)
+
+
+@pytest.mark.skipif(not HOST_C_COMPILERS or sys.platform != "linux", reason="the D-Bus desktop helpers are Linux's")
+@pytest.mark.parametrize("c_compiler", HOST_C_COMPILERS, ids=lambda path: Path(path).name)
+@pytest.mark.parametrize("sanitized", [False, True], ids=["plain", "asan"])
+def test_desktop_open_dbus_helpers_are_warning_clean(tmp_path: Path, c_compiler: str, sanitized: bool):
+    program = tmp_path / "DesktopOpen.btrc"
+    program.write_text(_DESKTOP_OPEN_PROGRAM)
+    result = Compiler().compile(_DESKTOP_OPEN_PROGRAM, str(program), CompilerOptions(use_cache=False))
+    assert result.successful, result.failure or result.diagnostics
+    assert "__btrc_dbus_hdr_u32" in result.c_source
+    generated = tmp_path / "DesktopOpen.c"
+    generated.write_text(result.c_source)
+    sanitizer = ["-fsanitize=address"] if sanitized else []
+    for level in ("-O1", "-O2", "-O3"):
+        build = subprocess.run(
+            [
+                c_compiler,
+                "-std=c11",
+                "-pedantic-errors",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                level,
+                *sanitizer,
+                "-c",
+                str(generated),
+                "-o",
+                str(tmp_path / f"desktop{level}.o"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=C_COMPILE_TIMEOUT,
+        )
+        assert build.returncode == 0, f"{level}: {build.stderr}"
