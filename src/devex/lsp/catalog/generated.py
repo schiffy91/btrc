@@ -2188,7 +2188,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("kindName", "string", "method", (("UIMonkeyActionKind", "kind"),), "Returns the canonical lowercase string label for an action kind."),
     )),
     ("UITelemetry", (
-        BuiltinMemberSpec("addSection", "void", "method", (("IUITelemetrySection", "section"),), "addSection"),
+        BuiltinMemberSpec("addSection", "void", "method", (("IUITelemetrySection", "section"),), "Adds a section to every snapshot. A section under the same key as an earlier one replaces it."),
         BuiltinMemberSpec("start", "bool", "method", (), "Starts the background 5 ms hitch watchdog and Metal telemetry hooks."),
         BuiltinMemberSpec("stop", "void", "method", (), "Stops the background hitch watchdog and releases its resources cleanly."),
         BuiltinMemberSpec("isRunning", "bool", "method", (), "Reports whether the telemetry watchdog and GPU frame hooks are active."),
@@ -2198,7 +2198,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("recordInputEvent", "void", "method", (("unsigned long long", "count"),), "Records `count` delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry."),
         BuiltinMemberSpec("updateDisplayRefresh", "void", "method", (("double", "hz"),), "Updates the live display refresh rate used for dynamic dropped-vsync classification."),
         BuiltinMemberSpec("snapshotJson", "string", "method", (), "Captures a complete JSON snapshot of hitch counts, stack samples, Metal frame pacing, input coalescing, memory pressure, and process CPU usage."),
-        BuiltinMemberSpec("writeSnapshot", "bool", "method", (("string", "path"),), "Writes the current telemetry JSON snapshot to `path`."),
+        BuiltinMemberSpec("writeSnapshot", "bool", "method", (("string", "path"),), "Writes the current telemetry JSON snapshot to `path`, as the platform records it: sections added with `addSection` are in `snapshotJson` only."),
         BuiltinMemberSpec("flushOutput", "bool", "method", (), "Writes the current telemetry snapshot to `BTRC_TELEMETRY_OUT` when configured."),
         BuiltinMemberSpec("maxHitchMillis", "double", "method", (), "Returns the longest main-thread hitch observed since start or reset, in milliseconds."),
         BuiltinMemberSpec("hitches16ms", "unsigned long long", "method", (), "Returns the number of main-thread hitches exceeding 16.67 ms."),

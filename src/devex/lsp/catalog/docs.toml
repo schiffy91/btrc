@@ -26744,7 +26744,7 @@ doc = "The period the pool was made with, in nanoseconds."
 [[members]]
 type = "RealtimeWorkerPool"
 name = "promotedWorkers"
-doc = "How many workers the system gave realtime scheduling (on Android, the urgent-audio priority)."
+doc = "How many workers have realtime scheduling (on Android, the urgent-audio priority). On Linux the count drops when the system demotes a worker that overran `RLIMIT_RTTIME`'s soft limit."
 
 [[members]]
 type = "RealtimeWorkerPool"
@@ -41998,6 +41998,11 @@ doc = "Display title for buttons, drawers, or headers."
 
 [[members]]
 type = "UITelemetry"
+name = "addSection"
+doc = "Adds a section to every snapshot. A section under the same key as an earlier one replaces it."
+
+[[members]]
+type = "UITelemetry"
 name = "configureFromEnvironment"
 doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
 
@@ -42134,7 +42139,7 @@ doc = "Updates the live display refresh rate used for dynamic dropped-vsync clas
 [[members]]
 type = "UITelemetry"
 name = "writeSnapshot"
-doc = "Writes the current telemetry JSON snapshot to `path`."
+doc = "Writes the current telemetry JSON snapshot to `path`, as the platform records it: sections added with `addSection` are in `snapshotJson` only."
 
 [[members]]
 type = "UITemplate"
