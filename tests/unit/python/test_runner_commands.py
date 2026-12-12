@@ -136,14 +136,15 @@ def test_selfhost_transpile_uses_configured_timeout(monkeypatch: pytest.MonkeyPa
     def run(command, **kwargs):
         observed["command"] = command
         observed["timeout"] = kwargs["timeout"]
-        return SimpleNamespace(returncode=0, stdout="int main(void) { return 0; }\n", stderr="")
+        assert not kwargs.get("text")
+        return SimpleNamespace(returncode=0, stdout=b"int main(void) { return 0; }\r\n", stderr=b"")
 
     monkeypatch.setattr(runner, "BTRC_TRANSPILE_TIMEOUT", 432.5)
     monkeypatch.setattr(runner.subprocess, "run", run)
 
     output = runner._transpile_btrc("/tmp/btrcc", "/tmp/program.btrc")
 
-    assert output.startswith("int main")
+    assert output == "int main(void) { return 0; }\r\n"
     assert observed == {
         "command": ["/tmp/btrcc", "/tmp/program.btrc"],
         "timeout": 432.5,
@@ -193,7 +194,7 @@ def test_selfhost_transpile_forwards_explicit_gpu_target(monkeypatch: pytest.Mon
 
     def run(command, **kwargs):
         observed["command"] = command
-        return SimpleNamespace(returncode=0, stdout="int main(void) { return 0; }\n", stderr="")
+        return SimpleNamespace(returncode=0, stdout=b"int main(void) { return 0; }\n", stderr=b"")
 
     monkeypatch.setattr(runner.subprocess, "run", run)
 

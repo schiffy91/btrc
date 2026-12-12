@@ -1,11 +1,8 @@
-"""The corpus programs whose C both compilers emit byte for byte.
+"""Compare emitted C for every runnable corpus program, including new additions.
 
-``tests/fixtures/c_output_parity/identical.txt`` lists them; each must keep
-transpiling to identical C through the Python compiler and ``btrcc``, with the
-checkout path as the only normalization. A program leaves the list only by a
-reviewed manifest edit, never by drifting. Re-measure the corpus and rewrite
-the list with ``python3 -m tests.harness.runner parity survey --btrcc <btrcc>
---write-manifest``.
+The manifest preserves coverage across corpus renames and removals. Refresh
+it with ``python3 -m tests.harness.runner parity survey --btrcc <btrcc>
+--write-manifest`` after checking the survey for differences.
 """
 
 from __future__ import annotations
@@ -23,13 +20,14 @@ from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 
-PROGRAMS = COutputParitySurvey.manifest_programs()
+PROGRAMS = COutputParitySurvey.corpus_programs()
 
 
 def test_manifest_lists_sorted_unique_corpus_programs() -> None:
-    assert PROGRAMS, f"{IDENTICAL_MANIFEST} lists no program"
-    assert sorted(set(PROGRAMS)) == PROGRAMS, "keep the manifest sorted and free of duplicates"
-    missing = sorted(set(PROGRAMS) - set(COutputParitySurvey.corpus_programs()))
+    listed = COutputParitySurvey.manifest_programs()
+    assert listed, f"{IDENTICAL_MANIFEST} lists no program"
+    assert sorted(set(listed)) == listed, "keep the manifest sorted and free of duplicates"
+    missing = sorted(set(listed) - set(PROGRAMS))
     assert not missing, f"manifest entries that are not runnable corpus programs: {missing}"
 
 
@@ -44,7 +42,7 @@ def test_both_compilers_emit_identical_c(survey: COutputParitySurvey, program: s
     btrcc_source = survey.btrcc_c(program)
     if python_source != btrcc_source:
         diff = difflib.unified_diff(
-            python_source.splitlines(), btrcc_source.splitlines(), "python", "btrcc", n=2, lineterm=""
+            python_source.split("\n"), btrcc_source.split("\n"), "python", "btrcc", n=2, lineterm=""
         )
         pytest.fail(f"{program}: the compilers' C diverged\n" + "\n".join(list(diff)[:60]))
 

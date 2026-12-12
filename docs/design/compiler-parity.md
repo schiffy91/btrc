@@ -2,8 +2,8 @@
 
 The Python reference compiler and the self-hosted `btrcc` must accept the same
 programs, reject the same programs with the same first diagnostic, and build
-programs that behave the same. This note records what is held equal, how, and
-which differences remain in the C the two compilers emit.
+programs that behave the same. For every runnable corpus program they must
+also emit byte-identical C.
 
 ## What is held equal
 
@@ -13,7 +13,7 @@ which differences remain in the C the two compilers emit.
 | Acceptance, first diagnostic and byte-identical WGSL of `@gpu` programs | `tests/unit/btrc/test_gpu_diagnostics_parity.py` |
 | Solved error effects for every corpus program (`--emit-error-effects`) | `tests/unit/btrc/test_error_return_parity.py` |
 | Runtime behaviour of every corpus program | the unified corpus runner, through both compilers |
-| Byte-identical C of every corpus program listed in `tests/fixtures/c_output_parity/identical.txt` | `tests/unit/btrc/test_c_output_parity.py` |
+| Byte-identical C of every runnable corpus program | `tests/unit/btrc/test_c_output_parity.py` |
 | Runtime behaviour of every SDK-free example | `src/tests/python/test_examples.py` |
 | Recorded outcome of every C-compatibility probe | `tests/unit/btrc/test_c_compatibility_inventory.py` |
 | Analyzer warnings (message, file, line, column and rendering) of probe programs, and that a warning never changes the exit status | `tests/unit/btrc/test_warning_parity_battery.py` |
@@ -180,17 +180,21 @@ such call. Found while proving whole-function variadic shapes
 (`test_native_linux_call_shapes.py` pins the refusal, not the text); it applies
 to every function, not only native imports.
 
-## Remaining differences in emitted C
+## Whole-program C output
 
-`python3 -m tests.harness.runner parity survey --btrcc <btrcc>` transpiles every
-corpus program through both compilers, normalizing only the absolute checkout
-path, and prints the byte-identical count and a first-difference histogram;
-`--module-units` also compares every emitted module unit, and the *user
-declarations* view drops the runtime catalog's helper text, which both
-compilers copy verbatim. `--write-manifest` records the identical set in
-`tests/fixtures/c_output_parity/identical.txt`, and
-`tests/unit/btrc/test_c_output_parity.py` requires every listed program to
-stay byte-identical. Regenerate the manifest whenever a program joins the set.
+`tests/unit/btrc/test_c_output_parity.py` discovers programs directly from
+the corpus. It compares the full output, including paths and line endings.
+A new program runs on its first check. The manifest in
+`tests/fixtures/c_output_parity/identical.txt` also catches programs that
+disappear from the corpus.
+
+Run `python3 -m tests.harness.runner parity survey --btrcc <btrcc>` to count
+matches and group differences by their first differing line. The user
+declarations count excludes runtime helpers. Add `--module-units` to compare
+individual units with their output directories normalized. After verifying
+the results, use `--write-manifest` to refresh the list of matching programs.
+
+### Historical results
 
 On 2026-10-02 (`stage4/c-output-parity`) the survey measured:
 
@@ -210,8 +214,8 @@ lambda and spawn-wrapper placement, enum placement, iterable ownership,
 static linkage, throw-operand protection and the `@gpu` fallback's catalog
 bounds check.
 
-The 201 programs that still differ, by the family of their first differing
-line:
+The first differing line grouped the 201 programs still open in that survey
+into the following categories.
 
 | Family | Python | `btrcc` | Programs |
 | --- | --- | --- | --- |
@@ -222,22 +226,9 @@ line:
 | Runtime-helper selection | a few helpers (`__btrc_string_retain`, `__btrc_interface_try_methods`, `__btrc_arc_release_acyclic`) materialized in different programs | | 16 |
 | Other | function-pointer typedef order (7), `<stdatomic.h>` selection (3), prototypes (2), switch lowering, span and VLA hoists, a shadowing catch binding's numbering | | 21 |
 
-None changes observable behaviour; the corpus, the C11 matrix and the
-bootstrap run on both compilers' output. The collection-release batching is
-deliberately left in `btrcc`: flushing per release inside a collection loop
-over cyclable values could make large self-host collections quadratic, so it
-needs a measured decision before either compiler moves.
-
-The method-end flush applies only when lowering explicitly batches a release
-of a cyclable value. Ordinary ownership polls and edge stores do not request
-that extra boundary. This keeps acyclic collection literals and linked-list
-ownership operations aligned with the reference compiler while preserving
-cyclic release batching.
-
-Until a program is listed in the manifest, a test may require identical
-**behaviour** of the two compilers' output, or identical text of a narrow
-fragment it names (the WGSL modules, a diagnostic), but not identical
-translation units.
+Both compilers now batch explicit releases of cyclable values in collection
+methods. They flush at the method boundary to avoid scanning roots on every
+loop iteration. Ordinary polls and stores do not request that extra flush.
 
 ## Nullable-to-non-nullable stores
 

@@ -2637,22 +2637,23 @@ class CorpusTranspiler:
                 command,
                 cwd=REPO,
                 capture_output=True,
-                text=True,
                 timeout=BTRC_TRANSPILE_TIMEOUT if timeout is None else timeout,
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise BuildFailure("transpile", f"btrcc did not finish: {error}") from error
+        diagnostics = completed.stderr.decode("utf-8", errors="replace")
         if completed.returncode != 0 or (artifact is not None and not artifact.primary.is_file()):
-            raise BuildFailure("transpile", f"btrcc exited {completed.returncode}: {completed.stderr[:4000]}")
+            raise BuildFailure("transpile", f"btrcc exited {completed.returncode}: {diagnostics[:4000]}")
+        # Decode the emitted bytes without universal newline translation.
         output = (
             artifact
             if artifact is not None and artifact.required()
-            else (artifact.primary.read_text(encoding="utf-8") if artifact is not None else completed.stdout)
+            else (artifact.primary.read_bytes() if artifact is not None else completed.stdout).decode("utf-8")
         )
         if not output:
             raise BuildFailure("transpile", "btrcc emitted no C")
-        return output, selfhost_warnings(completed.stderr)
+        return output, selfhost_warnings(diagnostics)
 
 
 # Compiler and flags configurable via environment; the compiler defaults to
@@ -3100,7 +3101,7 @@ class COutputParitySurvey:
         except BuildFailure as error:
             raise RuntimeError(f"python: {error}") from error
         assert isinstance(source, str)
-        return self.normalize(source)
+        return source
 
     def btrcc_c(self, program: str) -> str:
         try:
@@ -3108,7 +3109,7 @@ class COutputParitySurvey:
         except BuildFailure as error:
             raise RuntimeError(f"btrcc: {error}") from error
         assert isinstance(source, str)
-        return self.normalize(source)
+        return source
 
     def compare(self, program: str) -> ParityResult:
         try:

@@ -271,6 +271,7 @@ classes/StaticKeywordMethod.btrc
 classes/StaticMethod.btrc
 classes/StaticMethodCall.btrc
 classes/StaticMethodChain.btrc
+classes/StaticMethodSameNameAsInstanceField.btrc
 classes/StaticMethodStringReturn.btrc
 classes/StaticMethods.btrc
 classes/StaticNullableCollectionField.btrc
@@ -402,6 +403,10 @@ collections/VectorSortMerge.btrc
 collections/VectorSortby.btrc
 collections/VectorSortbyStable.btrc
 collections/VectorStringComparisonMethods.btrc
+concurrency/AudioBlockPool.btrc
+concurrency/AudioRing.btrc
+concurrency/AudioTap.btrc
+concurrency/BankSwitch.btrc
 concurrency/ConcurrentQueue.btrc
 concurrency/MpscQueue.btrc
 control_flow/BreakInSwitchInLoop.btrc
@@ -588,6 +593,7 @@ functions/RecursiveData.btrc
 functions/ReduceEmptySingle.btrc
 functions/SortbyEqualKeys.btrc
 functions/VoidReturn.btrc
+functions/WindowsMacroNames.btrc
 generics/ClassArgumentDefaults.btrc
 generics/DeepFiniteGenericNesting.btrc
 generics/FiniteNullableGenericCycle.btrc
@@ -616,6 +622,7 @@ generics/GenericSelfMethodCall.btrc
 generics/GenericThreeParams.btrc
 generics/GenericValueRoundtrip.btrc
 generics/GpuSharedMemoryConstExpr.btrc
+generics/InterfaceSignatureInstance.btrc
 generics/MapKeyUserGeneric.btrc
 generics/MapValueUserGeneric.btrc
 generics/MethodGenericBuildsCollection.btrc
@@ -663,6 +670,7 @@ gpu/GpuCompoundAssign.btrc
 gpu/GpuCompoundCondition.btrc
 gpu/GpuDifferentSignatures.btrc
 gpu/GpuDispatch2D.btrc
+gpu/GpuDispatchIndirectAliased.btrc
 gpu/GpuFiveKernels.btrc
 gpu/GpuFloatIntMixed.btrc
 gpu/GpuForLoop.btrc
@@ -748,6 +756,7 @@ gpu/GpuWithHelperFunc.btrc
 gpu/GpuWithInheritance.btrc
 gpu/GpuWorkgroups.btrc
 gpu/GpuZeroInit.btrc
+gpu/UIGPURenderer.btrc
 imports/BulkImport.btrc
 imports/ImportCSourceFile.btrc
 imports/ImportDirGlob.btrc
@@ -808,6 +817,7 @@ memory/KeepReturnWithSiblings.btrc
 memory/LambdaCaptureArc.btrc
 memory/LocalVarReassign.btrc
 memory/MapSelfReferentialValues.btrc
+memory/MemoryPools.btrc
 memory/NestedCollectionEarlyReturn.btrc
 memory/NullableGenericArc.btrc
 memory/NullableOwnershipOps.btrc
@@ -819,6 +829,7 @@ memory/ReturnExprArc.btrc
 memory/SharedObjectTwoContainers.btrc
 memory/SwitchCaseScopeArc.btrc
 memory/VectorObjectOwnership.btrc
+memory/WeakReferences.btrc
 ml/AdamWStep.btrc
 ml/AutoregressiveInference.btrc
 ml/Checkpointing.btrc
@@ -865,7 +876,10 @@ stdlib/ChildProcessDescriptor.btrc
 stdlib/ChildProcessDescriptorMapping.btrc
 stdlib/Cli.btrc
 stdlib/CliEdges.btrc
+stdlib/CommandBindings.btrc
 stdlib/CommandBuilder.btrc
+stdlib/Commands.btrc
+stdlib/CommandsMCP.btrc
 stdlib/Console.btrc
 stdlib/CryptoKeys.btrc
 stdlib/CryptoPrimitives.btrc
@@ -888,6 +902,7 @@ stdlib/ExceptionsResultErrorObject.btrc
 stdlib/ExpectModule.btrc
 stdlib/FileAppend.btrc
 stdlib/FileBytesLarge.btrc
+stdlib/FileCloneRename.btrc
 stdlib/FileFailurePaths.btrc
 stdlib/FileLines.btrc
 stdlib/FileSystemHandleInventoryReal.btrc
@@ -926,6 +941,7 @@ stdlib/ImageDirty.btrc
 stdlib/ImageIoFailures.btrc
 stdlib/ImagePixels.btrc
 stdlib/ImagePpm.btrc
+stdlib/ImageVectorSdf.btrc
 stdlib/IoRead.btrc
 stdlib/JPEG.btrc
 stdlib/JsonBigNumbers.btrc
@@ -940,6 +956,7 @@ stdlib/JsonTree.btrc
 stdlib/JsonUtf8.btrc
 stdlib/KeyChords.btrc
 stdlib/LinearTIFFStrips.btrc
+stdlib/MaterialSurface.btrc
 stdlib/Math.btrc
 stdlib/MathAbs.btrc
 stdlib/MathBoundaries.btrc
@@ -955,6 +972,7 @@ stdlib/MathTrig.btrc
 stdlib/MediaPager.btrc
 stdlib/Menus.btrc
 stdlib/MonotonicClock.btrc
+stdlib/MultiFingerGestures.btrc
 stdlib/NetworkAddress.btrc
 stdlib/PNG.btrc
 stdlib/PackedSamples.btrc
@@ -964,9 +982,11 @@ stdlib/PathWindowsLexical.btrc
 stdlib/PatternAny.btrc
 stdlib/PlatformEuid.btrc
 stdlib/PlatformProgramName.btrc
+stdlib/PowerWakeLock.btrc
 stdlib/PrivateDirectoryChild.btrc
 stdlib/PrivateDirectoryReal.btrc
 stdlib/Process.btrc
+stdlib/ProcessGracefulStop.btrc
 stdlib/ProcessStatusPipe.btrc
 stdlib/RSASignatures.btrc
 stdlib/Random.btrc
@@ -991,20 +1011,34 @@ stdlib/Terminal.btrc
 stdlib/TerminalLineLimit.btrc
 stdlib/TerminalPty.btrc
 stdlib/TextPlurals.btrc
+stdlib/ThemeColor.btrc
+stdlib/ThemeContrast.btrc
+stdlib/ThemeDefinition.btrc
+stdlib/ThemeRepaint.btrc
 stdlib/TimerRunning.btrc
 stdlib/Toml.btrc
 stdlib/TomlDocument.btrc
 stdlib/TomlHashInTable.btrc
 stdlib/TomlQuotedKeys.btrc
 stdlib/TomlUtilities.btrc
+stdlib/ToolkitChoice.btrc
 stdlib/TouchGestures.btrc
+stdlib/UIInteraction.btrc
+stdlib/UILayoutArena.btrc
+stdlib/UIPrefabLibrary.btrc
+stdlib/UIPrefabs.btrc
+stdlib/UIRenderCommandBuffer.btrc
 stdlib/UIRenderer.btrc
+stdlib/UIScroll.btrc
 stdlib/UISemantics.btrc
+stdlib/UISurface.btrc
 stdlib/UIValues.btrc
 stdlib/USBHIDFunction.btrc
 stdlib/USBStandardRequests.btrc
 stdlib/USBVirtualDevice.btrc
 stdlib/Utf8Scalars.btrc
+stdlib/VectorDrawing.btrc
+stdlib/VectorIcons.btrc
 stdlib/XTrans.btrc
 stdlib/ZlibInflate.btrc
 stdlib/ZlibReader.btrc
@@ -1095,6 +1129,7 @@ threads/SpawnArcCapture.btrc
 threads/SpawnCapture.btrc
 threads/SpawnJoin.btrc
 threads/SpawnStringCapture.btrc
+threads/SpscBlocks.btrc
 threads/SpscQueue.btrc
 threads/SpscRawCallback.btrc
 threads/ThreadArcMultiCapture.btrc
@@ -1102,6 +1137,7 @@ threads/ThreadBoolResult.btrc
 threads/ThreadChainedJoin.btrc
 threads/ThreadExprBody.btrc
 threads/ThreadGenericCaptureOwnership.btrc
+threads/ThreadIdentity.btrc
 threads/ThreadMultiple.btrc
 threads/ThreadNestedReturnCleanup.btrc
 threads/ThreadResult.btrc
