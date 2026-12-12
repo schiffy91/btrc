@@ -1846,6 +1846,7 @@ standard = "c11"
 sources = [
   "Canvas2DList.c",
   "Toolkits/WinUI/WinRT.c",
+  "Toolkits/WinUI/WinUIAccessibility.c",
   "Toolkits/WinUI/WinUIBootstrap.c",
   "Toolkits/WinUI/WinUIControls.c",
   "Toolkits/WinUI/WinUIToolkit.c",

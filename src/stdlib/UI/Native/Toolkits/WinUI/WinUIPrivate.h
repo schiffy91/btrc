@@ -5,6 +5,7 @@
  * island of its own: a DesktopWindowXamlSource in the child window Win32
  * places, clips and orders for the control, so controls stack with GPU
  * views exactly as Win32's do. */
+#include "../../Shim/ShimToolkit.h"
 #include "../../Windows/Win32ShimPrivate.h"
 #include "WinRT.h"
 
@@ -15,6 +16,10 @@ bool btrcXamlBootstrap(char* reason, size_t size);
 /* Takes the runtime out of the package graph again after a failed start. */
 void btrcXamlBootstrapShutdown(void);
 
+/* Keeps the program's host services for the store helpers and answers the
+ * module's accessibility family over the program's store, or NULL when the
+ * program has none (WinUIAccessibility.c). */
+const BtrcShimAccessibilityFamily* btrcWinUIConnect(const BtrcShimHostServices* services);
 /* Starts XAML on this thread (WinUIXaml.c): a dispatcher queue, the XAML
  * manager, and an application whose resources are the WinUI control styles.
  * False with the reason. */

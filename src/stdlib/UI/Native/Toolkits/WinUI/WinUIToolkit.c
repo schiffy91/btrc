@@ -117,7 +117,11 @@ static const BtrcShimControlsFamily controls = {
 	.scrollbarSet = btrcXamlScrollbarSet,
 };
 
-static const BtrcShimToolkit toolkit = {
+static const BtrcShimAccessibilityHooksFamily accessibilityHooks = {.size = sizeof(BtrcShimAccessibilityHooksFamily), BTRC_SHIM_ACCESSIBILITY_HOOKS(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
+
+static void connect(const BtrcShimHostServices* services);
+
+static BtrcShimToolkit toolkit = {
 	.size = sizeof(BtrcShimToolkit),
 	.abiVersion = BTRC_SHIM_TOOLKIT_ABI,
 	.name = "winui",
@@ -130,7 +134,15 @@ static const BtrcShimToolkit toolkit = {
 	 * Vulkan swap chain in a child window that cannot show it through. */
 	.material = NULL,
 	.sharedFrame = &sharedFrame,
+	/* Set by connect when the program has an element store. */
+	.accessibility = NULL,
+	.accessibilityHooks = &accessibilityHooks,
+	.connect = connect,
 };
+
+/* Drawn accessibility answers from the module's windows over the program's
+ * element store (WinUIAccessibility.c). */
+static void connect(const BtrcShimHostServices* services) { toolkit.accessibility = btrcWinUIConnect(services); }
 
 BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion);
 
