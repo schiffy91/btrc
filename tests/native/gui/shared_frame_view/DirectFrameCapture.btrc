@@ -4,19 +4,24 @@ import Library.UI.Native;
 import Library.UI.Native.SharedFrameView;
 import Library.Media.Image;
 
-/* A frame the compositor shows directly, on a child surface, appears in a
- * capture of the window: the producer's red upper and blue lower halves,
- * under a green panel the scene puts over the frame's lower right corner.
- * The producer allocates through a GPU driver, so the frame never reaches
- * the scene's software path. Writes "refused" when the compositor does not
- * import the frame, "captured" after the capture passed, and quits when the
- * test writes "finish". */
+/* Frames the compositor shows directly, on a child surface, appear in a
+ * capture of the window: each frame's red upper and blue lower halves, above
+ * a green panel the scene places over the frame's lower right corner, as the
+ * compositor stacks a child surface above the window. The panel shows below
+ * the frame. The producer allocates through a GPU driver, so no frame
+ * reaches the scene's software path.
+ *
+ * For each "sent-N" the test writes, the work presents the frame, waiting up
+ * to three seconds for one that is still being drawn, then captures and
+ * writes "captured-N", or "refused-N" when the frame is not shown. It quits
+ * when the test writes "finish". */
 class DirectFrameWork implements IApplicationWork {
 	private IContainer root;
 	private ISharedFrameView frame;
 	private string folder;
 	private int step = 0;
-	private long long deadline = MonotonicClock.deadlineAfter(120000);
+	private long long deadline = MonotonicClock.deadlineAfter(300000);
+	private long long presenting = 0LL;
 	public int status = 1;
 
 	public DirectFrameWork(IContainer root, ISharedFrameView frame, string folder) {
@@ -25,12 +30,15 @@ class DirectFrameWork implements IApplicationWork {
 		self.folder = folder;
 	}
 
+	/* YUV conversion may round a sample either way. */
+	private bool near(int value, int expected) { return value >= expected - 4 && value <= expected + 4; }
+
 	private void check(Image image, int x, int y, int red, int green, int blue) {
 		int scale = image.width / 640;
-		if (scale < 1 || image.height != 320 * scale) { throw f"The capture is {image.width} by {image.height}"; }
+		if (scale < 1 || image.height != 400 * scale) { throw f"The capture is {image.width} by {image.height}"; }
 		var pixel = image.pixel(x * scale, y * scale);
-		if (pixel.red != red || pixel.green != green || pixel.blue != blue || pixel.alpha != 255) {
-			throw f"The capture has {pixel.red} {pixel.green} {pixel.blue} {pixel.alpha} at {x}, {y}";
+		if (!self.near(pixel.red, red) || !self.near(pixel.green, green) || !self.near(pixel.blue, blue) || pixel.alpha != 255) {
+			throw f"Frame {self.step}: the capture has {pixel.red} {pixel.green} {pixel.blue} {pixel.alpha} at {x}, {y}";
 		}
 	}
 
@@ -40,30 +48,38 @@ class DirectFrameWork implements IApplicationWork {
 		if (!FileSystem.writeText(PathTools.join(self.folder, name), "1")) { throw f"Cannot write {name}"; }
 	}
 
+	private void capture() {
+		if (self.frame.frameWidth() != 640 || self.frame.frameHeight() != 320) { throw "The direct frame has the wrong size"; }
+		Vector<GUICaptureLayer> layers = [];
+		var captured = GUI.capture(self.root, layers);
+		self.check(captured, 64, 64, 255, 0, 0);
+		self.check(captured, 560, 64, 255, 0, 0);
+		self.check(captured, 64, 256, 0, 0, 255);
+		self.check(captured, 560, 280, 0, 0, 255);
+		self.check(captured, 560, 360, 0, 255, 0);
+	}
+
 	public @ui(blocking) void run() {
 		try {
 			if (!MonotonicClock.before(self.deadline)) { throw "The direct frame capture timed out"; }
-			if (self.step == 0 && self.marked("sent")) {
-				if (!self.frame.presentPending()) {
-					self.mark("refused");
-					self.status = 0;
-					GUI.requestQuit();
-					return;
-				}
-				if (self.frame.frameWidth() != 640 || self.frame.frameHeight() != 320) { throw "The direct frame has the wrong size"; }
-				Vector<GUICaptureLayer> layers = [];
-				var captured = GUI.capture(self.root, layers);
-				self.check(captured, 64, 64, 255, 0, 0);
-				self.check(captured, 560, 64, 255, 0, 0);
-				self.check(captured, 64, 256, 0, 0, 255);
-				self.check(captured, 560, 280, 0, 255, 0);
-				self.step = 1;
-				self.mark("captured");
-			} else if (self.step == 1 && self.marked("finish")) {
+			if (self.marked("finish")) {
 				self.status = 0;
 				Console.log("PASS direct shared-frame capture");
 				GUI.requestQuit();
 				return;
+			}
+			if (self.marked(f"sent-{self.step}")) {
+				if (self.presenting == 0LL) { self.presenting = MonotonicClock.deadlineAfter(3000); }
+				if (self.frame.presentPending()) {
+					self.capture();
+					self.mark(f"captured-{self.step}");
+					self.step += 1;
+					self.presenting = 0LL;
+				} else if (!MonotonicClock.before(self.presenting)) {
+					self.mark(f"refused-{self.step}");
+					self.step += 1;
+					self.presenting = 0LL;
+				}
 			}
 			GUI.postAfter(0.01, self);
 		} catch (string error) { Console.error(error); GUI.requestQuit(); }
@@ -74,18 +90,18 @@ int main(Vector<string> args) {
 	if (args.length != 2) { return 1; }
 	GUI.initialize();
 	try {
-		var window = GUI.createWindow("Direct frame capture", 640.0, 320.0);
+		var window = GUI.createWindow("Direct frame capture", 640.0, 400.0);
 		var root = GUI.createContainer();
 		window.attachRoot(root);
 		var background = GUI.createPanel(RGBA(0, 0, 0), 0.0);
 		root.attach(background);
-		background.arrange(0.0, 0.0, 640.0, 320.0);
+		background.arrange(0.0, 0.0, 640.0, 400.0);
 		var frame = SharedFrameView.create();
 		root.attach(frame);
 		frame.arrange(0.0, 0.0, 640.0, 320.0);
 		var cover = GUI.createPanel(RGBA(0, 255, 0), 0.0);
 		root.attach(cover);
-		cover.arrange(480.0, 240.0, 160.0, 80.0);
+		cover.arrange(480.0, 240.0, 160.0, 160.0);
 		window.show();
 		var endpoint = frame.listen(args.get(1).toInt());
 		if (!FileSystem.writeAtomic(PathTools.join(args.get(0), "address"), endpoint.address(), 0o600)) { return 1; }
