@@ -11,7 +11,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.syntax.ast.generated import TypeExpr
 from tests.harness.toolchains import TRANSPILE_TIMEOUT
-from tests.unit.python.native_import_fixtures import REPO
+from tests.unit.python.native_import_fixtures import REPO, assert_native_c_parity
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
 from tests.unit.python.test_native_objective_c_subclasses import _build_and_run
@@ -380,6 +380,11 @@ def admission_project(native_project):
     (root / "btrc.toml").write_text(manifest())
     (source.parent / "Foundation.btrc").write_text("")
     return source
+
+
+def test_scoped_super_admission_emits_identical_c(admission_project, immutable_btrcc):
+    admission_project.write_text(PROGRAM.replace("MODE", "0"))
+    assert_native_c_parity(admission_project, immutable_btrcc)
 
 
 @pytest.mark.parametrize("sanitize", [False, True], ids=["plain", "sanitized"])

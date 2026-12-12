@@ -146,7 +146,10 @@ def resource_project(native_project):
 def native_compile(request):
     if request.param == "reference":
         return compile_source
-    binary = request.getfixturevalue("immutable_btrcc")
+    return selfhost_native_compiler(request.getfixturevalue("immutable_btrcc"))
+
+
+def selfhost_native_compiler(binary):
     if sys.platform == "darwin":
         target = "macos-arm64" if platform.machine() == "arm64" else "macos-x86_64"
     else:  # the Linux FreeType cases in test_native_font_runtime
@@ -184,6 +187,14 @@ def native_compile(request):
         )
 
     return compile_native
+
+
+def assert_native_c_parity(source, binary):
+    reference = compile_source(source, use_cache=False)
+    assert reference.successful, (reference.failure, reference.diagnostics)
+    selfhost = selfhost_native_compiler(binary)(source, use_cache=False)
+    assert selfhost.successful, selfhost.failure
+    assert reference.c_source.encode("utf-8") == selfhost.c_source.encode("utf-8")
 
 
 def run_native_executable(

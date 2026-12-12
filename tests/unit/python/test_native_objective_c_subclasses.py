@@ -24,7 +24,7 @@ import pytest
 from src.compiler.python.analyzer.types import TypeIdentity
 from src.compiler.python.syntax.ast.generated import TypeExpr
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.unit.python.native_import_fixtures import apple_environment
+from tests.unit.python.native_import_fixtures import apple_environment, assert_native_c_parity
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
 
@@ -275,6 +275,11 @@ def subclass_project(native_project):
     (root / "btrc.toml").write_text(MANIFEST)
     (source.parent / "Foundation.btrc").write_text("")
     return source
+
+
+def test_subclass_factory_emits_identical_c(subclass_project, immutable_btrcc):
+    subclass_project.write_text(PROGRAM.replace("MODE", "0"))
+    assert_native_c_parity(subclass_project, immutable_btrcc)
 
 
 def _build_and_run(source, native_compile, sanitize, frameworks=()):

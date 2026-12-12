@@ -1588,6 +1588,15 @@ class ObjcNativeLowerer:
         statements.append(IRReturn(IRVar("result")))
         return statements
 
+    def _define_subclass_thunk(self, name, result, parameters, body):
+        """Declare each C callback before the Objective-C adapter can reference it."""
+        module = self._session.module
+        module.function_decls.append(IRFunctionDecl(name, result, parameters, is_static=True))
+        module.function_defs.append(
+            IRFunctionDef(name=name, return_type=result, params=parameters, is_static=True, body=body)
+        )
+        return name
+
     def _instantiated_receiver_creator(self, prefix, callback, factory_root, receiver_root):
         """Enter the rooted factory, call create() and root the receiver it returns for one instance.
 
@@ -1645,21 +1654,12 @@ class ObjcNativeLowerer:
                 IRReturn(IRCast(CType("void*"), IRVar("root"))),
             ]
         )
-        name = prefix + "_create"
-        self._session.module.function_defs.append(
-            IRFunctionDef(
-                name=name,
-                return_type=CType("void*"),
-                params=parameters,
-                is_static=True,
-                body=self._exceptions.native_callback_boundary(IRBlock(body)),
-            )
+        return self._define_subclass_thunk(
+            prefix + "_create", CType("void*"), parameters, self._exceptions.native_callback_boundary(IRBlock(body))
         )
-        return name
 
     def _super_admission_thunks(self, prefix, callback, context_type, entry_type):
         """One entered receiver survives the before/super/after native extent."""
-        module = self._session.module
         context_c = CType(self._types.render(context_type))
         context_symbol = context_c.text.removesuffix("*").strip()
         receiver_type = context_type.generic_args[0]
@@ -1697,13 +1697,7 @@ class ObjcNativeLowerer:
             )
 
         def define(suffix, result, parameters, body):
-            name = prefix + suffix
-            module.function_defs.append(
-                IRFunctionDef(
-                    name=name, return_type=CType(result), params=parameters, body=IRBlock(body), is_static=True
-                )
-            )
-            return name
+            return self._define_subclass_thunk(prefix + suffix, CType(result), parameters, IRBlock(body))
 
         common = [IRParam(CType("void*"), "rawContext"), IRParam(entry_type, "entry")]
         before_names, after_names, value_types = [], [], []
@@ -2681,17 +2675,12 @@ class ObjcNativeLowerer:
                 IRReturn(IRVar("type")),
             ]
         )
-        thunk = f"{prefix}_class{index}"
-        self._session.module.function_defs.append(
-            IRFunctionDef(
-                name=thunk,
-                return_type=CType("void*"),
-                params=parameters,
-                is_static=True,
-                body=self._exceptions.native_callback_boundary(IRBlock(body)),
-            )
+        return self._define_subclass_thunk(
+            f"{prefix}_class{index}",
+            CType("void*"),
+            parameters,
+            self._exceptions.native_callback_boundary(IRBlock(body)),
         )
-        return thunk
 
     def _objective_c_object_type(self, name):
         """The generated unit's spelling of a managed Objective-C object: Class*, id, or id<P> for a protocol handle."""
