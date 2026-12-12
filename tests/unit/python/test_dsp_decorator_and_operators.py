@@ -33,6 +33,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.runner import runnable_gpu_target
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -395,7 +396,7 @@ def test_dsp_single_source_dual_lowering_four_targets_and_live_metal_parity(
         tmp_path / f"live_{backend}.btrc",
         # openForCompute prefers CUDA when present. Linux auto embeds only
         # SPIR-V, so include the opt-in PTX payload for the same executable.
-        gpu_target="spirv,ptx" if sys.platform == "linux" else None,
+        gpu_target=runnable_gpu_target(),
     )
     run = _build_and_run_c(host_outcome, tmp_path, f"live_{backend}", use_plan=True)
     print(f"\n[{backend} live GPU parity]\n{run.stdout.strip()}")

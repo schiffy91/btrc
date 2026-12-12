@@ -1799,7 +1799,7 @@ class ProgramBuilder:
             use_cache=False,
             use_ast_cache=False,
             target=self.row.label,
-            gpu_target=_corpus_gpu_target(self.row.operating_system),
+            gpu_target=runnable_gpu_target(self.row.operating_system),
         )
         native_dir = self.configuration.work / "reference" / program.program_id("reference")
         try:
@@ -1827,7 +1827,7 @@ class ProgramBuilder:
             target=self.row.label,
             no_cache=True,
             timeout=TRANSPILE_TIMEOUT,
-            gpu_target=_corpus_gpu_target(self.row.operating_system),
+            gpu_target=runnable_gpu_target(self.row.operating_system),
         )
 
     @staticmethod
@@ -2680,8 +2680,8 @@ BTRC_TRANSPILE_TIMEOUT = TRANSPILE_TIMEOUT
 BTRC_RUN_TIMEOUT = RUN_TIMEOUT
 
 
-def _corpus_gpu_target(operating_system: str | None = None) -> str:
-    """Shader payload targets embedded by runnable corpus builds.
+def runnable_gpu_target(operating_system: str | None = None) -> str:
+    """Shader payloads for tests that let the host choose a compute device.
 
     Linux and Windows hosts may open CUDA at run time (for example through
     ``GPUDevice.openForCompute()``), while ``--gpu-target auto`` embeds only
@@ -2929,7 +2929,7 @@ def _corpus_c(compiler, btrc_file, request, tmp_path):
         kept = shared.load(compiler, btrc_file, btrcc)
         if kept is not None:
             return kept
-    gpu_target = _corpus_gpu_target()
+    gpu_target = runnable_gpu_target()
     if compiler == "python" and MODULE_UNITS:
         c_source, warnings = _transpile_python_module_units(btrc_path, str(tmp_path), gpu_target=gpu_target)
     elif compiler == "python":
@@ -2989,7 +2989,7 @@ class GoldenGenerator:
 
     def generate_one(self, relative: str) -> None:
         btrc_path = os.path.join(self.corpus, relative)
-        c_source, warnings = _transpile_python_with_warnings(btrc_path, relative, gpu_target=_corpus_gpu_target())
+        c_source, warnings = _transpile_python_with_warnings(btrc_path, relative, gpu_target=runnable_gpu_target())
         with tempfile.TemporaryDirectory(prefix="btrc-golden-") as directory:
             c_path = os.path.join(directory, "program.c")
             binary = os.path.join(directory, "program")

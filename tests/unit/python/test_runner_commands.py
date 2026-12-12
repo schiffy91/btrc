@@ -185,7 +185,7 @@ def test_python_corpus_runner_uses_the_strict_import_default(
     ],
 )
 def test_corpus_gpu_target_embeds_ptx_beside_spirv_on_linux_and_windows(operating_system: str, expected: str) -> None:
-    assert runner._corpus_gpu_target(operating_system) == expected
+    assert runner.runnable_gpu_target(operating_system) == expected
 
 
 def test_selfhost_transpile_forwards_explicit_gpu_target(monkeypatch: pytest.MonkeyPatch) -> None:

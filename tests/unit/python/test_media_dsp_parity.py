@@ -32,6 +32,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.runner import runnable_gpu_target
 from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
 from tests.harness.webgpu_browser import WebToolchain
 from tests.unit.python.provider_matrix_fixtures import MatrixClassifier, ProviderMatrix, ReferenceResolver
@@ -70,7 +71,7 @@ def _compile_and_link_host(source: str, tmp_path: Path, name: str, *, optimizati
     result = Compiler().compile(
         source,
         str(src_path),
-        CompilerOptions(strict_imports=True, use_cache=False, use_ast_cache=False),
+        CompilerOptions(gpu_target=runnable_gpu_target(), strict_imports=True, use_cache=False, use_ast_cache=False),
     )
     assert result.successful, f"failure={result.failure}, diagnostics={result.diagnostics}"
     assert result.c_source is not None
