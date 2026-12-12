@@ -1240,7 +1240,10 @@ first batch that uses it acquires it from `VK_QUEUE_FAMILY_FOREIGN_EXT` in
 `GENERAL`, which keeps the producer's contents, so the caller makes sure the
 producer finished writing (for example by polling the DMA-BUF for
 `POLLIN`) and imports again to see later writes. The Wayland shared-frame
-capture reads frames this way.
+capture reads 8-bit RGB frames this way. Frames the import refuses (a
+modifier no device lists, such as NVIDIA's compressed default) and formats it
+does not take (10-bit RGB, `NV12`, `P010`) are read through EGL and OpenGL ES
+in `Library.UI.Native` instead, not through this ABI.
 
 ### 5.7 Surfaces
 
