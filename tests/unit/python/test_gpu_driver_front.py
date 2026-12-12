@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.backend.gpu_shaders import GpuShaderEmitters
+from tests.harness.native import ProviderSources
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -92,9 +93,16 @@ def test_front_program(program: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("compiler", COMPILERS)
-@pytest.mark.parametrize("source", ["btrc_gpu.c", "fake_driver.c"])
-def test_front_and_fake_compile_as_strict_c11(compiler: str, source: str, tmp_path: Path) -> None:
-    path = GPU / source if (GPU / source).is_file() else NATIVE / source
+@pytest.mark.parametrize(
+    "path",
+    [
+        GPU / "btrc_gpu.c",
+        NATIVE / "fake_driver.c",
+        *(unit for unit in ProviderSources.of("linux-x86_64", "GPU/Driver.btrc").sources if unit.parent == STDLIB_GPU),
+    ],
+    ids=lambda path: path.name,
+)
+def test_front_and_fake_compile_as_strict_c11(compiler: str, path: Path, tmp_path: Path) -> None:
     built = subprocess.run(
         [
             compiler,
