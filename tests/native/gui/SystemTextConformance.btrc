@@ -1,4 +1,5 @@
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Render.UIFontSet;
 
 extern void* btrcSystemTextOpenDefaultFont(double logicalSize, double scale, bool bold);
 extern void* btrcSystemTextOpenFont(const char* path, double logicalSize, double scale);
@@ -101,6 +102,10 @@ int main(int argc, char** argv) {
 	if (argc == 3 && strcmp(argv[1], "--vectors") == 0) { return vectorInstructions(argv[2]); }
 	if (argc == 4 && strcmp(argv[1], "--carets") == 0) { return caretPositions(argv[2], (double)atoi(argv[3])); }
 	if (argc != 2) { return 2; }
+	string? selected = UIFontSet.systemFontPath();
+	if (selected == null || strcmp(selected, argv[1]) != 0) { return 16; }
+	var fonts = UIFontSet();
+	if (fonts.path(0) != selected) { return 17; }
 	void* font = btrcSystemTextOpenFont(argv[1], 8.0, 1.0);
 	void* installed = btrcSystemTextOpenDefaultFont(8.0, 1.0, false);
 	void* bold = btrcSystemTextOpenDefaultFont(8.0, 1.0, true);

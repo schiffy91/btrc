@@ -74,8 +74,8 @@ class UIFontSet implements IUITextMeasure {
 	/// @throws when the bytes are not a font
 	class UIFontSet fromBytes(Bytes data, string name = "font") { return UIFontSet(name, data); }
 
-	/// The file the system interface font is read from: the first existing
-	/// file among the places macOS, iOS, Linux, Windows and Android keep it.
+	/// The file that supplies the system interface font. On Linux, desktop
+	/// font settings select the default sans-serif face.
 	///
 	/// @returns the path, or null when none exists, and always in a browser,
 	/// which has no font files

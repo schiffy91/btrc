@@ -1,0 +1,19 @@
+/* Use the same configured sans family and installed faces as desktop text. */
+
+import Library.Core.Bytes;
+import Library.System.FileSystem;
+import Library.UI.Fonts.Linux.Fonts.DefaultTextFont;
+
+class SystemFontProvider {
+	class string? path() {
+		string found = DefaultTextFont.path(false);
+		if (found.isEmpty()) { return null; }
+		return found;
+	}
+
+	class Bytes? read() {
+		string? found = SystemFontProvider.path();
+		if (found == null) { return null; }
+		return FileSystem.readBytes(found);
+	}
+}

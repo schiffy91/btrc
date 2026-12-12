@@ -37289,7 +37289,7 @@ doc = "Backing pixels per logical point; text measures and rasterizes at this sc
 [[members]]
 type = "UIFontSet"
 name = "systemFontPath"
-doc = "The file the system interface font is read from: the first existing file among the places macOS, iOS, Linux, Windows and Android keep it."
+doc = "The file that supplies the system interface font. On Linux, desktop font settings select the default sans-serif face."
 
 [[members]]
 type = "UIFontSet"

@@ -28,7 +28,12 @@ ui_native = { path = "../Native" }
 [[package.providers]]
 module = "UIFontSet"
 implementation = "Portable.SystemFontProvider"
-os = ["android", "ios", "linux", "macos", "windows"]
+os = ["android", "ios", "macos", "windows"]
+
+[[package.providers]]
+module = "UIFontSet"
+implementation = "Linux.SystemFontProvider"
+os = ["linux"]
 
 [[package.providers]]
 module = "UIFontSet"
