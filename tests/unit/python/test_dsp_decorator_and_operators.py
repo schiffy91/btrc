@@ -1,7 +1,7 @@
 """Dual-compiler parity tests for `@dsp`, `dsp_only` manifests, and algebraic operator overloading.
 
 Proves 100% parity between the Python reference compiler (`btrcpy`) and the
-self-hosted BTRC compiler (`btrcc`, built into temporary `build/btrcc-dsp-test`
+self-hosted BTRC compiler (`btrcc`, built into a temporary `build/btrcc-dsp-test-<pid>`
 and deleted on teardown):
 
 1. Extended `btrc.toml` package manifests (`[package].dsp_only` + optional
@@ -39,7 +39,9 @@ from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
-TEMP_BTRCC = REPO / "build" / "btrcc-dsp-test"
+# One per process: pytest-xdist workers each build their own, and one worker's
+# teardown must not delete the compiler another is still running.
+TEMP_BTRCC = REPO / "build" / f"btrcc-dsp-test-{os.getpid()}"
 
 SPIRV_PAYLOAD = re.compile(r"static const (?:uint32_t|unsigned int) (\w+)__spirv\[\] = \{([0-9a-fxA-FXuU,\s]*)\};")
 WGSL_PAYLOAD = re.compile(r"static const char (\w+)__wgsl\[\] = \{([0-9,\s]*)\};")
@@ -91,15 +93,15 @@ class CompileOutcome:
 
 @pytest.fixture(scope="module")
 def btrcc_dsp_binary() -> Iterator[Path]:
-    """Build the modified self-hosted compiler to `build/btrcc-dsp-test` and remove it on exit."""
+    """Build the modified self-hosted compiler to `build/btrcc-dsp-test-<pid>` and remove it on exit."""
     prebuilt = os.environ.get("BTRCC_DSP_TEST_BIN")
     if prebuilt and Path(prebuilt).is_file():
         yield Path(prebuilt)
         return
 
     TEMP_BTRCC.parent.mkdir(parents=True, exist_ok=True)
-    c_out = REPO / "build" / "btrcc-dsp-test.c"
-    plan_out = REPO / "build" / "btrcc-dsp-test.plan.json"
+    c_out = TEMP_BTRCC.with_name(f"{TEMP_BTRCC.name}.c")
+    plan_out = TEMP_BTRCC.with_name(f"{TEMP_BTRCC.name}.plan.json")
     entry = REPO / "src" / "compiler" / "btrc" / "BtrccMain.btrc"
     bootstrap = REPO / "bin" / "btrcc"
     try:
