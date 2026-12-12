@@ -15,22 +15,48 @@
  * its own (Library.GPU's DMA-BUF import), copies the image into a buffer it
  * can read, and hands the rows to the scene.
  *
- * One device serves every capture; it opens on the first and stays open.
- * Application thread. */
+ * The device is the first Vulkan device that imports the frame, so a
+ * software device listed before the GPU that rendered it is passed over. It
+ * stays open for the next capture. Application thread. */
 
 enum {
     XRGB8888 = 0x34325258, ARGB8888 = 0x34325241, XBGR8888 = 0x34324258, ABGR8888 = 0x34324241,
     /* How long the producer's rendering and the copy may take. */
-    WAIT_MS = 2000
+    WAIT_MS = 2000,
+    /* Vulkan devices tried for a frame no open device imports. */
+    DEVICE_LIMIT = 16
 };
 
 static BtrcGpuDevice *device;
 
-static BtrcGpuDevice *captureDevice(void) {
-    if (device) { return device; }
-    BtrcGpuDeviceDescriptor wanted = {.backend = BTRC_GPU_BACKEND_VULKAN, .deviceIndex = -1};
-    device = btrc_gpu_device_open(&wanted, NULL);
-    return device;
+static BtrcGpuTexture *importOn(BtrcGpuDevice *on, const BtrcGpuDmaBufDescriptor *image, bool *unsupported) {
+    BtrcGpuError error = {0};
+    BtrcGpuTexture *texture = btrc_gpu_texture_import_dmabuf(on, image, &error);
+    *unsupported = !texture && error.status == BTRC_GPU_UNSUPPORTED;
+    return texture;
+}
+
+/* The image on a device that reads it: the one that read the last frame, or
+ * else the first that imports this one. */
+static BtrcGpuTexture *import(const BtrcGpuDmaBufDescriptor *image) {
+    bool unsupported = true;
+    if (device) {
+        BtrcGpuTexture *texture = importOn(device, image, &unsupported);
+        if (texture || !unsupported) { return texture; }
+    }
+    for (int32_t index = 0; index < DEVICE_LIMIT; index++) {
+        BtrcGpuDeviceDescriptor wanted = {.backend = BTRC_GPU_BACKEND_VULKAN, .deviceIndex = index};
+        BtrcGpuDevice *candidate = btrc_gpu_device_open(&wanted, NULL);
+        if (!candidate) { continue; }
+        BtrcGpuTexture *texture = importOn(candidate, image, &unsupported);
+        if (texture) {
+            if (device) { btrc_gpu_device_close(device); }
+            device = candidate;
+            return texture;
+        }
+        btrc_gpu_device_close(candidate);
+    }
+    return NULL;
 }
 
 static long long now(void) {
@@ -86,7 +112,7 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
     const BtrcDmaBufHeader *header = &frame->header;
     uint32_t fourcc = header->fourcc;
     if (fourcc != XRGB8888 && fourcc != ARGB8888 && fourcc != XBGR8888 && fourcc != ABGR8888) { return false; }
-    if (header->planes < 1 || header->planes > 4 || !captureDevice() || !written(frame)) { return false; }
+    if (header->planes < 1 || header->planes > 4 || !written(frame)) { return false; }
     BtrcGpuDmaBufDescriptor image = {
         .width = header->width,
         .height = header->height,
@@ -99,7 +125,7 @@ static bool readFrame(const BtrcDmaBufFrame *frame, BtrcWaylandCapturedPicture *
     for (uint32_t i = 0; i < header->planes; i++) {
         image.planes[i] = (BtrcGpuDmaBufPlane){.fd = frame->fd[i], .offset = header->plane[i].offset, .stride = header->plane[i].stride};
     }
-    BtrcGpuTexture *texture = btrc_gpu_texture_import_dmabuf(device, &image, NULL);
+    BtrcGpuTexture *texture = import(&image);
     if (!texture) { return false; }
     unsigned char *rows = copyOut(texture, header->width, header->height);
     btrc_gpu_texture_destroy(texture);

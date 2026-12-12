@@ -31,11 +31,32 @@ static void initialize(const char* renderNode) {
     fprintf(stderr, "Producer renderer %s\n", glGetString(GL_RENDERER));
 }
 
-/* A render target in the layout the driver allows: linear where it renders
- * to linear buffers, otherwise its own choice of modifier and planes (NVIDIA
- * refuses linear render targets). */
+/* Whether a modifier names one of NVIDIA's compressed block-linear layouts
+ * (DRM_FORMAT_MOD_NVIDIA_BLOCK_LINEAR_2D with a nonzero compression field). */
+static int compressedNvidia(uint64_t modifier) {
+    return (modifier >> 56) == 0x03 && ((modifier >> 23) & 0x7) != 0;
+}
+
+/* A render target in a layout the compositor and the capture's Vulkan import
+ * can both read: linear where the driver renders to linear buffers, else one
+ * of the layouts EGL renders to. NVIDIA refuses linear render targets, and
+ * its own choice is a compressed layout that its Vulkan driver does not list,
+ * so the compressed ones are left out. */
 static struct gbm_bo* allocate(unsigned width, unsigned height) {
     struct gbm_bo* bo = gbm_bo_create(device, width, height, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING | GBM_BO_USE_SCANOUT | GBM_BO_USE_LINEAR);
+    if (bo) { return bo; }
+    PFNEGLQUERYDMABUFMODIFIERSEXTPROC query = (PFNEGLQUERYDMABUFMODIFIERSEXTPROC)eglGetProcAddress("eglQueryDmaBufModifiersEXT");
+    REQUIRE(query);
+    EGLuint64KHR found[64];
+    EGLBoolean external[64];
+    EGLint count = 0;
+    REQUIRE(query(display, GBM_FORMAT_XRGB8888, 64, found, external, &count));
+    uint64_t usable[64];
+    unsigned kept = 0;
+    for (EGLint i = 0; i < count; i++) {
+        if (!external[i] && !compressedNvidia(found[i])) { usable[kept++] = found[i]; }
+    }
+    if (kept) { bo = gbm_bo_create_with_modifiers2(device, width, height, GBM_FORMAT_XRGB8888, usable, kept, GBM_BO_USE_RENDERING); }
     if (!bo) { bo = gbm_bo_create(device, width, height, GBM_FORMAT_XRGB8888, GBM_BO_USE_RENDERING); }
     REQUIRE(bo);
     return bo;

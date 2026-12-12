@@ -14,7 +14,7 @@
 
 /* Encode one image's planes independently of the receiver: one descriptor
  * per plane, the layout the producer's allocator chose. */
-static void sendPlanes(const char* path, const int* fds, unsigned planes, unsigned width, unsigned height, uint32_t fourcc,
+static inline void sendPlanes(const char* path, const int* fds, unsigned planes, unsigned width, unsigned height, uint32_t fourcc,
                        uint64_t modifier, const uint32_t* strides, const uint32_t* offsets) {
     REQUIRE(planes >= 1 && planes <= 4);
     uint32_t words[16] = { 0, htole32(width), htole32(height), htole32(fourcc),
@@ -47,7 +47,7 @@ static void sendPlanes(const char* path, const int* fds, unsigned planes, unsign
 
 /* One linear plane. An invalid request points past the end of a real
  * DMA-BUF of the right format. */
-static void sendFrame(const char* path, int backingFd, unsigned width, unsigned height, uint32_t fourcc, uint32_t stride, uint32_t offset) {
+static inline void sendFrame(const char* path, int backingFd, unsigned width, unsigned height, uint32_t fourcc, uint32_t stride, uint32_t offset) {
     sendPlanes(path, &backingFd, 1, width, height, fourcc, 0, &stride, &offset);
 }
 #endif
