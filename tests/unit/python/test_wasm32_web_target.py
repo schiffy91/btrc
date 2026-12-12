@@ -32,6 +32,7 @@ from src.runtime.link_plan.native_plan import (
     TargetToolchain,
 )
 from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.unit.python.dom_host_fixtures import keep_host_services
 
 REPO = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO / "src/stdlib/UI/Native/Web"
@@ -376,7 +377,10 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
         if not p.operating_systems or target.operating_system in p.operating_systems
     }
     assert matched_providers == {
+        "AccessibilityBridge.btrc": "Web/WebAccessibilityProvider.btrc",
+        "MaterialView.btrc": "Web/WebMaterialView.btrc",
         "Native.btrc": "Web/WebApplication.btrc",
+        "TextInputBridge.btrc": "Web/WebTextInputProvider.btrc",
         "WebView.btrc": "Web/WebView.btrc",
         "SharedFrameView.btrc": "Web/WebSharedFrameView.btrc",
         "Canvas2DView.btrc": "Web/WebCanvas2DView.btrc",
@@ -389,9 +393,11 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     }
     assert matched_bindings == {
         "UIWatchdog.btrc": "UIThreadIdentity.h",
+        "Web/WebAccessibility.btrc": "Web/WebAccessibility.h",
         "Web/WebApplication.btrc": "Web/WebDom.h",
         "Web/WebCanvas2DView.btrc": "Web/WebDomCanvas2D.h",
         "Web/WebGPUCanvas.btrc": "Web/WebDom.h",
+        "Web/WebMaterialView.btrc": "Web/WebDomMaterial.h",
         "Web/WebSharedFrameView.btrc": "Web/WebDomFrame.h",
         "Web/WebView.btrc": "Web/WebDom.h",
         "Web/WebWindow.btrc": "Web/WebDom.h",
@@ -404,18 +410,20 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
     ]
     assert matched_native == [
         ("source", "Canvas2DList.c"),
-        ("source", "Web/WebDom.c"),
-        ("source", "Web/WebDomCanvas2D.c"),
-        ("source", "Web/WebDomFrame.c"),
+        *(("source", path.relative_to(ui_root).as_posix()) for path in sorted(WEB_DIR.glob("*.c"))),
     ]
 
     # Every Web/*.btrc module parses cleanly and starts with a //! module doc comment.
     btrc_files = sorted(WEB_DIR.glob("*.btrc"))
     assert [path.name for path in btrc_files] == [
+        "WebAccessibility.btrc",
+        "WebAccessibilityProvider.btrc",
         "WebApplication.btrc",
         "WebCanvas2DView.btrc",
         "WebGPUCanvas.btrc",
+        "WebMaterialView.btrc",
         "WebSharedFrameView.btrc",
+        "WebTextInputProvider.btrc",
         "WebView.btrc",
         "WebWindow.btrc",
     ]
@@ -424,7 +432,13 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
         assert text.startswith("//! "), f"{btrc_path.name} must begin with a //! doc comment"
         tokens = Lexer(text, str(btrc_path)).tokenize()
         program = Parser(tokens).parse()
-        assert program.declarations, f"{btrc_path.name} parsed no declarations"
+        if btrc_path.name == "WebAccessibility.btrc":
+            # This module exposes the ARIA mirror and text input through its C header.
+            binding = next(row for row in manifest["native"]["bindings"] if row["module"] == "Web.WebAccessibility")
+            assert {"btrcWebAccessibilityOpen", "btrcWebAccessibilityClose"} <= set(binding["symbols"])
+            assert not program.declarations
+        else:
+            assert program.declarations, f"{btrc_path.name} parsed no declarations"
 
 
 def test_web_dom_c11_compiles_strictly_and_passes_runtime_contract(tmp_path: Path) -> None:
@@ -559,6 +573,7 @@ def test_ui_native_web_btrc_provider_typechecks_links_and_runs_end_to_end(
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
     text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    text = keep_host_services(ui_native, text)
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',

@@ -15,6 +15,7 @@ from src.compiler.python.application.compiler import Compiler, CompilerOptions
 from src.compiler.python.frontend import sources as frontend_sources
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanReader
 from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.unit.python.dom_host_fixtures import keep_host_services
 
 REPO = Path(__file__).resolve().parents[3]
 GUI_LOCK = Path.home() / ".cache/btrc/tools/withlock.sh"
@@ -470,6 +471,7 @@ def test_web_wave_f2_displaylink_scope_noops_and_webgpu(tmp_path: Path, monkeypa
         '"ApplicationSlot", "DomHost.WebApplication", "DomHost.WebGPUCanvas", "DomHost.WebView", "DomHost.WebWindow", "WebView", "ZoomGridInteraction"]',
     )
     text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
+    text = keep_host_services(ui_native, text)
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
