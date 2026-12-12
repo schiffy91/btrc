@@ -1440,8 +1440,10 @@ class GUIProvider {
 	/// Browser WebAssembly UI executes on the main browser thread.
 	class void requireUIThread() {}
 
+	/// The toolkit drawing this program's windows.
 	class string toolkitName() { return "dom"; }
 
+	/// Why that toolkit was chosen.
 	class string toolkitReason() { return "the DOM is the web's only native toolkit"; }
 
 	/// Initializes the browser DOM bridge and creates a `WebApplication`.
