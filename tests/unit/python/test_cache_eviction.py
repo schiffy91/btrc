@@ -98,7 +98,9 @@ def test_reference_cache_never_evicts_a_generation_another_process_holds(tmp_pat
         sys.stdin.read()
         """
     )
-    holder = subprocess.Popen([sys.executable, "-c", script, str(lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    holder = subprocess.Popen(
+        [sys.executable, "-c", script, str(lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
     try:
         assert holder.stdout.readline().strip() == "held"
         _store(cache, "c")
@@ -136,7 +138,11 @@ def test_reference_cache_eviction_with_concurrent_readers_and_writers(tmp_path):
         del os.environ["BTRC_CACHE_DIR"]
     limit = one * 4
     with ProcessPoolExecutor(max_workers=6) as pool:
-        problems = [problem for result in pool.map(_worker, [(str(tmp_path), worker, limit) for worker in range(6)]) for problem in result]
+        problems = [
+            problem
+            for result in pool.map(_worker, [(str(tmp_path), worker, limit) for worker in range(6)])
+            for problem in result
+        ]
     assert problems == []
     # Each writer evicts after its own store, so at most the writers' newest
     # generations can sit above the limit once they all finish.

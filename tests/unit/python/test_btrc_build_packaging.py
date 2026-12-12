@@ -79,15 +79,30 @@ def _minimal_workspace(root: Path, extra: str) -> Path:
     ("extra", "message"),
     [
         ('[bundle]\nbin = "app"\nid = "dev.example.app"\ncolour = "red"\n', "unexpected key 'colour' in [bundle]"),
-        ('[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.macos]\nsign = "-"\n', "unexpected key 'sign' in [bundle.macos]"),
-        ('[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.linux]\nicon = "x.png"\n', "unexpected key 'icon' in [bundle.linux]"),
-        ('[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.windows]\narch = "x64"\n', "unexpected key 'arch' in [bundle.windows]"),
+        (
+            '[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.macos]\nsign = "-"\n',
+            "unexpected key 'sign' in [bundle.macos]",
+        ),
+        (
+            '[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.linux]\nicon = "x.png"\n',
+            "unexpected key 'icon' in [bundle.linux]",
+        ),
+        (
+            '[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.windows]\narch = "x64"\n',
+            "unexpected key 'arch' in [bundle.windows]",
+        ),
         ('[bundle]\nbin = "app"\n', "required key 'id' is missing"),
         ('[bundle]\nbin = "missing"\nid = "dev.example.app"\n', "[bundle].bin references unknown binary 'missing'"),
-        ('[bundle]\nbin = "app"\nid = "dev.example.app"\nhelpers = ["nope"]\n', "[bundle].helpers references unknown binary 'nope'"),
+        (
+            '[bundle]\nbin = "app"\nid = "dev.example.app"\nhelpers = ["nope"]\n',
+            "[bundle].helpers references unknown binary 'nope'",
+        ),
         ('[bundle]\nbin = "app"\nid = "dev.example.app"\nversion = "1.x"\n', "[bundle].version parts must be numbers"),
         ('[bundle]\nbin = "app"\nid = "dev.exa mple"\n', "[bundle].id may hold only letters"),
-        ('[bundle]\nbin = "app"\nid = "dev.example.app"\nresources = ["../escape"]\n', "must not escape the workspace root"),
+        (
+            '[bundle]\nbin = "app"\nid = "dev.example.app"\nresources = ["../escape"]\n',
+            "must not escape the workspace root",
+        ),
         (
             '[bundle]\nbin = "app"\nid = "dev.example.app"\n\n[bundle.macos]\nhelper_entitlements = { helper = "h.plist" }\n',
             "names 'helper', which is not in [bundle].helpers",
@@ -128,7 +143,15 @@ def _dylib_workspace(root: Path) -> Path:
     _write_text(vendor / "greet.c", "int innerValue(void);\nint greetValue(void) { return innerValue() + 2; }\n")
     lib = vendor / "lib"
     subprocess.run(
-        ["clang", "-dynamiclib", str(vendor / "inner.c"), "-install_name", "@rpath/libinner.dylib", "-o", str(lib / "libinner.dylib")],
+        [
+            "clang",
+            "-dynamiclib",
+            str(vendor / "inner.c"),
+            "-install_name",
+            "@rpath/libinner.dylib",
+            "-o",
+            str(lib / "libinner.dylib"),
+        ],
         check=True,
     )
     subprocess.run(
@@ -233,7 +256,9 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     assert sorted(path.name for path in (contents / "Frameworks").iterdir()) == ["libgreet.1.dylib", "libinner.dylib"]
     assert (contents / "Resources" / "note.txt").read_text() == "note\n"
     assert (contents / "Resources" / "data" / "nested.txt").read_text() == "nested\n"
-    linked = subprocess.run(["otool", "-L", str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, check=True).stdout
+    linked = subprocess.run(
+        ["otool", "-L", str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, check=True
+    ).stdout
     assert "@executable_path/../Frameworks/libgreet.1.dylib" in linked
     assert str(workspace) not in linked
     for library in (contents / "Frameworks").iterdir():
@@ -244,17 +269,25 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     details = subprocess.run(["codesign", "-dvv", str(app)], capture_output=True, text=True)
     assert "Signature=adhoc" in details.stderr and "runtime" in details.stderr
     # Ad hoc signatures have no Team ID: without this, library validation refuses Frameworks.
-    entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True, text=True)
+    entitlements = subprocess.run(
+        ["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True, text=True
+    )
     assert "com.apple.security.cs.disable-library-validation" in entitlements.stdout
     # The vendored libraries move away: only the bundle's copies can satisfy the loads.
     shutil.move(str(workspace / "vendor"), str(tmp_path / "vendor-moved"))
     env = {**os.environ, "BTRC_GUI_BACKGROUND": "1"}
-    launched = subprocess.run([str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, timeout=30, env=env)
+    launched = subprocess.run(
+        [str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, timeout=30, env=env
+    )
     assert launched.returncode == 0, launched.stderr
     assert launched.stdout.strip() == "greet 42"
-    helper_details = subprocess.run(["codesign", "-dvv", str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True)
+    helper_details = subprocess.run(
+        ["codesign", "-dvv", str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True
+    )
     assert "Identifier=dev.btrc.greet-app.greet-helper" in helper_details.stderr
-    helper = subprocess.run([str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True, timeout=30, env=env)
+    helper = subprocess.run(
+        [str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True, timeout=30, env=env
+    )
     assert helper.stdout.strip() == "helper ok"
 
 
@@ -266,13 +299,17 @@ def test_macos_bundle_rejects_a_plist_that_disagrees_with_the_manifest(btrc_buil
     )
     _write_text(
         workspace / "Info.plist",
-        plistlib.dumps({"CFBundleExecutable": "app", "CFBundleIdentifier": "dev.other.app", "CFBundlePackageType": "APPL"}).decode(),
+        plistlib.dumps(
+            {"CFBundleExecutable": "app", "CFBundleIdentifier": "dev.other.app", "CFBundlePackageType": "APPL"}
+        ).decode(),
     )
     result = _run(btrc_build, ["bundle", "--out", str(tmp_path / "out"), "--debug"], workspace)
     assert result.returncode != 0
     assert "CFBundleIdentifier is 'dev.other.app' but [bundle].id is 'dev.example.app'" in result.stderr
     assert not (tmp_path / "out" / "app.app").exists()
-    _write_text(workspace / "Info.plist", "<plist><dict><key>CFBundleExecutable</key><string>@UNSET@</string></dict></plist>")
+    _write_text(
+        workspace / "Info.plist", "<plist><dict><key>CFBundleExecutable</key><string>@UNSET@</string></dict></plist>"
+    )
     result = _run(btrc_build, ["bundle", "--out", str(tmp_path / "out"), "--no-build"], workspace)
     assert "placeholder '@UNSET@' has no value" in result.stderr
 
@@ -288,7 +325,15 @@ def _shared_library_workspace(root: Path) -> Path:
     _write_text(vendor / "greet.c", "int innerValue(void);\nint greetValue(void) { return innerValue() + 2; }\n")
     compiler = os.environ.get("CC", "cc")
     subprocess.run(
-        [compiler, "-shared", "-fPIC", str(vendor / "inner.c"), "-Wl,-soname,libinner.so", "-o", str(lib / "libinner.so")],
+        [
+            compiler,
+            "-shared",
+            "-fPIC",
+            str(vendor / "inner.c"),
+            "-Wl,-soname,libinner.so",
+            "-o",
+            str(lib / "libinner.so"),
+        ],
         check=True,
     )
     subprocess.run(
@@ -363,7 +408,9 @@ categories = ["Development"]
     _write_text(root / "Helper.btrc", 'int main() {\n\tprint("helper ok");\n\treturn 0;\n}\n')
     _write_text(root / "note.txt", "note\n")
     # A 48x48 PNG header is all the icon placement reads.
-    (root / "icon.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (48).to_bytes(4, "big") * 2 + b"\x08\x06\x00\x00\x00")
+    (root / "icon.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + (48).to_bytes(4, "big") * 2 + b"\x08\x06\x00\x00\x00"
+    )
     return root
 
 
@@ -390,7 +437,10 @@ def test_linux_appdir_bundles_libraries_in_an_fhs_tree(btrc_build, tmp_path):
         return subprocess.run(["patchelf", *args], capture_output=True, text=True, check=True).stdout.strip()
 
     for program in (usr / "bin").iterdir():
-        assert patchelf("--print-interpreter", str(program)) in {"/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"}
+        assert patchelf("--print-interpreter", str(program)) in {
+            "/lib64/ld-linux-x86-64.so.2",
+            "/lib/ld-linux-aarch64.so.1",
+        }
         assert patchelf("--print-rpath", str(program)) == "$ORIGIN/../lib"
     for library in (usr / "lib").iterdir():
         assert patchelf("--print-rpath", str(library)) == "$ORIGIN"
@@ -402,7 +452,9 @@ def test_linux_appdir_bundles_libraries_in_an_fhs_tree(btrc_build, tmp_path):
     loader = patchelf("--print-interpreter", str(workspace / "build" / "bin" / "greet-app"))
     shutil.move(str(workspace / "vendor"), str(tmp_path / "vendor-moved"))
     env = {key: value for key, value in os.environ.items() if key != "LD_LIBRARY_PATH"}
-    launched = subprocess.run([loader, str(usr / "bin" / "greet-app")], capture_output=True, text=True, timeout=30, env=env)
+    launched = subprocess.run(
+        [loader, str(usr / "bin" / "greet-app")], capture_output=True, text=True, timeout=30, env=env
+    )
     assert launched.returncode == 0, launched.stderr
     assert launched.stdout.strip() == "greet 42"
 
@@ -442,11 +494,15 @@ def test_windows_msix_layout_from_a_cross_build(btrc_build, tmp_path):
     # A non-system DLL import must sit beside the executable, and is then copied.
     source = tmp_path / "dll"
     _write_text(source / "foo.c", "__declspec(dllexport) int foo(void) { return 7; }\n")
-    _write_text(source / "main.c", "__declspec(dllimport) int foo(void);\nint main(void) { return foo() == 7 ? 0 : 1; }\n")
+    _write_text(
+        source / "main.c", "__declspec(dllimport) int foo(void);\nint main(void) { return foo() == 7 ? 0 : 1; }\n"
+    )
     zig = ["zig", "cc", "-target", "x86_64-windows-gnu"]
     subprocess.run([*zig, "-shared", "foo.c", "-o", "foo.dll"], cwd=source, check=True, capture_output=True)
     bin_dir = workspace / "build" / "bin"
-    subprocess.run([*zig, "main.c", "foo.dll", "-o", str(bin_dir / "app.exe")], cwd=source, check=True, capture_output=True)
+    subprocess.run(
+        [*zig, "main.c", "foo.dll", "-o", str(bin_dir / "app.exe")], cwd=source, check=True, capture_output=True
+    )
     out = tmp_path / "with-dll"
     missing = _run(btrc_build, ["bundle", "--target", "windows-x86_64", "--no-build", "--out", str(out)], workspace)
     assert missing.returncode != 0
@@ -460,7 +516,10 @@ def test_windows_msix_layout_from_a_cross_build(btrc_build, tmp_path):
 def _watch_workspace(root: Path) -> Path:
     workspace = _minimal_workspace(root, "")
     _write_text(workspace / "Value.btrc", "class Value {\n\tclass int get() { return 1; }\n}\n")
-    _write_text(workspace / "App.btrc", 'import ./Value.btrc;\n\nint main() {\n\tprint(f"value {Value.get()}");\n\treturn 0;\n}\n')
+    _write_text(
+        workspace / "App.btrc",
+        'import ./Value.btrc;\n\nint main() {\n\tprint(f"value {Value.get()}");\n\treturn 0;\n}\n',
+    )
     return workspace
 
 
@@ -538,7 +597,9 @@ def _git(repo: Path, *args: str) -> str:
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
     }
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env
+    ).stdout.strip()
 
 
 def _flake(directory: Path, url: str) -> None:
@@ -608,7 +669,11 @@ def test_update_moves_flakes_and_lock_pins_together(btrc_build, tmp_path):
 
     moved = _run(btrc_build, ["update", "-w", str(workspaces[0]), "-w", str(workspaces[1])], tmp_path)
     assert moved.returncode == 0, moved.stdout + moved.stderr
-    for lock in (workspaces[0] / "flake.lock", workspaces[0] / "nix" / "edge" / "flake.lock", workspaces[1] / "flake.lock"):
+    for lock in (
+        workspaces[0] / "flake.lock",
+        workspaces[0] / "nix" / "edge" / "flake.lock",
+        workspaces[1] / "flake.lock",
+    ):
         nodes = json.loads(lock.read_text())["nodes"]
         assert nodes["btrc"]["locked"]["rev"] == second
     for workspace in workspaces:

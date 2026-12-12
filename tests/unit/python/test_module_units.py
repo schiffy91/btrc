@@ -88,10 +88,7 @@ C_COMPILER = host_c_compiler()
 
 
 def test_groups_merge_import_cycles_and_reciprocal_includes(tmp_path):
-    files = {
-        name: str(tmp_path / f"{name}.btrc")
-        for name in ("main", "a", "b", "c", "d", "leaf")
-    }
+    files = {name: str(tmp_path / f"{name}.btrc") for name in ("main", "a", "b", "c", "d", "leaf")}
     for path in files.values():
         Path(path).write_text("")
     graph = SourceDependencyGraph()
@@ -102,17 +99,11 @@ def test_groups_merge_import_cycles_and_reciprocal_includes(tmp_path):
     graph.add_include(files["c"], files["d"])
     graph.add_import(files["d"], files["leaf"])
     groups = graph.compilation_groups(files["main"])
-    canonical = {
-        name: SourceDependencyGraph.canonical_file(path) for name, path in files.items()
-    }
+    canonical = {name: SourceDependencyGraph.canonical_file(path) for name, path in files.items()}
     members = [set(group) for group in groups.groups]
     assert {canonical["a"], canonical["b"]} in members
     assert {canonical["c"], canonical["d"]} in members
-    order = {
-        member: position
-        for position, group in enumerate(groups.groups)
-        for member in group
-    }
+    order = {member: position for position, group in enumerate(groups.groups) for member in group}
     assert order[canonical["leaf"]] < order[canonical["c"]] < order[canonical["main"]]
     assert order[canonical["a"]] < order[canonical["main"]]
     assert groups.group_of(files["b"]) == groups.group_of(files["a"])
@@ -162,16 +153,9 @@ def test_record_round_trips_and_rejects_malformed_payloads():
         realtime_proofs={"f": ("g", "h"), "g": ()},
     )
     assert ModuleUnitRecord.from_text(record.to_text(), record.text, "/g") == record
-    assert (
-        ModuleUnitRecord.from_text(record.to_text(), record.text, "/elsewhere") is None
-    )
+    assert ModuleUnitRecord.from_text(record.to_text(), record.text, "/elsewhere") is None
     assert ModuleUnitRecord.from_text(record.to_text()[:-1], record.text, "/g") is None
-    assert (
-        ModuleUnitRecord.from_text(
-            record.to_text().replace("flags\t1", "flags\ttrue"), record.text, "/g"
-        )
-        is None
-    )
+    assert ModuleUnitRecord.from_text(record.to_text().replace("flags\t1", "flags\ttrue"), record.text, "/g") is None
 
 
 def test_unit_names_are_stable_and_distinct():
@@ -242,9 +226,7 @@ class _Workspace:
             capture_output=True,
             timeout=180,
         )
-        return subprocess.run(
-            [str(executable)], check=True, capture_output=True, text=True, timeout=30
-        ).stdout
+        return subprocess.run([str(executable)], check=True, capture_output=True, text=True, timeout=30).stdout
 
 
 def _names(groups) -> set[str]:
@@ -252,9 +234,7 @@ def _names(groups) -> set[str]:
 
 
 _SESSION_NAME = re.compile(r"\b(?:__[A-Za-z]\w*?\d+\w*|[A-Za-z]\w*_\d+)\b")
-_FUNCTION_HEADER = re.compile(
-    r"^[A-Za-z_][\w\s*]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{$"
-)
+_FUNCTION_HEADER = re.compile(r"^[A-Za-z_][\w\s*]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{$")
 
 
 def _function_bodies(texts) -> dict[str, set[str]]:
@@ -274,22 +254,16 @@ def _function_bodies(texts) -> dict[str, set[str]]:
                 index += 1
                 continue
             end = lines.index("}", index + 1)
-            body = "".join(
-                line for line in lines[index + 1 : end] if not line.startswith("#line")
-            )
+            body = "".join(line for line in lines[index + 1 : end] if not line.startswith("#line"))
             name = _SESSION_NAME.sub("_", header.group(1))
-            bodies.setdefault(name, set()).add(
-                re.sub(r"\s+", "", _SESSION_NAME.sub("_", body))
-            )
+            bodies.setdefault(name, set()).add(re.sub(r"\s+", "", _SESSION_NAME.sub("_", body)))
             index = end + 1
     return bodies
 
 
 def test_private_body_edit_relowers_only_its_group(tmp_path, monkeypatch):
     workspace = _Workspace(tmp_path)
-    clean, clean_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "clean", monkeypatch
-    )
+    clean, clean_units = workspace.build("CatalogMain.btrc", tmp_path / "clean", monkeypatch)
     assert {
         "Catalog.btrc",
         "CatalogMain.btrc",
@@ -301,9 +275,7 @@ def test_private_body_edit_relowers_only_its_group(tmp_path, monkeypatch):
         "catalog skipped empty shape of area 0\ncatalog total 15\ngallery value 1\n"
     )
 
-    repeated, repeated_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "repeat", monkeypatch
-    )
+    repeated, repeated_units = workspace.build("CatalogMain.btrc", tmp_path / "repeat", monkeypatch)
     assert not repeated.module_units_lowered
     assert repeated_units == clean_units
 
@@ -312,23 +284,15 @@ def test_private_body_edit_relowers_only_its_group(tmp_path, monkeypatch):
         'print(f"catalog skipped {error}");',
         'print(f"catalog skip: {error}");',
     )
-    edited, edited_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "edit", monkeypatch
-    )
+    edited, edited_units = workspace.build("CatalogMain.btrc", tmp_path / "edit", monkeypatch)
     assert _names(edited.module_units_lowered) == {"Catalog.btrc"}
-    changed = {
-        name for name in edited_units if edited_units[name] != clean_units.get(name)
-    }
+    changed = {name for name in edited_units if edited_units[name] != clean_units.get(name)}
     assert changed == {ModuleUnitCompiler.unit_name(edited.module_units_lowered[0])}
-    assert workspace.run(edited, tmp_path / "edit").startswith(
-        "catalog skip: empty shape"
-    )
+    assert workspace.run(edited, tmp_path / "edit").startswith("catalog skip: empty shape")
 
     # A clean build of the edited tree in a fresh cache is byte-identical.
     shutil.rmtree(workspace.cache)
-    fresh, fresh_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "fresh", monkeypatch
-    )
+    fresh, fresh_units = workspace.build("CatalogMain.btrc", tmp_path / "fresh", monkeypatch)
     assert not fresh.module_units_reused
     assert fresh_units == edited_units
     assert fresh.c_source == edited.c_source
@@ -374,15 +338,10 @@ def test_interface_edit_and_corrupt_records_rebuild(tmp_path, monkeypatch):
         record.write_text(text[:-8] if position % 2 else text + "corrupt")
     rebuilt, _ = workspace.build("GalleryMain.btrc", tmp_path / "rebuilt", monkeypatch)
     assert not rebuilt.module_units_reused
-    assert (
-        workspace.run(rebuilt, tmp_path / "rebuilt")
-        == "shape square measured 12\ngallery value 37\n"
-    )
+    assert workspace.run(rebuilt, tmp_path / "rebuilt") == "shape square measured 12\ngallery value 37\n"
 
 
-def _btrcc_build(
-    btrcc, workspace: _Workspace, entry: str, output: Path
-) -> tuple[dict[str, int], dict[str, str], str]:
+def _btrcc_build(btrcc, workspace: _Workspace, entry: str, output: Path) -> tuple[dict[str, int], dict[str, str], str]:
     """Compile through the self-hosted CLI; return its unit counters and texts."""
     counters, units, primary, _ = _btrcc_build_logged(btrcc, workspace, entry, output)
     return counters, units, primary
@@ -429,13 +388,10 @@ def _btrcc_build_logged(
     counters = dict(
         (name, int(value))
         for name, value in (
-            item.split(":")
-            for item in result.stderr.split("module-units=", 1)[1].split()[0].split(",")
+            item.split(":") for item in result.stderr.split("module-units=", 1)[1].split()[0].split(",")
         )
     )
-    units = {
-        path.name: path.read_text() for path in sorted(output.glob("program.unit-*.c"))
-    }
+    units = {path.name: path.read_text() for path in sorted(output.glob("program.unit-*.c"))}
     return counters, units, (output / "program.c").read_text(), result.stderr
 
 
@@ -448,13 +404,9 @@ def _validation_records(stderr: str) -> dict[str, int]:
 
 def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_btrcc):
     if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
-        pytest.skip(
-            "self-hosted artifact reuse needs the native header reader identity"
-        )
+        pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
-    clean, clean_units, _ = _btrcc_build(
-        immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "clean"
-    )
+    clean, clean_units, _ = _btrcc_build(immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "clean")
     assert clean == {"lowered": 19, "reused": 0}
     repeated, repeated_units, _ = _btrcc_build(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "repeat"
@@ -471,9 +423,7 @@ def test_selfhost_private_body_edit_relowers_only_its_group(tmp_path, immutable_
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "edit"
     )
     assert edited == {"lowered": 1, "reused": 18}
-    changed = {
-        name for name in edited_units if edited_units[name] != clean_units.get(name)
-    }
+    changed = {name for name in edited_units if edited_units[name] != clean_units.get(name)}
     assert len(changed) == 1 and next(iter(changed)).startswith("program.unit-Catalog-")
 
     shutil.rmtree(workspace.cache)
@@ -498,9 +448,7 @@ def test_module_cache_distinguishes_output_destinations(
     root = tmp_path.resolve()
     monkeypatch.chdir(root)
     source = root / "Main.btrc"
-    source.write_text(
-        'import "./Leaf.btrc";\nint main() { return answer() == 42 ? 0 : 1; }\n'
-    )
+    source.write_text('import "./Leaf.btrc";\nint main() { return answer() == 42 ? 0 : 1; }\n')
     (root / "Leaf.btrc").write_text(
         "class Value { public int number; public Value(int number) { self.number = number; } }\n"
         "int answer() { var value = Value(42); return value.number; }\n"
@@ -514,9 +462,7 @@ def test_module_cache_distinguishes_output_destinations(
         configurations = [(root / name, prefix, output) for name in ("first", "second")]
     if reverse:
         configurations.reverse()
-    btrcc = (
-        request.getfixturevalue("immutable_btrcc") if frontend == "selfhost" else None
-    )
+    btrcc = request.getfixturevalue("immutable_btrcc") if frontend == "selfhost" else None
 
     def build(configuration, cache):
         directory, prefix, output = configuration
@@ -565,10 +511,7 @@ def test_module_cache_distinguishes_output_destinations(
         match = re.search(r"module-units=lowered:(\d+),reused:(\d+)", process.stderr)
         assert match, process.stderr
         stem = Path(prefix).name + "."
-        units = {
-            path.name.removeprefix(stem): path.read_text()
-            for path in Path(prefix).parent.glob(stem + "unit-*.c")
-        }
+        units = {path.name.removeprefix(stem): path.read_text() for path in Path(prefix).parent.glob(stem + "unit-*.c")}
         return (int(match[1]), int(match[2])), Path(output).read_text(), units
 
     first, _, _ = build(configurations[0], root / "shared-cache")
@@ -594,9 +537,7 @@ def test_selfhost_unchanged_groups_replay_validation_records(tmp_path, immutable
     records, and the build matches a fresh one byte for byte. Verify mode then
     validates everything live and requires every record to agree."""
     if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
-        pytest.skip(
-            "self-hosted artifact reuse needs the native header reader identity"
-        )
+        pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
     _, clean_units, _, clean_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "clean"
@@ -652,9 +593,7 @@ def test_selfhost_generation_references_stored_units(tmp_path, immutable_btrcc):
     instead of copying their text; a referenced unit whose bytes changed makes
     the generation a miss, and the rebuild emits the same program."""
     if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
-        pytest.skip(
-            "self-hosted artifact reuse needs the native header reader identity"
-        )
+        pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
     output = workspace.root / "out"
     output.mkdir()
@@ -682,10 +621,7 @@ def test_selfhost_generation_references_stored_units(tmp_path, immutable_btrcc):
             timeout=300,
         )
         assert result.returncode == 0, result.stderr
-        units = {
-            path.name: path.read_text()
-            for path in sorted(output.glob("program.unit-*.c"))
-        }
+        units = {path.name: path.read_text() for path in sorted(output.glob("program.unit-*.c"))}
         return result.stderr, units, (output / "program.c").read_text()
 
     first_log, first_units, first_primary = build()
@@ -693,13 +629,9 @@ def test_selfhost_generation_references_stored_units(tmp_path, immutable_btrcc):
     manifest_path = next(workspace.cache.glob("selfhost-artifacts-v1/*/manifest.json"))
     manifest = json.loads(manifest_path.read_text())
     assert manifest["schema"] == 2
-    referenced = [
-        index for index, reference in enumerate(manifest["units"]) if reference
-    ]
+    referenced = [index for index, reference in enumerate(manifest["units"]) if reference]
     assert referenced, manifest
-    assert all(
-        not (manifest_path.parent / f"part-{index}").exists() for index in referenced
-    )
+    assert all(not (manifest_path.parent / f"part-{index}").exists() for index in referenced)
 
     hit_log, hit_units, hit_primary = build()
     assert "artifact-hit=" in hit_log
@@ -722,20 +654,14 @@ def test_selfhost_generation_references_stored_units(tmp_path, immutable_btrcc):
 AUDIO = ROOT / "tests" / "native" / "audio"
 
 
-@pytest.mark.skipif(
-    sys.platform != "darwin", reason="CoreAudio is available only on macOS"
-)
-def test_realtime_proofs_cross_units_into_native_adapters(
-    compiler: str, tmp_path, request
-):
+@pytest.mark.skipif(sys.platform != "darwin", reason="CoreAudio is available only on macOS")
+def test_realtime_proofs_cross_units_into_native_adapters(compiler: str, tmp_path, request):
     """A realtime root proves through another unit's native callback adapter.
 
     The adapter's unit publishes its native callee as realtime-safe; the proof
     rooted in a different unit must accept it, as whole-program lowering does.
     """
-    if not os.environ.get("BTRC_NATIVE_SYSROOT") or not os.environ.get(
-        "BTRC_NATIVE_TARGET"
-    ):
+    if not os.environ.get("BTRC_NATIVE_SYSROOT") or not os.environ.get("BTRC_NATIVE_TARGET"):
         pytest.skip("CoreAudio units need the native SDK environment")
     prefix = tmp_path / "program"
     source = fault_package(tmp_path / "package", "CoreAudioUnitConformance.btrc")
@@ -768,25 +694,16 @@ def test_realtime_proofs_cross_units_into_native_adapters(
         # The self-hosted cache requires a path without symbolic links.
         "BTRC_CACHE_DIR": str((tmp_path / "cache").resolve()),
     }
-    completed = subprocess.run(
-        command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=300
-    )
+    completed = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=300)
     assert completed.returncode == 0, completed.stderr
     units = sorted(tmp_path.glob("program.unit-*.c"))
     assert len(units) > 1
     # A unit includes a native binding header only when its C names something
     # the header declares, so the units' include sets differ; the link below
     # proves each unit still has every header it needs.
-    includes = [
-        frozenset(re.findall(r'^#include "([^"]+)"', unit.read_text(), re.M))
-        for unit in units
-    ]
+    includes = [frozenset(re.findall(r'^#include "([^"]+)"', unit.read_text(), re.M)) for unit in units]
     assert len(set(includes)) > 1
-    host = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in {"DEVELOPER_DIR", "SDKROOT"}
-    }
+    host = {key: value for key, value in os.environ.items() if key not in {"DEVELOPER_DIR", "SDKROOT"}}
     executable = tmp_path / "program"
     built = subprocess.run(
         [
@@ -821,14 +738,9 @@ def test_realtime_proofs_cross_units_into_native_adapters(
         timeout=300,
     )
     assert built.returncode == 0, built.stderr
-    ran = subprocess.run(
-        [str(executable)], env=host, capture_output=True, text=True, timeout=30
-    )
+    ran = subprocess.run([str(executable)], env=host, capture_output=True, text=True, timeout=30)
     assert ran.returncode == 0, ran.stderr
-    assert (
-        ran.stdout
-        == "PASS: BTRC CoreAudio unit preserves samples, clocks and retryable ownership\n"
-    )
+    assert ran.stdout == "PASS: BTRC CoreAudio unit preserves samples, clocks and retryable ownership\n"
 
 
 @dataclass(frozen=True)
@@ -859,9 +771,7 @@ def objective_c_units_project(native_project):
         '#pragma once\n#import "Base.h"\n@interface NativeWidget (Extra)\n- (long)offsetValue:(long)value;\n@end\n',
         encoding="utf-8",
     )
-    (root / "Modal.h").write_text(
-        "#pragma once\n#import <AppKit/AppKit.h>\n", encoding="utf-8"
-    )
+    (root / "Modal.h").write_text("#pragma once\n#import <AppKit/AppKit.h>\n", encoding="utf-8")
     (root / "Native.m").write_text(
         '#import "Extra.h"\n@implementation NativeWidget\n- (long)baseValue { return 11; }\n@end\n'
         "@implementation NativeWidget (Extra)\n- (long)offsetValue:(long)value { return self.baseValue + value; }\n@end\n",
@@ -881,9 +791,7 @@ def objective_c_units_project(native_project):
             f'[[native.bindings]]\nmodule = "{module}"\nheader = "{header}"\nlanguage = "objective-c"\n'
             f'standard = "c11"\nos = ["macos"]\nsymbols = {json.dumps(symbols)}\n'
         )
-        (source.parent / f"{module}.btrc").write_text(
-            "// Selected native declarations.\n", encoding="utf-8"
-        )
+        (source.parent / f"{module}.btrc").write_text("// Selected native declarations.\n", encoding="utf-8")
     manifest += (
         '[[native.sources]]\npath = "Native.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
         '[[native.frameworks]]\nname = "Foundation"\n[[native.frameworks]]\nname = "AppKit"\n'
@@ -919,9 +827,7 @@ def cxx_units_project(pugixml_project):
     )
 
 
-def _native_unit_plan(
-    command: list[str], source: Path, output: Path, *, module_units: bool
-) -> dict:
+def _native_unit_plan(command: list[str], source: Path, output: Path, *, module_units: bool) -> dict:
     """Compile `source` through a compiler CLI; return its link plan with unit paths made relative."""
     output.mkdir(parents=True)
     completed = subprocess.run(
@@ -949,18 +855,13 @@ def _native_unit_plan(
     )
     assert completed.returncode == 0, completed.stderr
     plan = json.loads((output / "program.link.json").read_text(encoding="utf-8"))
-    units = [
-        Path(path) if Path(path).is_absolute() else ROOT / path
-        for path in plan.get("emitted-units", [])
-    ]
+    units = [Path(path) if Path(path).is_absolute() else ROOT / path for path in plan.get("emitted-units", [])]
     # Each digest is this compiler's own C for that unit, and the two
     # compilers' unit bodies still differ (docs/design/compiler-parity.md), so
     # the digests are checked against the files here and left out of the plan.
     digests = plan.pop("emitted-unit-digests", None)
     if digests is not None:
-        assert digests == [
-            hashlib.sha256(unit.read_bytes()).hexdigest() for unit in units
-        ]
+        assert digests == [hashlib.sha256(unit.read_bytes()).hexdigest() for unit in units]
     plan["emitted-units"] = [unit.name for unit in units]
     return plan
 
@@ -972,9 +873,7 @@ def _native_command(compiler: str, request) -> list[str]:
 
 
 @pytest.mark.parametrize("project", ["objective_c_units_project", "cxx_units_project"])
-def test_module_unit_link_plans_carry_native_adapters(
-    compiler: str, project: str, tmp_path, request
-):
+def test_module_unit_link_plans_carry_native_adapters(compiler: str, project: str, tmp_path, request):
     """A module-unit build links the same adapter units as a whole-program build.
 
     The adapters belong to the program unit wherever their binding module
@@ -997,13 +896,9 @@ def test_module_unit_link_plans_carry_native_adapters(
     for symbol in expected.symbols:
         # A definition opens at column zero with its linkage and return type; a
         # call never does.
-        definition = re.compile(
-            rf'^(?:extern "C" )?[A-Za-z_][\w \t*]*\b{symbol}\([^;\n]*\)\s*\{{', re.M
-        )
+        definition = re.compile(rf'^(?:extern "C" )?[A-Za-z_][\w \t*]*\b{symbol}\([^;\n]*\)\s*\{{', re.M)
         assert definition.search(adapters), symbol
-        assert not any(
-            definition.search(unit.read_text(encoding="utf-8")) for unit in units
-        ), symbol
+        assert not any(definition.search(unit.read_text(encoding="utf-8")) for unit in units), symbol
     environment = apple_environment()
 
     def run(command, **kwargs):
@@ -1023,9 +918,7 @@ def test_module_unit_link_plans_carry_native_adapters(
         cxx="/usr/bin/clang++",
         jobs=2,
     )
-    ran = subprocess.run(
-        [str(executable)], env=environment, capture_output=True, text=True, timeout=30
-    )
+    ran = subprocess.run([str(executable)], env=environment, capture_output=True, text=True, timeout=30)
     assert ran.returncode == 0, (ran.stdout, ran.stderr)
     assert not ran.stderr
 
@@ -1104,27 +997,21 @@ def test_enum_functions_belong_to_the_enums_unit(tmp_path, request):
             timeout=300,
         )
         assert completed.returncode == 0, completed.stderr
-        units[compiler] = {
-            path.name: path.read_text() for path in sorted(output.glob("p*.c"))
-        }
+        units[compiler] = {path.name: path.read_text() for path in sorted(output.glob("p*.c"))}
     assert sorted(units["python"]) == sorted(units["btrc"])
     kinds = ModuleUnitCompiler.unit_name(str(source / "Kinds.btrc"))
     main = ModuleUnitCompiler.unit_name(str(source / "Main.btrc"))
     for compiler, texts in units.items():
         assert f"p.{kinds}.c" in texts, compiler
         for symbol in ("Shade_toString", "Mark_toString", "Mark_Hit"):
-            definition = re.compile(
-                rf"^(static )?[A-Za-z_][\w \t*]*\b{symbol}\([^;\n]*\)\s*\{{", re.M
-            )
+            definition = re.compile(rf"^(static )?[A-Za-z_][\w \t*]*\b{symbol}\([^;\n]*\)\s*\{{", re.M)
             defining = [name for name, text in texts.items() if definition.search(text)]
             assert defining == [f"p.{kinds}.c"], (compiler, symbol, defining)
             assert not definition.search(texts[f"p.{kinds}.c"]).group(1), (
                 compiler,
                 symbol,
             )
-            assert re.search(
-                rf"^[^\n]*\b{symbol}\([^;\n]*\);$", texts[f"p.{main}.c"], re.M
-            ), (compiler, symbol)
+            assert re.search(rf"^[^\n]*\b{symbol}\([^;\n]*\);$", texts[f"p.{main}.c"], re.M), (compiler, symbol)
     if C_COMPILER is None:
         return
     for compiler in units:
@@ -1148,16 +1035,12 @@ def test_enum_functions_belong_to_the_enums_unit(tmp_path, request):
             capture_output=True,
             timeout=180,
         )
-        ran = subprocess.run(
-            [str(executable)], capture_output=True, text=True, timeout=30
-        )
+        ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30)
         assert ran.returncode == 0 and ran.stdout == "Dark\nHit\n", (compiler, ran)
 
 
 @pytest.mark.parametrize("rich", [False, True], ids=["plain", "rich"])
-def test_module_enum_declarations_match_their_owning_group_order(
-    tmp_path, request, rich
-):
+def test_module_enum_declarations_match_their_owning_group_order(tmp_path, request, rich):
     if C_COMPILER is None:
         pytest.skip("module-unit execution needs a C compiler")
     sanitizer = require_sanitizers(tmp_path)
@@ -1194,9 +1077,7 @@ def test_module_enum_declarations_match_their_owning_group_order(
     (source / "Shared.btrc").write_text(shared)
     (source / "Main.btrc").write_text("import ./Shared.btrc;\n" + local)
     declarations = {}
-    enum_pattern = (
-        r"^typedef enum ((?:SharedKind|LocalKind)(?:_Tag)?) \{\n([^{}]*)^\} \1;"
-    )
+    enum_pattern = r"^typedef enum ((?:SharedKind|LocalKind)(?:_Tag)?) \{\n([^{}]*)^\} \1;"
     for compiler in ("python", "btrc"):
         output = tmp_path / compiler
         output.mkdir()
@@ -1235,9 +1116,7 @@ def test_module_enum_declarations_match_their_owning_group_order(
         for mode in ("strict", "sanitized"):
             native_compiler = sanitizer.command if mode == "sanitized" else C_COMPILER
             flags = (
-                ["-O1", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
-                if mode == "sanitized"
-                else ["-O2"]
+                ["-O1", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if mode == "sanitized" else ["-O2"]
             )
             environment = sanitizer.environment if mode == "sanitized" else None
             executable = output / mode
@@ -1273,9 +1152,7 @@ def test_module_enum_declarations_match_their_owning_group_order(
     assert declarations["python"] == declarations["btrc"]
 
 
-def _cli_units(
-    command: list[str], workspace: _Workspace, entry: str, output: Path, jobs: int
-) -> dict[str, str]:
+def _cli_units(command: list[str], workspace: _Workspace, entry: str, output: Path, jobs: int) -> dict[str, str]:
     """Compile `entry` through a compiler CLI with `jobs` workers; return every emitted C file."""
     output.mkdir(parents=True, exist_ok=True)
     completed = subprocess.run(
@@ -1312,12 +1189,8 @@ def test_worker_counts_emit_identical_units(compiler: str, tmp_path, request):
     else:
         command = [str(request.getfixturevalue("immutable_btrcc"))]
     workspace = _Workspace(tmp_path.resolve())
-    single = _cli_units(
-        command, workspace, "CatalogMain.btrc", workspace.root / "single", 1
-    )
-    forked = _cli_units(
-        command, workspace, "CatalogMain.btrc", workspace.root / "forked", 3
-    )
+    single = _cli_units(command, workspace, "CatalogMain.btrc", workspace.root / "single", 1)
+    forked = _cli_units(command, workspace, "CatalogMain.btrc", workspace.root / "forked", 3)
     assert len(single) > 3
     # Debug-free output never names its directory, so the files compare directly.
     assert forked == single
@@ -1395,17 +1268,13 @@ def _python_lowered_groups(workspace: _Workspace, output: Path) -> int:
     result = Compiler(cache=CompilerCache()).compile(
         path.read_text(),
         str(path),
-        CompilerOptions(
-            units_prefix=str(output / "program"), module_units=True, use_cache=False
-        ),
+        CompilerOptions(units_prefix=str(output / "program"), module_units=True, use_cache=False),
     )
     assert result.failure is None, result.failure
     return len(result.module_units_lowered)
 
 
-def test_forked_workers_report_timing_through_the_owner(
-    compiler: str, tmp_path, request
-):
+def test_forked_workers_report_timing_through_the_owner(compiler: str, tmp_path, request):
     """A forked pool's workers each send the owner a report it prints last.
 
     The owner's line comes first and is unchanged, so `tests.benchmarks.perf` sums only
@@ -1415,9 +1284,7 @@ def test_forked_workers_report_timing_through_the_owner(
     from tests.benchmarks import perf
 
     workspace = _Workspace(tmp_path.resolve())
-    build = _timed_cli_build(
-        _timing_command(compiler, request), workspace, workspace.root / "cold", 2
-    )
+    build = _timed_cli_build(_timing_command(compiler, request), workspace, workspace.root / "cold", 2)
     assert len(build.owner) == 1
     assert build.stderr.splitlines().index(build.owner[0]) < min(
         build.stderr.splitlines().index(line) for line in build.workers
@@ -1431,17 +1298,11 @@ def test_forked_workers_report_timing_through_the_owner(
         lowered = int(re.search(r"\bmodule-units=lowered:(\d+)", owner).group(1))
     assert count == 2
     assert len(build.workers) == count
-    fields = [
-        dict(item.partition("=")[::2] for item in line.split(": ", 1)[1].split())
-        for line in build.workers
-    ]
+    fields = [dict(item.partition("=")[::2] for item in line.split(": ", 1)[1].split()) for line in build.workers]
     assert sorted(int(field["worker"]) for field in fields) == list(range(count))
     pids = {int(field["pid"]) for field in fields}
     assert len(pids) == count and build.pid not in pids
-    requests = [
-        dict(entry.split(":") for entry in field["requests"].split(","))
-        for field in fields
-    ]
+    requests = [dict(entry.split(":") for entry in field["requests"].split(",")) for field in fields]
     assert all(set(entry) == {"lower", "realtime", "finish"} for entry in requests)
     assert sum(int(entry["lower"]) for entry in requests) == lowered
     for line in build.workers:
@@ -1478,9 +1339,7 @@ def test_forked_workers_report_timing_through_the_owner(
         assert 1024 <= used["maxrss_kib"] < 16 * 1024 * 1024
 
 
-def test_inline_and_incremental_builds_print_no_worker_timing(
-    compiler: str, tmp_path, request
-):
+def test_inline_and_incremental_builds_print_no_worker_timing(compiler: str, tmp_path, request):
     """Where the owner is the only worker its time is already the owner's."""
     command = _timing_command(compiler, request)
     workspace = _Workspace(tmp_path.resolve())
@@ -1492,9 +1351,7 @@ def test_inline_and_incremental_builds_print_no_worker_timing(
     _timed_cli_build(command, workspace, workspace.root / "cold", 2, cache=cache)
     # Timing keeps the artifact cache on in both compilers, so a no-op
     # rebuild of the same outputs is a hit, and both mark it.
-    again = _timed_cli_build(
-        command, workspace, workspace.root / "cold", 2, cache=cache
-    )
+    again = _timed_cli_build(command, workspace, workspace.root / "cold", 2, cache=cache)
     assert len(again.owner) == 1 and not again.workers
     assert re.search(r"\bartifact-hit=\d+us", again.owner[0]), again.owner[0]
     warm = _timed_cli_build(command, workspace, workspace.root / "warm", 2, cache=cache)
@@ -1504,21 +1361,15 @@ def test_inline_and_incremental_builds_print_no_worker_timing(
         'print(f"catalog skipped {error}");',
         'print(f"catalog skip: {error}");',
     )
-    edited = _timed_cli_build(
-        command, workspace, workspace.root / "edited", 2, cache=cache
-    )
+    edited = _timed_cli_build(command, workspace, workspace.root / "edited", 2, cache=cache)
     assert len(edited.owner) == 1 and not edited.workers
 
 
-def test_default_worker_count_is_one_per_online_cpu_up_to_four(
-    compiler: str, tmp_path, request
-):
+def test_default_worker_count_is_one_per_online_cpu_up_to_four(compiler: str, tmp_path, request):
     """Without --jobs both compilers start the same pool: one worker per
     online CPU, at most four, and never more than the groups to lower."""
     workspace = _Workspace(tmp_path.resolve())
-    build = _timed_cli_build(
-        _timing_command(compiler, request), workspace, workspace.root / "cold", None
-    )
+    build = _timed_cli_build(_timing_command(compiler, request), workspace, workspace.root / "cold", None)
     lowered = _python_lowered_groups(workspace, workspace.root / "probe")
     expected = min(os.sysconf("SC_NPROCESSORS_ONLN"), 4, lowered)
     assert len(build.workers) == (expected if expected > 1 else 0), build.stderr
@@ -1530,9 +1381,7 @@ def test_worker_timing_never_changes_the_units(compiler: str, tmp_path, request)
     """Without BTRC_TIMING nothing is reported, and the units are the same."""
     command = _timing_command(compiler, request)
     workspace = _Workspace(tmp_path.resolve())
-    quiet = _timed_cli_build(
-        command, workspace, workspace.root / "quiet", 2, timing=False
-    )
+    quiet = _timed_cli_build(command, workspace, workspace.root / "quiet", 2, timing=False)
     assert "timing:" not in quiet.stderr
     timed = _timed_cli_build(command, workspace, workspace.root / "timed", 2)
     assert timed.workers
@@ -1550,23 +1399,13 @@ def test_native_includes_are_include_once_blocks(compiler: str, tmp_path, reques
     else:
         command = [str(request.getfixturevalue("immutable_btrcc"))]
     workspace = _Workspace(tmp_path.resolve())
-    units = _cli_units(
-        command, workspace, "CatalogMain.btrc", workspace.root / "out", 1
-    )
+    units = _cli_units(command, workspace, "CatalogMain.btrc", workspace.root / "out", 1)
     guard = "BTRC_INCLUDE_" + hashlib.sha256(b"ShapeScale.h").hexdigest()[:16].upper()
     block = f'#ifndef {guard}\n#define {guard}\n#include "ShapeScale.h"\n#endif\n'
     including = [text for text in units.values() if '#include "ShapeScale.h"' in text]
     assert including
-    assert all(
-        text.count('#include "ShapeScale.h"') == text.count(block) == 1
-        for text in including
-    )
-    assert all(
-        "BTRC_INCLUDE_" not in line
-        for text in units.values()
-        for line in text.split("\n")
-        if "<" in line
-    )
+    assert all(text.count('#include "ShapeScale.h"') == text.count(block) == 1 for text in including)
+    assert all("BTRC_INCLUDE_" not in line for text in units.values() for line in text.split("\n") if "<" in line)
 
 
 _CYCLE_PROGRAM = {
@@ -1612,9 +1451,7 @@ int main() {
 }
 
 
-def test_module_units_emit_the_whole_program_functions(
-    compiler: str, tmp_path, request
-):
+def test_module_units_emit_the_whole_program_functions(compiler: str, tmp_path, request):
     """A unit that uses a specialization another unit owns keeps its cycle visitor.
 
     `Build` holds a `Vector<Node>` whose specialization it does not lower; the
@@ -1678,9 +1515,7 @@ def test_module_units_emit_the_whole_program_functions(
         capture_output=True,
         timeout=180,
     )
-    ran = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=30
-    )
+    ran = subprocess.run([str(executable)], check=True, capture_output=True, text=True, timeout=30)
     assert ran.stdout == "1 0\n"
 
 
@@ -1704,9 +1539,7 @@ def _runtime_definitions(text: str) -> dict[str, str]:
     return found
 
 
-def test_runtime_helpers_are_compiled_once_in_the_runtime_unit(
-    compiler: str, tmp_path, request
-):
+def test_runtime_helpers_are_compiled_once_in_the_runtime_unit(compiler: str, tmp_path, request):
     """The runtime unit defines every runtime helper once, with external
     linkage; the group units only declare them, so the C compiler builds the
     runtime once per program rather than once per unit."""
@@ -1752,16 +1585,11 @@ def test_runtime_helpers_are_compiled_once_in_the_runtime_unit(
         "__btrc_arc_release_locked_obj",
         "__btrc_error_raise",
     } <= defined.keys()
-    assert not any(
-        "static" in storage or "inline" in storage for storage in defined.values()
-    )
+    assert not any("static" in storage or "inline" in storage for storage in defined.values())
     for path in others:
         text = path.read_text()
         assert not _runtime_definitions(text).keys() & defined.keys(), path.name
-    assert any(
-        "__btrc_error_raise(const char* message);" in path.read_text()
-        for path in others
-    )
+    assert any("__btrc_error_raise(const char* message);" in path.read_text() for path in others)
     if C_COMPILER is None:
         pytest.skip("module-unit execution needs a C compiler")
     executable = output / "program"
@@ -1783,9 +1611,7 @@ def test_runtime_helpers_are_compiled_once_in_the_runtime_unit(
         capture_output=True,
         timeout=180,
     )
-    ran = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=30
-    )
+    ran = subprocess.run([str(executable)], check=True, capture_output=True, text=True, timeout=30)
     assert ran.stdout == "1 0\n"
 
 
@@ -1836,9 +1662,7 @@ def test_an_edit_replaces_only_the_changed_unit_files(compiler: str, tmp_path, r
     before = build()
     main = source / "Main.btrc"
     main.write_text(
-        main.read_text().replace(
-            'print(f"{useFill()} {useGrow()}");', 'print(f"{useGrow()} {useFill()}");'
-        )
+        main.read_text().replace('print(f"{useFill()} {useGrow()}");', 'print(f"{useGrow()} {useFill()}");')
     )
     after = build()
     assert after.keys() == before.keys() and len(after) >= 3
@@ -1925,16 +1749,10 @@ def _source_directives(text: str, directives: tuple[str, ...]) -> list[str]:
 
 
 def _c_source_includes(text: str) -> list[str]:
-    return [
-        line
-        for line in text.split("\n")
-        if line.startswith("#include") and line.endswith('helper.c"')
-    ]
+    return [line for line in text.split("\n") if line.startswith("#include") and line.endswith('helper.c"')]
 
 
-def test_every_unit_carries_the_whole_directive_list_in_source_order(
-    compiler: str, tmp_path, request
-):
+def test_every_unit_carries_the_whole_directive_list_in_source_order(compiler: str, tmp_path, request):
     """A `#define` / `#include` pair split across groups keeps its order in every unit.
 
     Each unit, the runtime unit included, carries the whole program's directive
@@ -1984,17 +1802,8 @@ def test_every_unit_carries_the_whole_directive_list_in_source_order(
         # Only Probe's unit includes the C source, at its place in the whole list.
         including = [name for name, text in texts.items() if _c_source_includes(text)]
         assert len(including) == 1 and ".unit-Probe-" in including[0], including
-        expected = [
-            line
-            for line in whole.split("\n")
-            if line in directives or line in _c_source_includes(whole)
-        ]
-        assert (
-            _source_directives(
-                texts[including[0]], (*directives, *_c_source_includes(whole))
-            )
-            == expected
-        )
+        expected = [line for line in whole.split("\n") if line in directives or line in _c_source_includes(whole)]
+        assert _source_directives(texts[including[0]], (*directives, *_c_source_includes(whole))) == expected
 
     root = tmp_path.resolve()
     whole = build(root / "whole", root / "whole-cache")
@@ -2008,9 +1817,7 @@ def test_every_unit_carries_the_whole_directive_list_in_source_order(
     # Every key covers the directive text: a warm build after a directive edit
     # gives the same C as a cold build.
     main = source / "Main.btrc"
-    main.write_text(
-        main.read_text().replace("#define MAIN_OFFSET 10", "#define MAIN_OFFSET 20")
-    )
+    main.write_text(main.read_text().replace("#define MAIN_OFFSET 10", "#define MAIN_OFFSET 20"))
     warm = build(root / "warm", root / "cache", "--module-units")
     assert warm == build(root / "cold", root / "cold-cache", "--module-units")
     edited = (*_DIRECTIVES[:-1], "#define MAIN_OFFSET 20")
@@ -2054,20 +1861,14 @@ def test_every_unit_carries_the_whole_directive_list_in_source_order(
             timeout=180,
         )
         assert linked.returncode == 0, (c_compiler, linked.stderr)
-        ran = subprocess.run(
-            [str(executable)], check=True, capture_output=True, text=True, timeout=30
-        )
+        ran = subprocess.run([str(executable)], check=True, capture_output=True, text=True, timeout=30)
         assert ran.stdout == "3 12 16\n", c_compiler
 
 
-def test_package_defines_reach_headers_and_invalidate_units(
-    compiler: str, tmp_path, request
-):
+def test_package_defines_reach_headers_and_invalidate_units(compiler: str, tmp_path, request):
     source = tmp_path / "source"
     source.mkdir()
-    (source / "Main.btrc").write_text(
-        'import "./Probe.btrc";\nint main() { return probe() == 8 ? 0 : 1; }\n'
-    )
+    (source / "Main.btrc").write_text('import "./Probe.btrc";\nint main() { return probe() == 8 ? 0 : 1; }\n')
     (source / "Probe.btrc").write_text(
         '#include "Feature.h"\nextern int featureValue();\nint probe() { return featureValue(); }\n'
     )
@@ -2290,9 +2091,7 @@ def test_workers_never_fork_beside_another_thread():
 
 def test_suggested_worker_count_matches_the_self_hosted_pools():
     """btrcc's pools suggest one worker per online CPU, at most four."""
-    assert ForkedModuleUnitWorkers.suggested_count() == max(
-        1, min(os.sysconf("SC_NPROCESSORS_ONLN"), 4)
-    )
+    assert ForkedModuleUnitWorkers.suggested_count() == max(1, min(os.sysconf("SC_NPROCESSORS_ONLN"), 4))
 
 
 # The forked function map runs in a fresh interpreter: a pool never forks
@@ -2457,18 +2256,14 @@ int main() {
 
 
 @pytest.mark.parametrize("starts_throwing", [False, True])
-def test_an_effect_changing_edit_matches_a_clean_build(
-    compiler: str, tmp_path, request, starts_throwing
-):
+def test_an_effect_changing_edit_matches_a_clean_build(compiler: str, tmp_path, request, starts_throwing):
     """Only consumers of a changed callee effect need a new guard plan."""
     source = (tmp_path / "program").resolve()
     source.mkdir()
     for name, text in _EFFECTS_PROGRAM.items():
         (source / name).write_text(text)
 
-    def build(
-        output: Path, cache: Path, monkeypatch, module_units: bool = True
-    ) -> tuple[dict[str, str], set[str]]:
+    def build(output: Path, cache: Path, monkeypatch, module_units: bool = True) -> tuple[dict[str, str], set[str]]:
         output.mkdir(parents=True)
         if compiler == "python":
             monkeypatch.setenv("BTRC_CACHE_DIR", str(cache))
@@ -2513,36 +2308,26 @@ def test_an_effect_changing_edit_matches_a_clean_build(
         units = {path.name: path.read_text() for path in sorted(output.glob("p*.c"))}
         if not module_units:
             return units, {}
-        lowered = {
-            "lowered": int(
-                completed.stderr.split("module-units=lowered:", 1)[1].split(",", 1)[0]
-            )
-        }
+        lowered = {"lowered": int(completed.stderr.split("module-units=lowered:", 1)[1].split(",", 1)[0])}
         return units, lowered
 
     monkeypatch = request.getfixturevalue("monkeypatch")
     cache = tmp_path.resolve() / "cache"
     lib = source / "Lib.btrc"
     clean_body = "void fill(Vector<int> values) { (void)values; }"
-    throwing_body = (
-        'void fill(Vector<int> values) { if (values.length > 2) { throw "too many"; } }'
-    )
+    throwing_body = 'void fill(Vector<int> values) { if (values.length > 2) { throw "too many"; } }'
     original = lib.read_text()
     if starts_throwing:
         lib.write_text(original.replace(clean_body, throwing_body))
     build(tmp_path / "cold", cache, monkeypatch)
-    lib.write_text(
-        original if starts_throwing else original.replace(clean_body, throwing_body)
-    )
+    lib.write_text(original if starts_throwing else original.replace(clean_body, throwing_body))
     incremental, lowered = build(tmp_path / "incremental", cache, monkeypatch)
     if compiler == "python":
         assert lowered == {"Lib.btrc", "UseFill.btrc"}
     else:
         # The edited group and the consumer whose consulted summary moved.
         assert lowered == {"lowered": 2}
-    clean, _ = build(
-        tmp_path / "clean", tmp_path.resolve() / "fresh-cache", monkeypatch
-    )
+    clean, _ = build(tmp_path / "clean", tmp_path.resolve() / "fresh-cache", monkeypatch)
     assert incremental == clean
     whole, _ = build(
         tmp_path / "whole",
@@ -2561,9 +2346,7 @@ def test_an_effect_changing_edit_matches_a_clean_build(
     for name in ("main", "fill", "grow", "mayThrow"):
         assert bodies[name] == whole_bodies[name], name
     shared = (bodies.keys() & whole_bodies.keys()) - {"useFill", "useGrow"}
-    assert {name: bodies[name] for name in shared} == {
-        name: whole_bodies[name] for name in shared
-    }
+    assert {name: bodies[name] for name in shared} == {name: whole_bodies[name] for name in shared}
     for name, call_prefix in (
         ("useFill", "fill(values));"),
         ("useGrow", "grow(values));"),
@@ -2574,9 +2357,7 @@ def test_an_effect_changing_edit_matches_a_clean_build(
             call_prefix + "if(_->error_pending)" in whole_body
         )
         assert ("mayThrow(" in module_body) and ("mayThrow(" in whole_body)
-        assert ("_->error_pending)" in module_body) == (
-            "_->error_pending)" in whole_body
-        )
+        assert ("_->error_pending)" in module_body) == ("_->error_pending)" in whole_body)
 
 
 def test_native_plan_rebuilds_only_the_edited_unit(compiler: str, tmp_path, request):
@@ -2606,9 +2387,7 @@ def test_native_plan_rebuilds_only_the_edited_unit(compiler: str, tmp_path, requ
         "BTRC_CACHE_DIR": str(workspace.cache),
     }
     # The fixture's own header is a plain include, not a package binding.
-    request.getfixturevalue("monkeypatch").setenv(
-        "CPATH", str(workspace.modules / "Shapes")
-    )
+    request.getfixturevalue("monkeypatch").setenv("CPATH", str(workspace.modules / "Shapes"))
 
     def build() -> tuple[set[str], str]:
         transpiled = subprocess.run(
@@ -2641,11 +2420,7 @@ def test_native_plan_rebuilds_only_the_edited_unit(compiler: str, tmp_path, requ
             cc=clang,
             object_cache=workspace.root / "objects",
         )
-        compiled = {
-            Path(unit.source).name
-            for unit in report.units
-            if unit.cache_status != "hit"
-        }
+        compiled = {Path(unit.source).name for unit in report.units if unit.cache_status != "hit"}
         ran = subprocess.run(
             [str(output / "program")],
             capture_output=True,
@@ -2665,9 +2440,7 @@ def test_native_plan_rebuilds_only_the_edited_unit(compiler: str, tmp_path, requ
         'print(f"catalog skip: {error}");',
     )
     compiled, stdout = build()
-    assert len(compiled) == 1 and next(iter(compiled)).startswith(
-        "program.unit-Catalog-"
-    )
+    assert len(compiled) == 1 and next(iter(compiled)).startswith("program.unit-Catalog-")
     assert stdout.startswith("catalog skip: empty shape")
 
 
@@ -2721,9 +2494,7 @@ def test_cancelling_the_owner_leaves_no_workers(tmp_path, immutable_btrcc):
     try:
         deadline = time.monotonic() + 240
         while not workers():
-            assert owner.poll() is None, (
-                "the compile finished before its workers could be observed"
-            )
+            assert owner.poll() is None, "the compile finished before its workers could be observed"
             assert time.monotonic() < deadline, "no module-unit workers started"
             time.sleep(0.2)
         started = workers()
@@ -2736,10 +2507,7 @@ def test_cancelling_the_owner_leaves_no_workers(tmp_path, immutable_btrcc):
             alive = [
                 pid
                 for pid in started
-                if subprocess.run(
-                    ["kill", "-0", pid], capture_output=True, timeout=TOOL_TIMEOUT
-                ).returncode
-                == 0
+                if subprocess.run(["kill", "-0", pid], capture_output=True, timeout=TOOL_TIMEOUT).returncode == 0
             ]
         assert not alive, f"workers outlived their owner: {alive}"
     finally:
@@ -2760,26 +2528,15 @@ _MODULE_UNIT_CORPUS_REGRESSIONS = (
 
 
 @pytest.mark.parametrize("program", _MODULE_UNIT_CORPUS_REGRESSIONS)
-def test_module_unit_corpus_regressions_build_and_run(
-    compiler: str, program: str, tmp_path, request
-):
+def test_module_unit_corpus_regressions_build_and_run(compiler: str, program: str, tmp_path, request):
     """Each program builds as module units, links, runs and matches its golden."""
     path = os.path.join(runner.BTRC_TEST_DIR, program)
     if compiler == "python":
         units, warnings = runner._transpile_python_module_units(path, str(tmp_path))
     else:
-        units, warnings = runner._transpile_btrc_module_units(
-            request.getfixturevalue("btrcc_bin"), path, str(tmp_path)
-        )
+        units, warnings = runner._transpile_btrc_module_units(request.getfixturevalue("btrcc_bin"), path, str(tmp_path))
     if isinstance(units, runner.NativeCorpusBuild):
-        assert (
-            len(
-                json.loads(units.plan.read_text(encoding="utf-8")).get(
-                    "emitted-units", ()
-                )
-            )
-            >= 1
-        )
+        assert len(json.loads(units.plan.read_text(encoding="utf-8")).get("emitted-units", ())) >= 1
     else:
         assert len(units) > 1
     assert warnings == runner.expected_warnings(path)
@@ -2788,41 +2545,25 @@ def test_module_unit_corpus_regressions_build_and_run(
 
 def test_strict_stdlib_validation_has_separate_module_units(tmp_path, monkeypatch):
     workspace = _Workspace(tmp_path)
-    normal, normal_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "normal", monkeypatch
-    )
+    normal, normal_units = workspace.build("CatalogMain.btrc", tmp_path / "normal", monkeypatch)
     assert normal.module_units_lowered and not normal.module_units_reused
-    strict, strict_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "strict", monkeypatch, stdlib_strict=True
-    )
+    strict, strict_units = workspace.build("CatalogMain.btrc", tmp_path / "strict", monkeypatch, stdlib_strict=True)
     assert strict.module_units_lowered == normal.module_units_lowered
     assert not strict.module_units_reused
-    repeated, repeated_units = workspace.build(
-        "CatalogMain.btrc", tmp_path / "repeat", monkeypatch, stdlib_strict=True
-    )
+    repeated, repeated_units = workspace.build("CatalogMain.btrc", tmp_path / "repeat", monkeypatch, stdlib_strict=True)
     assert repeated.module_units_reused and not repeated.module_units_lowered
     assert strict_units == repeated_units
     assert set(normal_units) <= set(strict_units)
     for group in ("Catalog-", "CatalogMain-", "Gallery-", "Shapes-"):
-        normal_key = next(
-            name for name in normal_units if name.startswith(f"unit-{group}")
-        )
-        strict_key = next(
-            name for name in strict_units if name.startswith(f"unit-{group}")
-        )
+        normal_key = next(name for name in normal_units if name.startswith(f"unit-{group}"))
+        strict_key = next(name for name in strict_units if name.startswith(f"unit-{group}"))
         assert normal_units[normal_key] == strict_units[strict_key]
-    assert workspace.run(normal, tmp_path / "normal") == workspace.run(
-        strict, tmp_path / "strict"
-    )
+    assert workspace.run(normal, tmp_path / "normal") == workspace.run(strict, tmp_path / "strict")
 
 
-def test_selfhost_strict_stdlib_validation_has_separate_records(
-    tmp_path, immutable_btrcc
-):
+def test_selfhost_strict_stdlib_validation_has_separate_records(tmp_path, immutable_btrcc):
     if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
-        pytest.skip(
-            "self-hosted artifact reuse needs the native header reader identity"
-        )
+        pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     workspace = _Workspace(tmp_path.resolve())
     normal, normal_units, _, normal_log = _btrcc_build_logged(
         immutable_btrcc, workspace, "CatalogMain.btrc", workspace.root / "normal"
@@ -2849,18 +2590,12 @@ def test_selfhost_strict_stdlib_validation_has_separate_records(
     assert strict_units == repeated_units
     assert set(normal_units) <= set(strict_units)
     for group in ("Catalog-", "CatalogMain-", "Gallery-", "Shapes-"):
-        normal_key = next(
-            name for name in normal_units if name.startswith(f"program.unit-{group}")
-        )
-        strict_key = next(
-            name for name in strict_units if name.startswith(f"program.unit-{group}")
-        )
+        normal_key = next(name for name in normal_units if name.startswith(f"program.unit-{group}"))
+        strict_key = next(name for name in strict_units if name.startswith(f"program.unit-{group}"))
         assert normal_units[normal_key] == strict_units[strict_key]
 
 
-def _compile_and_run_module_frontends(
-    source, tmp_path, immutable_btrcc, expected_stdout
-):
+def _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, expected_stdout):
     sanitizer = require_sanitizers(tmp_path)
     generated = {}
     for frontend, command in (
@@ -2947,9 +2682,7 @@ def _compile_and_run_module_frontends(
         ),
     ],
 )
-def test_module_atomic_types_keep_their_lock_free_proofs(
-    tmp_path, immutable_btrcc, payload, values, macro
-):
+def test_module_atomic_types_keep_their_lock_free_proofs(tmp_path, immutable_btrcc, payload, values, macro):
     source = tmp_path.resolve() / "source"
     source.mkdir()
     (source / "Counter.btrc").write_text(
@@ -2970,15 +2703,9 @@ def test_module_atomic_types_keep_their_lock_free_proofs(
         }}
         """
     )
-    generated = _compile_and_run_module_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n"
-    )
+    generated = _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, "PASS\n")
     for frontend, units in generated.items():
-        atomic_units = [
-            text
-            for name, text in units.items()
-            if ".unit-Main-" in name or ".unit-Counter-" in name
-        ]
+        atomic_units = [text for name, text in units.items() if ".unit-Main-" in name or ".unit-Counter-" in name]
         assert len(atomic_units) == 2, frontend
         for text in atomic_units:
             assert text.count("__btrc_atomic_lock_free_") == 1, frontend
@@ -2986,9 +2713,7 @@ def test_module_atomic_types_keep_their_lock_free_proofs(
 
 
 @pytest.mark.parametrize("generic", [False, True])
-def test_shared_span_callback_layouts_keep_frontend_order(
-    tmp_path, immutable_btrcc, generic
-):
+def test_shared_span_callback_layouts_keep_frontend_order(tmp_path, immutable_btrcc, generic):
     source = tmp_path.resolve() / "source"
     source.mkdir()
     (source / "Shared.btrc").write_text(
@@ -3014,23 +2739,15 @@ def test_shared_span_callback_layouts_keep_frontend_order(
         "    return holder.value + marker.value;\n"
         "}\n"
     )
-    (source / "Main.btrc").write_text(
-        "import ./Local.btrc;\nint main() { print(sample()); return 0; }\n"
-    )
-    generated = _compile_and_run_module_frontends(
-        source, tmp_path, immutable_btrcc, "22\n"
-    )
+    (source / "Main.btrc").write_text("import ./Local.btrc;\nint main() { print(sample()); return 0; }\n")
+    generated = _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, "22\n")
     local_units = {
         frontend: next(text for name, text in units.items() if ".unit-Local-" in name)
         for frontend, units in generated.items()
     }
     for frontend, text in local_units.items():
         layouts = re.findall(r"^struct (\w+) \{", text, re.MULTILINE)
-        spans = [
-            name
-            for name in layouts
-            if name.startswith(("btrc_Span_", "btrc_ZQgb8_5370616e"))
-        ]
+        spans = [name for name in layouts if name.startswith(("btrc_Span_", "btrc_ZQgb8_5370616e"))]
         assert len(spans) == 2, (frontend, layouts)
         assert "const int* data;" in text and "int* data;" in text
     assert local_units["reference"] == local_units["selfhost"]
@@ -3089,9 +2806,7 @@ def _compile_and_run_native_frontends(
             timeout=300,
         )
         assert compiled.returncode == 0, compiled.stderr
-        generated[frontend] = {
-            path.name: path.read_bytes() for path in output.glob("program*.c")
-        }
+        generated[frontend] = {path.name: path.read_bytes() for path in output.glob("program*.c")}
         for mode, compiler, optimization, flags, environment in (
             *(
                 (f"strict-{index}-O{optimization}", compiler, optimization, [], None)
@@ -3106,9 +2821,7 @@ def _compile_and_run_native_frontends(
                 sanitizer.environment,
             ),
         ):
-            assert compiler is not None, (
-                "native module qualification requires a C compiler"
-            )
+            assert compiler is not None, "native module qualification requires a C compiler"
 
             def run_build(command, *, environment=environment, **kwargs):
                 kwargs["timeout"] = 180
@@ -3196,11 +2909,7 @@ def test_native_resource_shared_declarations_keep_frontend_order(
             f"static inline int {resource}Read({resource}Ref item) {{ assert(item); return item->value; }}\n"
         )
     (root / "Resources.h").write_text(header)
-    symbols = [
-        name + suffix
-        for name in symbol_order
-        for suffix in ("Ref", "Create", "Read", "Retain", "Release")
-    ]
+    symbols = [name + suffix for name in symbol_order for suffix in ("Ref", "Create", "Read", "Retain", "Release")]
     manifest = (
         'manifest-version = 1\n[package]\nname = "nativeOrder"\n'
         '[[native.bindings]]\nmodule = "Resources"\nheader = "Resources.h"\n'
@@ -3230,20 +2939,14 @@ def test_native_resource_shared_declarations_keep_frontend_order(
     (source / "Local.btrc").write_text(
         "import ./Shared.btrc;\nint sample() { Holder holder = makeHolder(); return holder.value; }\n"
     )
-    (source / "Main.btrc").write_text(
-        "import ./Local.btrc;\nint main() { print(sample()); return 0; }\n"
-    )
-    generated = _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "42\n", module_units=True
-    )
+    (source / "Main.btrc").write_text("import ./Local.btrc;\nint main() { print(sample()); return 0; }\n")
+    generated = _compile_and_run_native_frontends(source, tmp_path, immutable_btrcc, "42\n", module_units=True)
     local_units = {
         frontend: next(text for name, text in units.items() if ".unit-Local-" in name)
         for frontend, units in generated.items()
     }
     for text in local_units.values():
-        forwards = re.findall(
-            rb"^typedef struct (__btrc_native_\w+) ", text, re.MULTILINE
-        )
+        forwards = re.findall(rb"^typedef struct (__btrc_native_\w+) ", text, re.MULTILINE)
         assert set(forwards) == {
             b"__btrc_native_AlphaRef",
             b"__btrc_native_BetaRef",
@@ -3254,9 +2957,7 @@ def test_native_resource_shared_declarations_keep_frontend_order(
 
 @pytest.mark.parametrize("status_release", [False, True], ids=["void", "status"])
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_unique_resource_lifetime_helpers_match_frontends(
-    tmp_path, immutable_btrcc, status_release, module_units
-):
+def test_unique_resource_lifetime_helpers_match_frontends(tmp_path, immutable_btrcc, status_release, module_units):
     folder = tmp_path.resolve()
     source = folder / "src"
     source.mkdir()
@@ -3285,15 +2986,9 @@ def test_unique_resource_lifetime_helpers_match_frontends(
         'symbols = ["WidgetRef", "WidgetCreate", "WidgetRelease", "WidgetRead", "WidgetLive", "WidgetDestroyed"]\n'
         'owned-results = ["WidgetCreate"]\nborrowed-parameters = ["WidgetRead.widget"]\n'
         '[native.bindings.resources.WidgetRef]\nownership = "unique"\nrelease = "WidgetRelease"\n'
-        + (
-            'release-consumption = "always"\ncleanup-status = "discard"\n'
-            if status_release
-            else ""
-        )
+        + ('release-consumption = "always"\ncleanup-status = "discard"\n' if status_release else "")
     )
-    (source / "Resource.btrc").write_text(
-        "// Resource.h declarations with a manifest-owned implementation.\n"
-    )
+    (source / "Resource.btrc").write_text("// Resource.h declarations with a manifest-owned implementation.\n")
     (source / "Shared.btrc").write_text(
         "import ./Resource.btrc;\n"
         "class Holder { public WidgetRef? value; public Holder(int value) { self.value = WidgetCreate(value); } }\n"
@@ -3322,22 +3017,16 @@ def test_unique_resource_lifetime_helpers_match_frontends(
         " var absent = WidgetCreate(-1); assert(absent == null && WidgetRead(absent) == -1); WidgetCreate(9);\n"
         " assert(WidgetLive() == 0 && WidgetDestroyed() == 6);\n}\n"
     )
-    (source / "Main.btrc").write_text(
-        'import ./Local.btrc;\nint main() { sample(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Local.btrc;\nint main() { sample(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
     assert generated["reference"] == generated["selfhost"]
 
 
-@pytest.mark.parametrize(
-    "native_binding", [False, True], ids=["extern", "native-binding"]
-)
+@pytest.mark.parametrize("native_binding", [False, True], ids=["extern", "native-binding"])
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_c_only_imported_module_keeps_its_implementation(
-    tmp_path, immutable_btrcc, native_binding, module_units
-):
+def test_c_only_imported_module_keeps_its_implementation(tmp_path, immutable_btrcc, native_binding, module_units):
     source = tmp_path / "src"
     source.mkdir()
     (tmp_path / "Counter.h").write_text("int counterNext(void);\n")
@@ -3345,16 +3034,13 @@ def test_c_only_imported_module_keeps_its_implementation(
         '#include "../Counter.h"\nstatic int count = 40;\nint counterNext(void) { return ++count; }\n'
     )
     (source / "Counter.btrc").write_text(
-        "import ./Counter.c;\n"
-        + ("" if native_binding else "extern int counterNext();\n")
+        "import ./Counter.c;\n" + ("" if native_binding else "extern int counterNext();\n")
     )
     manifest = 'manifest-version = 1\n[package]\nname = "cOnlyImport"\n'
     if native_binding:
         manifest += '[[native.bindings]]\nmodule = "Counter"\nheader = "Counter.h"\nlanguage = "c"\nstandard = "c11"\nsymbols = ["counterNext"]\n'
     (tmp_path / "btrc.toml").write_text(manifest)
-    (source / "Shared.btrc").write_text(
-        "import ./Counter.btrc;\nint sharedNext() { return counterNext(); }\n"
-    )
+    (source / "Shared.btrc").write_text("import ./Counter.btrc;\nint sharedNext() { return counterNext(); }\n")
     (source / "Main.btrc").write_text(
         'import ./Counter.btrc;\nimport ./Shared.btrc;\nint main() { assert(counterNext() == 41); assert(sharedNext() == 42); assert(counterNext() == 43); print("PASS"); return 0; }\n'
     )
@@ -3363,9 +3049,7 @@ def test_c_only_imported_module_keeps_its_implementation(
     )
     for frontend, units in generated.items():
         includes = [
-            name
-            for name, content in units.items()
-            if str((source / "Counter.c").resolve()).encode() in content
+            name for name, content in units.items() if str((source / "Counter.c").resolve()).encode() in content
         ]
         assert len(includes) == 1, (frontend, includes)
 
@@ -3378,9 +3062,7 @@ def test_ordered_function_values_normalize_class_signatures(
 ):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "orderedCallback"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "orderedCallback"\n')
     declaration = "Item<T>" if generic else "Item"
     value_type = "T" if generic else "int"
     payload = "Item<int>" if generic else "Item"
@@ -3457,9 +3139,7 @@ def test_ordered_pointer_aliases_preserve_qualifiers(
 ):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "orderedPointer"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "orderedPointer"\n')
     value_type = "volatile int" if volatile else "unsigned long"
     (source / "Main.btrc").write_text(
         f"""
@@ -3500,14 +3180,10 @@ def test_ordered_pointer_aliases_preserve_qualifiers(
     ],
     ids=["address", "identifier", "conditional"],
 )
-def test_ordered_const_handle_slots_preserve_mutable_pointees(
-    tmp_path, immutable_btrcc, module_units, local, argument
-):
+def test_ordered_const_handle_slots_preserve_mutable_pointees(tmp_path, immutable_btrcc, module_units, local, argument):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "orderedConstSlot"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "orderedConstSlot"\n')
     (source / "Main.btrc").write_text(
         f"""
         typedef int* Handle;
@@ -3568,9 +3244,7 @@ def test_collection_construction_cleanup_matches_frontends(
 ):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "collectionConstruction"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "collectionConstruction"\n')
     declaration = f"{collection} makeValues() {{ return {literal}; }}"
     if method:
         declaration = "class Factory { public Factory() {} public " + declaration + " }"
@@ -3627,9 +3301,7 @@ def test_collection_construction_cleanup_survives_try_reentry(
 ):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "collectionReentry"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "collectionReentry"\n')
     (source / "Main.btrc").write_text(
         f"""
         import Library.Core.Collections.{kind};
@@ -3660,22 +3332,16 @@ def test_collection_construction_cleanup_survives_try_reentry(
         }}
         """
     )
-    _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
-    )
+    _compile_and_run_native_frontends(source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units)
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("reverse", [False, True], ids=["source", "reverse"])
 @pytest.mark.parametrize("inherited", [False, True], ids=["independent", "inherited"])
-def test_interface_declarations_preserve_source_order(
-    tmp_path, immutable_btrcc, module_units, reverse, inherited
-):
+def test_interface_declarations_preserve_source_order(tmp_path, immutable_btrcc, module_units, reverse, inherited):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "interfaceOrder"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "interfaceOrder"\n')
     parent = " extends IShort" if inherited else ""
     declarations = [
         "interface IShort { int read(); }",
@@ -3732,14 +3398,10 @@ int main() {
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("readonly", [False, True], ids=["mutable", "readonly"])
 @pytest.mark.parametrize("effectful", [False, True], ids=["plain", "ordered"])
-def test_span_construction_and_arguments_match_frontends(
-    tmp_path, immutable_btrcc, module_units, readonly, effectful
-):
+def test_span_construction_and_arguments_match_frontends(tmp_path, immutable_btrcc, module_units, readonly, effectful):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "spanOrder"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "spanOrder"\n')
     element = "const int" if readonly else "int"
     data = "selectData(values)" if effectful else "values"
     extent = "selectExtent()" if effectful else "(size_t)3"
@@ -3800,9 +3462,7 @@ void probe() {
 }
 """
     )
-    (source / "Main.btrc").write_text(
-        'import ./Operations.btrc;\nint main() { probe(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Operations.btrc;\nint main() { probe(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -3820,9 +3480,7 @@ def test_span_argument_exceptions_precede_bounds_checks(
 ):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "spanThrows"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "spanThrows"\n')
     (source / "Operations.btrc").write_text(
         """int trace = 0;
 int caught = 0;
@@ -3855,26 +3513,16 @@ int throwingValue() { trace = trace * 10 + 5; throw "value"; }
 }
 """
     )
-    (source / "Main.btrc").write_text(
-        'import ./Operations.btrc;\nint main() { probe(); print("PASS"); return 0; }\n'
-    )
-    _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
-    )
+    (source / "Main.btrc").write_text('import ./Operations.btrc;\nint main() { probe(); print("PASS"); return 0; }\n')
+    _compile_and_run_native_frontends(source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units)
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "field_kind", ["scalar", "chain", "readonly-pointer", "managed"]
-)
-def test_owned_field_alias_storage_matches_frontends(
-    tmp_path, immutable_btrcc, module_units, field_kind
-):
+@pytest.mark.parametrize("field_kind", ["scalar", "chain", "readonly-pointer", "managed"])
+def test_owned_field_alias_storage_matches_frontends(tmp_path, immutable_btrcc, module_units, field_kind):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "ownedFieldAlias"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "ownedFieldAlias"\n')
     managed = field_kind == "managed"
     declarations = {
         "scalar": "typedef unsigned long long Value;\n",
@@ -3889,13 +3537,7 @@ class Payload {
 typedef Payload Value;
 """,
     }[field_kind]
-    value = (
-        "new Payload(41)"
-        if managed
-        else "&storage"
-        if field_kind == "readonly-pointer"
-        else "41ULL"
-    )
+    value = "new Payload(41)" if managed else "&storage" if field_kind == "readonly-pointer" else "41ULL"
     (source / "Entries.btrc").write_text(
         declarations
         + """int alive = 0;
@@ -3942,9 +3584,7 @@ Entry createEntry(bool fail) {
 }
 """
     )
-    storage_import = (
-        "import ./Entries.btrc;\n" if field_kind == "readonly-pointer" else ""
-    )
+    storage_import = "import ./Entries.btrc;\n" if field_kind == "readonly-pointer" else ""
     storage_check = "assert(storage == 41);" if field_kind == "readonly-pointer" else ""
     (source / "Main.btrc").write_text(
         "import ./Operations.btrc;\n"
@@ -3960,14 +3600,10 @@ Entry createEntry(bool fail) {
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("cyclic", [False, True], ids=["acyclic", "cycle"])
-def test_alias_field_cycle_visitors_match_frontends(
-    tmp_path, immutable_btrcc, module_units, cyclic
-):
+def test_alias_field_cycle_visitors_match_frontends(tmp_path, immutable_btrcc, module_units, cyclic):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "visitorAlias"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "visitorAlias"\n')
     acyclic = """int alive = 0;
 class Payload {
  public int number;
@@ -4015,17 +3651,11 @@ void exercise() {
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "kind", ["independent", "dependent", "forward", "callback", "qualified"]
-)
-def test_owned_typedefs_precede_shared_aliases(
-    tmp_path, immutable_btrcc, module_units, kind
-):
+@pytest.mark.parametrize("kind", ["independent", "dependent", "forward", "callback", "qualified"])
+def test_owned_typedefs_precede_shared_aliases(tmp_path, immutable_btrcc, module_units, kind):
     source = tmp_path / "src"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "aliasOrder"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "aliasOrder"\n')
     imported = "typedef int ImportedCount;\nImportedCount increment(ImportedCount value) { return value + 1; }\n"
     local = {
         "independent": "typedef int LocalCount;",
@@ -4046,7 +3676,9 @@ def test_owned_typedefs_precede_shared_aliases(
         )
         argument = "twice"
     elif kind == "qualified":
-        imported = "typedef const int* ImportedPointer;\nImportedPointer identity(ImportedPointer value) { return value; }\n"
+        imported = (
+            "typedef const int* ImportedPointer;\nImportedPointer identity(ImportedPointer value) { return value; }\n"
+        )
         operation = (
             "typedef const int* LocalPointer;\n"
             "int combine(ImportedPointer value) { LocalPointer local = identity(value); return *local + 1; }\n"
@@ -4066,9 +3698,7 @@ def test_owned_typedefs_precede_shared_aliases(
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "record_order", [("Alpha", "Beta", "Gamma"), ("Beta", "Gamma", "Alpha")]
-)
+@pytest.mark.parametrize("record_order", [("Alpha", "Beta", "Gamma"), ("Beta", "Gamma", "Alpha")])
 @pytest.mark.parametrize("nested", [False, True], ids=["independent", "nested"])
 def test_native_record_input_declarations_match_frontends(
     tmp_path, immutable_btrcc, module_units, record_order, nested
@@ -4092,11 +3722,7 @@ def test_native_record_input_declarations_match_frontends(
         'symbols = ["Alpha", "Beta", "Gamma", "readAlpha", "readBeta", "readGamma"]\n'
         f"owned-records = {json.dumps(record_order)}\n"
         'record-inputs = ["readAlpha.value", "readBeta.value", "readGamma.value"]\n'
-        + (
-            '[native.bindings.object-fields]\n"Alpha.child" = "Gamma"\n'
-            if nested
-            else ""
-        )
+        + ('[native.bindings.object-fields]\n"Alpha.child" = "Gamma"\n' if nested else "")
     )
     (source / "Records.btrc").write_text("// Native record input projections.\n")
     initialize = "alpha.child = gamma;" if nested else ""
@@ -4120,12 +3746,8 @@ def test_native_record_input_declarations_match_frontends(
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "dispatch", [False, True], ids=["field-only", "interface-call"]
-)
-def test_generic_interface_tables_retain_implementation_dependencies(
-    tmp_path, immutable_btrcc, module_units, dispatch
-):
+@pytest.mark.parametrize("dispatch", [False, True], ids=["field-only", "interface-call"])
+def test_generic_interface_tables_retain_implementation_dependencies(tmp_path, immutable_btrcc, module_units, dispatch):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Box.btrc").write_text("""interface IValue { int read(); }
@@ -4143,15 +3765,9 @@ class Box<T> implements IValue {
  }
 }
 """)
-    use = (
-        "IValue value = box; assert(value.read() == 42);"
-        if dispatch
-        else "assert(box.value == 7);"
-    )
+    use = "IValue value = box; assert(value.read() == 42);" if dispatch else "assert(box.value == 7);"
     (source / "Main.btrc").write_text(
-        "import ./Box.btrc;\nint main() { var box = new Box<int>(7); "
-        + use
-        + ' print("PASS"); return 0; }\n'
+        "import ./Box.btrc;\nint main() { var box = new Box<int>(7); " + use + ' print("PASS"); return 0; }\n'
     )
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
@@ -4159,9 +3775,7 @@ class Box<T> implements IValue {
     assert generated["reference"] == generated["selfhost"]
 
 
-def test_generic_interface_demand_survives_validation_record_replay(
-    tmp_path, immutable_btrcc
-):
+def test_generic_interface_demand_survives_validation_record_replay(tmp_path, immutable_btrcc):
     NativeBindingPackage.require_reader()
     assert C_COMPILER is not None
     workspace = _Workspace(tmp_path.resolve())
@@ -4218,9 +3832,7 @@ class Box<T> implements IValue {
             timeout=180,
         )
         assert compiled.returncode == 0, compiled.stderr
-        ran = subprocess.run(
-            [str(executable)], capture_output=True, text=True, timeout=30
-        )
+        ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30)
         assert ran.returncode == 0 and ran.stdout == "PASS\n", (
             phase,
             ran.stdout,
@@ -4231,9 +3843,7 @@ class Box<T> implements IValue {
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("shape", ["cycle", "scalar", "phantom"])
-def test_generic_interface_cycles_preserve_retained_owners(
-    tmp_path, immutable_btrcc, module_units, shape
-):
+def test_generic_interface_cycles_preserve_retained_owners(tmp_path, immutable_btrcc, module_units, shape):
     source = tmp_path / "src"
     source.mkdir()
     argument, value = ("int", "7") if shape == "scalar" else ("Owner", "owner")
@@ -4273,9 +3883,7 @@ void exercise() {{
 
 
 @pytest.mark.parametrize("jobs", [1, 2])
-def test_reference_generic_demand_tracks_cached_caller_edits(
-    tmp_path, monkeypatch, jobs
-):
+def test_reference_generic_demand_tracks_cached_caller_edits(tmp_path, monkeypatch, jobs):
     assert C_COMPILER is not None
     sanitizer = require_sanitizers(tmp_path)
     workspace = _Workspace(tmp_path.resolve())
@@ -4308,9 +3916,7 @@ int probe() {
         ("removed-warm", False, {"lowered": 0, "reused": 17}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
-        (workspace.modules / "Operations.btrc").write_text(
-            body.replace("/* demand */", constructor)
-        )
+        (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))
         output = tmp_path / phase
         output.mkdir()
         entry = workspace.modules / "Main.btrc"
@@ -4329,10 +3935,7 @@ int probe() {
             "lowered": len(result.module_units_lowered),
             "reused": len(result.module_units_reused),
         }
-        units = {
-            f"program.{name}.c": text
-            for name, text in zip(result.unit_names, result.c_units, strict=True)
-        }
+        units = {f"program.{name}.c": text for name, text in zip(result.unit_names, result.c_units, strict=True)}
         generated = {"program.c": result.c_source, **units}
         for name, text in generated.items():
             (output / name).write_text(text)
@@ -4342,11 +3945,7 @@ int probe() {
             assert generated == previous
         if phase == "remove":
             assert generated == baseline
-        vector = next(
-            text
-            for name, text in units.items()
-            if name.startswith("program.unit-Vector-")
-        )
+        vector = next(text for name, text in units.items() if name.startswith("program.unit-Vector-"))
         present = "btrc_Vector_int* btrc_Vector_int_new(void) {" in vector
         observed.append((phase, counters, present))
         expected_states.append((phase, expected, demand))
@@ -4396,24 +3995,15 @@ int probe() {
             )
         if phase in {"add", "remove"}:
             with monkeypatch.context() as clean_environment:
-                clean_environment.setenv(
-                    "BTRC_CACHE_DIR", str(tmp_path / f"fresh-{phase}")
-                )
-                clean = Compiler(cache=CompilerCache()).compile(
-                    entry.read_text(), str(entry), result.options
-                )
+                clean_environment.setenv("BTRC_CACHE_DIR", str(tmp_path / f"fresh-{phase}"))
+                clean = Compiler(cache=CompilerCache()).compile(entry.read_text(), str(entry), result.options)
             assert clean.successful, (clean.failure, clean.diagnostics)
             fresh = {
                 "program.c": clean.c_source,
-                **{
-                    f"program.{name}.c": text
-                    for name, text in zip(clean.unit_names, clean.c_units, strict=True)
-                },
+                **{f"program.{name}.c": text for name, text in zip(clean.unit_names, clean.c_units, strict=True)},
             }
             assert fresh == generated, phase
-            assert (
-                len(clean.module_units_lowered) == 17 and not clean.module_units_reused
-            )
+            assert len(clean.module_units_lowered) == 17 and not clean.module_units_reused
         previous = generated
 
     assert observed == expected_states
@@ -4421,9 +4011,7 @@ int probe() {
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("member", ["keys", "values"])
-def test_generic_method_sharing_a_field_name_matches_frontends(
-    tmp_path, immutable_btrcc, module_units, member
-):
+def test_generic_method_sharing_a_field_name_matches_frontends(tmp_path, immutable_btrcc, module_units, member):
     source = tmp_path / "source"
     source.mkdir()
     expected = "name" if member == "keys" else "value"
@@ -4444,9 +4032,7 @@ int main() {{
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_contextual_nested_literals_retain_insertions_and_conversions(
-    tmp_path, immutable_btrcc, module_units
-):
+def test_contextual_nested_literals_retain_insertions_and_conversions(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "source"
     source.mkdir()
     (source / "Main.btrc").write_text("""import Library.Core.Collections.Map;
@@ -4487,21 +4073,15 @@ int main() {
  return 0;
 }
 """)
-    _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
-    )
+    _compile_and_run_native_frontends(source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units)
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("cycle", [False, True], ids=["acyclic", "cycle"])
-def test_generic_class_method_demand_matches_frontends(
-    tmp_path, immutable_btrcc, module_units, cycle
-):
+def test_generic_class_method_demand_matches_frontends(tmp_path, immutable_btrcc, module_units, cycle):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "classDemand"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "classDemand"\n')
     (source / "Box.btrc").write_text(
         ("import ./Reader.btrc;\n" if cycle else "")
         + """
@@ -4532,8 +4112,7 @@ int main() {
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
     bodies = {
-        frontend: _function_bodies(text.decode() for text in units.values())
-        for frontend, units in generated.items()
+        frontend: _function_bodies(text.decode() for text in units.values()) for frontend, units in generated.items()
     }
     assert bodies["reference"] == bodies["selfhost"]
     assert not any("unused" in name for name in bodies["reference"])
@@ -4558,23 +4137,15 @@ def _instance_graph_record(graph, kept=frozenset()):
     )
 
 
-@pytest.mark.parametrize(
-    "route", ["call", "callback", "global", "macro", "native-method"]
-)
+@pytest.mark.parametrize("route", ["call", "callback", "global", "macro", "native-method"])
 @pytest.mark.parametrize("cached", [False, True], ids=["lowered", "cached"])
 @pytest.mark.parametrize("dce", [True, False], ids=["pruned", "all"])
 def test_instance_demand_keeps_cross_unit_roots_and_cycles(route, cached, dce):
     consumer = IRModule()
     if route in {"call", "callback"}:
-        reference = (
-            IRCall("genericA")
-            if route == "call"
-            else IRCall("registerCallback", [IRFunctionRef("genericA")])
-        )
+        reference = IRCall("genericA") if route == "call" else IRCall("registerCallback", [IRFunctionRef("genericA")])
         consumer.function_defs = [
-            IRFunctionDef(
-                "entry", CType("void"), body=IRBlock([IRExprStmt(IRCall("dispatch"))])
-            ),
+            IRFunctionDef("entry", CType("void"), body=IRBlock([IRExprStmt(IRCall("dispatch"))])),
             IRFunctionDef(
                 "dispatch",
                 CType("void"),
@@ -4592,9 +4163,7 @@ def test_instance_demand_keeps_cross_unit_roots_and_cycles(route, cached, dce):
             )
         ]
     elif route == "macro":
-        consumer.preprocessor_decls = [
-            IRMacroDef(name="REGISTERED", replacement="&genericA /* genericUnused */")
-        ]
+        consumer.preprocessor_decls = [IRMacroDef(name="REGISTERED", replacement="&genericA /* genericUnused */")]
     else:
         consumer.objective_c_classes = [
             IRObjectiveCClass(
@@ -4642,9 +4211,7 @@ def test_instance_demand_keeps_cross_unit_roots_and_cycles(route, cached, dce):
         ModuleLoweringFacts({"genericB"}),
     ]
     states = []
-    for name, unit, metadata in zip(
-        ["consumer", "left", "right"], units, facts, strict=True
-    ):
+    for name, unit, metadata in zip(["consumer", "left", "right"], units, facts, strict=True):
         graph = ModuleUnitGraph.from_unit(unit, metadata)
         state = _GroupState(
             name,
@@ -4654,16 +4221,12 @@ def test_instance_demand_keeps_cross_unit_roots_and_cycles(route, cached, dce):
         )
         if cached:
             record = replace(_instance_graph_record(graph), group=name)
-            state.record = ModuleUnitRecord.from_text(
-                record.to_text(), record.text, name
-            )
+            state.record = ModuleUnitRecord.from_text(record.to_text(), record.text, name)
             assert state.record is not None
         states.append(state)
     ModuleUnitCompiler._demand_instances(states, ModuleUnitGraph(), dce=dce)
     assert states[0].kept_instances == frozenset()
-    assert states[1].kept_instances == (
-        {"genericA"} if dce else {"genericA", "genericUnused"}
-    )
+    assert states[1].kept_instances == ({"genericA"} if dce else {"genericA", "genericUnused"})
     assert states[2].kept_instances == {"genericB"}
     for state, unit, metadata in zip(states, units, facts, strict=True):
         graph = ModuleUnitGraph.from_unit(unit, metadata)
@@ -4694,23 +4257,16 @@ def test_instance_demand_keeps_cross_unit_roots_and_cycles(route, cached, dce):
     ],
 )
 def test_instance_graph_records_reject_invalid_cache_payloads(before, after):
-    graph = ModuleUnitGraph(
-        {"genericA": ("external",)}, ("genericA",), frozenset({"genericA"})
-    )
+    graph = ModuleUnitGraph({"genericA": ("external",)}, ("genericA",), frozenset({"genericA"}))
     record = _instance_graph_record(graph, frozenset({"genericA"}))
     payload = record.to_text()
     assert ModuleUnitRecord.from_text(payload, record.text, "owner") == record
     assert before in payload
-    assert (
-        ModuleUnitRecord.from_text(payload.replace(before, after), record.text, "owner")
-        is None
-    )
+    assert ModuleUnitRecord.from_text(payload.replace(before, after), record.text, "owner") is None
 
 
 @pytest.mark.parametrize("reference_kind", ["comment", "literal", "reference"])
-def test_native_headers_follow_code_references(
-    compiler, tmp_path, request, reference_kind
-):
+def test_native_headers_follow_code_references(compiler, tmp_path, request, reference_kind):
     NativeBindingPackage.require_reader()
     root = tmp_path.resolve()
     sources = root / "src"
@@ -4735,9 +4291,7 @@ def test_native_headers_follow_code_references(
         f'language = "c"\nstandard = "c11"\nsymbols = ["{symbol}"]\n'
     )
     (sources / "Foundation.btrc").write_text("// Declarations come from Probe.h.\n")
-    (sources / "Text.btrc").write_text(
-        f"import ./Foundation.btrc;\nstring message() {{ {body} }}\n"
-    )
+    (sources / "Text.btrc").write_text(f"import ./Foundation.btrc;\nstring message() {{ {body} }}\n")
     source = sources / "Main.btrc"
     source.write_text(
         "import ./Foundation.btrc;\nimport ./Text.btrc;\n"
@@ -4771,21 +4325,15 @@ def test_native_headers_follow_code_references(
     assert len(units) == 1
     text = units[0].read_text()
     executable = root / "program"
-    NativePlanBuilder().build(
-        plan_path=plan, generated_c=generated, output=executable, cc=C_COMPILER
-    )
+    NativePlanBuilder().build(plan_path=plan, generated_c=generated, output=executable, cc=C_COMPILER)
     ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30)
     assert ran.returncode == 0 and ran.stdout == expected, ran.stdout + ran.stderr
-    includes_probe = any(
-        "Probe.h" in line for line in text.splitlines() if line.startswith("#include ")
-    )
+    includes_probe = any("Probe.h" in line for line in text.splitlines() if line.startswith("#include "))
     assert includes_probe == (reference_kind == "reference")
 
 
 @pytest.mark.parametrize("explicit_headers", [False, True])
-def test_runtime_headers_follow_live_unit_dependencies(
-    compiler: str, tmp_path, request, explicit_headers
-):
+def test_runtime_headers_follow_live_unit_dependencies(compiler: str, tmp_path, request, explicit_headers):
     """Derived headers stay with their live uses; source includes stay in every unit."""
     workspace = _Workspace(tmp_path.resolve())
     (workspace.modules / "Leaf.btrc").write_text("int leaf() { return 7; }\n")
@@ -4801,9 +4349,7 @@ def test_runtime_headers_follow_live_unit_dependencies(
         + "int main() { return leaf() == 7 && work() == 5 ? 0 : 1; }\n"
     )
     output = workspace.root / "out"
-    units = _cli_units(
-        _timing_command(compiler, request), workspace, "Main.btrc", output, 1
-    )
+    units = _cli_units(_timing_command(compiler, request), workspace, "Main.btrc", output, 1)
     if C_COMPILER is None:
         pytest.skip("module-unit execution needs a C compiler")
     executable = output / "program"
@@ -4839,13 +4385,9 @@ def test_runtime_headers_follow_live_unit_dependencies(
 
 
 @pytest.mark.parametrize("jobs", [1, 2])
-def test_selfhost_generic_summaries_survive_demand_pruning(
-    tmp_path, immutable_btrcc, jobs
-):
+def test_selfhost_generic_summaries_survive_demand_pruning(tmp_path, immutable_btrcc, jobs):
     if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
-        pytest.skip(
-            "self-hosted artifact reuse needs the native header reader identity"
-        )
+        pytest.skip("self-hosted artifact reuse needs the native header reader identity")
     assert C_COMPILER is not None
     sanitizer = require_sanitizers(tmp_path)
     workspace = _Workspace(tmp_path.resolve())
@@ -4875,13 +4417,9 @@ int probe() {
         ("removed-warm", False, {"lowered": 0, "reused": 17}),
     ):
         constructor = "new Vector<int>()" if demand else "null"
-        (workspace.modules / "Operations.btrc").write_text(
-            body.replace("/* demand */", constructor)
-        )
+        (workspace.modules / "Operations.btrc").write_text(body.replace("/* demand */", constructor))
         output = tmp_path / phase
-        counters, units, primary, _ = _btrcc_build_logged(
-            immutable_btrcc, workspace, "Main.btrc", output, jobs=jobs
-        )
+        counters, units, primary, _ = _btrcc_build_logged(immutable_btrcc, workspace, "Main.btrc", output, jobs=jobs)
         assert counters == expected, phase
         generated = {"program.c": primary, **units}
         if phase == "cold":
@@ -4890,11 +4428,7 @@ int probe() {
             assert generated == previous
         if phase == "remove":
             assert generated == baseline
-        vector = next(
-            text
-            for name, text in units.items()
-            if name.startswith("program.unit-Vector-")
-        )
+        vector = next(text for name, text in units.items() if name.startswith("program.unit-Vector-"))
         assert ("btrc_Vector_int* btrc_Vector_int_new(void) {" in vector) == demand
         for mode, compiler, flags, environment in (
             ("strict", C_COMPILER, ["-O2"], None),
@@ -4944,17 +4478,11 @@ int probe() {
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "reference_global", [False, True], ids=["literal", "reference"]
-)
-def test_literal_text_does_not_add_module_dependencies(
-    tmp_path, immutable_btrcc, module_units, reference_global
-):
+@pytest.mark.parametrize("reference_global", [False, True], ids=["literal", "reference"])
+def test_literal_text_does_not_add_module_dependencies(tmp_path, immutable_btrcc, module_units, reference_global):
     source = tmp_path / "src"
     source.mkdir()
-    (source / "Data.btrc").write_text(
-        "int argument = 7;\nint readArgument() { return argument; }\n"
-    )
+    (source / "Data.btrc").write_text("int argument = 7;\nint readArgument() { return argument; }\n")
     (source / "Text.btrc").write_text(
         ("import ./Data.btrc;\n" if reference_global else "")
         + "void display() { "
@@ -4972,9 +4500,7 @@ def test_literal_text_does_not_add_module_dependencies(
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("allocated", [False, True], ids=["unused", "allocated"])
-def test_module_arc_descriptors_follow_live_constructors(
-    tmp_path, immutable_btrcc, module_units, allocated
-):
+def test_module_arc_descriptors_follow_live_constructors(tmp_path, immutable_btrcc, module_units, allocated):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Cell.btrc").write_text(
@@ -5008,21 +4534,13 @@ class Cell<T> {
     assert generated["reference"] == generated["selfhost"]
 
 
-@pytest.mark.parametrize(
-    "helper_kind", ["canonical", "opaque", "catalog-name-override"]
-)
+@pytest.mark.parametrize("helper_kind", ["canonical", "opaque", "catalog-name-override"])
 @pytest.mark.parametrize("referenced", [False, True], ids=["unused", "referenced"])
 def test_shared_declarations_ignore_canonical_helper_locals(helper_kind, referenced):
     shared = SharedDeclarations(
-        IRModule(
-            global_decls=[
-                IRGlobalDecl(CType("int"), "destroyed", is_static=False, is_extern=True)
-            ]
-        )
+        IRModule(global_decls=[IRGlobalDecl(CType("int"), "destroyed", is_static=False, is_extern=True)])
     )
-    helper = IRHelperDecl.from_runtime(
-        RuntimeHelperCatalog().definition("__btrc_tls_state")
-    )
+    helper = IRHelperDecl.from_runtime(RuntimeHelperCatalog().definition("__btrc_tls_state"))
     if helper_kind != "canonical":
         if helper_kind == "opaque":
             helper.name = "custom_helper"
@@ -5046,9 +4564,7 @@ def test_shared_declarations_ignore_canonical_helper_locals(helper_kind, referen
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("storage", ["field", "vector"])
-def test_native_release_slots_have_no_arc_edges(
-    tmp_path, native_project, immutable_btrcc, module_units, storage
-):
+def test_native_release_slots_have_no_arc_edges(tmp_path, native_project, immutable_btrcc, module_units, storage):
     from tests.unit.python.native_import_fixtures import resource_project
 
     source, _sdk, _triple = resource_project.__wrapped__(native_project)
@@ -5057,9 +4573,7 @@ def test_native_release_slots_have_no_arc_edges(
     counts = "static int widgetLive = 0, widgetDestroyed = 0;"
     assert text.count(counts) == 1
     header.write_text(text.replace(counts, "extern int widgetLive, widgetDestroyed;"))
-    (source.parent / "Resource.c").write_text(
-        "int widgetLive = 0, widgetDestroyed = 0;\n"
-    )
+    (source.parent / "Resource.c").write_text("int widgetLive = 0, widgetDestroyed = 0;\n")
     manifest = tmp_path / "btrc.toml"
     manifest.write_text(
         manifest.read_text()
@@ -5105,9 +4619,7 @@ def test_explicit_field_release_preserves_owner_and_cleanup(
     method = "public void clear() { release self.child; }" if receiver == "self" else ""
     clear = "owner.clear();" if receiver == "self" else "release owner.child;"
     operation = (
-        f'try {{ {clear} throw "done"; }} catch (string error) {{ assert(error == "done"); }}'
-        if guarded
-        else clear
+        f'try {{ {clear} throw "done"; }} catch (string error) {{ assert(error == "done"); }}' if guarded else clear
     )
     (source / "Owners.btrc").write_text(f"""
 int children = 0;
@@ -5144,9 +4656,7 @@ void exercise() {{
 
 @pytest.mark.parametrize("kind", ["interface", "base"])
 @pytest.mark.parametrize("static", [False, True], ids=["free", "class-method"])
-def test_default_helpers_use_stabilized_argument_types(
-    tmp_path, immutable_btrcc, kind, static
-):
+def test_default_helpers_use_stabilized_argument_types(tmp_path, immutable_btrcc, kind, static):
     source = tmp_path / "source"
     source.mkdir()
     parent = "IBackend" if kind == "interface" else "Base"
@@ -5163,9 +4673,7 @@ def test_default_helpers_use_stabilized_argument_types(
     )
     method = f'Setup failed({parent}? backend, string message = "ok") {{ return Setup(backend, message); }}\n'
     (source / "Shared.btrc").write_text(
-        declarations
-        + setup
-        + (" class " + method + "}\n" if static else "}\n" + method)
+        declarations + setup + (" class " + method + "}\n" if static else "}\n" + method)
     )
     callee = "Setup.failed" if static else "failed"
     (source / "Main.btrc").write_text(
@@ -5175,16 +4683,12 @@ def test_default_helpers_use_stabilized_argument_types(
         " assert(result.backend != null && result.backend.number() == 42);\n"
         ' assert(result.message == "ok"); print("PASS"); return 0; }\n'
     )
-    generated = _compile_and_run_module_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n"
-    )
+    generated = _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, "PASS\n")
     assert generated["reference"] == generated["selfhost"]
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_default_helper_reads_prior_upcast_once(
-    tmp_path, immutable_btrcc, module_units
-):
+def test_default_helper_reads_prior_upcast_once(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "source"
     source.mkdir()
     (source / "Values.btrc").write_text(
@@ -5195,9 +4699,7 @@ def test_default_helper_reads_prior_upcast_once(
         "int read(Base value, int fallback = value.value) { return value.value + fallback; }\n"
         "void exercise() { assert(read(nextValue()) == 42); assert(evaluations == 1); }\n"
     )
-    (source / "Main.btrc").write_text(
-        'import ./Values.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Values.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -5205,12 +4707,8 @@ def test_default_helper_reads_prior_upcast_once(
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "shape", ["acyclic", "payload-cycle", "mutex-cycle", "shared-alias", "mixed-alias"]
-)
-def test_mutex_payload_calls_preserve_typed_ownership(
-    tmp_path, immutable_btrcc, module_units, shape
-):
+@pytest.mark.parametrize("shape", ["acyclic", "payload-cycle", "mutex-cycle", "shared-alias", "mixed-alias"])
+def test_mutex_payload_calls_preserve_typed_ownership(tmp_path, immutable_btrcc, module_units, shape):
     source = tmp_path / "src"
     source.mkdir()
     edge = {
@@ -5224,11 +4722,7 @@ def test_mutex_payload_calls_preserve_typed_ownership(
     alias = shape in {"shared-alias", "mixed-alias"}
     payload = "PayloadAlias" if alias else "Payload"
     typedef = "typedef Payload PayloadAlias;" if alias else ""
-    link = (
-        "value.owner = self.slot;"
-        if shape in {"mutex-cycle", "shared-alias", "mixed-alias"}
-        else ""
-    )
+    link = "value.owner = self.slot;" if shape in {"mutex-cycle", "shared-alias", "mixed-alias"} else ""
     (source / "Main.btrc").write_text(f"""
 int alive = 0;
 {typedef}
@@ -5264,9 +4758,7 @@ int main() {{ for (int i = 0; i < 20; i++) {{ exercise(); assert(alive == 0); ab
     assert generated["reference"] == generated["selfhost"]
 
 
-def test_external_prototypes_have_the_same_order_in_both_compilers(
-    tmp_path, immutable_btrcc
-):
+def test_external_prototypes_have_the_same_order_in_both_compilers(tmp_path, immutable_btrcc):
     """Foreign class callables and cycle visitors have one declaration order."""
     workspace = _Workspace(tmp_path.resolve())
     (workspace.modules / "Model.btrc").write_text(
@@ -5280,9 +4772,7 @@ def test_external_prototypes_have_the_same_order_in_both_compilers(
         "int aLocal(int value) { return value + 1; }\n"
         "int use() { var factory = new Factory(); var item = factory.make(7); return aLocal(zLocal(item.value)); }\n"
     )
-    (workspace.modules / "Main.btrc").write_text(
-        "import ./Use.btrc;\nint main() { print(use()); return 0; }\n"
-    )
+    (workspace.modules / "Main.btrc").write_text("import ./Use.btrc;\nint main() { print(use()); return 0; }\n")
     declarations = []
     for frontend, command in (
         ("reference", [sys.executable, "-m", "src.compiler.python.main"]),
@@ -5312,21 +4802,13 @@ def test_external_prototypes_have_the_same_order_in_both_compilers(
             timeout=180,
         )
         assert built.returncode == 0, built.stderr
-        ran = subprocess.run(
-            [str(executable)], capture_output=True, text=True, timeout=30
-        )
+        ran = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30)
         assert ran.returncode == 0 and ran.stdout == "9\n", (frontend, ran)
         use = next(text for name, text in units.items() if ".unit-Use-" in name)
-        prototypes = [
-            line
-            for line in use.splitlines()
-            if line.endswith(");") and line[0].isalpha()
-        ]
+        prototypes = [line for line in use.splitlines() if line.endswith(");") and line[0].isalpha()]
         assert any("Factory_make(" in line for line in prototypes)
         assert any("__btrc_arc_visit_Item(" in line for line in prototypes)
-        assert prototypes.index("int zLocal(int value);") < prototypes.index(
-            "int aLocal(int value);"
-        )
+        assert prototypes.index("int zLocal(int value);") < prototypes.index("int aLocal(int value);")
         declarations.append(prototypes)
     assert sorted(declarations[0]) == sorted(declarations[1])
     assert declarations[0] == declarations[1]
@@ -5334,9 +4816,7 @@ def test_external_prototypes_have_the_same_order_in_both_compilers(
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("generic", [False, True], ids=["ordinary", "generic"])
-def test_cleanup_adapters_ignore_dead_generic_method_order(
-    tmp_path, immutable_btrcc, module_units, generic
-):
+def test_cleanup_adapters_ignore_dead_generic_method_order(tmp_path, immutable_btrcc, module_units, generic):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Data.btrc").write_text("""int alive = 0;
@@ -5375,9 +4855,7 @@ class WorkerGENERIC {
  }
 }
 """
-    worker = worker.replace("GENERIC", "<T>" if generic else "").replace(
-        "PROVIDER", "T" if generic else "Provider"
-    )
+    worker = worker.replace("GENERIC", "<T>" if generic else "").replace("PROVIDER", "T" if generic else "Provider")
     (source / "Worker.btrc").write_text(worker)
     main = """import ./Data.btrc;
 import ./Worker.btrc;
@@ -5393,21 +4871,15 @@ void exercise(int fail) {
 }
 int main() { for (int i = 0; i < 8; i++) { for (int fail = 0; fail < 4; fail++) { exercise(fail); assert(alive == 0); } } print("PASS"); return 0; }
 """
-    (source / "Main.btrc").write_text(
-        main.replace("INSTANCE", "<Provider>" if generic else "")
-    )
+    (source / "Main.btrc").write_text(main.replace("INSTANCE", "<Provider>" if generic else ""))
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
     assert generated["reference"] == generated["selfhost"]
 
 
-@pytest.mark.parametrize(
-    "named_alias", [False, True], ids=["nested-callback", "named-alias"]
-)
-def test_callback_declaration_order_preserves_nested_dependencies(
-    tmp_path, immutable_btrcc, named_alias
-):
+@pytest.mark.parametrize("named_alias", [False, True], ids=["nested-callback", "named-alias"])
+def test_callback_declaration_order_preserves_nested_dependencies(tmp_path, immutable_btrcc, named_alias):
     source = tmp_path / "source"
     source.mkdir()
     transform = "Transform" if named_alias else "CFunction<int, int>"
@@ -5429,9 +4901,7 @@ def test_callback_declaration_order_preserves_nested_dependencies(
         main += f"bool accept{name}({name} value) {{ return value.value == 42; }}\n"
     main += "int main() {\n"
     for name in ("Gamma", "Alpha", "Beta"):
-        main += (
-            f" var {name.lower()} = new Handle<{name}>(new {name}(), accept{name});\n"
-        )
+        main += f" var {name.lower()} = new Handle<{name}>(new {name}(), accept{name});\n"
         main += f" assert({name.lower()}.run());\n"
     main += (
         f" CFunction<{transform}, {transform}> factory = identity;\n"
@@ -5439,17 +4909,13 @@ def test_callback_declaration_order_preserves_nested_dependencies(
         ' assert(callback(41) == 42); print("PASS"); return 0; }\n'
     )
     (source / "Main.btrc").write_text(main)
-    generated = _compile_and_run_module_frontends(
-        source, tmp_path, immutable_btrcc, "PASS\n"
-    )
+    generated = _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, "PASS\n")
     assert generated["reference"] == generated["selfhost"]
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("shape", ["inline", "inferred", "explicit", "local-only"])
-def test_span_declarations_follow_shared_catalog_order(
-    tmp_path, immutable_btrcc, module_units, shape
-):
+def test_span_declarations_follow_shared_catalog_order(tmp_path, immutable_btrcc, module_units, shape):
     source = tmp_path.resolve() / "source"
     source.mkdir()
     (source / "Shared.btrc").write_text(
@@ -5465,14 +4931,14 @@ def test_span_declarations_follow_shared_catalog_order(
     if shape == "inline":
         statement = f"return consume({span}, marker);"
     elif shape == "local-only":
-        statement = f"var view = {span}; int value = 0; assert(view.tryGet((size_t)0, &value)); return value + marker.value;"
+        statement = (
+            f"var view = {span}; int value = 0; assert(view.tryGet((size_t)0, &value)); return value + marker.value;"
+        )
     else:
         declaration = "var" if shape == "inferred" else "Span<const int>"
         statement = f"{declaration} view = {span}; return consume(view, marker);"
     (source / "Reader.btrc").write_text(
-        "import ./Shared.btrc;\nint read() { int values[1] = {35}; var marker = new Marker(7); "
-        + statement
-        + " }\n"
+        "import ./Shared.btrc;\nint read() { int values[1] = {35}; var marker = new Marker(7); " + statement + " }\n"
     )
     (source / "Main.btrc").write_text(
         'import ./Reader.btrc;\nint main() { assert(read() == 42); print("PASS"); return 0; }\n'
@@ -5487,20 +4953,14 @@ def test_span_declarations_follow_shared_catalog_order(
 @pytest.mark.parametrize("kind", ["alias", "independent"])
 @pytest.mark.parametrize("keep", [False, True], ids=["borrow", "keep"])
 @pytest.mark.parametrize("throws", [False, True], ids=["plain", "throws"])
-def test_hosted_string_arguments_preserve_borrow_and_keep(
-    tmp_path, immutable_btrcc, module_units, kind, keep, throws
-):
+def test_hosted_string_arguments_preserve_borrow_and_keep(tmp_path, immutable_btrcc, module_units, kind, keep, throws):
     source = tmp_path / "src"
     source.mkdir()
     expression = "strchr(raw, 'b')" if kind == "alias" else "strerror(1)"
     qualifier = "keep " if keep else ""
     call = f"observe({expression});"
     invoke = (
-        (
-            "try { "
-            + call
-            + ' assert(false); } catch (string error) { assert(error.equals("stop")); }'
-        )
+        ("try { " + call + ' assert(false); } catch (string error) { assert(error.equals("stop")); }')
         if throws
         else call
     )
@@ -5536,9 +4996,7 @@ int main() {{
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("generic", [False, True], ids=["ordinary", "generic"])
-def test_conditional_return_from_nullable_receiver_releases_result(
-    tmp_path, immutable_btrcc, module_units, generic
-):
+def test_conditional_return_from_nullable_receiver_releases_result(tmp_path, immutable_btrcc, module_units, generic):
     source = tmp_path / "src"
     source.mkdir()
     generic_parameters = "<T>" if generic else ""
@@ -5587,9 +5045,7 @@ def test_call_argument_pins_preserve_self_and_owned_bindings(
 ):
     source = tmp_path.resolve() / "source"
     source.mkdir()
-    (tmp_path / "btrc.toml").write_text(
-        'manifest-version = 1\n[package]\nname = "selfArgumentPins"\n'
-    )
+    (tmp_path / "btrc.toml").write_text('manifest-version = 1\n[package]\nname = "selfArgumentPins"\n')
     binding = "Owner alias = self;" if receiver == "variable" else ""
     argument = "alias" if receiver == "variable" else "self"
     later = "" if default else ", touch()"
@@ -5646,9 +5102,7 @@ def test_stored_callback_prototypes_keep_declared_parameter_qualifiers(
 
     source = native_project[0].parent
     stored_objective_c_project.__wrapped__(native_project)
-    generated = _compile_and_run_native_frontends(
-        source, tmp_path, immutable_btrcc, "", module_units=module_units
-    )
+    generated = _compile_and_run_native_frontends(source, tmp_path, immutable_btrcc, "", module_units=module_units)
     expected = {
         "retain": "void* rawContext",
         "release": "void* rawContext",
@@ -5659,11 +5113,7 @@ def test_stored_callback_prototypes_keep_declared_parameter_qualifiers(
         definitions = 0
         for text in units.values():
             for suffix, parameters in expected.items():
-                pattern = (
-                    rb"^.* __btrc_objc_NativeSubscription_listen_"
-                    + suffix.encode()
-                    + rb"\(([^)]*)\)([; {]+)$"
-                )
+                pattern = rb"^.* __btrc_objc_NativeSubscription_listen_" + suffix.encode() + rb"\(([^)]*)\)([; {]+)$"
                 for match in re.finditer(pattern, text, re.MULTILINE):
                     if match[2] == b";":
                         assert match[1].decode() == parameters, (
@@ -5689,9 +5139,7 @@ def test_stored_callback_prototypes_keep_declared_parameter_qualifiers(
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("shape", ["record", "array"], ids=["record", "array"])
 @pytest.mark.parametrize("effects", [False, True], ids=["constants", "effects"])
-def test_nested_aggregate_operands_preserve_order_and_shape(
-    tmp_path, immutable_btrcc, module_units, shape, effects
-):
+def test_nested_aggregate_operands_preserve_order_and_shape(tmp_path, immutable_btrcc, module_units, shape, effects):
     source = tmp_path / "src"
     source.mkdir()
     values = [f"nextValue({value})" if effects else str(value) for value in range(1, 5)]
@@ -5709,9 +5157,7 @@ def test_nested_aggregate_operands_preserve_order_and_shape(
         f" assert({second}.left == 3); assert({second}.right == 4);\n"
         f" assert(trace == {1234 if effects else 0}); }}\n"
     )
-    (source / "Main.btrc").write_text(
-        'import ./Shapes.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Shapes.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -5720,9 +5166,7 @@ def test_nested_aggregate_operands_preserve_order_and_shape(
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("record", [False, True], ids=["tuple", "record"])
-def test_nested_tuple_operands_preserve_effects(
-    tmp_path, immutable_btrcc, module_units, record
-):
+def test_nested_tuple_operands_preserve_effects(tmp_path, immutable_btrcc, module_units, record):
     source = tmp_path / "src"
     source.mkdir()
     declaration = "Frame frame" if record else "((int, int), (int, int)) frame"
@@ -5731,9 +5175,7 @@ def test_nested_tuple_operands_preserve_effects(
         if record
         else "((nextValue(1), nextValue(2)), (nextValue(3), nextValue(4)))"
     )
-    first, second = (
-        ("frame.first", "frame.second") if record else ("frame._0", "frame._1")
-    )
+    first, second = ("frame.first", "frame.second") if record else ("frame._0", "frame._1")
     (source / "Shapes.btrc").write_text(
         "struct Frame { (int, int) first; (int, int) second; };\n"
         "int trace = 0;\n"
@@ -5743,9 +5185,7 @@ def test_nested_tuple_operands_preserve_effects(
         f" assert({second}._0 == 3 && {second}._1 == 4);\n"
         " assert(trace == 1234); }\n"
     )
-    (source / "Main.btrc").write_text(
-        'import ./Shapes.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Shapes.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -5753,9 +5193,7 @@ def test_nested_tuple_operands_preserve_effects(
 
 
 @pytest.mark.parametrize("future", [False, True], ids=["one-shot", "future"])
-def test_native_completion_cleanup_matches_frontends(
-    tmp_path, immutable_btrcc, c_one_shot_project, future
-):
+def test_native_completion_cleanup_matches_frontends(tmp_path, immutable_btrcc, c_one_shot_project, future):
     from tests.unit.python.test_native_c_completions import (
         c_future_project,
         c_owned_completion_project,
@@ -5763,9 +5201,7 @@ def test_native_completion_cleanup_matches_frontends(
 
     source = c_one_shot_project
     if future:
-        source = c_future_project.__wrapped__(
-            c_owned_completion_project.__wrapped__(source)
-        )
+        source = c_future_project.__wrapped__(c_owned_completion_project.__wrapped__(source))
     # The callback adapter and caller are separate translation units. Both must
     # observe the same pending callback and live resource count.
     header = tmp_path / "Completion.h"
@@ -5783,17 +5219,14 @@ def test_native_completion_cleanup_matches_frontends(
     )
     manifest = tmp_path / "btrc.toml"
     manifest.write_text(
-        manifest.read_text()
-        + '\n[[native.sources]]\npath = "Completion.c"\nlanguage = "c"\nstandard = "c11"\n'
+        manifest.read_text() + '\n[[native.sources]]\npath = "Completion.c"\nlanguage = "c"\nstandard = "c11"\n'
     )
     expected = (
         "PASS: claimed and abandoned native resource completions\n"
         if future
         else "PASS: C one-shot native completion and cancellation\n"
     )
-    generated = _compile_and_run_native_frontends(
-        source.parent, tmp_path, immutable_btrcc, expected, module_units=True
-    )
+    generated = _compile_and_run_native_frontends(source.parent, tmp_path, immutable_btrcc, expected, module_units=True)
     # Compare the complete unit that owns the native adapters. Imported generic
     # collection units have their own release-boundary parity coverage.
     assert generated["reference"]["program.c"] == generated["selfhost"]["program.c"]
@@ -5833,12 +5266,8 @@ def test_realtime_native_declarations_match_frontends(
         text = text.replace("static " + declaration, "extern " + declaration)
         definitions.append(declaration)
     header.write_text(text)
-    (tmp_path / "Render.c").write_text(
-        '#include "Foundation.h"\n' + "\n".join(definitions) + "\n"
-    )
-    (tmp_path / (header_name + ".h")).write_text(
-        "static inline int extraValue(void) { return 14; }\n"
-    )
+    (tmp_path / "Render.c").write_text('#include "Foundation.h"\n' + "\n".join(definitions) + "\n")
+    (tmp_path / (header_name + ".h")).write_text("static inline int extraValue(void) { return 14; }\n")
     (source.parent / (header_name + ".btrc")).write_text("")
     manifest = tmp_path / "btrc.toml"
     manifest.write_text(
@@ -5887,18 +5316,14 @@ int main() {
 }
 """
     )
-    generated = _compile_and_run_native_frontends(
-        source.parent, tmp_path, immutable_btrcc, "PASS\n", module_units=True
-    )
+    generated = _compile_and_run_native_frontends(source.parent, tmp_path, immutable_btrcc, "PASS\n", module_units=True)
     # The native adapter unit owns the declarations under test. Collection
     # release batching and the caller's cycle classification have separate tests.
     assert generated["reference"]["program.c"] == generated["selfhost"]["program.c"]
 
 
 @pytest.mark.parametrize("mode", [0, 3], ids=["normal", "cancel-during-call"])
-def test_scoped_super_native_unit_matches_frontends(
-    tmp_path, native_project, immutable_btrcc, mode
-):
+def test_scoped_super_native_unit_matches_frontends(tmp_path, native_project, immutable_btrcc, mode):
     from tests.unit.python.test_native_objective_c_super_admission import (
         PROGRAM,
         admission_project,
@@ -5969,22 +5394,12 @@ def test_collection_literals_evaluate_leaves_before_construction(
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("kind", ["Vector", "List", "Map"])
 @pytest.mark.parametrize("operation", ["throwing-leaf", "borrowed-rebind"])
-def test_collection_literal_operand_lifetimes(
-    tmp_path, immutable_btrcc, module_units, kind, operation
-):
+def test_collection_literal_operand_lifetimes(tmp_path, immutable_btrcc, module_units, kind, operation):
     source = tmp_path / "src"
     source.mkdir()
     collection = f"{kind}<Box>" if kind != "Map" else "Map<int, Box>"
-    leaves = (
-        ["new Box(1)", "fail()"]
-        if operation == "throwing-leaf"
-        else ["holder.value", "replace(holder)"]
-    )
-    literal = (
-        f"[{', '.join(leaves)}]"
-        if kind != "Map"
-        else f"{{0: {leaves[0]}, 1: {leaves[1]}}}"
-    )
+    leaves = ["new Box(1)", "fail()"] if operation == "throwing-leaf" else ["holder.value", "replace(holder)"]
+    literal = f"[{', '.join(leaves)}]" if kind != "Map" else f"{{0: {leaves[0]}, 1: {leaves[1]}}}"
     declarations = f"""
 import Library.Core.Collections.{kind};
 int alive = 0;
@@ -6033,9 +5448,7 @@ void exercise() {{
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("called", [False, True], ids=["unused", "called"])
-def test_runtime_helper_locals_do_not_retain_application_prototypes(
-    tmp_path, immutable_btrcc, module_units, called
-):
+def test_runtime_helper_locals_do_not_retain_application_prototypes(tmp_path, immutable_btrcc, module_units, called):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Graph.btrc").write_text(
@@ -6099,9 +5512,7 @@ int main() {{
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_anonymous_record_children_keep_value_and_array_boundaries(
-    tmp_path, immutable_btrcc, module_units
-):
+def test_anonymous_record_children_keep_value_and_array_boundaries(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Records.btrc").write_text("""
@@ -6133,9 +5544,7 @@ void exercise() {
  assert(calls == 20);
 }
 """)
-    (source / "Main.btrc").write_text(
-        'import ./Records.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Records.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -6143,12 +5552,8 @@ void exercise() {
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-@pytest.mark.parametrize(
-    "aliases_first", [False, True], ids=["aliases-after", "aliases-before"]
-)
-def test_identity_typedefs_share_record_providers(
-    tmp_path, immutable_btrcc, module_units, aliases_first
-):
+@pytest.mark.parametrize("aliases_first", [False, True], ids=["aliases-after", "aliases-before"])
+def test_identity_typedefs_share_record_providers(tmp_path, immutable_btrcc, module_units, aliases_first):
     source = tmp_path / "src"
     source.mkdir()
     aliases = "typedef struct Point Point; typedef union Number Number; typedef enum Color Color;\n"
@@ -6174,9 +5579,7 @@ int main() {
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
 @pytest.mark.parametrize("anonymous", [False, True], ids=["named", "anonymous"])
-def test_record_pointer_array_operands_keep_source_order(
-    tmp_path, immutable_btrcc, module_units, anonymous
-):
+def test_record_pointer_array_operands_keep_source_order(tmp_path, immutable_btrcc, module_units, anonymous):
     source = tmp_path / "src"
     source.mkdir()
     fields = "int* pointers[2];"
@@ -6198,9 +5601,7 @@ def test_record_pointer_array_operands_keep_source_order(
         "assert(*frames[0].pointers[0] == 4 && *frames[0].pointers[1] == 5 && frames[0].tail == 6);\n"
         "assert(sum(" + initializer + ") == 24 && calls == 9); }\n"
     )
-    (source / "Main.btrc").write_text(
-        'import ./Records.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n'
-    )
+    (source / "Main.btrc").write_text('import ./Records.btrc;\nint main() { exercise(); print("PASS"); return 0; }\n')
     generated = _compile_and_run_native_frontends(
         source, tmp_path, immutable_btrcc, "PASS\n", module_units=module_units
     )
@@ -6208,9 +5609,7 @@ def test_record_pointer_array_operands_keep_source_order(
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_hosted_scalar_storage_builds_across_a_caught_error(
-    tmp_path, immutable_btrcc, module_units
-):
+def test_hosted_scalar_storage_builds_across_a_caught_error(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "src"
     source.mkdir()
     program = """
@@ -6243,9 +5642,7 @@ int main() {
 """
     scalar_type = "ptrdiff_t" if os.name == "nt" else "pid_t"
     if os.name == "nt":
-        program = program.replace("sys/types.h", "stddef.h").replace(
-            "pid_t", scalar_type
-        )
+        program = program.replace("sys/types.h", "stddef.h").replace("pid_t", scalar_type)
     (source / "Main.btrc").write_text(program)
     generated = _compile_and_run_native_frontends(
         source,
@@ -6264,9 +5661,7 @@ int main() {
 
 
 @pytest.mark.parametrize("module_units", [False, True], ids=["whole", "modules"])
-def test_collection_release_boundaries_preserve_reentrant_throwing_destructors(
-    tmp_path, immutable_btrcc, module_units
-):
+def test_collection_release_boundaries_preserve_reentrant_throwing_destructors(tmp_path, immutable_btrcc, module_units):
     source = tmp_path / "src"
     source.mkdir()
     (source / "Main.btrc").write_text("""import Library.Core.Collections.Vector;
@@ -6385,9 +5780,7 @@ int main() {
         "no-mutation-try",
     ],
 )
-def test_collection_return_owner_survives_throwing_epilogue(
-    tmp_path, immutable_btrcc, module_units, operation
-):
+def test_collection_return_owner_survives_throwing_epilogue(tmp_path, immutable_btrcc, module_units, operation):
     source = tmp_path / "src"
     source.mkdir()
     mutates = not operation.startswith("no-mutation")
@@ -6497,9 +5890,7 @@ int main() {{
     assert generated["reference"] == generated["selfhost"]
 
 
-def test_kernel_only_modules_keep_the_unit_that_defines_their_descriptors(
-    compiler: str, tmp_path, request
-):
+def test_kernel_only_modules_keep_the_unit_that_defines_their_descriptors(compiler: str, tmp_path, request):
     """A module of nothing but @gpu kernels emits no C function, but it owns
     the shader descriptors its importers link against, so its unit survives
     and is the one place each descriptor is defined."""
@@ -6546,7 +5937,4 @@ int main() {
     assert len(defining) == 1 and "Kernels" in defining[0], defining
     importing = [name for name, text in units.items() if "(&histogram__gpu)" in text]
     assert importing and defining[0] not in importing
-    assert all(
-        "extern const BtrcGpuShaderDescriptor histogram__gpu;" in units[name]
-        for name in importing
-    )
+    assert all("extern const BtrcGpuShaderDescriptor histogram__gpu;" in units[name] for name in importing)

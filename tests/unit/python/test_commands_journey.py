@@ -51,9 +51,7 @@ class Channel:
         self.stream = self.socket.makefile("rwb")
         self.sequence = 0
 
-    def call(
-        self, method: str, params: dict | None = None, *, token: str | None = TOKEN
-    ) -> dict:
+    def call(self, method: str, params: dict | None = None, *, token: str | None = TOKEN) -> dict:
         self.sequence += 1
         request = {"id": self.sequence, "method": method, "params": params or {}}
         if token is not None:
@@ -100,9 +98,7 @@ class App:
         deadline = time.monotonic() + 60
         while not self.path.exists():
             if self.process.poll() is not None:
-                raise AssertionError(
-                    f"the app exited early: {self.process.communicate()}"
-                )
+                raise AssertionError(f"the app exited early: {self.process.communicate()}")
             assert time.monotonic() < deadline, "the driver socket never appeared"
             time.sleep(0.05)
         self.channel = Channel(self.path)
@@ -149,10 +145,7 @@ def _settle(channel: Channel, count: int) -> None:
 
 
 def _calls(journal: dict) -> list[tuple[str, dict, str, str]]:
-    return [
-        (entry["name"], entry["args"], entry["source"], entry["outcome"])
-        for entry in journal["entries"]
-    ]
+    return [(entry["name"], entry["args"], entry["source"], entry["outcome"]) for entry in journal["entries"]]
 
 
 def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None:  # noqa: F811
@@ -165,26 +158,15 @@ def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None: 
             "ok": False,
             "error": "driver token missing or wrong",
         }
-        listing = {
-            entry["name"]: entry for entry in channel.call("commands")["commands"]
-        }
-        assert (
-            listing["note.add"]["kind"] == "EDIT"
-            and listing["notes.clear"]["kind"] == "DESTRUCTIVE"
-        )
+        listing = {entry["name"]: entry for entry in channel.call("commands")["commands"]}
+        assert listing["note.add"]["kind"] == "EDIT" and listing["notes.clear"]["kind"] == "DESTRUCTIVE"
         assert listing["note.add"]["inputSchema"]["required"] == ["text"]
         empty = channel.call("digest")["digest"]
         for count in (1, 2):
             reply = channel.call("command", {"name": "note.add", "arguments": ADD})
-            assert (
-                reply["ok"]
-                and reply["outcome"] == "done"
-                and reply["position"] == count
-            ), reply
+            assert reply["ok"] and reply["outcome"] == "done" and reply["position"] == count, reply
         assert _count(channel) == 2
-        stale = channel.call(
-            "command", {"name": "note.add", "arguments": ADD, "expectRevision": 0}
-        )
+        stale = channel.call("command", {"name": "note.add", "arguments": ADD, "expectRevision": 0})
         assert stale["outcome"] == "stale" and stale["revision"] == 2
         history = channel.call("history")
         assert [step["title"] for step in history["steps"]] == [
@@ -208,9 +190,7 @@ def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None: 
         channel = by_input.channel
         button = _button(channel.call("inspect")["windows"], "Add Note")
         assert button is not None, "the window has an Add Note button"
-        frame = button.get(
-            "frame", button
-        )  # the shim's inspect nests the frame; AppKit's is flat
+        frame = button.get("frame", button)  # the shim's inspect nests the frame; AppKit's is flat
         clicked = channel.call(
             "click",
             {"x": frame["x"] + frame["w"] / 2, "y": frame["y"] + frame["h"] / 2},
@@ -221,10 +201,7 @@ def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None: 
         assert pressed["ok"], pressed
         _settle(channel, 2)
         input_journal = channel.call("journal", {"since": 0})
-        assert (
-            channel.call("journal", {"since": 1})["entries"]
-            == input_journal["entries"][1:]
-        )
+        assert channel.call("journal", {"since": 1})["entries"] == input_journal["entries"][1:]
         assert by_input.close() == 0
     finally:
         if by_input.process.poll() is None:

@@ -117,9 +117,7 @@ def main() -> int:
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "results": results,
     }
-    print(
-        f"host: {report['host']}; load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}"
-    )
+    print(f"host: {report['host']}; load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}")
     print("kind        rows  frames   p50 us   p95 us   p99 us   max us  rows built  elements  allocs/frame")
     for row in results:
         print(
@@ -133,7 +131,9 @@ def main() -> int:
     failed = False
     for row in results:
         if row["allocations_per_frame"] > 0:
-            print(f"FAIL: a {row['kind']} of {row['rows']} rows allocates {row['allocations_per_frame']} times per frame")
+            print(
+                f"FAIL: a {row['kind']} of {row['rows']} rows allocates {row['allocations_per_frame']} times per frame"
+            )
             failed = True
     return 1 if failed else 0
 

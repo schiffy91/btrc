@@ -39,9 +39,7 @@ def _run(compiler: Path, *arguments: str):
         "noncanonical",
     ],
 )
-def test_selfhost_checks_private_generation_authority_before_outputs(
-    immutable_btrcc, tmp_path, monkeypatch, damage
-):
+def test_selfhost_checks_private_generation_authority_before_outputs(immutable_btrcc, tmp_path, monkeypatch, damage):
     import hashlib
 
     state = tmp_path / "state"
@@ -67,12 +65,8 @@ def test_selfhost_checks_private_generation_authority_before_outputs(
     elif damage == "duplicate-role":
         payload["files"].append({**identity, "path": str(tmp_path / "other.c")})
     elif damage == "noncanonical":
-        payload["files"].append(
-            {**identity, "path": f"{tmp_path}/missing/../other.c", "role": "secondary"}
-        )
-    record.write_text(
-        "invalid record" if damage in {"pending", "malformed"} else json.dumps(payload)
-    )
+        payload["files"].append({**identity, "path": f"{tmp_path}/missing/../other.c", "role": "secondary"})
+    record.write_text("invalid record" if damage in {"pending", "malformed"} else json.dumps(payload))
     record.chmod(0o600)
     if damage == "public":
         record.chmod(0o644)
@@ -93,9 +87,7 @@ def test_selfhost_checks_private_generation_authority_before_outputs(
     assert not list(tmp_path.glob(".btrc-package-*"))
 
 
-@pytest.mark.skipif(
-    os.name == "nt", reason="POSIX generation-owner lock interoperability"
-)
+@pytest.mark.skipif(os.name == "nt", reason="POSIX generation-owner lock interoperability")
 @pytest.mark.parametrize("mutation", ["none", "intent", "permissions", "directory"])
 def test_selfhost_owner_lock_precedes_directory_locks_and_rechecks_after_wait(
     immutable_btrcc, tmp_path, monkeypatch, mutation
@@ -119,9 +111,7 @@ def test_selfhost_owner_lock_precedes_directory_locks_and_rechecks_after_wait(
     entry.mkdir(mode=0o700)
     process = None
     try:
-        with PublicationLock(
-            entry, "compiler-owner", threading.Lock(), ArtifactStorage()
-        ):
+        with PublicationLock(entry, "compiler-owner", threading.Lock(), ArtifactStorage()):
             process = subprocess.Popen(
                 [str(immutable_btrcc), "--no-stdlib", str(source), "-o", str(output)],
                 cwd=REPO,
@@ -156,12 +146,8 @@ def test_selfhost_owner_lock_precedes_directory_locks_and_rechecks_after_wait(
             process.communicate()
 
 
-@pytest.mark.skipif(
-    os.name == "nt", reason="POSIX generation-owner lock interoperability"
-)
-def test_selfhost_rejects_replaced_owner_lock_after_directory_wait(
-    immutable_btrcc, tmp_path, monkeypatch
-):
+@pytest.mark.skipif(os.name == "nt", reason="POSIX generation-owner lock interoperability")
+def test_selfhost_rejects_replaced_owner_lock_after_directory_wait(immutable_btrcc, tmp_path, monkeypatch):
     import fcntl
     import hashlib
     import time
@@ -213,9 +199,7 @@ def test_selfhost_rejects_replaced_owner_lock_after_directory_wait(
             process.communicate()
 
 
-def test_selfhost_advances_reference_committed_generation(
-    immutable_btrcc, tmp_path, monkeypatch
-):
+def test_selfhost_advances_reference_committed_generation(immutable_btrcc, tmp_path, monkeypatch):
     import sys
 
     state = tmp_path / "state"
@@ -262,9 +246,7 @@ def test_selfhost_advances_reference_committed_generation(
     assert not (record.parent / "candidate.json").exists()
 
 
-def test_selfhost_default_generation_state_matches_reference_location(
-    immutable_btrcc, tmp_path, monkeypatch
-):
+def test_selfhost_default_generation_state_matches_reference_location(immutable_btrcc, tmp_path, monkeypatch):
     import sys
 
     home = tmp_path / "home"
@@ -275,26 +257,14 @@ def test_selfhost_default_generation_state_matches_reference_location(
     monkeypatch.setenv("PATH", str(tmp_path / "no-executables"))
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
-    result = _run(
-        immutable_btrcc, "--no-stdlib", str(source), "-o", str(tmp_path / "program.c")
-    )
+    result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", str(tmp_path / "program.c"))
     assert result.returncode == 0, result.stderr
-    root = (
-        home
-        / (
-            "Library/Application Support"
-            if sys.platform == "darwin"
-            else ".local/state"
-        )
-        / "btrc/generations"
-    )
+    root = home / ("Library/Application Support" if sys.platform == "darwin" else ".local/state") / "btrc/generations"
     assert len(list(root.glob("*/.compiler-owner.publish.lock"))) == 1
     assert root.stat().st_mode & 0o777 == 0o700
 
 
-def test_selfhost_stdout_and_failed_compile_do_not_provision_generation_state(
-    immutable_btrcc, tmp_path, monkeypatch
-):
+def test_selfhost_stdout_and_failed_compile_do_not_provision_generation_state(immutable_btrcc, tmp_path, monkeypatch):
     state = tmp_path / "state"
     monkeypatch.setenv("BTRC_STATE_DIR", str(state))
     source = tmp_path / "Main.btrc"
@@ -303,18 +273,14 @@ def test_selfhost_stdout_and_failed_compile_do_not_provision_generation_state(
     assert result.returncode == 0, result.stderr
     assert not state.exists()
     source.write_text("this is not a program")
-    result = _run(
-        immutable_btrcc, "--no-stdlib", str(source), "-o", str(tmp_path / "program.c")
-    )
+    result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", str(tmp_path / "program.c"))
     assert result.returncode == 1
     assert not state.exists()
 
 
 def test_output_and_debug_may_follow_the_input(immutable_btrcc, tmp_path):
     out = tmp_path / "program.c"
-    result = _run(
-        immutable_btrcc, "--strict-imports", str(PROGRAM), "-o", str(out), "--debug"
-    )
+    result = _run(immutable_btrcc, "--strict-imports", str(PROGRAM), "-o", str(out), "--debug")
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
     assert f'"{PROGRAM}"' in out.read_text()
@@ -322,9 +288,7 @@ def test_output_and_debug_may_follow_the_input(immutable_btrcc, tmp_path):
 
 def test_options_before_the_input_still_work(immutable_btrcc, tmp_path):
     out = tmp_path / "program.c"
-    result = _run(
-        immutable_btrcc, "-o", str(out), "--strict-imports", "--", str(PROGRAM)
-    )
+    result = _run(immutable_btrcc, "-o", str(out), "--strict-imports", "--", str(PROGRAM))
     assert result.returncode == 0, result.stderr
     assert "#line" not in out.read_text()
 
@@ -341,14 +305,10 @@ def test_output_needs_a_path(immutable_btrcc):
     assert "-o requires an output path" in result.stderr
 
 
-@pytest.mark.parametrize(
-    "kind", ["root", "import", "include", "native-header", "native-source", "manifest"]
-)
+@pytest.mark.parametrize("kind", ["root", "import", "include", "native-header", "native-source", "manifest"])
 @pytest.mark.parametrize("role", ["primary", "plan"])
 @pytest.mark.parametrize("alias", ["direct", "symlink", "hardlink"])
-def test_selfhost_outputs_cannot_replace_inputs(
-    immutable_btrcc, tmp_path, kind, role, alias
-):
+def test_selfhost_outputs_cannot_replace_inputs(immutable_btrcc, tmp_path, kind, role, alias):
     source = tmp_path / "Main.btrc"
     dependency = tmp_path / "Value.btrc"
     dependency.write_text("int value() { return 7; }\n")
@@ -380,10 +340,7 @@ def test_selfhost_outputs_cannot_replace_inputs(
             os.link(protected, target)
     other = tmp_path / "other.out"
     other.write_text("previous successful output")
-    before = {
-        path: path.read_bytes()
-        for path in (source, dependency, header, native, manifest, target, other)
-    }
+    before = {path: path.read_bytes() for path in (source, dependency, header, native, manifest, target, other)}
     output, plan = (target, other) if role == "primary" else (other, target)
     result = _run(
         immutable_btrcc,
@@ -435,9 +392,7 @@ def test_selfhost_primary_and_plan_must_be_distinct(immutable_btrcc, tmp_path, a
 
 
 @pytest.mark.parametrize("invalid", ["directory", "missing-parent", "trailing-slash"])
-def test_selfhost_validates_all_output_paths_before_writing(
-    immutable_btrcc, tmp_path, invalid
-):
+def test_selfhost_validates_all_output_paths_before_writing(immutable_btrcc, tmp_path, invalid):
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
     plan = tmp_path / "plan.json"
@@ -464,16 +419,12 @@ def test_selfhost_validates_all_output_paths_before_writing(
     "conflict",
     ["source-symlink", "source-hardlink", "primary", "plan", "secondary-hardlink"],
 )
-def test_selfhost_secondary_inventory_is_validated_before_any_write(
-    immutable_btrcc, tmp_path, monkeypatch, conflict
-):
+def test_selfhost_secondary_inventory_is_validated_before_any_write(immutable_btrcc, tmp_path, monkeypatch, conflict):
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
     source = tmp_path / "Main.btrc"
     # Splitting preserves each source module's run of functions.
     for index in range(3):
-        (tmp_path / f"Value{index}.btrc").write_text(
-            f"int value{index}() {{ return {index}; }}\n"
-        )
+        (tmp_path / f"Value{index}.btrc").write_text(f"int value{index}() {{ return {index}; }}\n")
     source.write_text(
         "\n".join(f"import ./Value{index}.btrc;" for index in range(3))
         + "\nint main() { return value0() + value1() + value2(); }\n"
@@ -484,9 +435,7 @@ def test_selfhost_secondary_inventory_is_validated_before_any_write(
         tmp_path / "parts",
     )
     arguments = ["--no-stdlib", str(source), "--emit-units", str(prefix)]
-    first = _run(
-        immutable_btrcc, *arguments, "-o", str(output), "--emit-link-plan", str(plan)
-    )
+    first = _run(immutable_btrcc, *arguments, "-o", str(output), "--emit-link-plan", str(plan))
     assert first.returncode == 0, first.stderr
     units = [Path(path) for path in json.loads(plan.read_text())["emitted-units"]]
     assert len(units) >= 2
@@ -525,9 +474,7 @@ def test_selfhost_secondary_inventory_is_validated_before_any_write(
         ".another.publish.previous-0",
     ],
 )
-def test_selfhost_outputs_preserve_publication_control_files(
-    immutable_btrcc, tmp_path, name
-):
+def test_selfhost_outputs_preserve_publication_control_files(immutable_btrcc, tmp_path, name):
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
     control = tmp_path / name
@@ -550,9 +497,7 @@ def test_selfhost_outputs_preserve_publication_control_files(
 
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires POSIX FIFO")
-def test_selfhost_fifo_output_is_rejected_without_blocking_or_other_writes(
-    immutable_btrcc, tmp_path
-):
+def test_selfhost_fifo_output_is_rejected_without_blocking_or_other_writes(immutable_btrcc, tmp_path):
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
     fifo = tmp_path / "output.c"
@@ -606,9 +551,7 @@ def test_selfhost_reserves_an_absent_package_lock_path(immutable_btrcc, tmp_path
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX publication-lock interoperability")
 @pytest.mark.parametrize("role", ["primary", "plan", "secondary"])
-def test_selfhost_waits_for_cooperating_reader(
-    immutable_btrcc, tmp_path, monkeypatch, role
-):
+def test_selfhost_waits_for_cooperating_reader(immutable_btrcc, tmp_path, monkeypatch, role):
     from src.compiler.python.artifacts.publication import ArtifactPublisher
 
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
@@ -659,9 +602,7 @@ def test_selfhost_waits_for_cooperating_reader(
 
 
 @pytest.mark.parametrize("role", ["primary", "plan", "secondary"])
-def test_selfhost_refuses_pending_publication(
-    immutable_btrcc, tmp_path, monkeypatch, role
-):
+def test_selfhost_refuses_pending_publication(immutable_btrcc, tmp_path, monkeypatch, role):
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
     source = tmp_path / "Main.btrc"
     dependency = tmp_path / "Value.btrc"
@@ -727,12 +668,8 @@ def test_selfhost_rejects_invalid_coordination_file(immutable_btrcc, tmp_path, k
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX publication-lock interoperability")
-@pytest.mark.parametrize(
-    "mutation", ["output-symlink", "input-alias", "lock-inode", "pending-journal"]
-)
-def test_selfhost_revalidates_after_lock_wait(
-    immutable_btrcc, tmp_path, monkeypatch, mutation
-):
+@pytest.mark.parametrize("mutation", ["output-symlink", "input-alias", "lock-inode", "pending-journal"])
+def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, monkeypatch, mutation):
     import fcntl
     import hashlib
     import time
@@ -752,11 +689,7 @@ def test_selfhost_revalidates_after_lock_wait(
     new.write_text("new target")
     output = tmp_path / "program.c"
     output.symlink_to(old)
-    owner_lock = (
-        state
-        / hashlib.sha256(os.fsencode(old.resolve())).hexdigest()
-        / ".compiler-owner.publish.lock"
-    )
+    owner_lock = state / hashlib.sha256(os.fsencode(old.resolve())).hexdigest() / ".compiler-owner.publish.lock"
     process = None
     try:
         with ArtifactPublisher().read_directories([tmp_path]):
@@ -779,9 +712,7 @@ def test_selfhost_revalidates_after_lock_wait(
                             break
                 assert process.poll() is None, process.communicate()[1]
                 time.sleep(0.01)
-            assert held, (
-                "self-host did not acquire the owner before waiting on directory locks"
-            )
+            assert held, "self-host did not acquire the owner before waiting on directory locks"
             if mutation == "output-symlink":
                 output.unlink()
                 output.symlink_to(new)
@@ -814,11 +745,7 @@ def test_selfhost_revalidates_after_lock_wait(
                 (tmp_path / ".interrupted.publish.journal").write_text("untrusted")
         _, stderr = process.communicate(timeout=30)
         assert process.returncode == 1, stderr
-        assert (
-            "publication" in stderr
-            or "source input" in stderr
-            or "compiler generation anchor changed" in stderr
-        )
+        assert "publication" in stderr or "source input" in stderr or "compiler generation anchor changed" in stderr
         assert output.is_symlink()
         assert old.read_text() == "old target"
         assert new.read_text() == "new target"
@@ -882,15 +809,11 @@ def test_selfhost_writers_lock_directories_in_one_order(immutable_btrcc, tmp_pat
     reason="POSIX non-root directory permissions",
 )
 @pytest.mark.parametrize("role", ["primary", "secondary", "plan"])
-def test_selfhost_stages_every_output_before_replacing_any(
-    immutable_btrcc, tmp_path, monkeypatch, role
-):
+def test_selfhost_stages_every_output_before_replacing_any(immutable_btrcc, tmp_path, monkeypatch, role):
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
     source = tmp_path / "Main.btrc"
     for index in range(3):
-        (tmp_path / f"Value{index}.btrc").write_text(
-            f"int value{index}() {{ return {index}; }}\n"
-        )
+        (tmp_path / f"Value{index}.btrc").write_text(f"int value{index}() {{ return {index}; }}\n")
     source.write_text(
         "\n".join(f"import ./Value{index}.btrc;" for index in range(3))
         + "\nint main() { return value0() + value1() + value2(); }\n"
@@ -933,9 +856,7 @@ def test_selfhost_stages_every_output_before_replacing_any(
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX symlink and mode preservation")
 @pytest.mark.parametrize("role", ["primary", "plan", "secondary"])
-def test_selfhost_preserves_output_symlink_and_permissions(
-    immutable_btrcc, tmp_path, monkeypatch, role
-):
+def test_selfhost_preserves_output_symlink_and_permissions(immutable_btrcc, tmp_path, monkeypatch, role):
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
     source = tmp_path / "Main.btrc"
     (tmp_path / "Value.btrc").write_text("int value() { return 3; }\n")
@@ -1001,23 +922,17 @@ def test_staged_file_owner_preserves_destinations_and_unowned_replacements(
             timeout=60,
         )
         assert built.returncode == 0, built.stderr
-    result = subprocess.run(
-        [str(executable)], capture_output=True, text=True, timeout=30
-    )
+    result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "PASS: staged file lifetime and publication\n"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX file-size limit fault injection")
-def test_selfhost_staging_write_failure_preserves_all_outputs(
-    immutable_btrcc, tmp_path
-):
+def test_selfhost_staging_write_failure_preserves_all_outputs(immutable_btrcc, tmp_path):
     import sys
 
     source = tmp_path / "Main.btrc"
-    source.write_text(
-        'int main() { print("' + "generated output" * 1024 + '"); return 0; }\n'
-    )
+    source.write_text('int main() { print("' + "generated output" * 1024 + '"); return 0; }\n')
     primary, plan = tmp_path / "program.c", tmp_path / "plan.json"
     arguments = [
         "--no-stdlib",
@@ -1116,9 +1031,7 @@ def test_selfhost_retirement_preserves_modified_files_and_current_inputs(
     before = {path: path.read_bytes() for path in (primary, retired, source)}
     result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", str(primary))
     assert result.returncode == 1, result.stderr
-    assert (
-        "retired artifact changed" if conflict == "edited" else "source input"
-    ) in result.stderr
+    assert ("retired artifact changed" if conflict == "edited" else "source input") in result.stderr
     assert all(path.read_bytes() == content for path, content in before.items())
 
 
@@ -1132,11 +1045,7 @@ def test_explicit_c_output_preserves_default_output_and_link_plan(
     source = tmp_path / "Main.btrc"
     source.write_text("import ./Helper.btrc;\nint main() { return square(7); }\n")
     (tmp_path / "Helper.btrc").write_text("int square(int n) { return n * n; }\n")
-    command = (
-        [sys.executable, "-m", "src.compiler.python.main"]
-        if frontend == "reference"
-        else [str(immutable_btrcc)]
-    )
+    command = [sys.executable, "-m", "src.compiler.python.main"] if frontend == "reference" else [str(immutable_btrcc)]
     output = tmp_path / ("program.c" if explicit_path else "Main.c")
     plan = tmp_path / "link.json"
     arguments = [
@@ -1185,11 +1094,7 @@ def test_explicit_c_output_rejects_conflicting_dump_before_publication(
     source.write_text("int main() { return 0; }\n")
     output = tmp_path / "program.c"
     output.write_text("previous generation")
-    command = (
-        [sys.executable, "-m", "src.compiler.python.main"]
-        if frontend == "reference"
-        else [str(immutable_btrcc)]
-    )
+    command = [sys.executable, "-m", "src.compiler.python.main"] if frontend == "reference" else [str(immutable_btrcc)]
     modes = ["--emit-c", dump] if c_first else [dump, "--emit-c"]
     result = subprocess.run(
         command + [str(source), "-o", str(output), *modes],
@@ -1200,24 +1105,15 @@ def test_explicit_c_output_rejects_conflicting_dump_before_publication(
     )
     assert result.returncode != 0
     assert "--emit-c" in result.stderr and dump in result.stderr
-    assert (
-        "unknown option" not in result.stderr
-        and "unrecognized arguments" not in result.stderr
-    )
+    assert "unknown option" not in result.stderr and "unrecognized arguments" not in result.stderr
     assert output.read_text() == "previous generation"
 
 
 def _frontend_command(frontend: str, immutable_btrcc: Path) -> list[str]:
-    return (
-        [sys.executable, "-m", "src.compiler.python.main"]
-        if frontend == "reference"
-        else [str(immutable_btrcc)]
-    )
+    return [sys.executable, "-m", "src.compiler.python.main"] if frontend == "reference" else [str(immutable_btrcc)]
 
 
-def test_jobs_without_module_units_means_the_same_in_both_compilers(
-    immutable_btrcc, tmp_path
-):
+def test_jobs_without_module_units_means_the_same_in_both_compilers(immutable_btrcc, tmp_path):
     """Without --module-units, --jobs N sizes the workers of a one-unit
     compile's read-only analyses in both CLIs: each accepts it, and the C is
     the same for every worker count and between the compilers."""
@@ -1247,9 +1143,7 @@ def test_jobs_without_module_units_means_the_same_in_both_compilers(
 
 @pytest.mark.parametrize("frontend", ["reference", "selfhost"])
 @pytest.mark.parametrize("count", ["0", "65", "two"])
-def test_jobs_outside_one_to_sixty_four_is_rejected_by_both_compilers(
-    immutable_btrcc, frontend, count
-):
+def test_jobs_outside_one_to_sixty_four_is_rejected_by_both_compilers(immutable_btrcc, frontend, count):
     result = subprocess.run(
         _frontend_command(frontend, immutable_btrcc) + [str(PROGRAM), "--jobs", count],
         cwd=REPO,
