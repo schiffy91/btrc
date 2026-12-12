@@ -1922,6 +1922,17 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("leave", "void", "method", (), "Records that the innermost prefab finished mounting."),
         BuiltinMemberSpec("depth", "int", "method", (), "How deep mounting is now."),
     )),
+    ("UIPresentations", (
+        BuiltinMemberSpec("parse", "UIPresentation", "method", (("string", "text"), ("string", "where"),), "A setting from its name."),
+        BuiltinMemberSpec("read", "UIPresentation", "method", (("TOMLTable", "table"),), "The `presentation` key of a table, such as `[window]` or a prefab use."),
+        BuiltinMemberSpec("name", "string", "method", (("UIPresentation", "presentation"),), "A setting's name."),
+        BuiltinMemberSpec("app", "UIPresentation", "method", (), "The application's setting, native unless set."),
+        BuiltinMemberSpec("setApp", "void", "method", (("UIPresentation", "presentation"),), "Sets the application's setting, which windows and prefab uses that give none follow. Prefabs mounted after the call follow it."),
+        BuiltinMemberSpec("resolve", "UIPresentation", "method", (("UIPresentation", "use"), ("UIPresentation", "window"),), "The setting a prefab use renders with."),
+        BuiltinMemberSpec("fonts", "UIFontSet", "method", (), "The fonts themed prefabs draw with: the ones `useFonts` gave, or the system interface font, loaded on first use. That first load reads and unpacks the font on the UI thread when the first themed prefab mounts; call `useFonts` at startup to load it before then."),
+        BuiltinMemberSpec("surface", "UISurface", "method", (("IUISurfaceContent", "content"),), "A surface for themed content, drawing with `fonts()`. The first one loads the font on the UI thread unless `useFonts` gave it already."),
+        BuiltinMemberSpec("useFonts", "void", "method", (("UIFontSet", "fonts"),), "Sets the fonts themed prefabs draw with."),
+    )),
     ("Fonts", (
         BuiltinMemberSpec("load", "Font", "method", (("string", "path"), ("int", "pixelSize"),), "Loads a scalable font face from the requested file and size."),
         BuiltinMemberSpec("unpack", "Bytes", "method", (("Bytes", "file"),), "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."),
@@ -2203,6 +2214,31 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("EmbeddedWeb", (
         BuiltinMemberSpec("install", "void", "method", (), "Installs the embedded web provider used by the native UI facade."),
         BuiltinMemberSpec("create", "IWebView", "method", (), "Creates a web view through the installed embedded web provider."),
+    )),
+    ("PrefabLibrary", (
+        BuiltinMemberSpec("all", "Vector<IUIPrefab>", "method", (), "The built-in prefabs, in documentation order."),
+        BuiltinMemberSpec("addAll", "void", "method", (), "Registers every built-in prefab under its name, replacing any registered under the same name."),
+        BuiltinMemberSpec("removeAll", "void", "method", (), "Unregisters the built-in prefabs."),
+    )),
+    ("PrefabEditing", (
+        BuiltinMemberSpec("dropLast", "string", "method", (("string", "text"),), "Text without its last character, keeping UTF-8 whole."),
+    )),
+    ("PrefabShortcuts", (
+        BuiltinMemberSpec("use", "void", "method", (("CommandKeymap", "keymap"),), "Shows the chords `keymap` binds in prefab tooltips and accessibility hints."),
+        BuiltinMemberSpec("of", "string", "method", (("string", "command"),), "The chord bound to a command."),
+        BuiltinMemberSpec("tooltip", "string", "method", (("string", "title"), ("string", "command"),), "A control's tooltip: its title, and the command's chord when one is bound."),
+    )),
+    ("ThemedPaint", (
+        BuiltinMemberSpec("color", "Float4", "method", (("ThemeTokens", "tokens"), ("string", "token"),), "A colour token."),
+        BuiltinMemberSpec("radius", "float", "method", (("ThemeTokens", "tokens"), ("string", "token"),), "A corner radius token."),
+        BuiltinMemberSpec("control", "void", "method", (("UIRenderCommandBuffer", "commands"), ("BoundingBox", "box"), ("ThemeTokens", "tokens"), ("bool", "pressed"), ("bool", "enabled"), ("bool", "accent"), ("int", "z"),), "Fills a control's box: the accent when `accent`, otherwise the control colour, darker while pressed, with the border colour around it; a disabled control is drawn faded."),
+        BuiltinMemberSpec("text", "void", "method", (("UIRenderCommandBuffer", "commands"), ("UILayoutArena", "layout"), ("UIId", "id"), ("ThemeTokens", "tokens"), ("string", "token"), ("int", "z"),), "Draws the text of a text element."),
+        BuiltinMemberSpec("focus", "void", "method", (("UIRenderCommandBuffer", "commands"), ("BoundingBox", "box"), ("ThemeTokens", "tokens"), ("int", "z"),), "Draws a focus ring around a box."),
+        BuiltinMemberSpec("body", "UITextStyle", "method", (("float", "size"),), "A text element's style at the body size."),
+    )),
+    ("ThemedKeys", (
+        BuiltinMemberSpec("pressed", "bool", "method", (("AppKeyboardEvent", "event"), ("AppKeyCode", "key"),), "Whether an event presses `key`."),
+        BuiltinMemberSpec("activates", "bool", "method", (("AppKeyboardEvent", "event"),), "Whether an event presses Space or Return, which activate a control."),
     )),
     ("UIColors", (
         BuiltinMemberSpec("rgba", "Float4", "method", (("int", "red"), ("int", "green"), ("int", "blue"), ("int", "alpha"),), "A colour from 8-bit components."),
