@@ -181,6 +181,22 @@ os = "linux"
 source = "UI/Native/Linux/Wayland/GPUConnection.c"
 name = "libwayland-client.so.0"
 
+# A captured window draws a shared GPU frame the Vulkan import refuses (an
+# NVIDIA compressed layout, YUV, 10-bit RGB) through the GPU driver's EGL and
+# GLES, loaded through their vendor-neutral loaders only when such a frame is
+# captured. A machine without them reports the frame as not capturable.
+[[feature-loads]]
+dependency = "libEGL"
+os = "linux"
+source = "UI/Native/Linux/Wayland/SharedFrameGles.c"
+name = "libEGL.so.1"
+
+[[feature-loads]]
+dependency = "libGLESv2"
+os = "linux"
+source = "UI/Native/Linux/Wayland/SharedFrameGles.c"
+name = "libGLESv2.so.2"
+
 # The CUDA backend loads NVIDIA's driver library and cuBLAS, and Library.GPU.Collective
 # loads NCCL, at run time and only when a program asks for CUDA; nothing links them,
 # and a machine without them reports the backend unavailable.
@@ -295,6 +311,18 @@ name = "libwayland-client"
 pkg-config = ["wayland-client"]
 headers = ["wayland-client.h", "wayland-util.h", "wayland-client-protocol.h"]
 binaries = ["libwayland-client.so*"]
+
+[[dependencies]]
+name = "libEGL"
+pkg-config = ["egl"]
+headers = ["EGL/*"]
+binaries = ["libEGL.so*"]
+
+[[dependencies]]
+name = "libGLESv2"
+pkg-config = ["glesv2"]
+headers = ["GLES2/*", "GLES3/*"]
+binaries = ["libGLESv2.so*"]
 
 [[dependencies]]
 name = "libX11"

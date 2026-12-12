@@ -88,6 +88,8 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 | Dependency | Module | Targets | How it is required |
 | --- | --- | --- | --- |
 | cublas | `GPU/Driver` | linux, windows | loads `cublas64_11.dll`; loads `cublas64_12.dll`; loads `cublas64_13.dll`; loads `libcublas.so.11`; loads `libcublas.so.12`; loads `libcublas.so.13`; loads `libcublas.so` |
+| libEGL | `UI/Native/Linux/LinuxSharedFrameView` | linux | loads `libEGL.so.1` |
+| libGLESv2 | `UI/Native/Linux/LinuxSharedFrameView` | linux | loads `libGLESv2.so.2` |
 | libcuda | `GPU/Driver` | linux, windows | loads `libcuda.so.1`; loads `libcuda.so`; loads `nvcuda.dll` |
 | libwayland-client | `UI/Native/Shim/Shim` | linux | loads `libwayland-client.so.0` |
 | nccl | `GPU/Cuda/CollectiveBinding` | linux | loads `libnccl.so.2` |
