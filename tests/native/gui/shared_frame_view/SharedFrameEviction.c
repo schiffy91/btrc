@@ -8,7 +8,8 @@
  * attached fails the run.
  *
  * The source is included so its static helpers can be driven; the Wayland
- * wire, the event loop and the DMA-BUF receiver are stubbed below. */
+ * wire and event loop are stubbed below. The DMA-BUF receiver comes
+ * from the provider's link plan. */
 #include "../../../../src/stdlib/UI/Native/Linux/Wayland/SharedFrame.c"
 
 #include <stdarg.h>
@@ -78,13 +79,10 @@ void btrcShimPictureSet(BtrcShimControl *picture, const unsigned char *pixels, i
     (void)picture; (void)pixels; (void)width; (void)height;
 }
 void btrcShimControlDestroy(BtrcShimControl *control) { (void)control; }
-void btrcExternalControlRegisterPoller(int (*poll)(void *context), void *context) { (void)poll; (void)context; }
-BtrcDmaBufReceiver *btrcDmaBufListen(int producerPid) { (void)producerPid; return NULL; }
-const char *btrcDmaBufAddress(BtrcDmaBufReceiver *receiver) { (void)receiver; return ""; }
-void btrcDmaBufDisconnect(BtrcDmaBufReceiver *receiver) { (void)receiver; }
-int btrcDmaBufTake(BtrcDmaBufReceiver *receiver, BtrcDmaBufFrame *frame) { (void)receiver; (void)frame; return 0; }
-int btrcDmaBufDescriptor(BtrcDmaBufReceiver *receiver) { (void)receiver; return -1; }
-void btrcDmaBufRelease(BtrcDmaBufFrame *frame) { (void)frame; }
+void btrcShimExternalRegisterPoller(int (*poll)(void *context), void *context) { (void)poll; (void)context; }
+void btrcWaylandPictureCaptureSource(BtrcShimControl *picture, BtrcWaylandPictureCapture capture, void *owner) {
+    (void)picture; (void)capture; (void)owner;
+}
 
 int main(void) {
     BtrcWaylandDisplay display;

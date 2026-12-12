@@ -10,12 +10,14 @@ heap-use-after-free on the ninth.
 
 from __future__ import annotations
 
+import platform
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from tests.harness.native import ProviderSources
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 from tests.unit.python.asan_toolchain import find_asan_compiler
 
@@ -26,6 +28,8 @@ HARNESS = ROOT / "tests/native/gui/shared_frame_view/SharedFrameEviction.c"
 @pytest.mark.skipif(sys.platform != "linux", reason="the Wayland provider's sources build on Linux")
 def test_more_distinct_frames_than_the_cache_keeps_reuse_no_freed_buffer(tmp_path: Path):
     compiler = find_asan_compiler(tmp_path)
+    linux = ROOT / "src/stdlib/UI/Native/Linux"
+    plan = ProviderSources.of(f"linux-{platform.machine()}")
     executable = tmp_path / "eviction"
     build = subprocess.run(
         [
@@ -39,6 +43,7 @@ def test_more_distinct_frames_than_the_cache_keeps_reuse_no_freed_buffer(tmp_pat
             "-fsanitize=address",
             "-fno-omit-frame-pointer",
             str(HARNESS),
+            *(source for source in plan.sources if source.parent == linux),
             "-o",
             str(executable),
             "-lm",
