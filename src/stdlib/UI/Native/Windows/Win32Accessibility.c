@@ -11,6 +11,7 @@
  * While a drawn field takes text input the window keeps its input context:
  * WM_IME_COMPOSITION reports the composition (TEXT_EDITING) and the result
  * (TEXT_INPUT), and the candidate window is placed at the drawn caret. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 #include "UIAMapping.h"
 

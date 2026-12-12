@@ -2,6 +2,7 @@
  * slider geometry and track rasterization to pure-BTRC
  * Library.UI.Native.Linux.Wayland.WaylandSliderModel when installed, with a
  * C11 fallback for standalone C-only shim probes. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Slider.h"
 #include "SliderBridge.h"
 #include <math.h>

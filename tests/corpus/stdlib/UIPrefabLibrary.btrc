@@ -1,0 +1,373 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Arguments;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Data.TOML;
+import Library.Core.Reactive.StateCell;
+import Library.Testing.Expect;
+import Library.UI.Declarative;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.TextInputBridge;
+import Library.UI.Prefabs;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/* The built-in prefabs' themed renderers, laid out in an arena with
+ * estimated text, drawn into a command buffer, described to an
+ * accessibility tree, and driven by pointer, key and assistive input. The
+ * commands they run are the ones the native renderers run; the GUI test
+ * mounts both. Also: the presentation setting and list props. */
+
+class Log {
+	public Vector<string> lines = [];
+}
+
+class Record implements ICommand {
+	private Log _log;
+	private string _name;
+	public Record(Log log, string name) {
+		self._log = log;
+		self._name = name;
+	}
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self._log.lines.push(f"{self._name} {args.encoded()}");
+		return CommandResult.done();
+	}
+}
+
+class Loop implements ICommand, ICheckedState {
+	public bool on = false;
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self.on = !self.on;
+		return CommandResult.done();
+	}
+
+	public bool checked() { return self.on; }
+}
+
+class Volume implements IPreviewCommand {
+	private Log _log;
+	public Volume(Log log) { self._log = log; }
+
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		int percent = (int)(args.number("value") * 100.0 + 0.5);
+		self._log.lines.push(f"volume {percent}");
+		return CommandResult.done();
+	}
+
+	public void preview(CommandArguments args, CommandContext context) { self._log.lines.push("preview"); }
+
+	public void cancelPreview(CommandContext context) { self._log.lines.push("cancel"); }
+}
+
+class Never implements ICommand {
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.disabled("not now"); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) { return CommandResult.done(); }
+}
+
+class App {
+	public Log log = Log();
+	public Loop loop = Loop();
+	public Commands commands = Commands();
+
+	public App() {
+		self.commands.registry.add(CommandSpec.action("transport.play", "Play"), Record(self.log, "play"));
+		self.commands.registry.add(CommandSpec.action("transport.loop", "Loop"), self.loop, self.loop);
+		self.commands.registry.addPreview(CommandSpec.edit("track.volume", "Volume").argument(ArgumentSpec.number("value")), Volume(self.log));
+		self.commands.registry.add(CommandSpec.action("track.rename", "Rename").argument(ArgumentSpec.text("text")), Record(self.log, "rename"));
+		self.commands.registry.add(CommandSpec.action("track.pick", "Pick").argument(ArgumentSpec.integer("index")).argument(ArgumentSpec.text("row")), Record(self.log, "pick"));
+		self.commands.registry.add(CommandSpec.action("view.tab", "Tab").argument(ArgumentSpec.integer("index")).argument(ArgumentSpec.text("tab")), Record(self.log, "tab"));
+		self.commands.registry.add(CommandSpec.action("dialog.ok", "OK"), Record(self.log, "ok"));
+		self.commands.registry.add(CommandSpec.action("dialog.cancel", "Cancel"), Record(self.log, "cancel"));
+		self.commands.registry.add(CommandSpec.action("never", "Never"), Never());
+	}
+
+	public PrefabBindings bindings() { return PrefabBindings(self.commands); }
+}
+
+/* Lays a renderer out, draws it, and routes input to it. */
+class Stage {
+	public IThemedPrefab prefab;
+	public UIId id = UIIds.of("prefab");
+	public UILayoutArena layout = UILayoutArena(256);
+	public UIRenderCommandBuffer commands = UIRenderCommandBuffer(256);
+	public AccessibilityTree tree = AccessibilityTree();
+	public ThemeTokens tokens = UIThemeTokens.studioDark().semantic;
+
+	public Stage(IThemedPrefab prefab) {
+		self.prefab = prefab;
+		self.frame();
+	}
+
+	public void frame() {
+		self.layout.beginFrame(640.0f, 480.0f);
+		self.prefab.measure(self.layout, self.id);
+		self.layout.endFrame();
+		self.commands.reset();
+		self.prefab.emitCommands(self.layout, self.commands, self.tokens);
+		self.tree.begin();
+		self.prefab.describe(self.tree, self.layout);
+		self.tree.end();
+	}
+
+	public AppPointerEvent event(AppPointerAction action, double x, double y) { return AppPointerEvent(action, APP_POINTER_BUTTON_PRIMARY, x, y, AppKeyModifiers(false, false, false, false)); }
+
+	public bool click(UIId target) {
+		BoundingBox box = self.layout.boxOf(target);
+		double x = (double)(box.x + box.width / 2.0f);
+		double y = (double)(box.y + box.height / 2.0f);
+		UIId hit = self.layout.hitTest((float)x, (float)y);
+		self.prefab.pointer(hit, self.event(APP_POINTER_PRESSED, x, y));
+		bool handled = self.prefab.pointer(hit, self.event(APP_POINTER_RELEASED, x, y));
+		self.frame();
+		return handled;
+	}
+
+	public bool press(AppKeyCode key) {
+		bool handled = self.prefab.key(AppKeyboardEvent(APP_KEY_PRESSED, key, AppKeyModifiers(false, false, false, false)));
+		self.frame();
+		return handled;
+	}
+
+	public bool assist(UIId target, AccessibleAction action) {
+		bool done = self.prefab.perform(AccessibleElements.keyOf(target), action);
+		self.frame();
+		return done;
+	}
+
+	public AccessibleNode? node(UIId target) { return self.tree.find(AccessibleElements.keyOf(target)); }
+}
+
+PrefabProps propsOf(string name) {
+	IUIPrefab? prefab = UIPrefabRegistry.find(name);
+	if (prefab == null) { throw f"{name} is not registered"; }
+	return PrefabProps(prefab.schema());
+}
+
+IThemedPrefab themedOf(string name, PrefabProps props, PrefabBindings bindings) {
+	IUIPrefab? prefab = UIPrefabRegistry.find(name);
+	if (prefab == null) { throw f"{name} is not registered"; }
+	IThemedPrefab? themed = prefab.themed(props, bindings);
+	if (themed == null) { throw f"{name} has no themed renderer"; }
+	return themed;
+}
+
+void library() {
+	PrefabLibrary.addAll();
+	Vector<string> names = [];
+	for prefab in PrefabLibrary.all() {
+		names.push(prefab.schema().name);
+		Expect.isTrue(UIPrefabRegistry.find(prefab.schema().name) != null, "every prefab registers");
+	}
+	Expect.isTrue(names.join(",") == "Button,Toggle,Slider,TextField,List,Toolbar,Split,Inspector,Tabs,Dialog", "ten prefabs");
+	print("PASS: the library registers ten prefabs");
+}
+
+void buttons() {
+	var app = App();
+	var props = propsOf("Button").setText("title", "Play").setText("command", "transport.play");
+	var stage = Stage(themedOf("Button", props, app.bindings()));
+	Expect.isTrue(stage.commands.length >= 2, "a fill and a title");
+	var node = stage.node(stage.id);
+	Expect.isTrue(node != null && node.label == "Play" && node.enabled, "an enabled button named Play");
+	Expect.isTrue(stage.click(stage.id), "the press lands");
+	Expect.isTrue(stage.press(APP_KEY_SPACE) && stage.assist(stage.id, ACCESSIBLE_ACTION_PRESS), "Space and an assistive press");
+	Expect.isTrue(app.log.lines.join("|") == "play {}|play {}|play {}", "each runs the command once");
+	props.setText("command", "never");
+	stage.frame();
+	var disabled = stage.node(stage.id);
+	Expect.isTrue(disabled != null && !disabled.enabled && !stage.press(APP_KEY_ENTER), "a command that cannot run shows disabled and does not run");
+	var audit = PrefabAudit(app.commands);
+	IUIPrefab? button = UIPrefabRegistry.find("Button");
+	if (button != null) { button.audit(propsOf("Button").setText("command", "no.such"), audit); }
+	Expect.isTrue(audit.problems.join("|") == "Button: names the command no.such, which is not registered", "the audit names unregistered commands");
+	print("PASS: a themed button runs its command on a press, a key and an assistive press");
+}
+
+void toggles() {
+	var app = App();
+	var props = propsOf("Toggle").setText("title", "Loop").setText("command", "transport.loop");
+	var stage = Stage(themedOf("Toggle", props, app.bindings()));
+	Expect.isTrue(stage.click(stage.id) && app.loop.on, "a press runs the command");
+	var node = stage.node(stage.id);
+	Expect.isTrue(node != null && node.checked, "the switch shows the command's checked state");
+	stage.assist(stage.id, ACCESSIBLE_ACTION_PRESS);
+	Expect.isFalse(app.loop.on, "an assistive press runs it again");
+	var plain = propsOf("Toggle");
+	var free = Stage(themedOf("Toggle", plain, PrefabBindings()));
+	free.press(APP_KEY_SPACE);
+	Expect.isTrue(plain.flag("value"), "without a command it flips its value");
+	print("PASS: a themed toggle shows and runs its command, or flips its value");
+}
+
+void sliders() {
+	var app = App();
+	var props = propsOf("Slider").setText("title", "Volume").setText("command", "track.volume");
+	var stage = Stage(themedOf("Slider", props, app.bindings()));
+	UIId track = UIIds.child(stage.id, "track");
+	BoundingBox box = stage.layout.boxOf(track);
+	double y = (double)(box.y + box.height / 2.0f);
+	stage.prefab.pointer(track, stage.event(APP_POINTER_PRESSED, (double)box.x, y));
+	stage.prefab.pointer(track, stage.event(APP_POINTER_DRAGGED, (double)(box.x + box.width / 2.0f), y));
+	stage.prefab.pointer(track, stage.event(APP_POINTER_RELEASED, (double)(box.x + box.width), y));
+	stage.frame();
+	Expect.isTrue(props.number("value") == 1.0, "the knob follows the pointer to the end");
+	string log = app.log.lines.join("|");
+	Expect.isTrue(log == "preview|preview|cancel|volume 100", f"dragging previews and letting go commits once, not {log}");
+	Expect.isTrue(stage.press(APP_KEY_LEFT) && props.number("value") > 0.9499 && props.number("value") < 0.9501, "a key steps a twentieth");
+	stage.assist(stage.id, ACCESSIBLE_ACTION_INCREMENT);
+	var node = stage.node(stage.id);
+	Expect.isTrue(node != null && node.numeric && node.current == 1.0, "the slider reports its value");
+	log = app.log.lines.join("|");
+	Expect.isTrue(log == "preview|preview|cancel|volume 100|volume 95|volume 100", f"each step commits, not {log}");
+	print("PASS: a themed slider previews while dragged and commits on release, keys and assistive steps");
+}
+
+void textFields() {
+	var app = App();
+	var props = propsOf("TextField").setText("placeholder", "Name").setText("command", "track.rename");
+	var field = ThemedTextField(props, app.bindings());
+	var stage = Stage(field);
+	stage.click(stage.id);
+	Expect.isTrue(field.focused(), "a press focuses the field");
+	IThemedTextInput? input = field.textInput();
+	if (input != null) {
+		input.insertText("Kic");
+		input.composeText("k", 0, 1);
+		stage.frame();
+		Expect.isTrue(stage.layout.textAt(stage.layout.find(UIIds.child(stage.id, "text"))) == "Kick", "the composition shows after the text");
+		input.insertText("k");
+		input.textCommand(TEXT_COMMAND_DELETE_BACKWARD, "deleteBackward:");
+		input.insertText("ks");
+		input.textCommand(TEXT_COMMAND_NEWLINE, "insertNewline:");
+	}
+	Expect.isTrue(props.text("text") == "Kicks", "committed text and deletes edit the prop");
+	Expect.isTrue(app.log.lines.join("|") == "rename {\"text\":\"Kicks\"}", "Return runs the command with the text");
+	print("PASS: a themed text field takes the input method's text and submits on Return");
+}
+
+void lists() {
+	var app = App();
+	var props = propsOf("List").setList("rows", ["Kick", "Snare", "Hat"]).setText("command", "track.pick");
+	var stage = Stage(themedOf("List", props, app.bindings()));
+	stage.click(UIIds.child(stage.id, "row", 1));
+	Expect.intEq(props.integer("selected"), 1, "a press selects its row");
+	stage.press(APP_KEY_DOWN);
+	stage.assist(UIIds.child(stage.id, "row", 0), ACCESSIBLE_ACTION_PRESS);
+	Expect.isTrue(app.log.lines.join("|") == "pick {\"index\":1,\"row\":\"Snare\"}|pick {\"index\":2,\"row\":\"Hat\"}|pick {\"index\":0,\"row\":\"Kick\"}", "each choice runs the command with the row");
+	var item = stage.node(UIIds.child(stage.id, "row", 0));
+	Expect.isTrue(item != null && item.selected, "the selected item is marked");
+	print("PASS: a themed list selects rows by pointer, key and assistive press");
+}
+
+void tabs() {
+	var app = App();
+	var props = propsOf("Tabs").setList("tabs", ["Mix", "Edit"]).setText("command", "view.tab");
+	var stage = Stage(themedOf("Tabs", props, app.bindings()));
+	stage.click(UIIds.child(stage.id, "tab", 1));
+	stage.press(APP_KEY_LEFT);
+	Expect.isTrue(app.log.lines.join("|") == "tab {\"index\":1,\"tab\":\"Edit\"}|tab {\"index\":0,\"tab\":\"Mix\"}", "a press and Left choose tabs");
+	var tab = stage.node(UIIds.child(stage.id, "tab", 0));
+	Expect.isTrue(tab != null && tab.selected, "the chosen tab is selected");
+	print("PASS: themed tabs choose by pointer and arrow keys");
+}
+
+void dialogs() {
+	var app = App();
+	var props = propsOf("Dialog").setText("title", "Delete Track?").setText("confirm", "dialog.ok").setText("cancel", "dialog.cancel");
+	var stage = Stage(themedOf("Dialog", props, app.bindings()));
+	stage.click(UIIds.child(stage.id, "confirm"));
+	stage.press(APP_KEY_ESCAPE);
+	stage.press(APP_KEY_ENTER);
+	stage.assist(stage.id, ACCESSIBLE_ACTION_CANCEL);
+	Expect.isTrue(app.log.lines.join("|") == "ok {}|cancel {}|ok {}|cancel {}", "buttons, Return, Escape and an assistive cancel");
+	var node = stage.node(stage.id);
+	Expect.isTrue(node != null && node.label == "Delete Track?", "a dialog named by its title");
+	print("PASS: a themed dialog confirms and cancels through its commands");
+}
+
+void containers() {
+	var app = App();
+	var split = propsOf("Split");
+	var stage = Stage(themedOf("Split", split, app.bindings()));
+	UIId divider = UIIds.child(stage.id, "divider");
+	BoundingBox line = stage.layout.boxOf(divider);
+	double y = (double)(line.y + 10.0f);
+	stage.prefab.pointer(divider, stage.event(APP_POINTER_PRESSED, (double)line.x, y));
+	stage.prefab.pointer(divider, stage.event(APP_POINTER_DRAGGED, 300.0, y));
+	stage.prefab.pointer(divider, stage.event(APP_POINTER_RELEASED, 300.0, y));
+	stage.frame();
+	Expect.isTrue(split.number("width") == 300.0 && stage.layout.boxOf(UIIds.child(stage.id, "sidebar")).width == 300.0f, "dragging the divider resizes the sidebar");
+	var toolbar = Stage(themedOf("Toolbar", propsOf("Toolbar").setText("title", "Transport"), app.bindings()));
+	var inspector = Stage(themedOf("Inspector", propsOf("Inspector").setText("title", "Track"), app.bindings()));
+	var bar = toolbar.node(toolbar.id);
+	var heading = inspector.node(UIIds.child(inspector.id, "title"));
+	Expect.isTrue(bar != null && bar.label == "Transport" && heading != null && heading.label == "Track", "a toolbar and an inspector describe themselves");
+	print("PASS: a themed split resizes; a toolbar and an inspector draw and describe themselves");
+}
+
+void presentation() {
+	Expect.isTrue(UIPresentations.resolve(UI_PRESENTATION_INHERIT, UI_PRESENTATION_INHERIT) == UI_PRESENTATION_NATIVE, "native by default");
+	Expect.isTrue(UIPresentations.resolve(UI_PRESENTATION_INHERIT, UI_PRESENTATION_THEMED) == UI_PRESENTATION_THEMED, "a use follows its window");
+	Expect.isTrue(UIPresentations.resolve(UI_PRESENTATION_NATIVE, UI_PRESENTATION_THEMED) == UI_PRESENTATION_NATIVE, "a use's own setting wins");
+	UIPresentations.setApp(UI_PRESENTATION_THEMED);
+	Expect.isTrue(UIPresentations.resolve(UI_PRESENTATION_INHERIT, UI_PRESENTATION_INHERIT) == UI_PRESENTATION_THEMED, "then the application's");
+	UIPresentations.setApp(UI_PRESENTATION_NATIVE);
+	string text = "schema = 1\n[app]\npresentation = \"themed\"\n[window]\ntitle = \"Mixer\"\npresentation = \"native\"\n[layout]\npreset = \"flow_bar\"\nitems = [\n{ preset = \"Button\", title = \"Play\", presentation = \"themed\" },\n]\n";
+	var spec = UITOMLDocument.parse(text, "Mixer.ui.toml").buildWindowSpec();
+	Expect.isTrue(spec.presentationSetting() == UI_PRESENTATION_NATIVE && UIPresentations.app() == UI_PRESENTATION_THEMED, "[window] and [app] set theirs");
+	UIPresentations.setApp(UI_PRESENTATION_NATIVE);
+	string message = "";
+	try {
+		UITOMLDocument.parse("schema = 1\n[window]\npresentation = \"glass\"\n[layout]\npreset = \"flow_bar\"\nitems = []\n", "Bad.ui.toml");
+	} catch (string error) {
+		message = error;
+	}
+	Expect.isTrue(message == "Bad.ui.toml:3: window.presentation: presentation must be \"native\" or \"themed\", not \"glass\"", f"a wrong setting names its line: {message}");
+	var use = TOMLDocument.parse("preset = \"Button\"\ntitle = \"Play\"\npresentation = \"themed\"\n", "use.toml");
+	var node = UIPrefabNode.use("Button", use, null, PrefabBindings());
+	Expect.isTrue(node.presentationSetting() == UI_PRESENTATION_THEMED && node.props.text("title") == "Play", "presentation on a use is not a prop");
+	print("PASS: presentation resolves from the use, the window, then the application, native by default");
+}
+
+void listProps() {
+	Vector<string> start = ["A", "B"];
+	var rows = new StateCell<Vector<string>>(start);
+	var bindings = UITemplateBindings().bindStringList("rows", rows);
+	var use = TOMLDocument.parse("preset = \"List\"\nrows = \"{rows}\"\n", "use.toml");
+	var props = propsOf("List").read(use, bindings, UIPrefabNode.reserved());
+	rows.set(["A", "B", "C"]);
+	Expect.intEq(props.list("rows").length, 3, "a list prop binds a string list cell");
+	var given = propsOf("Tabs").read(TOMLDocument.parse("tabs = [\"Mix\", \"Edit\"]\n", "use.toml"), null, UIPrefabNode.reserved());
+	Expect.isTrue(given.list("tabs").join(",") == "Mix,Edit", "or takes an array");
+	var file = TOMLPrefab.parse("[prefab]\nname = \"Picker\"\n[props.rows]\ntype = \"list\"\ndefault = [\"One\"]\n[body]\npreset = \"label\"\ntext = \"picker\"\n", "Picker.prefab.toml");
+	Expect.isTrue(TOMLPrefab.parse(file.write(), "again.prefab.toml").write() == file.write() && file.write().indexOf("default = [\"One\"]") >= 0, "a file prefab declares one and writes it back");
+	print("PASS: list props take arrays and string list cells");
+}
+
+int main() {
+	library();
+	buttons();
+	toggles();
+	sliders();
+	textFields();
+	lists();
+	tabs();
+	dialogs();
+	containers();
+	presentation();
+	listProps();
+	PrefabLibrary.removeAll();
+	return 0;
+}

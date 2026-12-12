@@ -5,10 +5,13 @@ import Library.Core.Collections.Vector;
 import Library.Core.Reactive.StateCell;
 import Library.Interop.Callback;
 import Library.Media.Image.Pixels;
+import Library.UI.Declarative.AdaptiveLayout;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Native;
 import Library.UI.Native.ContinuousGesture;
 import Library.UI.Native.ContextInteraction;
 import Library.UI.Native.ViewportMetrics;
+import Library.UI.Theme.ThemeTokens;
 
 /// Supplies reactive text evaluated inside a `ReactiveScope`.
 interface IStringProvider {
@@ -20,6 +23,24 @@ interface IStringProvider {
 interface IBoolProvider {
 	/// Evaluates and returns the current boolean value.
 	bool get();
+}
+
+/// Reads a bound `StateCell<bool>` inside `ReactiveScope` for template visibility, progress or enabled flags.
+class UITemplateBoolCellProvider implements IBoolProvider {
+	private StateCell<bool> _cell;
+	private bool _invert;
+
+	/// Creates a boolean provider tracking `cell`, optionally negated.
+	public UITemplateBoolCellProvider(StateCell<bool> cell, bool invert = false) {
+		self._cell = cell;
+		self._invert = invert;
+	}
+
+	/// Reads the bound boolean cell and tracks it in any active `ReactiveScope`.
+	public bool get() {
+		bool value = self._cell.get();
+		return self._invert ? !value : value;
+	}
 }
 
 /// Supplies a reactive floating-point value evaluated inside a `ReactiveScope`.
@@ -158,8 +179,17 @@ class UIMountStats {
 	public int forEachRecycledCount() { return self._forEachRecycledCount; }
 }
 
+/// Work a mounted view does once it is in a window, such as subscribing to
+/// input, which some platforms refuse for a view outside one.
+interface IUIInWindow {
+	/// Runs once the view is in its window.
+	void inWindow();
+}
+
 /// Flat registry of mounted native controls for inspection and lookup by ID.
 class UIMountRegistry {
+	private Vector<IUIInWindow> _waiting = [];
+	private bool _inWindow = false;
 	private Vector<ILabel> _labels = [];
 	private Vector<ISlider> _sliders = [];
 	private Vector<IButton> _buttons = [];
@@ -171,6 +201,27 @@ class UIMountRegistry {
 
 	/// Creates an empty mounted-control registry.
 	public UIMountRegistry() {}
+
+	/// Runs `item` once the views mounted with this registry are in their
+	/// window: at the first flush after `enterWindow`, when the view that
+	/// asked has been attached.
+	///
+	/// @param item the work
+	public void whenInWindow(IUIInWindow item) { self._waiting.push(item); }
+
+	/// Marks the mounted views as in their window and runs what waited.
+	public void enterWindow() {
+		self._inWindow = true;
+		self.runWaiting();
+	}
+
+	/// Runs what waited for the window, once the views are in it.
+	public void runWaiting() {
+		if (!self._inWindow || self._waiting.length == 0) { return; }
+		var waiting = self._waiting;
+		self._waiting = [];
+		for item in waiting { item.inWindow(); }
+	}
 
 	/// Records a mounted native label.
 	public void registerLabel(ILabel label) { self._labels.push(label); }
@@ -266,6 +317,9 @@ class UIMountContext implements IUIDisposable {
 	private ViewportMetrics? _lastViewport = null;
 	private bool _disposed = false;
 	private bool _isRoot = true;
+	private IWindow? _window = null;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
+	private ThemeTokens? _tokens = null;
 
 	/// Creates a root mount context with fresh statistics, registry and callback scope.
 	public UIMountContext() {
@@ -330,16 +384,63 @@ class UIMountContext implements IUIDisposable {
 
 	/// Applies all deferred logical size arrangements and clears the queue.
 	public void flushPendingArranges() {
-		if (self._disposed || self._pendingArranges.length == 0) { return; }
+		if (self._disposed) { return; }
 		for (int i = 0; i < self._pendingArranges.length; i++) {
 			UIPendingArrange item = self._pendingArranges.get(i);
 			if (item.view.isOpen()) { item.view.arrange(0.0, 0.0, item.width, item.height); }
 		}
 		self._pendingArranges = [];
+		self._registry.runWaiting();
 	}
 
 	/// Creates a disposable child context for keyed dynamic items such as `UI.forEach`.
-	public UIMountContext childContext() { return UIMountContext.createChild(self._stats, self._registry); }
+	public UIMountContext childContext() {
+		var child = UIMountContext.createChild(self._stats, self._registry);
+		child._window = self._window;
+		child._presentation = self._presentation;
+		child._tokens = self._tokens;
+		return child;
+	}
+
+	/// The window the subtree mounts into, or null when mounted outside
+	/// `UI.mount`. Child contexts share it.
+	///
+	/// @returns the window
+	public IWindow? window() { return self._window; }
+
+	/// Sets the window the subtree mounts into.
+	///
+	/// @param window the window
+	public void setWindow(IWindow window) { self._window = window; }
+
+	/// The window's presentation setting, which prefab uses that give none
+	/// follow.
+	///
+	/// @returns the setting; inherit when the window gives none
+	public UIPresentation presentation() { return self._presentation; }
+
+	/// Sets the presentation for prefabs mounted in this context and its
+	/// children.
+	///
+	/// @param presentation the setting
+	public void setPresentation(UIPresentation presentation) { self._presentation = presentation; }
+
+	/// The theme tokens themed prefabs draw with: the window's theme, or
+	/// `studio-dark` when it gives none.
+	///
+	/// @returns the tokens
+	public ThemeTokens themeTokens() {
+		var tokens = self._tokens;
+		if (tokens != null) { return tokens; }
+		var made = UIThemeTokens.studioDark().semantic;
+		self._tokens = made;
+		return made;
+	}
+
+	/// Sets the theme tokens themed prefabs draw with.
+	///
+	/// @param tokens the tokens
+	public void setThemeTokens(ThemeTokens tokens) { self._tokens = tokens; }
 
 	/// Reports whether this context has already been disposed.
 	public bool isDisposed() { return self._disposed; }

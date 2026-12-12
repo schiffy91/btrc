@@ -1,0 +1,182 @@
+// One prefab, `Toggle`, mounted twice in one window, natively and themed,
+// and driven through the same command: the native toggle is activated, the
+// themed one is pressed through its surface's pointer routing and through
+// an assistive action, and each shows the checked state the other set. A
+// themed `Toolbar` holds a `Button` use that draws on the toolbar's surface
+// and runs its command. No input is injected. The display link does not
+// tick while the screen is locked, so the journey delivers display frames
+// itself when none arrived within half a second.
+//
+// `font <path>` names the font where the system's is not at a usual place.
+// Run with BTRC_GUI_BACKGROUND=1.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Time.Timer;
+import Library.UI.Declarative;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.IWindow;
+import Library.UI.Prefabs;
+import Library.UI.Render;
+
+class Loop implements ICommand, ICheckedState {
+	public int count = 0;
+	public bool on = false;
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self.count++;
+		self.on = !self.on;
+		return CommandResult.done();
+	}
+
+	public bool checked() { return self.on; }
+}
+
+class Play implements ICommand {
+	public int count = 0;
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self.count++;
+		return CommandResult.done();
+	}
+}
+
+class Journey implements IApplicationWork {
+	public ThemedPrefabHost toggle;
+	public ThemedPrefabHost bar;
+	public IButton native;
+	public Loop loop;
+	public Play play;
+	public bool done = false;
+	public Vector<string> failures = [];
+	private int _step = 0;
+	private int _builds = 0;
+	private unsigned long long _sequence = 0ULL;
+	private Timer _deadline = Timer();
+	private Timer _idle = Timer();
+
+	public Journey(ThemedPrefabHost toggle, ThemedPrefabHost bar, IButton native, Loop loop, Play play) {
+		self.toggle = toggle;
+		self.bar = bar;
+		self.native = native;
+		self.loop = loop;
+		self.play = play;
+		self._deadline.start();
+		self._idle.start();
+	}
+
+	private void frames() {
+		if (self._idle.elapsed() < 0.5f) { return; }
+		for host in [self.toggle, self.bar] {
+			if (host.surface.isDirty) {
+				self._sequence = self._sequence + 1ULL;
+				host.surface.displayFrame(DisplayFrameEvent(1ULL, 2ULL, 60000, 2.0, self._sequence));
+			}
+		}
+	}
+
+	private bool checkedShown() {
+		var node = self.toggle.tree().find(AccessibleElements.keyOf(UIIds.of("Toggle")));
+		return node != null && node.checked == self.loop.on && self.toggle.surface.builds > self._builds;
+	}
+
+	private void click(ThemedPrefabHost host, UIId target) {
+		BoundingBox box = host.surface.layout().boxOf(target);
+		double x = (double)(box.x + box.width / 2.0f);
+		double y = (double)(box.y + box.height / 2.0f);
+		var none = AppKeyModifiers(false, false, false, false);
+		host.surface.pointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, x, y, none));
+		host.surface.pointer(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, x, y, none));
+	}
+
+	private void next() {
+		self._step++;
+		self._builds = self.toggle.surface.builds;
+		self._idle.start();
+	}
+
+	public void run() {
+		if (self._deadline.elapsed() > 20.0f) {
+			self.failures.push(f"timeout at step {self._step}: toggle draws {self.toggle.surface.draws}, bar draws {self.bar.surface.draws}, loop {self.loop.count}, play {self.play.count}, native {self.native.title()}");
+			GUI.requestQuit();
+			return;
+		}
+		self.frames();
+		if (self._step == 0 && self.toggle.surface.draws >= 1 && self.bar.surface.draws >= 1) {
+			print("PASS: the native toggle is a platform button and the themed toggle and toolbar draw on GPU views");
+			self.next();
+			self.native.activate();
+		} else if (self._step == 1 && self.loop.count == 1 && self.checkedShown()) {
+			print("PASS: activating the native toggle runs the command and the themed toggle shows it checked");
+			self.next();
+			self.click(self.toggle, UIIds.of("Toggle"));
+		} else if (self._step == 2 && self.loop.count == 2 && self.native.title() == "Loop: Off" && self.checkedShown()) {
+			print("PASS: pressing the themed toggle runs the same command and the native toggle shows it");
+			self.next();
+			self.toggle.accessibleAction(AccessibleElements.keyOf(UIIds.of("Toggle")), ACCESSIBLE_ACTION_PRESS);
+		} else if (self._step == 3 && self.loop.count == 3 && self.native.title() == "Loop: On") {
+			print("PASS: an assistive press on the themed toggle runs the command too");
+			self.next();
+			self.click(self.bar, UIIds.child(UIIds.child(UIIds.of("Toolbar"), "content"), "item", 0));
+		} else if (self._step == 4 && self.play.count == 1) {
+			print("PASS: a themed button in a themed toolbar's slot draws on the toolbar's surface and runs its command");
+			self.done = true;
+			GUI.requestQuit();
+			return;
+		}
+		GUI.postAfter(0.01, self);
+	}
+}
+
+int main(Vector<string> args) {
+	string font = "";
+	for (int index = 0; index + 1 < args.length; index++) {
+		if (args.get(index) == "font") { font = args.get(index + 1); }
+	}
+	if (font.isEmpty()) {
+		string? system = UIFontSet.systemFontPath();
+		if (system == null) {
+			print("SKIP: requires a system interface font");
+			return 77;
+		}
+		font = system;
+	}
+	UIPresentations.useFonts(UIFontSet(font));
+	PrefabLibrary.addAll();
+	var loop = Loop();
+	var play = Play();
+	var commands = Commands();
+	commands.registry.add(CommandSpec.action("transport.loop", "Loop"), loop, loop);
+	commands.registry.add(CommandSpec.action("transport.play", "Play"), play);
+	string app = "schema = 1\n[window]\ntitle = \"Prefabs both ways\"\nwidth = 520\nheight = 260\n[layout]\npreset = \"flow_bar\"\nitems = [\n\t{ preset = \"Toggle\", id = \"native\", title = \"Loop\", command = \"transport.loop\" },\n\t{ preset = \"Toggle\", id = \"themed\", title = \"Loop\", command = \"transport.loop\", presentation = \"themed\" },\n\t{ preset = \"Toolbar\", id = \"bar\", title = \"Transport\", presentation = \"themed\", items = [{ preset = \"Button\", title = \"Play\", command = \"transport.play\" }] },\n]\n";
+	var doc = UITOMLDocument.parse(app, "both.ui.toml").useCommands(commands);
+	var mounted = UI.mount(doc.buildWindowSpec(), true);
+	IButton? native = null;
+	for button in mounted.buttons() {
+		if (button.title() == "Loop: Off") { native = button; }
+	}
+	ThemedPrefabHost? toggle = null;
+	ThemedPrefabHost? bar = null;
+	for host in ThemedPrefabHost.mounted() {
+		if (host.name == "Toggle") { toggle = host; }
+		if (host.name == "Toolbar") { bar = host; }
+	}
+	if (native == null || toggle == null || bar == null) {
+		print("FAIL: the native toggle, the themed toggle or the themed toolbar did not mount");
+		return 1;
+	}
+	var journey = Journey(toggle, bar, native, loop, play);
+	GUI.post(journey);
+	GUI.run();
+	for failure in journey.failures { print(f"FAIL: {failure}"); }
+	mounted.disposeBindings();
+	mounted.close();
+	PrefabLibrary.removeAll();
+	return journey.done ? 0 : 1;
+}

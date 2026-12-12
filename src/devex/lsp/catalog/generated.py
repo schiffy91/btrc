@@ -1926,6 +1926,38 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("mount", "MountedWindow", "method", (("UIWindowSpec", "spec"), ("bool", "showWindow"),), "Mounts a declarative window once onto native controls without entering `GUI.run()`."),
         BuiltinMemberSpec("run", "void", "method", (("UIWindowSpec", "spec"),), "Initializes `GUI`, mounts `spec` once, shows the window, runs the native event loop and cleans up on exit."),
     )),
+    ("PrefabPropTypes", (
+        BuiltinMemberSpec("name", "string", "method", (("PrefabPropType", "type"),), "The type's name."),
+        BuiltinMemberSpec("known", "bool", "method", (("string", "name"),), "Whether `name` spells a prop type."),
+        BuiltinMemberSpec("parse", "PrefabPropType", "method", (("string", "name"),), "The type a name spells."),
+        BuiltinMemberSpec("isText", "bool", "method", (("PrefabPropType", "type"),), "Whether props of `type` hold text."),
+    )),
+    ("UIPrefabRegistry", (
+        BuiltinMemberSpec("add", "void", "method", (("IUIPrefab", "prefab"),), "Registers a prefab under its schema's name, replacing any prefab of that name; mounted uses of a replaced prefab rebuild."),
+        BuiltinMemberSpec("find", "IUIPrefab?", "method", (("string", "name"),), "The prefab registered as `name`."),
+        BuiltinMemberSpec("names", "Vector<string>", "method", (), "The registered names, in the order they were first registered."),
+        BuiltinMemberSpec("revision", "int", "method", (("string", "name"),), "How many times `name` was registered: 1 at first, one more for each replacement."),
+        BuiltinMemberSpec("remove", "void", "method", (("string", "name"),), "Unregisters `name`. Mounted uses keep the views they built."),
+        BuiltinMemberSpec("listen", "int", "method", (("IUIPrefabListener", "listener"),), "Tells `listener` whenever a registered prefab is replaced."),
+        BuiltinMemberSpec("forget", "void", "method", (("int", "id"),), "Stops telling a listener."),
+        BuiltinMemberSpec("listenerCount", "int", "method", (), "The number of listeners `listen` added and `forget` has not removed."),
+    )),
+    ("UIPrefabMounting", (
+        BuiltinMemberSpec("enter", "void", "method", (("string", "name"),), "Records that `name` starts mounting."),
+        BuiltinMemberSpec("leave", "void", "method", (), "Records that the innermost prefab finished mounting."),
+        BuiltinMemberSpec("depth", "int", "method", (), "How deep mounting is now."),
+    )),
+    ("UIPresentations", (
+        BuiltinMemberSpec("parse", "UIPresentation", "method", (("string", "text"), ("string", "where"),), "A setting from its name."),
+        BuiltinMemberSpec("read", "UIPresentation", "method", (("TOMLTable", "table"),), "The `presentation` key of a table, such as `[window]` or a prefab use."),
+        BuiltinMemberSpec("name", "string", "method", (("UIPresentation", "presentation"),), "A setting's name."),
+        BuiltinMemberSpec("app", "UIPresentation", "method", (), "The application's setting, native unless set."),
+        BuiltinMemberSpec("setApp", "void", "method", (("UIPresentation", "presentation"),), "Sets the application's setting, which windows and prefab uses that give none follow. Prefabs mounted after the call follow it."),
+        BuiltinMemberSpec("resolve", "UIPresentation", "method", (("UIPresentation", "use"), ("UIPresentation", "window"),), "The setting a prefab use renders with."),
+        BuiltinMemberSpec("fonts", "UIFontSet", "method", (), "The fonts themed prefabs draw with: the ones `useFonts` gave, or the system interface font, loaded on first use. That first load reads and unpacks the font on the UI thread when the first themed prefab mounts; call `useFonts` at startup to load it before then."),
+        BuiltinMemberSpec("surface", "UISurface", "method", (("IUISurfaceContent", "content"),), "A surface for themed content, drawing with `fonts()`. The first one loads the font on the UI thread unless `useFonts` gave it already."),
+        BuiltinMemberSpec("useFonts", "void", "method", (("UIFontSet", "fonts"),), "Sets the fonts themed prefabs draw with."),
+    )),
     ("Fonts", (
         BuiltinMemberSpec("load", "Font", "method", (("string", "path"), ("int", "pixelSize"),), "Loads a scalable font face from the requested file and size."),
         BuiltinMemberSpec("unpack", "Bytes", "method", (("Bytes", "file"),), "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."),
@@ -2057,6 +2089,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity."),
         BuiltinMemberSpec("setAppName", "void", "method", (("string", "name"),), "Sets the display name shown for the application in system menus and chrome. May be called before or after `GUI.initialize()`."),
+        BuiltinMemberSpec("preferToolkit", "void", "method", (("string", "name"),), "Names the native toolkit the app would rather use where the platform has several (`qt` or `gtk` on Linux, `winui` or `win32` on Windows). It applies at `GUI.initialize()`, after the `BTRC_UI_TOOLKIT` environment variable and the user's own setting; when the toolkit cannot start, the platform's automatic choice follows (`ToolkitChoice`). Ignored where the platform has one toolkit."),
+        BuiltinMemberSpec("toolkit", "string", "method", (), "The native toolkit the application runs on: `appkit`, `uikit`, `android` or `dom` where the platform has one; `qt`, `gtk` or `wayland` on Linux and `winui` or `win32` on Windows."),
+        BuiltinMemberSpec("toolkitReason", "string", "method", (), "Why the application runs on `toolkit()`, such as `automatic: XDG_CURRENT_DESKTOP=GNOME` or `BTRC_UI_TOOLKIT=qt`, followed by the toolkits that could not start."),
         BuiltinMemberSpec("createWindow", "IWindow", "method", (("string", "title"), ("double", "width"), ("double", "height"),), "Creates an application-owned native window at the requested logical content size."),
         BuiltinMemberSpec("createButton", "IButton", "method", (("string", "title"),), "Creates an application-owned button with a visible title."),
         BuiltinMemberSpec("createTextField", "ITextField", "method", (("string", "text"), ("string", "placeholder"),), "Creates an editable native text field with an initial value and placeholder."),
@@ -2110,6 +2145,16 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("rasterize", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."),
         BuiltinMemberSpec("rasterizeHandle", "IImageHandle", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol and converts it into a native image handle."),
         BuiltinMemberSpec("badge", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "background"), ("RGBA", "foreground"), ("double", "cornerRadius"),), "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."),
+    )),
+    ("ToolkitChoice", (
+        BuiltinMemberSpec("qtDesktops", "Vector<string>", "method", (), "The desktops whose own toolkit is Qt."),
+        BuiltinMemberSpec("isQtDesktop", "bool", "method", (("string", "desktop"), ("bool", "kdeSession"),), "Whether a desktop is built on Qt."),
+        BuiltinMemberSpec("automatic", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "desktop"), ("bool", "kdeSession"),), "The toolkits a platform tries when nobody chose one."),
+        BuiltinMemberSpec("only", "string", "method", (("string", "os"),), "The one toolkit of a platform that has only one."),
+        BuiltinMemberSpec("order", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "environmentChoice"), ("string", "userChoice"), ("string", "appChoice"), ("string", "desktop"), ("bool", "kdeSession"),), "The selection rule."),
+        BuiltinMemberSpec("userSettingsPath", "string", "method", (), "Where the user's toolkit choice is read from."),
+        BuiltinMemberSpec("userChoice", "string", "method", (), "The user's toolkit choice."),
+        BuiltinMemberSpec("current", "Vector<ToolkitCandidate>", "method", (("string", "os"), ("string", "appChoice"),), "The rule applied to this process: its environment, the user's settings and the app's preference."),
     )),
     ("TrayItemPeers", (
         BuiltinMemberSpec("supported", "bool", "method", (), "Whether this target has a status area for applications."),
@@ -2198,6 +2243,31 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("EmbeddedWeb", (
         BuiltinMemberSpec("install", "void", "method", (), "Installs the embedded web provider used by the native UI facade."),
         BuiltinMemberSpec("create", "IWebView", "method", (), "Creates a web view through the installed embedded web provider."),
+    )),
+    ("PrefabLibrary", (
+        BuiltinMemberSpec("all", "Vector<IUIPrefab>", "method", (), "The built-in prefabs, in documentation order."),
+        BuiltinMemberSpec("addAll", "void", "method", (), "Registers every built-in prefab under its name, replacing any registered under the same name."),
+        BuiltinMemberSpec("removeAll", "void", "method", (), "Unregisters the built-in prefabs."),
+    )),
+    ("PrefabEditing", (
+        BuiltinMemberSpec("dropLast", "string", "method", (("string", "text"),), "Text without its last character, keeping UTF-8 whole."),
+    )),
+    ("PrefabShortcuts", (
+        BuiltinMemberSpec("use", "void", "method", (("CommandKeymap", "keymap"),), "Shows the chords `keymap` binds in prefab tooltips and accessibility hints."),
+        BuiltinMemberSpec("of", "string", "method", (("string", "command"),), "The chord bound to a command."),
+        BuiltinMemberSpec("tooltip", "string", "method", (("string", "title"), ("string", "command"),), "A control's tooltip: its title, and the command's chord when one is bound."),
+    )),
+    ("ThemedPaint", (
+        BuiltinMemberSpec("color", "Float4", "method", (("ThemeTokens", "tokens"), ("string", "token"),), "A colour token."),
+        BuiltinMemberSpec("radius", "float", "method", (("ThemeTokens", "tokens"), ("string", "token"),), "A corner radius token."),
+        BuiltinMemberSpec("control", "void", "method", (("UIRenderCommandBuffer", "commands"), ("BoundingBox", "box"), ("ThemeTokens", "tokens"), ("bool", "pressed"), ("bool", "enabled"), ("bool", "accent"), ("int", "z"),), "Fills a control's box: the accent when `accent`, otherwise the control colour, darker while pressed, with the border colour around it; a disabled control is drawn faded."),
+        BuiltinMemberSpec("text", "void", "method", (("UIRenderCommandBuffer", "commands"), ("UILayoutArena", "layout"), ("UIId", "id"), ("ThemeTokens", "tokens"), ("string", "token"), ("int", "z"),), "Draws the text of a text element."),
+        BuiltinMemberSpec("focus", "void", "method", (("UIRenderCommandBuffer", "commands"), ("BoundingBox", "box"), ("ThemeTokens", "tokens"), ("int", "z"),), "Draws a focus ring around a box."),
+        BuiltinMemberSpec("body", "UITextStyle", "method", (("float", "size"),), "A text element's style at the body size."),
+    )),
+    ("ThemedKeys", (
+        BuiltinMemberSpec("pressed", "bool", "method", (("AppKeyboardEvent", "event"), ("AppKeyCode", "key"),), "Whether an event presses `key`."),
+        BuiltinMemberSpec("activates", "bool", "method", (("AppKeyboardEvent", "event"),), "Whether an event presses Space or Return, which activate a control."),
     )),
     ("UIColors", (
         BuiltinMemberSpec("rgba", "Float4", "method", (("int", "red"), ("int", "green"), ("int", "blue"), ("int", "alpha"),), "A colour from 8-bit components."),

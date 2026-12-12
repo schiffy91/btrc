@@ -1,4 +1,6 @@
 /* Exercise the common GUI shim exactly as ShimWindow and its views use it. */
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include <assert.h>
 #include <stdio.h>

@@ -1,3 +1,4 @@
+#include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 #include <hidsdi.h>
 #include <hidpi.h>

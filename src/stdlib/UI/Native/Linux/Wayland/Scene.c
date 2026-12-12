@@ -1,6 +1,7 @@
 /* Ordered placements share the window's coordinate system with pointer
  * input, captures and GPU children. A hole clears all earlier placements
  * in that rectangle and exposes the underlying GPU scene. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "ButtonHost.h"
 #include "Accessibility.h"
 #include "Client.h"
@@ -53,7 +54,7 @@ struct BtrcShimControl {
     int width;
     int height;
     void *externalState;
-    const BtrcExternalControlMethods *externalMethods;
+    const BtrcShimExternalMethods *externalMethods;
     BtrcShimWindow *externalWindow;
     int externalX, externalY, externalWidth, externalHeight;
     double externalScale;
@@ -224,7 +225,7 @@ void btrcShimControlDestroy(BtrcShimControl *control) {
     }
 }
 
-BtrcShimControl *btrcExternalControlCreate(unsigned int id, void *state, const BtrcExternalControlMethods *methods) {
+BtrcShimControl *btrcShimExternalCreate(unsigned int id, void *state, const BtrcShimExternalMethods *methods) {
     BtrcShimControl *control = createControl(EXTERNAL, id);
     if (!control) { return NULL; }
     control->externalState = state;
@@ -232,15 +233,15 @@ BtrcShimControl *btrcExternalControlCreate(unsigned int id, void *state, const B
     return control;
 }
 
-void *btrcExternalControlState(BtrcShimControl *control) {
+void *btrcShimExternalState(BtrcShimControl *control) {
     return control && control->type == EXTERNAL && !control->closed ? control->externalState : NULL;
 }
 
-void btrcExternalControlMarkDirty(BtrcShimControl *control) {
+void btrcShimExternalMarkDirty(BtrcShimControl *control) {
     if (control && !control->closed) { btrcWaylandControlChanged(control); }
 }
 
-void btrcExternalControlPushText(BtrcShimControl *control, unsigned int type, int data, const char *text) {
+void btrcShimExternalPushText(BtrcShimControl *control, unsigned int type, int data, const char *text) {
     if (!control || control->closed || control->type != EXTERNAL) { return; }
     BtrcShimWindow *w = control->externalWindow;
     if (!w) {
@@ -257,6 +258,13 @@ void btrcExternalControlPushText(BtrcShimControl *control, unsigned int type, in
     };
     btrcWaylandQueueEvent(w->native->display, event);
     btrcWaylandDisplayWake(w->native->display);
+}
+
+/* This toolkit draws every control itself and shows no GTK widget. */
+bool btrcShimExternalAdoptWidget(BtrcShimControl *control, void *widget) {
+    (void)control;
+    (void)widget;
+    return false;
 }
 
 BtrcShimControl *btrcWaylandAdoptDrawn(unsigned id, void *state, const BtrcWaylandDrawnMethods *methods) {

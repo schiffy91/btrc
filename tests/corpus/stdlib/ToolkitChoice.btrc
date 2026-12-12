@@ -1,0 +1,43 @@
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.ToolkitChoice;
+
+class Names {
+	class string of(Vector<ToolkitCandidate> order) {
+		Vector<string> names = [];
+		for candidate in order { names.push(candidate.name); }
+		return names.join(",");
+	}
+}
+
+int main() {
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "KDE")) == "qt,gtk,wayland");
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "ubuntu:GNOME")) == "gtk,qt,wayland");
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "X-Cinnamon")) == "gtk,qt,wayland");
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "lxqt")) == "qt,gtk,wayland");
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "", true)) == "qt,gtk,wayland");
+	Expect.isTrue(Names.of(ToolkitChoice.order("linux", "", "", "", "")) == "gtk,qt,wayland");
+	Expect.isTrue(ToolkitChoice.order("linux", "", "", "", "KDE").get(0).reason == "automatic: XDG_CURRENT_DESKTOP=KDE");
+	print("PASS: Linux picks Qt on Qt desktops and GTK elsewhere, then the other, then Wayland");
+
+	Expect.isTrue(Names.of(ToolkitChoice.order("windows", "", "", "", "")) == "winui,win32");
+	Expect.isTrue(Names.of(ToolkitChoice.order("macos", "", "", "", "")) == "appkit");
+	Expect.isTrue(Names.of(ToolkitChoice.order("ios", "", "", "", "")) == "uikit");
+	Expect.isTrue(Names.of(ToolkitChoice.order("android", "", "", "", "")) == "android");
+	Expect.isTrue(Names.of(ToolkitChoice.order("web", "", "", "", "")) == "dom");
+	print("PASS: Windows tries WinUI 3 then Win32; other platforms have one toolkit");
+
+	var forced = ToolkitChoice.order("linux", " qt ", "gtk", "wayland", "GNOME");
+	Expect.isTrue(forced.length == 1 && forced.get(0).name == "qt" && forced.get(0).strict && forced.get(0).reason == "BTRC_UI_TOOLKIT=qt");
+	var user = ToolkitChoice.order("linux", "", "wayland", "qt", "GNOME");
+	Expect.isTrue(Names.of(user) == "wayland,qt,gtk");
+	Expect.isTrue(!user.get(0).strict && user.get(0).reason == "the user's ui.toml" && user.get(1).reason == "the app's preference");
+	Expect.isTrue(Names.of(ToolkitChoice.order("windows", "", "", "win32", "")) == "win32,winui");
+	print("PASS: the environment is strict and alone; the user's then the app's choice come first, each toolkit once");
+
+	Expect.isTrue(ToolkitChoice.userSettingsPath().endsWith("ui.toml"));
+	GUI.preferToolkit("gtk");
+	GUI.preferToolkit("");
+	print("PASS: the user's settings path and the app preference before initialization");
+	return 0;
+}

@@ -314,6 +314,12 @@ name = "mix.order"
 needs = "web"
 operations = []
 
+[[case]]
+name = "toolkit.report"
+operations = [
+  "GUI.toolkit", "GUI.toolkitReason", "GUI.preferToolkit"
+]
+
 # The windows that run a loop of their own. `modal` is a probe that can
 # answer one from beside the program.
 

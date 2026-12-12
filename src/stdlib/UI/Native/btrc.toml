@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["AccessibilityBridge", "AccessibilityTree", "ActionMailbox", "App", "BackgroundDispatch", "Canvas2D", "Canvas2DView", "Clipboard", "ContextInteraction", "ContinuousGesture", "ControlEvents", "FilmstripScrubber", "GPUFrameStream", "GUICaptureLayer", "IApplication", "IButton", "ICanvas2DView", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IMaterialView", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "ITrayItem", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MaterialView", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "ShapeDistance", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TextInputBridge", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
+exports = ["AccessibilityBridge", "AccessibilityTree", "ActionMailbox", "App", "BackgroundDispatch", "Canvas2D", "Canvas2DView", "Clipboard", "ContextInteraction", "ContinuousGesture", "ControlEvents", "FilmstripScrubber", "GPUFrameStream", "GUICaptureLayer", "IApplication", "IButton", "ICanvas2DView", "IClipboard", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IMaterialView", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "ITrayItem", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MaterialView", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "ShapeDistance", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TextInputBridge", "ToolkitChoice", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "ViewportMetrics", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -243,6 +243,13 @@ modules = ["Shim.Shim"]
 os = ["linux"]
 
 [[native.sources]]
+path = "Linux/PortalParent.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.PortalDirectoryPickerProvider"]
+os = ["linux"]
+
+[[native.sources]]
 path = "Linux/Wayland/Scene.c"
 language = "c"
 standard = "c11"
@@ -351,7 +358,7 @@ os = ["linux"]
 path = "Linux/Wayland/Surface.c"
 language = "c"
 standard = "c11"
-modules = ["Shim.ShimSurface"]
+modules = ["Shim.ShimSurface", "Shim.Shim"]
 os = ["linux"]
 
 [[native.sources]]
@@ -1370,7 +1377,7 @@ os = ["windows"]
 path = "Windows/Win32Surface.c"
 language = "c"
 standard = "c11"
-modules = ["Shim.ShimSurface"]
+modules = ["Shim.ShimSurface", "Shim.Shim"]
 os = ["windows"]
 
 # First-party COM declarations and Evergreen WebView2 Runtime discovery.
@@ -1574,28 +1581,28 @@ header = "Shim/SharedFrame.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcShimFrameTransport", "btrcShimFrameCreate", "btrcShimFrameListen", "btrcShimFrameDisconnect", "btrcShimFramePresent", "btrcShimFrameWidth", "btrcShimFrameHeight", "btrcShimFrameAnnounce", "btrcShimFrameTakeAnnouncement"]
-os = ["ios", "android", "windows"]
+os = ["ios", "android", "windows", "linux"]
 
 [[native.sources]]
 path = "Windows/Win32SharedFrame.c"
 language = "c"
 standard = "c11"
-modules = ["Shim.ShimSharedFrameView"]
+modules = ["Shim.ShimSharedFrameView", "Shim.Shim"]
 os = ["windows"]
 
 [[native.libraries]]
 name = "d3d11"
-modules = ["Shim.ShimSharedFrameView"]
+modules = ["Shim.ShimSharedFrameView", "Shim.Shim"]
 os = ["windows"]
 
 [[native.libraries]]
 name = "dxgi"
-modules = ["Shim.ShimSharedFrameView"]
+modules = ["Shim.ShimSharedFrameView", "Shim.Shim"]
 os = ["windows"]
 
 [[native.libraries]]
 name = "dxguid"
-modules = ["Shim.ShimSharedFrameView"]
+modules = ["Shim.ShimSharedFrameView", "Shim.Shim"]
 os = ["windows"]
 
 [[native.sources]]
@@ -1750,6 +1757,46 @@ path = "Shim/Menu.c"
 language = "c"
 standard = "c11"
 modules = ["Shim.Shim"]
+os = ["linux", "windows", "android", "ios"]
+
+# Toolkit selection (docs/design/native-and-themed-ui.md, section 8). Linux
+# and Windows choose a toolkit when the program starts and reach it through
+# the dispatcher; the linked-in one is a table over the existing backend.
+[[native.sources]]
+path = "Shim/ShimDispatch.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["linux", "windows"]
+
+[[native.sources]]
+path = "Linux/Wayland/Toolkit.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["linux"]
+
+[[native.sources]]
+path = "Windows/Win32Toolkit.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
+[[native.sources]]
+path = "Shim/ShimSingleToolkit.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["android", "ios"]
+
+[[native.bindings]]
+module = "Shim.ShimToolkits"
+header = "Shim/ShimSelection.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcShimToolkitUse", "btrcShimToolkitName", "btrcShimToolkitBuiltin", "btrcShimToolkitError", "btrcShimToolkitHas"]
+read-only-borrows = ["btrcShimToolkitUse.name", "btrcShimToolkitHas.family"]
 os = ["linux", "windows", "android", "ios"]
 
 [[package.providers]]
@@ -2036,7 +2083,7 @@ os = ["linux", "ios"]
 
 [[native.libraries]]
 name = "dl"
-modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication"]
+modules = ["UITelemetry", "UIAppDriver", "Shim.ShimApplication", "Shim.Shim"]
 os = ["linux", "ios", "android"]
 
 [[native.libraries]]
@@ -2320,7 +2367,7 @@ read-only-borrows = ["btrcShimCanvasImage.rgba"]
 os = ["ios", "android", "windows", "linux"]
 
 [[native.sources]]
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 path = "Canvas2DList.c"
 language = "c"
 standard = "c11"
@@ -2328,14 +2375,14 @@ os = ["ios", "android", "windows", "linux"]
 
 # Linux: the provider's own rasterizer draws the list into memory once; the scene composes those pixels.
 [[native.sources]]
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 path = "Canvas2DRaster.c"
 language = "c"
 standard = "c11"
 os = ["linux"]
 
 [[native.sources]]
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 path = "Linux/Wayland/Canvas2D.c"
 language = "c"
 standard = "c11"
@@ -2366,7 +2413,7 @@ os = ["android"]
 
 # Windows: Direct2D and DirectWrite replay the drawing in the control's own window.
 [[native.sources]]
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 path = "Windows/Win32Canvas2D.c"
 language = "c"
 standard = "c11"
@@ -2374,12 +2421,12 @@ os = ["windows"]
 
 [[native.libraries]]
 name = "d2d1"
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 os = ["windows"]
 
 [[native.libraries]]
 name = "dwrite"
-modules = ["Shim.ShimCanvas2DView"]
+modules = ["Shim.ShimCanvas2DView", "Shim.Shim"]
 os = ["windows"]
 
 # Web: a <canvas> whose 2D context replays the drawing; the page keeps it and redraws on resize.
@@ -2476,7 +2523,7 @@ standard = "c11"
 os = ["ios"]
 
 [[native.sources]]
-modules = ["Shim.ShimMaterialView"]
+modules = ["Shim.ShimMaterialView", "Shim.Shim"]
 path = "Linux/Wayland/Material.c"
 language = "c"
 standard = "c11"
@@ -2503,3 +2550,33 @@ path = "MacOS/AppKitMaterial.m"
 language = "objective-c"
 standard = "c11"
 os = ["macos"]
+
+# The Linux toolkit modules (docs/design/native-and-themed-ui.md, section 8):
+# shared libraries the link plan builds beside the program, which the shim's
+# dispatcher loads at run time. A host without a module's packages builds
+# the program without that module.
+[[native.toolkits]]
+name = "gtk"
+os = ["linux"]
+modules = ["Shim.Shim"]
+language = "c"
+standard = "c11"
+sources = [
+	"Toolkits/GTK/Toolkit.c", "Toolkits/GTK/Window.c", "Toolkits/GTK/Canvas.c", "Toolkits/GTK/Controls.c", "Toolkits/GTK/Surface.c",
+	"Toolkits/GTK/Menus.c", "Toolkits/GTK/Dialogs.c", "Toolkits/GTK/Drawing.c", "Toolkits/GTK/SharedFrame.c", "Toolkits/GTK/External.c",
+	"Toolkits/GTK/Portal.c",
+]
+pkg-config = ["gtk4", "libadwaita-1", "wayland-client"]
+libraries = ["m"]
+
+[[native.toolkits]]
+name = "qt"
+os = ["linux"]
+modules = ["Shim.Shim"]
+language = "c++"
+standard = "c++20"
+sources = [
+	"Toolkits/Qt/Toolkit.cpp", "Toolkits/Qt/Window.cpp", "Toolkits/Qt/Controls.cpp", "Toolkits/Qt/Menus.cpp", "Toolkits/Qt/Dialogs.cpp",
+	"Toolkits/Qt/Wayland.cpp", "Toolkits/Qt/Drawing.cpp", "Toolkits/Qt/SharedFrame.cpp", "Toolkits/Qt/External.cpp",
+]
+pkg-config = ["Qt6Widgets", "wayland-client"]

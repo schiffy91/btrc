@@ -4,6 +4,7 @@
  * pixels with the controls around it every time it presents the window.
  * The drawing is rasterized again only when it, the control's size or the
  * backing scale changes. */
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Drawn.h"
 #include "ButtonHost.h"
 #include "../../Canvas2DRaster.h"

@@ -15,6 +15,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Cursor.h"
 #include <stdlib.h>
 #include <sys/mman.h>

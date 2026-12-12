@@ -1,5 +1,7 @@
 /* Count complete software frames submitted by the scene while forwarding
  * every submission to the real Wayland window. */
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include <assert.h>
 #include <string.h>

@@ -1,0 +1,40 @@
+/* The process's shim toolkit (ShimSelection.h): chosen once, before the
+ * shim starts, by trying ToolkitChoice's candidates in order. */
+import Library.Core.Text.Strings;
+import Library.Core.Collections.Vector;
+import Library.UI.Native.ToolkitChoice;
+
+class ShimToolkits {
+	class string why = "";
+
+	class string name() { return Strings.copy((char*)btrcShimToolkitName()); }
+
+	class string builtin() { return Strings.copy((char*)btrcShimToolkitBuiltin()); }
+
+	/* Whether the first-party toolkit linked into the program runs, the one
+	 * whose platform-specific services (Wayland's AT-SPI, alerts, portals and
+	 * shared frames) the package's Linux modules speak to directly. */
+	class bool firstParty() {
+		string chosen = ShimToolkits.name();
+		return chosen.isEmpty() || chosen == ShimToolkits.builtin();
+	}
+
+	class bool has(string family) { return btrcShimToolkitHas(family); }
+
+	/* Chooses the toolkit unless one was chosen; throws when none starts. */
+	class void choose(string os, string appChoice) {
+		if (!ShimToolkits.name().isEmpty()) { return; }
+		Vector<string> failures = [];
+		for candidate in ToolkitChoice.current(os, appChoice) {
+			if (btrcShimToolkitUse(candidate.name)) {
+				string tried = failures.isEmpty() ? "" : f" ({failures.join("; ")})";
+				ShimToolkits.why = candidate.reason + tried;
+				return;
+			}
+			string error = Strings.copy((char*)btrcShimToolkitError());
+			if (candidate.strict) { throw f"{candidate.reason}: {error}"; }
+			failures.push(f"{candidate.name}: {error}");
+		}
+		throw f"No native toolkit can start: {failures.join("; ")}";
+	}
+}

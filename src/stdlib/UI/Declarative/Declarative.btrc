@@ -1,4 +1,4 @@
-//! Imports the retained declarative UI builders, reactive bindings, window lifecycle and JSON template loader.
+//! Imports the retained declarative UI builders, reactive bindings, window lifecycle, JSON and TOML template loaders, and prefabs.
 //!
 //! @example Build a declarative mixer tree
 //! ```btrc
@@ -17,9 +17,14 @@
 
 import Library.UI.Declarative.AdaptiveLayout;
 import Library.UI.Declarative.AdaptivePresets;
+import Library.UI.Declarative.TOMLPrefab;
+import Library.UI.Declarative.ThemedPrefabHost;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPrefabRegistry;
+import Library.UI.Declarative.UIPresentation;
 import Library.UI.Declarative.UITOMLTemplate;
 import Library.UI.Declarative.UITemplate;
 import Library.UI.Declarative.UIWindow;

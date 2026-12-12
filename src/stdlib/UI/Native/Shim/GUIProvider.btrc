@@ -16,6 +16,9 @@ import Library.UI.Native.Shim.ShimImageView;
 import Library.UI.Native.Shim.ShimSymbols;
 import Library.UI.Native.Shim.DialogPump;
 import Library.UI.Fonts.TextRun;
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.Shim.ShimToolkits;
+import Library.System.Platform;
 
 /* Private package implementation for every platform whose toolkit is
  * reached through the shim (Shim.h): the native services behind the GUI
@@ -30,12 +33,18 @@ class GUIProvider {
 
 	class IApplication createApplication(int workCapacity) {
 		if (!GUIProvider.toolkitReady) {
+			ShimToolkits.choose(Platform.osName().toLower(), GUIApplicationSlot.toolkitPreference);
 			if (!btrcShimInit()) { throw "Cannot initialize native windowing: " + Strings.copy((char*)btrcShimError()); }
 			ShimFeatures.initialize();
 			GUIProvider.toolkitReady = true;
 		}
 		return ShimApplication(workCapacity);
 	}
+
+	/* The chosen toolkit, and why; "" before the application starts. */
+	class string toolkitName() { return ShimToolkits.name(); }
+
+	class string toolkitReason() { return ShimToolkits.why; }
 
 	class AppTouchCapability touchCapability() {
 		int bits = btrcShimTouchCapability();

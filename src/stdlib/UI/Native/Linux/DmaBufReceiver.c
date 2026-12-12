@@ -1,3 +1,5 @@
+/* Plain C11 that also compiles as C++, so a toolkit module written in C++
+ * builds it into itself (Toolkits/Qt/SharedFrame.cpp). */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -14,7 +16,11 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#ifdef __cplusplus
+static_assert(sizeof(BtrcDmaBufHeader) == 64, "DMA-BUF header size");
+#else
 _Static_assert(sizeof(BtrcDmaBufHeader) == 64, "DMA-BUF header size");
+#endif
 struct BtrcDmaBufReceiver {
     int socket;
     pid_t producer;
@@ -24,7 +30,7 @@ struct BtrcDmaBufReceiver {
 
 BtrcDmaBufReceiver* btrcDmaBufListen(int producerPid) {
     if (producerPid <= 0) { return NULL; }
-    BtrcDmaBufReceiver* receiver = calloc(1, sizeof *receiver);
+    BtrcDmaBufReceiver* receiver = (BtrcDmaBufReceiver*)calloc(1, sizeof *receiver);
     if (!receiver) { return NULL; }
     receiver->producer = producerPid;
     receiver->socket = -1;
@@ -67,7 +73,7 @@ void btrcDmaBufRelease(BtrcDmaBufFrame* frame) {
 static bool completedBuffer(int fd) {
     struct dma_buf_export_sync_file sync = { .flags = DMA_BUF_SYNC_READ, .fd = -1 };
     if (ioctl(fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &sync) < 0) { return false; }
-    struct pollfd fence = { .fd = sync.fd, .events = POLLIN };
+    struct pollfd fence = { sync.fd, POLLIN, 0 };
     bool ready = poll(&fence, 1, 0) == 1 && (fence.revents & POLLIN) && !(fence.revents & POLLERR);
     close(sync.fd);
     return ready;
@@ -80,14 +86,19 @@ bool btrcDmaBufReceive(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
 }
 
 int btrcDmaBufTake(BtrcDmaBufReceiver* receiver, BtrcDmaBufFrame* frame) {
-    *frame = (BtrcDmaBufFrame){ .fd = {-1, -1, -1, -1} };
+    memset(&frame->header, 0, sizeof frame->header);
+    for (size_t i = 0; i < 4; ++i) { frame->fd[i] = -1; }
     union {
         struct cmsghdr align;
         char data[CMSG_SPACE(sizeof(struct ucred)) + CMSG_SPACE(4 * sizeof(int))];
     } ancillary;
     struct iovec payload = { &frame->header, sizeof frame->header };
-    struct msghdr msg = { .msg_iov = &payload, .msg_iovlen = 1,
-                          .msg_control = ancillary.data, .msg_controllen = sizeof ancillary.data };
+    struct msghdr msg;
+    memset(&msg, 0, sizeof msg);
+    msg.msg_iov = &payload;
+    msg.msg_iovlen = 1;
+    msg.msg_control = ancillary.data;
+    msg.msg_controllen = sizeof ancillary.data;
     ssize_t size = recvmsg(receiver->socket, &msg, MSG_CMSG_CLOEXEC);
     if (size < 0) { return 0; }
 

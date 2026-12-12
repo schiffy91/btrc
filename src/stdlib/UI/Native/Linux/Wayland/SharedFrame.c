@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "Client.h"
 #include "WirePrivate.h"
@@ -697,7 +698,7 @@ BtrcLinuxFrameView *btrcLinuxFrameCreate(unsigned id) {
     view->id = id;
     view->next = views;
     views = view;
-    if (!pumping) { btrcExternalControlRegisterPoller(pump, NULL); pumping = true; }
+    if (!pumping) { btrcShimExternalRegisterPoller(pump, NULL); pumping = true; }
     return view;
 }
 

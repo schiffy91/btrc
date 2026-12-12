@@ -1,0 +1,28 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_prefabs"
+exports = [
+	"ButtonPrefab",
+	"DialogPrefab",
+	"InspectorPrefab",
+	"ListPrefab",
+	"PrefabLibrary",
+	"Prefabs",
+	"PrefabSupport",
+	"SliderPrefab",
+	"SplitPrefab",
+	"TabsPrefab",
+	"TextFieldPrefab",
+	"TogglePrefab",
+	"ToolbarPrefab",
+]
+
+[dependencies]
+core = { path = "../../Core" }
+ui_declarative = { path = "../Declarative" }
+ui_interaction = { path = "../Interaction" }
+ui_layout = { path = "../Layout" }
+ui_native = { path = "../Native" }
+ui_render = { path = "../Render" }
+ui_theme = { path = "../Theme" }

@@ -10,6 +10,7 @@
  * window's scale. A child window cannot show what lies behind it, so the
  * control starts each paint from the window's background colour, as the
  * picture control does. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "Win32ShimPrivate.h"
 #include "../Shim/Canvas2D.h"
 #include "../Canvas2DList.h"

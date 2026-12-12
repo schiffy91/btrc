@@ -1,0 +1,146 @@
+//! `Inspector`: a titled panel of settings. Its `content` slot holds the
+//! fields, such as `Slider`, `Toggle` and `TextField` uses. Native mode
+//! mounts a padded column under a bold title; themed mode draws the panel
+//! on the elevated surface with a heading.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.InspectorPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(InspectorPrefab().schema()).setText("title", "Track");
+//!     	return props.text("title") == "Track" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `Inspector` prefab.
+class InspectorPrefab implements IUIPrefab {
+	/// The prefab.
+	public InspectorPrefab() {}
+
+	/// `title`, and the `content` slot.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("Inspector");
+		schema.summary = "A titled panel of settings.";
+		schema.prop(PrefabPropSpec.text("title", "Inspector").describe("The panel's heading."));
+		schema.slot("content", false);
+		return schema;
+	}
+
+	/// A padded column of the bold title and the slot's fields.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @param context the mount's lifetime
+	/// @returns the column
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		Vector<IUINode> children = [UILabel(PrefabText(props, "title")).font(15.0, true)];
+		IUINode? content = bindings.slot("content");
+		if (content != null) { children.push(content); }
+		return UIStack(true, children, 10.0, 14.0).mount(context);
+	}
+
+	/// The drawn panel.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedInspector(props, bindings); }
+
+	/// Reports a panel without a heading.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		if (props.text("title").trim().isEmpty()) { audit.report("Inspector", "has no title"); }
+	}
+}
+
+/// An inspector panel drawn from theme tokens.
+class ThemedInspector implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+
+	/// A panel for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its slot content
+	public ThemedInspector(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// A column at least 240 points wide: the heading, then the slot.
+	///
+	/// @param layout the frame's arena
+	/// @param id the panel's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		layout.open(id, UILayoutStyle.column().withPadding(14.0f).withGap(10.0f).withWidth(UISizing.fit(240.0f)));
+		layout.text(UIIds.child(id, "title"), self._props.text("title"), ThemedPaint.body(15.0f));
+		self._bindings.placeSlot(layout, UIIds.child(id, "content"), "content", true);
+		layout.close();
+	}
+
+	/// The panel's fill and border, and the heading.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self._id);
+		float radius = ThemedPaint.radius(tokens, "radius.large");
+		commands.rectangle(box, ThemedPaint.color(tokens, "surface.elevated"), radius, 0);
+		commands.border(box, ThemedPaint.color(tokens, "separator"), 1.0f, radius, 0);
+		ThemedPaint.text(commands, layout, UIIds.child(self._id, "title"), tokens, "text.primary");
+	}
+
+	/// A group named by the title, with the title as its heading.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		string title = self._props.text("title");
+		AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_GROUP, title);
+		AccessibleElements.add(tree, layout, UIIds.child(self._id, "title"), ACCESSIBLE_HEADING, title, self._id);
+	}
+
+	/// The panel takes no pointer input; its fields do.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns false
+	public bool pointer(UIId target, AppPointerEvent event) { return false; }
+
+	/// The panel takes no keys.
+	///
+	/// @param event the event
+	/// @returns false
+	public bool key(AppKeyboardEvent event) { return false; }
+
+	/// A panel edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// The panel has no actions.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns false
+	public bool perform(long long key, AccessibleAction action) { return false; }
+}

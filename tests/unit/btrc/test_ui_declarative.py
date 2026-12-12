@@ -16,14 +16,19 @@ REPOSITORY = Path(__file__).resolve().parents[3]
 DECLARATIVE_DIR = REPOSITORY / "src" / "stdlib" / "UI" / "Declarative"
 # Dependency order: a module imports only modules listed before it.
 MODULES = (
-    "UIBindings",
+    "UIPresentation",
     "AdaptiveLayout",
+    "UIBindings",
     "UINode",
     "AdaptivePresets",
     "UIWindow",
     "UI",
+    "UIPrefab",
+    "ThemedPrefabHost",
+    "UIPrefabRegistry",
     "UITOMLTemplate",
     "UITemplate",
+    "TOMLPrefab",
 )
 IMPORT_RE = re.compile(r"^import Library\.UI\.Declarative\.(\w+);$", re.MULTILINE)
 

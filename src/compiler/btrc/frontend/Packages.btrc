@@ -175,6 +175,32 @@ class FeNativeAuxiliaryExecutable {
 	}
 }
 
+/* A shim toolkit module: a shared library built beside the executable and
+ * loaded at run time (docs/design/native-and-themed-ui.md, section 8.1). */
+class FeNativeToolkit {
+	public string language;
+	public string standard;
+	public Vector<string> sources;
+	public Vector<string> pkgConfig;
+	public Vector<string> libraries;
+
+	public FeNativeToolkit(string language, string standard, Vector<string> sources, Vector<string> pkgConfig, Vector<string> libraries) {
+		self.language = language;
+		self.standard = standard;
+		self.sources = sources;
+		self.pkgConfig = pkgConfig;
+		self.libraries = libraries;
+	}
+
+	private bool same(Vector<string> left, Vector<string> right) {
+		if (left.length != right.length) { return false; }
+		for (int index = 0; index < left.length; index++) { if (left.get(index) != right.get(index)) { return false; } }
+		return true;
+	}
+
+	public bool sameIdentity(FeNativeToolkit other) { return self.language == other.language && self.standard == other.standard && self.same(self.sources, other.sources) && self.same(self.pkgConfig, other.pkgConfig) && self.same(self.libraries, other.libraries); }
+}
+
 class FeNativeDeclaration {
 	public string kind;
 	public string packageName;
@@ -187,6 +213,7 @@ class FeNativeDeclaration {
 	public Vector<string> modules;
 	public Vector<string> environments = [];
 	public FeNativeAuxiliaryExecutable? auxiliary = null;
+	public FeNativeToolkit? toolkit = null;
 
 	public FeNativeDeclaration(string kind, string packageName, string value, string detail, string language, string standard, Vector<string> operatingSystems, Vector<string> architectures, Vector<string> modules) {
 		self.kind = kind;
@@ -217,6 +244,10 @@ class FeNativeDeclaration {
 		FeNativeAuxiliaryExecutable? right = other.auxiliary;
 		if ((left == null) != (right == null)) { return false; }
 		if (left != null && right != null && !left.sameIdentity(right)) { return false; }
+		FeNativeToolkit? leftToolkit = self.toolkit;
+		FeNativeToolkit? rightToolkit = other.toolkit;
+		if ((leftToolkit == null) != (rightToolkit == null)) { return false; }
+		if (leftToolkit != null && rightToolkit != null && !leftToolkit.sameIdentity(rightToolkit)) { return false; }
 		return self.kind == other.kind && self.packageName == other.packageName && self.value == other.value && self.detail == other.detail && self.language == other.language && self.standard == other.standard && self.sameValues(self.operatingSystems, other.operatingSystems) && self.sameValues(self.architectures, other.architectures) && self.sameValues(self.environments, other.environments); }
 
 	public string sortKey() { return self.packageName + "\x1f" + self.kind + "\x1f" + self.value + "\x1f" + self.detail + "\x1f" + self.language; }
@@ -689,6 +720,7 @@ class FeManifestBlock {
 		}
 		if (key == "os" || key == "arch" || key == "env" || key == "modules") { return true; }
 		if (self.tableName == "native.auxiliary-executables") { return key == "path" || key == "kind" || key == "protocol" || key == "requires"; }
+		if (self.tableName == "native.toolkits") { return key == "name" || key == "language" || key == "standard" || key == "sources" || key == "pkg-config" || key == "libraries"; }
 		if (self.tableName == "native.sources") {
 			return key == "path" || key == "language" || key == "standard";
 		}
@@ -900,9 +932,10 @@ class FeManifestBlock {
 		return result;
 	}
 
-	private string packagePath(string root, string key, bool directory) {
-		string relative = self.requiredText(key);
-		if (PathTools.isAbsolute(relative)) {
+	private string packagePath(string root, string key, bool directory) { return self.packageRelative(root, key, self.requiredText(key), directory); }
+
+	private string packageRelative(string root, string key, string relative, bool directory) {
+		if (relative.isEmpty() || PathTools.isAbsolute(relative)) {
 			FePackageFailure.fail(f"{self.context()}.{key} must be package-relative");
 		}
 		string canonicalRoot = FeCanonicalPath.absolute(root);
@@ -2474,6 +2507,37 @@ class FeManifestBlock {
 		return binding;
 	}
 
+	/* A `[[native.toolkits]]` entry: a shim toolkit module for Linux or Windows. */
+	private FeNativeDeclaration toolkit(string root, string packageName, FeTargetSelector selector, Vector<string> modules) {
+		string name = self.requiredText("name");
+		bool validName = name.length >= 1 && name.length <= 32;
+		for (int index = 0; index < name.length; index++) { if (!((name[index] >= 'a' && name[index] <= 'z') || (name[index] >= '0' && name[index] <= '9'))) { validName = false; } }
+		if (!validName) { FePackageFailure.fail(f"{self.context()}.name must be 1 to 32 lowercase letters and digits"); }
+		bool validSystems = selector.operatingSystems.length > 0;
+		for system in selector.operatingSystems { if (system != "linux" && system != "windows") { validSystems = false; } }
+		if (!validSystems) { FePackageFailure.fail(f"{self.context()} must select os from linux and windows"); }
+		string language = self.requiredText("language");
+		string standard = self.requiredText("standard");
+		if (language != "c" && language != "c++") { FePackageFailure.fail(f"{self.context()}.language must be c or c++"); }
+		self.validateLanguage(language, standard);
+		Vector<string> relative = self.stringArray("sources", true);
+		if (relative.length == 0) { FePackageFailure.fail(f"{self.context()}.sources must name the module's sources"); }
+		Vector<string> sources = [];
+		for (int index = 0; index < relative.length; index++) {
+			string path = self.packageRelative(root, f"sources[{index}]", relative.get(index), false);
+			if (sources.contains(path)) { FePackageFailure.fail(f"{self.context()}.sources must be distinct"); }
+			sources.push(path);
+		}
+		sources.sortBy((string left, string right) => Strings.lessThan(left, right));
+		Vector<string> pkgConfig = self.stringArray("pkg-config");
+		Vector<string> libraries = self.stringArray("libraries");
+		for value in pkgConfig { if (!self.nativeName(value)) { FePackageFailure.fail(f"{self.context()}.pkg-config must be distinct names"); } }
+		for value in libraries { if (!self.nativeName(value)) { FePackageFailure.fail(f"{self.context()}.libraries must be distinct names"); } }
+		var declaration = self.selected(FeNativeDeclaration("toolkit", packageName, name, "", language, standard, selector.operatingSystems, selector.architectures, modules), selector);
+		declaration.toolkit = FeNativeToolkit(language, standard, sources, pkgConfig, libraries);
+		return declaration;
+	}
+
 	private FeNativeDeclaration selected(FeNativeDeclaration declaration, FeTargetSelector selector) {
 		declaration.environments = selector.environments;
 		return declaration;
@@ -2513,6 +2577,7 @@ class FeManifestBlock {
 			declaration.auxiliary = FeNativeAuxiliaryExecutable(kind, 1, requires);
 			return declaration;
 		}
+		if (self.tableName == "native.toolkits") { return self.toolkit(root, packageName, selector, modules); }
 		if (self.tableName == "native.sources") {
 			string language = self.requiredText("language");
 			string standard = self.requiredText("standard");
@@ -2628,7 +2693,7 @@ class FePackageManifestParser {
 		return FeManifestDependency(alias, path, git, revision);
 	}
 
-	private bool nativeTable(string name) { return name == "native.sources" || name == "native.headers" || name == "native.include-directories" || name == "native.defines" || name == "native.frameworks" || name == "native.pkg-config" || name == "native.libraries" || name == "native.bindings" || name == "native.auxiliary-executables"; }
+	private bool nativeTable(string name) { return name == "native.sources" || name == "native.headers" || name == "native.include-directories" || name == "native.defines" || name == "native.frameworks" || name == "native.pkg-config" || name == "native.libraries" || name == "native.bindings" || name == "native.auxiliary-executables" || name == "native.toolkits"; }
 
 	/* Library.TOML throws on a malformed basic string. A manifest is user
 	 * input, so that becomes a package failure, as tomllib's decode error does
@@ -3217,6 +3282,10 @@ class FeNativeLinkPlan {
 			if ((declaration.kind == "source" || declaration.kind == "header" || declaration.kind == "auxiliary-executable") && declaration.selectedFor(self.target)) {
 				paths.put(declaration.value, true);
 			}
+			FeNativeToolkit? toolkit = declaration.toolkit;
+			if (toolkit != null && declaration.selectedFor(self.target)) {
+				for source in toolkit.sources { paths.put(source, true); }
+			}
 		}
 		return paths.keys();
 	}
@@ -3447,6 +3516,37 @@ class FeNativeLinkPlan {
 			record.set("path", JSONValue.makeString(declaration.value));
 			result.push(record);
 			index++;
+		}
+		return result;
+	}
+
+	/* Shim toolkit modules (docs/design/native-and-themed-ui.md, 8.1),
+	 * present exactly when a selected package declares one. */
+	private JSONValue toolkitRecords() {
+		Vector<FeNativeDeclaration> ordered = [];
+		for item in self.declarations { if (item.toolkit != null && item.selectedFor(self.target)) { ordered.push(item); } }
+		ordered.sortBy((FeNativeDeclaration left, FeNativeDeclaration right) => Strings.lessThan(left.value, right.value));
+		JSONValue result = JSONValue.makeArray();
+		for (int index = 0; index < ordered.length; index++) {
+			FeNativeDeclaration item = ordered.get(index);
+			if (index > 0 && ordered.get(index - 1).value == item.value) { FePackageFailure.fail("a program must select each toolkit module once"); }
+			FeNativeToolkit? toolkit = item.toolkit;
+			if (toolkit == null) { continue; }
+			JSONValue record = JSONValue.makeObject();
+			record.set("language", JSONValue.makeString(toolkit.language));
+			JSONValue libraries = JSONValue.makeArray();
+			for name in toolkit.libraries { libraries.push(JSONValue.makeString(name)); }
+			record.set("libraries", libraries);
+			record.set("name", JSONValue.makeString(item.value));
+			record.set("package", JSONValue.makeString(item.packageName));
+			JSONValue packages = JSONValue.makeArray();
+			for name in toolkit.pkgConfig { packages.push(JSONValue.makeString(name)); }
+			record.set("pkg-config", packages);
+			JSONValue sources = JSONValue.makeArray();
+			for path in toolkit.sources { sources.push(JSONValue.makeString(path)); }
+			record.set("sources", sources);
+			record.set("standard", JSONValue.makeString(toolkit.standard));
+			result.push(record);
 		}
 		return result;
 	}
@@ -3749,6 +3849,8 @@ class FeNativeLinkPlan {
 		if (!self.stdlibArchiveDirectory.isEmpty()) { root.set("stdlib-archive", JSONValue.makeString(self.stdlibArchiveDirectory)); }
 		root.set("target", self.targetRecord());
 		root.set("toolchain", self.toolchainRecord());
+		JSONValue toolkits = self.toolkitRecords();
+		if (toolkits.length > 0) { root.set("toolkits", toolkits); }
 		root.set("units", self.unitRecords());
 		return root.stringify() + "\n";
 	}

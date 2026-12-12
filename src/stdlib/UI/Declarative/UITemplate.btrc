@@ -173,10 +173,10 @@ class UITemplateTextSegment {
 /// Evaluates pre-parsed template text segments inside `ReactiveScope` so bound cells patch in O(1).
 class UITemplateTextProvider implements IStringProvider {
 	private Vector<UITemplateTextSegment> _segments;
-	private UITemplateBindings _bindings;
+	private IUITemplateBindingSource _bindings;
 
 	/// Creates a reactive text provider over pre-parsed template segments.
-	public UITemplateTextProvider(Vector<UITemplateTextSegment> segments, UITemplateBindings bindings) {
+	public UITemplateTextProvider(Vector<UITemplateTextSegment> segments, IUITemplateBindingSource bindings) {
 		self._segments = segments;
 		self._bindings = bindings;
 	}
@@ -218,24 +218,6 @@ class UITemplateTextProvider implements IStringProvider {
 			sb.append(f"{{{seg.value}}}");
 		}
 		return sb.toString();
-	}
-}
-
-/// Reads a bound `StateCell<bool>` inside `ReactiveScope` for template visibility, progress or enabled flags.
-class UITemplateBoolCellProvider implements IBoolProvider {
-	private StateCell<bool> _cell;
-	private bool _invert;
-
-	/// Creates a boolean provider tracking `cell`, optionally negated.
-	public UITemplateBoolCellProvider(StateCell<bool> cell, bool invert = false) {
-		self._cell = cell;
-		self._invert = invert;
-	}
-
-	/// Reads the bound boolean cell and tracks it in any active `ReactiveScope`.
-	public bool get() {
-		bool value = self._cell.get();
-		return self._invert ? !value : value;
 	}
 }
 

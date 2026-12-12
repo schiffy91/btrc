@@ -1,0 +1,4 @@
+PASS: Linux picks Qt on Qt desktops and GTK elsewhere, then the other, then Wayland
+PASS: Windows tries WinUI 3 then Win32; other platforms have one toolkit
+PASS: the environment is strict and alone; the user's then the app's choice come first, each toolkit once
+PASS: the user's settings path and the app preference before initialization

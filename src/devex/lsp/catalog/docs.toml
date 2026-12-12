@@ -4257,6 +4257,26 @@ name = "source"
 doc = "The `.theme.toml` text of a built-in theme."
 
 [[members]]
+type = "ButtonPrefab"
+name = "audit"
+doc = "Reports a command that is not registered and a title that is empty."
+
+[[members]]
+type = "ButtonPrefab"
+name = "mount"
+doc = "The platform's button."
+
+[[members]]
+type = "ButtonPrefab"
+name = "schema"
+doc = "`title`, `command`, `role` (normal, primary or destructive) and `symbol`."
+
+[[members]]
+type = "ButtonPrefab"
+name = "themed"
+doc = "The drawn button."
+
+[[members]]
 type = "ButtonTypography"
 name = "borderedMaximumSize"
 doc = "The largest font a bordered button's bezel holds."
@@ -6307,6 +6327,36 @@ name = "unresolved"
 doc = "The action names a template asked for that neither the application nor the registry knows, for an audit that every control does something."
 
 [[members]]
+type = "CommandCells"
+name = "checked"
+doc = "Whether the command shows checked."
+
+[[members]]
+type = "CommandCells"
+name = "command"
+doc = "The command the prop names now."
+
+[[members]]
+type = "CommandCells"
+name = "commandEvent"
+doc = "Rereads the state after any command event."
+
+[[members]]
+type = "CommandCells"
+name = "dispose"
+doc = "Stops hearing the commands."
+
+[[members]]
+type = "CommandCells"
+name = "enabled"
+doc = "Whether the command can run now."
+
+[[members]]
+type = "CommandCells"
+name = "refresh"
+doc = "Rereads the command's state."
+
+[[members]]
 type = "CommandChannel"
 name = "answer"
 doc = "The reply fields for one request, to set beside `ok`. A JSON object with an `error` string means the request itself was wrong, and the driver answers `ok: false` with it."
@@ -6973,6 +7023,11 @@ doc = "The document, when it can give a digest; null skips the outside-change ch
 
 [[members]]
 type = "Commands"
+name = "forget"
+doc = "Removes an observer `observe` added, as when the controls showing commands unmount. An observer added twice is removed once."
+
+[[members]]
+type = "Commands"
 name = "history"
 doc = "The document's undo history."
 
@@ -7000,6 +7055,11 @@ doc = "Records that the document was saved: it is clean until the history moves 
 type = "Commands"
 name = "observe"
 doc = "Adds an observer."
+
+[[members]]
+type = "Commands"
+name = "observerCount"
+doc = "The number of observers."
 
 [[members]]
 type = "Commands"
@@ -8870,6 +8930,26 @@ doc = "Sets close-on-exec and, when asked, nonblocking mode."
 type = "DescriptorFlags"
 name = "nonblocking"
 doc = "Puts a descriptor in nonblocking mode."
+
+[[members]]
+type = "DialogPrefab"
+name = "audit"
+doc = "Reports commands that are not registered and a dialog nothing can close."
+
+[[members]]
+type = "DialogPrefab"
+name = "mount"
+doc = "A padded column of the title, the message and a row of the two buttons."
+
+[[members]]
+type = "DialogPrefab"
+name = "schema"
+doc = "`title`, `message`, `confirm`, `cancel`, `confirm_title`, `cancel_title` and `destructive`."
+
+[[members]]
+type = "DialogPrefab"
+name = "themed"
+doc = "The drawn dialog."
 
 [[members]]
 type = "DigestQuery"
@@ -15178,6 +15258,11 @@ doc = "Queues work after the requested delay in seconds and returns its cancella
 
 [[members]]
 type = "GUI"
+name = "preferToolkit"
+doc = "Names the native toolkit the app would rather use where the platform has several (`qt` or `gtk` on Linux, `winui` or `win32` on Windows). It applies at `GUI.initialize()`, after the `BTRC_UI_TOOLKIT` environment variable and the user's own setting; when the toolkit cannot start, the platform's automatic choice follows (`ToolkitChoice`). Ignored where the platform has one toolkit."
+
+[[members]]
+type = "GUI"
 name = "rasterizeText"
 doc = "Rasterizes a text run through the selected provider's text engine."
 
@@ -15225,6 +15310,16 @@ doc = "Reports whether the active GUI provider can render the named system symbo
 type = "GUI"
 name = "supportsTrayItems"
 doc = "Reports whether this platform has a status area for tray items: true on macOS, Windows and Linux. Needs no initialized application."
+
+[[members]]
+type = "GUI"
+name = "toolkit"
+doc = "The native toolkit the application runs on: `appkit`, `uikit`, `android` or `dom` where the platform has one; `qt`, `gtk` or `wayland` on Linux and `winui` or `win32` on Windows."
+
+[[members]]
+type = "GUI"
+name = "toolkitReason"
+doc = "Why the application runs on `toolkit()`, such as `automatic: XDG_CURRENT_DESKTOP=GNOME` or `BTRC_UI_TOOLKIT=qt`, followed by the toolkits that could not start."
 
 [[members]]
 type = "GUI"
@@ -19047,6 +19142,26 @@ name = "usage"
 doc = "The worker's usage, which this pool never has: the worker is the owner."
 
 [[members]]
+type = "InspectorPrefab"
+name = "audit"
+doc = "Reports a panel without a heading."
+
+[[members]]
+type = "InspectorPrefab"
+name = "mount"
+doc = "A padded column of the bold title and the slot's fields."
+
+[[members]]
+type = "InspectorPrefab"
+name = "schema"
+doc = "`title`, and the `content` slot."
+
+[[members]]
+type = "InspectorPrefab"
+name = "themed"
+doc = "The drawn panel."
+
+[[members]]
 type = "InstalledFontCatalog"
 name = "dataRoots"
 doc = "Returns the font search roots used to discover installed faces."
@@ -20207,6 +20322,16 @@ name = "toVector"
 doc = "A new vector with the elements in list order."
 
 [[members]]
+type = "ListChoice"
+name = "choose"
+doc = "Selects row `index` and runs the command with its `index` and `row`."
+
+[[members]]
+type = "ListChoice"
+name = "invoke"
+doc = "Chooses the row."
+
+[[members]]
 type = "ListNode"
 name = "copiedValue"
 doc = "The node's value, read through a call."
@@ -20220,6 +20345,36 @@ doc = "The following node, or null for the last node."
 type = "ListNode"
 name = "value"
 doc = "The element this node holds."
+
+[[members]]
+type = "ListPrefab"
+name = "audit"
+doc = "Reports a command that is not registered and a selection past the last row."
+
+[[members]]
+type = "ListPrefab"
+name = "mount"
+doc = "A column of the platform's borderless buttons, one per row."
+
+[[members]]
+type = "ListPrefab"
+name = "schema"
+doc = "`title`, `rows`, `selected` and `command`."
+
+[[members]]
+type = "ListPrefab"
+name = "themed"
+doc = "The drawn list."
+
+[[members]]
+type = "ListRowBuilder"
+name = "build"
+doc = "A borderless button choosing the row."
+
+[[members]]
+type = "ListRowTitle"
+name = "get"
+doc = "The row, after a check mark when selected."
 
 [[members]]
 type = "LocalApplicationChannelClient"
@@ -23925,6 +24080,611 @@ doc = "The index of the next byte to read."
 type = "PpmCursor"
 name = "whitespace"
 doc = "Whether a byte is PPM whitespace: a space, tab, line feed, vertical tab, form feed or carriage return."
+
+[[members]]
+type = "PrefabAudit"
+name = "clean"
+doc = "Whether nothing was found."
+
+[[members]]
+type = "PrefabAudit"
+name = "command"
+doc = "Records a problem when `name` is not a registered command."
+
+[[members]]
+type = "PrefabAudit"
+name = "commands"
+doc = "The commands actions are checked against, or null to skip that check."
+
+[[members]]
+type = "PrefabAudit"
+name = "problems"
+doc = "Each problem, as \"where: what\"."
+
+[[members]]
+type = "PrefabAudit"
+name = "report"
+doc = "Records a problem."
+
+[[members]]
+type = "PrefabBindings"
+name = "add"
+doc = "Adds content after what a slot already holds."
+
+[[members]]
+type = "PrefabBindings"
+name = "addUse"
+doc = "Adds a prefab use after what a slot already holds. In themed mode the use draws inside the enclosing prefab instead of on views of its own."
+
+[[members]]
+type = "PrefabBindings"
+name = "checked"
+doc = "Whether a command shows checked."
+
+[[members]]
+type = "PrefabBindings"
+name = "commands"
+doc = "The commands, or null where none are bound (a preview); a control whose command cannot run then shows disabled."
+
+[[members]]
+type = "PrefabBindings"
+name = "enabled"
+doc = "The state of a command for a control."
+
+[[members]]
+type = "PrefabBindings"
+name = "fill"
+doc = "Puts content in a slot."
+
+[[members]]
+type = "PrefabBindings"
+name = "filled"
+doc = "The names of the filled slots, in the order they were filled."
+
+[[members]]
+type = "PrefabBindings"
+name = "items"
+doc = "The items of a slot, in order."
+
+[[members]]
+type = "PrefabBindings"
+name = "placeSlot"
+doc = "Declares a slot's content in a themed prefab's layout: prefab uses that render themed draw in place, and other content is a leaf sized to its native views, which the host places there."
+
+[[members]]
+type = "PrefabBindings"
+name = "placer"
+doc = "Who places slot content in themed mode; the themed host sets it."
+
+[[members]]
+type = "PrefabBindings"
+name = "run"
+doc = "Invokes a command when it is registered."
+
+[[members]]
+type = "PrefabBindings"
+name = "slot"
+doc = "The content of a slot: its one node, or a row of its nodes."
+
+[[members]]
+type = "PrefabCommandAction"
+name = "invoke"
+doc = "Runs the command."
+
+[[members]]
+type = "PrefabEditing"
+name = "dropLast"
+doc = "Text without its last character, keeping UTF-8 whole."
+
+[[members]]
+type = "PrefabLibrary"
+name = "addAll"
+doc = "Registers every built-in prefab under its name, replacing any registered under the same name."
+
+[[members]]
+type = "PrefabLibrary"
+name = "all"
+doc = "The built-in prefabs, in documentation order."
+
+[[members]]
+type = "PrefabLibrary"
+name = "removeAll"
+doc = "Unregisters the built-in prefabs."
+
+[[members]]
+type = "PrefabProp"
+name = "bound"
+doc = "Whether a user bound it to a cell of theirs."
+
+[[members]]
+type = "PrefabProp"
+name = "flagCell"
+doc = "The cell of a bool prop."
+
+[[members]]
+type = "PrefabProp"
+name = "flags"
+doc = "The cell of a bool prop."
+
+[[members]]
+type = "PrefabProp"
+name = "given"
+doc = "Whether a user gave it, as a value or a binding."
+
+[[members]]
+type = "PrefabProp"
+name = "integerCell"
+doc = "The cell of an int prop."
+
+[[members]]
+type = "PrefabProp"
+name = "integers"
+doc = "The cell of an int prop."
+
+[[members]]
+type = "PrefabProp"
+name = "listCell"
+doc = "The cell of a list prop."
+
+[[members]]
+type = "PrefabProp"
+name = "lists"
+doc = "The cell of a list prop."
+
+[[members]]
+type = "PrefabProp"
+name = "numberCell"
+doc = "The cell of a number prop."
+
+[[members]]
+type = "PrefabProp"
+name = "numbers"
+doc = "The cell of a number prop."
+
+[[members]]
+type = "PrefabProp"
+name = "spec"
+doc = "The prop."
+
+[[members]]
+type = "PrefabProp"
+name = "textCell"
+doc = "The cell of a text prop."
+
+[[members]]
+type = "PrefabProp"
+name = "texts"
+doc = "The cell of a text prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "choice"
+doc = "A prop that holds one of `values`."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "command"
+doc = "A prop that names a command."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultFlag"
+doc = "The default of a bool prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultInteger"
+doc = "The default of an int prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultList"
+doc = "The default of a list prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultNumber"
+doc = "The default of a number prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultText"
+doc = "The default of a text prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "describe"
+doc = "Describes the prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "flag"
+doc = "A bool prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "integer"
+doc = "An int prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "list"
+doc = "A prop that holds a list of strings."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "name"
+doc = "The name, lowercase letters, digits and `_`, starting with a letter."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "number"
+doc = "A number prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "require"
+doc = "Makes the prop one a user must give; its default then goes unused."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "required"
+doc = "Whether a user must give it; a prop with a default need not be given."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "summary"
+doc = "One sentence for documentation and tools, or \"\"."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "symbol"
+doc = "A prop that names a system symbol."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "text"
+doc = "A string prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "token"
+doc = "A prop that names a theme token."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "type"
+doc = "What it holds."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "values"
+doc = "The values a choice prop may take, in order."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "isText"
+doc = "Whether props of `type` hold text."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "known"
+doc = "Whether `name` spells a prop type."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "name"
+doc = "The type's name."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "parse"
+doc = "The type a name spells."
+
+[[members]]
+type = "PrefabProps"
+name = "bindBool"
+doc = "Binds a bool prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindInt"
+doc = "Binds an int prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindList"
+doc = "Binds a list prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindNumber"
+doc = "Binds a number prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindText"
+doc = "Binds a text prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "carriedTo"
+doc = "These props for a new version of the prefab: each prop given here that `next` still has with the same type keeps its value or cell; the rest start at their defaults."
+
+[[members]]
+type = "PrefabProps"
+name = "cellName"
+doc = "The cell a value binds: `name` for the string `\"{name}\"`, else \"\"."
+
+[[members]]
+type = "PrefabProps"
+name = "flag"
+doc = "The value of a bool prop; read inside a reactive scope, it tracks the prop."
+
+[[members]]
+type = "PrefabProps"
+name = "integer"
+doc = "The value of an int prop."
+
+[[members]]
+type = "PrefabProps"
+name = "list"
+doc = "The value of a list prop."
+
+[[members]]
+type = "PrefabProps"
+name = "missing"
+doc = "The required props no one gave, in declaration order."
+
+[[members]]
+type = "PrefabProps"
+name = "number"
+doc = "The value of a number prop."
+
+[[members]]
+type = "PrefabProps"
+name = "patch"
+doc = "Patches these props from `next`: every prop `next` gives a value takes it, so only the controls fed by a changed prop update. A prop `next` binds takes that cell; controls hold the cell they mounted with, so a caller remounts when this returns true."
+
+[[members]]
+type = "PrefabProps"
+name = "prop"
+doc = "The live value of `name`."
+
+[[members]]
+type = "PrefabProps"
+name = "read"
+doc = "Gives props from one use in a template: every key of `use` that `reserved` does not name is a prop. A value of the prop's type is a constant; a string `\"{name}\"` binds the cell `name` of `scope`."
+
+[[members]]
+type = "PrefabProps"
+name = "schema"
+doc = "The schema the props follow."
+
+[[members]]
+type = "PrefabProps"
+name = "setBool"
+doc = "Gives a bool prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setInt"
+doc = "Gives an int prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setList"
+doc = "Gives a list prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setNumber"
+doc = "Gives a number prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setText"
+doc = "Gives a text prop (string, choice, command, token or symbol) a value."
+
+[[members]]
+type = "PrefabProps"
+name = "strings"
+doc = "The strings of a TOML array."
+
+[[members]]
+type = "PrefabProps"
+name = "text"
+doc = "The value of a text prop."
+
+[[members]]
+type = "PrefabSchema"
+name = "find"
+doc = "The prop named `name`."
+
+[[members]]
+type = "PrefabSchema"
+name = "findSlot"
+doc = "The slot named `name`."
+
+[[members]]
+type = "PrefabSchema"
+name = "name"
+doc = "The name templates use, PascalCase, such as \"TransportBar\"."
+
+[[members]]
+type = "PrefabSchema"
+name = "prop"
+doc = "Adds a prop."
+
+[[members]]
+type = "PrefabSchema"
+name = "props"
+doc = "The props, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "slot"
+doc = "Adds a slot."
+
+[[members]]
+type = "PrefabSchema"
+name = "slots"
+doc = "The slots, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "summary"
+doc = "One sentence for documentation and tools, or \"\"."
+
+[[members]]
+type = "PrefabSchema"
+name = "token"
+doc = "Declares a token the prefab reads."
+
+[[members]]
+type = "PrefabSchema"
+name = "tokenNames"
+doc = "The token names, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "tokens"
+doc = "The tokens it reads, each mapped to the token it falls back to."
+
+[[members]]
+type = "PrefabSchema"
+name = "validName"
+doc = "Whether `name` is a prop or slot name: a lowercase letter, then lowercase letters, digits and `_`."
+
+[[members]]
+type = "PrefabSchema"
+name = "validPrefabName"
+doc = "Whether `name` is a prefab name: an uppercase letter, then letters and digits."
+
+[[members]]
+type = "PrefabScope"
+name = "action"
+doc = "The action that runs the command `name` resolves to when invoked."
+
+[[members]]
+type = "PrefabScope"
+name = "boolCell"
+doc = "A bool prop's cell, or a cell for `enabled:<command>` or `checked:<command>`."
+
+[[members]]
+type = "PrefabScope"
+name = "command"
+doc = "The command an action runs: the value of a command prop of that name, or the name itself."
+
+[[members]]
+type = "PrefabScope"
+name = "commandEvent"
+doc = "Rereads the flags after any command event."
+
+[[members]]
+type = "PrefabScope"
+name = "commands"
+doc = "What the body's actions run, or null."
+
+[[members]]
+type = "PrefabScope"
+name = "contextActionHandler"
+doc = "Props hold no context menu handlers."
+
+[[members]]
+type = "PrefabScope"
+name = "dispose"
+doc = "Stops hearing the commands."
+
+[[members]]
+type = "PrefabScope"
+name = "doubleCell"
+doc = "A number prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "evaluateTextOnce"
+doc = "Text with `{prop}` read once."
+
+[[members]]
+type = "PrefabScope"
+name = "intCell"
+doc = "An int prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "makeTextProvider"
+doc = "Text with `{prop}` and `{prop:%}` read reactively."
+
+[[members]]
+type = "PrefabScope"
+name = "props"
+doc = "The use's props."
+
+[[members]]
+type = "PrefabScope"
+name = "refresh"
+doc = "Rereads every command flag the body showed."
+
+[[members]]
+type = "PrefabScope"
+name = "stringCell"
+doc = "A text prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "stringListCell"
+doc = "A list prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "transformHandler"
+doc = "Props hold no gesture handlers."
+
+[[members]]
+type = "PrefabScopeAction"
+name = "invoke"
+doc = "Invokes the command when it is registered."
+
+[[members]]
+type = "PrefabShortcuts"
+name = "of"
+doc = "The chord bound to a command."
+
+[[members]]
+type = "PrefabShortcuts"
+name = "tooltip"
+doc = "A control's tooltip: its title, and the command's chord when one is bound."
+
+[[members]]
+type = "PrefabShortcuts"
+name = "use"
+doc = "Shows the chords `keymap` binds in prefab tooltips and accessibility hints."
+
+[[members]]
+type = "PrefabSlotItem"
+name = "node"
+doc = "The content as a node."
+
+[[members]]
+type = "PrefabSlotItem"
+name = "use"
+doc = "The content as a prefab use, or null when it is not one."
+
+[[members]]
+type = "PrefabSlotSpec"
+name = "name"
+doc = "The name."
+
+[[members]]
+type = "PrefabSlotSpec"
+name = "required"
+doc = "Whether every use must fill it."
+
+[[members]]
+type = "PrefabText"
+name = "get"
+doc = "The prop's text, tracked inside a reactive scope."
 
 [[members]]
 type = "PrivateDirectory"
@@ -30622,6 +31382,26 @@ name = "retire"
 doc = "Discards unused callback reservations for the interaction."
 
 [[members]]
+type = "SliderPrefab"
+name = "audit"
+doc = "Reports a command that is not registered and an empty range."
+
+[[members]]
+type = "SliderPrefab"
+name = "mount"
+doc = "The platform's slider."
+
+[[members]]
+type = "SliderPrefab"
+name = "schema"
+doc = "`title`, `value`, `minimum`, `maximum`, `step`, `command` and `argument`."
+
+[[members]]
+type = "SliderPrefab"
+name = "themed"
+doc = "The drawn slider."
+
+[[members]]
 type = "SliderRange"
 name = "maximum"
 doc = "Highest allowed value."
@@ -30800,6 +31580,26 @@ doc = "How many times the Windows provider started Winsock."
 type = "SocketPrimitives"
 name = "waitFor"
 doc = "Waits until a socket is ready for `events` or the deadline passes."
+
+[[members]]
+type = "SplitPrefab"
+name = "audit"
+doc = "Reports a width outside the range the divider allows."
+
+[[members]]
+type = "SplitPrefab"
+name = "mount"
+doc = "A row of the sidebar, at its width, and the content."
+
+[[members]]
+type = "SplitPrefab"
+name = "schema"
+doc = "`title`, `width`, `minimum` and `maximum`, and the `sidebar` and `content` slots."
+
+[[members]]
+type = "SplitPrefab"
+name = "themed"
+doc = "The drawn split."
 
 [[members]]
 type = "SplitView"
@@ -32297,6 +33097,61 @@ name = "skipSpaces"
 doc = "Moves the cursor past spaces and tabs. Internal."
 
 [[members]]
+type = "TOMLPrefab"
+name = "at"
+doc = "The value of one key of `table` itself; a key may hold dots, as `\"transport.record\"` does, so it is not read as a path."
+
+[[members]]
+type = "TOMLPrefab"
+name = "audit"
+doc = "Reports every command the body runs that is not registered."
+
+[[members]]
+type = "TOMLPrefab"
+name = "load"
+doc = "Reads a `.prefab.toml` file."
+
+[[members]]
+type = "TOMLPrefab"
+name = "mount"
+doc = "Builds the body from native views, its text and bindings reading `props` and its commands running through `bindings`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "number"
+doc = "A number as TOML writes it: the shortest decimal that reads back as the same double, always with a point, or `inf`, `-inf` or `nan`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "parse"
+doc = "Reads a prefab from text."
+
+[[members]]
+type = "TOMLPrefab"
+name = "references"
+doc = "The names a text reads with `{name}` or `{name:%}`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "schema"
+doc = "The prefab's name, props, slots and tokens."
+
+[[members]]
+type = "TOMLPrefab"
+name = "source"
+doc = "The file it was read from, or the name it was parsed under."
+
+[[members]]
+type = "TOMLPrefab"
+name = "themed"
+doc = "A file prefab has no engine renderer of its own; a themed window places its native views at its element."
+
+[[members]]
+type = "TOMLPrefab"
+name = "write"
+doc = "The prefab as `.prefab.toml` text in canonical form: `[prefab]`, one table per prop and slot, `[theme.tokens]`, then `[body]` with its keys in their original order. Parsing the text gives the same prefab."
+
+[[members]]
 type = "TOMLTable"
 name = "defineAt"
 doc = "Marks a table as defined by its own header at `line`. Internal to the parser, which calls it only on an implicit table."
@@ -32540,6 +33395,36 @@ doc = "The full key path from the document root, such as `servers.alpha.ip` or `
 type = "TOMLValue"
 name = "source"
 doc = "The name the document was parsed under: the path given to `TOMLDocument.load`, or the `source` given to `TOMLDocument.parse`."
+
+[[members]]
+type = "TabChoice"
+name = "accept"
+doc = "Chooses tab `value`."
+
+[[members]]
+type = "TabChoice"
+name = "choose"
+doc = "Selects tab `index` and runs the command with its `index` and `tab`."
+
+[[members]]
+type = "TabsPrefab"
+name = "audit"
+doc = "Reports a command that is not registered and a selection past the last tab."
+
+[[members]]
+type = "TabsPrefab"
+name = "mount"
+doc = "The platform's segmented control over the slot's content."
+
+[[members]]
+type = "TabsPrefab"
+name = "schema"
+doc = "`tabs`, `selected` and `command`, and the `content` slot."
+
+[[members]]
+type = "TabsPrefab"
+name = "themed"
+doc = "The drawn tabs."
 
 [[members]]
 type = "Tape"
@@ -33422,6 +34307,36 @@ name = "text"
 doc = "Text displayed or edited by the control."
 
 [[members]]
+type = "TextFieldPrefab"
+name = "audit"
+doc = "Reports a command that is not registered."
+
+[[members]]
+type = "TextFieldPrefab"
+name = "mount"
+doc = "The platform's text field."
+
+[[members]]
+type = "TextFieldPrefab"
+name = "schema"
+doc = "`text`, `placeholder`, `command` and `argument`."
+
+[[members]]
+type = "TextFieldPrefab"
+name = "themed"
+doc = "The drawn field."
+
+[[members]]
+type = "TextFieldSubmit"
+name = "accept"
+doc = "Runs the command with `value`."
+
+[[members]]
+type = "TextFieldSubmit"
+name = "submit"
+doc = "Runs the command with `value` in its argument."
+
+[[members]]
 type = "TextInputBridge"
 name = "activate"
 doc = "Starts receiving key presses, as when a drawn field takes focus."
@@ -33792,6 +34707,641 @@ name = "translucent"
 doc = "Whether surfaces are translucent, for a backdrop material to show through."
 
 [[members]]
+type = "ThemedButton"
+name = "describe"
+doc = "A button with the title as its label and the chord as its hint."
+
+[[members]]
+type = "ThemedButton"
+name = "emitCommands"
+doc = "The control fill, the accent for primary and destructive buttons, and the title."
+
+[[members]]
+type = "ThemedButton"
+name = "key"
+doc = "Runs the command on Space or Return."
+
+[[members]]
+type = "ThemedButton"
+name = "measure"
+doc = "A padded title, at least 28 points tall."
+
+[[members]]
+type = "ThemedButton"
+name = "perform"
+doc = "Runs the command on an assistive press."
+
+[[members]]
+type = "ThemedButton"
+name = "pointer"
+doc = "Runs the command when a press is released over the button."
+
+[[members]]
+type = "ThemedButton"
+name = "press"
+doc = "Runs the command, as a press does."
+
+[[members]]
+type = "ThemedButton"
+name = "textInput"
+doc = "A button edits no text."
+
+[[members]]
+type = "ThemedDialog"
+name = "answer"
+doc = "Runs the confirm or cancel command."
+
+[[members]]
+type = "ThemedDialog"
+name = "describe"
+doc = "A dialog named by its title, with the message as its value and the two buttons inside it."
+
+[[members]]
+type = "ThemedDialog"
+name = "emitCommands"
+doc = "The card's shadow and fill, the text, and the two buttons."
+
+[[members]]
+type = "ThemedDialog"
+name = "key"
+doc = "Return confirms; Escape cancels."
+
+[[members]]
+type = "ThemedDialog"
+name = "measure"
+doc = "A card 320 to 480 points wide: the title, the message, and the buttons at the trailing edge."
+
+[[members]]
+type = "ThemedDialog"
+name = "perform"
+doc = "Presses a button on an assistive press; cancels on an assistive cancel of the dialog."
+
+[[members]]
+type = "ThemedDialog"
+name = "pointer"
+doc = "Runs a button's command when a press is released over it."
+
+[[members]]
+type = "ThemedDialog"
+name = "textInput"
+doc = "A dialog edits no text."
+
+[[members]]
+type = "ThemedInspector"
+name = "describe"
+doc = "A group named by the title, with the title as its heading."
+
+[[members]]
+type = "ThemedInspector"
+name = "emitCommands"
+doc = "The panel's fill and border, and the heading."
+
+[[members]]
+type = "ThemedInspector"
+name = "key"
+doc = "The panel takes no keys."
+
+[[members]]
+type = "ThemedInspector"
+name = "measure"
+doc = "A column at least 240 points wide: the heading, then the slot."
+
+[[members]]
+type = "ThemedInspector"
+name = "perform"
+doc = "The panel has no actions."
+
+[[members]]
+type = "ThemedInspector"
+name = "pointer"
+doc = "The panel takes no pointer input; its fields do."
+
+[[members]]
+type = "ThemedInspector"
+name = "textInput"
+doc = "A panel edits no text."
+
+[[members]]
+type = "ThemedKeys"
+name = "activates"
+doc = "Whether an event presses Space or Return, which activate a control."
+
+[[members]]
+type = "ThemedKeys"
+name = "pressed"
+doc = "Whether an event presses `key`."
+
+[[members]]
+type = "ThemedList"
+name = "choose"
+doc = "Selects a row and runs the command with it."
+
+[[members]]
+type = "ThemedList"
+name = "describe"
+doc = "A list whose items are its rows, the selected one marked."
+
+[[members]]
+type = "ThemedList"
+name = "emitCommands"
+doc = "The list's background, the selected row's highlight and the rows' text."
+
+[[members]]
+type = "ThemedList"
+name = "key"
+doc = "Up and Down choose the row above or below."
+
+[[members]]
+type = "ThemedList"
+name = "measure"
+doc = "A column of rows at least 24 points tall and 180 wide."
+
+[[members]]
+type = "ThemedList"
+name = "perform"
+doc = "Chooses a row on an assistive press of its item."
+
+[[members]]
+type = "ThemedList"
+name = "pointer"
+doc = "Chooses the row a press is released over."
+
+[[members]]
+type = "ThemedList"
+name = "textInput"
+doc = "A list edits no text."
+
+[[members]]
+type = "ThemedPaint"
+name = "body"
+doc = "A text element's style at the body size."
+
+[[members]]
+type = "ThemedPaint"
+name = "color"
+doc = "A colour token."
+
+[[members]]
+type = "ThemedPaint"
+name = "control"
+doc = "Fills a control's box: the accent when `accent`, otherwise the control colour, darker while pressed, with the border colour around it; a disabled control is drawn faded."
+
+[[members]]
+type = "ThemedPaint"
+name = "focus"
+doc = "Draws a focus ring around a box."
+
+[[members]]
+type = "ThemedPaint"
+name = "radius"
+doc = "A corner radius token."
+
+[[members]]
+type = "ThemedPaint"
+name = "text"
+doc = "Draws the text of a text element."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "accessibleAction"
+doc = "Performs an assistive action on whichever renderer owns the element."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "build"
+doc = "Declares the prefab's elements and those of the themed uses in its slots."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "commandEvent"
+doc = "A command ran: its state may show in the prefab, so redraw."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "composeText"
+doc = "The input method's open composition, for the focused text prefab."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "describe"
+doc = "Describes the prefab and its parts to an accessibility tree, and gives the tree to the platform when it has a bridge."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "dispose"
+doc = "Stops drawing and hearing commands, and releases the platform bridges."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "focusAt"
+doc = "Gives a renderer keyboard focus, as a press on it would."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "height"
+doc = "The height the prefab measured, in points."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "inWindow"
+doc = "Starts drawing, input and accessibility once the views are in their window, which some platforms need before a view takes input."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "insertText"
+doc = "Committed text from the input method, for the focused text prefab."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "key"
+doc = "Routes a key to the renderer that has focus, while this host was the last themed host pressed."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "measure"
+doc = "Measures the prefab within an area, setting `width` and `height`."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "mount"
+doc = "Creates the views and measures the prefab within the window's content size; `inWindow` starts drawing once the views are in the window."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "mounted"
+doc = "The hosts mounted and not yet disposed, oldest first, for tests and tools that drive themed prefabs."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "name"
+doc = "The prefab's name."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "place"
+doc = "Lays out a slot: themed prefab uses in place, and other content as leaves the size of its native views."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "pointer"
+doc = "Routes a pointer event to the renderer whose element is under it; a press gives that renderer keyboard focus."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "prefab"
+doc = "The prefab's renderer."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "record"
+doc = "Records the prefab's commands, then those of the themed uses in its slots, and updates what assistive technology sees."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "scroll"
+doc = "Scroll events are not routed to prefabs."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "surface"
+doc = "The surface the prefab draws on."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "textCommand"
+doc = "An editing command, for the focused text prefab."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "tree"
+doc = "The accessibility tree of the last recorded frame."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "view"
+doc = "The GPU view, once mounted."
+
+[[members]]
+type = "ThemedPrefabHost"
+name = "width"
+doc = "The width the prefab measured, in points."
+
+[[members]]
+type = "ThemedPrefabPart"
+name = "id"
+doc = "The element the part occupies."
+
+[[members]]
+type = "ThemedPrefabPart"
+name = "prefab"
+doc = "Its renderer."
+
+[[members]]
+type = "ThemedPrefabSlotView"
+name = "key"
+doc = "The slot and item it came from, as `slot#index`."
+
+[[members]]
+type = "ThemedPrefabSlotView"
+name = "view"
+doc = "The mounted views."
+
+[[members]]
+type = "ThemedPress"
+name = "held"
+doc = "The element held down, or none."
+
+[[members]]
+type = "ThemedPress"
+name = "holds"
+doc = "Whether `id` is held down."
+
+[[members]]
+type = "ThemedPress"
+name = "layout"
+doc = "The arena the control was last laid out in."
+
+[[members]]
+type = "ThemedPress"
+name = "track"
+doc = "Follows one pointer event over a set of elements."
+
+[[members]]
+type = "ThemedPress"
+name = "within"
+doc = "Whether `target` is `id` or inside it in the last layout."
+
+[[members]]
+type = "ThemedSlider"
+name = "describe"
+doc = "A slider with its value and range."
+
+[[members]]
+type = "ThemedSlider"
+name = "emitCommands"
+doc = "The track, its filled part, and the knob at the value."
+
+[[members]]
+type = "ThemedSlider"
+name = "fraction"
+doc = "The value as a fraction of the range."
+
+[[members]]
+type = "ThemedSlider"
+name = "key"
+doc = "Right and Up raise the value a step; Left and Down lower it."
+
+[[members]]
+type = "ThemedSlider"
+name = "measure"
+doc = "The title and a track at least 140 points wide. Reading the value here redraws the slider when it changes."
+
+[[members]]
+type = "ThemedSlider"
+name = "perform"
+doc = "Steps on an assistive increment or decrement."
+
+[[members]]
+type = "ThemedSlider"
+name = "pointer"
+doc = "Pressing on the track moves the knob there and previews; dragging previews; letting go commits."
+
+[[members]]
+type = "ThemedSlider"
+name = "step"
+doc = "Steps the value and commits it."
+
+[[members]]
+type = "ThemedSlider"
+name = "textInput"
+doc = "A slider edits no text."
+
+[[members]]
+type = "ThemedSplit"
+name = "describe"
+doc = "A group for the sidebar, named by the title, and one for the content."
+
+[[members]]
+type = "ThemedSplit"
+name = "emitCommands"
+doc = "The sidebar's sunken fill, the content's fill, and the divider's line, in the accent while dragged."
+
+[[members]]
+type = "ThemedSplit"
+name = "key"
+doc = "The split takes no keys."
+
+[[members]]
+type = "ThemedSplit"
+name = "measure"
+doc = "The sidebar at its width, a six point divider, and the content taking the rest."
+
+[[members]]
+type = "ThemedSplit"
+name = "perform"
+doc = "The split has no actions."
+
+[[members]]
+type = "ThemedSplit"
+name = "pointer"
+doc = "Dragging the divider resizes the sidebar."
+
+[[members]]
+type = "ThemedSplit"
+name = "resize"
+doc = "Sets the sidebar's width, kept between the minimum and maximum."
+
+[[members]]
+type = "ThemedSplit"
+name = "textInput"
+doc = "A split edits no text."
+
+[[members]]
+type = "ThemedTabs"
+name = "choose"
+doc = "Selects a tab and runs the command with it."
+
+[[members]]
+type = "ThemedTabs"
+name = "describe"
+doc = "A tab list whose tabs mark the selected one."
+
+[[members]]
+type = "ThemedTabs"
+name = "emitCommands"
+doc = "The bar's separator, the selected tab's underline, and the titles."
+
+[[members]]
+type = "ThemedTabs"
+name = "key"
+doc = "Left and Right choose the tab before or after."
+
+[[members]]
+type = "ThemedTabs"
+name = "measure"
+doc = "A row of padded tab titles over the slot's content."
+
+[[members]]
+type = "ThemedTabs"
+name = "perform"
+doc = "Chooses a tab on an assistive press of it."
+
+[[members]]
+type = "ThemedTabs"
+name = "pointer"
+doc = "Chooses the tab a press is released over."
+
+[[members]]
+type = "ThemedTabs"
+name = "textInput"
+doc = "Tabs edit no text."
+
+[[members]]
+type = "ThemedTextField"
+name = "caret"
+doc = "The caret after the text."
+
+[[members]]
+type = "ThemedTextField"
+name = "composeText"
+doc = "Shows the open composition after the text."
+
+[[members]]
+type = "ThemedTextField"
+name = "describe"
+doc = "A text field whose value is the text."
+
+[[members]]
+type = "ThemedTextField"
+name = "emitCommands"
+doc = "The sunken box, the focus ring while focused, the text or placeholder, the composition's underline and the caret."
+
+[[members]]
+type = "ThemedTextField"
+name = "focused"
+doc = "Whether the field has focus."
+
+[[members]]
+type = "ThemedTextField"
+name = "insertText"
+doc = "Appends committed text and closes any composition."
+
+[[members]]
+type = "ThemedTextField"
+name = "key"
+doc = "Return submits; Backspace deletes a character."
+
+[[members]]
+type = "ThemedTextField"
+name = "measure"
+doc = "A box at least 180 by 26 points holding the text or the placeholder."
+
+[[members]]
+type = "ThemedTextField"
+name = "perform"
+doc = "Focuses on an assistive focus."
+
+[[members]]
+type = "ThemedTextField"
+name = "pointer"
+doc = "A press inside the field focuses it; one outside leaves it."
+
+[[members]]
+type = "ThemedTextField"
+name = "submit"
+doc = "Runs the command with the text."
+
+[[members]]
+type = "ThemedTextField"
+name = "textCommand"
+doc = "Deletes on Delete Backward and submits on a new line."
+
+[[members]]
+type = "ThemedTextField"
+name = "textInput"
+doc = "The field edits text."
+
+[[members]]
+type = "ThemedToggle"
+name = "describe"
+doc = "A switch, checked when on."
+
+[[members]]
+type = "ThemedToggle"
+name = "emitCommands"
+doc = "The track, the accent when on, the knob at the side it is on, and the title."
+
+[[members]]
+type = "ThemedToggle"
+name = "flip"
+doc = "Runs the command, or flips the value when there is none."
+
+[[members]]
+type = "ThemedToggle"
+name = "key"
+doc = "Flips on Space or Return."
+
+[[members]]
+type = "ThemedToggle"
+name = "measure"
+doc = "A 36 by 20 track and the title. Reading the value here redraws the switch when it changes."
+
+[[members]]
+type = "ThemedToggle"
+name = "on"
+doc = "Whether the switch is on: the command's checked state, or the value."
+
+[[members]]
+type = "ThemedToggle"
+name = "perform"
+doc = "Flips on an assistive press."
+
+[[members]]
+type = "ThemedToggle"
+name = "pointer"
+doc = "Flips when a press is released over the switch or its title."
+
+[[members]]
+type = "ThemedToggle"
+name = "textInput"
+doc = "A switch edits no text."
+
+[[members]]
+type = "ThemedToolbar"
+name = "describe"
+doc = "A group named by the title."
+
+[[members]]
+type = "ThemedToolbar"
+name = "emitCommands"
+doc = "The bar's fill, the separator under it, and the title."
+
+[[members]]
+type = "ThemedToolbar"
+name = "key"
+doc = "The bar takes no keys."
+
+[[members]]
+type = "ThemedToolbar"
+name = "measure"
+doc = "A row across the available width, at least 40 points tall, of the title and the slot."
+
+[[members]]
+type = "ThemedToolbar"
+name = "perform"
+doc = "The bar has no actions."
+
+[[members]]
+type = "ThemedToolbar"
+name = "pointer"
+doc = "The bar itself takes no pointer input; its controls do."
+
+[[members]]
+type = "ThemedToolbar"
+name = "textInput"
+doc = "A bar edits no text."
+
+[[members]]
 type = "ThreadId"
 name = "current"
 doc = "The thread that is running the caller."
@@ -33850,6 +35400,101 @@ doc = "Starts timing from now, discarding any earlier measurement."
 type = "Timer"
 name = "stop"
 doc = "Stops timing, so `elapsed` reports the time from `start` to this call."
+
+[[members]]
+type = "TogglePrefab"
+name = "audit"
+doc = "Reports a command that is not registered."
+
+[[members]]
+type = "TogglePrefab"
+name = "mount"
+doc = "The platform's toggle button."
+
+[[members]]
+type = "TogglePrefab"
+name = "schema"
+doc = "`title`, `command` and `value`."
+
+[[members]]
+type = "TogglePrefab"
+name = "themed"
+doc = "The drawn switch."
+
+[[members]]
+type = "ToolbarPrefab"
+name = "audit"
+doc = "Finds nothing: the controls in the slot audit themselves."
+
+[[members]]
+type = "ToolbarPrefab"
+name = "mount"
+doc = "A padded row of the title and the slot's controls."
+
+[[members]]
+type = "ToolbarPrefab"
+name = "schema"
+doc = "`title`, and the `content` slot."
+
+[[members]]
+type = "ToolbarPrefab"
+name = "themed"
+doc = "The drawn bar."
+
+[[members]]
+type = "ToolkitCandidate"
+name = "name"
+doc = "The toolkit's name, such as `gtk` or `winui`."
+
+[[members]]
+type = "ToolkitCandidate"
+name = "reason"
+doc = "Why it is tried, such as `automatic: XDG_CURRENT_DESKTOP=KDE`."
+
+[[members]]
+type = "ToolkitCandidate"
+name = "strict"
+doc = "Whether failing to start it fails initialization instead of trying the next candidate."
+
+[[members]]
+type = "ToolkitChoice"
+name = "automatic"
+doc = "The toolkits a platform tries when nobody chose one."
+
+[[members]]
+type = "ToolkitChoice"
+name = "current"
+doc = "The rule applied to this process: its environment, the user's settings and the app's preference."
+
+[[members]]
+type = "ToolkitChoice"
+name = "isQtDesktop"
+doc = "Whether a desktop is built on Qt."
+
+[[members]]
+type = "ToolkitChoice"
+name = "only"
+doc = "The one toolkit of a platform that has only one."
+
+[[members]]
+type = "ToolkitChoice"
+name = "order"
+doc = "The selection rule."
+
+[[members]]
+type = "ToolkitChoice"
+name = "qtDesktops"
+doc = "The desktops whose own toolkit is Qt."
+
+[[members]]
+type = "ToolkitChoice"
+name = "userChoice"
+doc = "The user's toolkit choice."
+
+[[members]]
+type = "ToolkitChoice"
+name = "userSettingsPath"
+doc = "Where the user's toolkit choice is read from."
 
 [[members]]
 type = "TouchCluster"
@@ -37468,6 +39113,11 @@ doc = "Most recent `ViewportMetrics` applied to this mount context, or null befo
 
 [[members]]
 type = "UIMountContext"
+name = "presentation"
+doc = "The window's presentation setting, which prefab uses that give none follow."
+
+[[members]]
+type = "UIMountContext"
 name = "registerAdaptiveTarget"
 doc = "Registers a mounted adaptive layout target to re-arrange on viewport changes."
 
@@ -37483,13 +39133,38 @@ doc = "Callback scope owning native control event registrations in this subtree.
 
 [[members]]
 type = "UIMountContext"
+name = "setPresentation"
+doc = "Sets the presentation for prefabs mounted in this context and its children."
+
+[[members]]
+type = "UIMountContext"
+name = "setThemeTokens"
+doc = "Sets the theme tokens themed prefabs draw with."
+
+[[members]]
+type = "UIMountContext"
+name = "setWindow"
+doc = "Sets the window the subtree mounts into."
+
+[[members]]
+type = "UIMountContext"
 name = "stats"
 doc = "Shared mount and patch instrumentation counters."
 
 [[members]]
 type = "UIMountContext"
+name = "themeTokens"
+doc = "The theme tokens themed prefabs draw with: the window's theme, or `studio-dark` when it gives none."
+
+[[members]]
+type = "UIMountContext"
 name = "track"
 doc = "Registers a reactive binding or sub-scope to tear down when this context disposes."
+
+[[members]]
+type = "UIMountContext"
+name = "window"
+doc = "The window the subtree mounts into, or null when mounted outside `UI.mount`. Child contexts share it."
 
 [[members]]
 type = "UIMountRegistry"
@@ -37500,6 +39175,11 @@ doc = "Mounted native buttons in mount order."
 type = "UIMountRegistry"
 name = "clear"
 doc = "Releases all retained references to mounted controls."
+
+[[members]]
+type = "UIMountRegistry"
+name = "enterWindow"
+doc = "Marks the mounted views as in their window and runs what waited."
 
 [[members]]
 type = "UIMountRegistry"
@@ -37558,6 +39238,11 @@ doc = "Registers a mounted view under an explicit string identifier."
 
 [[members]]
 type = "UIMountRegistry"
+name = "runWaiting"
+doc = "Runs what waited for the window, once the views are in it."
+
+[[members]]
+type = "UIMountRegistry"
 name = "selects"
 doc = "Mounted native selection controls in mount order."
 
@@ -37575,6 +39260,11 @@ doc = "Mounted native text fields in mount order."
 type = "UIMountRegistry"
 name = "viewById"
 doc = "Looks up a mounted native view by its `.id(...)` name, or null when absent."
+
+[[members]]
+type = "UIMountRegistry"
+name = "whenInWindow"
+doc = "Runs `item` once the views mounted with this registry are in their window: at the first flush after `enterWindow`, when the view that asked has been attached."
 
 [[members]]
 type = "UIMountStats"
@@ -37800,6 +39490,186 @@ doc = "Pointer position along the control's adjustment axis."
 type = "UIPointerSample"
 name = "extent"
 doc = "Extent of the control along the adjustment axis."
+
+[[members]]
+type = "UIPrefabMounting"
+name = "depth"
+doc = "How deep mounting is now."
+
+[[members]]
+type = "UIPrefabMounting"
+name = "enter"
+doc = "Records that `name` starts mounting."
+
+[[members]]
+type = "UIPrefabMounting"
+name = "leave"
+doc = "Records that the innermost prefab finished mounting."
+
+[[members]]
+type = "UIPrefabNode"
+name = "bindings"
+doc = "The commands and slot content this use gives."
+
+[[members]]
+type = "UIPrefabNode"
+name = "dispose"
+doc = "Stops following the registry and releases the prefab's bindings."
+
+[[members]]
+type = "UIPrefabNode"
+name = "id"
+doc = "Gives the mounted column an id `MountedWindow.viewById` finds."
+
+[[members]]
+type = "UIPrefabNode"
+name = "lastError"
+doc = "Why the last rebuild failed."
+
+[[members]]
+type = "UIPrefabNode"
+name = "mount"
+doc = "Mounts the prefab and starts following its registration."
+
+[[members]]
+type = "UIPrefabNode"
+name = "name"
+doc = "The prefab's name."
+
+[[members]]
+type = "UIPrefabNode"
+name = "node"
+doc = "The use as a node."
+
+[[members]]
+type = "UIPrefabNode"
+name = "prefabChanged"
+doc = "Rebuilds this use when its prefab is registered anew. When the new prefab fails to mount, the old views stay and `lastError` says why."
+
+[[members]]
+type = "UIPrefabNode"
+name = "presentation"
+doc = "Sets how this use renders, over its window's and the application's setting."
+
+[[members]]
+type = "UIPrefabNode"
+name = "presentationSetting"
+doc = "The use's own presentation setting."
+
+[[members]]
+type = "UIPrefabNode"
+name = "props"
+doc = "The props this use gives."
+
+[[members]]
+type = "UIPrefabNode"
+name = "rebuilds"
+doc = "How many times the use rebuilt after its prefab was registered anew."
+
+[[members]]
+type = "UIPrefabNode"
+name = "reserved"
+doc = "The keys of a template use that are not props."
+
+[[members]]
+type = "UIPrefabNode"
+name = "themedHost"
+doc = "The host drawing this use while it renders themed."
+
+[[members]]
+type = "UIPrefabNode"
+name = "themedIn"
+doc = "This use's themed renderer when it renders themed inside an enclosing themed prefab."
+
+[[members]]
+type = "UIPrefabNode"
+name = "use"
+doc = "A use written in a template, its props read from `use` now, so a wrong prop fails as the template is built, and again from `use` each time the prefab is registered anew."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "add"
+doc = "Registers a prefab under its schema's name, replacing any prefab of that name; mounted uses of a replaced prefab rebuild."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "find"
+doc = "The prefab registered as `name`."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "forget"
+doc = "Stops telling a listener."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "listen"
+doc = "Tells `listener` whenever a registered prefab is replaced."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "listenerCount"
+doc = "The number of listeners `listen` added and `forget` has not removed."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "names"
+doc = "The registered names, in the order they were first registered."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "remove"
+doc = "Unregisters `name`. Mounted uses keep the views they built."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "revision"
+doc = "How many times `name` was registered: 1 at first, one more for each replacement."
+
+[[members]]
+type = "UIPresentations"
+name = "app"
+doc = "The application's setting, native unless set."
+
+[[members]]
+type = "UIPresentations"
+name = "fonts"
+doc = "The fonts themed prefabs draw with: the ones `useFonts` gave, or the system interface font, loaded on first use. That first load reads and unpacks the font on the UI thread when the first themed prefab mounts; call `useFonts` at startup to load it before then."
+
+[[members]]
+type = "UIPresentations"
+name = "name"
+doc = "A setting's name."
+
+[[members]]
+type = "UIPresentations"
+name = "parse"
+doc = "A setting from its name."
+
+[[members]]
+type = "UIPresentations"
+name = "read"
+doc = "The `presentation` key of a table, such as `[window]` or a prefab use."
+
+[[members]]
+type = "UIPresentations"
+name = "resolve"
+doc = "The setting a prefab use renders with."
+
+[[members]]
+type = "UIPresentations"
+name = "setApp"
+doc = "Sets the application's setting, which windows and prefab uses that give none follow. Prefabs mounted after the call follow it."
+
+[[members]]
+type = "UIPresentations"
+name = "surface"
+doc = "A surface for themed content, drawing with `fonts()`. The first one loads the font on the UI thread unless `useFonts` gave it already."
+
+[[members]]
+type = "UIPresentations"
+name = "useFonts"
+doc = "Sets the fonts themed prefabs draw with."
 
 [[members]]
 type = "UIProgress"
@@ -39638,8 +41508,18 @@ doc = "Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optio
 
 [[members]]
 type = "UITOMLDocument"
+name = "buildWidget"
+doc = "Builds one widget. A `preset = \"slot\"` widget shows what `fills` holds for its slot."
+
+[[members]]
+type = "UITOMLDocument"
 name = "buildWindowSpec"
 doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support."
+
+[[members]]
+type = "UITOMLDocument"
+name = "fragment"
+doc = "A document with no window or layout, for building widgets on their own, as a prefab builds its body."
 
 [[members]]
 type = "UITOMLDocument"
@@ -39710,6 +41590,16 @@ doc = "The document's theme: the `[theme]` table over the built-in theme `[windo
 type = "UITOMLDocument"
 name = "themeTokens"
 doc = "The tokens of the document's theme."
+
+[[members]]
+type = "UITOMLDocument"
+name = "useCommands"
+doc = "Gives the prefabs this document uses the commands their actions run."
+
+[[members]]
+type = "UITOMLDocument"
+name = "widget"
+doc = "Parses one widget table, such as a prefab's `[body]`."
 
 [[members]]
 type = "UITOMLDocument"
@@ -39943,6 +41833,11 @@ doc = "Font size in points (`0.0` = default)."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "gap"
+doc = "Space between the children of a `row` or `column`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "gestures"
 doc = "Declared portable gestures (for example `[\"pan_2d\", \"pinch_zoom\", \"context_action\"]`)."
 
@@ -39993,6 +41888,11 @@ doc = "Short label for form fields, sliders, or toggles."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "location"
+doc = "Where the widget was written, for messages."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "maxValue"
 doc = "Slider maximum bound."
 
@@ -40013,8 +41913,18 @@ doc = "Monospaced digits flag (`mono_digits = true`)."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "name"
+doc = "The preset as written, before lowercasing; a prefab's PascalCase name."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "options"
 doc = "Option titles for `segmented` or `select` or `tabbed_dock`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "pad"
+doc = "Padding around the children of a `row` or `column`."
 
 [[members]]
 type = "UITOMLWidgetSpec"
@@ -40055,6 +41965,16 @@ doc = "Optional nested inspector sections when inline `preset = \"inspector_form
 type = "UITOMLWidgetSpec"
 name = "selectedIndex"
 doc = "Optional static initial selection index."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "slot"
+doc = "The prefab slot this widget fills, inside a prefab use's `items`, or the slot a `preset = \"slot\"` widget shows, inside a prefab's body."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "source"
+doc = "The table the widget was parsed from, which a prefab reads its props from."
 
 [[members]]
 type = "UITOMLWidgetSpec"
@@ -41893,6 +43813,16 @@ doc = "Registers a callback invoked when the user requests closing the window."
 
 [[members]]
 type = "UIWindowSpec"
+name = "presentation"
+doc = "How the window's prefabs render when a use gives no setting of its own."
+
+[[members]]
+type = "UIWindowSpec"
+name = "presentationSetting"
+doc = "The window's presentation setting."
+
+[[members]]
+type = "UIWindowSpec"
 name = "rootNode"
 doc = "Optional declarative root body configured on this specification."
 
@@ -41910,6 +43840,11 @@ doc = "Applies studio design tokens (`studio-dark` or `studio-light`) and sets m
 type = "UIWindowSpec"
 name = "themeName"
 doc = "Configures window-level theme name (`\"studio-dark\"` or `\"studio-light\"`)."
+
+[[members]]
+type = "UIWindowSpec"
+name = "themeTokens"
+doc = "The theme `theme` or `themeName` gave, which themed prefabs draw with."
 
 [[members]]
 type = "UIWindowSpec"

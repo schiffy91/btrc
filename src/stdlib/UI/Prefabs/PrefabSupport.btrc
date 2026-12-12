@@ -1,0 +1,309 @@
+//! What the built-in prefabs share: command state as cells for native
+//! controls, actions that run a command prop, the theme's colours and
+//! shapes for themed drawing, and the press tracking themed controls use.
+//!
+//! @example
+//!     import Library.Core.Commands;
+//!     import Library.Core.Commands.Command;
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.PrefabSupport;
+//!
+//!     int main() {
+//!     	var schema = PrefabSchema("Probe").prop(PrefabPropSpec.command("command", "app.quit"));
+//!     	var cells = CommandCells(PrefabProps(schema), "command", PrefabBindings(Commands()));
+//!     	bool disabled = !cells.enabled.get();
+//!     	cells.dispose();
+//!     	return disabled ? 0 : 1;
+//!     }
+
+import Library.Core.Commands;
+import Library.Core.Commands.Command;
+import Library.Core.Data.JSON;
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.CommandBindings;
+import Library.UI.Layout;
+import Library.UI.Native.App;
+import Library.UI.Render.UIRenderCommand;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The enabled and checked state of the command a prefab's command prop
+/// names, as cells native controls bind, kept current while mounted.
+class CommandCells implements ICommandObserver, IUIDisposable {
+	/// Whether the command can run now.
+	public StateCell<bool> enabled = new StateCell<bool>(false);
+	/// Whether the command shows checked.
+	public StateCell<bool> checked = new StateCell<bool>(false);
+	private PrefabProps _props;
+	private string _prop;
+	private PrefabBindings _bindings;
+	private bool _observing = false;
+
+	/// Cells for the command `props` names in `prop`.
+	///
+	/// @param props the use's props
+	/// @param prop the command prop
+	/// @param bindings the use's commands
+	public CommandCells(PrefabProps props, string prop, PrefabBindings bindings) {
+		self._props = props;
+		self._prop = prop;
+		self._bindings = bindings;
+		self.refresh();
+		var commands = bindings.commands;
+		if (commands != null) {
+			commands.observe(self);
+			self._observing = true;
+		}
+	}
+
+	/// The command the prop names now.
+	///
+	/// @returns its name, or ""
+	public string command() { return self._props.prop(self._prop).texts().peek(); }
+
+	/// Rereads the command's state.
+	public void refresh() {
+		string name = self.command();
+		bool enabled = self._bindings.enabled(name);
+		bool checked = self._bindings.checked(name);
+		if (self.enabled.peek() != enabled) { self.enabled.set(enabled); }
+		if (self.checked.peek() != checked) { self.checked.set(checked); }
+	}
+
+	/// Rereads the state after any command event.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) { self.refresh(); }
+
+	/// Stops hearing the commands.
+	public void dispose() {
+		var commands = self._bindings.commands;
+		if (commands != null && self._observing) { commands.forget(self); }
+		self._observing = false;
+	}
+}
+
+/// Runs the command a prefab's command prop names when it fires, so a
+/// prop that changes takes effect at once.
+class PrefabCommandAction implements IUIAction {
+	private PrefabProps _props;
+	private string _prop;
+	private PrefabBindings _bindings;
+	private JSONValue? _args;
+
+	/// The action for the command `props` names in `prop`.
+	///
+	/// @param props the use's props
+	/// @param prop the command prop
+	/// @param bindings the use's commands
+	/// @param args the command's arguments, or null
+	public PrefabCommandAction(PrefabProps props, string prop, PrefabBindings bindings, JSONValue? args = null) {
+		self._props = props;
+		self._prop = prop;
+		self._bindings = bindings;
+		self._args = args;
+	}
+
+	/// Runs the command.
+	public void invoke() { self._bindings.run(self._props.text(self._prop), self._args); }
+}
+
+/// Reads a prop's text cell, so a native label or title follows it.
+class PrefabText implements IStringProvider {
+	private StateCell<string> _cell;
+
+	/// A provider over a text prop.
+	///
+	/// @param props the use's props
+	/// @param prop the text prop
+	public PrefabText(PrefabProps props, string prop) { self._cell = props.prop(prop).texts(); }
+
+	/// The prop's text, tracked inside a reactive scope.
+	///
+	/// @returns the text
+	public string get() { return self._cell.get(); }
+}
+
+/// Text editing helpers for themed text prefabs.
+class PrefabEditing {
+	/// Text without its last character, keeping UTF-8 whole.
+	///
+	/// @param text the text
+	/// @returns the text with one character fewer, or "" for ""
+	class string dropLast(string text) {
+		int end = text.length - 1;
+		while (end > 0 && ((int)text.charAt(end) & 0xC0) == 0x80) { end--; }
+		return end <= 0 ? "" : text.substring(0, end);
+	}
+}
+
+/// The keymap whose chords prefabs show next to their commands.
+class PrefabShortcuts {
+	private class CommandKeymap? _keymap = null;
+
+	/// Shows the chords `keymap` binds in prefab tooltips and accessibility
+	/// hints.
+	///
+	/// @param keymap the application's keymap
+	class void use(CommandKeymap keymap) { PrefabShortcuts._keymap = keymap; }
+
+	/// The chord bound to a command.
+	///
+	/// @param command the command
+	/// @returns the chord, as "Primary+K", or "" when none is bound or no
+	/// keymap was given
+	class string of(string command) {
+		var keymap = PrefabShortcuts._keymap;
+		if (keymap == null || command.isEmpty()) { return ""; }
+		return keymap.shortcut(command);
+	}
+
+	/// A control's tooltip: its title, and the command's chord when one is
+	/// bound.
+	///
+	/// @param title the title
+	/// @param command the command
+	/// @returns the tooltip
+	class string tooltip(string title, string command) {
+		string chord = PrefabShortcuts.of(command);
+		return chord.isEmpty() ? title : f"{title} ({chord})";
+	}
+}
+
+/// The theme's colours and shapes for themed prefabs.
+class ThemedPaint {
+	/// A colour token.
+	///
+	/// @param tokens the theme
+	/// @param token the token, as "control.background"
+	/// @returns the colour
+	class Float4 color(ThemeTokens tokens, string token) { return tokens.color(token).toFloat4(); }
+
+	/// A corner radius token.
+	///
+	/// @param tokens the theme
+	/// @param token the token, as "radius.medium"
+	/// @returns the radius in points
+	class float radius(ThemeTokens tokens, string token = "radius.medium") { return (float)tokens.number(token); }
+
+	/// Fills a control's box: the accent when `accent`, otherwise the
+	/// control colour, darker while pressed, with the border colour around
+	/// it; a disabled control is drawn faded.
+	///
+	/// @param commands the frame's commands
+	/// @param box the control's box
+	/// @param tokens the theme
+	/// @param pressed whether it is held down
+	/// @param enabled whether it can be used
+	/// @param accent whether it is the primary control
+	/// @param z its layer
+	class void control(UIRenderCommandBuffer commands, BoundingBox box, ThemeTokens tokens, bool pressed, bool enabled, bool accent = false, int z = 1) {
+		float radius = ThemedPaint.radius(tokens);
+		Float4 fill = ThemedPaint.color(tokens, accent ? "accent.primary" : (pressed ? "control.pressed" : "control.background"));
+		if (accent && pressed) { fill = UIColors.withAlpha(fill, 0.8f); }
+		if (!enabled) { fill = UIColors.withAlpha(fill, fill.w * 0.5f); }
+		commands.rectangle(box, fill, radius, z);
+		if (!accent) { commands.border(box, ThemedPaint.color(tokens, "control.border"), 1.0f, radius, z); }
+	}
+
+	/// Draws the text of a text element.
+	///
+	/// @param commands the frame's commands
+	/// @param layout the solved arena
+	/// @param id the text element
+	/// @param tokens the theme
+	/// @param token the colour token
+	/// @param z its layer
+	class void text(UIRenderCommandBuffer commands, UILayoutArena layout, UIId id, ThemeTokens tokens, string token, int z = 2) {
+		int element = layout.find(id);
+		if (element >= 0) { commands.textElement(layout, element, ThemedPaint.color(tokens, token), z); }
+	}
+
+	/// Draws a focus ring around a box.
+	///
+	/// @param commands the frame's commands
+	/// @param box the focused box
+	/// @param tokens the theme
+	/// @param z its layer
+	class void focus(UIRenderCommandBuffer commands, BoundingBox box, ThemeTokens tokens, int z = 3) {
+		BoundingBox ring = BoundingBoxes.of(box.x - 2.0f, box.y - 2.0f, box.width + 4.0f, box.height + 4.0f);
+		commands.border(ring, ThemedPaint.color(tokens, "control.focus"), 2.0f, ThemedPaint.radius(tokens) + 2.0f, z);
+	}
+
+	/// A text element's style at the body size.
+	///
+	/// @param size the size in points
+	/// @returns the style, on one line
+	class UITextStyle body(float size = 13.0f) { return UITextStyle(size).withWrap(UI_TEXT_WRAP_NONE); }
+}
+
+/// Which element of a themed control the pointer went down on, so a
+/// release over the same element activates it.
+class ThemedPress {
+	/// The element held down, or none.
+	public UIId held = UIIds.none();
+	/// The arena the control was last laid out in.
+	public UILayoutArena? layout = null;
+
+	/// An empty press tracker.
+	public ThemedPress() {}
+
+	/// Whether `target` is `id` or inside it in the last layout.
+	///
+	/// @param target the element under the pointer
+	/// @param id the control's element
+	/// @returns true when it is
+	public bool within(UIId target, UIId id) {
+		if (UIIds.same(target, id)) { return true; }
+		var layout = self.layout;
+		if (layout == null) { return false; }
+		int element = layout.find(target);
+		int container = layout.find(id);
+		return element >= 0 && container >= 0 && layout.isWithin(element, container);
+	}
+
+	/// Follows one pointer event over a set of elements.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @param id the element being tracked
+	/// @returns true when the event releases a press that began on `id`
+	/// while still over it
+	public bool track(UIId target, AppPointerEvent event, UIId id) {
+		bool over = self.within(target, id);
+		if (event.action == APP_POINTER_PRESSED && over) {
+			self.held = id;
+			return false;
+		}
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) {
+			bool activates = event.action == APP_POINTER_RELEASED && over && UIIds.same(self.held, id);
+			if (UIIds.same(self.held, id)) { self.held = UIIds.none(); }
+			return activates;
+		}
+		return false;
+	}
+
+	/// Whether `id` is held down.
+	///
+	/// @param id an element
+	/// @returns true while pressed
+	public bool holds(UIId id) { return UIIds.same(self.held, id); }
+}
+
+/// Keys themed controls act on.
+class ThemedKeys {
+	/// Whether an event presses `key`.
+	///
+	/// @param event the event
+	/// @param key the key
+	/// @returns true for a press of it
+	class bool pressed(AppKeyboardEvent event, AppKeyCode key) { return event.action == APP_KEY_PRESSED && event.key == key; }
+
+	/// Whether an event presses Space or Return, which activate a control.
+	///
+	/// @param event the event
+	/// @returns true when it does
+	class bool activates(AppKeyboardEvent event) { return ThemedKeys.pressed(event, APP_KEY_SPACE) || ThemedKeys.pressed(event, APP_KEY_ENTER); }
+}

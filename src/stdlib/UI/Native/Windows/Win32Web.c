@@ -11,6 +11,7 @@
  * A view's bundle is the origin app://bundle: the scheme is registered with
  * the engine as a secure one, and every request to it is answered here from
  * the bundle's directory or files. */
+#include "../Shim/ShimBuiltinNames.h"
 #include "../Shim/ShimWeb.h"
 #include "Win32ShimPrivate.h"
 

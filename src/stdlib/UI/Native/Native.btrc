@@ -82,6 +82,36 @@ class GUI {
 		if (application != null) { application.setAppName(name); }
 	}
 
+	/// Names the native toolkit the app would rather use where the platform
+	/// has several (`qt` or `gtk` on Linux, `winui` or `win32` on Windows).
+	/// It applies at `GUI.initialize()`, after the `BTRC_UI_TOOLKIT`
+	/// environment variable and the user's own setting; when the toolkit
+	/// cannot start, the platform's automatic choice follows
+	/// (`ToolkitChoice`). Ignored where the platform has one toolkit.
+	///
+	/// @param name the toolkit's name, or "" for no preference
+	/// @throws when called after `GUI.initialize()`
+	class void preferToolkit(string name) {
+		if (GUIApplicationSlot.active != null) { throw "Choose the toolkit before GUI.initialize()"; }
+		GUIApplicationSlot.toolkitPreference = name == null ? "" : name.trim();
+	}
+
+	/// The native toolkit the application runs on: `appkit`, `uikit`,
+	/// `android` or `dom` where the platform has one; `qt`, `gtk` or
+	/// `wayland` on Linux and `winui` or `win32` on Windows.
+	///
+	/// @returns its name; "" before the first `GUI.initialize()` on Linux and
+	/// Windows
+	class string toolkit() { return GUIProvider.toolkitName(); }
+
+	/// Why the application runs on `toolkit()`, such as
+	/// `automatic: XDG_CURRENT_DESKTOP=GNOME` or
+	/// `BTRC_UI_TOOLKIT=qt`, followed by the toolkits that could not start.
+	///
+	/// @returns the reason; "" before the first `GUI.initialize()` on Linux
+	/// and Windows
+	class string toolkitReason() { return GUIProvider.toolkitReason(); }
+
 	/// Creates an application-owned native window at the requested logical content size.
 	@RequireUIThread
 	class IWindow createWindow(string title, double width, double height) { return GUIApplicationSlot.require().createWindow(title, width, height); }

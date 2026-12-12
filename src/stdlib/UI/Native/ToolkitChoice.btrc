@@ -1,0 +1,173 @@
+//! Which native toolkit a program uses where a platform has more than one:
+//! Qt 6 or GTK 4 on Linux (or the first-party Wayland toolkit), WinUI 3 or
+//! Win32 on Windows. Every other platform has one toolkit.
+//!
+//! `ToolkitChoice.order` is the selection rule as a pure function; the GUI
+//! provider tries its candidates in order when the application starts, and
+//! `GUI.toolkit()` and `GUI.toolkitReason()` report the outcome. The rule:
+//!
+//! 1. `BTRC_UI_TOOLKIT` in the environment, alone and strict: if it cannot
+//!    start, initialization fails.
+//! 2. The user's `toolkit = "..."` in `ui.toml` in their btrc configuration
+//!    directory (`$XDG_CONFIG_HOME/btrc` or `%APPDATA%\btrc`).
+//! 3. The app's preference, `GUI.preferToolkit`.
+//! 4. Automatically: on Linux Qt first on KDE, LXQt, Deepin, DDE and UKUI
+//!    desktops (or when `KDE_FULL_SESSION` is `true`), GTK first elsewhere,
+//!    then the other, then the first-party Wayland toolkit; on Windows WinUI 3,
+//!    which starts only when the Windows App SDK runtime is installed, then
+//!    Win32.
+//!
+//! @example
+//!     import Library.UI.Native.ToolkitChoice;
+//!
+//!     var order = ToolkitChoice.order("linux", "", "", "", "KDE");
+//!     if (order.get(0).name != "qt" || order.get(1).name != "gtk" || order.get(2).name != "wayland") { return 1; }
+//!     var forced = ToolkitChoice.order("windows", "win32", "winui", "", "");
+//!     if (forced.length != 1 || !forced.get(0).strict) { return 1; }
+
+import Library.Core.Data.TOML;
+import Library.System.FileSystem;
+import Library.System.Platform;
+
+/// One toolkit to try, and why it is in the list.
+class ToolkitCandidate {
+	/// The toolkit's name, such as `gtk` or `winui`.
+	public string name;
+	/// Why it is tried, such as `automatic: XDG_CURRENT_DESKTOP=KDE`.
+	public string reason;
+	/// Whether failing to start it fails initialization instead of trying
+	/// the next candidate.
+	public bool strict;
+
+	/// Makes a candidate.
+	///
+	/// @param name the toolkit's name
+	/// @param reason why it is tried
+	/// @param strict whether its failure is final
+	public ToolkitCandidate(string name, string reason, bool strict = false) {
+		self.name = name;
+		self.reason = reason;
+		self.strict = strict;
+	}
+}
+
+/// The selection rule for native toolkits.
+class ToolkitChoice {
+	/// The desktops whose own toolkit is Qt.
+	///
+	/// @returns their `XDG_CURRENT_DESKTOP` names, uppercase
+	class Vector<string> qtDesktops() { return ["KDE", "LXQT", "DEEPIN", "DDE", "UKUI"]; }
+
+	/// Whether a desktop is built on Qt.
+	///
+	/// @param desktop `XDG_CURRENT_DESKTOP`: names separated by `:`, case
+	/// ignored
+	/// @param kdeSession whether `KDE_FULL_SESSION` is `true`
+	/// @returns true for a Qt desktop
+	class bool isQtDesktop(string desktop, bool kdeSession = false) {
+		if (kdeSession) { return true; }
+		for part in Strings.split(desktop == null ? "" : desktop, ":") {
+			if (ToolkitChoice.qtDesktops().contains(part.trim().toUpper())) { return true; }
+		}
+		return false;
+	}
+
+	/// The toolkits a platform tries when nobody chose one.
+	///
+	/// @param os the target's operating system, as `Platform.osName()`
+	/// spells it in lowercase: `linux`, `windows`, `macos`, `ios`, `android`
+	/// or `web`
+	/// @param desktop `XDG_CURRENT_DESKTOP` on Linux
+	/// @param kdeSession whether `KDE_FULL_SESSION` is `true`
+	/// @returns the candidates in order
+	class Vector<ToolkitCandidate> automatic(string os, string desktop, bool kdeSession = false) {
+		Vector<ToolkitCandidate> order = [];
+		if (os == "linux") {
+			bool qt = ToolkitChoice.isQtDesktop(desktop, kdeSession);
+			string why = kdeSession ? "KDE_FULL_SESSION=true" : f"XDG_CURRENT_DESKTOP={desktop}";
+			order.push(ToolkitCandidate(qt ? "qt" : "gtk", f"automatic: {why}"));
+			order.push(ToolkitCandidate(qt ? "gtk" : "qt", "automatic: fallback"));
+			order.push(ToolkitCandidate("wayland", "automatic: fallback"));
+		} else if (os == "windows") {
+			order.push(ToolkitCandidate("winui", "automatic: WinUI 3 when the Windows App SDK runtime is installed"));
+			order.push(ToolkitCandidate("win32", "automatic: fallback"));
+		} else {
+			order.push(ToolkitCandidate(ToolkitChoice.only(os), "the platform's only toolkit"));
+		}
+		return order;
+	}
+
+	/// The one toolkit of a platform that has only one.
+	///
+	/// @param os the target's operating system in lowercase
+	/// @returns `appkit`, `uikit`, `android` or `dom`; "" for Linux and
+	/// Windows
+	class string only(string os) {
+		if (os == "macos") { return "appkit"; }
+		if (os == "ios") { return "uikit"; }
+		if (os == "android") { return "android"; }
+		if (os == "web") { return "dom"; }
+		return "";
+	}
+
+	/// The selection rule.
+	///
+	/// @param os the target's operating system in lowercase
+	/// @param environmentChoice `BTRC_UI_TOOLKIT`, or ""
+	/// @param userChoice the user's configured toolkit, or ""
+	/// @param appChoice the app's preference, or ""
+	/// @param desktop `XDG_CURRENT_DESKTOP` on Linux, or ""
+	/// @param kdeSession whether `KDE_FULL_SESSION` is `true`
+	/// @returns the candidates to try in order, each toolkit once
+	class Vector<ToolkitCandidate> order(string os, string environmentChoice, string userChoice, string appChoice, string desktop, bool kdeSession = false) {
+		if (environmentChoice != null && !environmentChoice.trim().isEmpty()) {
+			return [ToolkitCandidate(environmentChoice.trim(), f"BTRC_UI_TOOLKIT={environmentChoice.trim()}", true)];
+		}
+		Vector<ToolkitCandidate> order = [];
+		if (userChoice != null && !userChoice.trim().isEmpty()) { order.push(ToolkitCandidate(userChoice.trim(), "the user's ui.toml")); }
+		if (appChoice != null && !appChoice.trim().isEmpty()) { order.push(ToolkitCandidate(appChoice.trim(), "the app's preference")); }
+		for candidate in ToolkitChoice.automatic(os, desktop, kdeSession) { order.push(candidate); }
+		Vector<ToolkitCandidate> unique = [];
+		Vector<string> seen = [];
+		for candidate in order {
+			if (seen.contains(candidate.name)) { continue; }
+			seen.push(candidate.name);
+			unique.push(candidate);
+		}
+		return unique;
+	}
+
+	/// Where the user's toolkit choice is read from.
+	///
+	/// @returns the path of `ui.toml` in the user's btrc configuration
+	/// directory
+	class string userSettingsPath() {
+		string separator = Platform.isWindows() ? "\\" : "/";
+		return Platform.appConfigDirectory("btrc") + separator + "ui.toml";
+	}
+
+	/// The user's toolkit choice.
+	///
+	/// @returns the `toolkit` value of `userSettingsPath()`, or "" when the
+	/// file or the key is missing or the file cannot be read
+	class string userChoice() {
+		string path = ToolkitChoice.userSettingsPath();
+		try {
+			if (!FileSystem.isFile(path)) { return ""; }
+			return TOMLDocument.parse(FileSystem.readText(path), path).optionalString("toolkit", "");
+		} catch (string error) {
+			return "";
+		}
+	}
+
+	/// The rule applied to this process: its environment, the user's
+	/// settings and the app's preference.
+	///
+	/// @param os the target's operating system in lowercase
+	/// @param appChoice the app's preference, or ""
+	/// @returns the candidates to try in order
+	class Vector<ToolkitCandidate> current(string os, string appChoice) {
+		bool kde = Environment.get("KDE_FULL_SESSION", "") == "true";
+		return ToolkitChoice.order(os, Environment.get("BTRC_UI_TOOLKIT", ""), ToolkitChoice.userChoice(), appChoice, Environment.get("XDG_CURRENT_DESKTOP", ""), kde);
+	}
+}

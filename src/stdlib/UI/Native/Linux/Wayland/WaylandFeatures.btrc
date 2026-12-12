@@ -14,23 +14,36 @@ import Library.UI.Native.IFilePicker;
 import Library.UI.Native.Linux.PortalDirectoryPickerProvider;
 import Library.UI.Native.App;
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Native.Shim.ShimToolkits;
 
 import ./Accessibility.btrc;
 import ./WaylandUnicode.btrc;
 
-/* Linux's default GUI backend speaks native Wayland directly and installs
- * first-party text layout and AT-SPI accessibility on startup. */
+/* Linux's GUI services. The first-party Wayland toolkit installs its own
+ * text layout and AT-SPI accessibility and shows its own alerts; Qt and GTK
+ * bring their own, so under them only the shared font support is
+ * installed. File and folder choosers go through the desktop portal for
+ * every toolkit, parented to the window by the toolkit's portal family. */
 
 class ShimFeatures {
-	class bool fieldUsesWindowInput() { return true; }
+	class bool fieldUsesWindowInput() { return ShimToolkits.firstParty(); }
 
-	class void initialize() { WaylandUnicode.install(); SystemTextABI.install(); WaylandAccessibility.install(); }
+	class void initialize() {
+		bool firstParty = ShimToolkits.firstParty();
+		if (firstParty) { WaylandUnicode.install(); }
+		SystemTextABI.install();
+		if (firstParty) { WaylandAccessibility.install(); }
+	}
 
 	class ITextField createTextField(ShimContext context, string text, string placeholder) { return ShimTextField(context, text, placeholder); }
 
 	class ISelect createSelect(ShimContext context) { return ShimSelect(context); }
 
 	class void showAlert(BtrcShimWindow* window, string title, string message) {
+		if (!ShimToolkits.firstParty()) {
+			btrcShimWindowShowMessage(window, title, message);
+			return;
+		}
 		if (btrcWaylandShowAlert(window, title, message) == 0) { throw "Cannot display native Wayland alert"; }
 	}
 

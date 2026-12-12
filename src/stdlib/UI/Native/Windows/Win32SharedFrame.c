@@ -1,3 +1,4 @@
+#include "../Shim/ShimBuiltinNames.h"
 #include "../SharedFrameLayout.h"
 #include "Win32ShimPrivate.h"
 #include "SharedFrameDXGI.h"

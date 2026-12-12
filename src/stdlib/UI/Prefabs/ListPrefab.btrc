@@ -1,0 +1,276 @@
+//! `List`: rows of text, one of them selected. Choosing a row sets the
+//! `selected` prop and runs the `command`, if any, with the row's `index`
+//! and `row` text. Native mode mounts a column of the platform's
+//! borderless buttons; themed mode draws rows with the selection colour,
+//! and Up and Down move the selection.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Prefabs.ListPrefab;
+//!
+//!     int main() {
+//!     	var props = PrefabProps(ListPrefab().schema()).setList("rows", ["Kick", "Snare"]);
+//!     	ThemedList(props, PrefabBindings()).choose(1);
+//!     	return props.integer("selected") == 1 ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Interaction.AccessibleElements;
+import Library.UI.Layout;
+import Library.UI.Native;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Prefabs.PrefabSupport;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// The `List` prefab.
+class ListPrefab implements IUIPrefab {
+	/// The prefab.
+	public ListPrefab() {}
+
+	/// `title`, `rows`, `selected` and `command`.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() {
+		var schema = PrefabSchema("List");
+		schema.summary = "Rows of text, one of them selected.";
+		schema.prop(PrefabPropSpec.text("title", "").describe("What the list holds, for assistive technology."));
+		schema.prop(PrefabPropSpec.list("rows", []).describe("The rows."));
+		schema.prop(PrefabPropSpec.integer("selected", -1).describe("The selected row, or -1."));
+		schema.prop(PrefabPropSpec.command("command", "").describe("The command choosing a row runs, with its index and row."));
+		return schema;
+	}
+
+	/// A column of the platform's borderless buttons, one per row.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param context the mount's lifetime
+	/// @returns the column
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) { return UIForEach(props.prop("rows").lists(), ListRowBuilder(props, bindings), 2.0).mount(context); }
+
+	/// The drawn list.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @returns the renderer
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return ThemedList(props, bindings); }
+
+	/// Reports a command that is not registered and a selection past the
+	/// last row.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) {
+		audit.command("List", props.text("command"));
+		if (props.integer("selected") >= props.list("rows").length) { audit.report("List", "selects a row it does not have"); }
+	}
+}
+
+/// Chooses a list row: sets the selection and runs the command.
+class ListChoice implements IUIAction {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private int _index;
+
+	/// The choice of row `index`.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param index the row
+	public ListChoice(PrefabProps props, PrefabBindings bindings, int index) {
+		self._props = props;
+		self._bindings = bindings;
+		self._index = index;
+	}
+
+	/// Chooses the row.
+	public void invoke() { ListChoice.choose(self._props, self._bindings, self._index); }
+
+	/// Selects row `index` and runs the command with its `index` and `row`.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	/// @param index the row
+	/// @returns true when the row exists
+	class bool choose(PrefabProps props, PrefabBindings bindings, int index) {
+		Vector<string> rows = props.list("rows");
+		if (index < 0 || index >= rows.length) { return false; }
+		props.setInt("selected", index);
+		var args = JSONValue.makeObject();
+		args.set("index", JSONValue.makeInt(index));
+		args.set("row", JSONValue.makeString(rows.get(index)));
+		bindings.run(props.text("command"), args);
+		return true;
+	}
+}
+
+/// A row's title with a check mark while it is selected.
+class ListRowTitle implements IStringProvider {
+	private PrefabProps _props;
+	private string _row;
+	private int _index;
+
+	/// The title of row `index`.
+	///
+	/// @param props the use's props
+	/// @param row the row's text
+	/// @param index the row
+	public ListRowTitle(PrefabProps props, string row, int index) {
+		self._props = props;
+		self._row = row;
+		self._index = index;
+	}
+
+	/// The row, after a check mark when selected.
+	///
+	/// @returns the title
+	public string get() { return self._props.integer("selected") == self._index ? f"✓ {self._row}" : self._row; }
+}
+
+/// Builds a native list's rows.
+class ListRowBuilder implements IUIStringItemBuilder {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+
+	/// The builder for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ListRowBuilder(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	/// A borderless button choosing the row.
+	///
+	/// @param item the row
+	/// @param index its index
+	/// @returns the button
+	public IUINode build(string item, int index) { return UIButton(item, ListChoice(self._props, self._bindings, index)).bordered(false).titleFn(ListRowTitle(self._props, item, index)); }
+}
+
+/// A list drawn from theme tokens.
+class ThemedList implements IThemedPrefab {
+	private PrefabProps _props;
+	private PrefabBindings _bindings;
+	private UIId _id = UIIds.none();
+	private ThemedPress _press = ThemedPress();
+	private int _rows = 0;
+	private int _selected = -1;
+
+	/// A list for one use.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands
+	public ThemedList(PrefabProps props, PrefabBindings bindings) {
+		self._props = props;
+		self._bindings = bindings;
+	}
+
+	private UIId row(int index) { return UIIds.child(self._id, "row", index); }
+
+	/// A column of rows at least 24 points tall and 180 wide.
+	///
+	/// @param layout the frame's arena
+	/// @param id the list's element
+	public void measure(UILayoutArena layout, UIId id) {
+		self._id = id;
+		self._press.layout = layout;
+		Vector<string> rows = self._props.list("rows");
+		self._rows = rows.length;
+		self._selected = self._props.integer("selected");
+		layout.open(id, UILayoutStyle.column().withPadding(4.0f).withGap(2.0f).withWidth(UISizing.grow(180.0f)));
+		for (int index = 0; index < rows.length; index++) {
+			UIId row = self.row(index);
+			layout.open(row, UILayoutStyle.row().withPaddingSides(8.0f, 3.0f, 8.0f, 3.0f).withSize(UISizing.grow(), UISizing.fit(24.0f)).withAlignment(UI_ALIGN_START, UI_ALIGN_CENTER));
+			layout.text(UIIds.child(row, "text"), rows.get(index), ThemedPaint.body());
+			layout.close();
+		}
+		layout.close();
+	}
+
+	/// The list's background, the selected row's highlight and the rows'
+	/// text.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's commands
+	/// @param tokens the theme
+	public void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens) {
+		BoundingBox box = layout.boxOf(self._id);
+		commands.rectangle(box, ThemedPaint.color(tokens, "surface.content"), ThemedPaint.radius(tokens), 0);
+		int selected = self._selected;
+		for (int index = 0; index < self._rows; index++) {
+			UIId row = self.row(index);
+			if (index == selected) { commands.rectangle(layout.boxOf(row), ThemedPaint.color(tokens, "selection"), ThemedPaint.radius(tokens, "radius.small"), 1); }
+			else if (self._press.holds(row)) { commands.rectangle(layout.boxOf(row), ThemedPaint.color(tokens, "control.pressed"), ThemedPaint.radius(tokens, "radius.small"), 1); }
+			ThemedPaint.text(commands, layout, UIIds.child(row, "text"), tokens, "text.primary");
+		}
+	}
+
+	/// A list whose items are its rows, the selected one marked.
+	///
+	/// @param tree the frame's description
+	/// @param layout the solved arena
+	public void describe(AccessibilityTree tree, UILayoutArena layout) {
+		if (AccessibleElements.add(tree, layout, self._id, ACCESSIBLE_LIST, self._props.text("title")) == null) { return; }
+		Vector<string> rows = self._props.list("rows");
+		int selected = self._props.integer("selected");
+		for (int index = 0; index < rows.length && index < self._rows; index++) {
+			var node = AccessibleElements.add(tree, layout, self.row(index), ACCESSIBLE_LIST_ITEM, rows.get(index), self._id);
+			if (node != null) { node.selected = index == selected; }
+		}
+	}
+
+	/// Chooses the row a press is released over.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when the event is over the list
+	public bool pointer(UIId target, AppPointerEvent event) {
+		for (int index = 0; index < self._rows; index++) {
+			if (self._press.track(target, event, self.row(index))) { self.choose(index); }
+		}
+		return self._press.within(target, self._id);
+	}
+
+	/// Up and Down choose the row above or below.
+	///
+	/// @param event the event
+	/// @returns true when the selection moved
+	public bool key(AppKeyboardEvent event) {
+		int selected = self._props.integer("selected");
+		if (ThemedKeys.pressed(event, APP_KEY_DOWN)) { return self.choose(selected + 1); }
+		if (ThemedKeys.pressed(event, APP_KEY_UP)) { return self.choose(selected < 0 ? 0 : selected - 1); }
+		return false;
+	}
+
+	/// A list edits no text.
+	///
+	/// @returns null
+	public IThemedTextInput? textInput() { return null; }
+
+	/// Chooses a row on an assistive press of its item.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when it chose one
+	public bool perform(long long key, AccessibleAction action) {
+		if (action != ACCESSIBLE_ACTION_PRESS) { return false; }
+		for (int index = 0; index < self._rows; index++) {
+			if (key == AccessibleElements.keyOf(self.row(index))) { return self.choose(index); }
+		}
+		return false;
+	}
+
+	/// Selects a row and runs the command with it.
+	///
+	/// @param index the row
+	/// @returns true when the row exists
+	public bool choose(int index) { return ListChoice.choose(self._props, self._bindings, index); }
+}

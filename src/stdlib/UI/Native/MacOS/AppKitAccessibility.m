@@ -17,13 +17,14 @@
 	double current;
 	NSString *valueText;
 	BtrcAccessibilityHost *host; /* not retained: the host outlives its elements' use */
-	NSView *view;                /* not retained: the host detaches before the view goes */
+	NSView *view;                /* not retained: the host, which retains it, clears this when it detaches */
 	NSMutableArray *kids;
 	BOOL seen;
 }
 @end
 
 @interface BtrcAccessibilityHost () {
+	/* Retained until detach, which may come after the window closed the view. */
 	NSView *_view;
 	NSMutableDictionary *_elements;
 	NSMutableArray *_roots;
@@ -174,7 +175,9 @@ static NSString *btrcAccessibilitySubrole(NSInteger kind) {
 }
 
 - (void)attachToView:(NSView *)view {
-	_view = view;
+	if (view == _view) return;
+	[_view release];
+	_view = [view retain];
 }
 
 - (id)elementForKey:(NSNumber *)key {
@@ -288,8 +291,9 @@ static NSString *btrcAccessibilitySubrole(NSInteger kind) {
 	[_actions removeAllObjects];
 	if (_view != nil) {
 		[_view setAccessibilityChildren:nil];
-		NSAccessibilityPostNotification(_view, NSAccessibilityLayoutChangedNotification);
+		if ([_view window] != nil) NSAccessibilityPostNotification(_view, NSAccessibilityLayoutChangedNotification);
 	}
+	[_view release];
 	_view = nil;
 }
 

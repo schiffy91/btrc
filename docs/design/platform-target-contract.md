@@ -597,6 +597,7 @@ Both compilers always write schema 5. Its JSON is the canonical form of today (s
 
 **Rules:**
 - `generated-units` and `emitted-units` keep their schema 2 and 4 meanings and stay optional. They are present exactly when non-empty, as today.
+- `toolkits` is optional too, present exactly when a selected package declares a `[[native.toolkits]]` module, and only for Linux and Windows rows. Each record (`language`, `libraries`, `name`, `package`, `pkg-config`, `sources`, `standard`) is a shared library the builder links beside the executable (`docs/design/native-and-themed-ui.md`, section 8.1); its sources are not program units.
 - `target` is the row identity. `environment` and `minimum` are always present, possibly empty.
 - `toolchain.target-arguments` is the row's `target_arguments`, copied.
 - `toolchain.sysroot.identity` is §3.2's identity when the compile read native headers through a sysroot, and `""` otherwise.

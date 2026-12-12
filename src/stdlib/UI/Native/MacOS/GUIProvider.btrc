@@ -23,6 +23,10 @@ import Library.Media.Image.SystemImageDecoder;
 class GUIProvider {
 	class void requireUIThread() { if (!NSThread.isMainThread()) { throw "GUI requires the main thread"; } }
 
+	class string toolkitName() { return "appkit"; }
+
+	class string toolkitReason() { return "AppKit is macOS's only native toolkit"; }
+
 	class IApplication createApplication(int workCapacity) { return MacOSApplication(workCapacity); }
 
 	/* Trackpad touches through NSTouch; a Mac has no touchscreen. */

@@ -704,6 +704,7 @@
         "tests/unit/python/test_first_party_wayland_window.py",
         "tests/unit/python/test_gui_shared_frame_view.py",
         "tests/unit/python/test_ui_drawn_wayland.py",
+        "tests/unit/python/test_ui_prefab_wayland.py",
         "tests/unit/python/test_wayland_*.py"
       ],
       "reason": "^(headless GUI sessions are Linux-only|requires Linux and the explicitly built native header reader|the native Wayland (client|transport) requires Linux|requires Linux Wayland client and compositor|the independent physical keyboard oracle requires the host xkbcommon SDK|requires the desktop's AT-SPI client library, bus launcher, and gdbus|requires Linux ELF and empty-root tools)$",
@@ -930,6 +931,18 @@
       "category": "platform",
       "covered_by": [],
       "note": "A Web compile (the WebGPU backend's checks, Library.Media.DSP for web-wasm32, and the Web FileSystem and UISurface programs) needs Emscripten's emcc with a built sysroot, and the live runs also need Chrome. The web dev shell (nix develop .#web) carries emcc and a writable EM_CACHE; the default shell and the CI images carry neither. tests/harness/webgpu_browser.py finds emcc on PATH or under EMSCRIPTEN or EMSDK, its sysroot under EM_CACHE, and Chrome at BTRC_CHROME or its usual install path."
+    },
+    {
+      "id": "toolkit-module-linux-only",
+      "files": [
+        "tests/unit/python/test_native_toolkits.py"
+      ],
+      "reason": "^requires Linux: a toolkit module is built for a Linux target$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "docs/design/native-and-themed-ui.md, 8.1: the plan builder links a [[native.toolkits]] module beside a Linux executable and the test loads it with dlopen. Both compilers' plan records and the Windows DLL build run on every host."
     }
   ]
 }

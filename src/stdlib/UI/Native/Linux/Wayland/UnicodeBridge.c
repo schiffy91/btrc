@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "UnicodeBridge.h"
 #include "../../../../Core/Text/Unicode/Grapheme.h"
 #include "../../../../Core/Text/Unicode/LineBreak.h"

@@ -56,6 +56,7 @@ UI_Material = { path = "UI/Material" }
 UI_Native = { path = "UI/Native" }
 UI_Native_Tray = { path = "UI/Native/Tray" }
 UI_Native_WebView = { path = "UI/Native/WebView" }
+UI_Prefabs = { path = "UI/Prefabs" }
 UI_Render = { path = "UI/Render" }
 UI_Scroll = { path = "UI/Scroll" }
 UI_Theme = { path = "UI/Theme" }

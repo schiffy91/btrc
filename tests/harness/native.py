@@ -793,6 +793,19 @@ class DependencyAudit:
         for record in native.get("sources", ()):
             modules = [self._module(package, module) for module in record.get("modules", ())] or [package.as_posix()]
             self._bind(files, manifest.parent / record["path"], modules, record)
+        # A toolkit module (`[[native.toolkits]]`) is a library of its own,
+        # built beside programs on its systems and loaded only when chosen:
+        # its link records and sources count under the toolkit's name.
+        for record in native.get("toolkits", ()):
+            toolkit = (package / "Toolkits" / record["name"]).as_posix()
+            for kind in ("pkg-config", "libraries", "frameworks"):
+                found.extend(
+                    self._require(toolkit, target, kind, name, f"toolkit {record['name']} in {where}")
+                    for name in record.get(kind, ())
+                    for target in self._selected(record)
+                )
+            for source in record.get("sources", ()):
+                self._bind(files, manifest.parent / source, [toolkit], record)
         for path, (modules, targets, explicit) in files.items():
             if path.is_file():
                 found.extend(

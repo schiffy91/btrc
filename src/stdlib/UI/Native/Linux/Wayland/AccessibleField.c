@@ -1,3 +1,4 @@
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Accessibility.h"
 #include "TextField.h"
 #include "EditBuffer.h"

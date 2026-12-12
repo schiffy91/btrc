@@ -1,3 +1,5 @@
+/* Calls the linked-in toolkit directly: this test links its sources without the dispatcher. */
+#include "../../../../../../src/stdlib/UI/Native/Shim/ShimBuiltinNames.h"
 #include "Windows/Win32ShimPrivate.h"
 #include "Shim/Menu.h"
 #include <assert.h>

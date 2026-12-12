@@ -1,6 +1,7 @@
 /* The desktop GUI shim owns one event loop per process. Only its wake
  * operation crosses threads, as permitted by the wire transport. */
 #define _POSIX_C_SOURCE 200809L
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Platform.h"
 #include "WaylandAlert.h"
 #include "Accessibility.h"
@@ -33,7 +34,7 @@ enum { EXTERNAL_POLLER_CAPACITY = 8 };
 static ExternalPoller externalPollers[EXTERNAL_POLLER_CAPACITY];
 static size_t externalPollerCount;
 
-void btrcExternalControlRegisterPoller(int (*poll)(void *context), void *context) {
+void btrcShimExternalRegisterPoller(int (*poll)(void *context), void *context) {
     if (!poll) { return; }
     for (size_t i = 0; i < externalPollerCount; i++) {
         if (externalPollers[i].poll == poll && externalPollers[i].context == context) { return; }

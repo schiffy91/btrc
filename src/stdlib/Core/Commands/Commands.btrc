@@ -324,6 +324,23 @@ class Commands {
 	/// @param observer who hears every event
 	public void observe(ICommandObserver observer) { self._observers.push(observer); }
 
+	/// Removes an observer `observe` added, as when the controls showing
+	/// commands unmount. An observer added twice is removed once.
+	///
+	/// @param observer the observer
+	/// @returns true when it was observing
+	public bool forget(ICommandObserver observer) {
+		int index = self._observers.indexOf(observer);
+		if (index < 0) { return false; }
+		self._observers.remove(index);
+		return true;
+	}
+
+	/// The number of observers.
+	public int observerCount {
+		get { return self._observers.length; }
+	}
+
 	/// Rereads the document's digest, as after loading it.
 	public void resetDigest() {
 		var document = self.document;
@@ -368,7 +385,9 @@ class Commands {
 		outcome.revision = self._revision;
 		var kind = outcome.kind == OUTCOME_DONE || outcome.kind == OUTCOME_PENDING ? COMMAND_EVENT_PERFORMED : COMMAND_EVENT_REJECTED;
 		var event = CommandEvent(kind, name, args ?? JSONValue.makeObject(), source, outcome);
-		for observer in self._observers { observer.commandEvent(event); }
+		Vector<ICommandObserver> observers = [];
+		for observer in self._observers { observers.push(observer); }
+		for observer in observers { observer.commandEvent(event); }
 		return outcome;
 	}
 
@@ -662,7 +681,9 @@ class Commands {
 		outcome.position = self.history.position;
 		outcome.revision = self._revision;
 		var event = CommandEvent(kind, name, JSONValue.makeNull(), source, outcome);
-		for observer in self._observers { observer.commandEvent(event); }
+		Vector<ICommandObserver> observers = [];
+		for observer in self._observers { observers.push(observer); }
+		for observer in observers { observer.commandEvent(event); }
 		return outcome;
 	}
 

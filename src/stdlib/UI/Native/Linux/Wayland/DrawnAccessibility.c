@@ -3,6 +3,7 @@
  * btrcWaylandDrawnChild, and their input-method events are the ones the
  * text-input-v3 client queues (TextInput.c). */
 #define _POSIX_C_SOURCE 200809L
+#include "../../Shim/ShimBuiltinNames.h"
 #include "Accessibility.h"
 #include "Client.h"
 #include "Platform.h"

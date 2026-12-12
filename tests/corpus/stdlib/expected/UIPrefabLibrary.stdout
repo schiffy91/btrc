@@ -1,0 +1,11 @@
+PASS: the library registers ten prefabs
+PASS: a themed button runs its command on a press, a key and an assistive press
+PASS: a themed toggle shows and runs its command, or flips its value
+PASS: a themed slider previews while dragged and commits on release, keys and assistive steps
+PASS: a themed text field takes the input method's text and submits on Return
+PASS: a themed list selects rows by pointer, key and assistive press
+PASS: themed tabs choose by pointer and arrow keys
+PASS: a themed dialog confirms and cancels through its commands
+PASS: a themed split resizes; a toolbar and an inspector draw and describe themselves
+PASS: presentation resolves from the use, the window, then the application, native by default
+PASS: list props take arrays and string list cells

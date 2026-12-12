@@ -112,9 +112,13 @@ class UI {
 			if (error != "GUI is already initialized") { throw error; }
 		}
 		var context = UIMountContext();
+		context.setPresentation(spec.presentationSetting());
+		UIThemeTokens? tokens = spec.themeTokens();
+		if (tokens != null) { context.setThemeTokens(tokens.semantic); }
 		IWindow? window = null;
 		try {
 			window = GUI.createWindow(spec.title(), spec.width(), spec.height());
+			context.setWindow(window);
 			if (spec.appearance() == UI_WINDOW_APPEARANCE_DARK) {
 				window.setDarkAppearance(true);
 			} else if (spec.appearance() == UI_WINDOW_APPEARANCE_LIGHT) {
@@ -133,6 +137,7 @@ class UI {
 				rootView = body.mount(context);
 				window.attachRoot(rootView);
 				context.flushPendingArranges();
+				context.registry().enterWindow();
 				if (context.hasAdaptiveTargets()) {
 					WindowState currentState = window.state();
 					ViewportMetrics initialMetrics = currentState.width > 0.0 && currentState.height > 0.0 ? currentState.viewportMetrics() : ViewportMetrics(spec.width(), spec.height(), 1.0, ViewportMetrics.defaultPlatformModality());

@@ -1,0 +1,163 @@
+// Prefabs mounted in a real window: a file prefab used from .ui.toml shows
+// its props, follows a bound cell in place, runs its command and shows it
+// checked; registering it again swaps the new views in and releases the
+// old bindings; a prefab whose body uses itself fails as it mounts; and a
+// reload that cannot mount keeps the old views and says why.
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative;
+import Library.UI.Declarative.TOMLPrefab;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPrefabRegistry;
+import Library.UI.Native;
+
+class Play implements ICommand {
+	public int count = 0;
+	public bool on = false;
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self.count++;
+		self.on = !self.on;
+		return CommandResult.done();
+	}
+}
+
+class PlayState implements ICheckedState {
+	private Play _play;
+	public PlayState(Play play) { self._play = play; }
+
+	public bool checked() { return self._play.on; }
+}
+
+string badge(string mark, string extra) {
+	Vector<string> lines = [
+		"[prefab]", "name = \"Badge\"", "",
+		"[props.text]", "type = \"string\"", "default = \"\"", "",
+		"[props.play]", "type = \"command\"", "default = \"transport.play\"", "",
+		extra,
+		"[slots.trailing]", "required = false", "",
+		"[body]", "preset = \"row\"", "items = [",
+		f"\t{{ preset = \"label\", text = \"{{text}}{mark}\" }},",
+		"\t{ preset = \"toggle\", label = \"Play\", command = \"play\" },",
+		"\t{ preset = \"slot\", slot = \"trailing\" },",
+		"]", "",
+	];
+	return lines.join("\n");
+}
+
+/* Activates the toggle inside the run loop, where activations are
+ * delivered, then reads the result on the next turn. */
+class Press implements IApplicationWork {
+	private IButton? _toggle;
+	private Play _play;
+	public bool activated = false;
+	public int ran = 0;
+	public string shown = "no toggle";
+	private bool _pressed = false;
+	private int _turns = 0;
+
+	public Press(IButton? toggle, Play play) {
+		self._toggle = toggle;
+		self._play = play;
+	}
+
+	public void run() {
+		var toggle = self._toggle;
+		if (toggle == null) {
+			GUI.requestQuit();
+			return;
+		}
+		if (!self._pressed) {
+			self._pressed = true;
+			self.activated = toggle.activate();
+			GUI.post(self);
+			return;
+		}
+		self._turns++;
+		if (self._play.count == 0 && self._turns < 50) {
+			GUI.post(self);
+			return;
+		}
+		self.ran = self._play.count;
+		self.shown = toggle.title();
+		GUI.requestQuit();
+	}
+}
+
+bool hasLabel(MountedWindow mounted, string text) {
+	for label in mounted.labels() {
+		if (label.text() == text) { return true; }
+	}
+	return false;
+}
+
+int main() {
+	var commands = Commands();
+	var play = Play();
+	commands.registry.add(CommandSpec.action("transport.play", "Play"), play, PlayState(play));
+	UIPrefabRegistry.add(TOMLPrefab.parse(badge("!", ""), "Badge.prefab.toml"));
+
+	var title = new StateCell<string>("One");
+	var cells = UITemplateBindings().bindString("title", title);
+	string app = "schema = 1\n[window]\ntitle = \"Prefabs\"\n[layout]\npreset = \"flow_bar\"\nitems = [\n\t{ preset = \"Badge\", id = \"badge\", text = \"{title}\", items = [{ preset = \"label\", text = \"End\", slot = \"trailing\" }] },\n]\n";
+	var doc = UITOMLDocument.parse(app, "app.ui.toml").useCommands(commands);
+	var mounted = UI.mount(doc.buildWindowSpec(cells), true);
+	bool ok = true;
+
+	if (hasLabel(mounted, "One!") && hasLabel(mounted, "End") && mounted.viewById("badge") != null) {
+		print("PASS: a .ui.toml use mounts the prefab with its props and slot");
+	} else { print("FAIL: mount"); ok = false; }
+
+	title.set("Two");
+	if (hasLabel(mounted, "Two!") && !hasLabel(mounted, "One!")) {
+		print("PASS: a bound prop patches its label in place");
+	} else { print("FAIL: patch"); ok = false; }
+
+	UIPrefabRegistry.add(TOMLPrefab.parse(badge("?", ""), "Badge.prefab.toml"));
+	title.set("Three");
+	if (hasLabel(mounted, "Three?") && hasLabel(mounted, "Two!") && !hasLabel(mounted, "Three!")) {
+		print("PASS: registering the prefab again swaps in new views and releases the old bindings");
+	} else { print("FAIL: reload"); ok = false; }
+
+	var loop = TOMLPrefab.parse("[prefab]\nname = \"Loop\"\n\n[body]\npreset = \"column\"\nitems = [{ preset = \"Loop\" }]\n", "Loop.prefab.toml");
+	UIPrefabRegistry.add(loop);
+	string error = "";
+	var context = UIMountContext();
+	try { UIPrefabNode("Loop", PrefabProps(loop.schema()), PrefabBindings()).mount(context); } catch (string message) { error = message; }
+	context.dispose();
+	if (error == "Loop.prefab.toml:6: body.items[0]: recursive prefab: Loop > Loop" && UIPrefabMounting.depth() == 0) {
+		print("PASS: a prefab whose body uses itself fails as it mounts");
+	} else { print(f"FAIL: recursion: {error}"); ok = false; }
+
+	IUIPrefab? current = UIPrefabRegistry.find("Badge");
+	if (current == null) { print("FAIL: Badge is not registered"); return 1; }
+	var code = UIPrefabNode("Badge", PrefabProps(current.schema()).setText("text", "Code"), PrefabBindings());
+	var second = UI.mount(UI.window("Prefab code", 320, 120).body(code), true);
+	UIPrefabRegistry.add(TOMLPrefab.parse(badge("#", "[props.needed]\ntype = \"string\"\nrequired = true\n"), "Badge.prefab.toml"));
+	if (hasLabel(second, "Code?") && code.rebuilds() == 0 && code.lastError() == "Badge needs needed") {
+		print("PASS: a reload that cannot mount keeps the old views and says why");
+	} else { print(f"FAIL: failed reload: {code.lastError()}"); ok = false; }
+
+	// Last, as GUI.run closes the windows when it returns.
+	IButton? toggle = null;
+	for button in mounted.buttons() {
+		if (button.title() == "Play: Off") { toggle = button; }
+	}
+	var press = Press(toggle, play);
+	GUI.post(press);
+	GUI.run();
+	if (press.activated && press.ran == 1 && press.shown == "Play: On") {
+		print("PASS: the toggle runs its command and shows it checked");
+	} else { print(f"FAIL: command: activated {press.activated}, ran {press.ran}, shows {press.shown}"); ok = false; }
+
+	second.disposeBindings();
+	second.close();
+	mounted.disposeBindings();
+	mounted.close();
+	if (UIPrefabRegistry.listenerCount() == 0) {
+		print("PASS: unmounted uses stop following the registry");
+	} else { print("FAIL: listeners"); ok = false; }
+	return ok ? 0 : 1;
+}

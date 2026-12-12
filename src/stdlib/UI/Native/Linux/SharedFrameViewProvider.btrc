@@ -2,11 +2,22 @@ import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.ISharedFrameView;
 import Library.UI.Native.Shim.ShimApplication;
 import Library.UI.Native.Linux.LinuxSharedFrameView;
+import Library.UI.Native.Shim.ShimSharedFrameView;
+import Library.UI.Native.Shim.ShimToolkits;
 
+/* Linux's shared frame views: the Wayland toolkit's own, which hands frames
+ * to the compositor on a child surface, or the shared frame family of
+ * another toolkit (Qt's, GTK's). */
 class SharedFrameViewProvider {
 	class ISharedFrameView? tryCreate() {
 		var application = (IShimApplication?)GUIApplicationSlot.require();
 		if (application == null) { throw "Shared frame views require an active Linux application"; }
+		if (!ShimToolkits.firstParty()) {
+			if (!ShimToolkits.has("sharedFrame")) { return null; }
+			var shared = ShimSharedFrameView(application.context());
+			application.adopt(shared);
+			return shared;
+		}
 		if (!LinuxSharedFrameView.supported()) { return null; }
 		var view = LinuxSharedFrameView(application.context());
 		application.adopt(view);

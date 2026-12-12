@@ -1,0 +1,475 @@
+//! The prefabs a program can name. Templates name a prefab by its schema
+//! name (`preset = "TransportBar"`); code mounts one through `UIPrefabNode`.
+//!
+//! Registering a prefab under a name already taken replaces it, which is
+//! how hot reload works: every mounted `UIPrefabNode` of that name
+//! rebuilds from the new prefab in place, and its props carry over.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIBindings;
+//!     import Library.UI.Declarative.UIPrefab;
+//!     import Library.UI.Declarative.UIPrefabRegistry;
+//!     import Library.UI.Native;
+//!
+//!     class Badge implements IUIPrefab {
+//!     	public PrefabSchema schema() { return PrefabSchema("Badge").prop(PrefabPropSpec.text("text", "")); }
+//!     	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) { return GUI.createLabel(props.text("text")); }
+//!     	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return null; }
+//!     	public void audit(PrefabProps props, PrefabAudit audit) {}
+//!     }
+//!
+//!     int main() {
+//!     	UIPrefabRegistry.add(Badge());
+//!     	bool found = UIPrefabRegistry.find("Badge") != null && UIPrefabRegistry.names().contains("Badge");
+//!     	UIPrefabRegistry.remove("Badge");
+//!     	return found && UIPrefabRegistry.find("Badge") == null ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.TOML;
+import Library.UI.Declarative.ThemedPrefabHost;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPresentation;
+import Library.UI.Native;
+
+/// Hears that a prefab was registered again, as after its file changed.
+interface IUIPrefabListener {
+	/// The prefab registered under `name` changed.
+	///
+	/// @param name the prefab's name
+	void prefabChanged(string name);
+}
+
+/// Every prefab a program registered, by name.
+class UIPrefabRegistry {
+	private class Map<string, IUIPrefab>? _prefabs = null;
+	private class Vector<string>? _names = null;
+	private class Map<string, int>? _revisions = null;
+	private class Vector<int>? _listenerIds = null;
+	private class Vector<IUIPrefabListener>? _listeners = null;
+	private class int _nextListener = 1;
+
+	private class Map<string, IUIPrefab> prefabs() {
+		var prefabs = UIPrefabRegistry._prefabs;
+		if (prefabs != null) { return prefabs; }
+		Map<string, IUIPrefab> created = {};
+		UIPrefabRegistry._prefabs = created;
+		UIPrefabRegistry._names = [];
+		UIPrefabRegistry._revisions = {};
+		UIPrefabRegistry._listenerIds = [];
+		UIPrefabRegistry._listeners = [];
+		return created;
+	}
+
+	private class Vector<string> nameList() {
+		UIPrefabRegistry.prefabs();
+		var names = UIPrefabRegistry._names;
+		if (names == null) { throw "UIPrefabRegistry: the name list is missing"; }
+		return names;
+	}
+
+	private class Map<string, int> revisionMap() {
+		UIPrefabRegistry.prefabs();
+		var revisions = UIPrefabRegistry._revisions;
+		if (revisions == null) { throw "UIPrefabRegistry: the revision map is missing"; }
+		return revisions;
+	}
+
+	private class Vector<int> listenerIds() {
+		UIPrefabRegistry.prefabs();
+		var ids = UIPrefabRegistry._listenerIds;
+		if (ids == null) { throw "UIPrefabRegistry: the listener list is missing"; }
+		return ids;
+	}
+
+	private class Vector<IUIPrefabListener> listenerList() {
+		UIPrefabRegistry.prefabs();
+		var listeners = UIPrefabRegistry._listeners;
+		if (listeners == null) { throw "UIPrefabRegistry: the listener list is missing"; }
+		return listeners;
+	}
+
+	/// Registers a prefab under its schema's name, replacing any prefab of
+	/// that name; mounted uses of a replaced prefab rebuild.
+	///
+	/// @param prefab the prefab
+	class void add(IUIPrefab prefab) {
+		string name = prefab.schema().name;
+		var prefabs = UIPrefabRegistry.prefabs();
+		bool replacing = prefabs.has(name);
+		prefabs.put(name, prefab);
+		var revisions = UIPrefabRegistry.revisionMap();
+		revisions.put(name, replacing ? revisions.get(name) + 1 : 1);
+		if (!replacing) {
+			UIPrefabRegistry.nameList().push(name);
+			return;
+		}
+		Vector<IUIPrefabListener> snapshot = [];
+		for listener in UIPrefabRegistry.listenerList() { snapshot.push(listener); }
+		for listener in snapshot { listener.prefabChanged(name); }
+	}
+
+	/// The prefab registered as `name`.
+	///
+	/// @param name the name
+	/// @returns it, or null
+	class IUIPrefab? find(string name) {
+		var prefabs = UIPrefabRegistry.prefabs();
+		return prefabs.has(name) ? prefabs.get(name) : null;
+	}
+
+	/// The registered names, in the order they were first registered.
+	///
+	/// @returns a new vector
+	class Vector<string> names() {
+		Vector<string> copy = [];
+		for name in UIPrefabRegistry.nameList() { copy.push(name); }
+		return copy;
+	}
+
+	/// How many times `name` was registered: 1 at first, one more for each
+	/// replacement.
+	///
+	/// @param name the name
+	/// @returns the count, or 0 for an unregistered name
+	class int revision(string name) {
+		var revisions = UIPrefabRegistry.revisionMap();
+		return revisions.has(name) ? revisions.get(name) : 0;
+	}
+
+	/// Unregisters `name`. Mounted uses keep the views they built.
+	///
+	/// @param name the name
+	class void remove(string name) {
+		var prefabs = UIPrefabRegistry.prefabs();
+		if (!prefabs.has(name)) { return; }
+		prefabs.remove(name);
+		UIPrefabRegistry.revisionMap().remove(name);
+		var names = UIPrefabRegistry.nameList();
+		names.remove(names.indexOf(name));
+	}
+
+	/// Tells `listener` whenever a registered prefab is replaced.
+	///
+	/// @param listener who hears it
+	/// @returns the id `forget` takes
+	class int listen(IUIPrefabListener listener) {
+		int id = UIPrefabRegistry._nextListener;
+		UIPrefabRegistry._nextListener++;
+		UIPrefabRegistry.listenerIds().push(id);
+		UIPrefabRegistry.listenerList().push(listener);
+		return id;
+	}
+
+	/// Stops telling a listener.
+	///
+	/// @param id what `listen` returned; an unknown id is ignored
+	class void forget(int id) {
+		var ids = UIPrefabRegistry.listenerIds();
+		int index = ids.indexOf(id);
+		if (index < 0) { return; }
+		ids.remove(index);
+		UIPrefabRegistry.listenerList().remove(index);
+	}
+
+	/// The number of listeners `listen` added and `forget` has not removed.
+	///
+	/// @returns the count
+	class int listenerCount() { return UIPrefabRegistry.listenerList().length; }
+}
+
+/// The prefabs being mounted, outermost first, so a prefab whose body uses
+/// itself fails instead of recursing forever.
+class UIPrefabMounting {
+	private class Vector<string>? _open = null;
+
+	private class Vector<string> open() {
+		var names = UIPrefabMounting._open;
+		if (names != null) { return names; }
+		Vector<string> created = [];
+		UIPrefabMounting._open = created;
+		return created;
+	}
+
+	/// Records that `name` starts mounting.
+	///
+	/// @param name the prefab
+	/// @throws `recursive prefab: A > B > A` when `name` is already mounting
+	class void enter(string name) {
+		var names = UIPrefabMounting.open();
+		if (names.contains(name)) {
+			int first = names.indexOf(name);
+			Vector<string> cycle = [];
+			for (int i = first; i < names.length; i++) { cycle.push(names.get(i)); }
+			cycle.push(name);
+			throw f"recursive prefab: {cycle.join(" > ")}";
+		}
+		names.push(name);
+	}
+
+	/// Records that the innermost prefab finished mounting.
+	class void leave() {
+		var names = UIPrefabMounting.open();
+		if (!names.isEmpty()) { names.remove(names.length - 1); }
+	}
+
+	/// How deep mounting is now.
+	///
+	/// @returns the number of prefabs mounting
+	class int depth() { return UIPrefabMounting.open().length; }
+}
+
+/// One use of a prefab in a declarative tree. It mounts the prefab inside
+/// a one-child column, so when the prefab is registered again it swaps the
+/// new prefab's views in place.
+class UIPrefabNode implements IUINode, IPrefabUse, IUIPrefabListener, IUIDisposable {
+	/// The prefab's name.
+	public string name;
+	/// The props this use gives.
+	public PrefabProps props;
+	/// The commands and slot content this use gives.
+	public PrefabBindings bindings;
+	private TOMLTable? _use = null;
+	private IUITemplateBindingSource? _scope = null;
+	private string _id = "";
+	private IStack? _host = null;
+	private IView? _view = null;
+	private UIMountContext? _parent = null;
+	private UIMountContext? _mounted = null;
+	private int _listener = 0;
+	private int _rebuilds = 0;
+	private string _lastError = "";
+	private bool _fresh = false;
+	private UIPresentation _presentation = UI_PRESENTATION_INHERIT;
+	private ThemedPrefabHost? _themed = null;
+
+	/// A use with props set in code.
+	///
+	/// @param name the prefab's name
+	/// @param props its props
+	/// @param bindings its commands and slot content
+	public UIPrefabNode(string name, PrefabProps props, PrefabBindings bindings) {
+		self.name = name;
+		self.props = props;
+		self.bindings = bindings;
+		self._fresh = true;
+	}
+
+	/// The keys of a template use that are not props.
+	///
+	/// @returns `preset`, `kind`, `id`, `slot`, `items` and `presentation`
+	class Vector<string> reserved() { return ["preset", "kind", "id", "slot", "items", "presentation"]; }
+
+	/// A use written in a template, its props read from `use` now, so a
+	/// wrong prop fails as the template is built, and again from `use` each
+	/// time the prefab is registered anew.
+	///
+	/// @param name the prefab's name
+	/// @param use the use's table
+	/// @param scope the cells the use binds, or null
+	/// @param bindings its commands and slot content
+	/// @returns the node
+	/// @throws `file:line: ...` when the prefab is not registered or a prop is wrong
+	class UIPrefabNode use(string name, TOMLTable use, IUITemplateBindingSource? scope, PrefabBindings bindings) {
+		IUIPrefab? prefab = UIPrefabRegistry.find(name);
+		if (prefab == null) { throw f"{TOMLKeys.where(use.source, use.line, use.path)}: no prefab is registered as {name}"; }
+		var props = PrefabProps(prefab.schema()).read(use, scope, UIPrefabNode.reserved());
+		var node = UIPrefabNode(name, props, bindings);
+		node._use = use;
+		node._scope = scope;
+		node._id = use.optionalString("id", "");
+		node._presentation = UIPresentations.read(use);
+		return node;
+	}
+
+	/// Sets how this use renders, over its window's and the application's
+	/// setting.
+	///
+	/// @param value the setting; inherit follows the window
+	/// @returns this node
+	public UIPrefabNode presentation(UIPresentation value) {
+		self._presentation = value;
+		return self;
+	}
+
+	/// The use's own presentation setting.
+	///
+	/// @returns the setting; inherit when it gives none
+	public UIPresentation presentationSetting() { return self._presentation; }
+
+	/// The host drawing this use while it renders themed.
+	///
+	/// @returns the host, or null while it renders native or is not mounted
+	public ThemedPrefabHost? themedHost() { return self._themed; }
+
+	/// The use as a node.
+	///
+	/// @returns this node
+	public IUINode node() { return self; }
+
+	/// This use's themed renderer when it renders themed inside an
+	/// enclosing themed prefab.
+	///
+	/// @param enclosing the enclosing prefab's presentation
+	/// @param placer who lays out this use's slots
+	/// @returns the renderer, or null when it renders native or has none
+	/// @throws when the prefab is not registered or a required prop is
+	/// missing
+	public IThemedPrefab? themedIn(UIPresentation enclosing, IPrefabSlotPlacer placer) {
+		if (UIPresentations.resolve(self._presentation, enclosing) != UI_PRESENTATION_THEMED) { return null; }
+		IUIPrefab? prefab = UIPrefabRegistry.find(self.name);
+		if (prefab == null) { throw f"no prefab is registered as {self.name}"; }
+		Vector<string> absent = self.props.missing();
+		if (!absent.isEmpty()) { throw f"{self.name} needs {absent.join(", ")}"; }
+		IThemedPrefab? themed = prefab.themed(self.props, self.bindings);
+		if (themed != null) { self.bindings.placer = placer; }
+		return themed;
+	}
+
+	/// Gives the mounted column an id `MountedWindow.viewById` finds.
+	///
+	/// @param value the id
+	/// @returns this node
+	public UIPrefabNode id(string value) {
+		self._id = value;
+		return self;
+	}
+
+	/// Mounts the prefab and starts following its registration.
+	///
+	/// @param context the mount's lifetime
+	/// @returns the column holding the prefab's views
+	/// @throws when the prefab is not registered, a required prop is missing,
+	/// or the prefab's body uses itself
+	public IView mount(UIMountContext context) {
+		IStack host = GUI.createColumn(0.0);
+		context.stats().recordNativeControl();
+		self._host = host;
+		self._parent = context;
+		IView view = self.build(context);
+		host.attach(view);
+		self.sizeThemed(view);
+		host.layout();
+		self._view = view;
+		self._listener = UIPrefabRegistry.listen(self);
+		context.track(self);
+		if (!self._id.isEmpty()) { context.registry().registerViewId(self._id, host); }
+		return host;
+	}
+
+	private IView build(UIMountContext parent) {
+		IUIPrefab? prefab = UIPrefabRegistry.find(self.name);
+		if (prefab == null) { throw f"no prefab is registered as {self.name}"; }
+		PrefabProps props = self.props;
+		var use = self._use;
+		if (!self._fresh) { props = use != null ? PrefabProps(prefab.schema()).read(use, self._scope, UIPrefabNode.reserved()) : props.carriedTo(prefab.schema()); }
+		self._fresh = false;
+		Vector<string> absent = props.missing();
+		if (!absent.isEmpty()) { throw f"{self.name} needs {absent.join(", ")}"; }
+		if (use != null) {
+			try {
+				UIPrefabMounting.enter(self.name);
+			} catch (string message) {
+				throw f"{TOMLKeys.where(use.source, use.line, use.path)}: {message}";
+			}
+		} else {
+			UIPrefabMounting.enter(self.name);
+		}
+		UIMountContext mounted = parent.childContext();
+		try {
+			IView view = self.render(prefab, props, mounted);
+			UIPrefabMounting.leave();
+			self.props = props;
+			self._mounted = mounted;
+			return view;
+		} catch (string message) {
+			UIPrefabMounting.leave();
+			mounted.dispose();
+			throw message;
+		}
+	}
+
+	/* Mounts through the themed host when the use renders themed and the
+	 * prefab has a themed renderer, and natively otherwise. */
+	private IView render(IUIPrefab prefab, PrefabProps props, UIMountContext mounted) {
+		self._themed = null;
+		self.bindings.placer = null;
+		UIPresentation presentation = UIPresentations.resolve(self._presentation, mounted.presentation());
+		mounted.setPresentation(presentation);
+		if (presentation == UI_PRESENTATION_THEMED) {
+			IThemedPrefab? themed = prefab.themed(props, self.bindings);
+			if (themed != null) {
+				var host = ThemedPrefabHost(themed, self.bindings, mounted, self.name);
+				mounted.track(host);
+				IView view = host.mount();
+				mounted.registry().whenInWindow(host);
+				self._themed = host;
+				return view;
+			}
+		}
+		return prefab.mount(props, self.bindings, mounted);
+	}
+
+	/// Rebuilds this use when its prefab is registered anew. When the new
+	/// prefab fails to mount, the old views stay and `lastError` says why.
+	///
+	/// @param name the prefab that changed
+	public void prefabChanged(string name) {
+		var host = self._host;
+		var parent = self._parent;
+		var old = self._view;
+		if (name != self.name || host == null || parent == null || old == null || !host.isOpen()) { return; }
+		var previous = self._mounted;
+		var previousThemed = self._themed;
+		IView? built = null;
+		try {
+			built = self.build(parent);
+		} catch (string message) {
+			self._mounted = previous;
+			self._themed = previousThemed;
+			self.bindings.placer = previousThemed;
+			self._lastError = message;
+			return;
+		}
+		if (built == null) { return; }
+		IView view = built;
+		if (previous != null) { previous.dispose(); }
+		host.detach(old);
+		host.attach(view);
+		self.sizeThemed(view);
+		host.layout();
+		parent.registry().runWaiting();
+		self._view = view;
+		self._rebuilds++;
+		self._lastError = "";
+	}
+
+	private void sizeThemed(IView view) {
+		var themed = self._themed;
+		if (themed != null) { view.arrange(0.0, 0.0, themed.width, themed.height); }
+	}
+
+	/// How many times the use rebuilt after its prefab was registered anew.
+	///
+	/// @returns the count
+	public int rebuilds() { return self._rebuilds; }
+
+	/// Why the last rebuild failed.
+	///
+	/// @returns the message, or "" when it succeeded or none was tried
+	public string lastError() { return self._lastError; }
+
+	/// Stops following the registry and releases the prefab's bindings.
+	public void dispose() {
+		if (self._listener > 0) {
+			UIPrefabRegistry.forget(self._listener);
+			self._listener = 0;
+		}
+		var mounted = self._mounted;
+		if (mounted != null) { mounted.dispose(); }
+		self._mounted = null;
+	}
+}
