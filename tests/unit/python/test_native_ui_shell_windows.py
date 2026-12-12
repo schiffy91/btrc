@@ -302,6 +302,7 @@ CANVAS_RECORDS = {
     "BtrcD2DSize": ("D2D1_SIZE_U", "width height"),
     "BtrcD2DMatrix": ("D2D1_MATRIX_3X2_F", "m11 m12 m21 m22 dx dy"),
     "BtrcD2DRoundedRect": ("D2D1_ROUNDED_RECT", "rect radiusX radiusY"),
+    "BtrcD2DEllipse": ("D2D1_ELLIPSE", "point radiusX radiusY"),
     "BtrcD2DBezier": ("D2D1_BEZIER_SEGMENT", "point1 point2 point3"),
     "BtrcD2DQuadratic": ("D2D1_QUADRATIC_BEZIER_SEGMENT", "point1 point2"),
     "BtrcD2DGradientStop": ("D2D1_GRADIENT_STOP", "position color"),
@@ -472,7 +473,8 @@ def link(plan, generated, output, objects, flags=(), native_flags=()):
             # Only native plan adapters see Windows declarations. Generated
             # application and runtime units keep their original header surface.
             command[2:2] = native_flags
-        if "-o" in command and "-c" not in command:
+        if "-o" in command and "-c" not in command and "-shared" not in command:
+            # The executable's link, not a toolkit module's.
             command.extend(objects)
         return subprocess.run(command, **kwargs)
 
@@ -634,6 +636,8 @@ def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, t
                 provider / "Windows/Touches.c",
                 provider / "Windows/Win32Shim.c",
                 provider / "Windows/Win32Controls.c",
+                provider / "Windows/Win32Look.c",
+                provider / "Windows/Win32Paint.c",
                 "-lhid",
                 "-luser32",
                 "-lgdi32",
@@ -643,6 +647,7 @@ def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, t
                 "-ldwmapi",
                 "-luuid",
                 "-luxtheme",
+                "-ld2d1",
                 "-o",
                 probe,
             ],

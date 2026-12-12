@@ -399,6 +399,7 @@
       "nodes": [
         "*::test_windows_native_shell_runs*",
         "*::test_windows_conformance_case*",
+        "*::test_windows_winui_starts_or_says_why*",
         "*::test_windows_shared_frame_case*"
       ],
       "reason": "^requires Windows: windows\\.yml's win32-native job runs the executables the build tests publish$",

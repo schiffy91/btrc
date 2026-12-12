@@ -91,6 +91,46 @@ bool btrcWinIsDark(void);
 unsigned long btrcWinCount(void);
 BtrcShimWindow* btrcWinWindowOf(HWND handle);
 
+/* How windows and controls look (Win32Look.c). */
+enum { BTRC_WIN_THEME_NONE = 0, BTRC_WIN_THEME_EXPLORER, BTRC_WIN_THEME_FIELD };
+/* The installed build of Windows, whatever the program's manifest says. */
+DWORD btrcWinBuild(void);
+/* The system's UI font at a DPI: its message font, in Segoe UI Variable's
+ * optical size where Windows 11 has it. `size` in points of 1/96 inch, or
+ * 0 for the system's. The caller owns the font. */
+HFONT btrcWinLookFont(double size, bool bold, UINT dpi);
+/* The default UI font at a DPI, owned by the toolkit. */
+HFONT btrcWinLookDefaultFont(UINT dpi);
+/* A top-level window's title bar: dark or light, with Mica behind it on
+ * Windows 11 22H2 and later. */
+void btrcWinLookWindow(HWND handle, bool dark);
+/* A common control's visual style, dark or light where Windows has both. */
+void btrcWinLookControl(HWND handle, int theme, bool dark);
+/* The background of a text field and a list, and its brush (the toolkit's). */
+COLORREF btrcWinLookFieldColour(bool dark);
+HBRUSH btrcWinLookFieldBrush(bool dark);
+/* What one wheel notch scrolls, in multiples of the default three lines,
+ * after the person's own setting. */
+double btrcWinWheelNotch(bool horizontal);
+
+/* Antialiased drawing into a device context through Direct2D (Win32Paint.c),
+ * for what the toolkit draws itself: fills, pictures and button symbols.
+ * Coordinates are device pixels. Begin returns false when Direct2D cannot
+ * draw there, and the caller draws nothing more. */
+bool btrcWinPaintBegin(HDC drawing, const RECT* area, bool opaque, COLORREF background);
+void btrcWinPaintRectangle(double x, double y, double width, double height, double radius, COLORREF colour, int alpha, double stroke);
+void btrcWinPaintLine(double x0, double y0, double x1, double y1, double width, COLORREF colour);
+void btrcWinPaintTriangle(double x0, double y0, double x1, double y1, double x2, double y2, COLORREF colour);
+void btrcWinPaintCircle(double centerX, double centerY, double radius, COLORREF colour, double stroke);
+/* RGBA rows, straight alpha, scaled into the rectangle. */
+void btrcWinPaintPicture(const unsigned char* rgba, int width, int height, const RECT* into);
+void btrcWinPaintEnd(void);
+
+/* The controls of a window after its DPI changed (Win32Controls.c). */
+void btrcWinControlsRescaled(BtrcShimWindow* window);
+/* The controls of every window after the appearance changed. */
+void btrcWinControlsRestyled(void);
+
 /* What the driver surface of the window's drawn content is made on (Win32Surface.c). */
 void* btrcWinContentWindow(BtrcShimWindow* window);
 void* btrcWinContentModule(void);
@@ -129,4 +169,5 @@ BtrcShimControl* btrcWinControlHost(unsigned int id, const wchar_t* class, void*
 HWND btrcWinControlHandle(BtrcShimControl* control);
 void* btrcWinControlExtension(BtrcShimControl* control);
 void btrcWinControlPushText(BtrcShimControl* control, unsigned int type, int data, const char* text);
+void btrcWinControlPushEvent(BtrcShimControl* control, unsigned int type, int data, double value, const char* text);
 #endif

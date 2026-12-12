@@ -11,6 +11,7 @@
 #include "Win32ShimPrivate.h"
 
 #include <windowsx.h>
+#include <oleacc.h>
 
 enum BtrcWinKind {
 	BTRC_WIN_BUTTON = 1,
@@ -39,7 +40,12 @@ struct BtrcShimControl {
 	int kind;
 	HWND handle;
 	BtrcShimWindow* window;
+	/* A font of its own (btrcShimControlSetFont), what it was asked for, and
+	 * the DPI it was made for; without one the toolkit's default at the DPI. */
 	HFONT font;
+	double fontSize;
+	bool fontBold;
+	UINT fontDpi;
 	bool silent;
 	/* Placement: the frame and clip in device pixels, the place in the
 	 * order, and what the window region was last made from. */
@@ -114,7 +120,6 @@ struct BtrcShimControl {
 
 static HWND btrcWinNursery;
 static HWND btrcWinToolTips;
-static HFONT btrcWinDefaultFont;
 
 static double btrcWinControlScale(const BtrcShimControl* control) {
 	if (control->window != NULL) { return btrcWinScale(control->window->handle); }
@@ -135,22 +140,45 @@ static void btrcWinControlPush(BtrcShimControl* control, unsigned int type, int 
 
 static BtrcShimControl* btrcWinControlOf(HWND handle) { return handle == NULL ? NULL : (BtrcShimControl*)GetPropW(handle, L"BtrcShimControl"); }
 
-static HFONT btrcWinFont(double size, bool bold, double scale) {
-	NONCLIENTMETRICSW metrics;
-	memset(&metrics, 0, sizeof metrics);
-	metrics.cbSize = sizeof metrics;
-	LOGFONTW font;
-	if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0u)) { font = metrics.lfMessageFont; }
-	else { memset(&font, 0, sizeof font); lstrcpynW(font.lfFaceName, L"Segoe UI", LF_FACESIZE); font.lfHeight = -12; }
-	if (size > 0.0) { font.lfHeight = -(LONG)(size * scale + 0.5); }
-	font.lfWeight = bold ? FW_BOLD : FW_NORMAL;
-	return CreateFontIndirectW(&font);
+static void btrcWinForget(BtrcShimControl* control);
+
+/* The DPI a control is shown at: its window's, or the system's in the nursery. */
+static UINT btrcWinControlDpi(const BtrcShimControl* control) {
+	UINT dpi = control->window != NULL ? GetDpiForWindow(control->window->handle) : GetDpiForSystem();
+	return dpi == 0u ? 96u : dpi;
 }
 
 static HFONT btrcWinControlFont(const BtrcShimControl* control) {
 	if (control->font != NULL) { return control->font; }
-	if (btrcWinDefaultFont == NULL) { btrcWinDefaultFont = btrcWinFont(0.0, false, 1.0); }
-	return btrcWinDefaultFont;
+	return btrcWinLookDefaultFont(btrcWinControlDpi(control));
+}
+
+/* Gives the control the font for the DPI it is shown at, when it has another. */
+static void btrcWinControlRefont(BtrcShimControl* control) {
+	UINT dpi = btrcWinControlDpi(control);
+	if (control->font != NULL && control->fontDpi != dpi) {
+		HFONT font = btrcWinLookFont(control->fontSize, control->fontBold, dpi);
+		if (font == NULL) { return; }
+		SendMessageW(control->handle, WM_SETFONT, (WPARAM)font, TRUE);
+		DeleteObject(control->font);
+		control->font = font;
+		control->fontDpi = dpi;
+		return;
+	}
+	if (control->font == NULL && (HFONT)SendMessageW(control->handle, WM_GETFONT, 0u, 0) != btrcWinLookDefaultFont(dpi)) {
+		SendMessageW(control->handle, WM_SETFONT, (WPARAM)btrcWinLookDefaultFont(dpi), TRUE);
+	}
+}
+
+/* The visual style each kind of control takes, dark or light. */
+static int btrcWinControlTheme(const BtrcShimControl* control) {
+	switch (control->kind) {
+	case BTRC_WIN_BUTTON:
+	case BTRC_WIN_SCROLLBAR: return BTRC_WIN_THEME_EXPLORER;
+	case BTRC_WIN_TEXT:
+	case BTRC_WIN_SELECT: return BTRC_WIN_THEME_FIELD;
+	default: return BTRC_WIN_THEME_NONE;
+	}
 }
 
 static wchar_t* btrcWinControlText(HWND handle) {
@@ -196,46 +224,32 @@ static void btrcWinSliderShow(BtrcShimControl* slider) {
 	SendMessageW(slider->handle, TBM_SETPOS, TRUE, position);
 }
 
-static void btrcWinDrawShapes(const BtrcShimControl* button, HDC drawing, double originX, double originY, double scale, COLORREF colour) {
-	HBRUSH fill = CreateSolidBrush(colour);
+/* A button's symbol, antialiased, over what the button already drew in
+ * `area` of `drawing`. Shapes are in points from the symbol's corner at
+ * (originX, originY), device pixels from the area's corner. */
+static void btrcWinDrawShapes(const BtrcShimControl* button, HDC drawing, const RECT* area, double originX, double originY, double scale, COLORREF colour) {
+	if (!btrcWinPaintBegin(drawing, area, false, colour)) { return; }
+	double x = (double)area->left + originX;
+	double y = (double)area->top + originY;
 	for (int index = 0; index < button->shapeCount; index++) {
 		const BtrcWinShape* shape = &button->shapes[index];
-		double stroke = shape->kind == BTRC_WIN_SHAPE_LINE ? shape->e : shape->kind == BTRC_WIN_SHAPE_RECTANGLE ? shape->f : shape->kind == BTRC_WIN_SHAPE_CIRCLE ? shape->d : 0.0;
-		int width = (int)(stroke * scale + 0.5);
-		HPEN pen = stroke > 0.0 ? CreatePen(PS_SOLID | PS_ENDCAP_ROUND, width < 1 ? 1 : width, colour) : (HPEN)GetStockObject(NULL_PEN);
-		HGDIOBJ previousPen = SelectObject(drawing, pen);
-		HGDIOBJ previousBrush = SelectObject(drawing, stroke > 0.0 && shape->kind != BTRC_WIN_SHAPE_LINE ? GetStockObject(NULL_BRUSH) : fill);
-		int ax = (int)(originX + shape->a * scale + 0.5);
-		int ay = (int)(originY + shape->b * scale + 0.5);
-		int cx = (int)(originX + shape->c * scale + 0.5);
-		int cy = (int)(originY + shape->d * scale + 0.5);
 		switch (shape->kind) {
 		case BTRC_WIN_SHAPE_LINE:
-			MoveToEx(drawing, ax, ay, NULL);
-			LineTo(drawing, cx, cy);
+			btrcWinPaintLine(x + shape->a * scale, y + shape->b * scale, x + shape->c * scale, y + shape->d * scale, shape->e * scale, colour);
 			break;
-		case BTRC_WIN_SHAPE_TRIANGLE: {
-			POINT points[3] = {{ax, ay}, {cx, cy}, {(int)(originX + shape->e * scale + 0.5), (int)(originY + shape->f * scale + 0.5)}};
-			Polygon(drawing, points, 3);
+		case BTRC_WIN_SHAPE_TRIANGLE:
+			btrcWinPaintTriangle(x + shape->a * scale, y + shape->b * scale, x + shape->c * scale, y + shape->d * scale, x + shape->e * scale, y + shape->f * scale, colour);
 			break;
-		}
-		case BTRC_WIN_SHAPE_RECTANGLE: {
-			int corner = (int)(shape->e * scale * 2.0 + 0.5);
-			RoundRect(drawing, ax, ay, (int)(originX + (shape->a + shape->c) * scale + 0.5) + 1, (int)(originY + (shape->b + shape->d) * scale + 0.5) + 1, corner, corner);
+		case BTRC_WIN_SHAPE_RECTANGLE:
+			btrcWinPaintRectangle(x + shape->a * scale, y + shape->b * scale, shape->c * scale, shape->d * scale, shape->e * scale, colour, 255, shape->f * scale);
 			break;
-		}
-		case BTRC_WIN_SHAPE_CIRCLE: {
-			int radius = (int)(shape->c * scale + 0.5);
-			Ellipse(drawing, ax - radius, ay - radius, ax + radius + 1, ay + radius + 1);
+		case BTRC_WIN_SHAPE_CIRCLE:
+			btrcWinPaintCircle(x + shape->a * scale, y + shape->b * scale, shape->c * scale, colour, shape->d * scale);
 			break;
-		}
 		default: break;
 		}
-		SelectObject(drawing, previousBrush);
-		SelectObject(drawing, previousPen);
-		if (stroke > 0.0) { DeleteObject(pen); }
 	}
-	DeleteObject(fill);
+	btrcWinPaintEnd();
 }
 
 static COLORREF btrcWinTextColour(void) { return btrcWinIsDark() ? RGB(240, 240, 240) : GetSysColor(COLOR_BTNTEXT); }
@@ -268,57 +282,23 @@ static RECT btrcWinPictureArea(const BtrcShimControl* picture, int width, int he
 static void btrcWinPaintDrawn(BtrcShimControl* control, HDC drawing) {
 	RECT client;
 	GetClientRect(control->handle, &client);
-	if (control->kind == BTRC_WIN_FILL) {
-		HBRUSH brush = CreateSolidBrush(btrcWinFillColour(control));
-		FillRect(drawing, &client, brush);
-		DeleteObject(brush);
-		if (control->borderWidth > 0.0 && control->borderAlpha > 0) {
-			double scale = btrcWinControlScale(control);
-			int penWidth = (int)(control->borderWidth * scale + 0.5);
-			if (penWidth < 1) { penWidth = 1; }
-			HPEN pen = CreatePen(PS_SOLID, penWidth, RGB(control->borderRed, control->borderGreen, control->borderBlue));
-			HGDIOBJ oldPen = SelectObject(drawing, pen);
-			HGDIOBJ oldBrush = SelectObject(drawing, GetStockObject(NULL_BRUSH));
-			int inset = penWidth / 2;
-			int diam = (int)(control->radius * 2.0 * scale + 0.5);
-			if (diam > 0) {
-				RoundRect(drawing, client.left + inset, client.top + inset, client.right - inset, client.bottom - inset, diam, diam);
-			} else {
-				Rectangle(drawing, client.left + inset, client.top + inset, client.right - inset, client.bottom - inset);
-			}
-			SelectObject(drawing, oldBrush);
-			SelectObject(drawing, oldPen);
-			DeleteObject(pen);
-		}
+	COLORREF under = btrcWinIsDark() ? RGB(30, 30, 33) : RGB(238, 238, 240);
+	if (!btrcWinPaintBegin(drawing, &client, true, control->kind == BTRC_WIN_FILL ? btrcWinFillColour(control) : under)) {
+		FillRect(drawing, &client, btrcWinBackgroundBrush());
 		return;
 	}
-	FillRect(drawing, &client, btrcWinBackgroundBrush());
-	RECT area = btrcWinPictureArea(control, client.right, client.bottom);
-	if (area.right <= area.left) { return; }
-	/* GDI wants BGRA rows; over the window's colour where a pixel is not opaque. */
-	size_t count = (size_t)control->pixelWidth * (size_t)control->pixelHeight;
-	unsigned char* rows = malloc(count * 4u);
-	if (rows == NULL) { return; }
-	COLORREF under = btrcWinIsDark() ? RGB(30, 30, 33) : RGB(238, 238, 240);
-	for (size_t index = 0; index < count; index++) {
-		const unsigned char* pixel = control->pixels + index * 4u;
-		unsigned int alpha = pixel[3];
-		rows[index * 4u] = (unsigned char)((pixel[2] * alpha + GetBValue(under) * (255u - alpha) + 127u) / 255u);
-		rows[index * 4u + 1u] = (unsigned char)((pixel[1] * alpha + GetGValue(under) * (255u - alpha) + 127u) / 255u);
-		rows[index * 4u + 2u] = (unsigned char)((pixel[0] * alpha + GetRValue(under) * (255u - alpha) + 127u) / 255u);
-		rows[index * 4u + 3u] = 255u;
+	if (control->kind == BTRC_WIN_FILL) {
+		/* The fill itself is the clear; its corners are the window region's. */
+		if (control->borderWidth > 0.0 && control->borderAlpha > 0) {
+			double scale = btrcWinControlScale(control);
+			double stroke = control->borderWidth * scale < 1.0 ? 1.0 : control->borderWidth * scale;
+			btrcWinPaintRectangle(0.0, 0.0, (double)client.right, (double)client.bottom, control->radius * scale, RGB(control->borderRed, control->borderGreen, control->borderBlue), control->borderAlpha, stroke);
+		}
+	} else {
+		RECT area = btrcWinPictureArea(control, client.right, client.bottom);
+		if (area.right > area.left) { btrcWinPaintPicture(control->pixels, control->pixelWidth, control->pixelHeight, &area); }
 	}
-	BITMAPINFO info;
-	memset(&info, 0, sizeof info);
-	info.bmiHeader.biSize = sizeof info.bmiHeader;
-	info.bmiHeader.biWidth = control->pixelWidth;
-	info.bmiHeader.biHeight = -control->pixelHeight;
-	info.bmiHeader.biPlanes = 1;
-	info.bmiHeader.biBitCount = 32;
-	info.bmiHeader.biCompression = BI_RGB;
-	SetStretchBltMode(drawing, HALFTONE);
-	StretchDIBits(drawing, area.left, area.top, area.right - area.left, area.bottom - area.top, 0, 0, control->pixelWidth, control->pixelHeight, rows, &info, DIB_RGB_COLORS, SRCCOPY);
-	free(rows);
+	btrcWinPaintEnd();
 }
 
 /* A window class for what the shim draws itself: a fill and a picture.
@@ -435,11 +415,26 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 	}
 	case WM_CTLCOLOREDIT: {
 		BtrcShimControl* control = btrcWinControlOf((HWND)value);
-		if (control == NULL || control->kind != BTRC_WIN_TEXT || !control->textBorderless) { return false; }
+		if (control == NULL || control->kind != BTRC_WIN_TEXT || (!control->textBorderless && !btrcWinIsDark())) { return false; }
 		HDC drawing = (HDC)wide;
-		SetBkMode(drawing, TRANSPARENT);
 		SetTextColor(drawing, btrcWinTextColour());
-		*result = (LRESULT)btrcWinBackgroundBrush();
+		if (control->textBorderless) {
+			SetBkMode(drawing, TRANSPARENT);
+			*result = (LRESULT)btrcWinBackgroundBrush();
+		} else {
+			/* A bordered field in the dark is a darker well, as Windows draws its own. */
+			SetBkColor(drawing, btrcWinLookFieldColour(true));
+			*result = (LRESULT)btrcWinLookFieldBrush(true);
+		}
+		return true;
+	}
+	case WM_CTLCOLORLISTBOX: {
+		/* A select's list belongs to the system's combo box, not to us. */
+		if (!btrcWinIsDark()) { return false; }
+		HDC drawing = (HDC)wide;
+		SetTextColor(drawing, btrcWinTextColour());
+		SetBkColor(drawing, btrcWinLookFieldColour(true));
+		*result = (LRESULT)btrcWinLookFieldBrush(true);
 		return true;
 	}
 	case WM_CTLCOLORSTATIC:
@@ -564,7 +559,7 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 				if (control->shapeCount > 0) {
 					bool alone = GetWindowTextLengthW(control->handle) == 0;
 					double sx = alone ? ((double)(client.right - client.left) - control->symbolSize * scale) / 2.0 : 4.0 * scale;
-					btrcWinDrawShapes(control, draw->hdc, sx, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, fg);
+					btrcWinDrawShapes(control, draw->hdc, &client, sx, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, fg);
 				}
 			}
 			*result = CDRF_SKIPDEFAULT;
@@ -576,7 +571,7 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 			RECT client = draw->rc;
 			bool alone = GetWindowTextLengthW(control->handle) == 0;
 			double x = alone ? ((double)(client.right - client.left) - control->symbolSize * scale) / 2.0 : 8.0 * scale;
-			btrcWinDrawShapes(control, draw->hdc, x, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, IsWindowEnabled(control->handle) ? btrcWinTextColour() : GetSysColor(COLOR_GRAYTEXT));
+			btrcWinDrawShapes(control, draw->hdc, &client, x, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, IsWindowEnabled(control->handle) ? btrcWinTextColour() : GetSysColor(COLOR_GRAYTEXT));
 		}
 		*result = CDRF_DODEFAULT;
 		return true;
@@ -684,6 +679,7 @@ static BtrcShimControl* btrcWinControlNew(unsigned int id, int kind, const wchar
 	if (control->handle == NULL) { free(control); return NULL; }
 	SetPropW(control->handle, L"BtrcShimControl", control);
 	SendMessageW(control->handle, WM_SETFONT, (WPARAM)btrcWinControlFont(control), FALSE);
+	btrcWinLookControl(control->handle, btrcWinControlTheme(control), btrcWinIsDark());
 	SetWindowSubclass(control->handle, btrcWinControlProcedure, 1u, (DWORD_PTR)control);
 	return control;
 }
@@ -702,6 +698,8 @@ void* btrcWinControlExtension(BtrcShimControl* control) { return control->extens
 
 void btrcWinControlPushText(BtrcShimControl* control, unsigned int type, int data, const char* text) { btrcWinControlPush(control, type, data, 0.0, text); }
 
+void btrcWinControlPushEvent(BtrcShimControl* control, unsigned int type, int data, double value, const char* text) { btrcWinControlPush(control, type, data, value, text); }
+
 void btrcShimControlDestroy(BtrcShimControl* control) {
 	if (control == NULL) { return; }
 	if (control->window != NULL) {
@@ -710,6 +708,7 @@ void btrcShimControlDestroy(BtrcShimControl* control) {
 		}
 	}
 	if (control->release != NULL) { control->release(control->extension); }
+	btrcWinForget(control);
 	RemovePropW(control->handle, L"BtrcShimControl");
 	RemoveWindowSubclass(control->handle, btrcWinControlProcedure, 1u);
 	DestroyWindow(control->handle);
@@ -744,10 +743,84 @@ void btrcShimControlSetToolTip(BtrcShimControl* control, const char* text) {
 	free(wide);
 }
 
+/* Dynamic annotation (oleacc's IAccPropServices) gives a common control the
+ * name and role assistive technology reads through UI Automation's proxy for
+ * it, without a provider of our own. */
+static const GUID btrcWinAccPropServicesClass = {0xb5f8350b, 0x0548, 0x48b1, {0xa6, 0xee, 0x88, 0xbd, 0x00, 0xb4, 0xa5, 0xe7}};
+static const GUID btrcWinAccPropServicesId = {0x6e26e776, 0x04f0, 0x495d, {0x80, 0xe4, 0x33, 0x30, 0x35, 0x2e, 0x31, 0x69}};
+static const GUID btrcWinAccName = {0x608d3df8, 0x8128, 0x4aa7, {0xa4, 0x28, 0xf5, 0x5e, 0x49, 0x26, 0x72, 0x91}};
+static const GUID btrcWinAccRole = {0xcb905ff2, 0x7bd1, 0x4c05, {0xb3, 0xc8, 0xe6, 0xc2, 0x41, 0x36, 0x4d, 0x70}};
+
+static IAccPropServices* btrcWinAnnotations(void) {
+	static IAccPropServices* services;
+	static bool tried;
+	if (!tried) {
+		tried = true;
+		/* The UI thread is a single-threaded apartment; another kind keeps its own. */
+		HRESULT started = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+		(void)started;
+		if (FAILED(CoCreateInstance(&btrcWinAccPropServicesClass, NULL, CLSCTX_INPROC_SERVER, &btrcWinAccPropServicesId, (void**)&services))) { services = NULL; }
+	}
+	return services;
+}
+
+/* Publishes what the control says of itself: its label as its name, and a
+ * picture's role, which a window of our own class does not have. */
+static void btrcWinAnnounce(BtrcShimControl* control) {
+	IAccPropServices* services = btrcWinAnnotations();
+	if (services == NULL) { return; }
+	MSAAPROPID name = btrcWinAccName;
+	if (control->accessibleLabel != NULL) { IAccPropServices_SetHwndPropStr(services, control->handle, (DWORD)OBJID_CLIENT, CHILDID_SELF, name, control->accessibleLabel); }
+	else { IAccPropServices_ClearHwndProps(services, control->handle, (DWORD)OBJID_CLIENT, CHILDID_SELF, &name, 1); }
+	if (control->kind == BTRC_WIN_PICTURE) {
+		VARIANT role;
+		memset(&role, 0, sizeof role);
+		role.vt = VT_I4;
+		role.lVal = ROLE_SYSTEM_GRAPHIC;
+		IAccPropServices_SetHwndProp(services, control->handle, (DWORD)OBJID_CLIENT, CHILDID_SELF, btrcWinAccRole, role);
+	}
+}
+
+static void btrcWinForget(BtrcShimControl* control) {
+	IAccPropServices* services = control->accessibleLabel != NULL || control->kind == BTRC_WIN_PICTURE ? btrcWinAnnotations() : NULL;
+	if (services == NULL) { return; }
+	MSAAPROPID properties[2] = {btrcWinAccName, btrcWinAccRole};
+	IAccPropServices_ClearHwndProps(services, control->handle, (DWORD)OBJID_CLIENT, CHILDID_SELF, properties, 2);
+}
+
 void btrcShimControlSetAccessibilityLabel(BtrcShimControl* control, const char* label) {
 	if (control == NULL) { return; }
 	free(control->accessibleLabel);
 	control->accessibleLabel = (label != NULL && label[0] != '\0') ? btrcWinWide(label) : NULL;
+	btrcWinAnnounce(control);
+}
+
+/* Each control placed in the window, in the font of the window's new DPI. */
+void btrcWinControlsRescaled(BtrcShimWindow* window) {
+	for (BtrcShimControl* control = window->placed; control != NULL; control = control->nextPlaced) {
+		btrcWinControlRefont(control);
+		control->shownOnce = control->shownOnce && control->kind != BTRC_WIN_FILL;
+		control->shape = 0ul;
+		InvalidateRect(control->handle, NULL, TRUE);
+	}
+}
+
+static BOOL CALLBACK btrcWinRestyle(HWND handle, LPARAM unused) {
+	(void)unused;
+	BtrcShimControl* control = btrcWinControlOf(handle);
+	if (control != NULL && control->handle == handle) {
+		btrcWinLookControl(handle, btrcWinControlTheme(control), btrcWinIsDark());
+		/* A hosted window restyles what it hosts itself. */
+		if (control->kind == BTRC_WIN_HOSTED) { SendMessageW(handle, WM_THEMECHANGED, 0u, 0); }
+		InvalidateRect(handle, NULL, TRUE);
+	}
+	return TRUE;
+}
+
+/* Every control, placed or not, in the visual style of the appearance now. */
+void btrcWinControlsRestyled(void) {
+	if (btrcWinNursery != NULL) { EnumChildWindows(btrcWinNursery, btrcWinRestyle, 0); }
+	for (BtrcShimWindow* window = btrcWinFirstWindow(); window != NULL; window = window->next) { EnumChildWindows(window->handle, btrcWinRestyle, 0); }
 }
 
 void btrcShimControlFocus(BtrcShimControl* control) {
@@ -755,11 +828,15 @@ void btrcShimControlFocus(BtrcShimControl* control) {
 }
 
 void btrcShimControlSetFont(BtrcShimControl* control, double size, bool bold) {
-	HFONT font = btrcWinFont(size, bold, btrcWinControlScale(control));
+	UINT dpi = btrcWinControlDpi(control);
+	HFONT font = btrcWinLookFont(size, bold, dpi);
 	if (font == NULL) { return; }
 	SendMessageW(control->handle, WM_SETFONT, (WPARAM)font, TRUE);
 	if (control->font != NULL) { DeleteObject(control->font); }
 	control->font = font;
+	control->fontSize = size;
+	control->fontBold = bold;
+	control->fontDpi = dpi;
 }
 
 static SIZE btrcWinNatural(BtrcShimControl* control, int width) {
@@ -842,6 +919,7 @@ void btrcShimWindowPlace(BtrcShimWindow* window, BtrcShimControl* control, doubl
 		window->placed = control;
 		control->shownOnce = false;
 		SetParent(control->handle, window->handle);
+		btrcWinControlRefont(control);
 	}
 	control->placed = true;
 	control->order = window->placedCount++;
@@ -1366,11 +1444,14 @@ static void btrcWinRecreateTextHandle(BtrcShimControl* field) {
 	if (fresh == NULL) { return; }
 	SetPropW(fresh, L"BtrcShimControl", field);
 	SendMessageW(fresh, WM_SETFONT, (WPARAM)btrcWinControlFont(field), FALSE);
+	btrcWinLookControl(fresh, BTRC_WIN_THEME_FIELD, btrcWinIsDark());
+	if (field->accessibleLabel != NULL) { btrcWinForget(field); }
 	if (field->textPlaceholder != NULL) { SendMessageW(fresh, EM_SETCUEBANNER, TRUE, (LPARAM)field->textPlaceholder); }
 	EnableWindow(fresh, enabled);
 	SetWindowSubclass(fresh, btrcWinControlProcedure, 1u, (DWORD_PTR)field);
 	field->handle = fresh;
 	field->shownOnce = false;
+	if (field->accessibleLabel != NULL) { btrcWinAnnounce(field); }
 	RemovePropW(old, L"BtrcShimControl");
 	RemoveWindowSubclass(old, btrcWinControlProcedure, 1u);
 	DestroyWindow(old);
@@ -1398,7 +1479,11 @@ void btrcShimTextSetBorderless(BtrcShimControl* field, bool borderless) {
 	InvalidateRect(field->handle, NULL, TRUE);
 }
 
-BtrcShimControl* btrcShimPictureCreate(unsigned int id) { return btrcWinControlNew(id, BTRC_WIN_PICTURE, L"BtrcShimDrawn", L"", 0u, 0u); }
+BtrcShimControl* btrcShimPictureCreate(unsigned int id) {
+	BtrcShimControl* control = btrcWinControlNew(id, BTRC_WIN_PICTURE, L"BtrcShimDrawn", L"", 0u, 0u);
+	if (control != NULL) { btrcWinAnnounce(control); }
+	return control;
+}
 
 void btrcShimPictureSet(BtrcShimControl* picture, const unsigned char* pixels, int width, int height) {
 	free(picture->pixels);

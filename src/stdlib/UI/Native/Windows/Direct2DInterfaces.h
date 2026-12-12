@@ -1,4 +1,5 @@
-/* The canvas control's Direct2D and DirectWrite COM ABI. Microsoft's own
+/* The Direct2D and DirectWrite COM ABI of the canvas control and of what
+ * the Win32 toolkit draws itself (Win32Paint.c). Microsoft's own
  * d2d1.h and dwrite.h declare these interfaces for C++ only in current
  * SDKs, so the subset the canvas calls is declared here once for every
  * Windows toolchain. Methods outside the subset occupy function-pointer
@@ -19,6 +20,7 @@ typedef struct BtrcD2DSize { UINT32 width, height; } BtrcD2DSize;
 /* A point (x, y) goes to (x m11 + y m21 + dx, x m12 + y m22 + dy). */
 typedef struct BtrcD2DMatrix { FLOAT m11, m12, m21, m22, dx, dy; } BtrcD2DMatrix;
 typedef struct BtrcD2DRoundedRect { BtrcD2DRect rect; FLOAT radiusX, radiusY; } BtrcD2DRoundedRect;
+typedef struct BtrcD2DEllipse { BtrcD2DPoint point; FLOAT radiusX, radiusY; } BtrcD2DEllipse;
 typedef struct BtrcD2DBezier { BtrcD2DPoint point1, point2, point3; } BtrcD2DBezier;
 typedef struct BtrcD2DQuadratic { BtrcD2DPoint point1, point2; } BtrcD2DQuadratic;
 typedef struct BtrcD2DGradientStop { FLOAT position; BtrcD2DColor color; } BtrcD2DGradientStop;
@@ -142,7 +144,14 @@ struct BtrcD2DGeometrySink { const BtrcD2DGeometrySinkVtbl* lpVtbl; };
 	HRESULT (STDMETHODCALLTYPE* CreateRadialGradientBrush)(Type*, const BtrcD2DRadialProperties*, const void*, BtrcD2DStops*, BtrcD2DBrush**); \
 	BtrcD2DUnusedMethod slot12[1]; \
 	HRESULT (STDMETHODCALLTYPE* CreateLayer)(Type*, const void*, BtrcD2DLayer**); \
-	BtrcD2DUnusedMethod slot14[8]; \
+	BtrcD2DUnusedMethod slot14[1]; \
+	void (STDMETHODCALLTYPE* DrawLine)(Type*, BtrcD2DPoint, BtrcD2DPoint, BtrcD2DBrush*, FLOAT, BtrcD2DStrokeStyle*); \
+	void (STDMETHODCALLTYPE* DrawRectangle)(Type*, const BtrcD2DRect*, BtrcD2DBrush*, FLOAT, BtrcD2DStrokeStyle*); \
+	void (STDMETHODCALLTYPE* FillRectangle)(Type*, const BtrcD2DRect*, BtrcD2DBrush*); \
+	void (STDMETHODCALLTYPE* DrawRoundedRectangle)(Type*, const BtrcD2DRoundedRect*, BtrcD2DBrush*, FLOAT, BtrcD2DStrokeStyle*); \
+	void (STDMETHODCALLTYPE* FillRoundedRectangle)(Type*, const BtrcD2DRoundedRect*, BtrcD2DBrush*); \
+	void (STDMETHODCALLTYPE* DrawEllipse)(Type*, const BtrcD2DEllipse*, BtrcD2DBrush*, FLOAT, BtrcD2DStrokeStyle*); \
+	void (STDMETHODCALLTYPE* FillEllipse)(Type*, const BtrcD2DEllipse*, BtrcD2DBrush*); \
 	void (STDMETHODCALLTYPE* DrawGeometry)(Type*, BtrcD2DGeometry*, BtrcD2DBrush*, FLOAT, BtrcD2DStrokeStyle*); \
 	void (STDMETHODCALLTYPE* FillGeometry)(Type*, BtrcD2DGeometry*, BtrcD2DBrush*, BtrcD2DBrush*); \
 	BtrcD2DUnusedMethod slot24[2]; \

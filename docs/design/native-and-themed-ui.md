@@ -314,8 +314,9 @@ first file it finds: a file that fails to load or to pass the table checks
 is reported, not skipped. The package manifest declares a module with a
 `[[native.toolkits]]` entry (name, OS, sources, `pkg-config` packages or
 libraries, language `c` or `c++`), and the link plan builds it next to the
-executable. Modules that use C++ (Qt, WinUI) keep C++ inside the module and
-export only the C entry.
+executable. A module that uses C++ (Qt) keeps C++ inside the module and
+exports only the C entry; the WinUI module is C against the Windows Runtime
+ABI (section 8.5).
 
 Linux's own BTRC services that speak to Wayland directly (AT-SPI for drawn
 content, the Unicode text input, the alert, the portal's window parent and
@@ -349,9 +350,9 @@ its `probe`. The order:
      `KDE_FULL_SESSION` is `true`; otherwise `gtk`. If the first fails, try
      the other, then `wayland`.
    - Windows: `winui`, then `win32`. The `winui` module's `probe` succeeds
-     only when the Windows App SDK runtime it was built for is installed
-     (its bootstrapper's `MddBootstrapInitialize2` succeeds) on Windows 10
-     1809 or later.
+     only on Windows 10 1809 or later with a Windows App Runtime from 1.4
+     installed (its bootstrapper's `MddBootstrapInitialize2` succeeds) whose
+     metadata has every interface the module calls (section 8.5).
 
 Each toolkit is tried once. `GUI.toolkit()` returns the chosen name and
 `GUI.toolkitReason()` says why, followed by the toolkits that could not
@@ -392,7 +393,7 @@ absent optional family: creators return null, queries false, zero or an
 empty string, and `btrcShimMaterialLimitation` says which toolkit lacks
 material views. `btrcShimToolkitHas(family)` tells BTRC which optional
 families the chosen toolkit has. `wayland` fills `canvas` and `material`;
-`win32` fills `canvas` and `sharedFrame`.
+`win32` and `winui` fill `canvas` and `sharedFrame`.
 
 The families below come in later ABI versions, appended after
 `sharedFrame`, each optional, as the toolkits and the prefab components
@@ -443,12 +444,13 @@ and the rename header.
   view is a control whose `surfaceSource` fills a
   `BtrcGpuSurfaceSource`: `BTRC_GPU_SURFACE_WAYLAND` from a subsurface of the
   toplevel for `gtk`, `qt` and `wayland`; `BTRC_GPU_SURFACE_WIN32` from a
-  child `HWND` for `win32`. WinUI content cannot sit above a child `HWND`,
-  so `winui` hosts a `SwapChainPanel` and needs a new driver surface kind
-  (`src/runtime/gpu/btrc_gpu_driver.h`) for a composition swap chain,
-  created with `CreateSwapChainForComposition` and given to the panel
-  through `ISwapChainPanelNative`. The WinUI toolkit agent owns that driver
-  change; it blocks only the `winui` GPU view. Bars drawn by the toolkit sit
+  child `HWND` for `win32` and for `winui`, whose controls are islands in
+  child windows of their own above it (section 8.5). A `SwapChainPanel`
+  surface, a composition swap chain made with
+  `CreateSwapChainForComposition` and given to the panel through
+  `ISwapChainPanelNative`, needs a Direct3D backend: Vulkan, the only GPU
+  backend on Windows, cannot present to one, so the driver has no surface
+  kind for it yet. Bars drawn by the toolkit sit
   above the GPU view, so content scrolls under them (section 4).
 - **Accessibility.** For a GPU view's drawn elements, the operations of the
   foundation track's `IAccessibilityHost` (update with the node list,
@@ -491,9 +493,69 @@ The seam adds what the suite cannot see from the facade:
 | `tests/native/gui/toolkit/ToolkitDispatch.c` (run by the same test) | against a fake linked-in toolkit and modules built from `ToolkitModule.c`: calls before a choice reach the linked-in toolkit, bad names and bad modules (missing, unset member, other ABI, refusing probe, no table, short family, wrong name) are refused with their reason, a module is loaded, chosen once and serves every call, `btrcShimInit` keeps a choice or takes the linked-in toolkit, and absent optional families answer null, false or empty |
 | `tests/corpus/stdlib/ToolkitChoice.btrc` | the selection rule of 8.2 for every platform |
 | conformance case `toolkit.report` | the running toolkit is one of the platform's, honours `BTRC_UI_TOOLKIT`, has a reason, and refuses a preference once the application exists |
+| `test_shim_toolkit.py`, `test_windows_winui_starts_or_says_why` | the `winui` module compiles every Windows source of the linked-in toolkit but its table, plus its own; on Windows, `BTRC_UI_TOOLKIT=winui` starts WinUI or refuses with the probe's reason, and automatic selection starts either way |
 
 Each toolkit agent adds its module's own probe and the cases its new
 families need (toolbar, split, table, popover and the rest of 8.3), owns
 one module directory, `src/stdlib/UI/Native/Toolkits/{Qt,GTK,WinUI}/`, or
 the existing `Windows/` sources for Win32's new families, and needs nothing
 else from the others.
+
+### 8.5 The Windows toolkits
+
+`win32` is the linked-in toolkit, `Windows/`. Its look follows the
+system's: per-monitor DPI awareness (version 2) with fonts and controls
+remade on `WM_DPICHANGED`; common controls 6 through an activation context
+on Windows' own manifest (shell32 resource 124), since the manifest
+languages have no resource compiler; the message font in Segoe UI
+Variable's optical sizes where installed (`Win32Look.c`); dark title bars,
+dark field and list colours and the `DarkMode_Explorer` and
+`DarkMode_CFD` visual styles from build 17763; Mica behind the window
+(`DWMWA_SYSTEMBACKDROP_TYPE`) from build 22621; wheel scrolling by the
+system's lines and characters per notch; the common item dialogs for files
+and folders; Direct2D for drawn controls, symbols and pictures
+(`Win32Paint.c`) and for the canvas (`Win32Canvas2D.c`); and names and
+roles for native controls through `IAccPropServices`. UI Automation
+providers for drawn content and input methods through IMM are
+`Win32Accessibility.c` on the ui-foundation track.
+
+`winui` is a toolkit module, `Toolkits/WinUI/`, written in C against the
+Windows Runtime ABI with no Windows App SDK headers, libraries or
+packages. Its window system is Win32's, compiled into the module: windows,
+events, menus, dialogs, the GPU surface, the canvas and the shared frame
+are the same code. Each control is a WinUI 3 element (`Button`,
+`TextBlock`, `TextBox`, `ComboBox`, `Slider`, `ProgressRing`,
+`ProgressBar`, `Image`, `Border`, `ScrollBar`) in a XAML island of its own,
+a `DesktopWindowXamlSource` filling the child window Win32 places, clips and
+orders for it, so WinUI controls stack above GPU views as Win32's do.
+
+The module imports only system libraries. Its probe
+
+1. loads combase and the metadata reader (`RoGetMetaDataFile`) and makes
+   the thread a single-threaded apartment;
+2. checks the calling path on `Windows.Foundation`: it reads
+   `IPropertyValueStatics` and `IPropertyValue` from the system's
+   metadata, boxes a string through the slot it found and reads it back;
+3. loads `Microsoft.WindowsAppRuntime.Bootstrap.dll` from beside the
+   module or the program, or from an installed
+   `Microsoft.WindowsAppRuntime.1.N_8wekyb3d8bbwe` package for its
+   architecture (N from 8 down to 4), and calls `MddBootstrapInitialize2`;
+4. resolves every interface `XamlInterfaces.h` names: its identifier from
+   the metadata's `GuidAttribute` and each method's vtable slot from the
+   order of its methods (an `OverloadAttribute` gives an overload's ABI
+   name), from `RoGetMetaDataFile` or the `.winmd` files beside
+   `Microsoft.UI.Xaml.dll`.
+
+A failed step is the reason `GUI.toolkitReason()` reports, and automatic
+selection goes on to `win32`. Initialization then makes a dispatcher queue
+on the thread, an `Application` composed with an outer object whose
+`IXamlMetadataProvider` forwards to the WinUI controls' provider, the XAML
+manager, and merges `XamlControlsResources` into the application's
+resources.
+
+Reading identifiers and slots from the installed metadata, rather than
+copying them from SDK headers, means a runtime that lacks a method the
+module calls refuses at the probe instead of calling a wrong slot. The
+module has no `material` family: a material sits beneath the drawn
+content, which on Windows is a Vulkan swap chain in a child window that
+cannot show what is behind it.

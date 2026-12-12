@@ -234,9 +234,8 @@ static bool btrcWinWindowIsDark(const BtrcShimWindow* window) {
 
 static void btrcWinApplyWindowAppearance(BtrcShimWindow* window) {
 	if (window == NULL || window->handle == NULL) { return; }
-	BOOL value = btrcWinWindowIsDark(window) ? TRUE : FALSE;
-	/* 20: DWMWA_USE_IMMERSIVE_DARK_MODE, the title bar's own colours. */
-	DwmSetWindowAttribute(window->handle, 20u, &value, sizeof value);
+	btrcWinLookWindow(window->handle, btrcWinWindowIsDark(window));
+	btrcWinControlsRestyled();
 	RedrawWindow(window->handle, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
@@ -531,8 +530,10 @@ bool btrcWinObserve(BtrcShimWindow* window, HWND source, UINT message, WPARAM wi
 	case WM_MBUTTONUP: btrcWinPushPointer(window, source, BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, value, 2u, 1); return true;
 	case WM_RBUTTONDOWN: btrcWinPushPointer(window, source, BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN, value, 3u, 1); return true;
 	case WM_RBUTTONUP: btrcWinPushPointer(window, source, BTRC_SHIM_EVENT_MOUSE_BUTTON_UP, value, 3u, 1); return true;
-	case WM_MOUSEWHEEL: btrcWinPushWheel(window, value, 0.0, (double)GET_WHEEL_DELTA_WPARAM(wide) / (double)WHEEL_DELTA); return true;
-	case WM_MOUSEHWHEEL: btrcWinPushWheel(window, value, (double)GET_WHEEL_DELTA_WPARAM(wide) / (double)WHEEL_DELTA, 0.0); return true;
+	/* A notch is what the person set it to scroll; a precision touchpad's
+	 * fractions of one arrive as they are. */
+	case WM_MOUSEWHEEL: btrcWinPushWheel(window, value, 0.0, (double)GET_WHEEL_DELTA_WPARAM(wide) / (double)WHEEL_DELTA * btrcWinWheelNotch(false)); return true;
+	case WM_MOUSEHWHEEL: btrcWinPushWheel(window, value, (double)GET_WHEEL_DELTA_WPARAM(wide) / (double)WHEEL_DELTA * btrcWinWheelNotch(true), 0.0); return true;
 	case WM_KEYDOWN:
 	case WM_SYSKEYDOWN: btrcWinPushKey(window, true, wide, value); return true;
 	case WM_KEYUP:
@@ -960,6 +961,7 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		/* A pixel cursor is drawn for one DPI. If it cannot be drawn for
 		 * the new one, the one it has stays. */
 		if (btrcWinState(window)->cursorPixels != NULL && HIWORD(wide) != btrcWinState(window)->cursorDpi) { btrcWinDrawPixelCursor(window, HIWORD(wide)); }
+		btrcWinControlsRescaled(window);
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED);
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
 		return 0;
@@ -1204,7 +1206,7 @@ BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height) {
 	RECT client;
 	GetClientRect(window->handle, &client);
 	window->content = CreateWindowExW(0u, L"BtrcShimContent", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, client.right, client.bottom, window->handle, NULL, btrcWinInstance, NULL);
-	if (btrcWinDark) { BOOL value = TRUE; DwmSetWindowAttribute(window->handle, 20u, &value, sizeof value); }
+	btrcWinLookWindow(window->handle, btrcWinWindowIsDark(window));
 	/* A second size on a monitor with another scale than the system's. */
 	btrcWinFrame(window->handle, WS_OVERLAPPEDWINDOW, width, height, &frameWidth, &frameHeight);
 	SetWindowPos(window->handle, NULL, 0, 0, frameWidth, frameHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);

@@ -11,6 +11,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -116,6 +117,28 @@ def test_manifest_builds_the_dispatcher_where_a_platform_has_several_toolkits():
     ):
         entry = re.search(rf'path = "{re.escape(path)}"\n(?:[^\[\n][^\n]*\n)*?os = (\[[^\]]*\])', manifest)
         assert entry and entry.group(1) == systems, path
+
+
+def test_winui_module_is_the_win32_window_system_with_xaml_controls():
+    """btrc-toolkit-winui.dll compiles every Windows source of the linked-in
+    toolkit but its table, and every source of its own; those include the
+    rename header first, so the Win32 functions it reuses are its own copies."""
+    native = tomllib.loads((NATIVE / "btrc.toml").read_text(encoding="utf-8"))["native"]
+    (winui,) = [entry for entry in native["toolkits"] if entry["name"] == "winui"]
+    assert winui["os"] == ["windows"] and winui["modules"] == ["Shim.Shim"]
+    win32 = {
+        entry["path"]
+        for entry in native["sources"]
+        if "Shim.Shim" in entry["modules"]
+        and entry.get("os") == ["windows"]
+        and entry["path"].endswith(".c")
+        and entry["path"] != "Windows/Win32Toolkit.c"
+    }
+    own = {str(path.relative_to(NATIVE)) for path in (NATIVE / "Toolkits/WinUI").glob("*.c")}
+    assert set(winui["sources"]) == win32 | own | {"Canvas2DList.c"}
+    for path in sorted(own - {"Toolkits/WinUI/WinRT.c"}):
+        includes = re.findall(r'^#include [<"]([^>"]+)[>"]', (NATIVE / path).read_text(encoding="utf-8"), flags=re.M)
+        assert includes and includes[0].endswith("Shim/ShimBuiltinNames.h"), path
 
 
 @pytest.fixture(scope="module")
