@@ -1,7 +1,6 @@
-# The files a BTRC program is made from: its entry and the modules its package's manifest names (the
-# compiler wants every exported and bound module to exist), every file those reach by relative imports,
-# and the package's manifest, lock and C headers. A program built from these is not rebuilt by an edit
-# to a file of its package that it does not import.
+# Include the entry point, exported and bound modules, their relative imports
+# and package metadata. A typed native import needs both its C header and the
+# description in btrc.headers when the build has no native header reader.
 { lib }: root: entry:
 let
   manifest = builtins.fromTOML (builtins.readFile (root + "/btrc.toml"));
@@ -17,4 +16,6 @@ let
     operator = from: map item (imported from.file);
   };
 in lib.fileset.unions (map (found: found.file) reached
-  ++ [ (lib.fileset.fileFilter (file: file.hasExt "h" || file.name == "btrc.toml" || file.name == "btrc.lock") root) ])
+  ++ [ (lib.fileset.fileFilter (file:
+    file.hasExt "h" || builtins.elem file.name [ "btrc.toml" "btrc.lock" "btrc.headers" ]
+  ) root) ])

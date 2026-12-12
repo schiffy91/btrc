@@ -824,7 +824,7 @@ class SelfhostBundleBuilder:
             raise ValueError(
                 f"required license is missing or not a regular file: {license_file}",
             ) from None
-        stdlib_sources = self._source_files(stdlib)
+        stdlib_sources = self._source_files(stdlib, package_files=("btrc.headers",))
         runtime_sources = self._source_files(runtime_core, subject="C runtime", required=("btrc_rt.h", "manifest.toml"))
         if runtime_win32.exists():
             runtime_sources.extend(self._source_files(runtime_win32, subject="Windows C runtime", required=()))
@@ -918,6 +918,7 @@ class SelfhostBundleBuilder:
         root: Path,
         *,
         subject: str = "stdlib runtime",
+        package_files: tuple[str, ...] = (),
         required: tuple[str | tuple[str, ...], ...] = (
             ("Vector.btrc", "Core/Collections/Vector.btrc"),
             ("Strings.btrc", "Core/Text/Strings.btrc"),
@@ -938,7 +939,7 @@ class SelfhostBundleBuilder:
                 continue
             if not stat.S_ISREG(metadata.st_mode):
                 raise ValueError(f"runtime source must be a regular file: {path}")
-            if path.suffix not in RUNTIME_SUFFIXES:
+            if path.suffix not in RUNTIME_SUFFIXES and path.name not in package_files:
                 raise ValueError(f"unknown {subject} source type: {path}")
             files.append(path)
         for requirement in required:

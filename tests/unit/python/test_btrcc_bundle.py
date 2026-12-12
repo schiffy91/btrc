@@ -291,9 +291,28 @@ def test_missing_or_symlinked_license_is_rejected(tmp_path: Path) -> None:
         )
 
 
-def test_unknown_runtime_source_types_fail_closed(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", ["linux-x64", "windows-x64"])
+def test_package_header_descriptions_survive_relocation(tmp_path: Path, target: str) -> None:
+    source_root, binary = bundle_fixture(tmp_path / "source", target)
+    relative = Path("stdlib/System/FileSystem/btrc.headers")
+    header = source_root / "src" / relative
+    header.parent.mkdir(parents=True, exist_ok=True)
+    header.write_bytes(b'{"entries":[]}\n')
+
+    result = SelfhostBundleBuilder().build(
+        binary=binary, target=target, output_dir=tmp_path / "dist", source_root=source_root
+    )
+    destination = result.bundle.rename(tmp_path / "relocated")
+    installed = Path("share/btrc") / relative
+    assert (destination / installed).read_bytes() == header.read_bytes()
+    entries = {entry["path"]: entry for entry in bundle_manifest(destination)["files"]}
+    assert entries[installed.as_posix()]["sha256"] == hashlib.sha256(header.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("name", ["runtime.wgsl", "unknown.headers"])
+def test_unknown_runtime_source_types_fail_closed(tmp_path: Path, name: str) -> None:
     source_root, binary = bundle_fixture(tmp_path / "source")
-    unknown = source_root / "src/stdlib/runtime.wgsl"
+    unknown = source_root / "src/stdlib" / name
     unknown.write_text("runtime asset\n", encoding="utf-8")
     with pytest.raises(ValueError, match="unknown stdlib runtime source type"):
         SelfhostBundleBuilder().build(
