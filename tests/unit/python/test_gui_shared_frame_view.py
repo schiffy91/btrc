@@ -300,8 +300,8 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
     EGL imports), a frame sent before it is drawn behind a DRM syncobj acquire point, YUV in
     BT.709 and BT.601, and the four 10-bit RGB formats.
 
-    The viewer runs in a private labwc session rendering with GLES2 on the machine's GPU, so
-    any Linux machine with a render node runs this, display or not."""
+    The viewer runs in a private labwc session rendering on the machine's GPU, so any Linux
+    machine with a render node runs this, display or not."""
     from src.devex.driver.btrc_drive import AppDriverClient, decode_png_rgba
 
     require_linux_reader()
@@ -337,7 +337,8 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
         for step, mode in enumerate(modes):
             assert send(producer, lines, address, 640, mode) == "sent", mode
             (tmp_path / f"sent-{step}").touch()
-            deadline = time.monotonic() + 30
+            sent = time.monotonic()
+            deadline = sent + 30
             while not (tmp_path / f"captured-{step}").exists() and not (tmp_path / f"refused-{step}").exists():
                 if app.poll() is not None:
                     pytest.fail(f"viewer exited early at {mode}: {app.stderr.read()}")
@@ -350,6 +351,9 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
                     pytest.skip("the compositor does not import the GPU producer's buffers")
                 refused.append(mode)
                 continue
+            if mode == "explicit":
+                # The producer signals the acquire point half a second after sending.
+                assert time.monotonic() - sent >= 0.4, "the explicit-sync frame was shown before its acquire point"
             if step == 0:
                 client = AppDriverClient(socket_path, timeout=30)
                 stack.callback(client.close)
@@ -376,8 +380,10 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
 
 @contextlib.contextmanager
 def gpu_wayland_session(ready):
-    """A private labwc session that renders with GLES2 on the GPU (headless-session.sh
-    --renderer=gles2): yields the variables that reach it, and ends it on exit."""
+    """A private labwc session that renders on the GPU (headless-session.sh --renderer):
+    with GLES2, or Vulkan when BTRC_WAYLAND_RENDERER says so. Yields the variables that
+    reach it, and ends it on exit."""
+    renderer = "vulkan" if os.environ.get("BTRC_WAYLAND_RENDERER") == "vulkan" else "gles2"
     report = 'printf "%s\\n%s\\n%s" "$XDG_RUNTIME_DIR" "$WAYLAND_DISPLAY" "$DBUS_SESSION_BUS_ADDRESS" > "$1.tmp" && mv "$1.tmp" "$1" && exec sleep 3600'
     hidden = (
         "DISPLAY",
@@ -394,7 +400,7 @@ def gpu_wayland_session(ready):
             [
                 REPO / ".github/ci/headless-session.sh",
                 "--wayland",
-                "--renderer=gles2",
+                f"--renderer={renderer}",
                 "--",
                 "sh",
                 "-c",
