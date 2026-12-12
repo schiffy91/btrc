@@ -1,5 +1,7 @@
 //! Names a page's `<canvas>` as a presentation surface for the WebGPU backend.
 
+import Library.GPU.Driver;
+
 /// The driver surface record of a `<canvas>` in the page. A Web program
 /// presents on a canvas it finds by CSS selector: `source()` gives
 /// `GPUSurfaceRenderer.forSurface` what it needs. Open the device with
@@ -8,16 +10,23 @@
 ///
 /// @example Present on the page's canvas
 /// ```btrc no-run
+/// #ifdef __EMSCRIPTEN__
 /// import Library.GPU.GPUDevice;
 /// import Library.GPU.GPUSurfaceRenderer;
 /// import Library.GPU.Web.WebCanvasSurface;
+/// #endif
 ///
-/// var device = GPUDevice.open();
-/// var renderer = GPUSurfaceRenderer.forSurface(device, WebCanvasSurface.source("#view"));
-/// renderer.resize(640, 400);
-/// if (renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY) { renderer.present(); }
-/// renderer.close();
-/// device.close();
+/// int main() {
+/// #ifdef __EMSCRIPTEN__
+///     var device = GPUDevice.open();
+///     var renderer = GPUSurfaceRenderer.forSurface(device, WebCanvasSurface.source("#view"));
+///     renderer.resize(640, 400);
+///     if (renderer.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY) { renderer.present(); }
+///     renderer.close();
+///     device.close();
+/// #endif
+///     return 0;
+/// }
 /// ```
 class WebCanvasSurface {
 	/// The surface source for the canvas `selector` finds, for example
