@@ -81,7 +81,7 @@ class Journey implements IApplicationWork {
 	public UISurface surface;
 	public Scene scene;
 	public IGPUView view;
-	public int step = 0;
+	public int step = 1;
 	public bool done = false;
 	private GPUReadback? _readback = null;
 	private Image? _pixels = null;
@@ -93,8 +93,13 @@ class Journey implements IApplicationWork {
 	}
 
 	private void frame() {
-		if (!self.view.poll()) { throw "GPU view not ready"; }
-		if (self.view.beginFrame(0.0, 0.0, 0.0, 0.0) != GPU_SURFACE_FRAME_READY) { throw "no frame"; }
+		if (!self.view.poll()) {
+			if (!self.view.error().isEmpty()) { throw self.view.error(); }
+			return;
+		}
+		var availability = self.view.beginFrame(0.0, 0.0, 0.0, 0.0);
+		if (availability == GPU_SURFACE_FRAME_RETRY) { return; }
+		if (availability != GPU_SURFACE_FRAME_READY) { throw f"frame unavailable at step {self.step}: {self.view.error()}"; }
 		var target = self.view.frameRenderer();
 		float scale = (float)self.view.backingScale();
 		self.scene.scale = scale;
@@ -107,7 +112,9 @@ class Journey implements IApplicationWork {
 
 	private Image? pixels() {
 		var readback = self._readback;
-		if (readback == null) { throw "no readback"; }
+		/* Only advance after the requested frame has produced pixels. A busy
+		 * layer leaves the previous step's checks and input changes intact. */
+		if (readback == null) { self.frame(); return null; }
 		readback.poll();
 		if (readback.state() == GPU_READBACK_FAILED) { throw readback.error(); }
 		if (readback.state() != GPU_READBACK_READY) { return null; }
@@ -145,20 +152,16 @@ class Journey implements IApplicationWork {
 
 	private void advance() {
 		if (self._deadline.elapsed() > 20.0f) { throw f"timeout at step {self.step}"; }
-		if (self.step == 0) {
-			/* The first frame creates the renderer; the second has the
-			 * icon and the grain, which need it. */
-			self.frame();
-			self.step = 1;
-		} else if (self.step == 1) {
+		if (self.step == 1) {
+			/* The first frame creates the renderer. The second uses it for
+			 * the icon and the grain. */
 			if (self.pixels() == null) { GUI.postAfter(0.005, self); return; }
 			self.surface.invalidate();
-			self.frame();
-			self.check(self.scene.complete, "the second frame records everything");
 			self.step = 2;
 		} else if (self.step == 2) {
 			var maybe = self.pixels();
 			if (maybe == null) { GUI.postAfter(0.005, self); return; }
+			self.check(self.scene.complete, "the second frame records everything");
 			self._pixels = maybe;
 			/* AppKit builds the materials' layers in its next turns. */
 			self.step = 3;
@@ -214,7 +217,6 @@ class Journey implements IApplicationWork {
 			}
 			self.scene.reduced = true;
 			self.surface.invalidate();
-			self.frame();
 			self.step = 5;
 		} else if (self.step == 5) {
 			var maybe = self.pixels();
@@ -226,7 +228,6 @@ class Journey implements IApplicationWork {
 			print("PASS: reduced transparency swaps every material for an opaque fill");
 			self.scene.reduced = false;
 			self.surface.invalidate();
-			self.frame();
 			self.step = 6;
 		} else if (self.step == 6) {
 			if (self.pixels() == null) { GUI.postAfter(0.005, self); return; }

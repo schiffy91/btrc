@@ -58,7 +58,9 @@ class Journey implements IApplicationWork {
 		 * journey delivers the display frames itself when none arrived. */
 		if (self.surface.isDirty && self._deadline.elapsed() > 0.5f) {
 			self._sequence = self._sequence + 1ULL;
-			self.surface.displayFrame(DisplayFrameEvent(1ULL, 2ULL, 60000, 2.0, self._sequence));
+			var start = self._sequence * 1000000000ULL / 120ULL;
+			var targetTime = (self._sequence + 1ULL) * 1000000000ULL / 120ULL;
+			self.surface.displayFrame(DisplayFrameEvent(start, targetTime, 120000, self.view.backingScale(), self._sequence));
 		}
 		if (self._deadline.elapsed() > 15.0f) { throw f"timeout at step {self.step}: draws {self.surface.draws} builds {self.surface.builds} dirty {self.surface.isDirty}"; }
 		if (self.step == 0 && self.surface.draws >= 1) {
@@ -72,7 +74,9 @@ class Journey implements IApplicationWork {
 			self.step = 2;
 		} else if (self.step == 2) {
 			Expect.isTrue(self.view.poll());
-			Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+			var availability = self.view.beginFrame(0.0, 0.0, 0.0);
+			if (availability == GPU_SURFACE_FRAME_RETRY) { GUI.postAfter(0.005, self); return; }
+			if (availability != GPU_SURFACE_FRAME_READY) { throw f"readback frame unavailable: {self.view.error()}"; }
 			var target = self.view.frameRenderer();
 			float scale = (float)self.view.backingScale();
 			self.surface.update((float)target.width() / scale, (float)target.height() / scale, scale);

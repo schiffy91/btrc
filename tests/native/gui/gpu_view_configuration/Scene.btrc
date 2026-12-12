@@ -107,7 +107,9 @@ class SceneJourney implements IApplicationWork {
 				} else {
 					Expect.isTrue(active.depthFormat == GPU_DEPTH_NONE && active.sampleCount == 1 && active.colorSpace == GPU_COLOR_SPACE_SRGB);
 				}
-				Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+				var frame = self.view.beginFrame(0.0, 0.0, 0.0);
+				if (frame == GPU_SURFACE_FRAME_RETRY) { GUI.postAfter(0.001, self); return; }
+				if (frame != GPU_SURFACE_FRAME_READY) { throw f"frame unavailable at phase {self._phase}: {self.view.error()}"; }
 				var pipeline = self.view.createPipeline(sceneVertex, scenePixel, renderer.renderState(GPU_BLEND_NONE));
 				renderer.pass().draw(pipeline, 6, 1, sceneShape(true, 1.0f));
 				renderer.pass().draw(pipeline, 6, 1, sceneShape(false, 1.0f));

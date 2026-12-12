@@ -61,8 +61,8 @@ class ColorSpaceJourney implements IApplicationWork {
 		Expect.isTrue(self.view.error().isEmpty());
 		if (ready) {
 			if (self._readback == null) {
+				var wanted = ColorSpaceJourney.space(self._phase);
 				if (self._phase >= 0) {
-					var wanted = ColorSpaceJourney.space(self._phase);
 					/* The space the view must settle on: the wanted one, or the
 					 * first of its fallback chain this display presents. */
 					var expected = wanted;
@@ -70,10 +70,14 @@ class ColorSpaceJourney implements IApplicationWork {
 					self.view.configure(GPUViewConfiguration().space(wanted));
 					self._active = self.view.configuration().colorSpace;
 					Expect.isTrue(self._active == expected);
-					print(f"wanted={ColorSpaceJourney.name(wanted)} supported={self.view.supportsColorSpace(wanted)} active={ColorSpaceJourney.name(self._active)}");
 				}
 				var renderer = self.view.frameRenderer();
-				Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);
+				var frame = self.view.beginFrame(0.0, 0.0, 0.0);
+				if (frame == GPU_SURFACE_FRAME_RETRY) { GUI.postAfter(0.001, self); return; }
+				if (frame != GPU_SURFACE_FRAME_READY) { throw f"frame unavailable at phase {self._phase}: {self.view.error()}"; }
+				if (self._phase >= 0) {
+					print(f"wanted={ColorSpaceJourney.name(wanted)} supported={self.view.supportsColorSpace(wanted)} active={ColorSpaceJourney.name(self._active)}");
+				}
 				bool extended = self._phase >= 0 && self._active == GPU_COLOR_SPACE_EXTENDED_LINEAR_FLOAT16;
 				print(f"layer pixelFormat={LayerProbe.pixelFormat()} colorSpace={LayerProbe.colorSpace()} wantsExtendedRange={LayerProbe.wantsExtendedRange()} headroom={self.view.currentEdrHeadroom()} potential={self.view.potentialEdrHeadroom()}");
 				if (self._phase < 0) {
