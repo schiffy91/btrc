@@ -37,7 +37,7 @@ in
     COPY --chown=${uid}:${uid} src/runtime/core/ /tmp/flake/src/runtime/core/
     COPY --chown=${uid}:${uid} src/runtime/windows-win32/ /tmp/flake/src/runtime/windows-win32/
     COPY --chown=${uid}:${uid} src/runtime/windows-posix/ /tmp/flake/src/runtime/windows-posix/
-    COPY --chown=${uid}:${uid} src/runtime/link_plan/native_plan.py src/runtime/link_plan/daemon_supervisor.py src/runtime/link_plan/hot_units.py /tmp/flake/src/runtime/link_plan/
+    COPY --chown=${uid}:${uid} src/runtime/link_plan/native_plan.py src/runtime/link_plan/daemon_supervisor.py src/runtime/link_plan/hot_units.py src/runtime/link_plan/windows_resources.py /tmp/flake/src/runtime/link_plan/
     COPY --chown=${uid}:${uid} src/devex/vscode/package.json /tmp/flake/src/devex/vscode/package.json
     COPY --chown=${uid}:${uid} LICENSE /tmp/flake/LICENSE
     COPY --chown=${uid}:${uid} src/devex/__init__.py /tmp/flake/src/devex/__init__.py

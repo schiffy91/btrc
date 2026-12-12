@@ -407,6 +407,7 @@
             "src/runtime/link_plan/native_plan.py"
             "src/runtime/link_plan/daemon_supervisor.py"
             "src/runtime/link_plan/hot_units.py"
+            "src/runtime/link_plan/windows_resources.py"
             "src/compiler/python/__init__.py"
             "src/compiler/python/abi/__init__.py"
             "src/compiler/python/abi/declarations.py"
