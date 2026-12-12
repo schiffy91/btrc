@@ -46,8 +46,26 @@ FAMILIES = {
 }
 # ShimViews.h's families, each the functions of one view; the backdrop's
 # are the rest.
-VIEWS = {"HOST": "Host", "TOOLBAR": "Toolbar", "SPLIT": "Split", "TABLE": "Table", "POPOVER": "Popover", "DIALOG": "Dialog", "TABS": "Tabs"}
-OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY", "EXTERNAL", "PORTAL", *VIEWS, "BACKDROP", "ACCESSIBILITY_HOOKS")
+VIEWS = {
+    "HOST": "Host",
+    "TOOLBAR": "Toolbar",
+    "SPLIT": "Split",
+    "TABLE": "Table",
+    "POPOVER": "Popover",
+    "DIALOG": "Dialog",
+    "TABS": "Tabs",
+}
+OPTIONAL = (
+    "CANVAS",
+    "MATERIAL",
+    "SHARED_FRAME",
+    "ACCESSIBILITY",
+    "EXTERNAL",
+    "PORTAL",
+    *VIEWS,
+    "BACKDROP",
+    "ACCESSIBILITY_HOOKS",
+)
 # Shim/Menu.c builds menus the same way for every toolkit.
 GENERIC = {"btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuDestroy"}
 # The hooks the element store calls in the toolkit that publishes for it.
@@ -301,4 +319,3 @@ def test_dispatcher_init_takes_the_linked_in_toolkit(dispatcher):
     result = run(dispatcher, "init")
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["PASS: init without a choice takes the linked-in toolkit"]
-
