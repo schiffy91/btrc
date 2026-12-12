@@ -132,7 +132,7 @@ headers = [
 	"sddl.h", "setupapi.h", "wincodec.h", "winusb.h", "ws2bth.h",
 	"bcrypt.h", "commctrl.h", "commdlg.h", "d3d11_1.h", "d3d12.h", "direct.h", "dwmapi.h", "dxgi1_2.h", "dxgi1_6.h", "io.h", "objbase.h", "objidl.h", "ole2.h",
 	"oleauto.h", "process.h", "shellapi.h", "shlobj.h", "shlwapi.h", "shobjidl.h", "tlhelp32.h",
-	"uiautomation.h", "uxtheme.h", "winbase.h", "wincrypt.h", "windef.h", "windows.h", "windowsx.h", "winhttp.h",
+	"uiautomation.h", "uxtheme.h", "winbase.h", "wincrypt.h", "windef.h", "windows.h", "windowsx.h", "winhttp.h", "appmodel.h", "cor.h", "inspectable.h", "oleacc.h",
 	"winioctl.h", "winnls.h", "winsock2.h", "winternl.h", "ws2tcpip.h", "xinput.h",
 	# The C library's POSIX subset, and the first-party overlays in src/runtime/windows-posix.
 	"arpa/*", "dirent.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h", "netinet/*", "poll.h", "pthread.h",
@@ -141,7 +141,7 @@ headers = [
 loads = [
 	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "d3d12.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
 	"ole32.dll", "oleaut32.dll", "powrprof.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
-	"winsqlite3.dll", "ws2_32.dll",
+	"winsqlite3.dll", "ws2_32.dll", "api-ms-win-ro-typeresolution-l1-1-0.dll", "combase.dll", "rometadata.dll", "wintypes.dll",
 ]
 programs = ["cmd.exe"]
 binaries = [
@@ -182,6 +182,22 @@ dependency = "libwayland-client"
 os = "linux"
 source = "UI/Native/Linux/Wayland/GPUConnection.c"
 name = "libwayland-client.so.0"
+
+# The winui toolkit module loads the Windows App Runtime's bootstrapper when
+# it is probed, from beside the program or from the runtime's installed
+# package, and the runtime's Microsoft.Internal.FrameworkUdk.dll when it
+# starts; nothing links them, and a machine without the runtime runs on win32.
+[[feature-loads]]
+dependency = "the Windows App Runtime"
+os = "windows"
+source = "UI/Native/Toolkits/WinUI/WinUIBootstrap.c"
+name = "Microsoft.WindowsAppRuntime.Bootstrap.dll"
+
+[[feature-loads]]
+dependency = "the Windows App Runtime"
+os = "windows"
+source = "UI/Native/Toolkits/WinUI/WinUIXaml.c"
+name = "Microsoft.Internal.FrameworkUdk.dll"
 
 # The CUDA backend loads NVIDIA's driver library and cuBLAS, and Library.GPU.Collective
 # loads NCCL, at run time and only when a program asks for CUDA; nothing links them,

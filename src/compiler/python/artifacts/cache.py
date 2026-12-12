@@ -718,7 +718,10 @@ class ToolchainSourceInventory:
             ("src/runtime/core", {".c", ".h", ".toml"}),
             ("src/runtime/windows-win32", {".c", ".h"}),
             ("src/runtime/windows-posix", {".c", ".h"}),
-            ("src/stdlib", {".btrc", ".toml", ".h", ".c", ".cpp", ".m", ".mm", ".hpp", ".lock", ".symbols"}),
+            (
+                "src/stdlib",
+                {".btrc", ".toml", ".h", ".c", ".cpp", ".m", ".mm", ".hpp", ".lock", ".manifest", ".rc", ".symbols"},
+            ),
             ("src/compiler/codegen", {".py"}),
         )
         paths = [root / "src/compiler/build.py"]

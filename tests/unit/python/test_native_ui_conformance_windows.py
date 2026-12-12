@@ -4,8 +4,9 @@ On a host with the dev shell, the build tests compile the suite
 (tests/native/gui/conformance) for windows-x86_64 and windows-aarch64
 through both compilers, plain and under UBSan, the way the shell rows are
 built (test_native_ui_shell_windows.py). With BTRC_WIN32_EVIDENCE_DIR set,
-each row's executable, and the suite's web bundle are
-copied into gui-conformance-<target> there; WebView2 runs directly against the
+each row's executable, the toolkit module built beside it
+(btrc-toolkit-winui.dll), and the suite's web bundle are copied into
+gui-conformance-<target> there; WebView2 runs directly against the
 system Evergreen runtime without shipping WebView2Loader.dll. On Windows, each
 case of each published executable runs as its own process, with real input: the
 probe moves the session's pointer and types on its keyboard (SendInput), so the
@@ -64,6 +65,11 @@ def test_windows_conformance_builds(tmp_path, request, monkeypatch, frontend, ta
     )
     target_label = shell.TARGETS[target][0]
     assert DependencyAudit().binary_problems(executable, target_label) == []
+    # The toolkit modules the plan builds beside the executable (winui).
+    toolkits = sorted(executable.parent.glob("btrc-toolkit-*.dll"))
+    assert [path.name for path in toolkits] == ["btrc-toolkit-winui.dll"]
+    for module in toolkits:
+        assert DependencyAudit().binary_problems(module, target_label) == []
     imports = {name.lower() for name in BinaryImports.read(executable)}
     assert "advapi32.dll" in imports and "webview2loader.dll" not in imports, sorted(imports)
     binary = executable.read_bytes()
@@ -77,6 +83,12 @@ def test_windows_conformance_builds(tmp_path, request, monkeypatch, frontend, ta
         return
     directory.mkdir(parents=True, exist_ok=True)
     shutil.copy2(executable, directory / executable.name)
+    for module in toolkits:
+        # Every row of a target publishes a module of the same name: replace
+        # it whole, so rows building at once never leave a mixed file.
+        staged = directory / f"{module.name}.{os.getpid()}"
+        shutil.copy2(module, staged)
+        os.replace(staged, directory / module.name)
     stale_loader = directory / "WebView2Loader.dll"
     if stale_loader.exists():
         stale_loader.unlink()
@@ -109,6 +121,33 @@ def test_windows_conformance_case(name, frontend, target, sanitized):
     result = shell.run_shell([str(executable), name], environment, 180)
     report = f"{name} on {target} ({frontend}, {'ubsan' if sanitized else 'plain'})\n{result.stdout}{result.stderr}"
     assert result.returncode == 0 and f"CASE {name} PASS" in result.stdout, report
+
+
+@pytest.mark.parametrize("target", sorted(shell.TARGETS))
+@pytest.mark.parametrize("frontend", sorted(shell.FRONTENDS))
+def test_windows_winui_starts_or_says_why(frontend, target):
+    """BTRC_UI_TOOLKIT=winui starts WinUI or refuses with the probe's reason;
+    with no choice made, a machine without the Windows App Runtime runs on
+    win32."""
+    if sys.platform != "win32":
+        pytest.skip("requires Windows: windows.yml's win32-native job runs the executables the build tests publish")
+    directory = published(target)
+    if directory is None:
+        pytest.skip("BTRC_WIN32_EVIDENCE_DIR names no published Windows conformance executables")
+    executable = directory.resolve() / suite_name(frontend, target, False)
+    assert (executable.parent / "btrc-toolkit-winui.dll").is_file()
+    environment = {key: value for key, value in os.environ.items() if key != "BTRC_UI_TOOLKIT"}
+    environment.update({"BTRC_UI_PRIVATE_SESSION": "1", "BTRC_CONFORMANCE_TRACE": "1"})
+    automatic = shell.run_shell([str(executable), "toolkit.report"], environment, 180)
+    assert automatic.returncode == 0 and "CASE toolkit.report PASS" in automatic.stdout, (
+        automatic.stdout + automatic.stderr
+    )
+    forced = shell.run_shell([str(executable), "toolkit.report"], {**environment, "BTRC_UI_TOOLKIT": "winui"}, 180)
+    output = forced.stdout + forced.stderr
+    if forced.returncode != 0:
+        assert "BTRC_UI_TOOLKIT=winui: winui cannot start here: " in output, output
+    else:
+        assert "CASE toolkit.report PASS" in output, output
 
 
 @pytest.mark.parametrize("target", sorted(shell.TARGETS))

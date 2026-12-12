@@ -1343,6 +1343,15 @@ standard = "c11"
 modules = ["Shim.Shim"]
 os = ["windows"]
 
+# The program's application manifest: Common Controls 6, per-monitor DPI v2,
+# long paths, the UTF-8 code page and Windows 10 and 11 as supported systems.
+[[native.sources]]
+path = "Windows/Application.rc"
+language = "rc"
+standard = "win32"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
 [[native.sources]]
 path = "Windows/Win32Controls.c"
 language = "c"
@@ -1353,6 +1362,15 @@ os = ["windows"]
 # Drawn elements in UI Automation and drawn text input through IMM32.
 [[native.sources]]
 path = "Windows/Win32Accessibility.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
+# How windows and controls look: per-monitor fonts in Segoe UI Variable, the
+# dark visual styles, the title bar's dark mode and Mica (dwmapi).
+[[native.sources]]
+path = "Windows/Win32Look.c"
 language = "c"
 standard = "c11"
 modules = ["Shim.Shim"]
@@ -1370,6 +1388,14 @@ os = ["windows"]
 
 [[native.libraries]]
 name = "oleaut32"
+modules = ["Shim.Shim"]
+os = ["windows"]
+
+# What the toolkit draws itself, antialiased through Direct2D (d2d1).
+[[native.sources]]
+path = "Windows/Win32Paint.c"
+language = "c"
+standard = "c11"
 modules = ["Shim.Shim"]
 os = ["windows"]
 
@@ -1782,6 +1808,36 @@ language = "c"
 standard = "c11"
 modules = ["Shim.Shim"]
 os = ["windows"]
+
+# WinUI 3 as a toolkit module, btrc-toolkit-winui.dll: Win32's window system
+# with each control a WinUI element in a XAML island of its own. It links
+# nothing of the Windows App SDK: combase, the metadata reader and the
+# runtime's bootstrapper are loaded when the toolkit is probed, and a
+# machine without the Windows App Runtime falls back to win32.
+[[native.toolkits]]
+name = "winui"
+os = ["windows"]
+modules = ["Shim.Shim"]
+language = "c"
+standard = "c11"
+sources = [
+  "Canvas2DList.c",
+  "Toolkits/WinUI/WinRT.c",
+  "Toolkits/WinUI/WinUIBootstrap.c",
+  "Toolkits/WinUI/WinUIControls.c",
+  "Toolkits/WinUI/WinUIToolkit.c",
+  "Toolkits/WinUI/WinUIXaml.c",
+  "Windows/Menus.c",
+  "Windows/Touches.c",
+  "Windows/Win32Canvas2D.c",
+  "Windows/Win32Controls.c",
+  "Windows/Win32Look.c",
+  "Windows/Win32Paint.c",
+  "Windows/Win32SharedFrame.c",
+  "Windows/Win32Shim.c",
+  "Windows/Win32Surface.c",
+]
+libraries = ["advapi32", "comctl32", "d2d1", "d3d11", "dwmapi", "dwrite", "dxgi", "dxguid", "gdi32", "hid", "ole32", "oleaut32", "shell32", "user32", "uuid"]
 
 [[native.sources]]
 path = "Shim/ShimSingleToolkit.c"
