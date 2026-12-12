@@ -913,7 +913,6 @@ class PrefabBindings {
 	public Commands? commands;
 	private Map<string, Vector<PrefabSlotItem>> _slots = {};
 	private Vector<string> _order = [];
-
 	/// Who places slot content in themed mode; the themed host sets it.
 	public IPrefabSlotPlacer? placer = null;
 
