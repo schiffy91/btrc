@@ -426,7 +426,7 @@ int main() {
         encoding="utf-8",
     )
     sdk = subprocess.run(
-        ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+        ["/usr/bin/xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
     ).stdout.strip()
     subprocess.run(
         ["/usr/bin/clang", "-isysroot", sdk, *STRICT_C11, f"-I{REPO}", str(anchor_probe), "-o", str(anchor_bin)],
@@ -482,7 +482,7 @@ int main() {
 def test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile(tmp_path: Path) -> None:
     """GAP-11 & GAP-20: verify #undef dispatch_once under UBSan, btrcAppleSystemProxy, btrcMacClassicError, and iOS SDK."""
     sdk = subprocess.run(
-        ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+        ["/usr/bin/xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
     ).stdout.strip()
     driver_m = tmp_path / "apple_ubsan_driver.m"
     driver_bin = tmp_path / "apple_ubsan_driver"
@@ -560,7 +560,7 @@ def test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile(tmp_path: Path) -> N
 
     # Also compile both Apple HTTP Objective-C files against the iOS Simulator SDK if installed.
     ios_sdk_proc = subprocess.run(
-        ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"],
+        ["/usr/bin/xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"],
         capture_output=True,
         text=True,
         timeout=TOOL_TIMEOUT,
