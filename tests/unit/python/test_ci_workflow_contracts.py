@@ -2289,9 +2289,9 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
             "cell": f"wayland-{index}",
             "session": "wayland",
             "index": str(index),
-            "count": "4",
+            "count": "6",
         }
-        for index in range(4)
+        for index in range(6)
     ]
     assert "continue-on-error" not in job
     gating = [row for row in rows if row["session"] == "wayland"]
@@ -2322,7 +2322,7 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
         assert (
             'podman run --rm --init -v "$PWD:/workspace" -e PYTEST_ADDOPTS btrc-devcontainer:latest make NIX= PYTEST_WORKERS=4 '
             f"BTRC_TEST_TRANSPILE_TIMEOUT=600 BTRC_TEST_RUN_TIMEOUT=60 GUI_SESSION={row['session']} "
-            f"GUI_PARTITION={row['index']} GUI_PARTITIONS=4 test-shard-gui"
+            f"GUI_PARTITION={row['index']} GUI_PARTITIONS=6 test-shard-gui"
         ) in commands
     steps = job["steps"]
     evidence, junit, skips = steps[-3:]
@@ -2725,7 +2725,7 @@ def test_linux_gui_union_is_required_for_wayland() -> None:
     assert "always()" in job["if"]
     assert "continue-on-error" not in job
     rows = [shard.row for shard in TIERS.shards if shard.job == "ci.yml/linux-gui-coverage"]
-    assert rows == [{"session": "wayland"}]
+    assert rows == [{"session": "wayland", "count": "6"}]
     producer = _parsed("ci.yml")["jobs"]["linux-gui"]
     proof = next(step for step in producer["steps"] if step.get("name") == "Retain the exact partition proof")
     assert proof["with"]["name"] == "gui-partition-ci-linux-gui-${{ matrix.cell }}"
@@ -2738,7 +2738,7 @@ def test_linux_gui_union_is_required_for_wayland() -> None:
     assert "merge-multiple" not in fetch["with"]
     verify = next(step for step in job["steps"] if "tests.harness.gui aggregate" in step.get("run", ""))
     assert verify["if"] == "always()"
-    assert '--count 4 --revision "$GITHUB_SHA"' in verify["run"]
+    assert '--count ${{ matrix.count }} --revision "$GITHUB_SHA"' in verify["run"]
     # The gating Wayland session's union is checked on every push and release tier.
     assert TIERS.plan("ci.yml", "main")["matrix"]["linux-gui-coverage"]["include"] == rows
     for tier in ("extended", "release", "native-gui"):

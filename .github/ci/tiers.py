@@ -20,12 +20,12 @@ Schema identifier: ``btrc.ci-tiers/1``.
                  every other field the row carries (``target``), ``tiers``,
                  and optional ``reports`` (``boundary-report``).
 ``[[corpus]]``   ``paths`` -> ``directories`` for ``corpus_tiers`` below.
-``[paths]``      path-set name -> ``paths`` globs, for ``selected_tiers`` below.
+``[paths]``      path-set name -> ``paths`` globs for ``selected_tiers`` or ``changed_paths``.
 ``[[hardware]]`` ``id``, ``runner`` (as covered_by spells it), ``description``.
 
 A job or shard runs in a tier its ``tiers`` names. In a tier its
 ``changed_tiers`` names it runs only when a changed file matches one of its
-``changed_paths`` (GitHub's ``paths`` glob rules). In a tier its
+``changed_paths`` (a list of GitHub path globs or a named ``[paths]`` set). In a tier its
 ``corpus_tiers`` names, a corpus shard runs only the corpus directories the
 change selects, through ``pytest_addopts``, and not at all when it selects
 none. In a tier its ``selected_tiers`` maps to a ``[paths]`` set, it runs
@@ -226,6 +226,11 @@ class TierManifest:
             for entry in (*reader.tables("jobs"), *reader.tables("shards"))
             for name in entry.get("selected_tiers", {}).values()
         }
+        used.update(
+            entry["changed_paths"]
+            for entry in (*reader.tables("jobs"), *reader.tables("shards"))
+            if isinstance(entry.get("changed_paths"), str)
+        )
         if unused := sorted(set(paths) - used):
             raise TierManifestError(f"tiers.toml: no entry selects with [paths] {', '.join(unused)}")
         return manifest
@@ -254,10 +259,13 @@ class TierManifest:
             raise TierManifestError(f"{reader.where}.selected_tiers: unknown {', '.join(unknown)}")
         if unknown := sorted(set(selected.values()) - set(paths)):
             raise TierManifestError(f"{reader.where}.selected_tiers: no [paths] set {', '.join(unknown)}")
+        changed = reader.data.get("changed_paths")
+        if isinstance(changed, str) and changed not in paths:
+            raise TierManifestError(f"{reader.where}.changed_paths: no [paths] set {changed}")
         condition = TierCondition(
             tiers=reader.names("tiers", scheduled),
             changed_tiers=reader.names("changed_tiers", scheduled),
-            changed_paths=reader.strings("changed_paths"),
+            changed_paths=paths[changed] if isinstance(changed, str) else reader.strings("changed_paths"),
             selected=tuple((tier, paths[name]) for tier, name in selected.items()),
         )
         if bool(condition.changed_tiers) != bool(condition.changed_paths):
@@ -476,7 +484,11 @@ class TierManifest:
         coverage = [
             row for row in matrix.get("linux-gui-coverage", {}).get("include", []) if row.get("session") == "wayland"
         ]
-        return len(coverage) == 1 and cls._complete_gui_partitions(partitions, "wayland")
+        return (
+            len(coverage) == 1
+            and coverage[0].get("count") == str(len(partitions))
+            and cls._complete_gui_partitions(partitions, "wayland")
+        )
 
     @staticmethod
     def _complete_gui_partitions(partitions: list[Mapping[str, str]], session: str) -> bool:

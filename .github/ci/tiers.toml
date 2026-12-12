@@ -104,6 +104,33 @@ lane-linux-gui = [
   "!tests/unit/python/test_native_ui_shell_macos.py",
   "!tests/unit/python/test_native_objective_c_*.py",
 ]
+# Pull requests only select Wayland jobs when the change list matches.
+pr-linux-gui = [
+  "src/stdlib/UI/**",
+  "src/stdlib/Core/Text/Unicode/**",
+  "src/stdlib/Core/Compression/Brotli/**",
+  "src/stdlib/Media/Audio/**",
+  "src/stdlib/GPU/**",
+  "tests/native/**",
+  "tests/unit/python/test_native_*.py",
+  "tests/unit/python/test_headless_session.py",
+  "tests/unit/python/test_build_safety.py",
+  "src/stdlib/Media/Image/**",
+  "tests/unit/python/native_ui_shell_fixtures.py",
+  "tests/unit/python/linux_provider_fixtures.py",
+  "tests/harness/gui.py",
+  "src/compiler/native_readers/NativeHeaderReader.cpp",
+  ".github/ci/virtual-display.sh",
+  "tests/unit/python/pulse_audio_peer.py",
+  ".github/ci/expected-skips/linux-devcontainer.json",
+  "!**/MacOS/**",
+  "!**/*MacOS*",
+  "!**/CoreAudio*",
+  "!**/*.m",
+  "!tests/unit/python/test_native_gui_appkit.py",
+  "!tests/unit/python/test_native_ui_shell_macos.py",
+  "!tests/unit/python/test_native_objective_c_*.py",
+]
 # The macOS arm64 bundle and native-GUI job.
 lane-macos = [
   "**/MacOS/**",
@@ -174,10 +201,8 @@ job = "native-gui"
 tiers = ["native-gui", "release"]
 reports = ["skip-report", "junit"]
 
-# The Linux GUI and audio shard: four deterministic rows on Wayland, each in its own
-# headless labwc session (CL-UIA-11). Native Wayland is Linux's shipping GUI provider
-# (GTK 4 and X11 are retired), so Wayland gates on every push and in the focused
-# native-gui dispatch, and a lane or pull request runs it when a GUI path changes.
+# Each Wayland partition gets its own private labwc session and two-hour
+# deadline. The union job checks the same six partitions on every GUI tier.
 [[jobs]]
 workflow = "ci.yml"
 job = "linux-gui"
@@ -189,144 +214,66 @@ job = "ci.yml/linux-gui"
 cell = "wayland-0"
 session = "wayland"
 index = "0"
-count = "4"
+count = "6"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
-changed_paths = [
-  "src/stdlib/UI/**",
-  "src/stdlib/Core/Text/Unicode/**",
-  "src/stdlib/Core/Compression/Brotli/**",
-  "src/stdlib/Media/Audio/**",
-  "src/stdlib/GPU/**",
-  "tests/native/**",
-  "tests/unit/python/test_native_*.py",
-  "tests/unit/python/test_headless_session.py",
-  "tests/unit/python/test_build_safety.py",
-  "src/stdlib/Media/Image/**",
-  "tests/unit/python/native_ui_shell_fixtures.py",
-  "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/gui.py",
-  "src/compiler/native_readers/NativeHeaderReader.cpp",
-  ".github/ci/virtual-display.sh",
-  "tests/unit/python/pulse_audio_peer.py",
-  ".github/ci/expected-skips/linux-devcontainer.json",
-  "!**/MacOS/**",
-  "!**/*MacOS*",
-  "!**/CoreAudio*",
-  "!**/*.m",
-  "!tests/unit/python/test_native_gui_appkit.py",
-  "!tests/unit/python/test_native_ui_shell_macos.py",
-  "!tests/unit/python/test_native_objective_c_*.py",
-  ]
+changed_paths = "pr-linux-gui"
 
 [[shards]]
 job = "ci.yml/linux-gui"
 cell = "wayland-1"
 session = "wayland"
 index = "1"
-count = "4"
+count = "6"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
-changed_paths = [
-  "src/stdlib/UI/**",
-  "src/stdlib/Core/Text/Unicode/**",
-  "src/stdlib/Core/Compression/Brotli/**",
-  "src/stdlib/Media/Audio/**",
-  "src/stdlib/GPU/**",
-  "tests/native/**",
-  "tests/unit/python/test_native_*.py",
-  "tests/unit/python/test_headless_session.py",
-  "tests/unit/python/test_build_safety.py",
-  "src/stdlib/Media/Image/**",
-  "tests/unit/python/native_ui_shell_fixtures.py",
-  "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/gui.py",
-  "src/compiler/native_readers/NativeHeaderReader.cpp",
-  ".github/ci/virtual-display.sh",
-  "tests/unit/python/pulse_audio_peer.py",
-  ".github/ci/expected-skips/linux-devcontainer.json",
-  "!**/MacOS/**",
-  "!**/*MacOS*",
-  "!**/CoreAudio*",
-  "!**/*.m",
-  "!tests/unit/python/test_native_gui_appkit.py",
-  "!tests/unit/python/test_native_ui_shell_macos.py",
-  "!tests/unit/python/test_native_objective_c_*.py",
-  ]
+changed_paths = "pr-linux-gui"
 
 [[shards]]
 job = "ci.yml/linux-gui"
 cell = "wayland-2"
 session = "wayland"
 index = "2"
-count = "4"
+count = "6"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
-changed_paths = [
-  "src/stdlib/UI/**",
-  "src/stdlib/Core/Text/Unicode/**",
-  "src/stdlib/Core/Compression/Brotli/**",
-  "src/stdlib/Media/Audio/**",
-  "src/stdlib/GPU/**",
-  "tests/native/**",
-  "tests/unit/python/test_native_*.py",
-  "tests/unit/python/test_headless_session.py",
-  "tests/unit/python/test_build_safety.py",
-  "src/stdlib/Media/Image/**",
-  "tests/unit/python/native_ui_shell_fixtures.py",
-  "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/gui.py",
-  "src/compiler/native_readers/NativeHeaderReader.cpp",
-  ".github/ci/virtual-display.sh",
-  "tests/unit/python/pulse_audio_peer.py",
-  ".github/ci/expected-skips/linux-devcontainer.json",
-  "!**/MacOS/**",
-  "!**/*MacOS*",
-  "!**/CoreAudio*",
-  "!**/*.m",
-  "!tests/unit/python/test_native_gui_appkit.py",
-  "!tests/unit/python/test_native_ui_shell_macos.py",
-  "!tests/unit/python/test_native_objective_c_*.py",
-  ]
+changed_paths = "pr-linux-gui"
 
 [[shards]]
 job = "ci.yml/linux-gui"
 cell = "wayland-3"
 session = "wayland"
 index = "3"
-count = "4"
+count = "6"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
-changed_paths = [
-  "src/stdlib/UI/**",
-  "src/stdlib/Core/Text/Unicode/**",
-  "src/stdlib/Core/Compression/Brotli/**",
-  "src/stdlib/Media/Audio/**",
-  "src/stdlib/GPU/**",
-  "tests/native/**",
-  "tests/unit/python/test_native_*.py",
-  "tests/unit/python/test_headless_session.py",
-  "tests/unit/python/test_build_safety.py",
-  "src/stdlib/Media/Image/**",
-  "tests/unit/python/native_ui_shell_fixtures.py",
-  "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/gui.py",
-  "src/compiler/native_readers/NativeHeaderReader.cpp",
-  ".github/ci/virtual-display.sh",
-  "tests/unit/python/pulse_audio_peer.py",
-  ".github/ci/expected-skips/linux-devcontainer.json",
-  "!**/MacOS/**",
-  "!**/*MacOS*",
-  "!**/CoreAudio*",
-  "!**/*.m",
-  "!tests/unit/python/test_native_gui_appkit.py",
-  "!tests/unit/python/test_native_ui_shell_macos.py",
-  "!tests/unit/python/test_native_objective_c_*.py",
-  ]
+changed_paths = "pr-linux-gui"
+
+[[shards]]
+job = "ci.yml/linux-gui"
+cell = "wayland-4"
+session = "wayland"
+index = "4"
+count = "6"
+tiers = ["main", "extended", "release", "native-gui"]
+selected_tiers = { lane = "lane-linux-gui" }
+changed_tiers = ["pr"]
+changed_paths = "pr-linux-gui"
+
+[[shards]]
+job = "ci.yml/linux-gui"
+cell = "wayland-5"
+session = "wayland"
+index = "5"
+count = "6"
+tiers = ["main", "extended", "release", "native-gui"]
+selected_tiers = { lane = "lane-linux-gui" }
+changed_tiers = ["pr"]
+changed_paths = "pr-linux-gui"
 
 [[jobs]]
 workflow = "ci.yml"
@@ -336,35 +283,11 @@ key = "session"
 [[shards]]
 job = "ci.yml/linux-gui-coverage"
 session = "wayland"
+count = "6"
 tiers = ["main", "extended", "release", "native-gui"]
 selected_tiers = { lane = "lane-linux-gui" }
 changed_tiers = ["pr"]
-changed_paths = [
-  "src/stdlib/UI/**",
-  "src/stdlib/Core/Text/Unicode/**",
-  "src/stdlib/Core/Compression/Brotli/**",
-  "src/stdlib/Media/Audio/**",
-  "src/stdlib/GPU/**",
-  "tests/native/**",
-  "tests/unit/python/test_native_*.py",
-  "tests/unit/python/test_headless_session.py",
-  "tests/unit/python/test_build_safety.py",
-  "src/stdlib/Media/Image/**",
-  "tests/unit/python/native_ui_shell_fixtures.py",
-  "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/gui.py",
-  "src/compiler/native_readers/NativeHeaderReader.cpp",
-  ".github/ci/virtual-display.sh",
-  "tests/unit/python/pulse_audio_peer.py",
-  ".github/ci/expected-skips/linux-devcontainer.json",
-  "!**/MacOS/**",
-  "!**/*MacOS*",
-  "!**/CoreAudio*",
-  "!**/*.m",
-  "!tests/unit/python/test_native_gui_appkit.py",
-  "!tests/unit/python/test_native_ui_shell_macos.py",
-  "!tests/unit/python/test_native_objective_c_*.py",
-  ]
+changed_paths = "pr-linux-gui"
 
 # E40 retains all 100-repetition bursts and the 600-second load in each row.
 # Native Wayland gates Linux E40 on every push and GUI-touching pull request.

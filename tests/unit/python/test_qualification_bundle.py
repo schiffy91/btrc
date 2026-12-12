@@ -70,6 +70,10 @@ def _minimal(**overrides: object) -> dict:
         ({"jobs": [{"workflow": "ci.yml", "job": "s", "tiers": ["pr"], "reports": ["coverage"]}]}, "unknown coverage"),
         ({"jobs": [{"workflow": "ci.yml", "job": "s", "tiers": ["pr"], "changed_tiers": ["main"]}]}, "go together"),
         (
+            {"jobs": [{"workflow": "ci.yml", "job": "s", "changed_tiers": ["pr"], "changed_paths": "missing"}]},
+            r"no \[paths\] set missing",
+        ),
+        (
             {
                 "jobs": [
                     {"workflow": "ci.yml", "job": "s", "tiers": ["pr"], "changed_tiers": ["pr"], "changed_paths": ["a"]}
@@ -183,7 +187,7 @@ def test_the_main_tier_is_the_full_matrix_and_extended_and_release_contain_it() 
         "c11-clang",
     ]
     # Native Wayland gates Linux GUI and E40 on every push and nightly tier.
-    assert list(_rows(ci, "linux-gui")) == [f"wayland-{index}" for index in range(4)]
+    assert list(_rows(ci, "linux-gui")) == [f"wayland-{index}" for index in range(6)]
     assert list(_rows(ci, "linux-gui-coverage")) == ["wayland"]
     assert list(_rows(ci, "linux-e40")) == [
         f"wayland-{frontend}-{variant}" for frontend in ("python", "selfhost") for variant in ("plain", "sanitized")
@@ -193,7 +197,7 @@ def test_the_main_tier_is_the_full_matrix_and_extended_and_release_contain_it() 
         "c11-gcc-nightly",
         "c11-clang-nightly",
     ]
-    assert list(_rows(nightly, "linux-gui")) == [f"wayland-{index}" for index in range(4)]
+    assert list(_rows(nightly, "linux-gui")) == [f"wayland-{index}" for index in range(6)]
     assert list(_rows(nightly, "linux-gui-coverage")) == ["wayland"]
     assert list(_rows(nightly, "linux-e40")) == [
         f"wayland-{frontend}-{variant}" for frontend in ("python", "selfhost") for variant in ("plain", "sanitized")
@@ -468,7 +472,7 @@ def test_a_lane_runs_the_heavy_jobs_only_when_its_paths_select_them(
     rows = list(_rows(ci, "tests"))
     heavy = "bench" in linux
     assert rows == (list(_rows(manifest.plan("ci.yml", "main"), "tests")) if heavy else ["unit"])
-    assert list(_rows(ci, "linux-gui")) == ([f"wayland-{index}" for index in range(4)] if "linux-gui" in linux else [])
+    assert list(_rows(ci, "linux-gui")) == ([f"wayland-{index}" for index in range(6)] if "linux-gui" in linux else [])
     plan = manifest.plan("macos.yml", "lane", changed)
     assert plan["jobs"] == macos
     assert list(_rows(plan, "native-bundle")) == (["macos-arm64"] if macos else [])
@@ -504,7 +508,7 @@ def test_expected_reports_name_every_artifact_a_tier_leaves() -> None:
         f"{kind}-macos-native-gui-macos-{index}" for index in range(4) for kind in ("skip-report", "junit")
     ]
     assert expected["ci.yml/linux-gui"] == [
-        f"{kind}-ci-linux-gui-wayland-{index}" for index in range(4) for kind in ("skip-report", "junit")
+        f"{kind}-ci-linux-gui-wayland-{index}" for index in range(6) for kind in ("skip-report", "junit")
     ]
     assert expected["ci.yml/linux-e40"] == [
         f"{kind}-ci-linux-e40-wayland-{frontend}-{variant}"
@@ -540,7 +544,7 @@ def test_the_tiers_command_prints_one_line_of_json(tmp_path: Path, capsys: pytes
     assert code == 0 and out.count("\n") == 1
     assert json.loads(out) == _manifest().plan("ci.yml", "pr", ["tests/corpus/strings/Foo.btrc"])
     assert tiers_main([]) == 0
-    assert "ci.yml main: 10 job(s), 16 matrix row(s)" in capsys.readouterr().out
+    assert "ci.yml main: 10 job(s), 18 matrix row(s)" in capsys.readouterr().out
     assert tiers_main(["--workflow", "ci.yml"]) == 2
     assert tiers_main(["--workflow", "ci.yml", "--tier", "nightly"]) == 2
 
@@ -578,6 +582,7 @@ def test_unit_gui_delegation_follows_required_platform_coverage(workflow, tier, 
         "duplicate-index",
         "wrong-cell",
         "missing-coverage",
+        "wrong-coverage-count",
         "wrong-session",
     ],
 )
@@ -602,6 +607,8 @@ def test_unit_keeps_gui_when_the_required_wayland_plan_is_incomplete(damage):
         if shard.job == "ci.yml/linux-gui-coverage" and row["session"] == "wayland":
             if damage == "missing-coverage":
                 continue
+            if damage == "wrong-coverage-count":
+                row["count"] = "4"
         shards.append(replace(shard, row=row))
     plan = replace(manifest, shards=tuple(shards)).plan("ci.yml", "main")
     assert _rows(plan, "tests")["unit"]["unit_gui_delegated"] == "0"
