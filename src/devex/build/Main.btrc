@@ -8,6 +8,8 @@ import Library.System.Terminal.Console;
 
 import ./BuildPlanner.btrc;
 import ./BuildRunner.btrc;
+import ./FlakeUpdate.btrc;
+import ./WatchSession.btrc;
 import ./WorkspaceManifest.btrc;
 
 /// Parses command-line arguments and dispatches `btrc-build` subcommands.
@@ -20,7 +22,7 @@ class BtrcBuildCLI {
 		self.spec.option("--dir", "DIR", "Workspace directory to run in", "-C");
 
 		CLISpec buildCmd = CLISpec("build", "Compile and link one or more declared [bin.*] targets");
-		buildCmd.flag("--release", "Build with release optimization (-O2, no debug info)");
+		buildCmd.flag("--release", "Build with release optimization (-O2, no debug info; the default is -O0 -g, with -O1 for hot units)");
 		buildCmd.flag("--sanitize", "Enable ASan + UBSan instrumentation");
 		buildCmd.flag("--bundle", "Assemble desktop .app bundle for targets with bundle metadata");
 		buildCmd.option("--target", "TRIPLE", "Compilation target triple (e.g. macos-arm64, linux-x86_64)");
@@ -73,6 +75,33 @@ class BtrcBuildCLI {
 
 		CLISpec listCmd = CLISpec("list", "List discovered binaries, test suites, checks, and tasks");
 
+		CLISpec bundleCmd = CLISpec("bundle", "Build the [bundle] app and package it: macOS .app, Linux AppDir and AppImage, or Windows MSIX layout");
+		bundleCmd.option("--target", "TRIPLE", "Package for this target (default: host); picks the platform");
+		bundleCmd.option("--out", "DIR", "Directory the package is written to (default: the build directory)", "-o");
+		bundleCmd.option("--identity", "ID", "macOS codesign identity (default: [bundle.macos].signing_identity, else ad hoc '-')");
+		bundleCmd.flag("--debug", "Package a debug build instead of a release build");
+		bundleCmd.flag("--no-build", "Package the binaries already in the build directory");
+		bundleCmd.flag("--no-appimage", "On Linux, write the AppDir without building an AppImage");
+		bundleCmd.option("--jobs", "N", "Maximum parallel build jobs", "-j");
+		bundleCmd.flag("--dry-run", "Print the build and bundle steps without running them");
+		bundleCmd.flag("--verbose", "Print commands as they execute", "-v");
+		bundleCmd.positional("bin_name", "Binary with legacy bundle_* keys to package when there is no [bundle] table", false);
+
+		CLISpec watchCmd = CLISpec("watch", "Build, then rebuild with module units whenever a source changes");
+		watchCmd.flag("--release", "Build with release optimization (-O2, no debug info; the default is -O0 -g, with -O1 for hot units)");
+		watchCmd.option("--target", "TRIPLE", "Compilation target triple");
+		watchCmd.option("--jobs", "N", "Maximum parallel build jobs", "-j");
+		watchCmd.option("--debounce", "MS", "Quiet time after the last change before rebuilding (default 50)");
+		watchCmd.option("--max-rebuilds", "N", "Stop after N rebuilds (default: run until interrupted)");
+		watchCmd.flag("--verbose", "Print commands as they execute", "-v");
+		watchCmd.positional("bin_name", "Binary target name(s) to rebuild; omit to rebuild all", false);
+		watchCmd.allowExtraPositionals();
+
+		CLISpec updateCmd = CLISpec("update", "Move the btrc flake input and matching btrc.lock pins in one or more workspaces");
+		updateCmd.option("--workspace", "PATH", "Workspace to update; repeat for several (default: the current workspace)", "-w");
+		updateCmd.flag("--check", "Change nothing; exit 1 when a pin is out of date");
+		updateCmd.flag("--verbose", "Print nix commands as they execute", "-v");
+
 		self.spec.subcommand(buildCmd);
 		self.spec.subcommand(testCmd);
 		self.spec.subcommand(checkCmd);
@@ -80,6 +109,9 @@ class BtrcBuildCLI {
 		self.spec.subcommand(taskCmd);
 		self.spec.subcommand(cleanCmd);
 		self.spec.subcommand(listCmd);
+		self.spec.subcommand(bundleCmd);
+		self.spec.subcommand(watchCmd);
+		self.spec.subcommand(updateCmd);
 	}
 
 	class int parseJobsFlag(CLIParsed command) {
@@ -95,6 +127,21 @@ class BtrcBuildCLI {
 		}
 		if (val < 1LL) { throw f"--jobs must be at least 1, found '{raw}'"; }
 		return (int)val;
+	}
+
+	/// Reads the non-negative integer option `name`, or `fallback` when it is absent.
+	///
+	/// @throws when the value is not a non-negative integer
+	class int parseCountOption(CLIParsed command, string name, int fallback) {
+		if (!command.has(name)) { return fallback; }
+		string raw = command.option(name).trim();
+		if (raw.isEmpty()) { throw f"--{name} requires a non-negative integer"; }
+		int value = 0;
+		for (int i = 0; i < raw.length; i++) {
+			if (!Strings.isDigit(raw[i]) || i > 6) { throw f"--{name} must be a non-negative integer below 10000000, found '{raw}'"; }
+			value = value * 10 + (int)(raw[i] - '0');
+		}
+		return value;
 	}
 
 	private WorkspaceManifest loadManifest(CLIParsed rootParsed) {
@@ -117,7 +164,7 @@ class BtrcBuildCLI {
 			return 0;
 		}
 		if (!parsed.ok() || sub == null) {
-			Console.error(parsed.ok() ? "btrc-build: expected a command: build, test, check, run, task, clean, or list\nRun 'btrc-build --help' for usage." : f"btrc-build: {parsed.errorMessage()}");
+			Console.error(parsed.ok() ? "btrc-build: expected a command: build, test, check, run, task, clean, list, bundle, watch, or update\nRun 'btrc-build --help' for usage." : f"btrc-build: {parsed.errorMessage()}");
 			return 2;
 		}
 		if (!sub.ok()) {
@@ -126,6 +173,14 @@ class BtrcBuildCLI {
 		}
 
 		try {
+			if (parsed.command == "update") {
+				Vector<string> workspaces = sub.values("workspace");
+				if (workspaces.isEmpty()) {
+					string dir = parsed.option("dir");
+					workspaces.push(dir.isEmpty() ? PathTools.dirname(self.loadManifest(parsed).manifestPath) : dir);
+				}
+				return FlakeUpdate(sub.flag("check"), sub.flag("verbose")).run(workspaces);
+			}
 			WorkspaceManifest manifest = self.loadManifest(parsed);
 			Toolchain toolchain = Toolchain.discover();
 			BuildRunner runner = BuildRunner(manifest, toolchain);
@@ -174,6 +229,25 @@ class BtrcBuildCLI {
 				string binName = sub.positional(0);
 				Vector<string> extraArgs = sub.positionals.length > 1 ? sub.positionals.slice(1, sub.positionals.length) : [];
 				return runner.cmdRun(binName, extraArgs, opts, sub.flag("no-build"));
+			}
+			if (parsed.command == "bundle") {
+				BuildOptions opts = BuildOptions();
+				opts.releaseMode = !sub.flag("debug");
+				opts.target = sub.option("target");
+				opts.jobs = BtrcBuildCLI.parseJobsFlag(sub);
+				opts.dryRun = sub.flag("dry-run");
+				opts.verbose = sub.flag("verbose");
+				string binName = sub.positionals.isEmpty() ? "" : sub.positional(0);
+				return runner.cmdBundle(binName, opts, sub.option("out"), sub.option("identity"), sub.flag("no-appimage"), sub.flag("no-build"));
+			}
+			if (parsed.command == "watch") {
+				BuildOptions opts = BuildOptions();
+				opts.releaseMode = sub.flag("release");
+				opts.target = sub.option("target");
+				opts.jobs = BtrcBuildCLI.parseJobsFlag(sub);
+				opts.verbose = sub.flag("verbose");
+				WatchSession session = WatchSession(manifest, sub.positionals, opts, BtrcBuildCLI.parseCountOption(sub, "debounce", 50));
+				return session.run(BtrcBuildCLI.parseCountOption(sub, "max-rebuilds", 0));
 			}
 			Console.error(f"btrc-build: unknown command '{parsed.command}'");
 			return 2;

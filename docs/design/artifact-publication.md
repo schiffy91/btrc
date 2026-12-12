@@ -35,8 +35,32 @@ when its current bytes, modes, paths and ownership record match the requested
 outputs. They recover first and verify under directory locks with fresh source
 and path guards, preserving output inodes and timestamps without staging new
 payloads. This also applies after a full `--no-cache` compilation. Changed,
-missing or unowned output uses normal publication. Cache eviction and Windows
-artifact storage remain unfinished.
+missing or unowned output uses normal publication. Windows artifact storage
+remains unfinished.
+
+## Whole-generation eviction
+
+Both CLIs keep the complete generations in one cache directory under 512 MiB
+together, evicting the least recently used first. A generation's last use is
+its directory's modification time: the reference compiler touches the
+directory on a hit and the self-hosted CLI replaces a `last-used` marker inside
+it. Size is the sum of the entry's files.
+
+Eviction runs after each successful store. The storing process takes the cache
+directory's eviction lock without waiting (`.btrc-cache-eviction.lock` for the
+reference cache, `eviction.lock` in `selfhost-artifacts-v1`); a process that
+finds it held leaves eviction to the holder. It then walks generations oldest
+first until the total is under the limit, never the one it just stored, and
+takes each generation's own lock without waiting: the reference
+`.<key>.artifacts.publish.lock`, or the self-host entry's `.artifacts.lock`
+lease. A generation whose lock another process holds is being read or
+published and is skipped; so is a reference generation with a pending
+publication journal. The reference cache removes the directory and keeps its
+lock file. The self-host cache removes the entry with its lease file while
+holding the lease, so a reader waiting on it fails its path check after the
+lease is granted and misses. The newest generation is always kept, so one
+generation larger than the limit stays until a later store. The reference
+cache does not evict on Windows.
 
 ## Output publication
 

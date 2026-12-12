@@ -1,0 +1,188 @@
+//! File and tool helpers shared by the macOS, Linux and Windows bundle writers:
+//! template substitution, tree copies, and running packaging tools with
+//! their failures turned into thrown diagnostics.
+
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.System.Terminal.Console;
+
+import ./BundleManifest.btrc;
+import ./TomlParser.btrc;
+
+/// Runs external packaging tools (`otool`, `codesign`, `patchelf`, ...) and reports their failures.
+class BundleTool {
+	/// Whether commands are printed before they run.
+	public bool verbose;
+
+	/// Creates a runner that prints commands when `verbose` is set.
+	public BundleTool(bool verbose) { self.verbose = verbose; }
+
+	/// Finds `name` on `PATH`, preferring each of `preferred` that exists.
+	///
+	/// @returns the executable path, or an empty string when none is found
+	class string locate(string name, Vector<string> preferred = []) {
+		for candidate in preferred {
+			if (FileSystem.isFile(candidate)) { return candidate; }
+		}
+		string? found = Process.findExecutable(name);
+		return found ?? "";
+	}
+
+	/// Runs `executable` and returns its result whatever the exit status.
+	public ExecResult capture(string executable, Vector<string> args, string cwd = "") {
+		if (self.verbose) { Console.log(f"+ {ChildProcess.render(executable, args)}"); }
+		return Process.run(executable, args, cwd=cwd, timeoutMilliseconds=600000);
+	}
+
+	/// Runs `executable` and returns its standard output.
+	///
+	/// @throws the command line and its error output when it exits non-zero
+	public string run(string executable, Vector<string> args, string cwd = "") {
+		ExecResult result = self.capture(executable, args, cwd);
+		if (!result.ok()) {
+			string detail = (result.err.trim().isEmpty() ? result.out : result.err).trim();
+			throw f"'{ChildProcess.render(executable, args)}' failed (exit {result.code}): {detail}";
+		}
+		return result.out;
+	}
+}
+
+/// Copies files and trees into a bundle and fills `@KEY@` templates.
+class BundleFiles {
+	/// Replaces `@KEY@` for the built-in keys and every `[bundle].substitutions` entry.
+	///
+	/// The built-in keys are `BUNDLE_NAME`, `BUNDLE_ID`, `BUNDLE_VERSION`,
+	/// `BUNDLE_EXECUTABLE` and `BUNDLE_SUMMARY`, plus the platform's `extra` keys.
+	///
+	/// @throws naming `source` when a `@KEY@` placeholder is left unfilled
+	class string fill(string text, BundleConfig config, string executable, string source, Vector<KeyValueEntry> extra = []) {
+		Vector<KeyValueEntry> values = [
+			KeyValueEntry("BUNDLE_NAME", config.name),
+			KeyValueEntry("BUNDLE_ID", config.id),
+			KeyValueEntry("BUNDLE_VERSION", config.version),
+			KeyValueEntry("BUNDLE_EXECUTABLE", executable),
+			KeyValueEntry("BUNDLE_SUMMARY", config.summary),
+		];
+		for entry in extra { values.push(entry); }
+		for entry in config.substitutions { values.push(entry); }
+		string filled = text;
+		for entry in values { filled = filled.replace(f"@{entry.key}@", entry.value); }
+		string? leftover = BundleFiles.placeholder(filled);
+		if (leftover != null) {
+			throw f"{source}: placeholder '@{leftover}@' has no value; add it to [bundle].substitutions";
+		}
+		return filled;
+	}
+
+	/// The first `@NAME@` placeholder (upper-case letters, digits and `_`) left in `text`, or null.
+	class string? placeholder(string text) {
+		int start = text.indexOf("@");
+		while (start >= 0 && start + 1 < text.length) {
+			int end = start + 1;
+			while (end < text.length && (Strings.isDigit(text[end]) || (text[end] >= 'A' && text[end] <= 'Z') || text[end] == '_')) { end++; }
+			if (end < text.length && end > start + 1 && text[end] == '@') { return text.substring(start + 1, end - start - 1); }
+			int next = text.substring(start + 1, text.length - start - 1).indexOf("@");
+			start = next < 0 ? -1 : start + 1 + next;
+		}
+		return null;
+	}
+
+	/// Escapes `&`, `<`, `>` and `"` for XML text and attributes.
+	class string xml(string text) { return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
+
+	/// Creates `path` and its parents.
+	///
+	/// @throws when the directory cannot be created
+	class void makeDirectory(string path) {
+		if (FileSystem.mkdirp(path, 0o755) != 0) { throw f"cannot create directory '{path}'"; }
+	}
+
+	/// Copies one file, creating the destination's directory.
+	///
+	/// @throws when the copy fails
+	class void copy(string source, string destination, int mode) {
+		BundleFiles.makeDirectory(PathTools.dirname(destination));
+		if (!FileSystem.copyFile(source, destination, mode)) { throw f"cannot copy '{source}' to '{destination}'"; }
+	}
+
+	/// Writes `text` to `path`, creating its directory.
+	///
+	/// @throws when the write fails
+	class void write(string path, string text, int mode = 0o644) {
+		BundleFiles.makeDirectory(PathTools.dirname(path));
+		if (!FileSystem.writeAtomic(path, text, mode)) { throw f"cannot write '{path}'"; }
+	}
+
+	/// Copies a file or directory tree, keeping symbolic links as links and
+	/// executable files executable.
+	///
+	/// @throws when `source` is missing or a copy fails
+	class void copyTree(string source, string destination) {
+		if (FileSystem.isSymlink(source)) {
+			BundleFiles.makeDirectory(PathTools.dirname(destination));
+			if (FileSystem.symlink(FileSystem.readLink(source), destination) != 0) { throw f"cannot copy link '{source}' to '{destination}'"; }
+			return;
+		}
+		if (FileSystem.isDir(source)) {
+			BundleFiles.makeDirectory(destination);
+			Vector<string> names = FileSystem.listDir(source);
+			names.sort();
+			for name in names { BundleFiles.copyTree(PathTools.join(source, name), PathTools.join(destination, name)); }
+			return;
+		}
+		if (!FileSystem.isFile(source)) { throw f"bundle resource '{source}' does not exist"; }
+		FileStatus status = FileSystem.stat(source);
+		BundleFiles.copy(source, destination, (status.mode & 0o111) != 0 ? 0o755 : 0o644);
+	}
+
+	/// Every regular file under `root`, sorted, without following links.
+	class Vector<string> regularFiles(string root) {
+		Vector<string> found = [];
+		BundleFiles.collect(root, found);
+		found.sort();
+		return found;
+	}
+
+	/// Appends every regular file under `path` to `found`, skipping symbolic links.
+	class void collect(string path, Vector<string> found) {
+		if (FileSystem.isSymlink(path)) { return; }
+		if (FileSystem.isDir(path)) {
+			for name in FileSystem.listDir(path) { BundleFiles.collect(PathTools.join(path, name), found); }
+			return;
+		}
+		if (FileSystem.isFile(path)) { found.push(path); }
+	}
+
+	/// The first `count` bytes of `path`, or fewer when it is shorter or unreadable.
+	class Bytes head(string path, int count) {
+		RegularFileSnapshotOpen opened = FileSystem.openRegularFileSnapshot(path, 1099511627776LL);
+		if (!opened.ok()) { return Bytes(); }
+		RegularFileSnapshot file = opened.value();
+		int length = file.size() < (long long)count ? (int)file.size() : count;
+		ExactBytesRead read = file.readExactAt(0LL, length);
+		file.close();
+		return read.ok() ? read.value() : Bytes();
+	}
+
+	/// Replaces `destination` with the finished `work` tree and removes its staging directory.
+	///
+	/// @throws when the old output cannot be removed or the rename fails
+	class void install(string work, string destination) {
+		if (FileSystem.exists(destination) || FileSystem.isSymlink(destination)) {
+			if (FileSystem.removeRecursive(destination) != 0) { throw f"cannot remove the previous bundle '{destination}'"; }
+		}
+		if (FileSystem.rename(work, destination) != 0) { throw f"cannot move '{work}' to '{destination}'"; }
+		FileSystem.removeRecursive(PathTools.dirname(work));
+	}
+
+	/// A fresh working path, named like `destination`, inside an empty hidden
+	/// staging directory beside it; `install` moves it into place.
+	///
+	/// @throws when the staging directory cannot be created
+	class string stage(string destination) {
+		string staging = PathTools.join(PathTools.dirname(destination), f".{PathTools.basename(destination)}.partial");
+		if (FileSystem.exists(staging) && FileSystem.removeRecursive(staging) != 0) { throw f"cannot clear '{staging}'"; }
+		BundleFiles.makeDirectory(staging);
+		return PathTools.join(staging, PathTools.basename(destination));
+	}
+}

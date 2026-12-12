@@ -1,0 +1,353 @@
+//! The `[bundle]` and `[update]` tables of a workspace `btrc.toml`.
+//!
+//! `[bundle]` describes the application `btrc-build bundle` packages: which
+//! `[bin.*]` target it launches, its name, identifier and version, the helpers
+//! and resources it carries, and per-platform settings in `[bundle.macos]`,
+//! `[bundle.linux]` and `[bundle.windows]`. `[update]` names the flake input
+//! `btrc-build update` moves and any extra flakes that pin it.
+
+import Library.Core.Data.TOML;
+
+import ./TomlParser.btrc;
+
+/// `[bundle.macos]`: the `.app` executable name, icon, Info.plist, entitlements and signing.
+class MacBundleConfig {
+	/// Name of the executable in `Contents/MacOS`; empty means `[bundle].executable`.
+	public string executable;
+	/// Workspace-relative `.icns` copied into `Contents/Resources`.
+	public string icon;
+	/// Workspace-relative Info.plist template; empty generates one from the manifest.
+	public string infoPlist;
+	/// Workspace-relative entitlements plist the app is signed with.
+	public string entitlements;
+	/// Entitlements for individual helpers, keyed by `[bin.*]` name.
+	public Vector<KeyValueEntry> helperEntitlements;
+	/// `codesign` identity; `-` signs ad hoc.
+	public string signingIdentity;
+	/// `LSApplicationCategoryType` written into a generated Info.plist.
+	public string category;
+	/// `LSMinimumSystemVersion` written into a generated Info.plist.
+	public string minimumSystemVersion;
+	/// Whether code is signed with the hardened runtime (`--options runtime`).
+	public bool hardenedRuntime;
+
+	/// Creates the defaults: ad hoc signing with the hardened runtime.
+	public MacBundleConfig() {
+		self.executable = "";
+		self.icon = "";
+		self.infoPlist = "";
+		self.entitlements = "";
+		self.helperEntitlements = [];
+		self.signingIdentity = "-";
+		self.category = "";
+		self.minimumSystemVersion = "";
+		self.hardenedRuntime = true;
+	}
+
+	/// Entitlements path declared for `helper`, or an empty string.
+	public string entitlementsFor(string helper) {
+		for entry in self.helperEntitlements {
+			if (entry.key == helper) { return entry.value; }
+		}
+		return "";
+	}
+}
+
+/// `[bundle.linux]`: the FHS tree's desktop entry, categories, bundled libraries and AppImage.
+class LinuxBundleConfig {
+	/// Name of the executable in `usr/bin`; empty means `[bundle].executable`.
+	public string executable;
+	/// Workspace-relative `.desktop` template; empty generates one from the manifest.
+	public string desktopEntry;
+	/// `Categories` of a generated desktop entry.
+	public Vector<string> categories;
+	/// Library file-name prefixes left to the host system, beyond the built-in list.
+	public Vector<string> excludeLibraries;
+	/// Whether an AppImage is built from the tree.
+	public bool appImage;
+
+	/// Creates the defaults: a generated desktop entry in `Utility` and an AppImage.
+	public LinuxBundleConfig() {
+		self.executable = "";
+		self.desktopEntry = "";
+		self.categories = ["Utility"];
+		self.excludeLibraries = [];
+		self.appImage = true;
+	}
+}
+
+/// `[bundle.windows]`: the MSIX layout's executable name, manifest template and publisher.
+class WindowsBundleConfig {
+	/// Name of the executable without `.exe`; empty means `[bundle].executable`.
+	public string executable;
+	/// Workspace-relative AppxManifest.xml template; empty generates one from the manifest.
+	public string appxManifest;
+	/// MSIX `Identity Publisher`, a distinguished name such as `CN=Example`.
+	public string publisher;
+	/// MSIX `PublisherDisplayName`.
+	public string publisherDisplayName;
+
+	/// Creates empty defaults; the bundle fills the publisher from its name.
+	public WindowsBundleConfig() {
+		self.executable = "";
+		self.appxManifest = "";
+		self.publisher = "";
+		self.publisherDisplayName = "";
+	}
+}
+
+/// The application `btrc-build bundle` packages, from `[bundle]` or from legacy `[bin.*].bundle_*` keys.
+class BundleConfig {
+	/// The `[bin.*]` target the bundle launches.
+	public string bin;
+	/// Display and bundle name (`<name>.app`).
+	public string name;
+	/// Reverse-DNS identifier.
+	public string id;
+	/// Dotted numeric version, one to four parts.
+	public string version;
+	/// One-line description for the desktop entry and MSIX manifest.
+	public string summary;
+	/// Executable name inside the bundle; empty means the bin name.
+	public string executable;
+	/// Workspace-relative PNG icon for Linux and Windows.
+	public string icon;
+	/// Other `[bin.*]` targets shipped beside the main executable.
+	public Vector<string> helpers;
+	/// Workspace-relative files or directories copied into the bundle's resources.
+	public Vector<string> resources;
+	/// `@KEY@` replacements applied to Info.plist, desktop entry and AppxManifest templates.
+	public Vector<KeyValueEntry> substitutions;
+	/// `[bundle.macos]` settings.
+	public MacBundleConfig macos;
+	/// `[bundle.linux]` settings.
+	public LinuxBundleConfig linux;
+	/// `[bundle.windows]` settings.
+	public WindowsBundleConfig windows;
+	/// Whether this came from the older `[bin.*].bundle_*` keys.
+	public bool legacy;
+
+	/// Creates a bundle for `bin` with defaults for everything else.
+	public BundleConfig(string bin) {
+		self.bin = bin;
+		self.name = bin;
+		self.id = "";
+		self.version = "1.0.0";
+		self.summary = "";
+		self.executable = "";
+		self.icon = "";
+		self.helpers = [];
+		self.resources = [];
+		self.substitutions = [];
+		self.macos = MacBundleConfig();
+		self.linux = LinuxBundleConfig();
+		self.windows = WindowsBundleConfig();
+		self.legacy = false;
+	}
+
+	/// Executable name for `platform` (`macos`, `linux` or `windows`), applying its override.
+	public string executableFor(string platform) {
+		string chosen = "";
+		if (platform == "macos") { chosen = self.macos.executable; }
+		if (platform == "linux") { chosen = self.linux.executable; }
+		if (platform == "windows") { chosen = self.windows.executable; }
+		if (!chosen.isEmpty()) { return chosen; }
+		return self.executable.isEmpty() ? self.bin : self.executable;
+	}
+
+	/// The version as exactly four dot-separated parts, as MSIX requires.
+	public string fourPartVersion() {
+		Vector<string> parts = Strings.split(self.version, ".");
+		while (parts.length < 4) { parts.push("0"); }
+		return parts.join(".");
+	}
+
+	/// Parses and validates a `[bundle]` table.
+	///
+	/// @throws a diagnostic naming the file and line of the first invalid key
+	class BundleConfig fromTable(TOMLTable table) {
+		string where = f"{table.source}:{table.line}";
+		ManifestToml.rejectUnknownKeys(table, [
+			"bin",
+			"name",
+			"id",
+			"version",
+			"summary",
+			"executable",
+			"icon",
+			"helpers",
+			"resources",
+			"substitutions",
+			"macos",
+			"linux",
+			"windows",
+		], "[bundle]");
+		BundleConfig config = BundleConfig(ManifestToml.requireNonEmptyString(table, "bin", "[bundle]"));
+		config.name = ManifestToml.optionalString(table, "name", config.bin).trim();
+		config.id = ManifestToml.requireNonEmptyString(table, "id", "[bundle]");
+		config.version = ManifestToml.optionalString(table, "version", "1.0.0").trim();
+		config.summary = ManifestToml.optionalString(table, "summary", "");
+		config.executable = ManifestToml.optionalString(table, "executable", "").trim();
+		config.icon = ManifestToml.optionalString(table, "icon", "").trim();
+		config.helpers = ManifestToml.optionalStringArray(table, "helpers");
+		config.resources = ManifestToml.optionalStringArray(table, "resources");
+		config.substitutions = ManifestToml.optionalStringTable(table, "substitutions");
+		TOMLTable? mac = ManifestToml.optionalTable(table, "macos");
+		if (mac != null) {
+			ManifestToml.rejectUnknownKeys(mac, [
+				"executable",
+				"icon",
+				"info_plist",
+				"entitlements",
+				"helper_entitlements",
+				"signing_identity",
+				"category",
+				"minimum_system_version",
+				"hardened_runtime",
+			], "[bundle.macos]");
+			config.macos.executable = ManifestToml.optionalString(mac, "executable", "").trim();
+			config.macos.icon = ManifestToml.optionalString(mac, "icon", "").trim();
+			config.macos.infoPlist = ManifestToml.optionalString(mac, "info_plist", "").trim();
+			config.macos.entitlements = ManifestToml.optionalString(mac, "entitlements", "").trim();
+			config.macos.helperEntitlements = ManifestToml.optionalStringTable(mac, "helper_entitlements");
+			config.macos.signingIdentity = ManifestToml.optionalString(mac, "signing_identity", "-").trim();
+			config.macos.category = ManifestToml.optionalString(mac, "category", "").trim();
+			config.macos.minimumSystemVersion = ManifestToml.optionalString(mac, "minimum_system_version", "").trim();
+			config.macos.hardenedRuntime = ManifestToml.optionalBool(mac, "hardened_runtime", true);
+			if (config.macos.signingIdentity.isEmpty()) {
+				throw f"{mac.source}:{mac.line}: [bundle.macos].signing_identity must not be empty (use \"-\" to sign ad hoc)";
+			}
+		}
+		TOMLTable? linux = ManifestToml.optionalTable(table, "linux");
+		if (linux != null) {
+			ManifestToml.rejectUnknownKeys(linux, [
+				"executable",
+				"desktop_entry",
+				"categories",
+				"exclude_libraries",
+				"appimage",
+			], "[bundle.linux]");
+			config.linux.executable = ManifestToml.optionalString(linux, "executable", "").trim();
+			config.linux.desktopEntry = ManifestToml.optionalString(linux, "desktop_entry", "").trim();
+			if (linux.entry("categories") != null) { config.linux.categories = ManifestToml.optionalStringArray(linux, "categories"); }
+			config.linux.excludeLibraries = ManifestToml.optionalStringArray(linux, "exclude_libraries");
+			config.linux.appImage = ManifestToml.optionalBool(linux, "appimage", true);
+		}
+		TOMLTable? windows = ManifestToml.optionalTable(table, "windows");
+		if (windows != null) {
+			ManifestToml.rejectUnknownKeys(windows, [
+				"executable",
+				"appx_manifest",
+				"publisher",
+				"publisher_display_name",
+			], "[bundle.windows]");
+			config.windows.executable = ManifestToml.optionalString(windows, "executable", "").trim();
+			config.windows.appxManifest = ManifestToml.optionalString(windows, "appx_manifest", "").trim();
+			config.windows.publisher = ManifestToml.optionalString(windows, "publisher", "").trim();
+			config.windows.publisherDisplayName = ManifestToml.optionalString(windows, "publisher_display_name", "").trim();
+		}
+		config.validate(where);
+		return config;
+	}
+
+	/// Builds a bundle from the older `[bin.*]` keys (`bundle_name`, `bundle_id`,
+	/// `bundle_icon`, `bundle_info_plist`, `bundle_entitlements`, `bundle_helpers`).
+	class BundleConfig fromLegacyBin(string bin, string name, string id, string icon, string infoPlist, string entitlements, Vector<string> helpers) {
+		BundleConfig config = BundleConfig(bin);
+		config.legacy = true;
+		config.name = name.isEmpty() ? bin : name;
+		config.id = id.isEmpty() ? f"dev.btrc.{BundleConfig.identifierPart(bin)}" : id;
+		if (icon.endsWith(".icns")) { config.macos.icon = icon; } else { config.icon = icon; }
+		config.macos.infoPlist = infoPlist;
+		config.macos.entitlements = entitlements;
+		config.helpers = helpers;
+		return config;
+	}
+
+	/// Replaces characters an identifier cannot hold with hyphens.
+	class string identifierPart(string text) {
+		StringBuilder out = StringBuilder();
+		for (int i = 0; i < text.length; i++) {
+			char c = text[i];
+			out.appendChar(Strings.isAlnum(c) || c == '-' || c == '.' ? c : '-');
+		}
+		return out.toString();
+	}
+
+	/// Checks names, identifier, version and paths.
+	///
+	/// @throws a diagnostic prefixed with `where`
+	public void validate(string where) {
+		if (self.name.isEmpty() || self.name.contains("/") || self.name.contains("\\")) {
+			throw f"{where}: [bundle].name must be a non-empty name without path separators, found '{self.name}'";
+		}
+		if (self.id.length < 3 || self.id.startsWith(".") || self.id.endsWith(".")) {
+			throw f"{where}: [bundle].id must be a reverse-DNS identifier such as 'com.example.app', found '{self.id}'";
+		}
+		for (int i = 0; i < self.id.length; i++) {
+			char c = self.id[i];
+			if (!Strings.isAlnum(c) && c != '.' && c != '-') {
+				throw f"{where}: [bundle].id may hold only letters, digits, '.' and '-', found '{self.id}'";
+			}
+		}
+		Vector<string> parts = Strings.split(self.version, ".");
+		if (parts.length < 1 || parts.length > 4) {
+			throw f"{where}: [bundle].version must have one to four dot-separated numbers, found '{self.version}'";
+		}
+		for part in parts {
+			if (part.isEmpty() || part.length > 5) {
+				throw f"{where}: [bundle].version parts must be numbers from 0 to 65535, found '{self.version}'";
+			}
+			for (int i = 0; i < part.length; i++) {
+				if (!Strings.isDigit(part[i])) { throw f"{where}: [bundle].version parts must be numbers from 0 to 65535, found '{self.version}'"; }
+			}
+			if (Strings.toInt(part) > 65535) { throw f"{where}: [bundle].version parts must be numbers from 0 to 65535, found '{self.version}'"; }
+		}
+		for executable in [self.executable, self.macos.executable, self.linux.executable, self.windows.executable] {
+			if (executable.contains("/") || executable.contains("\\")) {
+				throw f"{where}: bundle executable names must not contain path separators, found '{executable}'";
+			}
+		}
+		Vector<string> paths = [self.icon, self.macos.icon, self.macos.infoPlist, self.macos.entitlements, self.linux.desktopEntry, self.windows.appxManifest];
+		for path in paths {
+			if (!path.isEmpty()) { ManifestToml.requireRelativePath(path, where, "a [bundle] path"); }
+		}
+		for path in self.resources { ManifestToml.requireRelativePath(path, where, "[bundle].resources"); }
+		for entry in self.macos.helperEntitlements { ManifestToml.requireRelativePath(entry.value, where, "[bundle.macos].helper_entitlements"); }
+		for entry in self.substitutions {
+			if (entry.key.isEmpty()) { throw f"{where}: [bundle].substitutions keys must not be empty"; }
+			for (int i = 0; i < entry.key.length; i++) {
+				char c = entry.key[i];
+				if (!Strings.isAlnum(c) && c != '_') { throw f"{where}: [bundle].substitutions key '{entry.key}' may hold only letters, digits and '_'"; }
+			}
+		}
+	}
+}
+
+/// `[update]`: the flake input `btrc-build update` moves and the flakes that pin it.
+class UpdateConfig {
+	/// Flake input name; defaults to `btrc`.
+	public string input;
+	/// Workspace-relative directories of further flakes that lock the same input.
+	public Vector<string> flakes;
+
+	/// Creates the defaults: input `btrc` in the workspace's own flake.
+	public UpdateConfig() {
+		self.input = "btrc";
+		self.flakes = [];
+	}
+
+	/// Parses and validates an `[update]` table.
+	///
+	/// @throws a diagnostic naming the file and line of the first invalid key
+	class UpdateConfig fromTable(TOMLTable table) {
+		string where = f"{table.source}:{table.line}";
+		ManifestToml.rejectUnknownKeys(table, ["input", "flakes"], "[update]");
+		UpdateConfig config = UpdateConfig();
+		config.input = ManifestToml.optionalString(table, "input", "btrc").trim();
+		if (config.input.isEmpty()) { throw f"{where}: [update].input must not be empty"; }
+		config.flakes = ManifestToml.optionalStringArray(table, "flakes");
+		for flake in config.flakes { ManifestToml.requireRelativePath(flake, where, "[update].flakes"); }
+		return config;
+	}
+}

@@ -1,0 +1,197 @@
+//! The Windows writer for `btrc-build bundle`: an MSIX layout, the directory
+//! `makeappx pack /d` turns into an `.msix`.
+//!
+//! The layout holds `AppxManifest.xml`, the executable and helpers as `.exe`
+//! files, `Assets/` with the logo, and the resources. Packing and signing the
+//! `.msix` need `makeappx` and `signtool` from the Windows SDK, so this writer
+//! stops at the layout.
+
+import Library.System.FileSystem;
+
+import ./BundleFiles.btrc;
+import ./BundleManifest.btrc;
+import ./TomlParser.btrc;
+
+/// Writes an MSIX layout directory.
+class MsixLayout {
+	/// DLLs every supported Windows provides; imports of anything else must ship in the layout.
+	class bool systemLibrary(string dll) {
+		string name = dll.toLower();
+		if (name.startsWith("api-ms-win-") || name.startsWith("ext-ms-")) { return true; }
+		Vector<string> known = [
+			"advapi32.dll", "bcrypt.dll", "cfgmgr32.dll", "comctl32.dll", "comdlg32.dll", "crypt32.dll", "d2d1.dll", "d3d11.dll", "d3d12.dll", "d3dcompiler_47.dll", "dbghelp.dll", "dwmapi.dll", "dwrite.dll", "dxgi.dll", "gdi32.dll", "hid.dll", "imm32.dll", "iphlpapi.dll", "kernel32.dll", "kernelbase.dll", "mf.dll", "mfplat.dll", "mfreadwrite.dll", "mmdevapi.dll", "msvcrt.dll", "ncrypt.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "opengl32.dll", "propsys.dll", "secur32.dll", "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "userenv.dll", "uxtheme.dll", "version.dll", "vulkan-1.dll", "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll", "xinput1_4.dll",
+		];
+		return known.contains(name);
+	}
+
+	private BundleConfig config;
+	private string rootDir;
+	private string binDir;
+	private string arch;
+	private BundleTool tool;
+
+	/// Prepares a layout of `config` from `.exe` files in `binDir` for `arch` (`x64` or `arm64`).
+	public MsixLayout(BundleConfig config, string rootDir, string binDir, string arch, bool verbose) {
+		self.config = config;
+		self.rootDir = rootDir;
+		self.binDir = binDir;
+		self.arch = arch;
+		self.tool = BundleTool(verbose);
+	}
+
+	/// Writes `<outDir>/<name>.msix-layout`.
+	///
+	/// @returns the layout path
+	/// @throws when an input is missing, the manifest is not well-formed XML, or
+	/// an executable imports a DLL that is neither a system DLL nor in the layout
+	public string create(string outDir) {
+		if (self.config.icon.isEmpty()) { throw "an MSIX layout needs [bundle].icon (a PNG logo)"; }
+		string layout = PathTools.join(outDir, f"{self.config.name}.msix-layout");
+		string work = BundleFiles.stage(layout);
+		string executable = self.config.executableFor("windows");
+		Vector<string> programs = [PathTools.join(work, f"{executable}.exe")];
+		BundleFiles.copy(self.builtBinary(self.config.bin), programs.get(0), 0o755);
+		for helper in self.config.helpers {
+			if (helper == executable) { throw f"helper '{helper}' has the same name as the bundle executable"; }
+			programs.push(PathTools.join(work, f"{helper}.exe"));
+			BundleFiles.copy(self.builtBinary(helper), programs.get(programs.length - 1), 0o755);
+		}
+		string icon = self.workspacePath(self.config.icon);
+		string logo = f"Assets\\{PathTools.basename(icon)}";
+		BundleFiles.copy(icon, PathTools.join(PathTools.join(work, "Assets"), PathTools.basename(icon)), 0o644);
+		for resource in self.config.resources {
+			string source = self.workspacePath(resource);
+			BundleFiles.copyTree(source, PathTools.join(work, PathTools.basename(source)));
+		}
+		string manifest = PathTools.join(work, "AppxManifest.xml");
+		BundleFiles.write(manifest, self.appxManifest(executable, logo));
+		string xmllint = BundleTool.locate("xmllint", ["/usr/bin/xmllint"]);
+		if (!xmllint.isEmpty()) { self.tool.run(xmllint, ["--noout", manifest]); }
+		self.checkImports(work, programs);
+		BundleFiles.install(work, layout);
+		return layout;
+	}
+
+	private string workspacePath(string relative) {
+		string path = PathTools.join(self.rootDir, relative);
+		if (!FileSystem.exists(path)) { throw f"bundle input '{relative}' does not exist under '{self.rootDir}'"; }
+		return path;
+	}
+
+	private string builtBinary(string bin) {
+		string path = PathTools.join(self.binDir, f"{bin}.exe");
+		if (!FileSystem.isFile(path)) { throw f"built binary '{path}' does not exist (build '{bin}' for a Windows target first)"; }
+		return path;
+	}
+
+	private string appxManifest(string executable, string logo) {
+		Vector<KeyValueEntry> extra = [KeyValueEntry("BUNDLE_WINDOWS_VERSION", self.config.fourPartVersion()), KeyValueEntry("BUNDLE_ARCH", self.arch)];
+		if (!self.config.windows.appxManifest.isEmpty()) {
+			string source = self.workspacePath(self.config.windows.appxManifest);
+			return BundleFiles.fill(FileSystem.readText(source), self.config, executable, source, extra);
+		}
+		string publisher = self.config.windows.publisher.isEmpty() ? f"CN={self.config.name}" : self.config.windows.publisher;
+		string publisherName = self.config.windows.publisherDisplayName.isEmpty() ? self.config.name : self.config.windows.publisherDisplayName;
+		string description = self.config.summary.isEmpty() ? self.config.name : self.config.summary;
+		string name = BundleFiles.xml(self.config.name);
+		Vector<string> lines = [
+			"<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+			"<Package",
+			"  xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\"",
+			"  xmlns:uap=\"http://schemas.microsoft.com/appx/manifest/uap/windows10\"",
+			"  xmlns:rescap=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities\"",
+			"  IgnorableNamespaces=\"uap rescap\">",
+			f"  <Identity Name=\"{BundleFiles.xml(self.config.id)}\" Publisher=\"{BundleFiles.xml(publisher)}\" Version=\"{self.config.fourPartVersion()}\" ProcessorArchitecture=\"{self.arch}\" />",
+			"  <Properties>",
+			f"    <DisplayName>{name}</DisplayName>",
+			f"    <PublisherDisplayName>{BundleFiles.xml(publisherName)}</PublisherDisplayName>",
+			f"    <Logo>{logo}</Logo>",
+			"  </Properties>",
+			"  <Dependencies>",
+			"    <TargetDeviceFamily Name=\"Windows.Desktop\" MinVersion=\"10.0.26100.0\" MaxVersionTested=\"10.0.26100.0\" />",
+			"  </Dependencies>",
+			"  <Resources>",
+			"    <Resource Language=\"en-US\" />",
+			"  </Resources>",
+			"  <Applications>",
+			f"    <Application Id=\"App\" Executable=\"{BundleFiles.xml(executable)}.exe\" EntryPoint=\"Windows.FullTrustApplication\">",
+			f"      <uap:VisualElements DisplayName=\"{name}\" Description=\"{BundleFiles.xml(description)}\" BackgroundColor=\"transparent\" Square150x150Logo=\"{logo}\" Square44x44Logo=\"{logo}\" />",
+			"    </Application>",
+			"  </Applications>",
+			"  <Capabilities>",
+			"    <rescap:Capability Name=\"runFullTrust\" />",
+			"  </Capabilities>",
+			"</Package>",
+		];
+		return f"{lines.join("\n")}\n";
+	}
+
+	/* Reads each executable's import table; a DLL that is not a system DLL
+	 * must sit beside the executables in the build directory. */
+	private void checkImports(string work, Vector<string> programs) {
+		for program in programs {
+			for dll in MsixLayout.importedLibraries(program) {
+				if (MsixLayout.systemLibrary(dll)) { continue; }
+				string beside = PathTools.join(self.binDir, dll);
+				if (!FileSystem.isFile(beside)) { throw f"'{PathTools.basename(program)}' imports '{dll}', which is not a system DLL and is not beside it in '{self.binDir}'"; }
+				BundleFiles.copy(beside, PathTools.join(work, dll), 0o755);
+			}
+		}
+	}
+
+	private class int le16(Bytes data, int at) { return data.get(at) | (data.get(at + 1) << 8); }
+
+	private class int le32(Bytes data, int at) { return data.get(at) | (data.get(at + 1) << 8) | (data.get(at + 2) << 16) | (data.get(at + 3) << 24); }
+
+	/// The DLL names in the import table of the PE executable at `path`.
+	///
+	/// @throws when the file is not a PE32 or PE32+ image or its table is malformed
+	class Vector<string> importedLibraries(string path) {
+		Bytes data = FileSystem.readBytes(path);
+		string bad = f"'{path}' is not a Windows executable this bundler can read";
+		if (data.length < 64 || data.get(0) != 0x4d || data.get(1) != 0x5a) { throw bad; }
+		int pe = MsixLayout.le32(data, 0x3c);
+		if (pe < 0 || pe + 24 > data.length || MsixLayout.le32(data, pe) != 0x4550) { throw bad; }
+		int sections = MsixLayout.le16(data, pe + 6);
+		int optionalSize = MsixLayout.le16(data, pe + 20);
+		int optional = pe + 24;
+		if (optional + optionalSize > data.length) { throw bad; }
+		int magic = MsixLayout.le16(data, optional);
+		/* Data directory 1 (imports) follows the standard and Windows fields. */
+		int directories = magic == 0x20b ? optional + 112 : (magic == 0x10b ? optional + 96 : -1);
+		if (directories < 0 || directories + 16 > optional + optionalSize) { throw bad; }
+		int importRva = MsixLayout.le32(data, directories + 8);
+		Vector<string> names = [];
+		if (importRva == 0) { return names; }
+		int table = optional + optionalSize;
+		if (table + sections * 40 > data.length) { throw bad; }
+		for (int descriptor = MsixLayout.fileOffset(data, table, sections, importRva); descriptor >= 0; descriptor += 20) {
+			if (descriptor + 20 > data.length) { throw bad; }
+			int nameRva = MsixLayout.le32(data, descriptor + 12);
+			if (nameRva == 0) { break; }
+			int at = MsixLayout.fileOffset(data, table, sections, nameRva);
+			if (at < 0) { throw bad; }
+			StringBuilder name = StringBuilder();
+			while (at < data.length && data.get(at) != 0) {
+				name.appendChar((char)data.get(at));
+				at++;
+			}
+			names.push(name.toString());
+		}
+		return names;
+	}
+
+	/* Maps a relative virtual address to its file offset through the section table. */
+	private class int fileOffset(Bytes data, int table, int sections, int rva) {
+		for (int index = 0; index < sections; index++) {
+			int header = table + index * 40;
+			int virtualSize = MsixLayout.le32(data, header + 8);
+			int virtualAddress = MsixLayout.le32(data, header + 12);
+			int rawSize = MsixLayout.le32(data, header + 16);
+			int rawPointer = MsixLayout.le32(data, header + 20);
+			int span = virtualSize > rawSize ? virtualSize : rawSize;
+			if (rva >= virtualAddress && rva < virtualAddress + span) { return rawPointer + (rva - virtualAddress); }
+		}
+		return -1;
+	}
+}

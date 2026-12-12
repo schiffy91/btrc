@@ -39,6 +39,7 @@ from src.compiler.python.artifacts.publication import (
     StagedPublicationPolicy,
 )
 from src.runtime.link_plan.daemon_supervisor import SupervisorImage
+from src.runtime.link_plan.hot_units import HotUnits
 
 MAX_PLAN_BYTES = 8 * 1024 * 1024
 # What Asyncify may save of one suspended call stack on the Web. Emscripten's
@@ -791,6 +792,10 @@ class NativeBuildReport:
     deployment_target: str = ""
     warnings: list[str] = field(default_factory=list)
     auxiliary: dict[str, object] | None = None
+    # The level hot units compiled at, when the build chose levels per unit,
+    # and how many units it compiled there.
+    hot_optimization: int | None = None
+    hot_units: int = 0
 
     def as_dict(self) -> dict[str, object]:
         result = asdict(self)
@@ -1976,6 +1981,7 @@ class NativePlanBuilder:
         compile_flags: Sequence[str] = (),
         link_flags: Sequence[str] = (),
         package_archives: Sequence[tuple[Path, Path]] = (),
+        hot_units: HotUnits | None = None,
         frontend: Sequence[str] | None = None,
         finalize_image: Callable[[Path], None] | None = None,
     ) -> NativeBuildReport:
@@ -2000,6 +2006,7 @@ class NativePlanBuilder:
             compile_flags=compile_flags,
             link_flags=link_flags,
             package_archives=package_archives,
+            hot_units=hot_units,
         )
         if frontend is None:
             if finalize_image is not None:
@@ -2037,6 +2044,7 @@ class NativePlanBuilder:
         compile_flags: Sequence[str] = (),
         link_flags: Sequence[str] = (),
         package_archives: Sequence[tuple[Path, Path]] = (),
+        hot_units: HotUnits | None = None,
     ) -> NativeBuildReport:
         """Compile a package archive into a static (.a) or shared (.dylib/.so) library."""
         if not shared and signing is not None:
@@ -2060,6 +2068,7 @@ class NativePlanBuilder:
             compile_flags=compile_flags,
             link_flags=link_flags,
             package_archives=package_archives,
+            hot_units=hot_units,
             output_kind="shared" if shared else "static",
             install_name=install_name,
             ar=ar,
@@ -2357,6 +2366,7 @@ class NativePlanBuilder:
         compile_flags: Sequence[str] = (),
         link_flags: Sequence[str] = (),
         package_archives: Sequence[tuple[Path, Path]] = (),
+        hot_units: HotUnits | None = None,
         output_kind: str = "executable",
         install_name: str | None = None,
         ar: str = "ar",
@@ -2415,6 +2425,8 @@ class NativePlanBuilder:
                 len(active_native_units),
                 len(active_generated_units),
             )
+            if hot_units is not None:
+                report.hot_optimization = hot_units.level
             generated = self._reader.generated_input(str(generated_c.absolute()), "generated C input")
             emitted = self._reader.emitted_sources(plan)
             if emitted:
@@ -2435,6 +2447,8 @@ class NativePlanBuilder:
             emitted_paths = (generated, *emitted)
             emitted_hashes: dict[Path, str] = {}
             emitted_prologues: dict[Path, tuple[str, ...]] = {}
+            # Each generated unit's `#line` sources, when levels are per unit.
+            emitted_sources: dict[Path, frozenset[str]] = {}
             gpu_needle = f'"{RuntimeObjects.GPU_HEADER}"'.encode("ascii")
             gpu_dir_exists = RuntimeObjects.GPU_DIRECTORY.is_dir()
             matched_runtime_texts: list[str] = []
@@ -2445,26 +2459,32 @@ class NativePlanBuilder:
                 with ThreadPoolExecutor(max_workers=min(jobs, 8)) as io_pool:
                     prefixes_future = io_pool.submit(RuntimeObjects.helper_prefix_bytes)
 
-                    def _scan_unit(path: Path) -> tuple[Path, str, tuple[str, ...], bool, bytes]:
+                    def _scan_unit(path: Path) -> tuple[Path, str, tuple[str, ...], bool, bytes, frozenset[str]]:
                         raw = path.read_bytes()
                         digest = hashlib.sha256(raw).hexdigest()
                         prologue = _PreludeAccelerator.prologue_bytes(raw)
                         has_gpu = gpu_dir_exists and (gpu_needle in raw)
-                        return path, digest, prologue, has_gpu, raw
+                        sources = HotUnits.line_sources(raw) if hot_units is not None else frozenset()
+                        return path, digest, prologue, has_gpu, raw, sources
 
                     scanned = list(io_pool.map(_scan_unit, emitted_paths))
                     byte_prefixes = prefixes_future.result()
 
-                    def _match_runtime(entry: tuple[Path, str, tuple[str, ...], bool, bytes]) -> str | None:
+                    def _match_runtime(
+                        entry: tuple[Path, str, tuple[str, ...], bool, bytes, frozenset[str]],
+                    ) -> str | None:
                         raw = entry[4]
                         if byte_prefixes and not any(prefix in raw for prefix in byte_prefixes):
                             return None
                         return raw.decode("utf-8", errors="replace")
 
                     matched_results = list(io_pool.map(_match_runtime, scanned))
-                for (path, digest, prologue, has_gpu, _), matched_text in zip(scanned, matched_results, strict=True):
+                for (path, digest, prologue, has_gpu, _, sources), matched_text in zip(
+                    scanned, matched_results, strict=True
+                ):
                     emitted_hashes[path] = digest
                     emitted_prologues[path] = prologue
+                    emitted_sources[path] = sources
                     if has_gpu:
                         uses_gpu_header = True
                     if matched_text is not None:
@@ -2476,6 +2496,8 @@ class NativePlanBuilder:
                     raw = path.read_bytes()
                     emitted_hashes[path] = hashlib.sha256(raw).hexdigest()
                     emitted_prologues[path] = _PreludeAccelerator.prologue_bytes(raw)
+                    if hot_units is not None:
+                        emitted_sources[path] = HotUnits.line_sources(raw)
                     if gpu_dir_exists and gpu_needle in raw:
                         uses_gpu_header = True
                     if not byte_prefixes or any(prefix in raw for prefix in byte_prefixes):
@@ -2634,8 +2656,19 @@ class NativePlanBuilder:
                     raise NativePlanError("native report must be outside generated adapter directories")
                 objects: list[Path] = []
                 commands: list[tuple[list[str], Path, Path]] = []
+
+                def _level(hot: bool) -> int:
+                    """A unit's optimization level: the hot level for a hot unit."""
+                    if hot and hot_units is not None:
+                        report.hot_units += 1
+                        return hot_units.level
+                    return optimization
+
                 for index, source in enumerate((generated, *emitted)):
                     generated_object = temporary / ("generated.o" if index == 0 else f"generated-{index}.o")
+                    generated_level = _level(
+                        hot_units is not None and hot_units.unit_is_hot(emitted_sources.get(source, ()))
+                    )
                     commands.append(
                         (
                             [
@@ -2650,7 +2683,7 @@ class NativePlanBuilder:
                                 *includes,
                                 *defines,
                                 *package_compile,
-                                f"-O{optimization}",
+                                f"-O{generated_level}",
                                 *compile_flags,
                                 "-c",
                                 str(source),
@@ -2666,6 +2699,7 @@ class NativePlanBuilder:
                 # own units, without the generated-unit overlay.
                 for index, source in enumerate(runtime_sources):
                     runtime_object = temporary / f"runtime-{index}.o"
+                    runtime_level = _level(hot_units is not None and hot_units.library_is_hot)
                     commands.append(
                         (
                             [
@@ -2676,7 +2710,7 @@ class NativePlanBuilder:
                                 *toolchain.arguments,
                                 *pic_flags,
                                 *strict,
-                                f"-O{optimization}",
+                                f"-O{runtime_level}",
                                 *compile_flags,
                                 "-c",
                                 str(source),
@@ -2704,6 +2738,11 @@ class NativePlanBuilder:
                             policy = ["-fexceptions"]
                     else:
                         source_path = unit.path
+                    native_level = _level(
+                        hot_units is not None
+                        and not isinstance(unit, NativeGeneratedUnit)
+                        and hot_units.native_is_hot(unit.path)
+                    )
                     commands.append(
                         (
                             [
@@ -2717,7 +2756,7 @@ class NativePlanBuilder:
                                 *includes,
                                 *defines,
                                 *package_compile,
-                                f"-O{optimization}",
+                                f"-O{native_level}",
                                 *native_compile_flags,
                                 "-c",
                                 str(source_path),
@@ -2731,6 +2770,7 @@ class NativePlanBuilder:
                     objects.append(object_path)
                 if stdlib_c_source is not None:
                     stdlib_object = temporary / "btrc_stdlib.o"
+                    stdlib_level = _level(hot_units is not None and hot_units.library_is_hot)
                     commands.append(
                         (
                             [
@@ -2745,7 +2785,7 @@ class NativePlanBuilder:
                                 *includes,
                                 *defines,
                                 *package_compile,
-                                f"-O{optimization}",
+                                f"-O{stdlib_level}",
                                 *compile_flags,
                                 "-c",
                                 str(stdlib_c_source),
@@ -2818,11 +2858,26 @@ class NativePlanBuilder:
                     )
                     if orig_idx < emitted_count and (cache is None or probe is None or not cache.holds(probe.key))
                 ]
-                accelerator = _PreludeAccelerator(self._runner, temporary, stdlib_store=stdlib_object_store)
-                preludes = (
-                    accelerator.arguments(pending, jobs, precomputed_prologues=emitted_prologues) if pending else {}
-                )
-                report.prelude_status, report.prelude_s = accelerator.status, accelerator.seconds
+                # A precompiled header serves only units compiled at its own
+                # level, so units compiled at different levels share none.
+                by_level: dict[str, list[tuple[list[str], Path]]] = {}
+                for command, source in pending:
+                    levels = [argument for argument in command if re.fullmatch(r"-O[0-9gsz]?", argument)]
+                    level = levels[-1] if levels else ""
+                    by_level.setdefault(level, []).append((command, source))
+                preludes: dict[Path, list[str]] = {}
+                statuses: list[str] = []
+                for level, level_pending in sorted(by_level.items()):
+                    directory = temporary
+                    if len(by_level) > 1:
+                        directory = temporary / f"prelude{level}"
+                        directory.mkdir()
+                    accelerator = _PreludeAccelerator(self._runner, directory, stdlib_store=stdlib_object_store)
+                    preludes.update(accelerator.arguments(level_pending, jobs, precomputed_prologues=emitted_prologues))
+                    statuses.append(accelerator.status if len(by_level) == 1 else f"{level}:{accelerator.status}")
+                    report.prelude_s += accelerator.seconds
+                if statuses:
+                    report.prelude_status = ",".join(statuses)
                 work = [
                     (*entry, probe, preludes.get(entry[1], []))
                     for entry, probe in zip(active_commands, prepared, strict=True)
@@ -5755,6 +5810,30 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         help="native optimization level (default: 2; use 0 for unoptimized debugging)",
     )
     parser.add_argument(
+        "--hot-optimization",
+        type=int,
+        choices=range(4),
+        default=None,
+        help="level for hot units: units with @realtime, @dsp or @gpu sources, --hot-path sources or library code",
+    )
+    parser.add_argument(
+        "--hot-path",
+        action="append",
+        type=Path,
+        default=[],
+        help="a file or directory whose units are hot (repeatable; requires --hot-optimization)",
+    )
+    parser.add_argument(
+        "--workspace-path",
+        action="append",
+        type=Path,
+        default=[],
+        help=(
+            "a directory of sources being edited (repeatable; requires --hot-optimization); units holding no"
+            " code from one, such as the standard library and the runtime, are hot too"
+        ),
+    )
+    parser.add_argument(
         "--library",
         choices=("static", "shared"),
         default=None,
@@ -5814,6 +5893,13 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
         parser.error("codesign options require --codesign-identity")
     if arguments.install_name is not None and arguments.library != "shared":
         parser.error("--install-name requires --library shared")
+    if (arguments.hot_path or arguments.workspace_path) and arguments.hot_optimization is None:
+        parser.error("--hot-path and --workspace-path require --hot-optimization")
+    hot_units = (
+        HotUnits(arguments.hot_optimization, arguments.hot_path, arguments.workspace_path)
+        if arguments.hot_optimization is not None
+        else None
+    )
     package_archives: list[tuple[Path, Path]] = []
     for entry in arguments.package_archive:
         archive_text, sep, lib_text = entry.partition("=")
@@ -5852,6 +5938,7 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
                 compile_flags=arguments.compile_flag,
                 link_flags=arguments.link_flag,
                 package_archives=package_archives,
+                hot_units=hot_units,
             )
         else:
             report = builder.build(
@@ -5870,6 +5957,7 @@ def main(argv: Sequence[str] | None = None, *, process_workers: bool = False) ->
                 compile_flags=arguments.compile_flag,
                 link_flags=arguments.link_flag,
                 package_archives=package_archives,
+                hot_units=hot_units,
                 frontend=shlex.split(arguments.frontend_command) if arguments.frontend_command is not None else None,
             )
     except (NativePlanError, OSError) as error:

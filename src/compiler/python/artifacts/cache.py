@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import sys
 import tempfile
@@ -1102,7 +1103,11 @@ class CompilerCache:
     # Split debug output repeats declarations: the measured BTRSmith generation
     # is 327 MB. Bound aggregate reads while admitting that real product build.
     MAX_ENTRY_BYTES = 512 * 1024 * 1024
+    # The most the complete generations in one cache directory may hold together.
+    AGGREGATE_LIMIT_BYTES = 512 * 1024 * 1024
     ARTIFACT_SCHEMA = 2
+    _GENERATION_NAME = re.compile(r"[0-9a-f]{64}\.artifacts")
+    _EVICTION_LOCK = ".btrc-cache-eviction.lock"
 
     def __init__(
         self,
@@ -1110,13 +1115,17 @@ class CompilerCache:
         directory: CacheDirectory | None = None,
         *,
         max_entry_bytes: int = MAX_ENTRY_BYTES,
+        aggregate_limit_bytes: int = AGGREGATE_LIMIT_BYTES,
         file_store: AtomicFileStore | None = None,
     ) -> None:
         if max_entry_bytes <= 0:
             raise ValueError("compiled cache entry limit must be positive")
+        if aggregate_limit_bytes <= 0:
+            raise ValueError("compiled cache aggregate limit must be positive")
         self._fingerprint = fingerprint or ToolchainFingerprint()
         self._directory = directory or CacheDirectory()
         self._max_entry_bytes = max_entry_bytes
+        self._aggregate_limit_bytes = aggregate_limit_bytes
         self._files = file_store or AtomicFileStore()
         self._storage = ArtifactStorage()
         self._publisher = ArtifactPublisher(self._storage)
@@ -1215,6 +1224,9 @@ class CompilerCache:
                     ):
                         return None
                     diagnostics.append(tuple(record))
+                # The generation directory's modification time is its last use.
+                with suppress(OSError):
+                    os.utime(generation)
                 return CompiledArtifacts(
                     payloads[0],
                     tuple(payloads[1:-2]),
@@ -1272,6 +1284,77 @@ class CompilerCache:
                 {"schema": self.ARTIFACT_SCHEMA, "key": key, "files": records},
             )
             self._publisher.publish(name, [PublishedArtifact(staged, directory / name, is_directory=True)])
+        with suppress(OSError):
+            self.evict(directory, keep=name)
+
+    def evict(self, directory: Path, *, keep: str = "") -> None:
+        """Remove least recently used generations until the directory is under its aggregate limit.
+
+        Compilers take turns through the directory's eviction lock; one that finds
+        it held leaves eviction to the holder. A generation whose publication lock
+        another process holds, because it is reading or publishing it, is skipped,
+        as is one with a pending publication journal and ``keep``. Last use is the
+        generation directory's modification time, which a cache hit refreshes.
+        Lock files stay, as publication expects. Windows hosts do not evict.
+        """
+        if os.name == "nt":  # pragma: no cover - unsupported dev platform
+            return
+        guard = self._try_lock(directory / self._EVICTION_LOCK)
+        if guard is None:
+            return
+        try:
+            generations = []
+            total = 0
+            with os.scandir(directory) as listing:
+                for entry in listing:
+                    if not self._GENERATION_NAME.fullmatch(entry.name) or not entry.is_dir(follow_symlinks=False):
+                        continue
+                    size = 0
+                    with os.scandir(entry.path) as children:
+                        for child in children:
+                            if child.is_file(follow_symlinks=False):
+                                size += child.stat(follow_symlinks=False).st_size
+                    generations.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.name, size))
+                    total += size
+            for _, name, size in sorted(generations):
+                if total <= self._aggregate_limit_bytes:
+                    break
+                if name == keep:
+                    continue
+                held = self._try_lock(directory / f".{name}.publish.lock")
+                if held is None:
+                    continue
+                try:
+                    generation = directory / name
+                    if self._publisher.publication_in_progress(directory, name) or not stat.S_ISDIR(
+                        generation.lstat().st_mode
+                    ):
+                        continue
+                    shutil.rmtree(generation)
+                    total -= size
+                finally:
+                    os.close(held)
+        finally:
+            os.close(guard)
+
+    @staticmethod
+    def _try_lock(path: Path) -> int | None:
+        """Take an exclusive lock on ``path`` without waiting; None when another holder has it."""
+        import fcntl
+
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(path, flags, 0o600)
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise OSError(f"cache lock is not a regular file: {path}")
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(descriptor)
+            return None
+        except BaseException:
+            os.close(descriptor)
+            raise
+        return descriptor
 
     def key_for(self, resolved_source: str, source_identity: str = "") -> str:
         """Frame toolchain, provenance, and source into one collision-safe key."""

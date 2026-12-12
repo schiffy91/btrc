@@ -8,8 +8,13 @@ import Library.System.Terminal;
 import Library.System.Terminal.Console;
 
 import ./BuildPlanner.btrc;
+import ./BundleFiles.btrc;
+import ./BundleManifest.btrc;
+import ./LinuxBundle.btrc;
+import ./MacBundle.btrc;
 import ./PureChecker.btrc;
 import ./TomlParser.btrc;
+import ./WindowsBundle.btrc;
 import ./WorkspaceManifest.btrc;
 
 /// Terminal color and duration formatting helper (disables ANSI when piped or `NO_COLOR` is set).
@@ -147,13 +152,77 @@ class BuildRunner {
 		bool ok = self.executeCompilePlans(plans, jobs, opts.dryRun, opts.verbose);
 		if (!ok) { return 1; }
 		if (opts.bundle) {
+			BundleConfig bundle = self.manifest.bundleFor();
+			bool selectedBundle = false;
 			for bin in selected {
-				if (bin.hasBundleMetadata()) {
-					if (!self.assembleBundle(bin, opts)) { return 1; }
-				}
+				if (bin.name == bundle.bin) { selectedBundle = true; }
 			}
+			if (selectedBundle) { return self.cmdBundle(bundle.bin, opts, "", "", false, true); }
 		}
 		return 0;
+	}
+
+	/// `btrc-build bundle [bin_name]`: builds the bundle's executable and helpers,
+	/// then writes the platform's package (`.app`, AppDir and AppImage, or MSIX layout).
+	///
+	/// @param outDir output directory; empty means the workspace build directory
+	/// @param identity macOS signing identity overriding `[bundle.macos].signing_identity`
+	/// @param noAppImage skip the AppImage on Linux
+	/// @param noBuild package the binaries already built
+	public int cmdBundle(string binName, BuildOptions opts, string outDir, string identity, bool noAppImage, bool noBuild) {
+		BundleConfig bundle = self.manifest.bundleFor(binName);
+		string target = self.planner.resolveTarget(opts.target);
+		Vector<string> triple = Strings.split(target, "-");
+		string os = triple.get(0);
+		string arch = triple.length > 1 ? triple.get(1) : "";
+		string out = outDir.isEmpty() ? self.planner.layout.buildDir : PathTools.absolute(outDir);
+		if (os == "macos" && !Platform.isMacOS()) { throw "a macOS bundle is signed with codesign and needs a macOS host"; }
+		if (os == "linux" && !Platform.isLinux()) { throw "a Linux bundle reads libraries with ldd and needs a Linux host"; }
+		if (os != "macos" && os != "linux" && os != "windows") { throw f"btrc-build bundle supports macOS, Linux and Windows targets, not '{target}'"; }
+		if (!noBuild) {
+			Vector<string> names = [bundle.bin];
+			for helper in bundle.helpers { names.push(helper); }
+			if (!self.buildBins(names, opts)) { return 1; }
+		}
+		if (opts.dryRun) {
+			Console.log(self.style.cyan(f"[dry-run] bundle {bundle.name} for {target} into {out}"));
+			return 0;
+		}
+		BundleFiles.makeDirectory(out);
+		Timer timer = Timer();
+		timer.start();
+		string binDir = self.planner.layout.binDir;
+		string written = "";
+		if (os == "macos") {
+			string signer = identity.isEmpty() ? bundle.macos.signingIdentity : identity;
+			written = MacAppBundle(bundle, self.manifest.rootDir, binDir, signer, opts.verbose).create(out);
+		} else if (os == "linux") {
+			string linuxArch = arch == "arm64" || arch == "aarch64" ? "aarch64" : "x86_64";
+			string tool = "";
+			if (bundle.linux.appImage && !noAppImage) {
+				tool = BundleTool.locate("appimagetool");
+				if (tool.isEmpty()) { throw "appimagetool is not on PATH (pass --no-appimage to write only the AppDir)"; }
+			}
+			written = LinuxAppDir(bundle, self.manifest.rootDir, binDir, linuxArch, opts.verbose).create(out, tool);
+		} else {
+			string windowsArch = arch == "arm64" || arch == "aarch64" ? "arm64" : "x64";
+			written = MsixLayout(bundle, self.manifest.rootDir, binDir, windowsArch, opts.verbose).create(out);
+		}
+		timer.stop();
+		Console.log(self.style.green(f"Bundled {bundle.name} for {target} in {OutputStyle.formatSeconds(timer.elapsed())}: {written}"));
+		return 0;
+	}
+
+	/// Compiles and links the named `[bin.*]` targets (all of them when `names` is empty).
+	///
+	/// @returns whether every target built; failures print their diagnostics
+	public bool buildBins(Vector<string> names, BuildOptions opts) {
+		Vector<BinTarget> bins = self.planner.selectBins(names);
+		int jobs = self.planner.resolveJobs(opts.jobs);
+		int innerJobs = BuildPlanner.innerJobs(jobs, bins.length);
+		Vector<CompileTargetPlan> plans = [];
+		for bin in bins { plans.push(self.planner.planBinary(bin, opts, innerJobs)); }
+		return self.executeCompilePlans(plans, jobs, opts.dryRun, opts.verbose);
 	}
 
 	/// `btrc-build test [suite_name...]`
@@ -873,59 +942,5 @@ class BuildRunner {
 		string errText = res.err.trim();
 		if (!outText.isEmpty()) { Console.error(outText); }
 		if (!errText.isEmpty()) { Console.error(errText); }
-	}
-
-	/// Assembles a macOS `.app` bundle under `<build_dir>/<bundle_name>.app`.
-	private bool assembleBundle(BinTarget bin, BuildOptions opts) {
-		if (!Platform.isMacOS()) {
-			Console.error(f"btrc-build: --bundle for '{bin.name}' requires macOS");
-			return false;
-		}
-		string bundleName = bin.bundleName.isEmpty() ? bin.name : bin.bundleName;
-		string appDir = PathTools.join(self.planner.layout.buildDir, f"{bundleName}.app");
-		if (opts.dryRun) {
-			Console.log(self.style.cyan(f"[dry-run] assemble bundle {appDir}"));
-			return true;
-		}
-		string contentsDir = PathTools.join(appDir, "Contents");
-		string macosDir = PathTools.join(contentsDir, "MacOS");
-		string resourcesDir = PathTools.join(contentsDir, "Resources");
-		if (FileSystem.exists(appDir)) {
-			string realApp = FileSystem.realPath(appDir);
-			FileSystem.removeRecursive(realApp.isEmpty() ? appDir : realApp);
-		}
-		if (FileSystem.mkdirp(macosDir, 0o755) != 0 || FileSystem.mkdirp(resourcesDir, 0o755) != 0) {
-			Console.error(self.style.red(f"btrc-build: cannot create bundle directories under '{appDir}'"));
-			return false;
-		}
-		string mainBinSrc = PathTools.join(self.planner.layout.binDir, bin.name);
-		string mainBinDst = PathTools.join(macosDir, bin.name);
-		if (!FileSystem.copyFile(mainBinSrc, mainBinDst, 0o755)) {
-			Console.error(self.style.red(f"btrc-build: cannot copy '{mainBinSrc}' into bundle"));
-			return false;
-		}
-		for helper in bin.bundleHelpers {
-			string helperSrc = PathTools.join(self.planner.layout.binDir, helper);
-			string helperDst = PathTools.join(macosDir, helper);
-			if (FileSystem.isFile(helperSrc)) {
-				FileSystem.copyFile(helperSrc, helperDst, 0o755);
-			}
-		}
-		string plistDst = PathTools.join(contentsDir, "Info.plist");
-		if (!bin.bundleInfoPlist.isEmpty() && FileSystem.isFile(PathTools.join(self.manifest.rootDir, bin.bundleInfoPlist))) {
-			FileSystem.copyFile(PathTools.join(self.manifest.rootDir, bin.bundleInfoPlist), plistDst, 0o644);
-		} else {
-			string bundleId = bin.bundleId.isEmpty() ? f"dev.btrc.{bin.name}" : bin.bundleId;
-			string plist = f"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleName</key>\n\t<string>{bundleName}</string>\n\t<key>CFBundleIdentifier</key>\n\t<string>{bundleId}</string>\n\t<key>CFBundleExecutable</key>\n\t<string>{bin.name}</string>\n\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n</dict>\n</plist>\n";
-			FileSystem.writeAtomic(plistDst, plist, 0o644);
-		}
-		if (!bin.bundleIcon.isEmpty()) {
-			string iconSrc = PathTools.join(self.manifest.rootDir, bin.bundleIcon);
-			if (FileSystem.isFile(iconSrc)) {
-				FileSystem.copyFile(iconSrc, PathTools.join(resourcesDir, PathTools.basename(iconSrc)), 0o644);
-			}
-		}
-		Console.log(self.style.green(f"Assembled bundle {appDir}"));
-		return true;
 	}
 }

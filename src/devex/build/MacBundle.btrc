@@ -1,0 +1,368 @@
+//! The macOS `.app` writer for `btrc-build bundle`.
+//!
+//! It lays out `Contents/{MacOS,Resources,Frameworks}` and Info.plist, copies
+//! every dynamic library a bundled executable loads from outside `/usr/lib`
+//! and `/System` into `Contents/Frameworks` with its install names rewritten,
+//! signs inside out (libraries, then helpers, then the app), and refuses the
+//! result unless `codesign --verify --deep --strict` passes and no load command
+//! names `/nix/store/`.
+
+import Library.System.FileSystem;
+import Library.System.Process;
+
+import ./BundleFiles.btrc;
+import ./BundleManifest.btrc;
+
+/// One Mach-O file in the bundle and where its original came from.
+class MachOImage {
+	/// Path inside the bundle.
+	public string path;
+	/// Path it was copied from, which anchors `@loader_path`.
+	public string origin;
+	/// Whether it sits in `Contents/MacOS` (true) or `Contents/Frameworks`.
+	public bool executable;
+
+	/// Records one image to rewrite.
+	public MachOImage(string path, string origin, bool executable) {
+		self.path = path;
+		self.origin = origin;
+		self.executable = executable;
+	}
+}
+
+/// Writes, signs and verifies a macOS application bundle.
+class MacAppBundle {
+	private BundleConfig config;
+	private string rootDir;
+	private string binDir;
+	private string identity;
+	private BundleTool tool;
+	private string otool;
+	private string installNameTool;
+	private string codesign;
+	private string plutil;
+	private Vector<string> mainRpaths;
+	private string mainOrigin;
+	private Map<string, string> copiedLibraries;
+
+	/// Prepares a bundle of `config` from binaries in `binDir`, signed with `identity` (`-` for ad hoc).
+	public MacAppBundle(BundleConfig config, string rootDir, string binDir, string identity, bool verbose) {
+		self.config = config;
+		self.rootDir = rootDir;
+		self.binDir = binDir;
+		self.identity = identity;
+		self.tool = BundleTool(verbose);
+		self.otool = BundleTool.locate("otool", ["/usr/bin/otool"]);
+		self.installNameTool = BundleTool.locate("install_name_tool", ["/usr/bin/install_name_tool"]);
+		self.codesign = BundleTool.locate("codesign", ["/usr/bin/codesign"]);
+		self.plutil = BundleTool.locate("plutil", ["/usr/bin/plutil"]);
+		self.mainRpaths = [];
+		self.mainOrigin = "";
+		self.copiedLibraries = {};
+	}
+
+	/// Writes `<outDir>/<name>.app`, replacing an older one only after the new one verifies.
+	///
+	/// @returns the bundle path
+	/// @throws when a tool is missing, a step fails, or verification fails
+	public string create(string outDir) {
+		for tool in [self.otool, self.installNameTool, self.codesign, self.plutil] {
+			if (tool.isEmpty()) { throw "macOS bundling needs otool, install_name_tool, codesign and plutil (install the Xcode command line tools)"; }
+		}
+		string appPath = PathTools.join(outDir, f"{self.config.name}.app");
+		string work = BundleFiles.stage(appPath);
+		string contents = PathTools.join(work, "Contents");
+		string macos = PathTools.join(contents, "MacOS");
+		string resources = PathTools.join(contents, "Resources");
+		BundleFiles.makeDirectory(macos);
+		BundleFiles.makeDirectory(resources);
+
+		string executable = self.executableName();
+		self.mainOrigin = self.builtBinary(self.config.bin);
+		BundleFiles.copy(self.mainOrigin, PathTools.join(macos, executable), 0o755);
+		Vector<MachOImage> images = [MachOImage(PathTools.join(macos, executable), self.mainOrigin, true)];
+		for helper in self.config.helpers {
+			if (helper == executable) { throw f"helper '{helper}' has the same name as the bundle executable"; }
+			string origin = self.builtBinary(helper);
+			BundleFiles.copy(origin, PathTools.join(macos, helper), 0o755);
+			images.push(MachOImage(PathTools.join(macos, helper), origin, true));
+		}
+		self.writeInfoPlist(PathTools.join(contents, "Info.plist"), executable);
+		if (!self.config.macos.icon.isEmpty()) {
+			string icon = self.workspacePath(self.config.macos.icon);
+			BundleFiles.copy(icon, PathTools.join(resources, PathTools.basename(icon)), 0o644);
+		}
+		for resource in self.config.resources {
+			string source = self.workspacePath(resource);
+			BundleFiles.copyTree(source, PathTools.join(resources, PathTools.basename(source)));
+		}
+
+		self.mainRpaths = self.rpaths(self.mainOrigin);
+		string frameworks = PathTools.join(contents, "Frameworks");
+		int index = 0;
+		while (index < images.length) {
+			self.relink(images.get(index), frameworks, images);
+			index++;
+		}
+		self.sign(work, frameworks, macos, executable);
+		self.verify(work);
+		BundleFiles.install(work, appPath);
+		return appPath;
+	}
+
+	private string executableName() {
+		string configured = self.config.macos.executable.isEmpty() ? self.config.executable : self.config.macos.executable;
+		if (!configured.isEmpty()) { return configured; }
+		if (!self.config.macos.infoPlist.isEmpty()) {
+			string fromPlist = self.plistValue(self.workspacePath(self.config.macos.infoPlist), "CFBundleExecutable");
+			if (!fromPlist.isEmpty()) { return fromPlist; }
+		}
+		return self.config.bin;
+	}
+
+	private string workspacePath(string relative) {
+		string path = PathTools.join(self.rootDir, relative);
+		if (!FileSystem.exists(path)) { throw f"bundle input '{relative}' does not exist under '{self.rootDir}'"; }
+		return path;
+	}
+
+	private string builtBinary(string bin) {
+		string path = PathTools.join(self.binDir, bin);
+		if (!FileSystem.isFile(path)) { throw f"built binary '{path}' does not exist (build '{bin}' first or drop --no-build)"; }
+		return path;
+	}
+
+	private string plistValue(string plist, string key) {
+		ExecResult result = self.tool.capture(self.plutil, ["-extract", key, "raw", "-o", "-", plist]);
+		return result.ok() ? result.out.trim() : "";
+	}
+
+	private void writeInfoPlist(string destination, string executable) {
+		if (!self.config.macos.infoPlist.isEmpty()) {
+			string source = self.workspacePath(self.config.macos.infoPlist);
+			BundleFiles.write(destination, BundleFiles.fill(FileSystem.readText(source), self.config, executable, source));
+		} else {
+			BundleFiles.write(destination, self.generatedInfoPlist(executable));
+		}
+		self.tool.run(self.plutil, ["-lint", "-s", destination]);
+		string declaredExecutable = self.plistValue(destination, "CFBundleExecutable");
+		if (declaredExecutable != executable) {
+			throw f"Info.plist CFBundleExecutable is '{declaredExecutable}' but the bundle executable is '{executable}'";
+		}
+		string declaredId = self.plistValue(destination, "CFBundleIdentifier");
+		if (declaredId != self.config.id) {
+			if (!self.config.legacy) { throw f"Info.plist CFBundleIdentifier is '{declaredId}' but [bundle].id is '{self.config.id}'"; }
+			Console.error(f"btrc-build: warning: Info.plist CFBundleIdentifier '{declaredId}' differs from bundle_id '{self.config.id}'; the plist wins");
+		}
+	}
+
+	private string generatedInfoPlist(string executable) {
+		Vector<string> entries = [
+			MacAppBundle.plistString("CFBundleDevelopmentRegion", "en"),
+			MacAppBundle.plistString("CFBundleDisplayName", self.config.name),
+			MacAppBundle.plistString("CFBundleExecutable", executable),
+			MacAppBundle.plistString("CFBundleIdentifier", self.config.id),
+			MacAppBundle.plistString("CFBundleInfoDictionaryVersion", "6.0"),
+			MacAppBundle.plistString("CFBundleName", self.config.name),
+			MacAppBundle.plistString("CFBundlePackageType", "APPL"),
+			MacAppBundle.plistString("CFBundleShortVersionString", self.config.version),
+			MacAppBundle.plistString("CFBundleVersion", self.config.version),
+		];
+		if (!self.config.macos.icon.isEmpty()) { entries.push(MacAppBundle.plistString("CFBundleIconFile", PathTools.basename(self.config.macos.icon))); }
+		if (!self.config.macos.category.isEmpty()) { entries.push(MacAppBundle.plistString("LSApplicationCategoryType", self.config.macos.category)); }
+		if (!self.config.macos.minimumSystemVersion.isEmpty()) { entries.push(MacAppBundle.plistString("LSMinimumSystemVersion", self.config.macos.minimumSystemVersion)); }
+		entries.push("\t<key>NSHighResolutionCapable</key>\n\t<true/>");
+		string header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n";
+		return f"{header}{entries.join("\n")}\n</dict>\n</plist>\n";
+	}
+
+	/// One Info.plist `<key>` and `<string>` pair, XML-escaped.
+	class string plistString(string key, string value) { return f"\t<key>{BundleFiles.xml(key)}</key>\n\t<string>{BundleFiles.xml(value)}</string>"; }
+
+	/// Whether `install` names a library the operating system provides.
+	class bool systemLibrary(string install) { return install.startsWith("/usr/lib/") || install.startsWith("/System/"); }
+
+	/// The libraries `path` loads, without its own install name.
+	public Vector<string> dependencies(string path) {
+		string own = "";
+		ExecResult idResult = self.tool.capture(self.otool, ["-D", path]);
+		if (idResult.ok()) {
+			Vector<string> idLines = Strings.split(idResult.out.trim(), "\n");
+			if (idLines.length > 1) { own = idLines.get(idLines.length - 1).trim(); }
+		}
+		Vector<string> found = [];
+		for line in Strings.split(self.tool.run(self.otool, ["-L", path]), "\n") {
+			string trimmed = line.trim();
+			if (trimmed.isEmpty() || trimmed.endsWith(":")) { continue; }
+			int paren = trimmed.indexOf(" (");
+			string install = paren < 0 ? trimmed : trimmed.substring(0, paren);
+			if (install == own || found.contains(install)) { continue; }
+			found.push(install);
+		}
+		return found;
+	}
+
+	/// The `LC_RPATH` entries of `path`, in load-command order.
+	public Vector<string> rpaths(string path) {
+		Vector<string> found = [];
+		bool inRpath = false;
+		for line in Strings.split(self.tool.run(self.otool, ["-l", path]), "\n") {
+			string trimmed = line.trim();
+			if (trimmed.startsWith("cmd ")) {
+				inRpath = trimmed == "cmd LC_RPATH";
+				continue;
+			}
+			if (inRpath && trimmed.startsWith("path ")) {
+				int offset = trimmed.indexOf(" (offset");
+				string value = offset < 0 ? trimmed.substring(5, trimmed.length - 5) : trimmed.substring(5, offset - 5);
+				if (!found.contains(value)) { found.push(value); }
+				inRpath = false;
+			}
+		}
+		return found;
+	}
+
+	private string expand(string path, string origin) { return path.replace("@loader_path", PathTools.dirname(origin)).replace("@executable_path", PathTools.dirname(self.mainOrigin)); }
+
+	private string resolve(string install, MachOImage image, Vector<string> ownRpaths) {
+		if (install.startsWith("@rpath/")) {
+			string rest = install.substring(7, install.length - 7);
+			Vector<string> searched = [];
+			for rpath in ownRpaths { searched.push(self.expand(rpath, image.origin)); }
+			for rpath in self.mainRpaths { searched.push(self.expand(rpath, self.mainOrigin)); }
+			for directory in searched {
+				string candidate = PathTools.join(directory, rest);
+				if (FileSystem.isFile(candidate)) { return candidate; }
+			}
+			return "";
+		}
+		string expanded = self.expand(install, image.origin);
+		return FileSystem.isFile(expanded) ? expanded : "";
+	}
+
+	/// Copies each non-system library `image` loads into `frameworks`, points the
+	/// load commands at the copies, and drops absolute rpaths outside the system.
+	private void relink(MachOImage image, string frameworks, Vector<MachOImage> images) {
+		Vector<string> ownRpaths = self.rpaths(image.path);
+		for install in self.dependencies(image.path) {
+			if (MacAppBundle.systemLibrary(install)) { continue; }
+			string source = self.resolve(install, image, ownRpaths);
+			if (source.isEmpty()) { throw f"cannot find '{install}', which '{image.origin}' loads"; }
+			if (source.contains(".framework/")) { throw f"'{image.origin}' loads the framework '{install}'; bundling non-system frameworks is not supported"; }
+			string real = FileSystem.realPath(source);
+			string name = PathTools.basename(real.isEmpty() ? source : real);
+			string copy = PathTools.join(frameworks, name);
+			string copiedFrom = real.isEmpty() ? source : real;
+			if (!self.copiedLibraries.has(name)) {
+				BundleFiles.copy(source, copy, 0o755);
+				self.copiedLibraries.put(name, copiedFrom);
+				self.tool.run(self.installNameTool, ["-id", f"@rpath/{name}", copy]);
+				images.push(MachOImage(copy, copiedFrom, false));
+			} else if (self.copiedLibraries.get(name) != copiedFrom) {
+				throw f"two different libraries are both named '{name}': '{self.copiedLibraries.get(name)}' and '{copiedFrom}'";
+			}
+			string reference = image.executable ? f"@executable_path/../Frameworks/{name}" : f"@loader_path/{name}";
+			if (reference != install) { self.tool.run(self.installNameTool, ["-change", install, reference, image.path]); }
+		}
+		for rpath in ownRpaths {
+			if (rpath.startsWith("/") && !MacAppBundle.systemLibrary(rpath)) {
+				self.tool.run(self.installNameTool, ["-delete_rpath", rpath, image.path]);
+			}
+		}
+	}
+
+	private Vector<string> signArguments(string entitlementsPath) {
+		Vector<string> args = ["--force", "--sign", self.identity];
+		if (self.config.macos.hardenedRuntime) {
+			args.push("--options");
+			args.push("runtime");
+		}
+		if (!entitlementsPath.isEmpty()) {
+			args.push("--entitlements");
+			args.push(entitlementsPath);
+		}
+		return args;
+	}
+
+	/* An ad hoc signature has no Team ID, so the hardened runtime's library
+	 * validation refuses every library the bundle carries, its own Frameworks
+	 * included. Executables signed that way get
+	 * com.apple.security.cs.disable-library-validation added to their
+	 * entitlements, in a copy written to `scratch`. A real identity signs the
+	 * libraries with the executable's Team ID and needs no exception. */
+	private string entitlementsFor(string configured, string label, string scratch, bool bundlesLibraries) {
+		string path = configured.isEmpty() ? "" : self.workspacePath(configured);
+		if (!bundlesLibraries || self.identity != "-" || !self.config.macos.hardenedRuntime) { return path; }
+		string key = "com.apple.security.cs.disable-library-validation";
+		string text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n";
+		string merged = PathTools.join(scratch, f"{label}.entitlements");
+		if (!path.isEmpty()) {
+			self.tool.run(self.plutil, ["-convert", "xml1", "-o", merged, path]);
+			text = FileSystem.readText(merged);
+		}
+		if (!text.contains(f"<key>{key}</key>")) {
+			int close = text.lastIndexOf("</dict>");
+			if (close < 0) { throw f"entitlements '{configured}' are not a property list dictionary"; }
+			text = text.substring(0, close) + f"\t<key>{key}</key>\n\t<true/>\n" + text.substring(close, text.length - close);
+		}
+		BundleFiles.write(merged, text, 0o644);
+		self.tool.run(self.plutil, ["-lint", "-s", merged]);
+		return merged;
+	}
+
+	/* Inside out: libraries, then helpers with their own entitlements, then the
+	 * app. Signing the app with --deep would give every helper the app's
+	 * entitlements, so nested code is signed first and the app last without it. */
+	private void sign(string app, string frameworks, string macos, string executable) {
+		string scratch = PathTools.dirname(app);
+		bool bundlesLibraries = false;
+		if (FileSystem.isDir(frameworks)) {
+			Vector<string> libraries = FileSystem.listDir(frameworks);
+			libraries.sort();
+			for library in libraries {
+				bundlesLibraries = true;
+				Vector<string> args = self.signArguments("");
+				args.push(PathTools.join(frameworks, library));
+				self.tool.run(self.codesign, args);
+			}
+		}
+		for helper in self.config.helpers {
+			Vector<string> args = self.signArguments(self.entitlementsFor(self.config.macos.entitlementsFor(helper), f"helper-{helper}", scratch, bundlesLibraries));
+			/* Without one, codesign keeps the linker's `<name>-<hash>` identifier. */
+			args.push("--identifier");
+			args.push(f"{self.config.id}.{BundleConfig.identifierPart(helper)}");
+			args.push(PathTools.join(macos, helper));
+			self.tool.run(self.codesign, args);
+		}
+		Vector<string> args = self.signArguments(self.entitlementsFor(self.config.macos.entitlements, "app", scratch, bundlesLibraries));
+		args.push(app);
+		self.tool.run(self.codesign, args);
+	}
+
+	/// Whether `path` starts with a Mach-O or universal-binary magic number.
+	class bool isMachO(string path) {
+		Bytes magic = BundleFiles.head(path, 4);
+		if (magic.length < 4) { return false; }
+		int a = magic.get(0);
+		int b = magic.get(1);
+		int c = magic.get(2);
+		int d = magic.get(3);
+		bool thin = (a == 0xfe && b == 0xed && c == 0xfa && (d == 0xce || d == 0xcf)) || ((a == 0xce || a == 0xcf) && b == 0xfa && c == 0xed && d == 0xfe);
+		bool universal = (a == 0xca && b == 0xfe && c == 0xba && d == 0xbe) || (a == 0xbe && b == 0xba && c == 0xfe && d == 0xca);
+		return thin || universal;
+	}
+
+	/// Checks the signature (`codesign --verify --deep --strict`) and that no Mach-O
+	/// in the bundle has a load command naming `/nix/store/`.
+	///
+	/// @throws describing the first failure
+	public void verify(string app) {
+		ExecResult checked = self.tool.capture(self.codesign, ["--verify", "--deep", "--strict", "--verbose=2", app]);
+		if (!checked.ok()) { throw f"codesign --verify --deep --strict failed for '{app}': {checked.err.trim()}"; }
+		for file in BundleFiles.regularFiles(app) {
+			if (!MacAppBundle.isMachO(file)) { continue; }
+			string commands = self.tool.run(self.otool, ["-l", file]);
+			if (commands.contains("/nix/store/")) { throw f"'{file}' still has a load command naming /nix/store/"; }
+		}
+	}
+}

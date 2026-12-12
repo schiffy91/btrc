@@ -1,6 +1,7 @@
 //! Toolchain discovery, host target detection, glob expansion, and build
 //! action planning for `btrc-build`.
 
+import Library.Core.Data.TOML;
 import Library.Core.Text.Glob;
 import Library.System.FileSystem;
 import Library.System.Platform;
@@ -328,6 +329,8 @@ class BuildOptions {
 	public bool dryRun;
 	public bool verbose;
 	public bool bundle;
+	/// Builds every binary with `--module-units`, whatever the manifest says (`watch` sets it).
+	public bool forceModuleUnits;
 
 	public BuildOptions() {
 		self.releaseMode = false;
@@ -338,6 +341,7 @@ class BuildOptions {
 		self.dryRun = false;
 		self.verbose = false;
 		self.bundle = false;
+		self.forceModuleUnits = false;
 	}
 }
 
@@ -382,15 +386,91 @@ class TestRunPlan {
 }
 
 /// Plans concrete compiler, linker, and test invocations from a `WorkspaceManifest`.
+/// A package directory `[build].optimize` may name, and the names it answers to.
+class HotPackageCandidate {
+	public string relDir;
+	public Vector<string> names;
+
+	public HotPackageCandidate(string relDir) {
+		self.relDir = relDir;
+		self.names = [relDir, PathTools.basenameFor(relDir, false)];
+	}
+}
+
 class BuildPlanner {
 	public WorkspaceManifest manifest;
 	public Toolchain toolchain;
 	public BuildLayout layout;
+	private Vector<string>? hotDirs;
 
 	public BuildPlanner(WorkspaceManifest manifest, Toolchain toolchain) {
 		self.manifest = manifest;
 		self.toolchain = toolchain;
 		self.layout = BuildLayout(manifest.rootDir, manifest.workspace.buildDir);
+		self.hotDirs = null;
+	}
+
+	/// The absolute directories of the `[build].optimize` packages.
+	///
+	/// An entry names a workspace member or path dependency by its `[package].name`,
+	/// its `[dependencies]` alias, its workspace-relative directory or that directory's
+	/// last component; any other existing workspace-relative directory names itself.
+	///
+	/// @throws when an entry names no package, or names several
+	public Vector<string> hotPackageDirs() {
+		Vector<string>? known = self.hotDirs;
+		if (known != null) { return known; }
+		Vector<HotPackageCandidate> candidates = [];
+		for dep in self.manifest.dependencyPaths {
+			self.addHotCandidate(PureChecker.normalizeRelPath(dep.path), dep.alias, candidates);
+		}
+		for pattern in self.manifest.workspace.members {
+			for relDir in PureChecker.expandDirGlob(self.manifest.rootDir, pattern) {
+				self.addHotCandidate(PureChecker.normalizeRelPath(relDir), "", candidates);
+			}
+		}
+		Vector<string> result = [];
+		for entry in self.manifest.buildConfig.optimize {
+			string wanted = PureChecker.normalizeRelPath(entry);
+			Vector<string> matched = [];
+			for candidate in candidates {
+				if (candidate.names.contains(wanted) && !matched.contains(candidate.relDir)) { matched.push(candidate.relDir); }
+			}
+			if (matched.isEmpty() && !wanted.startsWith("/") && FileSystem.isDir(PathTools.join(self.manifest.rootDir, wanted))) {
+				matched.push(wanted);
+			}
+			if (matched.isEmpty()) {
+				throw f"{self.manifest.manifestPath}: [build].optimize names no package '{entry}'";
+			}
+			if (matched.length > 1) {
+				throw f"{self.manifest.manifestPath}: [build].optimize entry '{entry}' names several packages: {matched.join(", ")}";
+			}
+			string absDir = PathTools.join(self.manifest.rootDir, matched.get(0));
+			if (!result.contains(absDir)) { result.push(absDir); }
+		}
+		self.hotDirs = result;
+		return result;
+	}
+
+	/// Records a candidate `[build].optimize` package directory and the names it answers to.
+	private void addHotCandidate(string relDir, string alias, Vector<HotPackageCandidate> candidates) {
+		if (relDir.isEmpty() || relDir.startsWith("/") || relDir.startsWith("..")) { return; }
+		HotPackageCandidate? found = null;
+		for candidate in candidates {
+			if (candidate.relDir == relDir) { found = candidate; }
+		}
+		HotPackageCandidate target = found ?? HotPackageCandidate(relDir);
+		if (found == null) { candidates.push(target); }
+		if (!alias.isEmpty()) { target.names.push(alias); }
+		string pkgManifest = PathTools.join(PathTools.join(self.manifest.rootDir, relDir), "btrc.toml");
+		if (!FileSystem.isFile(pkgManifest)) { return; }
+		try {
+			TOMLTable? pkgSec = ManifestToml.optionalTable(TOMLDocument.load(pkgManifest), "package");
+			string pkgName = pkgSec != null ? ManifestToml.optionalString(pkgSec, "name", "").trim() : "";
+			if (!pkgName.isEmpty() && !target.names.contains(pkgName)) { target.names.push(pkgName); }
+		} catch (string ignoredError) {
+			// The compile reports an unreadable member manifest; its directory still matches.
+		}
 	}
 
 	/// Detects the canonical host BTRC target triple via `Library.System.Platform`.
@@ -508,8 +588,9 @@ class BuildPlanner {
 		string target = self.resolveTarget(opts.target);
 		string binName = sanitizers.length > 0 ? f"{bin.name}_san" : bin.name;
 		string genSubdir = PathTools.join(self.layout.generatedDir, binName);
-		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{binName}.exe" : binName);
-		return self.buildCompilePlan(bin.name, bin.entry, genSubdir, binName, outBin, bin.useModuleUnits(self.manifest.defaults), releaseMode, target, innerJobs, sanitizers);
+		string outBin = PathTools.join(self.layout.binDir, target.startsWith("windows") ? f"{binName}.exe" : binName);
+		bool moduleUnits = opts.forceModuleUnits || bin.useModuleUnits(self.manifest.defaults);
+		return self.buildCompilePlan(bin.name, bin.entry, genSubdir, binName, outBin, moduleUnits, releaseMode, target, innerJobs, sanitizers);
 	}
 
 	/// Builds a `CompileTargetPlan` for one glob-discovered `.btrc` test file.
@@ -519,8 +600,8 @@ class BuildPlanner {
 		Vector<string> sanitizers = self.effectiveTestSanitizers(suite, opts);
 		string artifactStem = sanitizers.length > 0 ? f"{suite.name}-{stem}_san" : f"{suite.name}-{stem}";
 		string genSubdir = PathTools.join(PathTools.join(self.layout.generatedDir, "tests"), artifactStem);
-		string outBin = PathTools.join(self.layout.binDir, Platform.isWindows() ? f"{artifactStem}.exe" : artifactStem);
 		string target = self.resolveTarget(opts.target);
+		string outBin = PathTools.join(self.layout.binDir, target.startsWith("windows") ? f"{artifactStem}.exe" : artifactStem);
 		return self.buildCompilePlan(f"{suite.name}/{stem}", relSource, genSubdir, artifactStem, outBin, suite.useModuleUnits(self.manifest.defaults), false, target, innerJobs, sanitizers);
 	}
 
@@ -548,6 +629,32 @@ class BuildPlanner {
 		return "";
 	}
 
+	/// Points a Windows GNU target's native header reads at zig's bundled
+	/// MinGW-w64 tree, the toolchain its link step cross-compiles with. It does
+	/// nothing on a Windows host, for other targets, without zig on PATH, or when
+	/// `BTRC_NATIVE_TARGET` already names a Windows triple.
+	class void windowsHeaderEnvironment(string target, ProcessCommand compile) {
+		if (Platform.isWindows() || !target.startsWith("windows-") || target.endsWith("-msvc")) { return; }
+		if (Environment.get("BTRC_NATIVE_TARGET", "").contains("windows")) { return; }
+		string? zig = Process.findExecutable("zig");
+		if (zig == null) { return; }
+		ExecResult described = Process.run(zig, ["env"], timeoutMilliseconds=60000);
+		if (!described.ok()) { return; }
+		string libDir = "";
+		for line in Strings.split(described.out, "\n") {
+			string trimmed = line.trim();
+			/* zig 0.14 and later print `.lib_dir = "..."`; older ones print JSON. */
+			if (trimmed.startsWith(".lib_dir") || trimmed.startsWith("\"lib_dir\"")) {
+				Vector<string> quoted = Strings.split(trimmed, "\"");
+				libDir = quoted.length >= 3 ? quoted.get(quoted.length - 2) : "";
+			}
+		}
+		if (libDir.isEmpty() || !FileSystem.isDir(PathTools.join(libDir, "libc"))) { return; }
+		bool arm = target.contains("aarch64") || target.contains("arm64");
+		compile.setEnv("BTRC_NATIVE_TARGET", arm ? "aarch64-w64-windows-gnu" : "x86_64-w64-windows-gnu");
+		compile.setEnv("BTRC_NATIVE_SYSROOT", PathTools.join(libDir, "libc"));
+	}
+
 	/// Plans compile + link commands for any `.btrc` entry file.
 	private CompileTargetPlan buildCompilePlan(string displayName, string relEntry, string genSubdir, string fileStem, string outBin, bool useModuleUnits, bool releaseMode, string target, int innerJobs, Vector<string> sanitizers) {
 		string absEntry = PathTools.join(self.layout.rootDir, relEntry);
@@ -565,6 +672,7 @@ class BuildPlanner {
 		}
 		compile.setEnv("BTRC_CACHE_DIR", self.layout.cacheDir);
 		compile.setEnv("BTRC_STATE_DIR", self.layout.stateDir);
+		BuildPlanner.windowsHeaderEnvironment(target, compile);
 
 		compile.args.push(self.manifest.defaults.strictImports ? "--strict-imports" : "--relaxed-imports");
 		if (!target.isEmpty() && target != "host") {
@@ -635,7 +743,22 @@ class BuildPlanner {
 		} else {
 			link.args.push("--optimization");
 			link.args.push(releaseMode ? "2" : "0");
-			if (!releaseMode) { link.args.push("--debug-info"); }
+			if (!releaseMode) {
+				/* Development builds compile the workspace's own code at -O0 -g,
+				 * so an edit recompiles quickly. Units holding @realtime, @dsp or
+				 * @gpu code or [build].optimize packages, and the standard library
+				 * and runtime, which an edit never touches, compile at -O1: a
+				 * DSP-heavy app runs about three times faster than at -O0. */
+				link.args.push("--debug-info");
+				link.args.push("--hot-optimization");
+				link.args.push("1");
+				link.args.push("--workspace-path");
+				link.args.push(self.layout.rootDir);
+				for hotDir in self.hotPackageDirs() {
+					link.args.push("--hot-path");
+					link.args.push(hotDir);
+				}
+			}
 			link.args.push("--object-cache");
 			link.args.push(self.layout.objectsDir);
 			link.args.push("--cc");

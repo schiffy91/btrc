@@ -125,7 +125,12 @@ byte-identical plans.
 compiles and links from a plan. It compiles generated C and native units at
 `-O2` with strict warnings by default; `--optimization` selects a level from 0
 to 3, `--object-cache` reuses unchanged objects and `--debug-info` keeps
-debugger sources. A manifest cannot add flags or commands, so a plan can be
+debugger sources. `--hot-optimization N` compiles hot units at level N
+instead: a generated unit whose `#line` sources declare `@realtime`, `@dsp`
+or `@gpu` code, and any unit from a file or directory named by `--hot-path`.
+With `--workspace-path DIR`, units holding no code from DIR (the standard
+library, the runtime) are hot as well.
+A manifest cannot add flags or commands, so a plan can be
 followed by Make, Nix or CMake without running package-supplied code.
 
 `--target OS-ARCH[-ENV]` selects a row of `targets.toml`, which decides the
