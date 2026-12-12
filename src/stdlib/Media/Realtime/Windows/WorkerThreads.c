@@ -191,6 +191,16 @@ void btrcRealtimePlatformWait(BtrcRealtimePlatform *platform, _Atomic uint32_t *
     WaitOnAddress((volatile VOID *)word, &expected, sizeof expected, milliseconds);
 }
 
+void btrcRealtimePlatformWorkerYield(BtrcRealtimePlatform *platform, long long now) {
+    (void)platform;
+    (void)now;
+}
+
+int btrcRealtimePlatformWorkerRealtime(BtrcRealtimePlatform *platform) {
+    (void)platform;
+    return 1;
+}
+
 void btrcRealtimePlatformWake(BtrcRealtimePlatform *platform, _Atomic uint32_t *word, int count) {
     if (count >= platform->workers) {
         WakeByAddressAll((PVOID)word);

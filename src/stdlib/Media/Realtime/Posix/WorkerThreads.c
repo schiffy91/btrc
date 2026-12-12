@@ -13,7 +13,17 @@
  * When the device period is known the pool opens an ADPF performance hint
  * session over its workers (Android 13 and later, loaded at run time) with the
  * period as the target, and worker 1 reports each period's measured duration
- * while it is idle, off the audio thread. */
+ * while it is idle, off the audio thread.
+ *
+ * RLIMIT_RTTIME: Linux kills a realtime thread that uses more CPU time than
+ * the hard limit without blocking, and sends SIGXCPU at the soft limit first.
+ * RealtimeKit requires a finite limit. A worker therefore blocks for a moment
+ * whenever it has run BLOCK_EVERY_NANOSECONDS without sleeping, however busy
+ * the pool is. Opening a pool installs a SIGXCPU handler when the signal still
+ * has its default action, and sets a finite soft limit (half the hard one, or
+ * DEFAULT_SOFT_RTTIME when the hard one is infinite). The handler moves the
+ * thread that overran to SCHED_OTHER instead of letting the process die, and
+ * the pool then counts that worker as no longer realtime. */
 
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -24,6 +34,7 @@
 
 #include <errno.h>
 #include <limits.h>
+#include <signal.h>
 #include <linux/futex.h>
 #include <pthread.h>
 #include <sched.h>
@@ -38,11 +49,17 @@
 #if defined(__ANDROID__)
 #include <dlfcn.h>
 #else
-#include "RealtimeKit.h"
+#include "../Linux/RealtimeKit.h"
 #endif
 
 #define WORKER_PRIORITY 70
 #define ANDROID_URGENT_AUDIO (-19)
+/* A worker that has run this long without blocking blocks for NAP_NANOSECONDS,
+ * far inside any RLIMIT_RTTIME a system sets (RealtimeKit's default is 200 ms). */
+#define BLOCK_EVERY_NANOSECONDS 10000000LL
+#define NAP_NANOSECONDS 50000LL
+/* The soft RLIMIT_RTTIME, in microseconds, when the hard limit is infinite. */
+#define DEFAULT_SOFT_RTTIME 200000L
 
 #if defined(__ANDROID__)
 typedef void *(*HintManagerGet)(void);
@@ -82,6 +99,66 @@ void btrcRealtimePlatformSleep(long long nanoseconds) {
 
 static int currentThreadId(void) { return (int)syscall(SYS_gettid); }
 
+static _Thread_local long long lastBlocked;
+
+#if !defined(__ANDROID__)
+static _Atomic long long cpuLimitDemotions;
+static _Atomic long long guardedSoftLimit;
+static pthread_once_t cpuLimitHandlerOnce = PTHREAD_ONCE_INIT;
+static int cpuLimitHandlerInstalled;
+
+static void onCpuLimit(int signal) {
+    (void)signal;
+    int saved = errno;
+    int policy = sched_getscheduler(0);
+    if (policy == SCHED_FIFO || policy == SCHED_RR) {
+        struct sched_param parameters;
+        memset(&parameters, 0, sizeof parameters);
+        if (sched_setscheduler(0, SCHED_OTHER, &parameters) == 0) {
+            atomic_fetch_add_explicit(&cpuLimitDemotions, 1LL, memory_order_relaxed);
+        }
+    }
+    /* Sending SIGXCPU raised the process's soft limit by a second; lower it
+     * again so the next overrun is also warned before the hard limit. */
+    long long soft = atomic_load_explicit(&guardedSoftLimit, memory_order_relaxed);
+    struct rlimit limit;
+    if (soft > 0 && getrlimit(RLIMIT_RTTIME, &limit) == 0 && limit.rlim_cur != (rlim_t)soft) {
+        limit.rlim_cur = (rlim_t)soft;
+        setrlimit(RLIMIT_RTTIME, &limit);
+    }
+    errno = saved;
+}
+
+static void installCpuLimitHandler(void) {
+    struct sigaction current;
+    if (sigaction(SIGXCPU, NULL, &current) != 0 || (current.sa_flags & SA_SIGINFO) != 0 || current.sa_handler != SIG_DFL) {
+        return;
+    }
+    struct sigaction handler;
+    memset(&handler, 0, sizeof handler);
+    handler.sa_handler = onCpuLimit;
+    sigemptyset(&handler.sa_mask);
+    handler.sa_flags = SA_RESTART;
+    if (sigaction(SIGXCPU, &handler, NULL) == 0) { cpuLimitHandlerInstalled = 1; }
+}
+
+/* Installs the handler once, then keeps the soft limit finite and below the
+ * hard one. Without our handler, a soft limit would only make SIGXCPU kill the
+ * process sooner, so the limit is left alone. */
+static void guardCpuLimit(void) {
+    pthread_once(&cpuLimitHandlerOnce, installCpuLimitHandler);
+    if (!cpuLimitHandlerInstalled) { return; }
+    struct rlimit limit;
+    if (getrlimit(RLIMIT_RTTIME, &limit) != 0) { return; }
+    rlim_t soft = limit.rlim_max == RLIM_INFINITY ? (rlim_t)DEFAULT_SOFT_RTTIME : limit.rlim_max / 2u;
+    if (limit.rlim_cur == RLIM_INFINITY || limit.rlim_cur > soft) {
+        limit.rlim_cur = soft;
+        if (setrlimit(RLIMIT_RTTIME, &limit) != 0) { return; }
+    }
+    atomic_store_explicit(&guardedSoftLimit, (long long)limit.rlim_cur, memory_order_relaxed);
+}
+#endif
+
 int btrcRealtimePlatformPromoteCurrent(long long periodNanoseconds) {
     (void)periodNanoseconds;
     struct sched_param parameters;
@@ -92,9 +169,12 @@ int btrcRealtimePlatformPromoteCurrent(long long periodNanoseconds) {
 #if defined(__ANDROID__)
     return setpriority(PRIO_PROCESS, (id_t)currentThreadId(), ANDROID_URGENT_AUDIO) == 0 ? 1 : 0;
 #else
+    guardCpuLimit();
     int threadId = currentThreadId();
     int promoted = 0;
-    return btrcRealtimeKitPromote(&threadId, 1, WORKER_PRIORITY, &promoted) == 1 ? 1 : 0;
+    int granted = btrcRealtimeKitPromote(&threadId, 1, WORKER_PRIORITY, &promoted) == 1 ? 1 : 0;
+    guardCpuLimit();
+    return granted;
 #endif
 }
 
@@ -124,7 +204,12 @@ int btrcRealtimePlatformPerformanceCores(void) {
     return fast > 0 ? fast : (int)online;
 }
 
+/* When this thread last blocked, for the RLIMIT_RTTIME guard. */
+
 BtrcRealtimePlatform *btrcRealtimePlatformOpen(int workers, long long periodNanoseconds) {
+#if !defined(__ANDROID__)
+    guardCpuLimit();
+#endif
     BtrcRealtimePlatform *platform = calloc(1, sizeof *platform);
     if (platform == NULL) { return NULL; }
     size_t slots = workers > 0 ? (size_t)workers : 1u;
@@ -220,6 +305,7 @@ void btrcRealtimePlatformAfterStart(BtrcRealtimePlatform *platform, int workers,
     }
 #else
     btrcRealtimeKitPromote(platform->threadIds, workers, WORKER_PRIORITY, promoted);
+    guardCpuLimit();
 #endif
 }
 
@@ -237,7 +323,38 @@ void btrcRealtimePlatformWorkerIdle(BtrcRealtimePlatform *platform, int index) {
 void btrcRealtimePlatformWait(BtrcRealtimePlatform *platform, _Atomic uint32_t *word, uint32_t expected, long long timeoutNanoseconds) {
     (void)platform;
     struct timespec limit = {(time_t)(timeoutNanoseconds / 1000000000LL), (long)(timeoutNanoseconds % 1000000000LL)};
-    syscall(SYS_futex, (void *)word, FUTEX_WAIT_PRIVATE, expected, &limit, NULL, 0);
+    /* EAGAIN means the word had already changed and the thread never slept. */
+    if (syscall(SYS_futex, (void *)word, FUTEX_WAIT_PRIVATE, expected, &limit, NULL, 0) == 0 || errno == ETIMEDOUT) {
+        lastBlocked = btrcRealtimePlatformNow();
+    }
+}
+
+void btrcRealtimePlatformWorkerYield(BtrcRealtimePlatform *platform, long long now) {
+    (void)platform;
+    if (lastBlocked == 0) {
+        lastBlocked = now;
+        return;
+    }
+    if (now - lastBlocked < BLOCK_EVERY_NANOSECONDS) { return; }
+    /* A futex wait on a word nobody changes always sleeps for the timeout. */
+    uint32_t never = 0u;
+    struct timespec nap = {0, (long)NAP_NANOSECONDS};
+    syscall(SYS_futex, (void *)&never, FUTEX_WAIT_PRIVATE, 0u, &nap, NULL, 0);
+    lastBlocked = btrcRealtimePlatformNow();
+}
+
+int btrcRealtimePlatformWorkerRealtime(BtrcRealtimePlatform *platform) {
+    (void)platform;
+#if defined(__ANDROID__)
+    return 1;
+#else
+    static _Thread_local long long seenDemotions;
+    long long demotions = atomic_load_explicit(&cpuLimitDemotions, memory_order_relaxed);
+    if (demotions == seenDemotions) { return 1; }
+    seenDemotions = demotions;
+    int policy = sched_getscheduler(0);
+    return policy == SCHED_FIFO || policy == SCHED_RR;
+#endif
 }
 
 void btrcRealtimePlatformWake(BtrcRealtimePlatform *platform, _Atomic uint32_t *word, int count) {

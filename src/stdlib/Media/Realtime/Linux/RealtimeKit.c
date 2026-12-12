@@ -306,6 +306,13 @@ static int readProperty(int socketDescriptor, uint32_t serial, const char *name,
 
 int btrcRealtimeKitPromote(const int *threadIds, int count, int priority, int *promoted) {
     if (threadIds == NULL || promoted == NULL || count <= 0) { return 0; }
+    /* Threads that already have realtime scheduling need nothing, and asking
+     * would lower the process's RLIMIT_RTTIME for no reason. */
+    int wanted = 0;
+    for (int i = 0; i < count; i++) {
+        if (!promoted[i] && threadIds[i] > 0) { wanted++; }
+    }
+    if (wanted == 0) { return 0; }
     int socketDescriptor = busSocket();
     if (socketDescriptor < 0) { return 0; }
     uint32_t serial = 1u;
@@ -330,8 +337,11 @@ int btrcRealtimeKitPromote(const int *threadIds, int count, int priority, int *p
         return 0;
     }
     if (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > (rlim_t)rttimeMaximum) {
-        limit.rlim_cur = (rlim_t)rttimeMaximum;
+        /* The soft limit stays below the hard one, so a thread that overruns
+         * gets SIGXCPU, which the pool handles by demoting it, before the
+         * kernel kills the process at the hard limit. */
         limit.rlim_max = (rlim_t)rttimeMaximum;
+        if (limit.rlim_cur == RLIM_INFINITY || limit.rlim_cur > limit.rlim_max / 2u) { limit.rlim_cur = limit.rlim_max / 2u; }
         if (setrlimit(RLIMIT_RTTIME, &limit) != 0) {
             close(socketDescriptor);
             return 0;

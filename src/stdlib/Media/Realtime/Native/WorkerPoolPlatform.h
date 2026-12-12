@@ -40,6 +40,17 @@ void btrcRealtimePlatformWorkerIdle(BtrcRealtimePlatform *platform, int index);
 void btrcRealtimePlatformWait(BtrcRealtimePlatform *platform, _Atomic uint32_t *word, uint32_t expected, long long timeoutNanoseconds);
 void btrcRealtimePlatformWake(BtrcRealtimePlatform *platform, _Atomic uint32_t *word, int count);
 
+/* Worker thread, realtime, called at least every few dozen tasks or spins with
+ * the current time: blocks for a moment when the thread has run too long
+ * without sleeping for the system's realtime CPU-time limit (Linux's
+ * RLIMIT_RTTIME). Elsewhere it does nothing. */
+void btrcRealtimePlatformWorkerYield(BtrcRealtimePlatform *platform, long long now);
+
+/* Worker thread, while idle: 0 once the system has taken the thread's realtime
+ * scheduling away (Linux demotes a worker that overran RLIMIT_RTTIME's soft
+ * limit), else 1. */
+int btrcRealtimePlatformWorkerRealtime(BtrcRealtimePlatform *platform);
+
 /* Control thread sleep, for polling. */
 void btrcRealtimePlatformSleep(long long nanoseconds);
 
