@@ -7,8 +7,9 @@
  * installed runtime when the toolkit is probed; the toolkit starts only if
  * all of them resolve.
  *
- * I(name, "Namespace.IInterface") declares an interface; M(name, method) one
- * of its methods. A method's C signature is the cast at its call site, in
+ * I(name, "Namespace.IInterface") declares an interface, or a delegate type
+ * whose identifier an event handler answers to; M(name, method) one of an
+ * interface's methods. A method's C signature is the cast at its call site, in
  * the WinRT ABI: properties are get_X(T*) and put_X(T), events add_X(handler,
  * EventRegistrationToken*) and remove_X(token), and every method returns an
  * HRESULT. */
@@ -17,7 +18,6 @@
 	I(PropertyValueStatics, "Windows.Foundation.IPropertyValueStatics") \
 	I(PropertyValue, "Windows.Foundation.IPropertyValue") \
 	I(Closable, "Windows.Foundation.IClosable") \
-	I(Win32InteropStatics, "Microsoft.UI.IWin32InteropStatics") \
 	I(DispatcherQueueControllerStatics, "Microsoft.UI.Dispatching.IDispatcherQueueControllerStatics") \
 	I(WindowsXamlManagerStatics, "Microsoft.UI.Xaml.Hosting.IWindowsXamlManagerStatics") \
 	I(DesktopWindowXamlSourceFactory, "Microsoft.UI.Xaml.Hosting.IDesktopWindowXamlSourceFactory") \
@@ -27,9 +27,10 @@
 	I(ApplicationFactory, "Microsoft.UI.Xaml.IApplicationFactory") \
 	I(Application, "Microsoft.UI.Xaml.IApplication") \
 	I(XamlMetadataProvider, "Microsoft.UI.Xaml.Markup.IXamlMetadataProvider") \
-	I(XamlControlsResourcesFactory, "Microsoft.UI.Xaml.Controls.IXamlControlsResourcesFactory") \
 	I(ResourceDictionary, "Microsoft.UI.Xaml.IResourceDictionary") \
 	I(UIElement, "Microsoft.UI.Xaml.IUIElement") \
+	I(UIElementStatics, "Microsoft.UI.Xaml.IUIElementStatics") \
+	I(Style, "Microsoft.UI.Xaml.IStyle") \
 	I(DependencyObject, "Microsoft.UI.Xaml.IDependencyObject") \
 	I(Brush, "Microsoft.UI.Xaml.Media.IBrush") \
 	I(ImageSource, "Microsoft.UI.Xaml.Media.IImageSource") \
@@ -73,14 +74,20 @@
 	I(Polygon, "Microsoft.UI.Xaml.Shapes.IPolygon") \
 	I(Rectangle, "Microsoft.UI.Xaml.Shapes.IRectangle") \
 	I(ToolTipServiceStatics, "Microsoft.UI.Xaml.Controls.IToolTipServiceStatics") \
-	I(AutomationPropertiesStatics, "Microsoft.UI.Xaml.Automation.IAutomationPropertiesStatics")
+	I(AutomationPropertiesStatics, "Microsoft.UI.Xaml.Automation.IAutomationPropertiesStatics") \
+	I(RoutedEventHandler, "Microsoft.UI.Xaml.RoutedEventHandler") \
+	I(KeyEventHandler, "Microsoft.UI.Xaml.Input.KeyEventHandler") \
+	I(RangeBaseValueChangedEventHandler, "Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventHandler") \
+	I(SelectionChangedEventHandler, "Microsoft.UI.Xaml.Controls.SelectionChangedEventHandler") \
+	I(TextChangedEventHandler, "Microsoft.UI.Xaml.Controls.TextChangedEventHandler") \
+	I(ScrollEventHandler, "Microsoft.UI.Xaml.Controls.Primitives.ScrollEventHandler") \
+	I(PointerEventHandler, "Microsoft.UI.Xaml.Input.PointerEventHandler")
 
 #define BTRC_XAML_METHODS(M) \
 	M(PropertyValueStatics, CreateString) \
 	M(PropertyValueStatics, CreateDouble) \
 	M(PropertyValue, GetString) \
 	M(Closable, Close) \
-	M(Win32InteropStatics, GetWindowIdFromWindow) \
 	M(DispatcherQueueControllerStatics, CreateOnCurrentThread) \
 	M(WindowsXamlManagerStatics, InitializeForCurrentThread) \
 	M(DesktopWindowXamlSourceFactory, CreateInstance) \
@@ -94,7 +101,6 @@
 	M(XamlMetadataProvider, GetXamlType) \
 	M(XamlMetadataProvider, GetXamlTypeByFullName) \
 	M(XamlMetadataProvider, GetXmlnsDefinitions) \
-	M(XamlControlsResourcesFactory, CreateInstance) \
 	M(ResourceDictionary, get_MergedDictionaries) \
 	M(UIElement, put_IsHitTestVisible) \
 	M(UIElement, put_Opacity) \
@@ -104,8 +110,15 @@
 	M(UIElement, add_GotFocus) \
 	M(UIElement, add_LostFocus) \
 	M(UIElement, add_KeyDown) \
+	M(UIElement, AddHandler) \
+	M(UIElementStatics, get_PointerPressedEvent) \
+	M(UIElementStatics, get_PointerReleasedEvent) \
+	M(UIElementStatics, get_PointerCaptureLostEvent) \
 	M(FrameworkElement, put_Width) \
+	M(FrameworkElement, put_Style) \
 	M(FrameworkElement, put_Height) \
+	M(FrameworkElement, put_MinWidth) \
+	M(FrameworkElement, put_MinHeight) \
 	M(FrameworkElement, put_RequestedTheme) \
 	M(FrameworkElement, put_HorizontalAlignment) \
 	M(FrameworkElement, put_VerticalAlignment) \

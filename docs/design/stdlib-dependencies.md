@@ -97,6 +97,7 @@ DoS bounds are hardened per independent security review (docs/design/linux-tls-s
 | libwayland-client | `UI/Native/Shim/Shim` | linux | loads `libwayland-client.so.0` |
 | nccl | `GPU/Cuda/CollectiveBinding` | linux | loads `libnccl.so.2` |
 | the Windows App Runtime | `UI/Native/Toolkits/WinUI/WinUIBootstrap.c` | windows | loads `Microsoft.WindowsAppRuntime.Bootstrap.dll` |
+| the Windows App Runtime | `UI/Native/Toolkits/WinUI/WinUIXaml.c` | windows | loads `Microsoft.Internal.FrameworkUdk.dll` |
 
 ## What each operating system supplies, as the stdlib uses it
 

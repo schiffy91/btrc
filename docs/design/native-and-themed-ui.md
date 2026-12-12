@@ -351,8 +351,8 @@ its `probe`. The order:
      the other, then `wayland`.
    - Windows: `winui`, then `win32`. The `winui` module's `probe` succeeds
      only on Windows 10 1809 or later with a Windows App Runtime from 1.4
-     installed (its bootstrapper's `MddBootstrapInitialize2` succeeds) whose
-     metadata has every interface the module calls (section 8.5).
+     that the module can add to the process (section 8.5) and whose
+     metadata has every interface the module calls.
 
 Each toolkit is tried once. `GUI.toolkit()` returns the chosen name and
 `GUI.toolkitReason()` says why, followed by the toolkits that could not
@@ -542,10 +542,15 @@ The module imports only system libraries. Its probe
 2. checks the calling path on `Windows.Foundation`: it reads
    `IPropertyValueStatics` and `IPropertyValue` from the system's
    metadata, boxes a string through the slot it found and reads it back;
-3. loads `Microsoft.WindowsAppRuntime.Bootstrap.dll` from beside the
-   module or the program, or from an installed
+3. adds the newest runtime it can use to the process. With
+   `Microsoft.WindowsAppRuntime.Bootstrap.dll` beside the module or the
+   program, it calls that bootstrapper's `MddBootstrapInitialize2`.
+   Otherwise, on Windows 11, it adds the newest installed
    `Microsoft.WindowsAppRuntime.1.N_8wekyb3d8bbwe` package for its
-   architecture (N from 8 down to 4), and calls `MddBootstrapInitialize2`;
+   architecture (N from 8 down to 4) through Windows' own dynamic
+   dependencies (`TryCreatePackageDependency`, `AddPackageDependency`),
+   since the runtime installer's packages do not carry the bootstrapper.
+   Last, it looks for a bootstrapper inside those packages;
 4. resolves every interface `XamlInterfaces.h` names: its identifier from
    the metadata's `GuidAttribute` and each method's vtable slot from the
    order of its methods (an `OverloadAttribute` gives an overload's ABI
@@ -557,7 +562,24 @@ selection goes on to `win32`. Initialization then makes a dispatcher queue
 on the thread, an `Application` composed with an outer object whose
 `IXamlMetadataProvider` forwards to the WinUI controls' provider, the XAML
 manager, and merges `XamlControlsResources` into the application's
-resources.
+resources. Islands take their parent's `WindowId` from
+`Windowing_GetWindowIdFromWindow` in the runtime's
+`Microsoft.Internal.FrameworkUdk.dll`, as the SDK's `Microsoft.UI.Interop.h`
+does; the runtime has no Windows Runtime class for it.
+
+XAML applies the WinUI styles by control type only once a control is in a
+live tree, while a program measures a control as soon as it has made it.
+So each control is given its named style (`DefaultButtonStyle` and the
+like) from `XamlControlsResources` when it is made, a button's title is a
+`TextBlock` rather than a string XAML would present in a later layout
+pass, a progress ring, whose style has no name, gets a 32 point minimum,
+and a level bar, whose sizes are theme resources that resolve only in a
+live tree, gets win32's 100 by 16. Event handlers answer only their delegate type's identifier,
+read from the metadata like an interface's or, for a parameterized type
+such as `EventHandler<Object>`, derived from its signature. A slider's
+press and release come from its pointer events, which its thumb handles:
+the module adds its handlers with `AddHandler` and handled events included,
+boxed as the `IReference<PointerEventHandler>` that method takes.
 
 Reading identifiers and slots from the installed metadata, rather than
 copying them from SDK headers, means a runtime that lacks a method the

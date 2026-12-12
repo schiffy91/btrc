@@ -1786,7 +1786,7 @@ sources = [
   "Windows/Win32Shim.c",
   "Windows/Win32Surface.c",
 ]
-libraries = ["advapi32", "comctl32", "d2d1", "d3d11", "dwmapi", "dwrite", "dxgi", "dxguid", "gdi32", "hid", "ole32", "shell32", "user32", "uuid"]
+libraries = ["advapi32", "comctl32", "d2d1", "d3d11", "dwmapi", "dwrite", "dxgi", "dxguid", "gdi32", "hid", "ole32", "oleaut32", "shell32", "user32", "uuid"]
 
 [[native.sources]]
 path = "Shim/ShimSingleToolkit.c"

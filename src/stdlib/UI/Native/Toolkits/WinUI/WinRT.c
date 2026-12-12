@@ -18,8 +18,23 @@ typedef const wchar_t*(WINAPI* BtrcWindowsGetStringRawBufferFn)(HSTRING string, 
 typedef HRESULT(WINAPI* BtrcRoGetMetaDataFileFn)(HSTRING name, void* dispenser, HSTRING* path, IMetaDataImport** import, mdTypeDef* type);
 typedef HRESULT(WINAPI* BtrcMetaDataGetDispenserFn)(REFCLSID clsid, REFIID iid, void** dispenser);
 
+/* IRestrictedErrorInfo, the Windows Runtime's description of the last
+ * failure on this thread. */
+typedef struct BtrcRtErrorInfo BtrcRtErrorInfo;
+typedef struct BtrcRtErrorInfoTable {
+	HRESULT(STDMETHODCALLTYPE* QueryInterface)(BtrcRtErrorInfo* self, REFIID iid, void** object);
+	ULONG(STDMETHODCALLTYPE* AddRef)(BtrcRtErrorInfo* self);
+	ULONG(STDMETHODCALLTYPE* Release)(BtrcRtErrorInfo* self);
+	HRESULT(STDMETHODCALLTYPE* GetErrorDetails)(BtrcRtErrorInfo* self, BSTR* description, HRESULT* error, BSTR* restricted, BSTR* capability);
+} BtrcRtErrorInfoTable;
+struct BtrcRtErrorInfo {
+	const BtrcRtErrorInfoTable* lpVtbl;
+};
+typedef HRESULT(WINAPI* BtrcGetRestrictedErrorInfoFn)(BtrcRtErrorInfo** info);
+
 static struct {
 	bool started;
+	BtrcGetRestrictedErrorInfoFn errorInfo;
 	BtrcRoActivateInstanceFn activate;
 	BtrcRoGetActivationFactoryFn factory;
 	BtrcWindowsCreateStringFn create;
@@ -82,6 +97,7 @@ bool btrcRtStart(char* reason, size_t size) {
 	BtrcRoInitializeFn initialize = NULL;
 	BTRC_RT_LOAD(combase, "RoInitialize", BtrcRoInitializeFn, initialize);
 	BTRC_RT_LOAD(combase, "RoActivateInstance", BtrcRoActivateInstanceFn, rt.activate);
+	BTRC_RT_LOAD(combase, "GetRestrictedErrorInfo", BtrcGetRestrictedErrorInfoFn, rt.errorInfo);
 	BTRC_RT_LOAD(combase, "RoGetActivationFactory", BtrcRoGetActivationFactoryFn, rt.factory);
 	BTRC_RT_LOAD(combase, "WindowsCreateString", BtrcWindowsCreateStringFn, rt.create);
 	BTRC_RT_LOAD(combase, "WindowsDeleteString", BtrcWindowsDeleteStringFn, rt.drop);
@@ -308,13 +324,37 @@ BtrcRtSlot btrcRtMethod(void* object, int method) {
 	return (*table)[slots[method]];
 }
 
+void btrcRtLastError(HRESULT failure, char* text, size_t size) {
+	if (size == 0u) { return; }
+	text[0] = '\0';
+	BtrcRtErrorInfo* info = NULL;
+	if (rt.errorInfo == NULL || rt.errorInfo(&info) != S_OK || info == NULL) { return; }
+	BSTR description = NULL;
+	BSTR restricted = NULL;
+	BSTR capability = NULL;
+	HRESULT error = S_OK;
+	if (SUCCEEDED(info->lpVtbl->GetErrorDetails(info, &description, &error, &restricted, &capability)) && error == failure) {
+		const wchar_t* chosen = restricted != NULL && restricted[0] != L'\0' ? restricted : description;
+		if (chosen != NULL) { (void)WideCharToMultiByte(CP_UTF8, 0, chosen, -1, text, (int)size, NULL, NULL); }
+		text[size - 1u] = '\0';
+	}
+	SysFreeString(description);
+	SysFreeString(restricted);
+	SysFreeString(capability);
+	info->lpVtbl->Release(info);
+}
+
+static HRESULT lastActivation;
+
 void* btrcRtActivate(const wchar_t* className) {
 	HSTRING name = btrcRtWide(className);
 	IInspectable* instance = NULL;
-	HRESULT made = name == NULL ? E_OUTOFMEMORY : rt.activate(name, &instance);
+	lastActivation = name == NULL ? E_OUTOFMEMORY : rt.activate(name, &instance);
 	btrcRtDrop(name);
-	return SUCCEEDED(made) ? instance : NULL;
+	return SUCCEEDED(lastActivation) ? instance : NULL;
 }
+
+HRESULT btrcRtLastActivation(void) { return lastActivation; }
 
 void* btrcRtFactory(const wchar_t* className, int interfaceIndex) {
 	if (!resolved[interfaceIndex]) { return NULL; }
@@ -478,11 +518,37 @@ typedef HRESULT(STDMETHODCALLTYPE* BtrcRtVectorIndexOfFn)(void* self, void* item
 typedef HRESULT(STDMETHODCALLTYPE* BtrcRtVectorSizeFn)(void* self, UINT32* size);
 typedef HRESULT(STDMETHODCALLTYPE* BtrcRtVectorAtFn)(void* self, UINT32 index);
 
+/* IVector<Object>: the version 5 UUID of
+ * "pinterface({913337e9-11a1-4345-a3a2-4e7f956e222d};cinterface(IInspectable))"
+ * in the namespace 11f47ad5-7b73-42c0-abae-878b1e16adee. */
+static const IID btrcRtVectorOfObject = {0xb32bdca4, 0x5e52, 0x5b27, {0xbc, 0x5d, 0xd6, 0x6a, 0x1a, 0x26, 0x8c, 0x2a}};
+
+void* btrcRtObjectVector(void* collection) {
+	void* vector = NULL;
+	if (collection == NULL || FAILED(unknownOf(collection)->QueryInterface(collection, &btrcRtVectorOfObject, &vector))) { return NULL; }
+	return vector;
+}
+
+/* IMap<Object, Object>: the version 5 UUID of
+ * "pinterface({3c2925fe-8519-45c1-aa79-197b6718c1c1};cinterface(IInspectable);cinterface(IInspectable))"
+ * in the same namespace. Its Lookup is the first method after IInspectable's
+ * six. */
+static const IID btrcRtMapOfObjects = {0xf5f69427, 0x55ed, 0x5512, {0x84, 0x29, 0xd4, 0xf6, 0x62, 0x6d, 0xfc, 0xdd}};
+enum { BTRC_RT_MAP_LOOKUP = 6 };
+typedef HRESULT(STDMETHODCALLTYPE* BtrcRtMapLookupFn)(void* self, void* key, void** value);
+
+void* btrcRtObjectMap(void* collection) {
+	void* map = NULL;
+	if (collection == NULL || FAILED(unknownOf(collection)->QueryInterface(collection, &btrcRtMapOfObjects, &map))) { return NULL; }
+	return map;
+}
+
 static BtrcRtSlot vectorSlot(void* vector, int slot) {
 	BtrcRtSlot const* const* table = (BtrcRtSlot const* const*)vector;
 	return (*table)[slot];
 }
 
+HRESULT btrcRtMapLookup(void* map, void* key, void** value) { return map == NULL ? E_POINTER : ((BtrcRtMapLookupFn)vectorSlot(map, BTRC_RT_MAP_LOOKUP))(map, key, value); }
 HRESULT btrcRtVectorAppend(void* vector, void* item) { return vector == NULL ? E_POINTER : ((BtrcRtObjectFn)vectorSlot(vector, BTRC_RT_VECTOR_APPEND))(vector, item); }
 HRESULT btrcRtVectorClear(void* vector) { return vector == NULL ? E_POINTER : ((BtrcRtNoneFn)vectorSlot(vector, BTRC_RT_VECTOR_CLEAR))(vector); }
 HRESULT btrcRtVectorSize(void* vector, UINT32* size) { return vector == NULL ? E_POINTER : ((BtrcRtVectorSizeFn)vectorSlot(vector, BTRC_RT_VECTOR_SIZE))(vector, size); }
@@ -497,9 +563,7 @@ HRESULT btrcRtVectorIndexOf(void* vector, void* item, UINT32* index, bool* found
 }
 
 /* Delegates. Every handler the toolkit passes is IUnknown, then Invoke(sender,
- * args). A delegate's interface identifier is derived from its type's
- * signature, so the delegate answers any interface but the few COM asks of
- * objects it does not otherwise know: it is called only on this thread. */
+ * args), and is called only on this thread. */
 
 typedef struct BtrcRtDelegate BtrcRtDelegate;
 typedef struct BtrcRtDelegateVtbl {
@@ -512,24 +576,21 @@ typedef struct BtrcRtDelegateVtbl {
 struct BtrcRtDelegate {
 	const BtrcRtDelegateVtbl* vtbl;
 	LONG references;
+	IID type;
 	BtrcRtInvoke invoke;
 	void* context;
 };
 
-/* IMarshal, IStdMarshalInfo, IExternalConnection, IWeakReferenceSource and
- * IInspectable: interfaces a delegate does not have. */
-static bool refused(REFIID iid) {
-	static const IID marshal = {0x00000003, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	static const IID standard = {0x00000018, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	static const IID external = {0x00000019, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	static const IID weak = {0x00000038, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-	return IsEqualIID(iid, &marshal) || IsEqualIID(iid, &standard) || IsEqualIID(iid, &external) || IsEqualIID(iid, &weak) || IsEqualIID(iid, &btrcRtIInspectable);
-}
+/* Windows.Foundation.EventHandler<Object>: a parameterized type, whose
+ * identifier is the version 5 UUID of its signature
+ * "pinterface({9de1c535-6ae1-11e0-84e1-18a905bcc53f};cinterface(IInspectable))"
+ * in the namespace 11f47ad5-7b73-42c0-abae-878b1e16adee. */
+const IID btrcRtObjectEventHandler = {0xc50898f6, 0xc536, 0x5f47, {0x85, 0x83, 0x8b, 0x2c, 0x24, 0x38, 0xa1, 0x3b}};
 
 static HRESULT STDMETHODCALLTYPE delegateQuery(BtrcRtDelegate* self, REFIID iid, void** object) {
 	if (object == NULL) { return E_POINTER; }
 	*object = NULL;
-	if (refused(iid) && !IsEqualIID(iid, &btrcRtIAgileObject)) { return E_NOINTERFACE; }
+	if (!IsEqualIID(iid, &self->type) && !IsEqualIID(iid, &IID_IUnknown) && !IsEqualIID(iid, &btrcRtIAgileObject)) { return E_NOINTERFACE; }
 	*object = self;
 	InterlockedIncrement(&self->references);
 	return S_OK;
@@ -550,11 +611,93 @@ static HRESULT STDMETHODCALLTYPE delegateInvoke(BtrcRtDelegate* self, void* send
 
 static const BtrcRtDelegateVtbl delegateVtbl = {delegateQuery, delegateRetain, delegateRelease, delegateInvoke};
 
-void* btrcRtDelegate(BtrcRtInvoke invoke, void* context) {
+/* Boxes. IInspectable's six methods, then IReference<T>'s get_Value. */
+
+typedef struct BtrcRtBox BtrcRtBox;
+typedef struct BtrcRtBoxVtbl {
+	HRESULT(STDMETHODCALLTYPE* QueryInterface)(BtrcRtBox* self, REFIID iid, void** object);
+	ULONG(STDMETHODCALLTYPE* AddRef)(BtrcRtBox* self);
+	ULONG(STDMETHODCALLTYPE* Release)(BtrcRtBox* self);
+	HRESULT(STDMETHODCALLTYPE* GetIids)(BtrcRtBox* self, ULONG* count, IID** iids);
+	HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(BtrcRtBox* self, HSTRING* name);
+	HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(BtrcRtBox* self, TrustLevel* level);
+	HRESULT(STDMETHODCALLTYPE* get_Value)(BtrcRtBox* self, void** value);
+} BtrcRtBoxVtbl;
+
+struct BtrcRtBox {
+	const BtrcRtBoxVtbl* vtbl;
+	LONG references;
+	IID type;
+	IUnknown* value;
+};
+
+static HRESULT STDMETHODCALLTYPE boxQuery(BtrcRtBox* self, REFIID iid, void** object) {
+	if (object == NULL) { return E_POINTER; }
+	*object = NULL;
+	if (!IsEqualIID(iid, &self->type) && !IsEqualIID(iid, &IID_IUnknown) && !IsEqualIID(iid, &btrcRtIInspectable) && !IsEqualIID(iid, &btrcRtIAgileObject)) { return E_NOINTERFACE; }
+	*object = self;
+	InterlockedIncrement(&self->references);
+	return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE boxRetain(BtrcRtBox* self) { return (ULONG)InterlockedIncrement(&self->references); }
+
+static ULONG STDMETHODCALLTYPE boxRelease(BtrcRtBox* self) {
+	LONG left = InterlockedDecrement(&self->references);
+	if (left == 0) {
+		self->value->lpVtbl->Release(self->value);
+		free(self);
+	}
+	return (ULONG)left;
+}
+
+static HRESULT STDMETHODCALLTYPE boxIids(BtrcRtBox* self, ULONG* count, IID** iids) {
+	*iids = CoTaskMemAlloc(sizeof(IID));
+	if (*iids == NULL) { *count = 0u; return E_OUTOFMEMORY; }
+	**iids = self->type;
+	*count = 1u;
+	return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE boxClassName(BtrcRtBox* self, HSTRING* name) {
+	(void)self;
+	*name = NULL;
+	return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE boxTrust(BtrcRtBox* self, TrustLevel* level) {
+	(void)self;
+	*level = BaseTrust;
+	return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE boxValue(BtrcRtBox* self, void** value) {
+	self->value->lpVtbl->AddRef(self->value);
+	*value = self->value;
+	return S_OK;
+}
+
+static const BtrcRtBoxVtbl boxVtbl = {boxQuery, boxRetain, boxRelease, boxIids, boxClassName, boxTrust, boxValue};
+
+void* btrcRtBoxDelegate(const IID* reference, void* delegate) {
+	if (reference == NULL || delegate == NULL) { return NULL; }
+	BtrcRtBox* box = calloc(1u, sizeof *box);
+	if (box == NULL) { return NULL; }
+	box->vtbl = &boxVtbl;
+	box->references = 1;
+	box->type = *reference;
+	box->value = delegate;
+	box->value->lpVtbl->AddRef(box->value);
+	return box;
+}
+
+void* btrcRtDelegate(const IID* type, BtrcRtInvoke invoke, void* context) {
+	if (type == NULL) { return NULL; }
 	BtrcRtDelegate* handler = calloc(1u, sizeof *handler);
 	if (handler == NULL) { return NULL; }
 	handler->vtbl = &delegateVtbl;
 	handler->references = 1;
+	handler->type = *type;
 	handler->invoke = invoke;
 	handler->context = context;
 	return handler;

@@ -23,6 +23,11 @@ bool btrcXamlStart(char* reason, size_t size);
  * it cannot be made. Released with btrcXamlIslandClose. */
 void* btrcXamlIsland(HWND host, void* content);
 void btrcXamlIslandClose(void* island);
+/* Sets the WinUI control style named `key` as an element's Style. XAML
+ * applies those styles by type only once an element is in a live tree, and
+ * a program measures a control it has just made, so each control is given
+ * its style when it is made. Nothing when the style is not there. */
+void btrcXamlSetStyle(void* element, const char* key);
 /* Sets an element's theme to the appearance now (Light or Dark). */
 void btrcXamlApplyTheme(void* element);
 /* A solid brush of a colour, each part 0 to 255, retained. */

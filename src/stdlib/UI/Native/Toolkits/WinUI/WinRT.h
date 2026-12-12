@@ -69,6 +69,11 @@ void* btrcRtAs(void* object, int interfaceIndex);
  * factory or statics as the interface. Each returns a retained object or
  * null. */
 void* btrcRtActivate(const wchar_t* className);
+/* Why the last btrcRtActivate failed, or S_OK. */
+HRESULT btrcRtLastActivation(void);
+/* The Windows Runtime's description of the thread's last failure, in UTF-8,
+ * when that failure was `failure`; empty otherwise. */
+void btrcRtLastError(HRESULT failure, char* text, size_t size);
 void* btrcRtCompose(const wchar_t* className, int factoryIndex, int createMethod);
 void* btrcRtFactory(const wchar_t* className, int interfaceIndex);
 /* A composable class's instance with `outer` as its controlling object;
@@ -110,18 +115,37 @@ HRESULT btrcRtUnlisten(void* object, int method, INT64 token);
 void* btrcRtBoxText(const char* utf8);
 void* btrcRtBoxDouble(double value);
 
-/* IVector<T>'s methods, in the same slots whatever T is; every collection
- * the toolkit fills is one, as its getter returns it. */
+/* IVector<T>'s methods, in the same slots whatever T is. A getter that
+ * returns IVector<T> as its type's default interface gives one directly;
+ * ItemCollection's default interface is IObservableVector<Object>, whose own
+ * table has only its events, and btrcRtObjectVector queries such a
+ * collection for its IVector<Object>, retained, or NULL. */
+void* btrcRtObjectVector(void* collection);
 HRESULT btrcRtVectorAppend(void* vector, void* item);
+/* IMap<Object, Object>, which a ResourceDictionary is: the collection's map,
+ * retained, or NULL; and Lookup, which fails for a key it lacks. */
+void* btrcRtObjectMap(void* collection);
+HRESULT btrcRtMapLookup(void* map, void* key, void** value);
 HRESULT btrcRtVectorClear(void* vector);
 HRESULT btrcRtVectorSize(void* vector, UINT32* size);
 HRESULT btrcRtVectorRemoveAt(void* vector, UINT32 index);
 HRESULT btrcRtVectorIndexOf(void* vector, void* item, UINT32* index, bool* found);
 
-/* A delegate: an object every event handler interface may be queried from,
- * whose Invoke calls `invoke(context, sender, args)`. Retained once. */
+/* A delegate of the type `type` identifies, whose Invoke calls
+ * `invoke(context, sender, args)`. It answers that identifier, IUnknown and
+ * IAgileObject only: XAML queries handlers for interfaces it then calls.
+ * Retained once; NULL for a NULL type. A delegate type XamlInterfaces.h
+ * declares gives its identifier through btrcRtIid; a parameterized one's is
+ * below. */
 typedef void (*BtrcRtInvoke)(void* context, void* sender, void* args);
-void* btrcRtDelegate(BtrcRtInvoke invoke, void* context);
+void* btrcRtDelegate(const IID* type, BtrcRtInvoke invoke, void* context);
+/* Windows.Foundation.EventHandler<Object>. */
+extern const IID btrcRtObjectEventHandler;
+/* A delegate boxed as an Object, for a parameter of that type such as
+ * UIElement.AddHandler's: an IReference<T>, whose identifier is
+ * `reference`, of a delegate of type T. Its Value is `delegate`. Retained
+ * once; NULL for a NULL delegate. */
+void* btrcRtBoxDelegate(const IID* reference, void* delegate);
 
 /* The value structs the toolkit passes to XAML. */
 typedef struct BtrcRtColor { BYTE a, r, g, b; } BtrcRtColor;

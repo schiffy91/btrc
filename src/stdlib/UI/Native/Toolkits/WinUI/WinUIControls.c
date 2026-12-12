@@ -35,6 +35,8 @@ typedef struct BtrcXamlControl {
 	/* A select: whether the open list ended in a choice. */
 	bool chose;
 	int shown;
+	/* A slider: a person is dragging it. */
+	bool dragging;
 	/* A level. */
 	double warning;
 	double critical;
@@ -146,8 +148,8 @@ static void onFocusLost(void* context, void* sender, void* args) {
 	push(context, BTRC_SHIM_EVENT_CONTROL_FOCUS_LOST, 0, 0.0, NULL);
 }
 
-static void listen(BtrcXamlControl* xaml, int method, BtrcRtInvoke invoke) {
-	void* handler = btrcRtDelegate(invoke, xaml);
+static void listen(BtrcXamlControl* xaml, int method, const IID* type, BtrcRtInvoke invoke) {
+	void* handler = btrcRtDelegate(type, invoke, xaml);
 	INT64 token = 0;
 	if (handler != NULL) { (void)btrcRtListen(xaml->element, method, handler, &token); }
 	btrcRtRelease(handler);
@@ -194,6 +196,15 @@ static bool registerHost(void) {
 static BtrcShimControl* make(unsigned int id, int kind, void* element) {
 	BtrcXamlControl* xaml = element == NULL || !registerHost() ? NULL : calloc(1u, sizeof *xaml);
 	if (xaml == NULL) { btrcRtRelease(element); return NULL; }
+	static const char* const styles[] = {
+		[XAML_BUTTON] = "DefaultButtonStyle",
+		[XAML_LEVEL] = "DefaultProgressBarStyle",
+		[XAML_SLIDER] = "DefaultSliderStyle",
+		[XAML_SELECT] = "DefaultComboBoxStyle",
+		[XAML_TEXT] = "DefaultTextBoxStyle",
+		[XAML_SCROLLBAR] = "DefaultScrollBarStyle",
+	};
+	if (kind >= 0 && (size_t)kind < sizeof styles / sizeof styles[0] && styles[kind] != NULL) { btrcXamlSetStyle(element, styles[kind]); }
 	xaml->kind = kind;
 	xaml->element = element;
 	xaml->bordered = true;
@@ -211,8 +222,8 @@ static BtrcShimControl* make(unsigned int id, int kind, void* element) {
 		return NULL;
 	}
 	if (kind == XAML_BUTTON || kind == XAML_SLIDER || kind == XAML_SELECT || kind == XAML_TEXT || kind == XAML_SCROLLBAR) {
-		listen(xaml, BTRC_RT_M_UIElement_add_GotFocus, onFocusGained);
-		listen(xaml, BTRC_RT_M_UIElement_add_LostFocus, onFocusLost);
+		listen(xaml, BTRC_RT_M_UIElement_add_GotFocus, btrcRtIid(BTRC_RT_RoutedEventHandler), onFocusGained);
+		listen(xaml, BTRC_RT_M_UIElement_add_LostFocus, btrcRtIid(BTRC_RT_RoutedEventHandler), onFocusLost);
 	} else {
 		(void)btrcRtSetBool(element, BTRC_RT_M_UIElement_put_IsHitTestVisible, false);
 	}
@@ -333,7 +344,7 @@ BtrcShimControl* btrcXamlButtonCreate(unsigned int id, const char* title) {
 	BtrcShimControl* control = make(id, XAML_BUTTON, button);
 	BtrcXamlControl* xaml = xamlOf(control);
 	if (xaml == NULL) { return control; }
-	listen(xaml, BTRC_RT_M_ButtonBase_add_Click, onClick);
+	listen(xaml, BTRC_RT_M_ButtonBase_add_Click, btrcRtIid(BTRC_RT_RoutedEventHandler), onClick);
 	btrcXamlButtonSetTitle(control, title);
 	return control;
 }
@@ -347,9 +358,13 @@ void btrcXamlButtonSetTitle(BtrcShimControl* button, const char* title) {
 		(void)btrcRtSetText(xaml->titleBlock, BTRC_RT_M_TextBlock_put_Text, xaml->title);
 		return;
 	}
-	void* boxed = btrcRtBoxText(xaml->title);
-	(void)btrcRtSetObject(xaml->element, BTRC_RT_M_ContentControl_put_Content, boxed);
-	btrcRtRelease(boxed);
+	/* A TextBlock as the content rather than the string: XAML makes a
+	 * string's TextBlock in a layout pass, and a program measures a button
+	 * it has just titled. */
+	xaml->titleBlock = btrcRtActivate(L"Microsoft.UI.Xaml.Controls.TextBlock");
+	if (xaml->titleBlock == NULL) { return; }
+	(void)btrcRtSetText(xaml->titleBlock, BTRC_RT_M_TextBlock_put_Text, xaml->title);
+	(void)btrcRtSetObject(xaml->element, BTRC_RT_M_ContentControl_put_Content, xaml->titleBlock);
 }
 
 void btrcXamlButtonSetCentered(BtrcShimControl* button, bool centered) {
@@ -363,12 +378,17 @@ void btrcXamlButtonBeginSymbol(BtrcShimControl* button, double size) {
 	if (xaml->stack == NULL) {
 		xaml->stack = btrcRtCompose(L"Microsoft.UI.Xaml.Controls.StackPanel", BTRC_RT_StackPanelFactory, BTRC_RT_M_StackPanelFactory_CreateInstance);
 		xaml->symbol = btrcRtCompose(L"Microsoft.UI.Xaml.Controls.Canvas", BTRC_RT_CanvasFactory, BTRC_RT_M_CanvasFactory_CreateInstance);
-		xaml->titleBlock = btrcRtActivate(L"Microsoft.UI.Xaml.Controls.TextBlock");
+		if (xaml->titleBlock == NULL) {
+			xaml->titleBlock = btrcRtActivate(L"Microsoft.UI.Xaml.Controls.TextBlock");
+			(void)btrcRtSetText(xaml->titleBlock, BTRC_RT_M_TextBlock_put_Text, xaml->title);
+		}
 		if (xaml->stack == NULL || xaml->symbol == NULL || xaml->titleBlock == NULL) { return; }
 		(void)btrcRtSetInt(xaml->stack, BTRC_RT_M_StackPanel_put_Orientation, BTRC_XAML_ORIENTATION_HORIZONTAL);
 		(void)btrcRtSetDouble(xaml->stack, BTRC_RT_M_StackPanel_put_Spacing, 8.0);
 		(void)btrcRtSetInt(xaml->titleBlock, BTRC_RT_M_FrameworkElement_put_VerticalAlignment, BTRC_XAML_ALIGN_CENTER);
-		(void)btrcRtSetText(xaml->titleBlock, BTRC_RT_M_TextBlock_put_Text, xaml->title);
+		/* The title leaves the button before it joins the stack: an element
+		 * has one parent. */
+		(void)btrcRtSetObject(xaml->element, BTRC_RT_M_ContentControl_put_Content, NULL);
 		adopt(xaml->stack, xaml->symbol);
 		adopt(xaml->stack, xaml->titleBlock);
 		(void)btrcRtSetObject(xaml->element, BTRC_RT_M_ContentControl_put_Content, xaml->stack);
@@ -511,8 +531,18 @@ void btrcXamlLabelSetColor(BtrcShimControl* label, bool custom, int red, int gre
 
 /* Spinners and levels. */
 
+/* A new ring or bar has no size of its own until XAML styles it in a live
+ * tree: the ring's style has no name to set it by, and the bar's sizes are
+ * theme resources, which resolve only there. Each is given a minimum, the
+ * bar the size of the win32 level indicator. */
+static void* sized(void* element, double width, double height) {
+	(void)btrcRtSetDouble(element, BTRC_RT_M_FrameworkElement_put_MinWidth, width);
+	(void)btrcRtSetDouble(element, BTRC_RT_M_FrameworkElement_put_MinHeight, height);
+	return element;
+}
+
 BtrcShimControl* btrcXamlSpinnerCreate(unsigned int id) {
-	return make(id, XAML_SPINNER, btrcRtCompose(L"Microsoft.UI.Xaml.Controls.ProgressRing", BTRC_RT_ProgressRingFactory, BTRC_RT_M_ProgressRingFactory_CreateInstance));
+	return make(id, XAML_SPINNER, sized(btrcRtCompose(L"Microsoft.UI.Xaml.Controls.ProgressRing", BTRC_RT_ProgressRingFactory, BTRC_RT_M_ProgressRingFactory_CreateInstance), 32.0, 32.0));
 }
 
 void btrcXamlSpinnerSetRunning(BtrcShimControl* spinner, bool running) {
@@ -526,7 +556,7 @@ void btrcXamlSpinnerSetColor(BtrcShimControl* spinner, bool custom, int red, int
 }
 
 BtrcShimControl* btrcXamlLevelCreate(unsigned int id, double warning, double critical) {
-	BtrcShimControl* control = make(id, XAML_LEVEL, btrcRtCompose(L"Microsoft.UI.Xaml.Controls.ProgressBar", BTRC_RT_ProgressBarFactory, BTRC_RT_M_ProgressBarFactory_CreateInstance));
+	BtrcShimControl* control = make(id, XAML_LEVEL, sized(btrcRtCompose(L"Microsoft.UI.Xaml.Controls.ProgressBar", BTRC_RT_ProgressBarFactory, BTRC_RT_M_ProgressBarFactory_CreateInstance), 100.0, 16.0));
 	BtrcXamlControl* xaml = xamlOf(control);
 	if (xaml != NULL) {
 		xaml->warning = warning;
@@ -553,6 +583,54 @@ void btrcXamlLevelSetValue(BtrcShimControl* level, double value) {
 
 /* Sliders. */
 
+typedef HRESULT(STDMETHODCALLTYPE* BtrcXamlAddHandlerFn)(void* self, void* event, void* handler, boolean handledToo);
+
+/* IReference<PointerEventHandler>, the boxed handler AddHandler takes: the
+ * version 5 UUID of
+ * "pinterface({61c17706-2d65-11e0-9ae8-d48564015472};delegate({a48a71e1-8bb4-5597-9e31-903a3f6a04fb}))",
+ * the second identifier being PointerEventHandler's, in the namespace
+ * 11f47ad5-7b73-42c0-abae-878b1e16adee. */
+static const IID btrcXamlPointerHandlerReference = {0xa136a7c3, 0xb398, 0x5438, {0x95, 0xce, 0x2b, 0x47, 0xb9, 0x05, 0x2d, 0xb6}};
+
+/* Routes the pointer event UIElement's `getter` names to `invoke`, even when
+ * the element handled it: a slider's thumb handles the presses that drag
+ * it. */
+static void listenHandled(BtrcXamlControl* xaml, int getter, BtrcRtInvoke invoke) {
+	void* statics = btrcRtFactory(L"Microsoft.UI.Xaml.UIElement", BTRC_RT_UIElementStatics);
+	void* event = NULL;
+	if (statics != NULL) { (void)btrcRtGetObject(statics, getter, &event); }
+	btrcRtRelease(statics);
+	void* handler = event == NULL ? NULL : btrcRtDelegate(btrcRtIid(BTRC_RT_PointerEventHandler), invoke, xaml);
+	void* boxed = btrcRtBoxDelegate(&btrcXamlPointerHandlerReference, handler);
+	btrcRtRelease(handler);
+	void* element = boxed == NULL ? NULL : btrcRtAs(xaml->element, BTRC_RT_UIElement);
+	if (element != NULL) { (void)((BtrcXamlAddHandlerFn)btrcRtMethod(element, BTRC_RT_M_UIElement_AddHandler))(element, event, boxed, 1); }
+	btrcRtRelease(element);
+	btrcRtRelease(boxed);
+	btrcRtRelease(event);
+}
+
+/* A press on the slider starts a drag, and its release or the loss of the
+ * pointer ends it. XAML's slider moves itself while it is dragged, and
+ * reports each value through ValueChanged. */
+static void onSliderPressed(void* context, void* sender, void* args) {
+	(void)sender;
+	(void)args;
+	BtrcXamlControl* xaml = context;
+	if (xaml->dragging) { return; }
+	xaml->dragging = true;
+	push(xaml, BTRC_SHIM_EVENT_CONTROL_SLIDER_PRESSED, 0, 0.0, NULL);
+}
+
+static void onSliderReleased(void* context, void* sender, void* args) {
+	(void)sender;
+	(void)args;
+	BtrcXamlControl* xaml = context;
+	if (!xaml->dragging) { return; }
+	xaml->dragging = false;
+	push(xaml, BTRC_SHIM_EVENT_CONTROL_SLIDER_RELEASED, 0, 0.0, NULL);
+}
+
 static void onSliderChanged(void* context, void* sender, void* args) {
 	(void)sender;
 	double value = 0.0;
@@ -562,7 +640,12 @@ static void onSliderChanged(void* context, void* sender, void* args) {
 BtrcShimControl* btrcXamlSliderCreate(unsigned int id) {
 	BtrcShimControl* control = make(id, XAML_SLIDER, btrcRtCompose(L"Microsoft.UI.Xaml.Controls.Slider", BTRC_RT_SliderFactory, BTRC_RT_M_SliderFactory_CreateInstance));
 	BtrcXamlControl* xaml = xamlOf(control);
-	if (xaml != NULL) { listen(xaml, BTRC_RT_M_RangeBase_add_ValueChanged, onSliderChanged); }
+	if (xaml != NULL) {
+		listen(xaml, BTRC_RT_M_RangeBase_add_ValueChanged, btrcRtIid(BTRC_RT_RangeBaseValueChangedEventHandler), onSliderChanged);
+		listenHandled(xaml, BTRC_RT_M_UIElementStatics_get_PointerPressedEvent, onSliderPressed);
+		listenHandled(xaml, BTRC_RT_M_UIElementStatics_get_PointerReleasedEvent, onSliderReleased);
+		listenHandled(xaml, BTRC_RT_M_UIElementStatics_get_PointerCaptureLostEvent, onSliderReleased);
+	}
 	return control;
 }
 
@@ -625,16 +708,19 @@ BtrcShimControl* btrcXamlSelectCreate(unsigned int id) {
 	BtrcShimControl* control = make(id, XAML_SELECT, btrcRtCompose(L"Microsoft.UI.Xaml.Controls.ComboBox", BTRC_RT_ComboBoxFactory, BTRC_RT_M_ComboBoxFactory_CreateInstance));
 	BtrcXamlControl* xaml = xamlOf(control);
 	if (xaml != NULL) {
-		listen(xaml, BTRC_RT_M_ComboBox_add_DropDownOpened, onSelectOpened);
-		listen(xaml, BTRC_RT_M_ComboBox_add_DropDownClosed, onSelectClosed);
-		listen(xaml, BTRC_RT_M_Selector_add_SelectionChanged, onSelectChanged);
+		listen(xaml, BTRC_RT_M_ComboBox_add_DropDownOpened, &btrcRtObjectEventHandler, onSelectOpened);
+		listen(xaml, BTRC_RT_M_ComboBox_add_DropDownClosed, &btrcRtObjectEventHandler, onSelectClosed);
+		listen(xaml, BTRC_RT_M_Selector_add_SelectionChanged, btrcRtIid(BTRC_RT_SelectionChangedEventHandler), onSelectChanged);
 	}
 	return control;
 }
 
 static void* selectItems(BtrcXamlControl* xaml) {
-	void* items = NULL;
-	return SUCCEEDED(btrcRtGetObject(xaml->element, BTRC_RT_M_ItemsControl_get_Items, &items)) ? items : NULL;
+	void* collection = NULL;
+	if (FAILED(btrcRtGetObject(xaml->element, BTRC_RT_M_ItemsControl_get_Items, &collection))) { return NULL; }
+	void* items = btrcRtObjectVector(collection);
+	btrcRtRelease(collection);
+	return items;
 }
 
 void btrcXamlSelectClear(BtrcShimControl* select) {
@@ -720,8 +806,8 @@ BtrcShimControl* btrcXamlTextCreate(unsigned int id, const char* text, const cha
 	if (xaml == NULL) { return control; }
 	btrcXamlTextSet(control, text);
 	btrcXamlTextSetPlaceholder(control, placeholder);
-	listen(xaml, BTRC_RT_M_TextBox_add_TextChanged, onTextChanged);
-	listen(xaml, BTRC_RT_M_UIElement_add_KeyDown, onTextKey);
+	listen(xaml, BTRC_RT_M_TextBox_add_TextChanged, btrcRtIid(BTRC_RT_TextChangedEventHandler), onTextChanged);
+	listen(xaml, BTRC_RT_M_UIElement_add_KeyDown, btrcRtIid(BTRC_RT_KeyEventHandler), onTextKey);
 	return control;
 }
 
@@ -840,7 +926,7 @@ BtrcShimControl* btrcXamlScrollbarCreate(unsigned int id, bool vertical) {
 	xaml->vertical = vertical;
 	(void)btrcRtSetInt(xaml->element, BTRC_RT_M_ScrollBar_put_Orientation, vertical ? BTRC_XAML_ORIENTATION_VERTICAL : BTRC_XAML_ORIENTATION_HORIZONTAL);
 	(void)btrcRtSetInt(xaml->element, BTRC_RT_M_ScrollBar_put_IndicatorMode, BTRC_XAML_SCROLL_MOUSE_INDICATOR);
-	listen(xaml, BTRC_RT_M_ScrollBar_add_Scroll, onScroll);
+	listen(xaml, BTRC_RT_M_ScrollBar_add_Scroll, btrcRtIid(BTRC_RT_ScrollEventHandler), onScroll);
 	return control;
 }
 

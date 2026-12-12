@@ -183,12 +183,19 @@ name = "libwayland-client.so.0"
 
 # The winui toolkit module loads the Windows App Runtime's bootstrapper when
 # it is probed, from beside the program or from the runtime's installed
-# package; nothing links it, and a machine without the runtime runs on win32.
+# package, and the runtime's Microsoft.Internal.FrameworkUdk.dll when it
+# starts; nothing links them, and a machine without the runtime runs on win32.
 [[feature-loads]]
 dependency = "the Windows App Runtime"
 os = "windows"
 source = "UI/Native/Toolkits/WinUI/WinUIBootstrap.c"
 name = "Microsoft.WindowsAppRuntime.Bootstrap.dll"
+
+[[feature-loads]]
+dependency = "the Windows App Runtime"
+os = "windows"
+source = "UI/Native/Toolkits/WinUI/WinUIXaml.c"
+name = "Microsoft.Internal.FrameworkUdk.dll"
 
 # The CUDA backend loads NVIDIA's driver library and cuBLAS, and Library.GPU.Collective
 # loads NCCL, at run time and only when a program asks for CUDA; nothing links them,

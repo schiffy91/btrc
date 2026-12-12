@@ -24,6 +24,8 @@ static BtrcXamlOuter outer;
 static void* dispatcherQueue;
 static void* xamlManager;
 static void* application;
+/* The WinUI control styles, XamlControlsResources as IMap<Object, Object>. */
+static void* styleMap;
 
 static const IID btrcXamlIUnknown = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const IID btrcXamlIInspectable = {0xaf86e2e0, 0xb12d, 0x4c6a, {0x9c, 0x5a, 0xd7, 0xaa, 0x65, 0x10, 0x1e, 0x90}};
@@ -109,11 +111,39 @@ static bool buildOuter(void) {
 }
 
 static bool fail(char* reason, size_t size, const char* step, HRESULT result) {
-	(void)snprintf(reason, size, "%s (0x%08lx)", step, (unsigned long)result);
+	char detail[384];
+	btrcRtLastError(result, detail, sizeof detail);
+	(void)snprintf(reason, size, "%s (0x%08lx)%s%s", step, (unsigned long)result, detail[0] != '\0' ? ": " : "", detail);
 	return false;
 }
 
+/* A window's WindowId. The runtime has no Windows Runtime class for it: the
+ * SDK's Microsoft.UI.Interop.h calls Windowing_GetWindowIdFromWindow, which
+ * the runtime's Microsoft.Internal.FrameworkUdk.dll exports, and so does
+ * this toolkit. The runtime is in the process's package graph by now, so the
+ * library resolves to the runtime's copy. */
+typedef HRESULT(WINAPI* BtrcXamlWindowIdFn)(HWND window, BtrcRtWindowId* id);
+static BtrcXamlWindowIdFn windowIdOf;
+
+static bool findWindowId(void) {
+	if (windowIdOf != NULL) { return true; }
+	HMODULE framework = NULL;
+	/* The guard tells the stdlib dependency audit this load is Windows'
+	 * (tests/stdlib-dependencies.toml, feature-loads). */
+#if defined(_WIN32)
+	framework = LoadLibraryExW(L"Microsoft.Internal.FrameworkUdk.dll", NULL, 0u);
+#endif
+	if (framework == NULL) { return false; }
+	union { FARPROC procedure; BtrcXamlWindowIdFn function; } entry;
+	entry.procedure = GetProcAddress(framework, "Windowing_GetWindowIdFromWindow");
+	windowIdOf = entry.function;
+	return windowIdOf != NULL;
+}
+
+static HRESULT windowId(HWND window, BtrcRtWindowId* id) { return windowIdOf == NULL ? E_NOTIMPL : windowIdOf(window, id); }
+
 bool btrcXamlStart(char* reason, size_t size) {
+	if (!findWindowId()) { return fail(reason, size, "the Windows App Runtime has no Windowing_GetWindowIdFromWindow in Microsoft.Internal.FrameworkUdk.dll", E_NOTIMPL); }
 	if (application != NULL) { return true; }
 	void* queues = btrcRtFactory(L"Microsoft.UI.Dispatching.DispatcherQueueController", BTRC_RT_DispatcherQueueControllerStatics);
 	HRESULT result = queues == NULL ? E_NOINTERFACE : ((BtrcXamlOutFn)btrcRtMethod(queues, BTRC_RT_M_DispatcherQueueControllerStatics_CreateOnCurrentThread))(queues, &dispatcherQueue);
@@ -135,31 +165,37 @@ bool btrcXamlStart(char* reason, size_t size) {
 	btrcRtRelease(managers);
 	if (FAILED(result)) { return fail(reason, size, "XAML cannot start on this thread", result); }
 
-	void* styles = btrcRtCompose(L"Microsoft.UI.Xaml.Controls.XamlControlsResources", BTRC_RT_XamlControlsResourcesFactory, BTRC_RT_M_XamlControlsResourcesFactory_CreateInstance);
+	/* The runtime's metadata gives XamlControlsResources no composing
+	 * factory, only a default constructor. */
+	void* styles = btrcRtActivate(L"Microsoft.UI.Xaml.Controls.XamlControlsResources");
+	if (styles == NULL) { return fail(reason, size, "the WinUI control styles (XamlControlsResources) cannot be made", btrcRtLastActivation()); }
 	void* dictionary = btrcRtAs(styles, BTRC_RT_ResourceDictionary);
 	btrcRtRelease(styles);
+	if (dictionary == NULL) { return fail(reason, size, "XamlControlsResources is not a ResourceDictionary", E_NOINTERFACE); }
 	void* resources = NULL;
 	void* merged = NULL;
 	result = btrcRtGetObject(application, BTRC_RT_M_Application_get_Resources, &resources);
-	if (SUCCEEDED(result)) { result = btrcRtGetObject(resources, BTRC_RT_M_ResourceDictionary_get_MergedDictionaries, &merged); }
-	if (SUCCEEDED(result)) { result = dictionary == NULL ? E_NOINTERFACE : btrcRtVectorAppend(merged, dictionary); }
+	if (FAILED(result) || resources == NULL) {
+		btrcRtRelease(dictionary);
+		return fail(reason, size, "the XAML application has no resources", FAILED(result) ? result : E_POINTER);
+	}
+	result = btrcRtGetObject(resources, BTRC_RT_M_ResourceDictionary_get_MergedDictionaries, &merged);
+	if (SUCCEEDED(result)) { result = btrcRtVectorAppend(merged, dictionary); }
 	btrcRtRelease(merged);
 	btrcRtRelease(resources);
+	if (SUCCEEDED(result)) { styleMap = btrcRtObjectMap(dictionary); }
 	btrcRtRelease(dictionary);
-	if (FAILED(result)) { return fail(reason, size, "the WinUI control styles cannot be loaded", result); }
+	if (FAILED(result)) { return fail(reason, size, "the WinUI control styles cannot be merged into the application's resources", result); }
 	return true;
 }
 
 /* Islands. */
 
-typedef HRESULT(STDMETHODCALLTYPE* BtrcXamlWindowIdFn)(void* self, UINT64 window, BtrcRtWindowId* id);
 typedef HRESULT(STDMETHODCALLTYPE* BtrcXamlInitializeFn)(void* self, BtrcRtWindowId parent);
 
 void* btrcXamlIsland(HWND host, void* content) {
-	void* interop = btrcRtFactory(L"Microsoft.UI.Win32Interop", BTRC_RT_Win32InteropStatics);
 	BtrcRtWindowId parent = {0u};
-	HRESULT result = interop == NULL ? E_NOINTERFACE : ((BtrcXamlWindowIdFn)btrcRtMethod(interop, BTRC_RT_M_Win32InteropStatics_GetWindowIdFromWindow))(interop, (UINT64)(uintptr_t)host, &parent);
-	btrcRtRelease(interop);
+	HRESULT result = windowId(host, &parent);
 	if (FAILED(result)) { return NULL; }
 	void* island = btrcRtCompose(L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource", BTRC_RT_DesktopWindowXamlSourceFactory, BTRC_RT_M_DesktopWindowXamlSourceFactory_CreateInstance);
 	void* source = btrcRtAs(island, BTRC_RT_DesktopWindowXamlSource);
@@ -174,6 +210,18 @@ void* btrcXamlIsland(HWND host, void* content) {
 	btrcRtRelease(bridge);
 	if (FAILED(result)) { btrcXamlIslandClose(source); return NULL; }
 	return source;
+}
+
+void btrcXamlSetStyle(void* element, const char* key) {
+	void* name = styleMap == NULL ? NULL : btrcRtBoxText(key);
+	void* found = NULL;
+	if (name != NULL && SUCCEEDED(btrcRtMapLookup(styleMap, name, &found))) {
+		void* style = btrcRtAs(found, BTRC_RT_Style);
+		if (style != NULL) { (void)btrcRtSetObject(element, BTRC_RT_M_FrameworkElement_put_Style, style); }
+		btrcRtRelease(style);
+	}
+	btrcRtRelease(found);
+	btrcRtRelease(name);
 }
 
 void btrcXamlIslandClose(void* island) {
