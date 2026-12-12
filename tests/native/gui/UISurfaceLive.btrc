@@ -44,6 +44,7 @@ class Journey implements IApplicationWork {
 	private unsigned long long _sequence = 0ULL;
 	public int step = 0;
 	public bool done = false;
+	public bool failAfterDraw = false;
 	private int _builds = 0;
 	private GPUReadback? _readback = null;
 	private Timer _deadline = Timer();
@@ -74,6 +75,7 @@ class Journey implements IApplicationWork {
 			self.step = 2;
 		} else if (self.step == 2) {
 			Expect.isTrue(self.view.poll());
+			if (self.failAfterDraw) { throw "injected draw failure"; }
 			var availability = self.view.beginFrame(0.0, 0.0, 0.0);
 			if (availability == GPU_SURFACE_FRAME_RETRY) { GUI.postAfter(0.005, self); return; }
 			if (availability != GPU_SURFACE_FRAME_READY) { throw f"readback frame unavailable: {self.view.error()}"; }
@@ -117,7 +119,7 @@ class Journey implements IApplicationWork {
 	}
 }
 
-int main() {
+int main(int argc, char** argv) {
 	string? path = UIFontSet.systemFontPath();
 	if (path == null) { return 77; }
 	GUI.initialize();
@@ -135,6 +137,7 @@ int main() {
 	surface.placeView(UIIds.of("field"), field);
 	window.show();
 	var journey = Journey(surface, card, view, field);
+	journey.failAfterDraw = argc == 2 && strcmp(argv[1], "--fail-after-draw") == 0;
 	GUI.postAfter(0.1, journey);
 	GUI.run();
 	Expect.isTrue(journey.done);

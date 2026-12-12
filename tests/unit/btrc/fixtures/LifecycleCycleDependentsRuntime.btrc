@@ -1,0 +1,77 @@
+#include <assert.h>
+
+/* A surface retains its event sink and the sink retains the surface. Only
+ * the surface owns the textures. Their destructors must still be able to
+ * reach storage and the device during error unwinding. */
+int storageClosed = 0;
+int texturesClosed = 0;
+int devicesClosed = 0;
+int ownersClosed = 0;
+
+class Device {
+	public int remaining = 2;
+
+	public void __del__() {
+		assert(self.remaining == 0);
+		devicesClosed++;
+	}
+}
+
+class Storage {
+	public Device device;
+
+	public Storage(Device device) { self.device = device; }
+
+	public void __del__() {
+		self.device.remaining--;
+		storageClosed++;
+	}
+}
+
+class Texture {
+	public Storage storage;
+
+	public Texture(Device device) { self.storage = new Storage(device); }
+
+	public void __del__() {
+		assert(self.storage.device.remaining > 0);
+		texturesClosed++;
+	}
+}
+
+class Owner {
+	public Owner? peer;
+	public Texture texture;
+
+	public Owner(Device device) { self.texture = new Texture(device); }
+
+	public void __del__() {
+		assert(self.peer == null);
+		ownersClosed++;
+	}
+}
+
+void failAfterDrawing(Device device) {
+	var left = new Owner(device);
+	var right = new Owner(device);
+	left.peer = right;
+	right.peer = left;
+	throw "draw failed";
+}
+
+void draw() {
+	try {
+		failAfterDrawing(new Device());
+	} catch (string reason) {
+		assert(reason == "draw failed");
+	}
+}
+
+int main() {
+	draw();
+	assert(ownersClosed == 2);
+	assert(texturesClosed == 2);
+	assert(storageClosed == 2);
+	assert(devicesClosed == 1);
+	return 0;
+}

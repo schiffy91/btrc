@@ -14,6 +14,7 @@ from tests.unit.btrc.runtime_ownership_harness import (
 
 FIXTURES = Path(__file__).with_name("fixtures")
 RUNTIME_CASES = (
+    "LifecycleCycleDependentsRuntime.btrc",
     "LifecycleThrowingOwnerRuntime.btrc",
     "LifecycleThrowingCycleRuntime.btrc",
     "LifecycleFifoErrorsRuntime.btrc",
@@ -31,6 +32,7 @@ FATAL_ERRORS = {
     "LifecycleResurrectionRuntime.btrc": "cannot retain destroying managed object",
 }
 SANITIZER_CASES = (
+    "LifecycleCycleDependentsRuntime.btrc",
     "LifecycleThrowingOwnerRuntime.btrc",
     "LifecycleThrowingCycleRuntime.btrc",
     "LifecycleEmptyErrorRuntime.btrc",
@@ -79,5 +81,5 @@ def test_arc_lifecycle_teardown_is_sanitizer_clean(
             generated,
             tmp_path / f"{compiler_name}-{Path(fixture_name).stem}-san",
             toolchain,
-            fatal_error=FATAL_ERRORS[fixture_name],
+            fatal_error=FATAL_ERRORS.get(fixture_name),
         )

@@ -111,9 +111,20 @@ edge may originate in a live object outside the candidate's reachable
 subgraph. The collector therefore still snapshots every zero-external
 candidate. For snapshot vertex set `S`, it computes `I_S(o)`, the number of
 incoming edges from `S`. A vertex is initially live when `R(o) > I_S(o)`, and
-liveness propagates along outgoing edges. Only the remaining vertices are
-detached and destroyed. Exact global edge counts accelerate candidate
-selection; they do not replace trial-deletion verification.
+liveness propagates along outgoing edges. Global edge counts narrow the set
+of candidates. Trial deletion still verifies reachability.
+
+An unreachable cycle can own resources that have no path back to it. For
+example, a surface and its event sink can retain each other while their
+textures share one device. The collector removes sinks from the unreachable
+subgraph until every remaining vertex can reach a cycle. It detaches edges
+between those remaining vertices before running their destructor hooks.
+Ordinary ARC then releases the resources in ownership order, so each texture
+can reach its storage and the device during cleanup.
+
+This pass reuses the snapshot queue and reverses the adjacency lists in
+place. Each vertex enters the queue at most once. It takes linear time in
+the size of the snapshot and runs only when the snapshot contains garbage.
 
 ## Cross-thread design
 

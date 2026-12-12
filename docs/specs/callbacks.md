@@ -180,9 +180,9 @@ storage; cancellation during inline activation closes admission immediately and
 defers unregister until activation returns.
 
 A separate component scope must cancel before abandoning a cyclic receiver.
-ARC cycle collection detaches managed fields before destructor hooks. An active
-state discovered after detachment now diagnoses missing scope cancellation
-instead of dereferencing a cleared gate. The unscoped abandoned-cycle regression
-remains failing; that diagnostic does not implement automatic cycle cleanup or
-prove that a native context has stopped being used. Generated scope ownership,
+ARC cycle collection detaches the links in a dead cycle before destructor
+hooks run. An active state that loses its context reports the missing scope
+cancellation. The unscoped abandoned-cycle case still fails. This diagnostic
+cannot clean up the cycle automatically or prove that a native context has
+stopped being used. Generated scope ownership,
 foreign context roots and executor-aware teardown remain required.

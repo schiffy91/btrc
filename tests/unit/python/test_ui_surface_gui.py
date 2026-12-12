@@ -51,6 +51,20 @@ def test_ui_surface_draws_coalesces_and_places_native_views(native_project, nati
         "PASS: the window shows the drawn frame",
         "PASS: the native field was arranged once and never again for an unchanged box",
     ]
+    # Unwind with a live surface and its textures still attached. Collection
+    # must preserve the original exception and release GPU storage safely.
+    failed = subprocess.run(
+        [str(executable), "--fail-after-draw"],
+        cwd=root,
+        env=apple_environment() | {"BTRC_GUI_BACKGROUND": "1"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert failed.returncode == 1, (failed.stdout, failed.stderr)
+    assert "PASS: ten state writes, one build" in failed.stdout
+    assert "Unhandled exception: injected draw failure\n" in failed.stderr
+    assert "Sanitizer" not in failed.stderr and "runtime error:" not in failed.stderr
 
 
 @pytest.mark.parametrize("sanitize", [False, True])

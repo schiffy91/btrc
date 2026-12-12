@@ -3632,7 +3632,14 @@ static inline void __btrc_arc_abandon(void* object) {
 #define __btrc_collect_cycles_once() \
     ((void)__btrc_safe_realloc, (void)__btrc_arc_type_of, 0)
 #else
-static void __btrc_cycle_snapshot_edge(
+/* Cycle snapshots run on the slow path of a drain. Keep the graph walk
+ * and its visitor separate from ordinary stack and heap releases. */
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_CYCLE_COLD __attribute__((cold))
+#else
+#define __BTRC_CYCLE_COLD
+#endif
+static __BTRC_CYCLE_COLD void __btrc_cycle_snapshot_edge(
         volatile void* slot_storage, __btrc_arc_slot_access_fn access,
         const __btrc_arc_type* type, void* opaque) {
     __btrc_cycle_context* context = (__btrc_cycle_context*)opaque;
@@ -3731,7 +3738,7 @@ static void __btrc_cycle_snapshot(__btrc_cycle_context* context) {
         vertex->visit(vertex->object, __btrc_cycle_snapshot_edge, context);
     }
 }
-static void __btrc_cycle_mark_live(__btrc_cycle_context* context) {
+static int __btrc_cycle_mark_live(__btrc_cycle_context* context) {
     __btrc_cycle_reserve_queue(context, context->vertex_count);
     int head = 0;
     int tail = 0;
@@ -3771,11 +3778,51 @@ static void __btrc_cycle_mark_live(__btrc_cycle_context* context) {
             __BTRC_AS(&header->live_witness, vertex->object, memory_order_release);
         }
     }
+    return tail;
+}
+/* A dead cycle can own a tree or DAG of ordinary resources. Clearing that
+ * whole graph before running hooks leaves their destructors without even
+ * their non-null fields. Peel sinks in reverse edge order so those objects
+ * stay attached and normal ARC releases them after their owners' hooks.
+ * Only a vertex that can still reach a dead cycle needs detachment.
+ *
+ * Liveness is final. Reuse the snapshot's adjacency lists in reverse, its
+ * incoming counts for outdegrees, and the already reserved marking queue.
+ * Here live means to keep the vertex intact for ordinary release. */
+static void __btrc_cycle_preserve_dependents(__btrc_cycle_context* context) {
+    for (int i = 0; i < context->vertex_count; i++) {
+        context->vertices[i].internal = 0;
+        context->vertices[i].first_edge = -1;
+    }
+    for (int i = 0; i < context->edge_count; i++) {
+        __btrc_cycle_edge* edge = &context->edges[i];
+        __btrc_cycle_vertex* source = &context->vertices[edge->source];
+        __btrc_cycle_vertex* target = &context->vertices[edge->target];
+        if (source->live || target->live) continue;
+        source->internal++;
+        edge->next = target->first_edge;
+        target->first_edge = i;
+    }
+    int tail = 0;
+    for (int i = 0; i < context->vertex_count; i++) {
+        __btrc_cycle_vertex* vertex = &context->vertices[i];
+        if (!vertex->live && !vertex->internal) context->queue[tail++] = i;
+    }
+    for (int head = 0; head < tail; head++) {
+        __btrc_cycle_vertex* vertex = &context->vertices[context->queue[head]];
+        vertex->live = 1;
+        for (int i = vertex->first_edge; i >= 0; i = context->edges[i].next) {
+            int source = context->edges[i].source;
+            if (--context->vertices[source].internal == 0)
+                context->queue[tail++] = source;
+        }
+    }
 }
 static void __btrc_cycle_reclaim(__btrc_cycle_context* context) {
     for (int i = 0; i < context->edge_count; i++) {
         __btrc_cycle_edge* edge = &context->edges[i];
-        if (context->vertices[edge->source].live) continue;
+        if (context->vertices[edge->source].live
+                || context->vertices[edge->target].live) continue;
         void* target_object = context->vertices[edge->target].object;
         if (edge->access(edge->slot_storage,
                 target_object, NULL, 1) != target_object)
@@ -3807,7 +3854,7 @@ static void __btrc_cycle_reclaim(__btrc_cycle_context* context) {
         __btrc_arc_enqueue_locked(vertex->object);
     }
 }
-static int __btrc_collect_cycles_once(void) {
+static __BTRC_CYCLE_COLD int __btrc_collect_cycles_once(void) {
     for (unsigned int spins = 0u;;) {
         __btrc_arc_lock_raw();
         if (__BTRC_AL(&__btrc_arc_shutdown, memory_order_acquire)) {
@@ -3871,16 +3918,19 @@ static int __btrc_collect_cycles_once(void) {
     __btrc_cycle_context* context = &__btrc_cycle_scratch;
     __btrc_cycle_reset_context(context);
     __btrc_cycle_snapshot(context);
-    __btrc_cycle_mark_live(context);
+    int live = __btrc_cycle_mark_live(context);
+    if (live < context->vertex_count)
+        __btrc_cycle_preserve_dependents(context);
 
     __btrc_arc_lock_raw();
-    __btrc_cycle_reclaim(context);
+    if (live < context->vertex_count) __btrc_cycle_reclaim(context);
     __btrc_collecting = 0;
     __BTRC_AS(
         &__btrc_arc_snapshotting, 0, memory_order_release);
     __btrc_arc_unlock_raw();
     return 1;
 }
+#undef __BTRC_CYCLE_COLD
 #endif
 
 /* btrc-runtime-helper:end __btrc_collect_cycles_once */
