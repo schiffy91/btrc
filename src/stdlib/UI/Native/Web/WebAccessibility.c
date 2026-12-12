@@ -2,8 +2,10 @@
  * keeps their state in window.__btrcAria. */
 #include "WebAccessibility.h"
 
-#include <emscripten.h>
 #include <stdlib.h>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 
 EM_JS(void, btrcJsAriaInstallState, (void), {
 	if (typeof window === "undefined" || window.__btrcAria) return;
@@ -515,6 +517,39 @@ EM_JS(int, btrcJsTextTaken, (int field), {
 });
 
 EM_JS(char *, btrcJsTextTakenText, (void), { return stringToNewUTF8(window.__btrcAria.taken.text); });
+
+#else
+
+/* Off the web nothing mirrors the tree: the host build links the same
+ * bridge and every request finds no browser. */
+static int btrcJsAriaOpen(int elementId) { (void)elementId; return 0; }
+static void btrcJsAriaBegin(int mirror) { (void)mirror; }
+static void btrcJsAriaAdd(int mirror, int keyLo, int keyHi, int parentLo, int parentHi, int role, const char *label, const char *value, const char *hint, double x, double y, double width, double height, int state, double minimum, double maximum, double current) { (void)mirror; (void)keyLo; (void)keyHi; (void)parentLo; (void)parentHi; (void)role; (void)label; (void)value; (void)hint; (void)x; (void)y; (void)width; (void)height; (void)state; (void)minimum; (void)maximum; (void)current; }
+static void btrcJsAriaCommit(int mirror) { (void)mirror; }
+static void btrcJsAriaAnnounce(int mirror, const char *text, int assertive) { (void)mirror; (void)text; (void)assertive; }
+static void btrcJsAriaClose(int mirror) { (void)mirror; }
+static int btrcJsAriaCount(int mirror) { (void)mirror; return 0; }
+static int btrcJsAriaRead(int mirror, int index) { (void)mirror; (void)index; return 0; }
+static char *btrcJsAriaReadText(int field) { (void)field; return NULL; }
+static double btrcJsAriaReadNumber(int field) { (void)field; return 0.0; }
+static int btrcJsAriaPerform(int mirror, int index, int action) { (void)mirror; (void)index; (void)action; return 0; }
+static int btrcJsAriaHit(int mirror, double x, double y) { (void)mirror; (void)x; (void)y; return -1; }
+static int btrcJsAriaKeyPart(int mirror, int index, int high) { (void)mirror; (void)index; (void)high; return 0; }
+static int btrcJsAriaTake(void) { return 0; }
+static int btrcJsAriaTaken(int field) { (void)field; return 0; }
+static int btrcJsTextOpen(int elementId) { (void)elementId; return 0; }
+static int btrcJsTextActivate(int input, int active) { (void)input; (void)active; return 0; }
+static int btrcJsTextIsActive(int input) { (void)input; return 0; }
+static void btrcJsTextSetCaret(int input, double x, double y, double width, double height) { (void)input; (void)x; (void)y; (void)width; (void)height; }
+static void btrcJsTextClose(int input) { (void)input; }
+static int btrcJsTextDeliver(int input, int kind, const char *text, int start, int length, int keyCode) { (void)input; (void)kind; (void)text; (void)start; (void)length; (void)keyCode; return 0; }
+static double btrcJsTextCaret(int input, int component) { (void)input; (void)component; return 0.0; }
+static int btrcJsTextTake(void) { return 0; }
+static int btrcJsTextTaken(int field) { (void)field; return 0; }
+static char *btrcJsTextTakenText(void) { return NULL; }
+static void btrcJsAriaInstall(void) {}
+
+#endif
 
 static char *readRole = NULL, *readLabel = NULL, *readValue = NULL, *takenText = NULL;
 

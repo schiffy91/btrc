@@ -1,3 +1,4 @@
+//! Drawn accessibility in the browser: the element tree mirrored into ARIA nodes beside the canvas.
 import Library.Core.Collections.Vector;
 import Library.UI.Native.AccessibilityBridge;
 import Library.UI.Native.AccessibilityTree;

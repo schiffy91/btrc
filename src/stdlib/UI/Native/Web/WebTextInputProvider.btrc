@@ -1,3 +1,4 @@
+//! Text input for drawn views in the browser through a hidden textarea that the page focuses.
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.UI.Native.IView;

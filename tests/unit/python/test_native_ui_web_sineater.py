@@ -792,6 +792,10 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
     text = text.replace('implementation = "Shim.GUIProvider"', 'implementation = "DomHost.WebApplication"')
     text = text.replace('implementation = "MacOS.WebViewProvider"', 'implementation = "DomHost.WebView"')
     text = text.replace('implementation = "Shim.WebViewProvider"', 'implementation = "DomHost.WebView"')
+    # The overlay's DOM host also answers the accessibility and text input bridges on every host.
+    for bridge in ("AccessibilityProvider", "TextInputProvider"):
+        for host in ("MacOS", "Shim"):
+            text = text.replace(f'implementation = "{host}.{bridge}"', f'implementation = "DomHost.Web{bridge}"')
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
     text = text.replace("Web/WebAccessibility", "DomHost/WebAccessibility")
@@ -808,20 +812,15 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
         '"WebView", "ZoomGridInteraction"]',
         '"ApplicationSlot", "DomHost.WebApplication", "DomHost.WebView", "DomHost.WebWindow", "WebView", "ZoomGridInteraction"]',
     )
-    # The browser's accessibility mirror stays web-only: on the host the
-    # bridges keep the host's providers, and WebAccessibility.c needs Emscripten.
-    text = "\n[[".join(
-        stanza
-        if "WebAccessibility" in stanza or "WebTextInput" in stanza
-        else stanza.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
-        for stanza in text.split("\n[[")
-    )
+    text = text.replace('os = ["web"]', 'os = ["web", "macos", "linux", "windows"]')
     for duplicate in (
         '[[package.providers]]\nmodule = "Native"\nimplementation = "DomHost.WebApplication"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "WebView"\nimplementation = "DomHost.WebView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "SharedFrameView"\nimplementation = "DomHost.WebSharedFrameView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "Canvas2DView"\nimplementation = "DomHost.WebCanvas2DView"\nos = ["web", "macos", "linux", "windows"]\n',
         '[[package.providers]]\nmodule = "MaterialView"\nimplementation = "DomHost.WebMaterialView"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "AccessibilityBridge"\nimplementation = "DomHost.WebAccessibilityProvider"\nos = ["web", "macos", "linux", "windows"]\n',
+        '[[package.providers]]\nmodule = "TextInputBridge"\nimplementation = "DomHost.WebTextInputProvider"\nos = ["web", "macos", "linux", "windows"]\n',
     ):
         text = text.replace(duplicate, "", 1)
     manifest_path.write_text(text, encoding="utf-8")
