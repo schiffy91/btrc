@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -26,7 +27,7 @@ from pathlib import Path
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.artifacts.cache import CompilerOutputPublication
 from src.compiler.python.cli.compiler import CompilerFileIO
-from src.compiler.python.frontend.packages import PackageTarget
+from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.compiler.python.frontend.sources import (
     ConditionalEnvironment,
     PreprocessorConditionalError,
@@ -194,6 +195,38 @@ TRIPLES = {
     "windows-arm64": "aarch64-w64-windows-gnu",
     "windows-aarch64": "aarch64-w64-windows-gnu",
 }
+
+
+@dataclass(frozen=True)
+class ProviderSources:
+    """What the stdlib's link plan links for one module on one target.
+
+    A probe that links a provider's C files without a BTRC program takes the
+    files and libraries from here, never from a list of its own, so a call
+    that one provider file adds to another reaches every probe.
+    ``test_compiler_structure`` rejects a test that names a provider's C file.
+    """
+
+    sources: tuple[Path, ...]
+    libraries: tuple[str, ...]
+
+    @classmethod
+    @functools.cache
+    def of(cls, target: str, module: str = "UI/Native/Shim/Shim.btrc") -> ProviderSources:
+        """The C sources and libraries `module`, a path under src/stdlib, links on `target`."""
+        stdlib = Path(__file__).resolve().parents[2] / "src/stdlib"
+        row = PackageTarget.parse(target)
+        plan = NativeLinkPlan(row, (), ()).with_stdlib(str(stdlib), [str(stdlib / module)])
+        selected = [declaration for declaration in plan.declarations if declaration.selected_for(row)]
+        return cls(
+            tuple(Path(d.value) for d in selected if d.kind == "source" and str(d.value).endswith(".c")),
+            tuple(str(d.value) for d in selected if d.kind == "library"),
+        )
+
+    def without(self, *paths: Path) -> tuple[Path, ...]:
+        """The sources but `paths`, which the caller links on its own."""
+        excluded = {path.resolve() for path in paths}
+        return tuple(source for source in self.sources if source.resolve() not in excluded)
 
 
 def plan_target(target: str) -> dict[str, str]:

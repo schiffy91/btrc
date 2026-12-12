@@ -30,7 +30,7 @@ import pytest
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.native import NativeBindingPackage
+from tests.harness.native import NativeBindingPackage, ProviderSources
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import zig_libc
 from tests.unit.python.native_ui_shell_fixtures import SHELL, SYMBOLS, transpile, write_evidence
@@ -622,6 +622,8 @@ def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, t
     if frontend == "python" and not sanitized:
         provider = REPO / "src/stdlib/UI/Native"
         probe = tmp_path / "menu-contacts.exe"
+        # The probe calls the linked-in toolkit; the link plan says what that links.
+        linked = ProviderSources.of(TARGETS[target][0])
         subprocess.run(
             [
                 "zig",
@@ -637,28 +639,9 @@ def test_windows_native_shell_builds(tmp_path, request, monkeypatch, frontend, t
                 "-I",
                 provider,
                 PROBE / "MenuContacts.c",
-                provider / "Shim/Menu.c",
-                provider / "Windows/Menus.c",
-                provider / "Windows/Touches.c",
-                provider / "Windows/Win32Shim.c",
-                provider / "Windows/Win32Controls.c",
-                provider / "Windows/Win32Look.c",
-                provider / "Windows/Win32Paint.c",
-                provider / "Windows/Win32Accessibility.c",
-                provider / "Shim/ShimAccessibility.c",
-                "-lhid",
-                "-limm32",
-                "-loleaut32",
-                "-luiautomationcore",
-                "-luser32",
-                "-lgdi32",
-                "-lcomctl32",
-                "-lole32",
-                "-lshell32",
-                "-ldwmapi",
-                "-luuid",
+                *linked.sources,
+                *(f"-l{library}" for library in linked.libraries),
                 "-luxtheme",
-                "-ld2d1",
                 "-o",
                 probe,
             ],

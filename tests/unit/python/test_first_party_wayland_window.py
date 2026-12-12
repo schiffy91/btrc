@@ -24,7 +24,7 @@ if _REPO_ROOT not in sys.path:
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.gui import GUIProviderRoot
-from tests.harness.native import DependencyAudit, NativeBindingPackage
+from tests.harness.native import DependencyAudit, NativeBindingPackage, ProviderSources
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_headless_session import ROOT, SESSION, _require_session_tools
@@ -37,29 +37,11 @@ CLIENT_SOURCES = tuple(
     for name in ("Wire", "Window", "Input", "TouchInput", "Keymap", "GPUConnection", "Cursor", "TextInput", "Clipboard")
 )
 
-PLATFORM_SOURCES = tuple(
-    PROVIDER / f"{name}.c"
-    for name in (
-        "Platform",
-        "Scene",
-        "Slider",
-        "Button",
-        "ControlText",
-        "Tooltip",
-        "Alert",
-        "Label",
-        "Select",
-        "Menus",
-        "TextLines",
-        "EditBuffer",
-        "TextField",
-        "AccessibleField",
-    )
-) + (
-    ROOT / "src/stdlib/UI/Native/Shim/ShimAccessibility.c",
-    ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c",
-    ROOT / "src/stdlib/Core/Text/Unicode/Grapheme.c",
-)
+# The toolkit's own sources, the dispatcher and the element store: whatever
+# the link plan links for Shim.Shim here, but the client sources above.
+LINKED = ProviderSources.of(f"linux-{platform.machine()}")
+PLATFORM_SOURCES = LINKED.without(*CLIENT_SOURCES)
+PLATFORM_LIBRARIES = tuple(f"-l{library}" for library in LINKED.libraries)
 SYSTEM_TEXT = ROOT / "src/stdlib/UI/Fonts/Linux/Fonts/SystemText.c"
 
 
@@ -478,6 +460,7 @@ def shim_program(fixture, directory, link_flags=()):
             *PLATFORM_SOURCES,
             SYSTEM_TEXT,
             *link_flags,
+            *PLATFORM_LIBRARIES,
             "-lm",
             "-o",
             program,
@@ -971,7 +954,6 @@ def test_public_gpu_renderer_attaches_to_an_existing_software_window(frontend, i
         *CLIENT_SOURCES,
         *PLATFORM_SOURCES,
         SYSTEM_TEXT,
-        PROVIDER / "Surface.c",
     ):
         obj = tmp_path / (unit.stem + ".o")
         subprocess.run(
@@ -994,7 +976,12 @@ def test_public_gpu_renderer_attaches_to_an_existing_software_window(frontend, i
         )
         native.append(str(obj))
     NativePlanBuilder().build(
-        plan_path=plan, generated_c=generated, output=binary, cc="cc", cxx="c++", link_flags=[*native, "-lm"]
+        plan_path=plan,
+        generated_c=generated,
+        output=binary,
+        cc="cc",
+        cxx="c++",
+        link_flags=[*native, *PLATFORM_LIBRARIES, "-lm"],
     )
     assert not DependencyAudit().binary_problems(binary, f"linux-{platform.machine()}")
     subprocess.run(
