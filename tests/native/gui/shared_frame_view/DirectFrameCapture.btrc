@@ -91,6 +91,7 @@ int main(Vector<string> args) {
 	if (args.length != 2) { return 1; }
 	GUI.initialize();
 	try {
+		if (GUI.toolkit() != "wayland") { throw "The direct frame test requires the Wayland toolkit"; }
 		var window = GUI.createWindow("Direct frame capture", 640.0, 400.0);
 		var root = GUI.createContainer();
 		window.attachRoot(root);

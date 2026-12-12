@@ -341,7 +341,9 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
         # Pytest's worker path can exceed sun_path. The private session
         # already fits a Wayland socket here and owns the directory.
         socket_path = Path(session["XDG_RUNTIME_DIR"]) / "driver"
-        env = provider_environment(False, BTRC_DRIVER_SOCK=str(socket_path), **session)
+        # Only the Wayland toolkit hands the frame to a child surface.
+        # With the optional modules installed, automatic selection prefers GTK or Qt.
+        env = provider_environment(False, BTRC_UI_TOOLKIT="wayland", BTRC_DRIVER_SOCK=str(socket_path), **session)
         for name, software in (
             ("VK_DRIVER_FILES", "BTRC_LAVAPIPE_ICD"),
             ("__EGL_VENDOR_LIBRARY_FILENAMES", "BTRC_MESA_EGL"),
