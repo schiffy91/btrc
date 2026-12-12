@@ -931,6 +931,25 @@ changed_paths = [
 [[jobs]]
 workflow = "windows.yml"
 job = "target-corpus-build"
+key = "target"
+
+[[shards]]
+job = "windows.yml/target-corpus-build"
+target = "windows-x64"
+label = "windows-x86_64"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr", "lane"]
+changed_paths = [
+  "**/Windows/**",
+  "tests/targets/windows/**",
+  "tests/harness/runner.py",
+  ".github/ci/target-applicability.toml",
+]
+
+[[shards]]
+job = "windows.yml/target-corpus-build"
+target = "windows-arm64"
+label = "windows-aarch64"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr", "lane"]
 changed_paths = [

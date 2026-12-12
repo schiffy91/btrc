@@ -31,6 +31,7 @@ def _rows(plan: dict, job: str) -> dict[str, dict[str, str]]:
         "linux-e40": "cell",
         "macos-e40": "cell",
         "win32-native": "target",
+        "target-corpus-build": "target",
         "target-corpus": "target",
     }.get(job, "shard")
     return {row[key]: row for row in matrix["include"]}
@@ -317,6 +318,7 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
         "target-corpus",
     ], "the two-hour bootstrap waits for the main tier"
     assert list(_rows(windows, "win32-native")) == ["windows-x64", "windows-arm64"]
+    assert list(_rows(windows, "target-corpus-build")) == ["windows-x64", "windows-arm64"]
     assert list(_rows(windows, "target-corpus")) == ["windows-x64", "windows-arm64"]
     # The Winsock provider runs its cases and the HTTP corpus bundle there too
     # (CX-P2-10); a change to the portable HTTP sources or the HTTP corpus runs

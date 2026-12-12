@@ -827,6 +827,10 @@ jobs:
   target-corpus-build:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'target-corpus-build')
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.scope.outputs.plan).matrix['target-corpus-build'] }}
+    name: target-corpus-build (${{ matrix.target }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # Each program's run deadline, as the CI corpus shards give it. The bundle
@@ -848,34 +852,25 @@ jobs:
         run: nix develop --command make NIX= btrcc
       # A program that fails to build is a failed result the Windows run
       # reports too, so only a runner error (exit 2) fails this step.
-      - name: Cross-build every applicable corpus program for both Windows rows through both compilers
+      - name: Cross-build every applicable corpus program through both compilers
+        env:
+          LABEL: ${{ matrix.label }}
         run: |
           set -uo pipefail
-          for label in windows-x86_64 windows-aarch64; do
-            status=0
-            nix develop --command python3 -m tests.harness.runner --target "$label" --frontend both \
-              --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$label" || status=$?
-            if [ "$status" -gt 1 ]; then
-              echo "::error::the target runner could not build the $label bundle (exit $status)"
-              exit "$status"
-            fi
-          done
-      - name: Upload the x64 bundle
+          status=0
+          nix develop --command python3 -m tests.harness.runner --target "$LABEL" --frontend both \
+            --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$LABEL" || status=$?
+          if [ "$status" -gt 1 ]; then
+            echo "::error::the target runner could not build the $LABEL bundle (exit $status)"
+            exit "$status"
+          fi
+      - name: Upload the Windows bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: target-corpus-bundle-windows-x86_64
+          name: target-corpus-bundle-${{ matrix.label }}
           path: |
-            build/target-corpus/windows-x86_64/bundle/bundle.json
-            build/target-corpus/windows-x86_64/bundle/*.exe
-          if-no-files-found: error
-          retention-days: 3
-      - name: Upload the ARM64 bundle
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: target-corpus-bundle-windows-aarch64
-          path: |
-            build/target-corpus/windows-aarch64/bundle/bundle.json
-            build/target-corpus/windows-aarch64/bundle/*.exe
+            build/target-corpus/${{ matrix.label }}/bundle/bundle.json
+            build/target-corpus/${{ matrix.label }}/bundle/*.exe
           if-no-files-found: error
           retention-days: 3
       # The compile-only reports, and the C of every program that failed to build.
@@ -883,10 +878,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: target-corpus-build-reports
+          name: target-corpus-build-reports-${{ matrix.label }}
           path: |
             build/target-corpus/
             !build/target-corpus/*/bundle/
+            !build/target-corpus/*/work/zig/
           if-no-files-found: warn
           retention-days: 14
 

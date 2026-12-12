@@ -749,6 +749,17 @@ def test_scope_runs_first_and_gates_every_other_job_by_the_tier_plan() -> None:
                         continue
                     assert producer in listed, (workflow, name, producer)
                     made = next(entry for entry in TIERS.jobs if entry.reference == f"{workflow}/{producer}")
+                    if (workflow, name, producer) == ("windows.yml", "target-corpus", "target-corpus-build"):
+                        assert made.key == tiered.key == "target"
+
+                        def bundles(entry):
+                            return [
+                                (shard.row["target"], shard.row["label"], shard.condition)
+                                for shard in TIERS.shards_of(entry)
+                            ]
+
+                        assert bundles(made) == bundles(tiered)
+                        continue
                     if (workflow, name, producer) == ("ci.yml", "linux-gui-coverage", "linux-gui"):
                         assert made.key == "cell"
                         assert {shard.row["session"] for shard in TIERS.shards_of(made)} == {"wayland"}
@@ -1963,22 +1974,24 @@ def test_the_windows_corpus_lane_builds_on_linux_and_runs_each_row_natively() ->
     assert build["runs-on"] == "ubuntu-latest"
     commands = _code("\n".join(step.get("run", "") for step in build["steps"]))
     assert "nix develop --command make NIX= btrcc" in commands
-    assert "for label in windows-x86_64 windows-aarch64; do" in commands
+    assert build["strategy"] == {"fail-fast": "false", "matrix": _plan_matrix("target-corpus-build")}
+    compile_step = next(step for step in build["steps"] if "--compile-only" in step.get("run", ""))
+    assert compile_step["env"] == {"LABEL": "${{ matrix.label }}"}
     assert (
-        'python3 -m tests.harness.runner --target "$label" --frontend both '
-        '\\\n    --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$label"'
+        'python3 -m tests.harness.runner --target "$LABEL" --frontend both '
+        '\\\n  --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$LABEL"'
     ) in commands
     # A program that fails to build is a result; only a runner error fails the build job.
     assert 'if [ "$status" -gt 1 ]; then' in commands
     uploads = {step["with"]["name"]: step["with"] for step in build["steps"] if step.get("uses") == UPLOAD_ARTIFACT}
-    for label in ("windows-x86_64", "windows-aarch64"):
-        bundle = uploads[f"target-corpus-bundle-{label}"]
-        # bundle.json and the executables, never the linker's PDBs.
-        assert bundle["path"].split() == [
-            f"build/target-corpus/{label}/bundle/bundle.json",
-            f"build/target-corpus/{label}/bundle/*.exe",
-        ]
-        assert bundle["if-no-files-found"] == "error"
+    bundle = uploads["target-corpus-bundle-${{ matrix.label }}"]
+    # bundle.json and the executables, never the linker's PDBs.
+    assert bundle["path"].splitlines() == [
+        "build/target-corpus/${{ matrix.label }}/bundle/bundle.json",
+        "build/target-corpus/${{ matrix.label }}/bundle/*.exe",
+    ]
+    assert bundle["if-no-files-found"] == "error"
+    assert "target-corpus-build-reports-${{ matrix.label }}" in uploads
     # Each row runs on a hosted runner of its own architecture with a native interpreter.
     rows = [shard.row for shard in TIERS.shards if shard.job == "windows.yml/target-corpus"]
     assert rows == [

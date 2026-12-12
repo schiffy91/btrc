@@ -122,12 +122,12 @@ accidental interference, not a hostile same-user sandbox.
 release tiers, and on a pull request that touches a Windows provider, this
 directory, the runner or its applicability data:
 
-1. `target-corpus-build` (Ubuntu, the pinned dev shell) builds `bin/btrcc`,
-   then `tests.harness.runner --compile-only --frontend both` for
-   `windows-x86_64` and `windows-aarch64` with zig 0.16.0 and the strict C11
-   flags. Each bundle (`bundle.json` and the executables) is an artifact; the
-   compile-only reports and the C of every program that failed to build are
-   another.
+1. `target-corpus-build` runs one Ubuntu job per target so each architecture
+   has its own two-hour build window. Each job builds `bin/btrcc` in the
+   pinned dev shell and runs `tests.harness.runner --compile-only --frontend both`
+   for its target (`windows-x86_64` or `windows-aarch64`) with zig 0.16.0 and
+   strict C11 flags. Each job uploads its bundle (`bundle.json` and executables)
+   and a separate artifact with the reports and C for failed builds.
 2. `target-corpus` runs on `windows-latest` (x64; Windows Server, a stand-in
    for the Windows 11 x64 slice) and `windows-11-arm` (ARM64) with a native
    Python of the runner's architecture. `--execute-bundle` admits the bundle
