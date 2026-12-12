@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "../../Shim/ShimBuiltinNames.h"
 #include "SharedFrameCapture.h"
 #include "../../../../../runtime/gpu/btrc_gpu_driver.h"
 #include <errno.h>
