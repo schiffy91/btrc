@@ -317,7 +317,7 @@ static void test_surfaces(BtrcGpuDevice* device) {
     int window = 0;
     BtrcGpuSurfaceSource source = {BTRC_GPU_SURFACE_METAL_LAYER, 0u, &window, NULL};
     BtrcGpuSurfaceSource empty = {BTRC_GPU_SURFACE_WAYLAND, 0u, NULL, NULL};
-    BtrcGpuSurfaceConfiguration configuration = {320u, 200u, BTRC_GPU_FORMAT_UNDEFINED, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
+    BtrcGpuSurfaceConfiguration configuration = {.width = 320u, .height = 200u, .format = BTRC_GPU_FORMAT_UNDEFINED, .presentMode = BTRC_GPU_PRESENT_VSYNC, .colorSpace = BTRC_GPU_COLOR_SPACE_DEFAULT};
     BtrcGpuSurfaceConfiguration bad;
     BtrcGpuSurface* surface = NULL;
     BtrcGpuSurfaceFrame frame;
@@ -400,7 +400,7 @@ static void test_surfaces(BtrcGpuDevice* device) {
 static void test_surface_color_spaces(BtrcGpuDevice* device) {
     int window = 0;
     BtrcGpuSurfaceSource source = {BTRC_GPU_SURFACE_METAL_LAYER, 0u, &window, NULL};
-    BtrcGpuSurfaceConfiguration configuration = {320u, 200u, BTRC_GPU_FORMAT_UNDEFINED, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
+    BtrcGpuSurfaceConfiguration configuration = {.width = 320u, .height = 200u, .format = BTRC_GPU_FORMAT_UNDEFINED, .presentMode = BTRC_GPU_PRESENT_VSYNC, .colorSpace = BTRC_GPU_COLOR_SPACE_DEFAULT};
     BtrcGpuSurfaceConfiguration bad;
     BtrcGpuSurfaceCapabilities capabilities;
     BtrcGpuSurfaceFrame frame;
