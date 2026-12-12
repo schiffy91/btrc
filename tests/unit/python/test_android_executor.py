@@ -240,15 +240,36 @@ def test_descendants_die_with_the_program_even_holding_its_stderr(built, tmp_pat
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the child subreaper is Linux's")
 def test_an_orphan_that_dies_while_the_program_runs_leaves_no_zombie_in_its_group(built, tmp_path):
-    # The killed group's sleep is re-parented to the supervisor when its shell
-    # dies. Under init, kill -0 on the group then fails; it must here too.
-    probe = (
-        "setsid /bin/sh -c 'sleep 30 & wait' & group=$!; sleep 0.3; "
-        "kill -0 -- -$group && echo alive; kill -9 -- -$group; wait $group; sleep 0.5; "
-        "if kill -0 -- -$group 2>/dev/null; then echo left; else echo gone; fi"
-    )
-    completed = supervise(built, tmp_path, "/bin/sh", "-c", probe, environment=[f"PATH={os.environ['PATH']}"])
-    # The shell may report the killed job on stderr before the status line.
+    # The sleep is re-parented to the supervisor when its shell dies. Wait
+    # for both processes to exist and use killpg directly. The shell builtins
+    # on Linux disagree on how to parse a negative group number.
+    probe = """
+import os
+import signal
+import subprocess
+import time
+
+with subprocess.Popen(["/bin/sh", "-c", "sleep 30 & echo ready; wait"],
+                      start_new_session=True, stdout=subprocess.PIPE, text=True) as leader:
+    if leader.stdout.readline().strip() != "ready":
+        raise RuntimeError("group did not start")
+    os.killpg(leader.pid, 0)
+    print("alive")
+    os.killpg(leader.pid, signal.SIGKILL)
+    leader.wait()
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            os.killpg(leader.pid, 0)
+        except ProcessLookupError:
+            print("gone")
+            break
+        if time.monotonic() >= deadline:
+            print("left")
+            break
+        time.sleep(0.01)
+"""
+    completed = supervise(built, tmp_path, sys.executable, "-c", probe, environment=[f"PATH={os.environ['PATH']}"])
     assert completed.stderr.rpartition(STATUS_PREFIX)[2].startswith(b"exit 0 ")
     assert completed.stdout == b"alive\ngone\n"
 
