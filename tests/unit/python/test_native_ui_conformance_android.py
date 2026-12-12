@@ -443,6 +443,8 @@ def test_android_menu_and_contact_frames(android_device, tmp_path, request):  # 
             provider / "Shim/Menu.c",
             provider / "Android/Menus.c",
             provider / "Android/AndroidShim.c",
+            provider / "Android/AndroidDrawn.c",
+            provider / "Shim/ShimAccessibility.c",
             provider / "Android/AndroidSurface.c",
             "-landroid",
             "-Wl,-z,max-page-size=16384",

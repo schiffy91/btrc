@@ -666,7 +666,7 @@ int main(void) {
     surface->device = &device;
     surface->surface = (VkSurfaceKHR)(uintptr_t)4u;
 
-    BtrcGpuSurfaceConfiguration cfg = {320u, 240u, BTRC_GPU_FORMAT_BGRA8_UNORM, BTRC_GPU_PRESENT_VSYNC, false, false, BTRC_GPU_COLOR_SPACE_DEFAULT};
+    BtrcGpuSurfaceConfiguration cfg = {.width = 320u, .height = 240u, .format = BTRC_GPU_FORMAT_BGRA8_UNORM, .presentMode = BTRC_GPU_PRESENT_VSYNC, .colorSpace = BTRC_GPU_COLOR_SPACE_DEFAULT};
     BtrcGpuError err;
     memset(&err, 0, sizeof err);
     assert(bvk_surface_configure(surface, &cfg, &err));

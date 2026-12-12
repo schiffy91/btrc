@@ -8,7 +8,7 @@ in
 {
   containerfile = ''
     FROM ${cfg.baseImage}
-    RUN apk add --no-cache bash coreutils curl git grep openssh sudo xz
+    RUN apk add --no-cache bash coreutils curl font-dejavu git grep openssh sudo xz
     RUN adduser -D -s /bin/bash -u ${uid} ${cfg.user.name} && \
         echo '${cfg.user.name} ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
     RUN mkdir -p ${cfg.workspace} /commandhistory && \

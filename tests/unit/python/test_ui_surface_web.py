@@ -39,6 +39,7 @@ FONTS = (
     "/System/Library/Fonts/SFNS.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
     "/run/current-system/sw/share/X11/fonts/DejaVuSans.ttf",
 )
 STEP_TIMEOUT = 40.0
