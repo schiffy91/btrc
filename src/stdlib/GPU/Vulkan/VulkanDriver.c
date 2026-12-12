@@ -285,10 +285,10 @@ struct BtrcGpuTexture {
     uint32_t viewCount;
     uint32_t viewCapacity;
     BvkImageUse* uses; /* mips * layers records */
-    /* An imported DMA-BUF, which the first batch to use it takes over from
-     * its producer (bvk_flush_image). The memory of its second to fourth
-     * plane when the planes lie in separate buffers. */
-    bool foreign;
+    /* An imported DMA-BUF that no batch has used yet: the first takes it
+     * over from its producer (bvk_flush_image). The memory of its second to
+     * fourth plane when the planes lie in separate buffers. */
+    bool foreignOwned;
     uint32_t planeMemoryCount;
     VkDeviceMemory planeMemory[3];
     uint64_t planeMemorySize[3];
@@ -1629,7 +1629,7 @@ static BtrcGpuTexture* bvk_texture_import_dmabuf(BtrcGpuDevice* device, const Bt
     texture->aspect = format->aspect;
     texture->mips = 1;
     texture->layers = 1;
-    texture->foreign = true;
+    texture->foreignOwned = true;
 
     VkSubresourceLayout layouts[4];
     memset(layouts, 0, sizeof layouts);
@@ -1661,9 +1661,10 @@ static BtrcGpuTexture* bvk_texture_import_dmabuf(BtrcGpuDevice* device, const Bt
         .tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT,
         .usage = usage,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-        /* The producer's contents stay: the first barrier leaves this
-         * layout, and a transition out of PREINITIALIZED keeps them. */
-        .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
+        /* External memory starts UNDEFINED (VUID-VkImageCreateInfo-pNext-01443);
+         * the producer's contents are kept by the first barrier, which
+         * acquires the image from the foreign queue family in GENERAL. */
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
     };
     bool imported = bvk_check(device, device->vk.CreateImage(device->device, &create, NULL, &texture->image), "creating a DMA-BUF image", error);
     if (imported && !disjoint) {
@@ -1692,7 +1693,7 @@ static BtrcGpuTexture* bvk_texture_import_dmabuf(BtrcGpuDevice* device, const Bt
             bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory importing a DMA-BUF");
             imported = false;
         } else {
-            texture->uses[0].layout = VK_IMAGE_LAYOUT_PREINITIALIZED;
+            texture->uses[0].layout = VK_IMAGE_LAYOUT_GENERAL;
         }
     }
     /* A view exists only where one can be made: for sampling. */
