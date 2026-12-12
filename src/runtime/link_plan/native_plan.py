@@ -4963,6 +4963,15 @@ class _DirectRecords:
 
     # -- lookup -------------------------------------------------------------
 
+    @staticmethod
+    def supports(arguments: Sequence[str]) -> bool:
+        """An observed object can be reused only if its lookup can be recorded."""
+        return not any(
+            arg.startswith(("@", "-include", "-imacros", "-ivfsoverlay", "-fmodule", "-iapinotes", "--embed-dir"))
+            or arg in {"-I-", "-index-header-map"}
+            for arg in arguments
+        )
+
     def lookup(self, identity: dict[str, object]) -> str:
         return hashlib.sha256(
             _ObjectCache._encoded({"schema": self.SCHEMA, "target": self._target, **identity})
@@ -5228,11 +5237,7 @@ class _DirectRecords:
         `files`, beside the cache entry whose manifest has `manifest_digest`."""
         try:
             arguments = _PreprocessingReceipts._arguments(command)
-            if any(
-                argument.startswith(("-include", "-imacros", "-ivfsoverlay", "-fmodule", "-iapinotes", "--embed-dir"))
-                or argument in {"-I-", "-index-header-map"}
-                for argument in arguments
-            ):
+            if not self.supports(arguments):
                 return False
             search = self._search(runner, command, source)
             if search is None:
@@ -5530,7 +5535,7 @@ class _ObjectCache:
             return None
         try:
             arguments = self._receipts._arguments(command)
-            if any(arg.startswith(("@", "-fmodule", "-include-pch", "-include-pth")) for arg in arguments):
+            if not self._direct.supports(arguments):
                 return None
             tool = Path(command[0])
             resolved = tool.resolve(strict=True)
@@ -5757,7 +5762,7 @@ class _ObjectCache:
             arguments = self._receipts._arguments(command)
         except ValueError:
             return False
-        if any(arg.startswith(("@", "-fmodule", "-include-pch", "-include-pth")) for arg in arguments):
+        if not _DirectRecords.supports(arguments):
             return False
         tool = Path(command[0])
         driver = next((prefix for prefix in self._drivers if tuple(command[: len(prefix)]) == prefix), (str(tool),))

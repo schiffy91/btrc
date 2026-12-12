@@ -237,6 +237,20 @@ def test_changed_compile_flags_miss(program, flags):
     assert output == "one\n" and report.direct_hits == 0 and program.compiled() == 1
 
 
+def test_forced_include_reuses_the_first_build_and_tracks_header_changes(program):
+    header = program.tmp / "forced.h"
+    header.write_text('#define MESSAGE "one"\n')
+    program.source.write_text("#include <stdio.h>\nint main(void) { puts(MESSAGE); }\n")
+    flags = ("-include", str(header))
+    output, first = program.build(compile_flags=flags)
+    assert output == "one\n" and first.direct_records == 0
+    output, second = program.build(compile_flags=flags)
+    assert output == "one\n" and second.units[0].cache_status == "hit"
+    header.write_text('#define MESSAGE "two"\n')
+    output, third = program.build(compile_flags=flags)
+    assert output == "two\n" and third.units[0].cache_status != "hit"
+
+
 def test_changed_environment_misses(program, monkeypatch):
     headers = program.tmp / "headers"
     headers.mkdir()
