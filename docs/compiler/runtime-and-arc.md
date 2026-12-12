@@ -10,7 +10,7 @@ The helpers are written ahead of time as C in `src/runtime/core/`:
 
 | File | Holds |
 | --- | --- |
-| `core.c` | Allocation, checked division and hashing helpers |
+| `core.c` | Allocation, checked integer division and modulo, and hashing helpers |
 | `strings.c` | String operations and the managed-string registry |
 | `cycles.c` | Reference counting and the cycle collector |
 | `threads.c`, `mutex.c` | `spawn`, `Thread<T>`, `Mutex<T>` |

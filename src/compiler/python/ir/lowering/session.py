@@ -135,9 +135,6 @@ class LoweringSession:
     # Whether the body being lowered is a realtime function's: under error
     # returns none of its calls is guarded (section 2.6).
     realtime_body: bool = False
-    # Whether the body being lowered is a @dsp(elementwise)/@dsp(per_track) kernel
-    # (allows direct IEEE-754 floating-point '/' matching GPU semantics).
-    dsp_kernel_body: bool = False
     # Whether the body being lowered is a destructor hook's: under error
     # returns its retains take the try form (section 2.8).
     destructor_body: bool = False

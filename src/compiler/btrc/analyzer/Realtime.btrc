@@ -628,7 +628,13 @@ class RealtimeAnalyzer {
 			}
 			self.visit(node.valueNode, callable);
 			if (node.op != "=") {
-				self.operatorEvent(node.target, node.op.substring(0, node.op.length - 1), false, node, callable, node.valueNode);
+				string binaryOp = node.op.substring(0, node.op.length - 1);
+				bool overloaded = self.operatorEvent(node.target, binaryOp, false, node, callable, node.valueNode);
+				if (!overloaded && (binaryOp == "/" || binaryOp == "%")) {
+					Node? targetType = self.expressionTypes.infer(node.target, callable.variables);
+					Node? valueType = self.expressionTypes.infer(node.valueNode, callable.variables);
+					self.checkedDivision(binaryOp, targetType, valueType, node, callable);
+				}
 			}
 			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
 				self.propertyEvent(node.target, "set", callable);
@@ -725,10 +731,7 @@ class RealtimeAnalyzer {
 			Node? leftType = self.expressionTypes.infer(node.left, callable.variables);
 			Node? rightType = self.expressionTypes.infer(node.right, callable.variables);
 			if (!overloaded && (node.op == "/" || node.op == "%")) {
-				bool dspFloatDiv = node.op == "/" && (callable.declaration.dspMode == "elementwise" || callable.declaration.dspMode == "per_track") && ((leftType != null && NumericSemantics.isFloating(leftType)) || (rightType != null && NumericSemantics.isFloating(rightType)));
-				if (!dspFloatDiv) {
-					self.effect(callable, "runtime", "checked '" + node.op + "' operator", node);
-				}
+				self.checkedDivision(node.op, leftType, rightType, node, callable);
 			} else if (leftType != null && leftType.base == "string" || rightType != null && rightType.base == "string") {
 				self.effect(callable, "strings", "string '" + node.op + "' operator", node);
 			} else if (leftType != null && self.collectionType(leftType.base) || rightType != null && self.collectionType(rightType.base)) {
@@ -1108,6 +1111,14 @@ class RealtimeAnalyzer {
 			return self.analyzed.classMethod(receiver.base, name);
 		}
 		return null;
+	}
+
+	/* Integer `/` and every `%` exit on a zero divisor; a floating quotient is plain IEEE division. */
+	private void checkedDivision(string op, Node? leftType, Node? rightType, Node site, RealtimeCallable callable) {
+		if (op == "/" && ((leftType != null && NumericSemantics.isFloating(leftType)) || (rightType != null && NumericSemantics.isFloating(rightType)))) {
+			return;
+		}
+		self.effect(callable, "runtime", "checked '" + op + "' operator", site);
 	}
 
 	private bool operatorEvent(Node operand, string op, bool unary, Node site, RealtimeCallable callable, Node? rightOperand = null) {

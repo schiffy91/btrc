@@ -169,6 +169,12 @@ PYTHON_ALLOWED = {
     "src/compiler/python/frontend/native_imports.py::NativeHeaderCodec.decode": (1, NATIVE_FRONTEND),
     "src/compiler/python/ir/lowering/calls.py::CallableProvenance._is_bound_instance_method": (1, CLASS_INFO),
     "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._replace": (2, IR_RECORD),
+    "src/compiler/python/ir/lowering/types.py::GpuValueLowering._retarget_span": (1, IR_RECORD),
+    "src/compiler/python/ir/optimization/loops.py::BoundsCheckVersioning.run": (1, IR_RECORD),
+    "src/compiler/python/ir/optimization/loops.py::BoundsCheckVersioning._plan": (
+        1,
+        "a versioned loop access's field-name path (_Access.fields), not a StructDecl",
+    ),
     "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._children": (1, IR_RECORD),
     "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._child": (1, IR_RECORD),
     "src/compiler/python/ir/lowering/exceptions.py::ErrorGuardPlacement._child_slots": (1, IR_RECORD),

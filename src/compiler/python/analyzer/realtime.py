@@ -369,7 +369,15 @@ class RealtimeAnalyzer:
                 self._visit(callable_, node.target, assignment_target=True)
             self._visit(callable_, node.value)
             if node.op != "=":
-                self._operator_event(callable_, node.target, node.op[:-1], node, right=node.value)
+                overloaded = self._operator_event(callable_, node.target, node.op[:-1], node, right=node.value)
+                if not overloaded and node.op in {"/=", "%="}:
+                    self._checked_division(
+                        callable_,
+                        node.op[:-1],
+                        self.session.node_types.get(id(node.target)),
+                        self.session.node_types.get(id(node.value)),
+                        node,
+                    )
             if isinstance(node.target, ast.FieldAccessExpr):
                 self._property_event(callable_, node.target, "set")
             elif isinstance(node.target, ast.IndexExpr):
@@ -457,13 +465,7 @@ class RealtimeAnalyzer:
             left_type = self.session.node_types.get(id(node.left))
             right_type = self.session.node_types.get(id(node.right))
             if not overloaded and node.op in {"/", "%"}:
-                dsp_float_div = (
-                    node.op == "/"
-                    and getattr(callable_.declaration, "dsp_mode", "") in {"elementwise", "per_track"}
-                    and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type))
-                )
-                if not dsp_float_div:
-                    self._effect(callable_, "runtime", f"checked '{node.op}' operator", node)
+                self._checked_division(callable_, node.op, left_type, right_type, node)
             elif self._string_type(left_type) or self._string_type(right_type):
                 self._effect(callable_, "strings", f"string '{node.op}' operator", node)
             elif self._collection_type(left_type) or self._collection_type(right_type):
@@ -585,6 +587,12 @@ class RealtimeAnalyzer:
             self._effect(callable_, "unknown", f"unindexed source call '{declaration.name}'", call)
             return
         self._edge(callable_, target, call)
+
+    def _checked_division(self, callable_, operator: str, left_type, right_type, node) -> None:
+        """Integer `/` and every `%` exit on a zero divisor; a floating quotient is plain IEEE division."""
+        if operator == "/" and (TypeSystem.is_floating_type(left_type) or TypeSystem.is_floating_type(right_type)):
+            return
+        self._effect(callable_, "runtime", f"checked '{operator}' operator", node)
 
     def _operator_event(self, callable_, operand, operator, site, *, unary=False, right=None) -> bool:
         receiver = self.session.node_types.get(id(operand))

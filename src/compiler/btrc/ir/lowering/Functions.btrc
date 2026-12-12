@@ -734,9 +734,7 @@ class FunctionLowerer {
 		self.context.currentClass = "";
 		self.resetFuncVarDecls();
 		bool previousRealtime = self.managedLifetime.realtimeBody;
-		bool previousDspKernel = self.context.dspKernelBody;
 		self.managedLifetime.realtimeBody = isRealtime;
-		self.context.dspKernelBody = d.dspMode == "elementwise" || d.dspMode == "per_track";
 		if (d.bodyNode != null) {
 			if (isVectorMain && vecParamType != null) {
 				Vector<Node> noParams = [];
@@ -756,7 +754,6 @@ class FunctionLowerer {
 		}
 		self.context.releaseVarTypes(varTypes);
 		self.managedLifetime.realtimeBody = previousRealtime;
-		self.context.dspKernelBody = previousDspKernel;
 		if (self.cycleReturns.isProgramEntry(fn.name)) {
 			self.cycleReturns.installProgramBoundary(fn);
 			/* An error that reaches it is reported there (section 3.3). */
