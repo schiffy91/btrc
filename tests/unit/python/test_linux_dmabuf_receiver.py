@@ -14,6 +14,20 @@ import pytest
 from tests.harness.toolchains import C_COMPILE_TIMEOUT
 
 
+def descriptors():
+    """This process's open descriptors, without the render node a receiver
+    keeps open once a syncobj has arrived to import it with."""
+    found = []
+    for fd in os.listdir("/proc/self/fd"):
+        try:
+            target = os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:
+            continue
+        if not target.startswith("/dev/dri/"):
+            found.append(fd)
+    return found
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux DMA-BUF socket")
 def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
     source = Path(__file__).resolve().parents[3] / "src/stdlib/UI/Native/Linux/DmaBufReceiver.c"
@@ -44,7 +58,7 @@ def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
         frame = ctypes.create_string_buffer(256)
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender, (tmp_path / "regular").open("w+b") as file:
             file.truncate(4096)
-            initial = len(os.listdir("/proc/self/fd"))
+            initial = len(descriptors())
             for payload, count in [
                 (header, 1),
                 (header, 0),
@@ -65,7 +79,7 @@ def test_discard_malformed_dma_bufs_without_leaking_fds(tmp_path):
                 rights = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array("i", [file.fileno()] * count))] if count else []
                 sender.sendmsg([payload], rights, 0, address)
                 assert not receiver.btrcDmaBufReceive(endpoint, frame)
-                assert len(os.listdir("/proc/self/fd")) == initial
+                assert len(descriptors()) == initial
     finally:
         receiver.btrcDmaBufDisconnect(endpoint)
     assert not Path(os.fsdecode(address)).parent.exists()

@@ -86,7 +86,8 @@ case "$renderer" in
   pixman) ;;
   gles2 | vulkan)
     [[ "$mode" == wayland ]] || fail "the $renderer renderer is a Wayland session's"
-    compgen -G '/dev/dri/renderD*' >/dev/null || fail "the $renderer renderer needs a GPU render node (/dev/dri/renderD*)"
+    nodes=(/dev/dri/renderD*)
+    [[ -e "${nodes[0]}" ]] || fail "the $renderer renderer needs a GPU render node (/dev/dri/renderD*)"
     ;;
   *) fail "the renderer must be pixman, gles2 or vulkan, not $renderer" ;;
 esac
