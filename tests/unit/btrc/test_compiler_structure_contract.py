@@ -80,6 +80,7 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/Emitter.btrc
     ir/gpu/Catalog.btrc
     ir/gpu/CpuStage.btrc
+    ir/gpu/Dxbc.btrc
     ir/gpu/Msl.btrc
     ir/gpu/Pipeline.btrc
     ir/gpu/Ptx.btrc
@@ -276,6 +277,7 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/gpu/Pipeline.btrc": "GpuLowerer",
     "ir/gpu/Catalog.btrc": "GpuCatalog",
     "ir/gpu/CpuStage.btrc": "GpuCpuStageCEmitter",
+    "ir/gpu/Dxbc.btrc": "GpuDxbcEmitter",
     "ir/gpu/Msl.btrc": "GpuMslEmitter",
     "ir/gpu/Ptx.btrc": "GpuPtxEmitter",
     "ir/gpu/Shaders.btrc": "GpuShaderEmitters",
@@ -568,7 +570,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 126
+    assert len(actual) == 127
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 
@@ -755,7 +757,7 @@ def test_gpu_calls_resolve_source_helpers_before_catalog_builtins() -> None:
     call = semantics.split("private GpuNode? call(Node call) {", 1)[1].split("private GpuNode? builtinCall", 1)[0]
     assert call.index("return self.helperCall(") < call.index("self.catalog.builtinFunction(name)")
     assert "return self.builtinCall(" in call
-    for path in ("Wgsl", "Msl", "Ptx", "Spirv"):
+    for path in ("Wgsl", "Msl", "Ptx", "Spirv", "Dxbc"):
         source = _path(f"ir/gpu/{path}.btrc").read_text()
         assert "IRGpuModule" in source
         assert "GpuBodyTyper" not in source

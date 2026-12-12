@@ -1,0 +1,215 @@
+import Library.Core.Text.Strings;
+import Library.System.FileSystem.IO;
+
+import ../../../../src/compiler/btrc/ir/Model.btrc;
+import ../../../../src/compiler/btrc/ir/gpu/Dxbc.btrc;
+
+/* Reads one record of the modules file, word by word (the reader of
+ * WgslEmitterDriver.btrc, whose main keeps it from being imported). */
+class GpuModuleReader {
+	private Vector<string> words;
+	private int position;
+
+	public GpuModuleReader(string line) {
+		self.words = Strings.split(line, " ");
+		self.position = 0;
+	}
+
+	public string word() {
+		string value = self.words.get(self.position);
+		self.position += 1;
+		return value == "-" ? "" : value;
+	}
+
+	public int number() { return Strings.toInt(self.word()); }
+
+	public bool flag() { return self.number() != 0; }
+
+	public Vector<int> numbers() {
+		Vector<int> values = [];
+		int count = self.number();
+		for index in range(count) { values.push(self.number()); }
+		return values;
+	}
+
+	/* kind scalar rows columns length structName, then an array's element. */
+	public IRGpuType type() {
+		int kind = self.number();
+		IRGpuType value = IRGpuType(kind, self.number());
+		value.rows = self.number();
+		value.columns = self.number();
+		value.length = self.number();
+		value.structName = self.word();
+		if (kind == IRGPU_TYPE_ARRAY) { value.element = self.type(); }
+		return value;
+	}
+
+	public IRGpuInterfaceField interfaceField() {
+		string name = self.word();
+		int role = self.number();
+		int location = self.number();
+		int fieldIndex = self.number();
+		int buffer = self.number();
+		int offset = self.number();
+		IRGpuInterfaceField field = IRGpuInterfaceField(name, self.type(), role, location, fieldIndex);
+		field.buffer = buffer;
+		field.offset = offset;
+		return field;
+	}
+
+	public IRGpuInstruction instruction() {
+		IRGpuInstruction instruction = IRGpuInstruction(self.number());
+		instruction.result = self.number();
+		instruction.index = self.number();
+		instruction.line = self.number();
+		instruction.text = self.word();
+		instruction.operands = self.numbers();
+		instruction.labels = self.numbers();
+		if (self.flag()) { instruction.type = self.type(); }
+		return instruction;
+	}
+
+	public IRGpuResource resource() {
+		string name = self.word();
+		int slot = self.number();
+		int kind = self.number();
+		IRGpuResource resource = IRGpuResource(name, slot, kind, self.number());
+		resource.dimension = self.number();
+		resource.sampleType = self.number();
+		resource.format = self.number();
+		resource.elementIndexed = self.flag();
+		if (self.flag()) { resource.element = self.type(); }
+		return resource;
+	}
+
+	public IRGpuEntry entry() {
+		string name = self.word();
+		string cName = self.word();
+		string symbol = self.word();
+		IRGpuEntry entry = IRGpuEntry(name, self.number());
+		entry.cName = cName;
+		entry.symbol = symbol;
+		entry.functionIndex = self.number();
+		entry.uniformStruct = self.word();
+		entry.dispatchShape = self.number();
+		entry.workgroupX = self.number();
+		entry.workgroupY = self.number();
+		entry.workgroupZ = self.number();
+		entry.requiredFeatures = self.number();
+		return entry;
+	}
+}
+
+/* Rebuilds IRGpuModule values from the records GpuModuleText in
+ * test_wgsl_emitter_parity.py writes, plus one `specialization` record per
+ * specialization slot of an entry, and prints for every entry either the
+ * DXBC words the self-hosted emitter makes of it, as eight hexadecimal digits
+ * each, or the reason DXBC cannot carry it. A fused entry, which Direct3D 12
+ * runs through the front's fallback, prints `fused`. With entry keys after
+ * the records file, only those entries are printed. */
+class DxbcEmitterDriver {
+	class string hex(unsigned int word) {
+		string digits = "0123456789abcdef";
+		string text = "";
+		for (int shift = 28; shift >= 0; shift -= 4) { text = text + digits.substring((int)((word >> shift) & 15u), 1); }
+		return text;
+	}
+
+	/* Prints every selected entry of the module that just ended. */
+	class void emit(string name, IRGpuModule module, Vector<string> keys) {
+		for entry in module.entries {
+			string key = f"{name}.{entry.name}";
+			if (keys.length > 0 && !keys.contains(key)) { continue; }
+			if (entry.stage == IRGPU_STAGE_POINTWISE || entry.stage == IRGPU_STAGE_ELEMENT) {
+				print(f"== {key} fused");
+				continue;
+			}
+			string reason = GpuDxbcEmitter.rejection(module, entry);
+			if (!reason.isEmpty()) {
+				print(f"== {key} rejected");
+				print(reason);
+				continue;
+			}
+			Vector<string> words = [];
+			for word in GpuDxbcEmitter().emit(module, entry) { words.push(DxbcEmitterDriver.hex(word)); }
+			print(f"== {key} dxbc");
+			print(Strings.join(words, " "));
+		}
+	}
+
+	class void run(string text, Vector<string> keys) {
+		string name = "";
+		IRGpuModule module = IRGpuModule();
+		for line in Strings.split(text, "\n") {
+			if (line == "") { continue; }
+			GpuModuleReader reader = GpuModuleReader(line);
+			string record = reader.word();
+			if (record == "module") {
+				name = reader.word();
+				module = IRGpuModule();
+			} else if (record == "struct") {
+				IRGpuStruct layout = IRGpuStruct(reader.word());
+				layout.size = reader.number();
+				layout.align = reader.number();
+				layout.cName = reader.word();
+				module.structs.push(layout);
+			} else if (record == "field") {
+				string fieldName = reader.word();
+				int offset = reader.number();
+				int size = reader.number();
+				int align = reader.number();
+				module.structs.last().fields.push(IRGpuField(fieldName, reader.type(), offset, size, align));
+			} else if (record == "function") {
+				string functionName = reader.word();
+				int valueCount = reader.number();
+				int labelCount = reader.number();
+				IRGpuFunction body = IRGpuFunction(functionName, reader.type());
+				body.valueCount = valueCount;
+				body.labelCount = labelCount;
+				module.functions.push(body);
+			} else if (record == "param") {
+				string slotName = reader.word();
+				module.functions.last().params.push(IRGpuSlot(slotName, reader.type()));
+			} else if (record == "local") {
+				string slotName = reader.word();
+				module.functions.last().locals.push(IRGpuSlot(slotName, reader.type()));
+			} else if (record == "inst") {
+				module.functions.last().instructions.push(reader.instruction());
+			} else if (record == "entry") {
+				module.entries.push(reader.entry());
+			} else if (record == "functions") {
+				module.entries.last().functions = reader.numbers();
+			} else if (record == "structs") {
+				module.entries.last().structs = reader.numbers();
+			} else if (record == "resource") {
+				module.entries.last().resources.push(reader.resource());
+			} else if (record == "shared") {
+				string sharedName = reader.word();
+				int length = reader.number();
+				module.entries.last().shared.push(IRGpuSharedMemory(sharedName, reader.type(), length));
+			} else if (record == "input") {
+				module.entries.last().inputs.push(reader.interfaceField());
+			} else if (record == "output") {
+				module.entries.last().outputs.push(reader.interfaceField());
+			} else if (record == "vertexbuffer") {
+				string structName = reader.word();
+				int stride = reader.number();
+				module.entries.last().vertexBuffers.push(IRGpuVertexBuffer(structName, stride, reader.flag()));
+			} else if (record == "specialization") {
+				string slotName = reader.word();
+				module.entries.last().specializations.push(IRGpuSlot(slotName, reader.type()));
+			} else if (record == "end") {
+				DxbcEmitterDriver.emit(name, module, keys);
+			}
+		}
+	}
+}
+
+int main(Vector<string> args) {
+	if (args.length < 1) {
+		print("usage: DxbcEmitterDriver MODULES [MODULE.ENTRY ...]");
+		return 2;
+	}
+	DxbcEmitterDriver.run(Path.readAll(args.get(0)), args.slice(1, args.length));
+	return 0;
+}

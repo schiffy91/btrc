@@ -516,7 +516,13 @@ def build_observer(tmp_path, frontend, target, sanitized):
     objects = compile_probe_units(
         target,
         directory,
-        [PROBE / "Observer.c", gpu / "DriverFront.c", gpu / "Vulkan/VulkanDriver.c", gpu / "Cuda/CudaDriver.c"],
+        [
+            PROBE / "Observer.c",
+            gpu / "DriverFront.c",
+            gpu / "D3D12/D3D12Driver.c",
+            gpu / "Vulkan/VulkanDriver.c",
+            gpu / "Cuda/CudaDriver.c",
+        ],
         [REPO / "src/runtime/gpu"],
         flags,
     )

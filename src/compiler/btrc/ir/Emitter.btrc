@@ -669,6 +669,7 @@ class CEmitter {
 		if (format == 2) { return "BTRC_GPU_PAYLOAD_METALLIB"; }
 		if (format == 3) { return "BTRC_GPU_PAYLOAD_SPIRV"; }
 		if (format == 4) { return "BTRC_GPU_PAYLOAD_PTX"; }
+		if (format == 6) { return "BTRC_GPU_PAYLOAD_DXBC"; }
 		return "BTRC_GPU_PAYLOAD_WGSL";
 	}
 

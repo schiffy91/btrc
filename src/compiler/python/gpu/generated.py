@@ -112,13 +112,14 @@ GPU_TARGET_ROWS: tuple[GeneratedGpuTargetRow, ...] = (
     GeneratedGpuTargetRow('spirv', 3, 'vulkan', 2),
     GeneratedGpuTargetRow('ptx', 4, 'cuda', 3),
     GeneratedGpuTargetRow('wgsl', 5, '', 0),
+    GeneratedGpuTargetRow('dxbc', 6, 'd3d12', 5),
 )
 
 GPU_PLATFORM_BACKEND_ROWS: tuple[GeneratedGpuPlatformBackendRow, ...] = (
     GeneratedGpuPlatformBackendRow('macos', 'metal', 'msl', ()),
     GeneratedGpuPlatformBackendRow('ios', 'metal', 'msl', ()),
     GeneratedGpuPlatformBackendRow('linux', 'vulkan', 'spirv', ()),
-    GeneratedGpuPlatformBackendRow('windows', 'vulkan', 'spirv', ()),
+    GeneratedGpuPlatformBackendRow('windows', 'd3d12', 'dxbc', ('spirv',)),
     GeneratedGpuPlatformBackendRow('android', 'vulkan', 'spirv', ()),
 )
 

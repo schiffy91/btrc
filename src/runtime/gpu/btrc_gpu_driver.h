@@ -10,7 +10,7 @@
  *      nothing else. Its public classes expose only opaque handles from
  *      here, through methods named `driver*` that exist for the compiler and
  *      for platform surface providers.
- *   3. Backends. Metal, Vulkan, CUDA and WebGPU each export one
+ *   3. Backends. Metal, Vulkan, CUDA, WebGPU and Direct3D 12 each export one
  *      `BtrcGpuDriver` table. The front (`btrc_gpu.c`) validates, selects a
  *      backend and forwards; a backend never sees an invalid argument.
  *
@@ -94,7 +94,8 @@ typedef enum BtrcGpuBackend {
     BTRC_GPU_BACKEND_METAL = 1,
     BTRC_GPU_BACKEND_VULKAN = 2,
     BTRC_GPU_BACKEND_CUDA = 3,
-    BTRC_GPU_BACKEND_WEBGPU = 4 /* a browser's navigator.gpu */
+    BTRC_GPU_BACKEND_WEBGPU = 4, /* a browser's navigator.gpu */
+    BTRC_GPU_BACKEND_D3D12 = 5   /* Direct3D 12; WARP when no hardware adapter opens */
 } BtrcGpuBackend;
 
 typedef enum BtrcGpuStatus {
@@ -157,7 +158,8 @@ typedef enum BtrcGpuPayloadFormat {
     BTRC_GPU_PAYLOAD_METALLIB = 2,   /* a compiled .metallib */
     BTRC_GPU_PAYLOAD_SPIRV = 3,      /* host-endian 32-bit words; size in bytes */
     BTRC_GPU_PAYLOAD_PTX = 4,        /* NUL-terminated PTX text */
-    BTRC_GPU_PAYLOAD_WGSL = 5        /* NUL-terminated WGSL text */
+    BTRC_GPU_PAYLOAD_WGSL = 5,       /* NUL-terminated WGSL text */
+    BTRC_GPU_PAYLOAD_DXBC = 6        /* a DXBC container, shader model 5.0; size in bytes */
 } BtrcGpuPayloadFormat;
 
 typedef enum BtrcGpuBindingKind {
@@ -365,7 +367,8 @@ typedef enum BtrcGpuSurfaceKind {
     BTRC_GPU_SURFACE_WAYLAND = 2,        /* first: wl_display*, second: wl_surface* */
     BTRC_GPU_SURFACE_ANDROID_WINDOW = 3, /* first: ANativeWindow* */
     BTRC_GPU_SURFACE_WIN32 = 4,          /* first: HINSTANCE, second: HWND */
-    BTRC_GPU_SURFACE_WEB_CANVAS = 5      /* first: const char*, the CSS selector of a <canvas> */
+    BTRC_GPU_SURFACE_WEB_CANVAS = 5,     /* first: const char*, the CSS selector of a <canvas> */
+    BTRC_GPU_SURFACE_COMPOSITION = 6     /* first: const BtrcGpuCompositionTarget* (Direct3D 12 only) */
 } BtrcGpuSurfaceKind;
 
 /* How a surface's pixels are encoded and which display primaries they name.
@@ -568,6 +571,23 @@ typedef struct BtrcGpuSurfaceSource {
     void* first;
     void* second;
 } BtrcGpuSurfaceSource;
+
+/* A composition swapchain's host: what BTRC_GPU_SURFACE_COMPOSITION names.
+ * The Direct3D 12 backend makes the swapchain with
+ * IDXGIFactory2::CreateSwapChainForComposition and hands it to `attach`,
+ * which sets it as the content of the host's visual: a DirectComposition
+ * IDCompositionVisual::SetContent followed by a commit, or WinUI's
+ * ISwapChainPanelNative::SetSwapChain. `swapChain` is an IDXGISwapChain1*,
+ * borrowed: the host adds its own reference if it keeps one. The backend
+ * calls `attach` once from `surface_configure` when the swapchain is made,
+ * again after any recreation, and with NULL from `surface_destroy`, so the
+ * host can drop the old content. `width` and `height` are the swapchain's
+ * pixels; the host scales its visual by its own DPI. The record and the
+ * context must outlive the surface. UI thread. */
+typedef struct BtrcGpuCompositionTarget {
+    void* context;
+    void (*attach)(void* context, void* swapChain, uint32_t width, uint32_t height);
+} BtrcGpuCompositionTarget;
 
 typedef struct BtrcGpuDeviceDescriptor {
     uint32_t backend;          /* BtrcGpuBackend; AUTO applies the platform order */
@@ -774,7 +794,7 @@ typedef void (*BtrcGpuHostRelease)(void* bytes, uint64_t size, void* context);
 typedef struct BtrcGpuDriver {
     uint32_t abi;     /* BTRC_GPU_DRIVER_ABI */
     uint32_t backend; /* BtrcGpuBackend */
-    const char* name; /* "metal", "vulkan", "cuda", "webgpu" */
+    const char* name; /* "metal", "vulkan", "cuda", "webgpu", "d3d12" */
 
     /* Whether the backend can open a device on this machine at all. Cheap
      * after the first call; loads the vendor library on first use. */
@@ -895,6 +915,7 @@ const BtrcGpuDriver* btrc_gpu_metal_driver(void);
 const BtrcGpuDriver* btrc_gpu_vulkan_driver(void);
 const BtrcGpuDriver* btrc_gpu_cuda_driver(void);
 const BtrcGpuDriver* btrc_gpu_webgpu_driver(void);
+const BtrcGpuDriver* btrc_gpu_d3d12_driver(void);
 /* ------------------------------------------------------------------ */
 /* The front: what Library.GPU binds                                   */
 /* ------------------------------------------------------------------ */

@@ -64,6 +64,12 @@ backend_value = 3
 name = "wgsl"
 format = 5
 
+[[targets]]
+name = "dxbc"
+format = 6
+backend = "d3d12"
+backend_value = 5
+
 # The default backend of each platform: what the driver front opens when
 # neither the device descriptor nor BTRC_GPU_BACKEND names one, and what
 # `--gpu-target auto` embeds. `runtime_targets` are embedded as well once
@@ -88,8 +94,8 @@ runtime_targets = []
 
 [[platform_backends]]
 platform = "windows"
-backend = "vulkan"
-runtime_targets = []
+backend = "d3d12"
+runtime_targets = ["spirv"]
 
 [[platform_backends]]
 platform = "android"

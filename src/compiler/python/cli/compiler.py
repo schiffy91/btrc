@@ -126,7 +126,7 @@ class CompilerCommand:
             "--gpu-target",
             action="append",
             metavar="LIST",
-            help="Shader payloads to embed: a comma-separated subset of msl, spirv, ptx and wgsl, "
+            help="Shader payloads to embed: a comma-separated subset of msl, spirv, ptx, wgsl and dxbc, "
             "or auto (default: the target platform's backends)",
         )
         parser.add_argument(

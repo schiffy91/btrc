@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
+from src.compiler.python.backend.dxbc_emitter import DxbcEmitter
 from src.compiler.python.backend.spirv_emitter import SpirvEmitter
 from src.compiler.python.ir.nodes import (
     IRGpuAccess,
@@ -108,10 +109,13 @@ class ShaderHeader:
         # probe writes uniform images and buffer elements by the IR layout.
         self._layouts: dict[str, int] = {}
 
-    def add(self, module: IRGpuModule, entry: IRGpuEntry, msl: str | None = None) -> ShaderHeader:
+    def add(
+        self, module: IRGpuModule, entry: IRGpuEntry, msl: str | None = None, *, dxbc: bool = False
+    ) -> ShaderHeader:
+        """Adds an entry; ``dxbc`` adds a DXBC payload after the SPIR-V one when DXBC can carry the entry."""
         assert entry.c_name not in self._names, f"two probe shaders are named {entry.c_name}"
         self._names.add(entry.c_name)
-        self._parts.append(self._entry(module, entry, msl))
+        self._parts.append(self._entry(module, entry, msl, dxbc))
         for index in entry.structs:
             struct = module.structs[index]
             values = {f"STRUCT_{struct.name}_{field.name}": field.offset for field in struct.fields}
@@ -201,7 +205,7 @@ class ShaderHeader:
         return f'    {{"{field_name}", {location}u, {format}, {offset}u, {buffer}u}},'
 
     @classmethod
-    def _entry(cls, module: IRGpuModule, entry: IRGpuEntry, msl: str | None) -> str:
+    def _entry(cls, module: IRGpuModule, entry: IRGpuEntry, msl: str | None, dxbc: bool = False) -> str:
         name = entry.c_name
         words = SpirvEmitter.emit(module, entry)
         lines: list[str] = []
@@ -221,6 +225,13 @@ class ShaderHeader:
             lines.append("    " + ", ".join(f"0x{word:08x}u" for word in words[start : start + 8]) + ",")
         lines.append("};")
         payloads.append(f'{{BTRC_GPU_PAYLOAD_SPIRV, 0u, {name}__spirv, sizeof {name}__spirv, "{entry.symbol}"}}')
+        if dxbc and DxbcEmitter.rejection(module, entry) is None:
+            container = DxbcEmitter.emit(module, entry)
+            lines.append(f"static const uint32_t {name}__dxbc[] = {{")
+            for start in range(0, len(container), 8):
+                lines.append("    " + ", ".join(f"0x{word:08x}u" for word in container[start : start + 8]) + ",")
+            lines.append("};")
+            payloads.append(f'{{BTRC_GPU_PAYLOAD_DXBC, 0u, {name}__dxbc, sizeof {name}__dxbc, "{entry.symbol}"}}')
         lines.append(f"static const BtrcGpuShaderPayload {name}__payloads[] = {{{', '.join(payloads)}}};")
         resources = sorted(entry.resources, key=lambda resource: resource.slot)
         if resources:
@@ -952,9 +963,14 @@ class KernelRunner:
         if ran.returncode == UNAVAILABLE:
             return None
         assert ran.returncode == 0 and ran.stdout.rstrip().endswith("DONE"), ran.stdout[-4000:] + ran.stderr[-4000:]
+        return self.parse(ran.stdout)
+
+    @classmethod
+    def parse(cls, stdout: str) -> dict[str, dict[int, bytes]]:
+        """A runner's printed outputs by kernel and slot; a skipped kernel has no entry."""
         outputs: dict[str, dict[int, bytes]] = {}
         name = ""
-        for line in ran.stdout.splitlines():
+        for line in stdout.splitlines():
             if line.startswith("KERNEL "):
                 name = line.split(" ", 1)[1]
                 outputs[name] = {}

@@ -1,10 +1,11 @@
 """Stage 6: the registry of the GPU shader emitters (docs/design/gpu-native.md, section 4.2).
 
-``GpuShaderEmitters`` is the only caller of the four emitters. ``CEmitter``
+``GpuShaderEmitters`` is the only caller of the five emitters. ``CEmitter``
 asks it for an entry's payloads and formats what it returns; the emitters
 format one entry of an ``IRGpuModule`` each and decide nothing. Which
 payloads an entry gets follows from the selected targets and the entry
-alone, in the order ``msl`` (or ``metallib``), ``spirv``, ``ptx``, ``wgsl``.
+alone, in the order ``msl`` (or ``metallib``), ``spirv``, ``ptx``, ``wgsl``,
+``dxbc``.
 
 ``GpuShaderEmitters`` in ``src/compiler/btrc/ir/gpu/Shaders.btrc`` is the
 same registry; the two select the same payloads and report the same errors.
@@ -28,7 +29,7 @@ class GpuShaderPayload:
     """One payload of one entry, as the C emitter embeds it."""
 
     format: int  # BtrcGpuPayloadFormat
-    suffix: str  # "msl", "metallib", "spirv", "ptx", "wgsl"
+    suffix: str  # "msl", "metallib", "spirv", "ptx", "wgsl", "dxbc"
     text: str | None = None
     words: tuple[int, ...] | None = None
     data: bytes | None = None
@@ -143,6 +144,19 @@ class GpuShaderEmitters:
             if target in self._explicit:
                 raise GpuTargetError(f"--gpu-target wgsl: {reason}")
             return False
+        if target == "dxbc":
+            from src.compiler.python.backend.dxbc_emitter import DxbcEmitter
+
+            if entry.stage in (IRGpuStage.POINTWISE, IRGpuStage.ELEMENT):
+                # Fused stages run through the front's fallback on Direct3D 12.
+                return False
+            reason = DxbcEmitter.rejection(module, entry)
+            if reason is None:
+                return True
+            # Beside other targets the entry runs on another backend, as with ptx.
+            if self._explicit == {"dxbc"}:
+                raise GpuTargetError(f"--gpu-target dxbc: {reason}")
+            return False
         return True
 
     # The source spelling of each scalar a D33 reason names.
@@ -221,6 +235,10 @@ class GpuShaderEmitters:
             from src.compiler.python.backend.ptx_emitter import PtxEmitter
 
             return GpuShaderPayload(format=row.format, suffix=target, text=PtxEmitter.emit(module, entry))
+        if target == "dxbc":
+            from src.compiler.python.backend.dxbc_emitter import DxbcEmitter
+
+            return GpuShaderPayload(format=row.format, suffix=target, words=tuple(DxbcEmitter.emit(module, entry)))
         from src.compiler.python.backend.wgsl_emitter import WgslEmitter
 
         return GpuShaderPayload(format=row.format, suffix=target, text=WgslEmitter.emit(module, entry))

@@ -2685,13 +2685,17 @@ def _corpus_gpu_target(operating_system: str | None = None) -> str:
 
     Linux and Windows hosts may open CUDA at run time (for example through
     ``GPUDevice.openForCompute()``), while ``--gpu-target auto`` embeds only
-    SPIR-V. Embed PTX alongside SPIR-V on Linux and Windows; leave other
-    targets on ``auto`` so Metal-only hosts and C-output parity stay unchanged.
+    the platform's own targets. Embed PTX alongside SPIR-V on Linux, and
+    DXBC (Direct3D 12, Windows' default backend), SPIR-V and PTX on Windows;
+    leave other targets on ``auto`` so Metal-only hosts and C-output parity
+    stay unchanged.
     """
     if operating_system is None:
         operating_system = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
-    if operating_system in ("linux", "windows"):
+    if operating_system == "linux":
         return "spirv,ptx"
+    if operating_system == "windows":
+        return "dxbc,spirv,ptx"
     return "auto"
 
 

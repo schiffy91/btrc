@@ -178,7 +178,7 @@ def test_python_corpus_runner_uses_the_strict_import_default(
     ("operating_system", "expected"),
     [
         ("linux", "spirv,ptx"),
-        ("windows", "spirv,ptx"),
+        ("windows", "dxbc,spirv,ptx"),
         ("macos", "auto"),
         ("ios", "auto"),
         ("android", "auto"),

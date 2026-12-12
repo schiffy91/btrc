@@ -7,9 +7,11 @@
  * which defines the shader descriptors (each with an MSL and a SPIR-V
  * payload) and one RunnerKernel per entry: its dispatch extent, the scalar
  * leaves of its uniform block and of each buffer's element, and the
- * textures it binds. Then
+ * textures it binds. Built on Windows with
+ * src/stdlib/GPU/D3D12/D3D12Driver.c and DXBC payloads as well, it also runs
+ * Direct3D 12 (docs/design/gpu-d3d12.md, section 8). Then
  *
- *   runner <metal|vulkan>
+ *   runner <metal|vulkan|d3d12>
  *
  * runs every kernel and prints, per kernel, "KERNEL <name>" and one
  * "OUT <slot> <hex bytes>" line per buffer or storage texture it writes,
@@ -312,7 +314,7 @@ static void run(const RunnerKernel* kernel, uint32_t seed) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        fprintf(stderr, "usage: %s <metal|vulkan>\n", argv[0]);
+        fprintf(stderr, "usage: %s <metal|vulkan|d3d12>\n", argv[0]);
         return 2;
     }
     if (strcmp(argv[1], "vulkan") == 0) {
@@ -320,6 +322,10 @@ int main(int argc, char** argv) {
 #if defined(__APPLE__)
     } else if (strcmp(argv[1], "metal") == 0) {
         gpu = btrc_gpu_metal_driver();
+#endif
+#if defined(_WIN32)
+    } else if (strcmp(argv[1], "d3d12") == 0) {
+        gpu = btrc_gpu_d3d12_driver();
 #endif
     } else {
         fprintf(stderr, "no backend %s here\n", argv[1]);

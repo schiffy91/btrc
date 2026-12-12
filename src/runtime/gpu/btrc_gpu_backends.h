@@ -53,6 +53,9 @@
 /* Milestone 2 (src/stdlib/GPU/Web/WebGPUDriver.c, btrc_gpu_webgpu_driver). */
 #define BTRC_GPU_HAVE_WEBGPU 1
 
+/* Milestone 2 (src/stdlib/GPU/D3D12/D3D12Driver.c, btrc_gpu_d3d12_driver). */
+#define BTRC_GPU_HAVE_D3D12 1
+
 /* ---- Rows: a backend that is absent contributes nothing -------------- */
 
 #if BTRC_GPU_HAVE_METAL
@@ -79,6 +82,12 @@
 #define BTRC_GPU_ROW_WEBGPU
 #endif
 
+#if BTRC_GPU_HAVE_D3D12
+#define BTRC_GPU_ROW_D3D12 btrc_gpu_d3d12_driver,
+#else
+#define BTRC_GPU_ROW_D3D12
+#endif
+
 /* Vulkan on an Apple host exists only as a test tool (MoltenVK in the Darwin
  * dev shell): a build that defines BTRC_GPU_VULKAN_ON_APPLE and compiles the
  * Vulkan translation unit gets it as the last, never-default row. */
@@ -101,8 +110,12 @@
 #elif defined(__EMSCRIPTEN__)
 /* A browser: WebGPU. */
 #define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_WEBGPU
+#elif defined(_WIN32)
+/* Windows: Direct3D 12, then Vulkan by explicit choice or when Direct3D 12
+ * opens no device, then CUDA. */
+#define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_D3D12 BTRC_GPU_ROW_VULKAN BTRC_GPU_ROW_CUDA
 #else
-/* Linux and Windows: Vulkan, CUDA. */
+/* Linux: Vulkan, CUDA. */
 #define BTRC_GPU_PLATFORM_BACKENDS BTRC_GPU_ROW_VULKAN BTRC_GPU_ROW_CUDA
 #endif
 

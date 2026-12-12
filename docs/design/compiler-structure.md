@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 122 production Python compiler files and 125
+normative inventory is exactly 124 production Python compiler files and 127
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 122 production `.py` files:
+The Python compiler contains exactly 124 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -247,6 +247,7 @@ src/compiler/python/
   backend/
     __init__.py
     c_emitter.py                 # CEmitter
+    dxbc_emitter.py              # DxbcEmitter
     gpu_cpu_c_emitter.py         # GpuCpuStageCEmitter
     gpu_shaders.py               # shader target selection and payload collection
     msl_emitter.py               # MslEmitter
@@ -284,7 +285,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 125 `.btrc` files: 122
+The self-hosted compiler contains exactly 127 `.btrc` files: 124
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -451,6 +452,7 @@ src/compiler/btrc/
       Msl.btrc                     # GpuMslEmitter
       Ptx.btrc                     # GpuPtxEmitter
       Spirv.btrc                   # GpuSpirvEmitter
+      Dxbc.btrc                    # GpuDxbcEmitter
 
     optimization/
       ArcElision.btrc              # ArcElisionPass
