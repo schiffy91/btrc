@@ -168,6 +168,25 @@ def test_a_new_link_record_is_reported_with_module_target_and_dependency(
     assert all(problem.startswith("third-party requirement: module Crypto/Hash/SHA256") for problem in problems)
 
 
+def test_a_toolkit_modules_records_and_sources_count_under_the_toolkit_on_its_systems(tmp_path: Path) -> None:
+    stdlib, runtime = _copy(tmp_path)
+    package = stdlib / "Crypto" / "Hash"
+    (package / "Toolkits" / "Widgets").mkdir(parents=True)
+    (package / "Toolkits" / "Widgets" / "Widgets.c").write_text("#include <widgets/widgets.h>\n")
+    manifest = package / "btrc.toml"
+    manifest.write_text(
+        manifest.read_text()
+        + '\n[[native.toolkits]]\nname = "widgets"\nos = ["linux"]\nmodules = ["SHA256"]\n'
+        + 'sources = ["Toolkits/Widgets/Widgets.c"]\npkg-config = ["widgets"]\n'
+    )
+    problems = DependencyAudit(stdlib=stdlib, runtime=runtime).check()
+    toolkit = "third-party requirement: module Crypto/Hash/Toolkits/widgets on target linux-"
+    assert problems
+    assert all(problem.startswith(toolkit) for problem in problems), problems
+    assert any("(pkg-config widgets" in problem for problem in problems), problems
+    assert any("(headers widgets/widgets.h" in problem for problem in problems), problems
+
+
 def test_a_header_load_launch_and_bundled_notice_are_each_reported(tmp_path: Path) -> None:
     stdlib, runtime = _copy(tmp_path)
     header = stdlib / "Crypto" / "Hash" / "Apple" / "CommonDigest.h"

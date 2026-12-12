@@ -14,9 +14,11 @@
 # the modules and systems the row names.
 schema = 1
 
-# ISO C, in every toolchain's own headers.
+# ISO C, and the ISO C++ headers the C++ sources use, in every toolchain's
+# own headers.
 [supplied.common]
 headers = [
+	"atomic",
 	"assert.h", "ctype.h", "errno.h", "float.h", "inttypes.h", "limits.h", "locale.h", "math.h",
 	"setjmp.h", "signal.h", "stdalign.h", "stdarg.h", "stdatomic.h", "stdbool.h", "stddef.h",
 	"stdint.h", "stdio.h", "stdlib.h", "stdnoreturn.h", "string.h", "time.h", "wchar.h", "wctype.h",
@@ -281,8 +283,20 @@ binaries = ["libfreetype.so*"]
 [[dependencies]]
 name = "GTK 4"
 pkg-config = ["gtk4", "gtk4-wayland", "gtk4-x11"]
-headers = ["gtk/*", "gdk/*", "glib.h", "glib/*", "gio/*", "glib-object.h", "pango/pangocairo.h", "cairo-ft.h"]
+headers = ["gtk/*", "gdk/*", "glib.h", "glib/*", "glib-unix.h", "gio/*", "glib-object.h", "pango/pangocairo.h", "cairo-ft.h"]
 binaries = ["libgtk-4.so*", "libglib-2.0.so*", "libgobject-2.0.so*", "libgio-2.0.so*", "libcairo*.so*", "libpango*.so*", "libgdk_pixbuf*.so*", "libgraphene*.so*", "libharfbuzz*.so*"]
+
+[[dependencies]]
+name = "libadwaita"
+pkg-config = ["libadwaita-1"]
+headers = ["adwaita.h"]
+binaries = ["libadwaita-1.so*"]
+
+[[dependencies]]
+name = "Qt 6"
+pkg-config = ["Qt6Widgets", "Qt6Gui", "Qt6Core"]
+headers = ["QtCore/*", "QtGui/*", "QtWidgets/*"]
+binaries = ["libQt6*.so*"]
 
 [[dependencies]]
 name = "WebKitGTK"
@@ -398,6 +412,16 @@ license = "MIT, as the rest of btrc (LICENSE)"
 files = ["src/stdlib/UI/Icons/IconSymbols.btrc"]
 
 [[decisions]]
+title = "Native toolkits on Linux (GTK 4 and Qt 6)"
+text = """
+Native UI on Linux offers the desktop's own toolkits besides the first-party wayland
+one: a gtk module over GTK 4 and libadwaita and a qt module over Qt 6 Widgets. Each is a
+separate library behind the toolkit seam (docs/design/native-and-themed-ui.md section 8),
+built beside a program where the host has the packages and loaded only when chosen. A
+program that does not choose one requires neither.
+"""
+
+[[decisions]]
 title = "A web view on Linux (WebKitGTK)"
 text = """
 Move the Linux embedded web view into an optional WebKitGTK-backed package. Preserve
@@ -432,6 +456,36 @@ cryptography (Library.Crypto) and the Linux CA store, with no curl fallback.
 Certificate/hostname verification, protocol interoperability, alert handling, and
 DoS bounds are hardened per independent security review (docs/design/linux-tls-security-review.md).
 """
+
+[[pending]]
+dependency = "GTK 4"
+module = "UI/Native/Toolkits/gtk"
+os = ["linux"]
+resolution = "The gtk toolkit module, a library of its own that a program loads only when BTRC_UI_TOOLKIT or the automatic choice picks it (docs/design/native-and-themed-ui.md 8.5); the linked-in wayland toolkit needs none of it"
+
+[[pending]]
+dependency = "libadwaita"
+module = "UI/Native/Toolkits/gtk"
+os = ["linux"]
+resolution = "The gtk toolkit module's windows, header bars and alerts; loaded with that module only"
+
+[[pending]]
+dependency = "libwayland-client"
+module = "UI/Native/Toolkits/gtk"
+os = ["linux"]
+resolution = "The gtk toolkit module's GPU subsurfaces on the toolkit's own Wayland connection; loaded with that module only"
+
+[[pending]]
+dependency = "Qt 6"
+module = "UI/Native/Toolkits/qt"
+os = ["linux"]
+resolution = "The qt toolkit module, a library of its own that a program loads only when BTRC_UI_TOOLKIT or the automatic choice picks it (docs/design/native-and-themed-ui.md 8.5); the linked-in wayland toolkit needs none of it"
+
+[[pending]]
+dependency = "libwayland-client"
+module = "UI/Native/Toolkits/qt"
+os = ["linux"]
+resolution = "The qt toolkit module's GPU subsurfaces and portal exports on Qt's Wayland connection; loaded with that module only"
 
 [[pending]]
 dependency = "WebKitGTK"
