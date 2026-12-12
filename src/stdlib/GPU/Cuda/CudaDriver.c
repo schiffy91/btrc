@@ -2447,6 +2447,8 @@ static const BtrcGpuDriver cudaDriver = {
     .surface_destroy = cudaSurfaceDestroy,
     .blas_gemm = cudaBlasGemm,
         .fused_pipeline_create = cudaFusedPipelineCreate,
+    /* Compute only: no images to import. */
+    .texture_import_dmabuf = NULL,
 };
 
 

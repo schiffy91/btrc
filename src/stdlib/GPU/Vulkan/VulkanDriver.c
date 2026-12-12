@@ -2492,6 +2492,8 @@ static const BtrcGpuDriver bvk_driver = {
     .surface_capabilities = bvk_surface_capabilities,
 #if defined(__linux__) && !defined(__ANDROID__)
     .texture_import_dmabuf = bvk_texture_import_dmabuf,
+#else
+    .texture_import_dmabuf = NULL,
 #endif
 };
 
