@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -268,7 +269,13 @@ def test_complete_build_measurement_includes_every_unit_and_mode(tmp_path, reque
             assert unit["dependency_scan_s"] >= 0.0 and unit["cache_validation_s"] >= 0.0
         if run["scenario"] == "cold":
             assert operations["compiled_units"] == len(operations["units"])
-            assert operations["cache_misses"] == {"missing-entry": len(operations["units"])}
+            # An observed compile has no direct record yet. A preprocessing
+            # scan already knows its key and reports a missing object.
+            expected = Counter(
+                "unrecorded" if unit["preprocessing_status"] == "observed" else "missing-entry"
+                for unit in operations["units"]
+            )
+            assert operations["cache_misses"] == expected
             assert run["end_to_end_s"] >= run["measurement"]["wall_s"]
         else:
             assert operations["compiled_units"] == 0
