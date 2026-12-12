@@ -1,6 +1,6 @@
 /* The dispatcher (Shim/ShimDispatch.c) against a fake linked-in toolkit and
  * the modules ToolkitModule.c builds, found through BTRC_UI_TOOLKIT_PATH.
- * Run as `ToolkitDispatch choose` or `ToolkitDispatch init`. */
+ * Run as `ToolkitDispatch choose`, `init` or `first`. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +18,8 @@ const BtrcShimToolkit btrcShimBuiltinToolkit = {
 	.canvas = &fakeCanvas,
 	.material = NULL,
 	.sharedFrame = &fakeSharedFrame,
+	.external = NULL,
+	.portal = &fakePortal,
 };
 
 static int failures = 0;
@@ -64,6 +66,10 @@ static int choose(void) {
 	btrcShimCanvasBegin(NULL);
 	expect(btrcShimFrameCreate(1u) == NULL && strcmp(btrcShimFrameTransport(), "") == 0, "an absent shared frame family creates nothing");
 	expect(btrcShimMaterialLimitation() == NULL, "a present family forwards");
+	expect(btrcShimToolkitHas("external") && !btrcShimToolkitHas("portal"), "appended families are reported");
+	expect(btrcShimPortalExport(NULL) == NULL && btrcShimPortalIdentifier(NULL) == NULL, "an absent portal family names no window");
+	btrcShimPortalRelease(NULL);
+	expect(btrcShimExternalState(NULL) != NULL, "a present appended family forwards");
 	puts("PASS: absent optional families answer null, false or empty");
 	return failures == 0 ? 0 : 1;
 }
@@ -78,9 +84,20 @@ static int initialize(void) {
 	return failures == 0 ? 0 : 1;
 }
 
+/* A module built when the table ended at sharedFrame. */
+static int firstLayout(void) {
+	expect(btrcShimToolkitUse("first"), "a table of version 1's first layout is chosen");
+	expect(!btrcShimToolkitHas("external") && !btrcShimToolkitHas("portal"), "members past its size are absent");
+	int before = fakeCalls;
+	expect(btrcShimExternalCreate(1u, NULL, NULL) == NULL && !btrcShimExternalAdoptWidget(NULL, NULL) && fakeCalls == before, "an absent appended family creates nothing");
+	puts("PASS: a table of version 1's first layout keeps working");
+	return failures == 0 ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
 	if (argc == 2 && strcmp(argv[1], "choose") == 0) { return choose(); }
 	if (argc == 2 && strcmp(argv[1], "init") == 0) { return initialize(); }
-	fprintf(stderr, "usage: ToolkitDispatch choose|init\n");
+	if (argc == 2 && strcmp(argv[1], "first") == 0) { return firstLayout(); }
+	fprintf(stderr, "usage: ToolkitDispatch choose|init|first\n");
 	return 2;
 }

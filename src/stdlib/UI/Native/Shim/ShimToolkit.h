@@ -29,10 +29,17 @@
  * family must set every member. Later versions only append members and
  * families, so a provider built against an older version keeps working.
  *
+ * The table grows only at its end. A toolkit built before a member was
+ * appended has a shorter table; the dispatcher reads its size and treats
+ * every member past it as an absent optional family. A family record grows
+ * the same way, and a present family must be at least as long as this
+ * program's record for it.
+ *
  * Each list is an X-macro: F(return type, function, member, parameters,
  * arguments) for a function that returns a value and V(function, member,
  * parameters, arguments) for one that returns nothing. */
 #include <stdbool.h>
+#include <stddef.h>
 #include "Shim.h"
 #include "ShimControls.h"
 #include "ShimSurface.h"
@@ -40,6 +47,8 @@
 #include "Material.h"
 #include "SharedFrame.h"
 #include "Menu.h"
+#include "ShimExternal.h"
+#include "ShimPortal.h"
 
 #define BTRC_SHIM_TOOLKIT_ABI 1u
 
@@ -235,6 +244,23 @@
 	F(int, btrcShimFrameWidth, frameWidth, (BtrcShimControl* control), (control)) \
 	F(int, btrcShimFrameHeight, frameHeight, (BtrcShimControl* control), (control))
 
+/* Controls another library draws, such as the embedded web engine
+ * (ShimExternal.h). Optional; appended after ABI version 1's first layout. */
+#define BTRC_SHIM_EXTERNAL(F, V) \
+	F(BtrcShimControl*, btrcShimExternalCreate, externalCreate, (unsigned int id, void* state, const BtrcShimExternalMethods* methods), (id, state, methods)) \
+	F(void*, btrcShimExternalState, externalState, (BtrcShimControl* control), (control)) \
+	V(btrcShimExternalMarkDirty, externalMarkDirty, (BtrcShimControl* control), (control)) \
+	V(btrcShimExternalPushText, externalPushText, (BtrcShimControl* control, unsigned int type, int data, const char* text), (control, type, data, text)) \
+	V(btrcShimExternalRegisterPoller, externalRegisterPoller, (int (*poll)(void* context), void* context), (poll, context)) \
+	F(bool, btrcShimExternalAdoptWidget, externalAdoptWidget, (BtrcShimControl* control, void* widget), (control, widget))
+
+/* A window named for the desktop portal's dialogs (ShimPortal.h). Optional;
+ * appended after ABI version 1's first layout. */
+#define BTRC_SHIM_PORTAL(F, V) \
+	F(BtrcShimWindowExport*, btrcShimPortalExport, portalExport, (BtrcShimWindow* window), (window)) \
+	F(const char*, btrcShimPortalIdentifier, portalIdentifier, (BtrcShimWindowExport* exported), (exported)) \
+	V(btrcShimPortalRelease, portalRelease, (BtrcShimWindowExport* exported), (exported))
+
 #define BTRC_SHIM_MEMBER(type, function, member, parameters, arguments) type (*member) parameters;
 #define BTRC_SHIM_VOID_MEMBER(function, member, parameters, arguments) void (*member) parameters;
 
@@ -268,6 +294,16 @@ typedef struct BtrcShimSharedFrameFamily {
 	BTRC_SHIM_SHARED_FRAME(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
 } BtrcShimSharedFrameFamily;
 
+typedef struct BtrcShimExternalFamily {
+	unsigned int size;
+	BTRC_SHIM_EXTERNAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimExternalFamily;
+
+typedef struct BtrcShimPortalFamily {
+	unsigned int size;
+	BTRC_SHIM_PORTAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimPortalFamily;
+
 /* One toolkit. */
 typedef struct BtrcShimToolkit {
 	/* sizeof(BtrcShimToolkit) as the provider was built. */
@@ -290,7 +326,15 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimCanvasFamily* canvas;
 	const BtrcShimMaterialFamily* material;
 	const BtrcShimSharedFrameFamily* sharedFrame;
+	/* Optional, appended to version 1: a table whose size ends before one of
+	 * these was built without it, and the family counts as absent. */
+	const BtrcShimExternalFamily* external;
+	const BtrcShimPortalFamily* portal;
 } BtrcShimToolkit;
+
+/* The size of version 1's first table, which ended at sharedFrame. A table
+ * at least this long is accepted; members past its size are absent. */
+#define BTRC_SHIM_TOOLKIT_V1_SIZE ((unsigned int)offsetof(BtrcShimToolkit, external))
 
 /* What a toolkit module exports. */
 typedef const BtrcShimToolkit* (*BtrcShimToolkitEntryFn)(unsigned int abiVersion);

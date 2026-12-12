@@ -318,12 +318,15 @@ executable. Modules that use C++ (Qt, WinUI) keep C++ inside the module and
 export only the C entry.
 
 Linux's own BTRC services that speak to Wayland directly (AT-SPI for drawn
-content, the Unicode text input, the alert, the portal's window parent and
-`LinuxSharedFrameView`) run only when the chosen toolkit is the linked-in
-one; under `qt` or `gtk` the toolkit provides them, and alerts go through
-`btrcShimWindowShowMessage`. The web view, which places WebKitGTK or
-WebView2 through the linked-in toolkit's controls, reports itself
-unavailable under any other toolkit until that toolkit brings a web family.
+content, the Unicode text input, the alert and `LinuxSharedFrameView`) run
+only when the chosen toolkit is the linked-in one; under `qt` or `gtk` the
+toolkit provides them: its own AT-SPI bridge, its input method support, and
+alerts through `btrcShimWindowShowMessage`. Two services reach every
+toolkit through optional families (8.3): the portal's parent window
+(`Linux/PortalParent.c` asks the `portal` family) and the web view
+(`WebView/Linux/GtkWeb.c` is an `external` control, which GTK adopts as a
+widget and the other toolkits have WebKitGTK paint). A shared frame view
+under `qt` or `gtk` is that toolkit's `sharedFrame` family.
 
 ### 8.2 Selection rule
 
@@ -382,8 +385,18 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimCanvasFamily* canvas;           /* Canvas2D.h */
 	const BtrcShimMaterialFamily* material;       /* Material.h */
 	const BtrcShimSharedFrameFamily* sharedFrame; /* SharedFrame.h */
+	/* Appended within version 1; a table that ends before them has neither. */
+	const BtrcShimExternalFamily* external;       /* ShimExternal.h */
+	const BtrcShimPortalFamily* portal;           /* ShimPortal.h */
 } BtrcShimToolkit;
 ```
+
+`external` and `portal` were appended after the first modules were
+written. The table's `size` says whether a provider has them: the
+dispatcher accepts any table at least `BTRC_SHIM_TOOLKIT_V1_SIZE` long
+(the table up to `sharedFrame`) and treats the members a shorter table
+lacks as absent, so a module built before the append still loads and the
+ABI version stays 1.
 
 The family members are the existing functions; their contracts stay the
 comments on their declarations. The dispatcher rejects a table whose
@@ -391,8 +404,10 @@ version, name or required members do not check out, and answers for an
 absent optional family: creators return null, queries false, zero or an
 empty string, and `btrcShimMaterialLimitation` says which toolkit lacks
 material views. `btrcShimToolkitHas(family)` tells BTRC which optional
-families the chosen toolkit has. `wayland` fills `canvas` and `material`;
-`win32` fills `canvas` and `sharedFrame`.
+families the chosen toolkit has. `wayland` fills `canvas`, `material`,
+`external` and `portal` (its shared frame view is `LinuxSharedFrameView`,
+which needs no family); `win32` fills `canvas` and `sharedFrame`; `gtk` and
+`qt` fill every optional family but `material` (8.5).
 
 The families below come in later ABI versions, appended after
 `sharedFrame`, each optional, as the toolkits and the prefab components
@@ -497,3 +512,66 @@ families need (toolbar, split, table, popover and the rest of 8.3), owns
 one module directory, `src/stdlib/UI/Native/Toolkits/{Qt,GTK,WinUI}/`, or
 the existing `Windows/` sources for Win32's new families, and needs nothing
 else from the others.
+
+### 8.5 The Linux toolkit modules
+
+Both modules live in `src/stdlib/UI/Native/Toolkits/` and are declared
+by `[[native.toolkits]]` entries in `src/stdlib/UI/Native/btrc.toml`, so
+the link plan builds `libbtrc-toolkit-gtk.so` and `libbtrc-toolkit-qt.so`
+beside every Linux program whose host has the packages (`gtk4`,
+`libadwaita-1` and `wayland-client` for GTK; `Qt6Widgets` and
+`wayland-client` for Qt, plus `qtwayland` at run time). The development
+shell `nix develop .#embedded-web` has all of them. Each module exports
+only `btrcShimToolkitEntry`; the shared drawing list (`Canvas2DList.c`)
+and the dma-buf receiver (`Linux/DmaBufReceiver.c`) are compiled into each
+module with hidden visibility, and both files build as C11 and as C++20
+for that reason.
+
+`gtk` is C11 against GTK 4 and libadwaita. A window is an `AdwWindow`
+with an `AdwHeaderBar` over an `AdwToastOverlay` holding the content, a
+fixed-position canvas in which BTRC places controls. ABI version 1 has no
+toast, sidebar or navigation calls, so the overlay waits for a toast family
+and `AdwNavigationSplitView` for the split family of 8.3. `qt` is C++20 against
+Qt 6 Widgets with no moc: a window is a `QMainWindow` whose central widget
+is the content. Neither restyles a control: GTK's controls take
+libadwaita's stylesheet and Qt's take the desktop's style (Breeze under
+Plasma), and both follow the desktop's dark preference unless BTRC asks
+for one.
+
+| Shim area | `gtk` | `qt` |
+| --- | --- | --- |
+| Windows | `AdwWindow`, header bar, sheets as modal transient windows, full screen | `QMainWindow`, sheets as window-modal dialogs, full screen (other modes refused) |
+| Buttons, labels, fields | `GtkButton`, `GtkLabel`, `GtkEntry` with its input method context | `QPushButton`, `QLabel`, `QLineEdit` with its input method support |
+| Slider, select, levels | `GtkScale`, a `GtkMenuButton` with a list popover (BTRC chooses what it shows), `GtkLevelBar`, `AdwSpinner` | `QSlider`, `QComboBox`, `QProgressBar` (a busy bar is the spinner) |
+| Scroll bars | `GtkScrollbar`; drawn views get the toolkit's kinetic scroll deltas | `QScrollBar`; drawn views get Qt's pixel deltas |
+| Menus | `GMenu` models in a primary `GtkMenuButton` and `GtkPopoverMenu`, shortcuts through a `GtkShortcutController` | `QMenuBar` and `QMenu`, shortcuts as `QKeySequence` |
+| Alerts, prompts | `AdwAlertDialog` | `QMessageBox`, `QInputDialog` |
+| File and folder choosers | BTRC's portal pickers, parented through the `portal` family; `GtkFileDialog` for the shim's own dialog calls | BTRC's portal pickers, parented through the `portal` family; `QFileDialog` for the shim's own dialog calls |
+| GPU views | a Wayland subsurface below the toplevel (`Surface.c`) | a Wayland subsurface below the toplevel (`Wayland.cpp`), Qt on its Wayland platform only |
+| `canvas` | cairo | `QPainter` |
+| `sharedFrame` | dma-bufs shown as `GdkDmabufTexture`s in a `GtkGraphicsOffload`, zero copy | linear 32-bit dma-bufs mapped and copied into a `QImage` |
+| `external` (web view) | adopts WebKitGTK's own `WebKitWebView` | WebKitGTK renders offscreen and paints; Qt forwards input |
+| `portal` | `gdk_wayland_toplevel_export_handle`, or the X11 window id | `zxdg_exporter_v2` on Qt's connection, or the X11 window id |
+| Accessibility | GTK's AT-SPI bridge | Qt's AT-SPI bridge |
+| Tray | the toolkit-independent StatusNotifierItem (`Tray/Linux`) | the same |
+
+Neither module has `material`: GTK and Qt Widgets cannot blur what lies
+behind a widget. Toolbars, split views, tables and tabs are not in ABI
+version 1 (8.3 lists them as later families), so neither module builds
+them yet; the mappings in 8.3 name the widgets they will use. Qt has no
+web engine of its own that is not a large new dependency (QtWebEngine
+brings Chromium), so the Qt module shows WebKitGTK through `external`.
+
+Under `BTRC_UI_TOOLKIT=gtk` and `BTRC_UI_TOOLKIT=qt` in the headless Wayland
+session, each module passes 181 of the driver's 185 tests (every case through
+both compilers, plain and sanitized). The four left are `picker.directory`, which times out waiting for the
+portal's chooser in that session under every toolkit, the linked-in
+`wayland` one included.
+
+Three behaviours of the modules come from the suite. GTK reports pointer
+positions rounded to Wayland's 1/256 of a point, because its float
+transform otherwise turns a whole position into one a hair below it. Qt's
+select opens its list on a click rather than on the press, as GTK's does,
+since Qt closes a list opened by a press when a held button comes up
+outside it. And a control keeps the keyboard, as far as BTRC hears, while
+its own popup has it.

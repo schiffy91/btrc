@@ -1,3 +1,5 @@
+/* Plain C11 that also compiles as C++, so a toolkit module written in C++
+ * builds it into itself (Toolkits/Qt/Drawing.cpp). */
 #include "Canvas2DList.h"
 
 #include <math.h>
@@ -15,7 +17,7 @@ void btrcCanvasListNumber(BtrcCanvasList *list, double value) {
 	if (list->refused) { return; }
 	if (list->count == list->capacity) {
 		int capacity = list->capacity ? list->capacity * 2 : 256;
-		double *grown = list->count < BTRC_CANVAS_NUMBER_LIMIT ? realloc(list->numbers, (size_t)capacity * sizeof *grown) : NULL;
+		double *grown = list->count < BTRC_CANVAS_NUMBER_LIMIT ? (double *)realloc(list->numbers, (size_t)capacity * sizeof *grown) : NULL;
 		if (!grown) { list->refused = true; return; }
 		list->numbers = grown;
 		list->capacity = capacity;
@@ -28,10 +30,11 @@ void btrcCanvasListImage(BtrcCanvasList *list, const unsigned char *rgba, int wi
 	if (list->refused) { return; }
 	if (!rgba || width <= 0 || height <= 0 || width > 16384 || height > 16384 || list->imageCount == BTRC_CANVAS_IMAGE_LIMIT) { list->refused = true; return; }
 	size_t length = (size_t)width * (size_t)height * 4u;
-	unsigned char *copy = malloc(length);
+	unsigned char *copy = (unsigned char *)malloc(length);
 	if (!copy) { list->refused = true; return; }
 	memcpy(copy, rgba, length);
-	list->images[list->imageCount++] = (BtrcCanvasImage){copy, width, height};
+	BtrcCanvasImage image = {copy, width, height};
+	list->images[list->imageCount++] = image;
 }
 
 /* A cursor over the numbers that refuses to read past the end. */
@@ -77,14 +80,16 @@ static bool takePath(Reader *reader, BtrcCanvasShape *shape) {
 		if (points < 0 || points > count - at - 1 || (at == 0 && code != BTRC_CANVAS_MOVE)) { reader->bad = true; return false; }
 		at += 1 + points;
 	}
-	*shape = (BtrcCanvasShape){.kind = BTRC_CANVAS_PATH, .steps = steps, .stepCount = count};
+	BtrcCanvasShape path = {BTRC_CANVAS_PATH, 0.0, 0.0, 0.0, 0.0, 0.0, steps, count};
+	*shape = path;
 	return true;
 }
 
 static bool takeBox(Reader *reader, bool rounded, BtrcCanvasShape *shape) {
 	const double *box = take(reader, rounded ? 5 : 4);
 	if (!box || box[2] < 0.0 || box[3] < 0.0 || (rounded && box[4] < 0.0)) { reader->bad = true; return false; }
-	*shape = (BtrcCanvasShape){.kind = rounded ? BTRC_CANVAS_ROUNDED_RECT : BTRC_CANVAS_RECT, .x = box[0], .y = box[1], .width = box[2], .height = box[3]};
+	BtrcCanvasShape boxed = {rounded ? BTRC_CANVAS_ROUNDED_RECT : BTRC_CANVAS_RECT, box[0], box[1], box[2], box[3], 0.0, NULL, 0};
+	*shape = boxed;
 	if (rounded) {
 		double limit = (box[2] < box[3] ? box[2] : box[3]) / 2.0;
 		shape->radius = box[4] < limit ? box[4] : limit;

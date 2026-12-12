@@ -30,8 +30,10 @@ FAMILIES = {
     "CANVAS": ("Canvas2D.h",),
     "MATERIAL": ("Material.h",),
     "SHARED_FRAME": ("SharedFrame.h",),
+    "EXTERNAL": ("ShimExternal.h",),
+    "PORTAL": ("ShimPortal.h",),
 }
-OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME")
+OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "EXTERNAL", "PORTAL")
 # Shim/Menu.c builds menus the same way for every toolkit.
 GENERIC = {"btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuDestroy"}
 # The directories whose sources make up a linked-in toolkit.
@@ -142,6 +144,7 @@ def dispatcher(tmp_path_factory):
         ("notable", "notable", 4),
         ("short", "short", 5),
         ("renamed", "good", 0),
+        ("first", "first", 6),
     )
     for file, name, variant in variants:
         subprocess.run(
@@ -192,3 +195,9 @@ def test_dispatcher_init_takes_the_linked_in_toolkit(dispatcher):
     result = run(dispatcher, "init")
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["PASS: init without a choice takes the linked-in toolkit"]
+
+
+def test_dispatcher_keeps_a_table_of_the_first_layout(dispatcher):
+    result = run(dispatcher, "first", str(dispatcher.parent))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PASS: a table of version 1's first layout keeps working"]

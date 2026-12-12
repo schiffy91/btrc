@@ -23,7 +23,7 @@ import ./WaylandUnicode.btrc;
  * text layout and AT-SPI accessibility and shows its own alerts; Qt and GTK
  * bring their own, so under them only the shared font support is
  * installed. File and folder choosers go through the desktop portal for
- * every toolkit, parented to the window only under Wayland's. */
+ * every toolkit, parented to the window by the toolkit's portal family. */
 
 class ShimFeatures {
 	class bool fieldUsesWindowInput() { return ShimToolkits.firstParty(); }

@@ -695,7 +695,7 @@ BtrcLinuxFrameView *btrcLinuxFrameCreate(unsigned id) {
     view->id = id;
     view->next = views;
     views = view;
-    if (!pumping) { btrcExternalControlRegisterPoller(pump, NULL); pumping = true; }
+    if (!pumping) { btrcShimExternalRegisterPoller(pump, NULL); pumping = true; }
     return view;
 }
 

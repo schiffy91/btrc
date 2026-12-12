@@ -59,9 +59,16 @@ BTRC_SHIM_FAMILY_CHECKER(ShimSurfaceFamily, BTRC_SHIM_SURFACE)
 BTRC_SHIM_FAMILY_CHECKER(ShimCanvasFamily, BTRC_SHIM_CANVAS)
 BTRC_SHIM_FAMILY_CHECKER(ShimMaterialFamily, BTRC_SHIM_MATERIAL)
 BTRC_SHIM_FAMILY_CHECKER(ShimSharedFrameFamily, BTRC_SHIM_SHARED_FRAME)
+BTRC_SHIM_FAMILY_CHECKER(ShimExternalFamily, BTRC_SHIM_EXTERNAL)
+BTRC_SHIM_FAMILY_CHECKER(ShimPortalFamily, BTRC_SHIM_PORTAL)
+
+/* A member appended after version 1's first layout, or null when the
+ * table was built before it. */
+#define BTRC_SHIM_APPENDED(toolkit, member) \
+	((toolkit)->size >= offsetof(BtrcShimToolkit, member) + sizeof((toolkit)->member) ? (toolkit)->member : NULL)
 
 static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
-	if (toolkit->size < sizeof(BtrcShimToolkit)) { return fail("the %s table is older than this program's ABI%s", name, ""); }
+	if (toolkit->size < BTRC_SHIM_TOOLKIT_V1_SIZE) { return fail("the %s table is older than this program's ABI%s", name, ""); }
 	if (toolkit->abiVersion != BTRC_SHIM_TOOLKIT_ABI) { return fail("the %s table has another ABI version%s", name, ""); }
 	if (toolkit->name == NULL || strcmp(toolkit->name, name) != 0) { return fail("the module for %s names itself %s", name, toolkit->name == NULL ? "nothing" : toolkit->name); }
 	if (toolkit->core == NULL || toolkit->controls == NULL || toolkit->surface == NULL) { return fail("the %s table lacks a required family%s", name, ""); }
@@ -69,6 +76,10 @@ static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->canvas != NULL && !checkShimCanvasFamily(toolkit->canvas, "canvas")) { return false; }
 	if (toolkit->material != NULL && !checkShimMaterialFamily(toolkit->material, "material")) { return false; }
 	if (toolkit->sharedFrame != NULL && !checkShimSharedFrameFamily(toolkit->sharedFrame, "sharedFrame")) { return false; }
+	const BtrcShimExternalFamily* external = BTRC_SHIM_APPENDED(toolkit, external);
+	if (external != NULL && !checkShimExternalFamily(external, "external")) { return false; }
+	const BtrcShimPortalFamily* portal = BTRC_SHIM_APPENDED(toolkit, portal);
+	if (portal != NULL && !checkShimPortalFamily(portal, "portal")) { return false; }
 	return true;
 }
 
@@ -239,6 +250,8 @@ bool btrcShimToolkitHas(const char* family) {
 	if (strcmp(family, "canvas") == 0) { return chosen->canvas != NULL; }
 	if (strcmp(family, "material") == 0) { return chosen->material != NULL; }
 	if (strcmp(family, "sharedFrame") == 0) { return chosen->sharedFrame != NULL; }
+	if (strcmp(family, "external") == 0) { return BTRC_SHIM_APPENDED(chosen, external) != NULL; }
+	if (strcmp(family, "portal") == 0) { return BTRC_SHIM_APPENDED(chosen, portal) != NULL; }
 	return false;
 }
 
@@ -357,4 +370,48 @@ int btrcShimFrameWidth(BtrcShimControl* control) {
 int btrcShimFrameHeight(BtrcShimControl* control) {
 	const BtrcShimSharedFrameFamily* family = btrcShimActive()->sharedFrame;
 	return family == NULL ? 0 : family->frameHeight(control);
+}
+
+/* External controls (ShimExternal.h). */
+static const BtrcShimExternalFamily* externalFamily(void) { return BTRC_SHIM_APPENDED(btrcShimActive(), external); }
+
+BtrcShimControl* btrcShimExternalCreate(unsigned int id, void* state, const BtrcShimExternalMethods* methods) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family == NULL ? NULL : family->externalCreate(id, state, methods);
+}
+void* btrcShimExternalState(BtrcShimControl* control) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family == NULL ? NULL : family->externalState(control);
+}
+void btrcShimExternalMarkDirty(BtrcShimControl* control) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalMarkDirty(control); }
+}
+void btrcShimExternalPushText(BtrcShimControl* control, unsigned int type, int data, const char* text) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalPushText(control, type, data, text); }
+}
+void btrcShimExternalRegisterPoller(int (*poll)(void* context), void* context) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalRegisterPoller(poll, context); }
+}
+bool btrcShimExternalAdoptWidget(BtrcShimControl* control, void* widget) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family != NULL && family->externalAdoptWidget(control, widget);
+}
+
+/* The desktop portal's parent window (ShimPortal.h). */
+static const BtrcShimPortalFamily* portalFamily(void) { return BTRC_SHIM_APPENDED(btrcShimActive(), portal); }
+
+BtrcShimWindowExport* btrcShimPortalExport(BtrcShimWindow* window) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	return family == NULL ? NULL : family->portalExport(window);
+}
+const char* btrcShimPortalIdentifier(BtrcShimWindowExport* exported) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	return family == NULL ? NULL : family->portalIdentifier(exported);
+}
+void btrcShimPortalRelease(BtrcShimWindowExport* exported) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	if (family != NULL) { family->portalRelease(exported); }
 }
