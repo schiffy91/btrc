@@ -14,6 +14,7 @@ headless Wayland session (.github/ci/headless-session.sh).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -104,10 +105,8 @@ class App:
         self.channel = Channel(self.path)
 
     def close(self) -> int:
-        try:
+        with contextlib.suppress(OSError):
             self.channel.call("quit")
-        except OSError:
-            pass
         self.channel.close()
         try:
             return self.process.wait(timeout=30)

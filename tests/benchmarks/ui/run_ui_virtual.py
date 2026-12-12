@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parents[3]
 UI_DIR = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(REPO))
-from tests.benchmarks.pools.run_pools import (  # noqa: E402
+from tests.benchmarks.pools.run_pools import (
     cc_version,
     compile_c,
     detect_host_provenance,

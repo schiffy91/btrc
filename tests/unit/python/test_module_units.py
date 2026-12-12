@@ -27,8 +27,8 @@ from src.compiler.python.application.modules import (
     SharedDeclarations,
     _GroupState,
 )
-from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.application.pipeline import ForkedFunctionMap
+from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import CompilerCache
 from src.compiler.python.frontend.native.models import (
     NativeGeneratedSource,
