@@ -110,12 +110,18 @@ int main(int argc, char** argv) {
 	btrcSystemTextCloseFont(bold);
 	btrcSystemTextCloseFont(installed);
 	btrcSystemTextCloseRun(measured);
-	// The fixture maps a precomposed Latin letter to its A glyph. A
-	// combining-mark sequence still needs a broader shaping engine.
+	// The fixture maps a precomposed Latin letter to its A glyph. It has
+	// no combining acute, so "A" + U+0301 is one grapheme whose mark draws
+	// as a missing-glyph box, with caret stops only around the cluster.
 	void* precomposed = btrcSystemTextShapeLine(font, "ÁV", 0.0, 0);
 	void* plain = btrcSystemTextShapeLine(font, "AV", 0.0, 0);
 	if (precomposed == null || plain == null || btrcSystemTextAdvance(precomposed) != btrcSystemTextAdvance(plain) || btrcSystemTextInkWidth(precomposed) != btrcSystemTextInkWidth(plain) || btrcSystemTextInkHeight(precomposed) != btrcSystemTextInkHeight(plain)) { return 20; }
-	if (memcmp(btrcSystemTextPixels(precomposed), btrcSystemTextPixels(plain), (size_t)btrcSystemTextInkWidth(plain) * (size_t)btrcSystemTextInkHeight(plain)) != 0 || btrcSystemTextShapeLine(font, "A\u0301", 0.0, 0) != null) { return 21; }
+	if (memcmp(btrcSystemTextPixels(precomposed), btrcSystemTextPixels(plain), (size_t)btrcSystemTextInkWidth(plain) * (size_t)btrcSystemTextInkHeight(plain)) != 0) { return 21; }
+	void* combining = btrcSystemTextShapeLine(font, "A\u0301", 0.0, 0);
+	double inside = 0.0;
+	int hit = -1;
+	if (combining == null || btrcSystemTextCaretX(combining, 1, &inside) || !btrcSystemTextCaretX(combining, 3, &inside) || !btrcSystemTextHitTest(combining, inside, &hit) || hit != 3) { return 22; }
+	btrcSystemTextCloseRun(combining);
 	btrcSystemTextCloseRun(precomposed);
 	btrcSystemTextCloseRun(plain);
 	void* lig = btrcSystemTextShapeLine(font, "fi", 0.0, 0);
@@ -123,7 +129,9 @@ int main(int argc, char** argv) {
 	void* ellipsis = btrcSystemTextShapeLine(font, "AVfi", 8.0, 1);
 	void* unavailable = btrcSystemTextShapeLine(font, "Z", 0.0, 0);
 	btrcSystemTextCloseFont(font);
-	if (lig == null || pair == null || ellipsis == null || unavailable != null) { return 4; }
+	// A character no installed face has draws as an outlined box.
+	if (lig == null || pair == null || ellipsis == null || unavailable == null || btrcSystemTextInkWidth(unavailable) <= 0 || btrcSystemTextInkHeight(unavailable) <= 0) { return 4; }
+	btrcSystemTextCloseRun(unavailable);
 	if (btrcSystemTextAdvance(lig) != 8.0 || btrcSystemTextAdvance(pair) != 15.0 || btrcSystemTextAdvance(ellipsis) != 8.0) { return 5; }
 	if (btrcSystemTextAscent(lig) != 6.0 || btrcSystemTextDescent(lig) != 3.0 || btrcSystemTextInkLeft(lig) != 0 || btrcSystemTextInkTop(lig) != -4 || btrcSystemTextInkWidth(lig) != 6 || btrcSystemTextInkHeight(lig) != 4 || btrcSystemTextPixelFormat(lig) != 1) { return 6; }
 	var expected = Bytes.fromHex("5f2e05000000fffff9cd9b2dffffee8f2600cb6209000000");
@@ -134,6 +142,6 @@ int main(int argc, char** argv) {
 	btrcSystemTextCloseRun(lig);
 	btrcSystemTextCloseRun(pair);
 	btrcSystemTextCloseRun(ellipsis);
-	print("PASS: native text ligatures, kerning, ellipsis and owned pixels");
+	print("PASS: native text ligatures, kerning, ellipsis, missing-glyph boxes and owned pixels");
 	return 0;
 }

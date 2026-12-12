@@ -24,6 +24,8 @@ failure names the module, the target and the dependency.
   - `src/stdlib/Core/Text/Unicode/LineBreakData.h`
   - `src/stdlib/Core/Text/Unicode/UNICODE-LICENSE.txt`
   - `src/stdlib/UI/Native/Linux/Wayland/KeysymCaseData.h`
+- Unicode Character Database 16.0.0. The text-layout property table holds bidi classes, joining types, mark kinds, emoji flags, scripts, mirroring and bracket pairs, generated from the 16.0.0 property files Perl's Unicode::UCD carries until the pinned 17.0.0 files are available to regenerate it. First-party code implements bidi and shaping. The audit checks the table by SHA-256 and its arrays as literal data; the 17.0.0 entry pins the license. [Upstream data](https://www.unicode.org/Public/16.0.0/ucd/)
+  - `src/stdlib/Core/Text/CharacterProperties.btrc`
 - X.Org protocol keysym registry 2024.1. Native Wayland keyboards use XKB protocol names, numeric symbols and Unicode assignments. The audit checks literal data declarations and the upstream permission notice by SHA-256. [Upstream data](https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/xorgproto-2024.1/include/X11/keysymdef.h)
   - `src/stdlib/UI/Native/Linux/Wayland/KEYSYM-LICENSE.txt`
   - `src/stdlib/UI/Native/Linux/Wayland/KeysymData.h`

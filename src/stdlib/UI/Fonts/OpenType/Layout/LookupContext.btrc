@@ -1,0 +1,234 @@
+import Library.Core.Collections.Vector;
+
+import ../OpenTypeData.btrc;
+import ./GlyphRun.btrc;
+import ./LayoutTable.btrc;
+
+/* The input positions a contextual rule matched and its nested lookup
+ * records: count records of (sequence index, lookup index) at `records`. */
+class ContextMatch {
+	public Vector<int> positions;
+	public int records;
+	public int count;
+
+	public ContextMatch(Vector<int> positions, int records, int count) {
+		self.positions = positions;
+		self.records = records;
+		self.count = count;
+	}
+}
+
+/* What GSUB and GPOS share: the glyph definitions, the lookup flags that
+ * make a lookup skip glyphs, and contextual rule matching (lookup types
+ * 5 and 6 in GSUB, 7 and 8 in GPOS, all three formats). */
+class LookupContext {
+	public LayoutTable table;
+	public LayoutGlyphRun run;
+	private OpenTypeData? gdef;
+	private int markAttach = 0;
+	private int markSets = 0;
+	public int flags = 0;
+	// The lookup begin() last read, so a caller can restore it after a nested lookup.
+	public int current = 0;
+	private int filterSet = -1;
+	public int work = 0;
+
+	public LookupContext(LayoutTable table, LayoutGlyphRun run, OpenTypeData? gdef) {
+		self.table = table;
+		self.run = run;
+		self.gdef = gdef;
+		if (gdef != null) {
+			self.markAttach = gdef.u16(10);
+			if (gdef.u16(0) == 1 && gdef.u16(2) >= 2) { self.markSets = gdef.u16(12); }
+		}
+	}
+
+	/* The GDEF class of a glyph, or a synthesized one: a combining mark
+	 * character is a mark, anything else a base. */
+	class int classify(OpenTypeData? gdef, int glyph, int fallback) {
+		if (gdef != null && gdef.u16(4) != 0) {
+			int value = LayoutTable.glyphClass(gdef, gdef.u16(4), glyph);
+			if (value >= 1 && value <= 4) { return value; }
+			return fallback == 3 ? 3 : 1;
+		}
+		return fallback;
+	}
+
+	public void charge(int amount) {
+		self.work += amount;
+		if (self.work > 1048576) { throw "Layout lookup limit exceeded"; }
+	}
+
+	/* Reads a lookup's flags and mark filtering set before applying it. */
+	public void begin(int lookupBase) {
+		var data = self.table.data;
+		self.current = lookupBase;
+		self.flags = data.u16(lookupBase + 2);
+		self.filterSet = -1;
+		if ((self.flags & 0x10) != 0) { self.filterSet = data.u16(lookupBase + 6 + 2 * data.u16(lookupBase + 4)); }
+	}
+
+	private bool inMarkSet(int set, int glyph) {
+		var definitions = self.gdef;
+		if (definitions == null || self.markSets == 0) { return false; }
+		int base = self.markSets;
+		if (set >= definitions.u16(base + 2)) { return false; }
+		long long offset = definitions.u32(base + 4 + 4 * set);
+		return LayoutTable.coverageAt(definitions, base + (int)offset, glyph) >= 0;
+	}
+
+	/* Lookup flags: 2 ignores bases, 4 ligatures, 8 marks; 0x10 keeps only
+	 * the marks in a filtering set; the high byte keeps only marks of one
+	 * attachment class. */
+	public bool skip(int p) {
+		var glyph = self.run.glyphs.get(p);
+		int kind = glyph.glyphClass;
+		if (kind == 1 && (self.flags & 2) != 0) { return true; }
+		if (kind == 2 && (self.flags & 4) != 0) { return true; }
+		if (kind != 3) { return false; }
+		if ((self.flags & 8) != 0) { return true; }
+		if (self.filterSet >= 0) { return !self.inMarkSet(self.filterSet, glyph.id); }
+		int attachment = (self.flags >> 8) & 255;
+		var definitions = self.gdef;
+		if (attachment != 0 && definitions != null && self.markAttach != 0) {
+			return LayoutTable.glyphClass(definitions, self.markAttach, glyph.id) != attachment;
+		}
+		return false;
+	}
+
+	public int next(int p) {
+		int at = p + 1;
+		while (at < self.run.glyphs.length && self.skip(at)) { at++; }
+		return at < self.run.glyphs.length ? at : -1;
+	}
+
+	public int previous(int p) {
+		int at = p - 1;
+		while (at >= 0 && self.skip(at)) { at--; }
+		return at;
+	}
+
+	/* Matches `count` glyphs walking from `from` by `step`, comparing each
+	 * with a glyph ID (kind 0), a class in `classes` (kind 1) or a coverage
+	 * table offset from `base` (kind 2) read from the array at `at`. The
+	 * matched positions are appended to `out`. */
+	private bool sequence(int from, int count, int step, int kind, int at, int classes, int base, Vector<int> out) {
+		var data = self.table.data;
+		int p = from;
+		self.charge(count + 1);
+		for (int i = 0; i < count; i++) {
+			p = step > 0 ? self.next(p) : self.previous(p);
+			if (p < 0) { return false; }
+			int id = self.run.glyphs.get(p).id;
+			int want = data.u16(at + 2 * i);
+			bool ok = false;
+			if (kind == 0) { ok = id == want; }
+			else if (kind == 1) { ok = LayoutTable.glyphClass(data, classes, id) == want; }
+			else { ok = self.table.coverage(base + want, id) >= 0; }
+			if (!ok) { return false; }
+			out.push(p);
+		}
+		return true;
+	}
+
+	/* A context (chain false) or chained context (chain true) subtable at
+	 * `sub` applied at glyph p. */
+	public ContextMatch? match(int sub, int p, bool chain) {
+		var data = self.table.data;
+		int format = data.u16(sub);
+		int id = self.run.glyphs.get(p).id;
+		if (format == 3) {
+			int at = sub + 2;
+			int back = 0;
+			if (chain) {
+				back = data.u16(at);
+				at += 2 + 2 * back;
+			}
+			int input = data.u16(at);
+			if (input < 1) { return null; }
+			// A context rule stores its record count before the coverages.
+			int inputs = chain ? at + 2 : at + 4;
+			at = inputs + 2 * input;
+			int look = 0;
+			int looks = at;
+			if (chain) {
+				look = data.u16(at);
+				looks = at + 2;
+				at = looks + 2 * look;
+			}
+			if (self.table.coverage(sub + data.u16(inputs), id) < 0) { return null; }
+			Vector<int> positions = [p];
+			if (!self.sequence(p, input - 1, 1, 2, inputs + 2, 0, sub, positions)) { return null; }
+			Vector<int> ignored = [];
+			if (chain && !self.sequence(p, back, -1, 2, sub + 4, 0, sub, ignored)) { return null; }
+			if (chain && !self.sequence(positions.last(), look, 1, 2, looks, 0, sub, ignored)) { return null; }
+			if (!chain) { return new ContextMatch(positions, inputs + 2 * input, data.u16(sub + 4)); }
+			return new ContextMatch(positions, at + 2, data.u16(at));
+		}
+		if (format != 1 && format != 2) { throw "Unsupported contextual layout format"; }
+		int index = self.table.coverage(sub + data.u16(sub + 2), id);
+		if (index < 0) { return null; }
+		int backClasses = 0;
+		int inputClasses = 0;
+		int lookClasses = 0;
+		int sets = sub + 4;
+		if (format == 2) {
+			if (chain) {
+				backClasses = sub + data.u16(sub + 4);
+				inputClasses = sub + data.u16(sub + 6);
+				lookClasses = sub + data.u16(sub + 8);
+				sets = sub + 10;
+			} else {
+				inputClasses = sub + data.u16(sub + 4);
+				sets = sub + 6;
+			}
+			index = LayoutTable.glyphClass(data, inputClasses, id);
+		}
+		if (index >= data.u16(sets)) { return null; }
+		int setOffset = data.u16(sets + 2 + 2 * index);
+		if (setOffset == 0) { return null; }
+		int set = sub + setOffset;
+		int rules = data.u16(set);
+		int kind = format == 1 ? 0 : 1;
+		for (int r = 0; r < rules; r++) {
+			self.charge(1);
+			int rule = set + data.u16(set + 2 + r * 2);
+			int at = rule;
+			int back = 0;
+			int backs = 0;
+			if (chain) {
+				back = data.u16(at);
+				backs = at + 2;
+				at = backs + 2 * back;
+			}
+			int input = data.u16(at);
+			if (input < 1) { continue; }
+			int records = 0;
+			int inputs = 0;
+			if (chain) {
+				inputs = at + 2;
+				at = inputs + 2 * (input - 1);
+			} else {
+				records = data.u16(at + 2);
+				inputs = at + 4;
+				at = inputs + 2 * (input - 1);
+			}
+			int look = 0;
+			int looks = 0;
+			if (chain) {
+				look = data.u16(at);
+				looks = at + 2;
+				at = looks + 2 * look;
+				records = data.u16(at);
+				at += 2;
+			}
+			Vector<int> positions = [p];
+			if (!self.sequence(p, input - 1, 1, kind, inputs, inputClasses, sub, positions)) { continue; }
+			Vector<int> ignored = [];
+			if (chain && !self.sequence(p, back, -1, kind, backs, backClasses, sub, ignored)) { continue; }
+			if (chain && !self.sequence(positions.last(), look, 1, kind, looks, lookClasses, sub, ignored)) { continue; }
+			return new ContextMatch(positions, at, records);
+		}
+		return null;
+	}
+}

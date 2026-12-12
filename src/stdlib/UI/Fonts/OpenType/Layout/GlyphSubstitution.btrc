@@ -1,0 +1,233 @@
+import Library.Core.Collections.Vector;
+
+import ../OpenTypeData.btrc;
+import ./GlyphRun.btrc;
+import ./LayoutTable.btrc;
+import ./LookupContext.btrc;
+
+/* Applies a GSUB table's selected lookups to a run in logical order: every
+ * lookup type, with lookup flags, mark filtering sets and per-glyph feature
+ * masks. A lookup applies at a glyph whose mask shares a bit with the
+ * lookup's; lookups a contextual rule calls apply regardless of masks.
+ * Alternate substitution chooses the first alternate. */
+class GlyphSubstitution {
+	private LookupContext context;
+	private LayoutTable table;
+	private LayoutGlyphRun run;
+	private OpenTypeData? gdef;
+	private int glyphCount;
+	private int ligatures = 0;
+
+	public GlyphSubstitution(LayoutTable table, LayoutGlyphRun run, int glyphCount, OpenTypeData? gdef) {
+		self.table = table;
+		self.run = run;
+		self.gdef = gdef;
+		self.glyphCount = glyphCount;
+		self.context = LookupContext(table, run, gdef);
+		for (int i = 0; i < table.order.length; i++) { self.applyLookup(table.order.get(i), table.masks.get(i)); }
+	}
+
+	private int valid(int id) {
+		if (id < 0 || id >= self.glyphCount) { throw "Invalid substituted glyph"; }
+		return id;
+	}
+
+	private void replace(LayoutGlyph glyph, int id) {
+		glyph.id = self.valid(id);
+		glyph.glyphClass = LookupContext.classify(self.gdef, glyph.id, glyph.glyphClass);
+	}
+
+	private int kindOf(int base) {
+		var data = self.table.data;
+		int kind = data.u16(base);
+		if (kind == 7 && data.u16(base + 4) > 0) { kind = data.u16(self.table.subtable(base, 0) + 2); }
+		return kind;
+	}
+
+	private void applyLookup(int lookup, int mask) {
+		int base = self.table.lookup(lookup);
+		self.context.begin(base);
+		var glyphs = self.run.glyphs;
+		if (self.kindOf(base) == 8) {
+			for (int p = glyphs.length - 1; p >= 0; p--) {
+				if ((glyphs.get(p).mask & mask) != 0 && !self.context.skip(p)) { self.lookupAt(base, p, 0); }
+			}
+			return;
+		}
+		int p = 0;
+		while (p < glyphs.length) {
+			self.context.charge(1);
+			if ((glyphs.get(p).mask & mask) == 0 || self.context.skip(p)) {
+				p++;
+				continue;
+			}
+			int next = self.lookupAt(base, p, 0);
+			p = next < 0 ? p + 1 : next;
+		}
+	}
+
+	/* Applies the first subtable of the lookup at `base` that matches at p.
+	 * Returns the position to continue from, or -1 when nothing applied. */
+	private int lookupAt(int base, int p, int depth) {
+		if (depth > 16) { throw "Layout substitution nesting exceeded"; }
+		var data = self.table.data;
+		int count = data.u16(base + 4);
+		for (int i = 0; i < count; i++) {
+			int kind = data.u16(base);
+			int sub = self.table.subtable(base, i);
+			if (kind == 7) {
+				kind = data.u16(sub + 2);
+				sub = self.table.extension(sub);
+			}
+			int used = self.apply(kind, sub, p, depth);
+			if (used >= 0) { return used; }
+		}
+		return -1;
+	}
+
+	private int apply(int kind, int sub, int p, int depth) {
+		var data = self.table.data;
+		int format = data.u16(sub);
+		if (kind == 5 || kind == 6) {
+			var matched = self.context.match(sub, p, kind == 6);
+			if (matched == null) { return -1; }
+			return self.records(matched, depth);
+		}
+		var glyph = self.run.glyphs.get(p);
+		if (kind == 8) { return self.reverse(sub, p); }
+		if (kind < 1 || kind > 4) { throw "Unsupported substitution lookup type"; }
+		int index = self.table.coverage(sub + data.u16(sub + 2), glyph.id);
+		if (index < 0) { return -1; }
+		if (kind == 1) {
+			if (format == 1) { self.replace(glyph, (glyph.id + data.s16(sub + 4)) & 65535); }
+			else if (format == 2 && index < data.u16(sub + 4)) { self.replace(glyph, data.u16(sub + 6 + index * 2)); }
+			else { throw "Invalid single substitution"; }
+			return p + 1;
+		}
+		if (format != 1 || index >= data.u16(sub + 4)) { throw "Invalid substitution subtable"; }
+		int set = sub + data.u16(sub + 6 + index * 2);
+		int count = data.u16(set);
+		if (kind == 3) {
+			if (count < 1) { return -1; }
+			self.replace(glyph, data.u16(set + 2));
+			return p + 1;
+		}
+		if (kind == 2) {
+			if (count > 64 || self.run.glyphs.length > 16384 - count) { throw "Invalid multiple substitution"; }
+			if (count == 0) {
+				self.run.glyphs.remove(p);
+				return p;
+			}
+			self.replace(glyph, data.u16(set + 2));
+			for (int i = 1; i < count; i++) {
+				var copy = new LayoutGlyph(0, glyph.cluster);
+				copy.codepoint = glyph.codepoint;
+				copy.mask = glyph.mask;
+				copy.glyphClass = glyph.glyphClass;
+				copy.ligatureId = glyph.ligatureId;
+				copy.component = glyph.component;
+				self.replace(copy, data.u16(set + 2 + i * 2));
+				self.run.glyphs.insert(p + i, copy);
+			}
+			return p + count;
+		}
+		for (int i = 0; i < count; i++) {
+			int lig = set + data.u16(set + 2 + i * 2);
+			int parts = data.u16(lig + 2);
+			if (parts < 1) { continue; }
+			Vector<int> positions = [p];
+			int at = p;
+			bool ok = true;
+			for (int j = 1; j < parts && ok; j++) {
+				at = self.context.next(at);
+				ok = at >= 0 && self.run.glyphs.get(at).id == data.u16(lig + 2 + j * 2);
+				positions.push(at);
+			}
+			if (!ok) { continue; }
+			self.ligate(positions, data.u16(lig));
+			return p + 1;
+		}
+		return -1;
+	}
+
+	/* Forms a ligature from the matched components. Marks the lookup
+	 * skipped between them remember which component they followed, so
+	 * mark-to-ligature positioning can find their anchor. */
+	private void ligate(Vector<int> positions, int id) {
+		var glyphs = self.run.glyphs;
+		var first = glyphs.get(positions.get(0));
+		self.ligatures++;
+		int ligature = self.ligatures;
+		int last = positions.last();
+		int component = 1;
+		int cluster = first.cluster;
+		for (int at = positions.get(0) + 1; at <= last; at++) {
+			var glyph = glyphs.get(at);
+			if (positions.indexOf(at) >= 0) {
+				component++;
+				if (glyph.cluster < cluster) { cluster = glyph.cluster; }
+			} else if (glyph.glyphClass == 3) {
+				glyph.ligatureId = ligature;
+				glyph.component = component;
+			}
+		}
+		for (int k = positions.length - 1; k >= 1; k--) { glyphs.remove(positions.get(k)); }
+		first.cluster = cluster;
+		first.ligatureId = ligature;
+		first.components = positions.length;
+		first.id = self.valid(id);
+		first.glyphClass = LookupContext.classify(self.gdef, first.id, 2);
+	}
+
+	/* Applies a contextual rule's nested lookups in record order. Later
+	 * matched positions move with any glyphs a nested lookup inserts or
+	 * removes. Continues after the matched input. */
+	private int records(ContextMatch matched, int depth) {
+		var data = self.table.data;
+		var positions = matched.positions;
+		int outer = self.context.current;
+		for (int r = 0; r < matched.count; r++) {
+			int at = matched.records + r * 4;
+			int index = data.u16(at);
+			if (index >= positions.length) { continue; }
+			int before = self.run.glyphs.length;
+			int nested = self.table.lookup(data.u16(at + 2));
+			self.context.begin(nested);
+			int p = positions.get(index);
+			if (p < self.run.glyphs.length) { self.lookupAt(nested, p, depth + 1); }
+			int delta = self.run.glyphs.length - before;
+			if (delta != 0) {
+				for (int k = index + 1; k < positions.length; k++) { positions.set(k, positions.get(k) + delta); }
+			}
+		}
+		self.context.begin(outer);
+		int end = positions.last() + 1;
+		return end > self.run.glyphs.length ? self.run.glyphs.length : end;
+	}
+
+	/* Reverse chaining contextual single substitution, applied last to first. */
+	private int reverse(int sub, int p) {
+		var data = self.table.data;
+		if (data.u16(sub) != 1) { throw "Unsupported reverse chaining substitution"; }
+		var glyph = self.run.glyphs.get(p);
+		int index = self.table.coverage(sub + data.u16(sub + 2), glyph.id);
+		if (index < 0) { return -1; }
+		int back = data.u16(sub + 4);
+		int at = p;
+		for (int i = 0; i < back; i++) {
+			at = self.context.previous(at);
+			if (at < 0 || self.table.coverage(sub + data.u16(sub + 6 + 2 * i), self.run.glyphs.get(at).id) < 0) { return -1; }
+		}
+		int looks = sub + 6 + 2 * back;
+		int look = data.u16(looks);
+		at = p;
+		for (int i = 0; i < look; i++) {
+			at = self.context.next(at);
+			if (at < 0 || self.table.coverage(sub + data.u16(looks + 2 + 2 * i), self.run.glyphs.get(at).id) < 0) { return -1; }
+		}
+		int substitutes = looks + 2 + 2 * look;
+		if (index >= data.u16(substitutes)) { throw "Invalid reverse chaining substitute"; }
+		self.replace(glyph, data.u16(substitutes + 2 + 2 * index));
+		return p + 1;
+	}
+}

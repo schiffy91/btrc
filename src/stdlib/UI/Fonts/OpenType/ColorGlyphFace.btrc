@@ -1,0 +1,78 @@
+import Library.Core.Bytes;
+
+import ./BitmapStrike.btrc;
+import ./OpenTypeData.btrc;
+import ./SFNTDirectory.btrc;
+
+/* Color glyphs from a font's CBLC/CBDT PNG strikes, scaled from the nearest
+ * strike to the requested pixels per em. Scaling averages premultiplied
+ * pixels over each destination pixel's footprint and returns straight
+ * alpha. */
+class ColorGlyphFace {
+	private BitmapStrike strike;
+	private int ppem;
+
+	public ColorGlyphFace(OpenTypeData data, int faceOffset, int ppem) {
+		if (ppem < 1 || ppem > 1024) { throw "Invalid color glyph size"; }
+		self.ppem = ppem;
+		var directory = SFNTDirectory(data, faceOffset, true);
+		var cblc = directory.find(0x43424c43LL, 8);
+		var cbdt = directory.find(0x43424454LL, 4);
+		if (cblc == null || cbdt == null) { throw "Font has no color bitmap strikes"; }
+		var selected = BitmapStrike.selectNearest(data, cblc, cbdt, ppem);
+		if (selected == null) { throw "Font has no usable color bitmap strike"; }
+		self.strike = selected;
+	}
+
+	/* Rounds n * ppem / strike to the nearest integer, halves away from zero. */
+	private int scaled(int n) {
+		long long num = (long long)n * (long long)self.ppem * 2LL;
+		long long den = (long long)self.strike.ppem * 2LL;
+		return (int)(num >= 0LL ? (num + den / 2LL) / den : -((-num + den / 2LL) / den));
+	}
+
+	/// The glyph's color image at the requested size, or null when it has none.
+	public ColorGlyphImage? image(int glyph) {
+		var source = self.strike.colorImage(glyph);
+		if (source == null) { return null; }
+		if (self.strike.ppem == self.ppem || source.width == 0 || source.rows == 0) { return source; }
+		int width = self.scaled(source.width);
+		int rows = self.scaled(source.rows);
+		if (width < 1) { width = 1; }
+		if (rows < 1) { rows = 1; }
+		var out = Bytes.zeros(width * rows * 4);
+		for (int y = 0; y < rows; y++) {
+			int y0 = y * source.rows / rows;
+			int y1 = (y + 1) * source.rows / rows;
+			if (y1 <= y0) { y1 = y0 + 1; }
+			for (int x = 0; x < width; x++) {
+				int x0 = x * source.width / width;
+				int x1 = (x + 1) * source.width / width;
+				if (x1 <= x0) { x1 = x0 + 1; }
+				long long r = 0LL;
+				long long g = 0LL;
+				long long b = 0LL;
+				long long a = 0LL;
+				long long n = 0LL;
+				for (int sy = y0; sy < y1 && sy < source.rows; sy++) {
+					for (int sx = x0; sx < x1 && sx < source.width; sx++) {
+						int at = (sy * source.width + sx) * 4;
+						long long alpha = (long long)source.rgba.get(at + 3);
+						r += (long long)source.rgba.get(at) * alpha;
+						g += (long long)source.rgba.get(at + 1) * alpha;
+						b += (long long)source.rgba.get(at + 2) * alpha;
+						a += alpha;
+						n++;
+					}
+				}
+				if (a == 0LL || n == 0LL) { continue; }
+				int at = (y * width + x) * 4;
+				out.set(at, (int)((r + a / 2LL) / a));
+				out.set(at + 1, (int)((g + a / 2LL) / a));
+				out.set(at + 2, (int)((b + a / 2LL) / a));
+				out.set(at + 3, (int)((a + n / 2LL) / n));
+			}
+		}
+		return new ColorGlyphImage(width, rows, self.scaled(source.left), self.scaled(source.top), self.scaled(source.advance), out);
+	}
+}

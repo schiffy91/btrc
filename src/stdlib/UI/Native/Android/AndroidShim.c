@@ -8,6 +8,7 @@
  * back as events the Java side pushes onto the queue below, which the
  * program polls; no callback enters BTRC. */
 #include "AndroidShimPrivate.h"
+#include "JavaText.h"
 #include "../Shim/ShimInjectUtil.h"
 
 #include <fcntl.h>
@@ -96,7 +97,24 @@ jmethodID btrcAndroidMethod(JNIEnv* env, jclass class, const char* name, const c
 	return method;
 }
 
-jstring btrcAndroidString(JNIEnv* env, const char* text) { return (*env)->NewStringUTF(env, text == NULL ? "" : text); }
+jstring btrcAndroidString(JNIEnv* env, const char* text) {
+	size_t count = 0;
+	uint16_t* units = btrcJavaUtf16(text == NULL ? "" : text, &count);
+	if (units == NULL || count > INT32_MAX) { free(units); return NULL; }
+	jstring result = (*env)->NewString(env, (const jchar*)units, (jsize)count);
+	free(units);
+	return result;
+}
+
+char* btrcAndroidText(JNIEnv* env, jstring text) {
+	if (text == NULL) { return NULL; }
+	jsize count = (*env)->GetStringLength(env, text);
+	const jchar* units = (*env)->GetStringChars(env, text, NULL);
+	if (units == NULL) { return NULL; }
+	char* result = btrcJavaUtf8((const uint16_t*)units, count < 0 ? 0u : (size_t)count);
+	(*env)->ReleaseStringChars(env, text, units);
+	return result;
+}
 
 /* A Java exception in a shim call is a defect of the shim: report it and
  * carry on with the call's zero result. */
@@ -256,9 +274,9 @@ JNIEXPORT void JNICALL Java_dev_btrc_shim_Shim_push(JNIEnv* env, jclass class, j
 		event.pointerDirectTouch = data2 != 0 ? 1u : 0u;
 	}
 	event.value = value;
-	const char* characters = text == NULL ? NULL : (*env)->GetStringUTFChars(env, text, NULL);
+	char* characters = btrcAndroidText(env, text);
 	btrcAndroidPush(&event, characters);
-	if (characters != NULL) { (*env)->ReleaseStringUTFChars(env, text, characters); }
+	free(characters);
 }
 
 /* Points one of the program's standard streams at a file, in one step. The
@@ -284,9 +302,9 @@ extern int btrcAudioAndroidInstall(JavaVM*, jobject) __attribute__((weak));
 
 JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, jobject activity, jstring directory, jobjectArray arguments) {
     if (btrcAudioAndroidInstall && btrcAudioAndroidInstall(btrcAndroidMachine, activity) != 0) { return 127; }
-	const char* home = (*env)->GetStringUTFChars(env, directory, NULL);
+	char* home = btrcAndroidText(env, directory);
 	char path[1024];
-	if (chdir(home) != 0) { return 127; }
+	if (home == NULL || chdir(home) != 0) { return 127; }
 	setenv("HOME", home, 1);
 	setenv("TMPDIR", home, 0);
 	snprintf(path, sizeof path, "%s/stdout.txt", home);
@@ -301,7 +319,8 @@ JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, j
 	values[count++] = strdup("program");
 	for (jsize index = 0; index < given; index++) {
 		jstring item = (*env)->GetObjectArrayElement(env, arguments, index);
-		const char* text = (*env)->GetStringUTFChars(env, item, NULL);
+		char* text = btrcAndroidText(env, item);
+		if (text == NULL) { (*env)->DeleteLocalRef(env, item); continue; }
 		const char* equals = strchr(text, '=');
 		if (environment && strcmp(text, "--") == 0) { environment = false; }
 		else if (environment && equals != NULL) {
@@ -309,7 +328,7 @@ JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, j
 			setenv(name, equals + 1, 1);
 			free(name);
 		} else { environment = false; values[count++] = strdup(text); }
-		(*env)->ReleaseStringUTFChars(env, item, text);
+		free(text);
 		(*env)->DeleteLocalRef(env, item);
 	}
 	int result = main(count, values);
@@ -318,7 +337,7 @@ JNIEXPORT jint JNICALL Java_dev_btrc_shim_ShimActivity_nativeMain(JNIEnv* env, j
 	snprintf(path, sizeof path, "%s/exit.txt", home);
 	FILE* status = fopen(path, "w");
 	if (status != NULL) { fprintf(status, "%d\n", result); fclose(status); }
-	(*env)->ReleaseStringUTFChars(env, directory, home);
+	free(home);
 	return result;
 }
 
@@ -658,13 +677,7 @@ char* btrcShimWindowPrompt(BtrcShimWindow* window, const char* title, const char
 		btrcAndroidString(env, (cancelLabel && cancelLabel[0] != '\0') ? cancelLabel : "Cancel")
 	);
 	if (!btrcAndroidFailed(env) && entered != NULL) {
-		const char* utf = (*env)->GetStringUTFChars(env, entered, NULL);
-		if (utf != NULL) {
-			size_t len = strlen(utf);
-			result = malloc(len + 1u);
-			if (result != NULL) { memcpy(result, utf, len + 1u); }
-			(*env)->ReleaseStringUTFChars(env, entered, utf);
-		}
+		result = btrcAndroidText(env, entered);
 	}
 	BTRC_ANDROID_DONE(env);
 	return result;
@@ -757,8 +770,7 @@ char* btrcShimGetClipboardText(void) {
 	BTRC_ANDROID_CALL(env, "clipboardGet", "()Ljava/lang/String;");
 	jstring text = (*env)->CallStaticObjectMethod(env, btrcAndroidShim, method);
 	if (!btrcAndroidFailed(env) && text != NULL) {
-		const char* characters = (*env)->GetStringUTFChars(env, text, NULL);
-		if (characters != NULL) { copy = strdup(characters); (*env)->ReleaseStringUTFChars(env, text, characters); }
+		copy = btrcAndroidText(env, text);
 	}
 	BTRC_ANDROID_DONE(env);
 	return copy;
@@ -899,11 +911,7 @@ int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) {
 		jmethodID atMethod = btrcAndroidMethod(env, btrcAndroidShim, "fileDialogPathAt", "(II)Ljava/lang/String;");
 		jstring value = (jstring)(*env)->CallStaticObjectMethod(env, btrcAndroidShim, atMethod, (jint)dialog->id, (jint)0);
 		if (!btrcAndroidFailed(env) && value != NULL) {
-			const char* utf = (*env)->GetStringUTFChars(env, value, NULL);
-			if (utf != NULL) {
-				dialog->path = strdup(utf);
-				(*env)->ReleaseStringUTFChars(env, value, utf);
-			}
+			dialog->path = btrcAndroidText(env, value);
 			(*env)->DeleteLocalRef(env, value);
 		}
 	} else if (state == 3 || state == 4) {
@@ -959,11 +967,9 @@ static void btrcAndroidCopyFileDialogError(JNIEnv* env, int id) {
 	jmethodID method = btrcAndroidMethod(env, btrcAndroidShim, "fileDialogError", "(I)Ljava/lang/String;");
 	jstring err = (jstring)(*env)->CallStaticObjectMethod(env, btrcAndroidShim, method, (jint)id);
 	if (!btrcAndroidFailed(env) && err != NULL) {
-		const char* utf = (*env)->GetStringUTFChars(env, err, NULL);
-		if (utf != NULL) {
-			if (utf[0] != '\0') { btrcAndroidFail(utf); }
-			(*env)->ReleaseStringUTFChars(env, err, utf);
-		}
+		char* utf = btrcAndroidText(env, err);
+		if (utf != NULL && utf[0] != '\0') { btrcAndroidFail(utf); }
+		free(utf);
 		(*env)->DeleteLocalRef(env, err);
 	}
 }
@@ -982,11 +988,8 @@ static void btrcAndroidLoadFileDialogPaths(BtrcShimFileDialog* dialog) {
 	for (jint i = 0; i < count; i++) {
 		jstring value = (jstring)(*env)->CallStaticObjectMethod(env, btrcAndroidShim, atMethod, (jint)dialog->id, i);
 		if (btrcAndroidFailed(env) || value == NULL) { continue; }
-		const char* utf = (*env)->GetStringUTFChars(env, value, NULL);
-		if (utf != NULL) {
-			dialog->paths[dialog->pathCount++] = strdup(utf);
-			(*env)->ReleaseStringUTFChars(env, value, utf);
-		}
+		char* utf = btrcAndroidText(env, value);
+		if (utf != NULL) { dialog->paths[dialog->pathCount++] = utf; }
 		(*env)->DeleteLocalRef(env, value);
 	}
 }

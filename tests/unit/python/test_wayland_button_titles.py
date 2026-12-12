@@ -82,8 +82,8 @@ def test_wayland_button_title_measurement_and_pixels(frontend, native_wayland_ro
     )
 
 
-def compare(program, probe, config, click=None):
-    width, height = 160, 60
+def compare(program, probe, config, click=None, size=(160, 60)):
+    width, height = size
     with (
         connected_mouse(probe) if click is not None else nullcontext() as send,
         subprocess.Popen([program], stdout=subprocess.PIPE, env={**os.environ, "FONTCONFIG_FILE": config}) as app,

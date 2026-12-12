@@ -1,0 +1,321 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.CharacterProperties;
+import Library.Core.Text.Grapheme;
+import Library.Core.Text.Strings;
+
+import ../OpenTypeCharacterMap.btrc;
+import ../OpenTypeData.btrc;
+import ../OpenTypeHorizontalMetrics.btrc;
+import ../SFNTDirectory.btrc;
+import ./GlyphPositioning.btrc;
+import ./GlyphRun.btrc;
+import ./GlyphSubstitution.btrc;
+import ./LayoutTable.btrc;
+import ./LookupContext.btrc;
+
+/* Horizontal OpenType shaping for one font: character mapping, Arabic-style
+ * joining forms, GSUB, glyph advances, GPOS (or a legacy kern table) and
+ * attachment resolution. A run is one script in one direction; the caller
+ * itemizes text by font, script and bidi level. Characters the font lacks
+ * come back as glyph 0 marked missing, and default-ignorable characters as
+ * hidden glyphs with no advance. Advances and offsets stay in font units
+ * until the renderer chooses its scale. Complex-script reordering (Indic,
+ * Khmer, Myanmar and similar shaping models) is not implemented; those
+ * scripts get the font's lookups in logical order. */
+class OpenTypeShaper {
+	private int glyphCount;
+	/// Whether GSUB, GPOS and kern apply; false maps characters and takes
+	/// their advances only, for a face whose layout tables cannot be read.
+	public bool useLayout = true;
+	public int unitsPerEm;
+	private OpenTypeHorizontalMetrics horizontal;
+	private OpenTypeCharacterMap characters;
+	private OpenTypeData data;
+	private OpenTypeSpan? gsubSpan;
+	private OpenTypeSpan? gposSpan;
+	private OpenTypeData? gdef;
+	private OpenTypeData? kern;
+	private Map<long long, LayoutTable> substitutions = {};
+	private Map<long long, LayoutTable> positionings = {};
+
+	public OpenTypeShaper(OpenTypeData data, int faceOffset = 0) {
+		self.data = data;
+		var dir = SFNTDirectory(data, faceOffset, true);
+		self.unitsPerEm = data.u16(dir.required(0x68656164LL, 54).offset + 18);
+		self.glyphCount = data.u16(dir.required(0x6d617870LL, 6).offset + 4);
+		int full = data.u16(dir.required(0x68686561LL, 36).offset + 34);
+		if (self.unitsPerEm < 16 || self.unitsPerEm > 16384 || full < 1 || full > self.glyphCount) { throw "Invalid horizontal metrics"; }
+		self.horizontal = OpenTypeHorizontalMetrics(data, dir.required(0x686d7478LL, 4 * full + 2 * (self.glyphCount - full)), full);
+		var cmap = dir.find(0x636d6170LL, 4);
+		var cmapSpan = OpenTypeSpan(0, 0);
+		if (cmap != null) { cmapSpan = cmap; }
+		self.characters = OpenTypeCharacterMap(data, cmapSpan, self.glyphCount);
+		self.gsubSpan = dir.find(0x47535542LL, 10);
+		self.gposSpan = dir.find(0x47504f53LL, 10);
+		var legacy = dir.find(0x6b65726eLL, 4);
+		if (legacy != null) { self.kern = OpenTypeData(data.slice(legacy.offset, legacy.length)); }
+		var definitions = dir.find(0x47444546LL, 12);
+		if (definitions != null) { self.gdef = OpenTypeData(data.slice(definitions.offset, definitions.length)); }
+	}
+
+	/// The glyph the font maps a code point to, 0 when it has none.
+	public int glyphIndex(int cp) { return self.characters.glyphIndex(cp); }
+
+	/// Whether the font has a glyph for a code point.
+	public bool covers(int cp) { return self.characters.glyphIndex(cp) != 0; }
+
+	private Vector<long long> scriptTags(int script) {
+		Vector<long long> tags = [CharacterProperties.openTypeScript(script)];
+		long long legacy = CharacterProperties.legacyOpenTypeScript(script);
+		if (legacy != 0LL) { tags.push(legacy); }
+		return tags;
+	}
+
+	/* GSUB feature bits: global features first, then the joining forms.
+	 * The directional features apply in their direction only. */
+	class Vector<long long> substitutionFeatures() { return [0x63636d70LL, 0x6c6f636cLL, 0x726c6967LL, 0x72636c74LL, 0x63616c74LL, 0x6c696761LL, 0x636c6967LL, 0x6c747261LL, 0x6c74726dLL, 0x72746c61LL, 0x69736f6cLL, 0x66696e61LL, 0x6d656469LL, 0x696e6974LL]; }
+
+	class Vector<long long> positioningFeatures() { return [0x6b65726eLL, 0x6d61726bLL, 0x6d6b6d6bLL, 0x63757273LL, 0x64697374LL, 0x6162766dLL, 0x626c776dLL]; }
+
+	private LayoutTable? table(OpenTypeSpan? span, Map<long long, LayoutTable> cache, int script, bool gsub) {
+		if (span == null) { return null; }
+		long long key = CharacterProperties.openTypeScript(script) * 2LL + (gsub ? 1LL : 0LL);
+		if (cache.contains(key)) { return cache.get(key); }
+		var features = gsub ? OpenTypeShaper.substitutionFeatures() : OpenTypeShaper.positioningFeatures();
+		var made = new LayoutTable(OpenTypeData(self.data.slice(span.offset, span.length)), features, self.scriptTags(script));
+		cache.set(key, made);
+		return made;
+	}
+
+	/* Horizontal GDEF caret coordinates for a single substituted ligature.
+	 * Missing or unusable caret data permits even division of its advance. */
+	public Vector<int> ligatureCarets(int glyph, int components) {
+		Vector<int> result = [];
+		var data = self.gdef;
+		if (data == null) { return result; }
+		int list = data.u16(8);
+		if (list == 0) { return result; }
+		int index = LayoutTable.coverageAt(data, list + data.u16(list), glyph);
+		if (index < 0 || index >= data.u16(list + 2)) { return result; }
+		int table = list + data.u16(list + 4 + 2 * index);
+		int count = data.u16(table);
+		if (count != components - 1) { return result; }
+		for (int i = 0; i < count; i++) {
+			int caret = table + data.u16(table + 2 + i * 2);
+			if (data.u16(caret) != 1) {
+				result.clear();
+				return result;
+			}
+			result.push(data.s16(caret + 2));
+		}
+		return result;
+	}
+
+	/* The horizontal format-zero kern table predates GPOS. Split each
+	 * adjustment at the pair boundary so advance and ink origin remain
+	 * consistent when glyphs are drawn independently. */
+	private void legacyKerning(OpenTypeData kern, LayoutGlyphRun run) {
+		if (kern.u16(0) != 0 || kern.u16(2) != 1 || kern.u16(4) != 0 || kern.u16(8) != 1) { return; }
+		int count = kern.u16(10);
+		if (kern.u16(6) != ((14 + 6 * count) & 65535)) { return; }
+		kern.need(18LL, (long long)count * 6LL);
+		int left = -1;
+		for (int i = 0; i < run.glyphs.length; i++) {
+			var right = run.glyphs.get(i);
+			if (right.glyphClass == 3 || right.hidden) { continue; }
+			if (left < 0) {
+				left = i;
+				continue;
+			}
+			var first = run.glyphs.get(left);
+			left = i;
+			long long pair = (long long)first.id * 65536LL + (long long)right.id;
+			int low = 0;
+			int high = count;
+			while (low < high) {
+				int mid = low + (high - low) / 2;
+				int at = 18 + mid * 6;
+				long long key = kern.u32(at);
+				if (pair < key) { high = mid; }
+				else if (pair > key) { low = mid + 1; }
+				else {
+					int adjustment = kern.s16(at + 4);
+					if (adjustment != 0) { run.legacyPositioned = true; }
+					int before = (int)OpenTypeFixed.floorDiv((long long)adjustment, 2LL);
+					first.advance += before;
+					right.advance += adjustment - before;
+					right.xOffset += adjustment - before;
+					break;
+				}
+			}
+		}
+	}
+
+	private class bool joinsBackward(JoiningType t) { return t == JOINING_DUAL || t == JOINING_RIGHT || t == JOINING_CAUSING; }
+
+	private class bool joinsForward(JoiningType t) { return t == JOINING_DUAL || t == JOINING_LEFT || t == JOINING_CAUSING; }
+
+	/* The joining type of the nearest non-transparent character before
+	 * (step -1) or after (step 1) byte `at`, read across the whole text. */
+	private class JoiningType neighbor(string text, int at, int step) {
+		int p = at;
+		while (step < 0 ? p > 0 : p < text.length) {
+			int cp = 0;
+			if (step < 0) {
+				p = UTF8.previous(text, text.length, p);
+				int q = p;
+				cp = UTF8.decode(text, text.length, &q);
+			} else { cp = UTF8.decode(text, text.length, &p); }
+			var t = CharacterProperties.joiningType(cp);
+			if (t != JOINING_TRANSPARENT) { return t; }
+		}
+		return JOINING_NONE;
+	}
+
+	/* The isol, fina, medi or init feature bit of the character at byte
+	 * `start` (bits 10 to 13 of the GSUB feature list), or 0. */
+	private class int joiningForm(string text, int start, int end, int cp) {
+		var t = CharacterProperties.joiningType(cp);
+		if (t != JOINING_DUAL && t != JOINING_RIGHT && t != JOINING_LEFT) { return 0; }
+		bool before = OpenTypeShaper.joinsBackward(t) && OpenTypeShaper.joinsForward(OpenTypeShaper.neighbor(text, start, -1));
+		bool after = OpenTypeShaper.joinsForward(t) && OpenTypeShaper.joinsBackward(OpenTypeShaper.neighbor(text, end, 1));
+		if (before && after) { return 1 << 12; }
+		if (before) { return 1 << 11; }
+		if (after) { return 1 << 13; }
+		return 1 << 10;
+	}
+
+	private class bool spaceLike(int cp) { return cp == 0xa0 || (cp >= 0x2000 && cp <= 0x200a) || cp == 0x202f || cp == 0x205f || cp == 0x3000; }
+
+	/// Shapes `text[start, end)` as one run of one script and direction.
+	///
+	/// @param text the whole line; characters outside the run give joining context
+	/// @param start first byte of the run
+	/// @param end byte after the run
+	/// @param script the run's script index from `CharacterProperties.script`
+	/// @param rightToLeft whether the run is displayed right to left; its
+	/// glyphs come back in visual order and mirrored characters use their mirror
+	/// @param clusters grapheme boundaries of `text`, so each glyph's cluster is
+	/// the start of its grapheme; null makes every scalar its own cluster
+	public LayoutGlyphRun shape(string text, int start, int end, int script, bool rightToLeft, Grapheme? clusters) {
+		if (text == null || start < 0 || end > text.length || start > end || end - start > 4096) { throw "Invalid shaping range"; }
+		var run = LayoutGlyphRun(self.unitsPerEm);
+		run.rightToLeft = rightToLeft;
+		// Feature bits 0-6 are the global GSUB features and, by position,
+		// every GPOS feature; 7-8 apply left to right and 9 right to left.
+		int global = LayoutTable.REQUIRED | (rightToLeft ? 0x27f : 0x1ff);
+		int at = start;
+		while (at < end) {
+			int offset = at;
+			int cp = UTF8.decode(text, end, &at);
+			int glyph = self.characters.glyphIndex(cp);
+			if (rightToLeft) {
+				int mirrored = CharacterProperties.mirror(cp);
+				int mirroredGlyph = mirrored != cp ? self.characters.glyphIndex(mirrored) : 0;
+				if (mirroredGlyph != 0) { glyph = mirroredGlyph; }
+			}
+			int cluster = offset;
+			if (clusters != null) { cluster = clusters.floor(offset); }
+			var item = new LayoutGlyph(glyph, cluster < start ? start : cluster);
+			item.codepoint = cp;
+			item.mask = global | OpenTypeShaper.joiningForm(text, offset, at, cp);
+			var mark = CharacterProperties.markKind(cp);
+			item.glyphClass = LookupContext.classify(self.gdef, glyph, mark == MARK_NONSPACING || mark == MARK_ENCLOSING ? 3 : 1);
+			if (CharacterProperties.isDefaultIgnorable(cp) || cp < 0x20 || (cp >= 0x7f && cp < 0xa0) || cp == 0x2028 || cp == 0x2029) { item.hidden = true; }
+			else if (glyph == 0 && OpenTypeShaper.spaceLike(cp)) { item.id = self.characters.glyphIndex(0x20); }
+			else if (glyph == 0) { item.missing = true; }
+			run.glyphs.push(item);
+		}
+		var substitution = self.useLayout ? self.table(self.gsubSpan, self.substitutions, script, true) : null;
+		if (substitution != null) { var applied = GlyphSubstitution(substitution, run, self.glyphCount, self.gdef); }
+		Vector<int> natural = [];
+		for glyph in run.glyphs {
+			glyph.advance = self.horizontal.advance(glyph.id);
+			if (glyph.missing && glyph.advance <= 0) { glyph.advance = self.unitsPerEm * 3 / 5; }
+			natural.push(glyph.advance);
+			if (glyph.hidden) { glyph.advance = 0; }
+			else if (glyph.glyphClass == 3 && CharacterProperties.markKind(glyph.codepoint) != MARK_SPACING) { glyph.advance = 0; }
+		}
+		var positioning = self.useLayout ? self.table(self.gposSpan, self.positionings, script, false) : null;
+		if (positioning != null) { var applied = GlyphPositioning(positioning, run, self.gdef, rightToLeft); }
+		var legacy = self.kern;
+		if (self.useLayout && legacy != null && (positioning == null || !positioning.hasKerning)) { self.legacyKerning(legacy, run); }
+		self.placeUnattachedMarks(run, natural);
+		if (rightToLeft) {
+			int count = run.glyphs.length;
+			run.glyphs.reverse();
+			for glyph in run.glyphs { if (glyph.attachTo >= 0) { glyph.attachTo = count - 1 - glyph.attachTo; } }
+		}
+		self.resolveAttachments(run);
+		return run;
+	}
+
+	/* A nonspacing mark the font gave an advance but GPOS did not attach is
+	 * centered on the advance of the base before it. A mark designed with
+	 * no advance already overhangs its base and stays where it is. */
+	private void placeUnattachedMarks(LayoutGlyphRun run, Vector<int> natural) {
+		int base = -1;
+		for (int i = 0; i < run.glyphs.length; i++) {
+			var glyph = run.glyphs.get(i);
+			if (glyph.glyphClass != 3) {
+				base = i;
+				continue;
+			}
+			if (glyph.attachTo >= 0 || base < 0 || glyph.advance != 0 || natural.get(i) == 0) { continue; }
+			var parent = run.glyphs.get(base);
+			glyph.attachTo = base;
+			glyph.attachX = (parent.advance - natural.get(i)) / 2;
+			glyph.attachY = 0;
+		}
+	}
+
+	/* Turns attachments into offsets from each glyph's own pen position,
+	 * now that the run is in visual order. A mark sits at its parent's
+	 * origin plus the anchor difference; a cursive child keeps its pen
+	 * position and moves vertically onto its parent. */
+	private void resolveAttachments(LayoutGlyphRun run) {
+		int count = run.glyphs.length;
+		Vector<int> pens = [];
+		Vector<int> xs = [];
+		Vector<int> ys = [];
+		Vector<int> state = [];
+		int pen = 0;
+		for glyph in run.glyphs {
+			pens.push(pen);
+			pen += glyph.advance;
+			xs.push(0);
+			ys.push(0);
+			state.push(0);
+		}
+		for (int i = 0; i < count; i++) { self.position(run, i, pens, xs, ys, state, 0); }
+		for (int i = 0; i < count; i++) {
+			var glyph = run.glyphs.get(i);
+			glyph.xOffset = xs.get(i) - pens.get(i);
+			glyph.yOffset = ys.get(i);
+		}
+	}
+
+	private void position(LayoutGlyphRun run, int i, Vector<int> pens, Vector<int> xs, Vector<int> ys, Vector<int> state, int depth) {
+		if (state.get(i) == 2) { return; }
+		var glyph = run.glyphs.get(i);
+		int parent = glyph.attachTo;
+		if (parent < 0 || parent >= run.glyphs.length || parent == i || state.get(i) == 1 || depth > 64) {
+			xs.set(i, pens.get(i) + glyph.xOffset);
+			ys.set(i, glyph.yOffset);
+			state.set(i, 2);
+			return;
+		}
+		state.set(i, 1);
+		self.position(run, parent, pens, xs, ys, state, depth + 1);
+		if (glyph.cursive) {
+			xs.set(i, pens.get(i) + glyph.xOffset);
+			ys.set(i, ys.get(parent) + glyph.attachY + glyph.yOffset);
+		} else {
+			xs.set(i, xs.get(parent) + glyph.attachX + glyph.xOffset);
+			ys.set(i, ys.get(parent) + glyph.attachY + glyph.yOffset);
+		}
+		state.set(i, 2);
+	}
+}

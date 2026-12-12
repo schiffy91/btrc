@@ -135,4 +135,44 @@ class InstalledFontCatalog {
 		}
 		return best;
 	}
+
+	/// Finds a face system text can draw that covers every scalar, for
+	/// characters the primary face lacks. Faces of the configured families
+	/// come first, in order, then any installed face. With `color`, faces
+	/// with color glyphs are tried before outline faces.
+	///
+	/// @param families the desktop's family preference order
+	/// @param weight the requested CSS weight
+	/// @param scalars the code points the face must map
+	/// @param color whether the text asks for emoji presentation
+	/// @returns the best face, or null when none covers the scalars
+	public InstalledFont? fallbackFor(Vector<string> families, int weight, Vector<int> scalars, bool color) {
+		if (weight < 1 || weight > 1000 || scalars.isEmpty()) { return null; }
+		for (int pass = 0; pass < 2; pass++) {
+			var kind = (color ? pass == 0 : pass == 1) ? INSTALLED_FALLBACK_COLOR : INSTALLED_FALLBACK_OUTLINES;
+			for requested in families {
+				string needle = requested.toLower();
+				InstalledFont? best = null;
+				int bestScore = 2147483647;
+				for face in self.faces {
+					if (face.fallback != kind) { continue; }
+					bool named = false;
+					for alias in face.families { if (alias.toLower() == needle) { named = true; break; } }
+					if (!named) { continue; }
+					int score = self.faceScore(face, weight, false);
+					if (score < bestScore && face.covers(scalars)) { best = face; bestScore = score; }
+				}
+				if (best != null) { return best; }
+			}
+			InstalledFont? best = null;
+			int bestScore = 2147483647;
+			for face in self.faces {
+				if (face.fallback != kind) { continue; }
+				int score = self.faceScore(face, weight, false);
+				if (score < bestScore && face.covers(scalars)) { best = face; bestScore = score; }
+			}
+			if (best != null) { return best; }
+		}
+		return null;
+	}
 }

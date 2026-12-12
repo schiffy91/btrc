@@ -13,10 +13,10 @@ struct NativeTextFont { SystemTextFont value; };
 struct NativeInkRun { SystemInkRun value; };
 
 /// Opens the specified system font path with logical size and backing scale and returns an opaque face handle.
-void* systemTextFaceHandle(string path, double logicalSize, double scale, bool desktop) {
+void* systemTextFaceHandle(string path, double logicalSize, double scale, bool desktop, bool bold = false) {
 	if (path == null) { return null; }
 	try {
-		var font = SystemTextFont(path, logicalSize, scale, desktop);
+		var font = SystemTextFont(path, logicalSize, scale, desktop, bold);
 		var handle = (struct NativeTextFont*)calloc(1, sizeof(struct NativeTextFont));
 		if (handle == null) { return null; }
 		keep font;
@@ -65,7 +65,7 @@ double systemTextMeasure(void* handle, int field) {
 	if (field == 5) { return (double)run.top; }
 	if (field == 6) { return (double)run.width; }
 	if (field == 7) { return (double)run.height; }
-	return 1.0; // MASK8
+	return (double)run.format; // MASK8, or MASK8 then RGBA8 color glyphs
 }
 
 /// Resolves a UTF-8 byte position to a horizontal caret position in a shaped line.
@@ -75,21 +75,29 @@ double systemTextCaretX(void* opaque, int byteOffset) {
 	return index < 0 ? -1.0 : run.caretPositions.get(index);
 }
 
-/// Maps a horizontal position in a shaped line to a text byte offset.
+/// Maps a horizontal position in a shaped line to the nearest caret stop's
+/// byte offset. Caret positions are not monotonic in bidi text; a tie
+/// chooses the later boundary.
 int systemTextHitTest(void* opaque, double x) {
 	var run = ((struct NativeInkRun*)opaque)->value;
 	int count = run.caretPositions.length;
 	if (count == 0 || x != x) { return -1; }
-	if (x <= 0.0) { return 0; }
-	int low = 0;
-	int high = count;
-	while (low < high) {
-		int middle = low + (high - low) / 2;
-		if (run.caretPositions.get(middle) <= x) { low = middle + 1; }
-		else { high = middle; }
+	int best = -1;
+	double distance = 0.0;
+	// Positions are fractions of a pixel, so a midpoint can miss by a
+	// rounding error; distances that close count as a tie.
+	double tie = 0.000001;
+	for (int i = 0; i < count; i++) {
+		double d = run.caretPositions.get(i) - x;
+		if (d < 0.0) { d = -d; }
+		bool closer = d < distance - tie;
+		bool tied = d <= distance + tie && run.caretBytes.get(i) > run.caretBytes.get(best < 0 ? 0 : best);
+		if (best < 0 || closer || tied) {
+			best = i;
+			distance = d;
+		}
 	}
-	if (low == count || x < (run.caretPositions.get(low - 1) + run.caretPositions.get(low)) / 2.0) { low--; }
-	return run.caretBytes.get(low);
+	return run.caretBytes.get(best);
 }
 
 /// Retrieves the shaped line's rasterized ink from the native text provider.
@@ -103,7 +111,7 @@ void* systemTextOpenDefaultFace(double logicalSize, double scale, bool bold) {
 	try {
 		string path = DefaultTextFont.path(bold, logicalSize);
 		if (path.isEmpty()) { return null; }
-		return systemTextFaceHandle(path, logicalSize, scale, true);
+		return systemTextFaceHandle(path, logicalSize, scale, true, bold);
 	} catch (string error) { return null; }
 }
 

@@ -15,9 +15,15 @@ enum BtrcSystemTextOverflow {
     BTRC_TEXT_ELLIPSIZE_END = 1
 };
 
+/* MASK8 is one coverage byte per pixel, tinted with the text color.
+ * STRAIGHT_RGBA8 is four bytes per pixel of untinted color. MASK8_RGBA8
+ * is a MASK8 plane followed by a STRAIGHT_RGBA8 plane of the same size:
+ * the color glyphs (emoji) of a line that also has tinted text. Draw the
+ * mask first and the color plane over it. */
 enum BtrcSystemTextPixels {
     BTRC_TEXT_MASK8 = 1,
-    BTRC_TEXT_STRAIGHT_RGBA8 = 2
+    BTRC_TEXT_STRAIGHT_RGBA8 = 2,
+    BTRC_TEXT_MASK8_RGBA8 = 3
 };
 
 /* Open the installed desktop sans face at the requested weight. NULL
@@ -29,8 +35,10 @@ BtrcSystemTextFont *btrcSystemTextOpenDefaultFont(double logicalSize, double sca
 BtrcSystemTextFont *btrcSystemTextOpenFont(const char *path, double logicalSize, double scale);
 void btrcSystemTextCloseFont(BtrcSystemTextFont *font);
 
-/* One horizontal line. A NULL result signals that a broader shaping engine
- * or font fallback is required. maximumWidth is in logical units. */
+/* One horizontal line of any Unicode text, shaped with bidi reordering and
+ * font fallback; a character no installed font has draws as a box. NULL
+ * reports invalid arguments or exhausted resources. maximumWidth is in
+ * logical units. */
 BtrcSystemTextRun *btrcSystemTextShapeLine(BtrcSystemTextFont *font, const char *utf8,
                                           double maximumWidth, int overflow);
 void btrcSystemTextCloseRun(BtrcSystemTextRun *run);
@@ -50,8 +58,10 @@ int btrcSystemTextInkHeight(BtrcSystemTextRun *run);
 int btrcSystemTextPixelFormat(BtrcSystemTextRun *run);
 const unsigned char *btrcSystemTextPixels(BtrcSystemTextRun *run);
 /* Editing positions are baseline-relative logical units in the shaped
- * run. CaretX requires an exact UTF-8 editing boundary. HitTest clamps to
- * the line and chooses the later boundary at a midpoint. Truncated runs
+ * run. Editing boundaries are grapheme cluster boundaries; CaretX requires
+ * one exactly and places it on the leading edge of the following cluster,
+ * so right-to-left text has its carets in descending x. HitTest returns the
+ * boundary nearest x and the later boundary at a midpoint. Truncated runs
  * and unavailable caret data return false, preserving the output value. */
 bool btrcSystemTextCaretX(BtrcSystemTextRun *run, int utf8ByteOffset, double *logicalX);
 bool btrcSystemTextHitTest(BtrcSystemTextRun *run, double logicalX, int *utf8ByteOffset);

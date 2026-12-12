@@ -3,8 +3,9 @@ import Library.Core.Collections.Vector;
 import ./OpenTypeData.btrc;
 
 /* A Compact Font Format INDEX: a count, then count + 1 offsets of one to
- * four bytes, then the objects they delimit. The offsets are checked once
- * here to lie inside the table, and again for order when an object is read. */
+ * four bytes, then the objects they delimit. CFF2 widens the count from 16
+ * to 32 bits. The offsets are checked once here to lie inside the table,
+ * and again for order when an object is read. */
 class CFFIndex {
 	private OpenTypeData data;
 	private int entries = 0;
@@ -14,20 +15,24 @@ class CFFIndex {
 	private int endsAt = 0;
 
 	/* A negative start is an index with no objects, for a font that has no
-	 * subroutines. */
-	public CFFIndex(OpenTypeData data, int start, int limit) {
+	 * subroutines. `wide` reads a CFF2 index. */
+	public CFFIndex(OpenTypeData data, int start, int limit, bool wide = false) {
 		self.data = data;
+		int header = wide ? 4 : 2;
 
 		if (start >= 0) {
-			if (limit - start < 2) { throw "CFF index is truncated"; }
-			self.entries = data.u16(start);
-			self.endsAt = start + 2;
+			if (limit - start < header) { throw "CFF index is truncated"; }
+			long long entries = wide ? data.u32(start) : (long long)data.u16(start);
+			// Every object takes at least one offset byte, so a count beyond the table is corrupt.
+			if (entries > (long long)(limit - start)) { throw "CFF index is truncated"; }
+			self.entries = (int)entries;
+			self.endsAt = start + header;
 		}
 		if (self.entries > 0) {
-			if (limit - start <= 2) { throw "CFF index is truncated"; }
-			self.offsetSize = data.u8(start + 2);
+			if (limit - start <= header) { throw "CFF index is truncated"; }
+			self.offsetSize = data.u8(start + header);
 			if (self.offsetSize < 1 || self.offsetSize > 4) { throw "CFF index has an invalid offset size"; }
-			self.offsetsAt = start + 2 + 1;
+			self.offsetsAt = start + header + 1;
 			long long table = ((long long)self.entries + 1LL) * (long long)self.offsetSize;
 			if (table > (long long)(limit - self.offsetsAt)) { throw "CFF index is truncated"; }
 			self.objectsAt = self.offsetsAt + (int)table - 1;
@@ -54,20 +59,45 @@ class CFFIndex {
 /* A CFF DICT: operators, each after its operands. Only the operators the
  * outlines need are kept, with their operands as doubles (integers up to 32
  * bits and binary-coded decimal reals are both exact enough for an offset
- * or a font matrix). */
+ * or a font matrix).
+ *
+ * A CFF2 DICT (`version` 2) adds vstore (24), vsindex (22) and blend (23).
+ * Blend adds its n * k deltas, scaled by `variation`'s region scalars, to
+ * its n default values, where k is the region count of the current item
+ * variation data. */
 class CFFDict {
 	private Vector<int> keys = [];
 	private Vector<int> starts = [];
 	private Vector<double> operands = [];
 
-	public CFFDict(OpenTypeData data, OpenTypeSpan span) {
+	public CFFDict(OpenTypeData data, OpenTypeSpan span, int version = 1, CFFVariation? variation = null) {
 		int p = span.offset;
 		int end = span.end();
 		Vector<double> pending = [];
+		int index = 0;
 		while (p < end) {
 			int b = data.u8(p);
 			p++;
-			if (b <= 21) {
+			if (version == 2 && b == 23) {
+				if (variation == null || pending.length < 1) { throw "CFF2 blend has no variation data"; }
+				double n = pending.pop();
+				int k = variation.regions(index);
+				if (n != n || n < 0.0 || n * (double)(k + 1) > (double)pending.length) { throw "CFF2 blend is missing operands"; }
+				int values = (int)n;
+				int first = pending.length - values * (k + 1);
+				for (int i = 0; i < values; i++) {
+					double value = pending.get(first + i);
+					for (int r = 0; r < k; r++) { value += pending.get(first + values + i * k + r) * variation.scalar(index, r); }
+					pending.set(first + i, value);
+				}
+				for (int i = 0; i < values * k; i++) { pending.pop(); }
+				continue;
+			}
+			if (version == 2 && b == 22) {
+				if (pending.length != 1 || pending.get(0) != pending.get(0) || pending.get(0) < 0.0 || pending.get(0) > 65535.0) { throw "Invalid CFF2 vsindex"; }
+				index = (int)pending.get(0);
+			}
+			if (b <= 21 || (version == 2 && b <= 24)) {
 				int key = b;
 				if (b == 12) {
 					if (p >= end) { throw "CFF dictionary is truncated"; }
@@ -80,7 +110,7 @@ class CFFDict {
 				pending = [];
 				continue;
 			}
-			if (pending.length >= 48) { throw "CFF dictionary has too many operands"; }
+			if (pending.length >= (version == 2 ? 513 : 48)) { throw "CFF dictionary has too many operands"; }
 			if (b == 28) {
 				if (end - p < 2) { throw "CFF dictionary is truncated"; }
 				pending.push((double)data.s16(p));
@@ -168,4 +198,71 @@ class CFFDict {
 		if (value != value || value < 0.0 || value > 2147483647.0 || value != (double)(int)value) { throw "CFF dictionary offset is out of range"; }
 		return (int)value;
 	}
+}
+
+/* What a CFF2 blend needs from the font's VariationStore: for each item
+ * variation data, how many regions its deltas cover and each region's
+ * scalar at the instance being drawn. Every scalar is zero at the default
+ * instance, which leaves the default values unchanged. */
+class CFFVariation {
+	private Vector<int> counts = [];
+	private Vector<int> starts = [];
+	private Vector<double> scalars = [];
+
+	/* Reads the ItemVariationStore at `store` (within `end`) for normalized
+	 * axis `coordinates`, or for the default instance when they are null. */
+	public CFFVariation(OpenTypeData data, int store, int end, Vector<double>? coordinates) {
+		if (end - store < 8 || data.u16(store) != 1) { throw "Unsupported CFF2 variation store format"; }
+		long long listAt = data.u32(store + 2);
+		int count = data.u16(store + 6);
+		if (end - (store + 8) < count * 4 || listAt > (long long)(end - store - 4)) { throw "CFF2 variation store is truncated"; }
+		int list = store + (int)listAt;
+		int axes = data.u16(list);
+		int regionCount = data.u16(list + 2);
+		if ((long long)(end - list - 4) < (long long)regionCount * (long long)axes * 6LL) { throw "CFF2 variation regions are truncated"; }
+		Vector<double> instance = [];
+		if (coordinates != null && coordinates.length == axes) { instance = coordinates; }
+		for (int i = 0; i < count; i++) {
+			long long at = data.u32(store + 8 + i * 4);
+			if (at > (long long)(end - store - 6)) { throw "CFF2 variation data lies outside the table"; }
+			int item = store + (int)at;
+			int regions = data.u16(item + 4);
+			if (end - (item + 6) < regions * 2) { throw "CFF2 variation data is truncated"; }
+			self.counts.push(regions);
+			self.starts.push(self.scalars.length);
+			for (int r = 0; r < regions; r++) {
+				int region = data.u16(item + 6 + r * 2);
+				if (region >= regionCount) { throw "CFF2 variation data names a missing region"; }
+				double scalar = 0.0;
+				if (instance.length > 0) { scalar = CFFVariation.regionScalar(data, list + 4 + region * axes * 6, instance); }
+				self.scalars.push(scalar);
+			}
+		}
+	}
+
+	/* The OpenType region scalar: the product over axes of each axis's tent
+	 * at the coordinate. An axis whose peak is zero, or whose tent is
+	 * malformed, does not limit the region. */
+	private class double regionScalar(OpenTypeData data, int at, Vector<double> coordinates) {
+		double scalar = 1.0;
+		for (int a = 0; a < coordinates.length; a++) {
+			double start = (double)data.s16(at + a * 6) / 16384.0;
+			double peak = (double)data.s16(at + a * 6 + 2) / 16384.0;
+			double stop = (double)data.s16(at + a * 6 + 4) / 16384.0;
+			double v = coordinates.get(a);
+			if (peak == 0.0 || start > peak || peak > stop || (start < 0.0 && stop > 0.0) || v == peak) { continue; }
+			if (v <= start || v >= stop) { return 0.0; }
+			scalar *= v < peak ? (v - start) / (peak - start) : (stop - v) / (stop - peak);
+		}
+		return scalar;
+	}
+
+	/* How many regions item variation data `index` covers. */
+	public int regions(int index) {
+		if (index < 0 || index >= self.counts.length) { throw "CFF2 blend names missing variation data"; }
+		return self.counts.get(index);
+	}
+
+	/* The scalar of region `region` of item variation data `index`. */
+	public double scalar(int index, int region) { return self.scalars.get(self.starts.get(index) + region); }
 }

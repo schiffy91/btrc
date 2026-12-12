@@ -1019,6 +1019,10 @@ struct JNINativeInterface_ {
     jstring (*NewStringUTF)(JNIEnv*, const char*);
     const char* (*GetStringUTFChars)(JNIEnv*, jstring, jboolean*);
     void (*ReleaseStringUTFChars)(JNIEnv*, jstring, const char*);
+    jstring (*NewString)(JNIEnv*, const jchar*, jsize);
+    jsize (*GetStringLength)(JNIEnv*, jstring);
+    const jchar* (*GetStringChars)(JNIEnv*, jstring, jboolean*);
+    void (*ReleaseStringChars)(JNIEnv*, jstring, const jchar*);
     jsize (*GetArrayLength)(JNIEnv*, jarray);
     jobject (*GetObjectArrayElement)(JNIEnv*, jobjectArray, jsize);
     jobjectArray (*NewObjectArray)(JNIEnv*, jsize, jclass, jobject);

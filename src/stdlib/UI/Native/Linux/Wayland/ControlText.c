@@ -70,7 +70,7 @@ void btrcWaylandPaintTextRun(const BtrcWaylandControlCanvas *canvas, BtrcSystemT
     int width = btrcSystemTextInkWidth(run), height = btrcSystemTextInkHeight(run);
     int format = btrcSystemTextPixelFormat(run);
     if (!bitmap || width <= 0 || height <= 0 ||
-        (format != BTRC_TEXT_MASK8 && format != BTRC_TEXT_STRAIGHT_RGBA8)) { return; }
+        (format != BTRC_TEXT_MASK8 && format != BTRC_TEXT_STRAIGHT_RGBA8 && format != BTRC_TEXT_MASK8_RGBA8)) { return; }
     double left = floor(penX * canvas->scale + .5) + btrcSystemTextInkLeft(run);
     double top = floor(baselineY * canvas->scale + .5) + btrcSystemTextInkTop(run);
     /* Clamp in double precision before conversion for offscreen placements. */
@@ -87,17 +87,18 @@ void btrcWaylandPaintTextRun(const BtrcWaylandControlCanvas *canvas, BtrcSystemT
         for (int x = x0; x < x1; ++x) {
             size_t pixel = (size_t)((double)y - top) * (size_t)width + (size_t)((double)x - left);
             unsigned char color[4];
-            unsigned coverage;
-            if (format == BTRC_TEXT_MASK8) {
+            if (format != BTRC_TEXT_STRAIGHT_RGBA8) {
                 memcpy(color, foreground, 3);
-                coverage = bitmap[pixel];
-            } else {
-                const unsigned char *source = bitmap + 4 * pixel;
-                memcpy(color, source, 3);
-                coverage = source[3];
+                color[3] = (unsigned char)((bitmap[pixel] * foreground[3] + 127) / 255);
+                if (color[3]) { btrcWaylandPaintPixel(canvas, x, y, color); }
             }
-            color[3] = (unsigned char)((coverage * foreground[3] + 127) / 255);
-            if (color[3]) { btrcWaylandPaintPixel(canvas, x, y, color); }
+            if (format != BTRC_TEXT_MASK8) {
+                size_t plane = format == BTRC_TEXT_MASK8_RGBA8 ? (size_t)width * (size_t)height : 0;
+                const unsigned char *source = bitmap + plane + 4 * pixel;
+                memcpy(color, source, 3);
+                color[3] = (unsigned char)((source[3] * foreground[3] + 127) / 255);
+                if (color[3]) { btrcWaylandPaintPixel(canvas, x, y, color); }
+            }
         }
     }
 }

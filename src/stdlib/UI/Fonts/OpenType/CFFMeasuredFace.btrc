@@ -11,8 +11,11 @@ import ./SFNTDirectory.btrc;
 import ./WOFF2Font.btrc;
 import ./WOFFFont.btrc;
 
-/* First-party CFF1 OpenType reader and rasterizer supporting standalone OTF,
- * OTC collections, WOFF and WOFF2 containers. */
+/* First-party CFF1 and CFF2 OpenType reader and rasterizer supporting
+ * standalone OTF, OTC collections, WOFF and WOFF2 containers. A variable
+ * CFF2 font is drawn at `weight` on its wght axis, its other axes at their
+ * defaults; a weight of 0 draws its default instance. Advances stay those
+ * of the default instance (HVAR is not applied). */
 class CFFMeasuredFace implements IFontFace {
 	private long long scale;
 	private int pixels;
@@ -22,7 +25,7 @@ class CFFMeasuredFace implements IFontFace {
 	private CFFGlyphs outlines;
 	private Atomic<uint> gate;
 
-	public CFFMeasuredFace(Bytes bytes, int pixels, int faceOffset = 0) {
+	public CFFMeasuredFace(Bytes bytes, int pixels, int faceOffset = 0, int weight = 0) {
 		self.gate.init(0u);
 		if (pixels < 1 || pixels > 65535) { throw "Invalid CFF pixel size"; }
 		self.pixels = pixels;
@@ -50,11 +53,63 @@ class CFFMeasuredFace implements IFontFace {
 		var mapSpan = OpenTypeSpan(0, 0);
 		if (map != null) { mapSpan = map; }
 		self.characters = OpenTypeCharacterMap(data, mapSpan, count);
-		self.outlines = CFFGlyphs(data, dir.required(0x43464620LL, 4), units);
+		var table = dir.find(0x43464620LL, 4);
+		var outlines = table == null ? dir.required(0x43464632LL, 5) : table;
+		self.outlines = CFFGlyphs(data, outlines, units, weight > 0 ? CFFMeasuredFace.coordinates(data, dir, weight) : null);
 		if (self.outlines.glyphCount() != count) { throw "CFF charstring count disagrees with maxp"; }
 	}
 
 	public FontMetrics metrics() { return self.lineMetrics; }
+
+	/* Normalized coordinates (OpenType font variations, then avar) for
+	 * `weight` on the wght axis and every other axis at its default; null
+	 * for a font without fvar. */
+	private class Vector<double>? coordinates(OpenTypeData data, SFNTDirectory dir, int weight) {
+		var fvar = dir.find(0x66766172LL, 16);
+		if (fvar == null) { return null; }
+		int axesAt = data.u16(fvar.offset + 4);
+		int axes = data.u16(fvar.offset + 8);
+		int size = data.u16(fvar.offset + 10);
+		if (data.u16(fvar.offset) != 1 || size < 20 || axes > 64 || axesAt > fvar.length || (fvar.length - axesAt) / size < axes) { throw "Invalid font variations table"; }
+		Vector<double> values = [];
+		for (int a = 0; a < axes; a++) {
+			int at = fvar.offset + axesAt + a * size;
+			double low = (double)data.s32(at + 4) / 65536.0;
+			double middle = (double)data.s32(at + 8) / 65536.0;
+			double high = (double)data.s32(at + 12) / 65536.0;
+			double value = data.u32(at) == 0x77676874LL ? (double)weight : middle;
+			if (value < low) { value = low; }
+			if (value > high) { value = high; }
+			double normal = 0.0;
+			if (value < middle && middle > low) { normal = (value - middle) / (middle - low); }
+			else if (value > middle && high > middle) { normal = (value - middle) / (high - middle); }
+			values.push(round(normal * 16384.0) / 16384.0);
+		}
+		var avar = dir.find(0x61766172LL, 8);
+		if (avar == null) { return values; }
+		// Version 2 adds an item variation store after the same segment maps.
+		int version = data.u16(avar.offset);
+		if ((version != 1 && version != 2) || data.u16(avar.offset + 6) != axes) { throw "Invalid axis variations table"; }
+		int p = avar.offset + 8;
+		for (int a = 0; a < axes; a++) {
+			if (avar.end() - p < 2) { throw "Axis variations table is truncated"; }
+			int pairs = data.u16(p);
+			p += 2;
+			if (avar.end() - p < pairs * 4) { throw "Axis variations table is truncated"; }
+			double v = values.get(a);
+			for (int k = 0; k + 1 < pairs; k++) {
+				double from = (double)data.s16(p + k * 4) / 16384.0;
+				double next = (double)data.s16(p + k * 4 + 4) / 16384.0;
+				if (v < from || v > next || next <= from) { continue; }
+				double to = (double)data.s16(p + k * 4 + 2) / 16384.0;
+				double toNext = (double)data.s16(p + k * 4 + 6) / 16384.0;
+				values.set(a, round((to + (toNext - to) * (v - from) / (next - from)) * 16384.0) / 16384.0);
+				break;
+			}
+			p += pairs * 4;
+		}
+		return values;
+	}
 
 	private bool claimGlyph() {
 		uint expected = 0u;
@@ -65,15 +120,19 @@ class CFFMeasuredFace implements IFontFace {
 		if (scalar < 0 || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff)) { throw "Invalid font Unicode scalar"; }
 		if (!self.claimGlyph()) { throw "Font face is already loading a glyph"; }
 		FontGlyph? result = null;
-		try {
-			int glyph = self.characters.glyphIndex(scalar);
-			var path = GlyphOutline();
-			self.outlines.load(glyph, self.scale, path, render, self.pixels);
-			long long advance = OpenTypeFixed.pixelRound(OpenTypeFixed.mul((long long)self.horizontal.advance(glyph), self.scale));
-			if (render && !path.isEmpty()) { result = path.rasterize(advance, true); }
-			else { result = new FontGlyph(advance, 0, 0, 0, 0, 0, render ? FONT_PIXEL_GRAY : FONT_PIXEL_UNSUPPORTED, render ? 256 : 0, new Bytes()); }
-		} catch (string error) { result = null; }
+		try { result = self.glyphByIndex(self.characters.glyphIndex(scalar), render); }
+		catch (string error) { result = null; }
 		finally { self.gate.store(0u, MemoryOrder.RELEASE); }
 		return result;
+	}
+
+	/* A glyph by its index, for a shaper that has already mapped the text.
+	 * Throws when the glyph's charstring cannot be drawn. */
+	public FontGlyph glyphByIndex(int glyph, bool render) {
+		var path = GlyphOutline();
+		self.outlines.load(glyph, self.scale, path, render, self.pixels);
+		long long advance = OpenTypeFixed.pixelRound(OpenTypeFixed.mul((long long)self.horizontal.advance(glyph), self.scale));
+		if (render && !path.isEmpty()) { return path.rasterize(advance, true); }
+		return new FontGlyph(advance, 0, 0, 0, 0, 0, render ? FONT_PIXEL_GRAY : FONT_PIXEL_UNSUPPORTED, render ? 256 : 0, new Bytes());
 	}
 }
