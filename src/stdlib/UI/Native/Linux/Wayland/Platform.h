@@ -54,13 +54,15 @@ void btrcWaylandPictureStorage(BtrcShimControl *picture, unsigned char *pixels, 
                                void *owner, void (*release)(void *));
 /* A picture whose pixels the scene does not hold, because the compositor
  * shows them on a child surface (SharedFrame.c), names a source that reads
- * them for a capture. The capture draws them where the scene would have, in
- * the scene's order; on screen the child surface is over the window. */
+ * them for a capture. On screen a child surface is above the whole window,
+ * and a newer sibling above an older one, so a capture draws these pictures
+ * after every control, where the scene places them, in `stacking` order. */
 typedef struct {
     unsigned char *pixels; /* malloc'd rows of `layout` texels; the scene frees them */
     size_t stride;
     int width, height;
     enum BtrcWaylandPixelLayout layout;
+    unsigned long long stacking; /* when the child surface was made: higher is above */
 } BtrcWaylandCapturedPicture;
 enum BtrcWaylandCaptureResult { BTRC_WL_CAPTURE_NOTHING, BTRC_WL_CAPTURE_PIXELS, BTRC_WL_CAPTURE_FAILED };
 typedef enum BtrcWaylandCaptureResult (*BtrcWaylandPictureCapture)(void *owner, BtrcWaylandCapturedPicture *picture);
