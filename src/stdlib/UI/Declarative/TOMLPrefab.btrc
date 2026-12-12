@@ -403,18 +403,21 @@ class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisp
 	/// The use's props.
 	public PrefabProps props;
 	/// What the body's actions run, or null.
-	public PrefabCommands? commands;
+	public Commands? commands;
 	private Map<string, StateCell<bool>> _flags = {};
-	private int _observer = 0;
+	private bool _observing = false;
 
 	/// A scope over `props`.
 	///
 	/// @param props the use's props
 	/// @param commands what actions run, or null; actions then do nothing and their controls show disabled
-	public PrefabScope(PrefabProps props, PrefabCommands? commands) {
+	public PrefabScope(PrefabProps props, Commands? commands) {
 		self.props = props;
 		self.commands = commands;
-		if (commands != null) { self._observer = commands.listen(self); }
+		if (commands != null) {
+			commands.observe(self);
+			self._observing = true;
+		}
 	}
 
 	/// The command an action runs: the value of a command prop of that
@@ -457,8 +460,8 @@ class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisp
 	private bool flag(string name) {
 		var commands = self.commands;
 		string command = self.command(name.substring(8, name.length - 8));
-		if (commands == null || command.isEmpty() || !commands.has(command)) { return false; }
-		var state = commands.commands.registry.state(command);
+		if (commands == null || command.isEmpty() || commands.registry.entry(command) == null) { return false; }
+		var state = commands.registry.state(command);
 		return name.startsWith("enabled:") ? state.enabled : state.checked;
 	}
 
@@ -540,8 +543,8 @@ class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisp
 	/// Stops hearing the commands.
 	public void dispose() {
 		var commands = self.commands;
-		if (commands != null && self._observer > 0) { commands.forget(self._observer); }
-		self._observer = 0;
+		if (commands != null && self._observing) { commands.forget(self); }
+		self._observing = false;
 	}
 }
 
@@ -549,7 +552,7 @@ class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisp
 /// so a command prop that changes takes effect at once.
 class PrefabScopeAction implements IUIAction {
 	private PrefabScope _scope;
-	private PrefabCommands _commands;
+	private Commands _commands;
 	private string _name;
 
 	/// The action for `name`.
@@ -557,7 +560,7 @@ class PrefabScopeAction implements IUIAction {
 	/// @param scope the body's scope
 	/// @param commands what it runs
 	/// @param name the command or command prop
-	public PrefabScopeAction(PrefabScope scope, PrefabCommands commands, string name) {
+	public PrefabScopeAction(PrefabScope scope, Commands commands, string name) {
 		self._scope = scope;
 		self._commands = commands;
 		self._name = name;
@@ -566,7 +569,7 @@ class PrefabScopeAction implements IUIAction {
 	/// Invokes the command when it is registered.
 	public void invoke() {
 		string command = self._scope.command(self._name);
-		if (command.isEmpty() || !self._commands.has(command)) { return; }
-		self._commands.commands.invoke(command, null, COMMAND_SOURCE_BUTTON);
+		if (command.isEmpty() || self._commands.registry.entry(command) == null) { return; }
+		self._commands.invoke(command, null, COMMAND_SOURCE_BUTTON);
 	}
 }

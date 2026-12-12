@@ -273,7 +273,7 @@ class UITOMLDocument {
 	private Vector<string> _slotNames = [];
 	private Map<string, UITOMLModalSpec> _modals = {};
 	private Vector<string> _modalNames = [];
-	private PrefabCommands? _commands = null;
+	private Commands? _commands = null;
 	private PrefabBindings? _fills = null;
 
 	private UITOMLDocument() {}
@@ -283,7 +283,7 @@ class UITOMLDocument {
 	///
 	/// @param commands what the widgets' prefabs run, or null
 	/// @returns the document
-	class UITOMLDocument fragment(PrefabCommands? commands = null) {
+	class UITOMLDocument fragment(Commands? commands = null) {
 		var doc = UITOMLDocument();
 		doc._commands = commands;
 		return doc;
@@ -301,7 +301,7 @@ class UITOMLDocument {
 	/// @param commands the application's commands
 	/// @returns this document
 	public UITOMLDocument useCommands(Commands commands) {
-		self._commands = PrefabCommands(commands);
+		self._commands = commands;
 		return self;
 	}
 

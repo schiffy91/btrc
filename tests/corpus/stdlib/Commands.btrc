@@ -409,6 +409,41 @@ void limitsAndJournal() {
 	Expect.isTrue(replayed.digest() == source.digest() && target.history.undoCount == recorded.history.undoCount, "replay reproduces the document and its history");
 }
 
+/* Hears events until it has heard `limit`, then forgets itself from
+ * inside the event. */
+class Listener implements ICommandObserver {
+	public Commands commands;
+	public int heard = 0;
+	public int limit;
+
+	public Listener(Commands commands, int limit) {
+		self.commands = commands;
+		self.limit = limit;
+	}
+
+	public void commandEvent(CommandEvent event) {
+		self.heard++;
+		if (self.heard == self.limit) { self.commands.forget(self); }
+	}
+}
+
+void observersComeAndGo() {
+	var notes = Notes();
+	var commands = make(notes, SetWeight(notes));
+	int before = commands.observerCount;
+	var once = Listener(commands, 1);
+	var always = Listener(commands, 100);
+	commands.observe(once);
+	commands.observe(always);
+	Expect.intEq(commands.observerCount, before + 2, "observe adds");
+	commands.invoke("note.add", args("{\"text\": \"a\"}"));
+	commands.invoke("note.add", args("{\"text\": \"b\"}"));
+	Expect.isTrue(once.heard == 1 && always.heard == 2, "an observer that forgets itself mid-event stops hearing, and the rest still hear that event");
+	Expect.isTrue(commands.forget(always) && !commands.forget(always) && !commands.forget(once), "forget removes once and reports whether it was observing");
+	commands.undo();
+	Expect.isTrue(always.heard == 2 && commands.observerCount == before, "forgotten observers hear nothing more");
+}
+
 int main() {
 	undoRestoresExactly();
 	repeatsCoalesce();
@@ -418,6 +453,7 @@ int main() {
 	confirmationsAndStale();
 	queriesAndOutsideChanges();
 	limitsAndJournal();
+	observersComeAndGo();
 	printf("PASS: commands\n");
 	return 0;
 }

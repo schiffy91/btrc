@@ -1,4 +1,4 @@
-btrc-symbols 1 88a5483f-5971175-407
+btrc-symbols 1 4041ab8a-5973051-407
 ACCESSIBLE_ACTION_CANCEL	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_DECREMENT	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_FOCUS	UI/Native/AccessibilityTree.btrc
@@ -1359,6 +1359,7 @@ IPoolable	Core/Memory/SlabPool.btrc
 IPoolableFactory	Core/Memory/SlabPool.btrc
 IPopoverHandler	UI/Native/Popover.btrc
 IPowerEventHandler	System/Power/Power.btrc
+IPrefabSlotPlacer	UI/Declarative/UIPrefab.btrc
 IPreviewCommand	Core/Commands/Command.btrc
 IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
@@ -1402,6 +1403,7 @@ ITextField	UI/Native/ITextField.btrc
 ITextInputClient	UI/Native/TextInputBridge.btrc
 ITextInputHost	UI/Native/TextInputBridge.btrc
 IThemedPrefab	UI/Declarative/UIPrefab.btrc
+IThemedTextInput	UI/Declarative/UIPrefab.btrc
 ITouchGestureRecognizer	UI/Native/TouchGestures.btrc
 ITransactionBody	Core/Commands/Commands.btrc
 ITray	UI/Native/Tray/ITray.btrc
@@ -1945,7 +1947,6 @@ PowerSubscription	System/Power/Power.btrc
 PpmCursor	Media/Image/Pixels.btrc
 PrefabAudit	UI/Declarative/UIPrefab.btrc
 PrefabBindings	UI/Declarative/UIPrefab.btrc
-PrefabCommands	UI/Declarative/UIPrefab.btrc
 PrefabProp	UI/Declarative/UIPrefab.btrc
 PrefabPropSpec	UI/Declarative/UIPrefab.btrc
 PrefabPropType	UI/Declarative/UIPrefab.btrc

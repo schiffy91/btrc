@@ -162,20 +162,20 @@ bool commands() {
 	var commands = Commands();
 	var play = Play();
 	commands.registry.add(CommandSpec.action("transport.play", "Play"), play, PlayState(play));
-	var relay = PrefabCommands(commands);
 	var props = PrefabProps(TOMLPrefab.parse(transportText(), "TransportBar.prefab.toml").schema());
-	var scope = PrefabScope(props, relay);
+	var scope = PrefabScope(props, commands);
+	int observers = commands.observerCount;
 	StateCell<bool>? checked = scope.boolCell("checked:play");
 	StateCell<bool>? enabled = scope.boolCell("enabled:play");
 	IUIAction? action = scope.action("play");
 	if (checked == null || enabled == null || action == null || checked.get() || !enabled.get()) { return false; }
 	action.invoke();
-	if (play.count != 1 || !checked.get() || relay.listenerCount() != 1) { return false; }
+	if (play.count != 1 || !checked.get() || commands.observerCount != observers) { return false; }
 	props.setText("play", "transport.stop");
 	scope.refresh();
 	if (enabled.get() || scope.command("play") != "transport.stop" || scope.stringCell("position") == null || scope.doubleCell("tempo") == null) { return false; }
 	scope.dispose();
-	if (relay.listenerCount() != 0) { return false; }
+	if (commands.observerCount != observers - 1 || commands.forget(scope)) { return false; }
 	var audit = PrefabAudit(commands);
 	audit.command("TransportBar#transport", "transport.play");
 	audit.command("TransportBar#transport", "transport.stop");

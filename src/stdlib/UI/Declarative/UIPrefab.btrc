@@ -38,8 +38,10 @@ import Library.UI.Declarative.UINode;
 import Library.UI.Layout.UIId;
 import Library.UI.Layout.UILayoutArena;
 import Library.UI.Native.AccessibilityTree;
+import Library.UI.Layout.BoundingBox;
 import Library.UI.Native.App;
 import Library.UI.Native.IView;
+import Library.UI.Native.TextInputBridge;
 import Library.UI.Render.UIRenderCommandBuffer;
 import Library.UI.Theme.ThemeTokens;
 
@@ -763,66 +765,16 @@ class PrefabProps {
 	}
 }
 
-/// The commands prefab actions run: an application's `Commands`, with
-/// observers a mounted prefab removes again when it unmounts.
-/// `Commands.observe` keeps an observer for good, so this relay observes
-/// once and passes events on to whoever listens now.
-class PrefabCommands implements ICommandObserver {
-	/// The dispatcher.
-	public Commands commands;
-	private Vector<int> _ids = [];
-	private Vector<ICommandObserver> _listeners = [];
-	private int _next = 1;
-
-	/// The relay over `commands`.
+/// Puts a slot's native content at an element of a themed prefab.
+interface IPrefabSlotPlacer {
+	/// Declares a leaf `id` the size the slot's content fits, and places
+	/// the content's view at it each frame.
 	///
-	/// @param commands the application's dispatcher
-	public PrefabCommands(Commands commands) {
-		self.commands = commands;
-		commands.observe(self);
-	}
-
-	/// Whether `name` is registered.
-	///
-	/// @param name the command
-	/// @returns true when registered
-	public bool has(string name) { return self.commands.registry.entry(name) != null; }
-
-	/// Tells `listener` of every invocation, undo and redo until `forget`.
-	///
-	/// @param listener who hears them
-	/// @returns the id `forget` takes
-	public int listen(ICommandObserver listener) {
-		int id = self._next;
-		self._next++;
-		self._ids.push(id);
-		self._listeners.push(listener);
-		return id;
-	}
-
-	/// Stops telling a listener.
-	///
-	/// @param id what `listen` returned; an unknown id is ignored
-	public void forget(int id) {
-		int index = self._ids.indexOf(id);
-		if (index < 0) { return; }
-		self._ids.remove(index);
-		self._listeners.remove(index);
-	}
-
-	/// The number of listeners `listen` added and `forget` has not removed.
-	///
-	/// @returns the count
-	public int listenerCount() { return self._listeners.length; }
-
-	/// Passes a dispatcher event to every listener, in the order they came.
-	///
-	/// @param event what happened
-	public void commandEvent(CommandEvent event) {
-		Vector<ICommandObserver> snapshot = [];
-		for listener in self._listeners { snapshot.push(listener); }
-		for listener in snapshot { listener.commandEvent(event); }
-	}
+	/// @param layout the frame's arena, inside the prefab's element
+	/// @param id the leaf to declare
+	/// @param slot the slot
+	/// @returns true when the slot has content and was placed
+	bool place(UILayoutArena layout, UIId id, string slot);
 }
 
 /// What one use of a prefab gets besides its props: the commands its
@@ -830,13 +782,64 @@ class PrefabCommands implements ICommandObserver {
 class PrefabBindings {
 	/// The commands, or null where none are bound (a preview); a control
 	/// whose command cannot run then shows disabled.
-	public PrefabCommands? commands;
+	public Commands? commands;
 	private Map<string, IUINode> _slots = {};
 
 	/// Bindings with `commands` and empty slots.
 	///
 	/// @param commands the commands, or null
-	public PrefabBindings(PrefabCommands? commands = null) { self.commands = commands; }
+	/// Who places slot content in themed mode; the themed host sets it.
+	public IPrefabSlotPlacer? placer = null;
+
+	/// Bindings with `commands` and empty slots.
+	///
+	/// @param commands the commands, or null
+	public PrefabBindings(Commands? commands = null) { self.commands = commands; }
+
+	/// Declares a slot's content in a themed prefab's layout: a leaf sized
+	/// to the content, at which the host places its native views.
+	///
+	/// @param layout the frame's arena
+	/// @param id the leaf to declare
+	/// @param slot the slot
+	/// @returns true when the slot has content and a host places it
+	public bool placeSlot(UILayoutArena layout, UIId id, string slot) {
+		var placer = self.placer;
+		if (placer == null || self.slot(slot) == null) { return false; }
+		return placer.place(layout, id, slot);
+	}
+
+	/// Invokes a command when it is registered.
+	///
+	/// @param name the command; "" does nothing
+	/// @param args its arguments, or null
+	/// @param source where the invocation comes from
+	/// @returns true when the dispatcher ran it
+	public bool run(string name, JSONValue? args = null, CommandSource source = COMMAND_SOURCE_BUTTON) {
+		var commands = self.commands;
+		if (name.isEmpty() || commands == null || commands.registry.entry(name) == null) { return false; }
+		return commands.invoke(name, args, source).ok();
+	}
+
+	/// The state of a command for a control.
+	///
+	/// @param name the command
+	/// @returns whether it can run now; false without commands or for ""
+	public bool enabled(string name) {
+		var commands = self.commands;
+		if (name.isEmpty() || commands == null || commands.registry.entry(name) == null) { return false; }
+		return commands.registry.state(name).enabled;
+	}
+
+	/// Whether a command shows checked.
+	///
+	/// @param name the command
+	/// @returns its checked state; false without commands or for ""
+	public bool checked(string name) {
+		var commands = self.commands;
+		if (name.isEmpty() || commands == null || commands.registry.entry(name) == null) { return false; }
+		return commands.registry.state(name).checked;
+	}
 
 	/// Puts content in a slot.
 	///
@@ -898,6 +901,20 @@ class PrefabAudit {
 	public bool clean() { return self.problems.isEmpty(); }
 }
 
+/// Text editing in a themed prefab: the input method's text and commands,
+/// and where the drawn caret is so its candidate window sits there.
+interface IThemedTextInput extends ITextInputClient {
+	/// Whether the prefab wants keyboard text now, after a press on its field.
+	///
+	/// @returns true while it has focus
+	bool focused();
+	/// The caret's box in the solved layout.
+	///
+	/// @param layout the solved arena
+	/// @returns the box, in surface points
+	BoundingBox caret(UILayoutArena layout);
+}
+
 /// A prefab drawn by the engine (themed mode): it declares its elements in
 /// the layout arena, records render commands from the solved layout,
 /// describes itself to assistive technology, and takes input.
@@ -925,11 +942,11 @@ interface IThemedPrefab {
 	/// @param event the event
 	/// @returns true when handled
 	bool pointer(UIId target, AppPointerEvent event);
-	/// A key event while the prefab has focus.
+	/// The prefab's text editing, for a prefab that edits text: the host
+	/// routes the platform's input method to it while the prefab has focus.
 	///
-	/// @param event the event
-	/// @returns true when handled
-	bool key(AppKeyboardEvent event);
+	/// @returns the client, or null for a prefab without text
+	IThemedTextInput? textInput();
 	/// An assistive action on one of the prefab's accessible elements.
 	///
 	/// @param key the element's key

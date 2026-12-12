@@ -259,12 +259,12 @@ accessibility tree cover everything, on one GPU view per window.
 A prefab action names a command, never a callback:
 `command = "clip.split"` with optional `args`. Prefabs take the
 application's `Library.Core.Commands` dispatcher directly
-(`UITOMLDocument.useCommands(commands)`, or `PrefabBindings(PrefabCommands(commands))`
-in code); there is no separate interface, because Core cannot implement one
-defined in a UI package. `PrefabCommands` only relays the dispatcher's
-events to listeners a mounted prefab can remove again, since
-`Commands.observe` keeps an observer for good. Shortcut text comes from
-`CommandKeymap.shortcut(name)` in `Library.UI.Interaction`.
+(`UITOMLDocument.useCommands(commands)`, or `PrefabBindings(commands)` in
+code); there is no separate interface, because Core cannot implement one
+defined in a UI package. A mounted prefab hears command events through
+`Commands.observe` and stops with `Commands.forget` when it unmounts.
+Shortcut text comes from `CommandKeymap.shortcut(name)` in
+`Library.UI.Interaction`.
 
 - `registry.state(name)`: enabled, checked and title. Native mode applies
   it to the control and to `NSToolbarItem`/`NSMenuItem` validation; themed

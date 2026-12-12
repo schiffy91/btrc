@@ -6868,6 +6868,11 @@ doc = "The document, when it can give a digest; null skips the outside-change ch
 
 [[members]]
 type = "Commands"
+name = "forget"
+doc = "Removes an observer `observe` added, as when the controls showing commands unmount. An observer added twice is removed once."
+
+[[members]]
+type = "Commands"
 name = "history"
 doc = "The document's undo history."
 
@@ -6895,6 +6900,11 @@ doc = "Records that the document was saved: it is clean until the history moves 
 type = "Commands"
 name = "observe"
 doc = "Adds an observer."
+
+[[members]]
+type = "Commands"
+name = "observerCount"
+doc = "The number of observers."
 
 [[members]]
 type = "Commands"
@@ -23848,8 +23858,18 @@ doc = "Records a problem."
 
 [[members]]
 type = "PrefabBindings"
+name = "checked"
+doc = "Whether a command shows checked."
+
+[[members]]
+type = "PrefabBindings"
 name = "commands"
 doc = "The commands, or null where none are bound (a preview); a control whose command cannot run then shows disabled."
+
+[[members]]
+type = "PrefabBindings"
+name = "enabled"
+doc = "The state of a command for a control."
 
 [[members]]
 type = "PrefabBindings"
@@ -23863,38 +23883,23 @@ doc = "The names of the filled slots."
 
 [[members]]
 type = "PrefabBindings"
+name = "placeSlot"
+doc = "Declares a slot's content in a themed prefab's layout: a leaf sized to the content, at which the host places its native views."
+
+[[members]]
+type = "PrefabBindings"
+name = "placer"
+doc = "Bindings with `commands` and empty slots."
+
+[[members]]
+type = "PrefabBindings"
+name = "run"
+doc = "Invokes a command when it is registered."
+
+[[members]]
+type = "PrefabBindings"
 name = "slot"
 doc = "The content of a slot."
-
-[[members]]
-type = "PrefabCommands"
-name = "commandEvent"
-doc = "Passes a dispatcher event to every listener, in the order they came."
-
-[[members]]
-type = "PrefabCommands"
-name = "commands"
-doc = "The dispatcher."
-
-[[members]]
-type = "PrefabCommands"
-name = "forget"
-doc = "Stops telling a listener."
-
-[[members]]
-type = "PrefabCommands"
-name = "has"
-doc = "Whether `name` is registered."
-
-[[members]]
-type = "PrefabCommands"
-name = "listen"
-doc = "Tells `listener` of every invocation, undo and redo until `forget`."
-
-[[members]]
-type = "PrefabCommands"
-name = "listenerCount"
-doc = "The number of listeners `listen` added and `forget` has not removed."
 
 [[members]]
 type = "PrefabProp"
