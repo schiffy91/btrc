@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.native import cross_target_environment
 from tests.harness.toolchains import HOST_C_COMPILERS
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -234,6 +236,9 @@ def test_both_frontends_emit_the_same_c_for_the_linux_text_engine(semantic_btrcc
     source = tmp_path / "Shaping.btrc"
     source.write_text(SHAPING_SOURCE)
     ref_c = tmp_path / "ShapingRef.c"
+    # Another host reads the Linux row's native headers from a stub sysroot.
+    on_linux_x86_64 = sys.platform == "linux" and platform.machine() in ("x86_64", "AMD64")
+    native = dict(os.environ) if on_linux_x86_64 else cross_target_environment(tmp_path, "linux-x86_64")
     ref = subprocess.run(
         [
             sys.executable,
@@ -248,7 +253,7 @@ def test_both_frontends_emit_the_same_c_for_the_linux_text_engine(semantic_btrcc
             str(ref_c),
         ],
         cwd=REPOSITORY,
-        env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "ref-cache")},
+        env={**native, "BTRC_CACHE_DIR": str(tmp_path / "ref-cache")},
         capture_output=True,
         text=True,
         timeout=300,
@@ -257,7 +262,7 @@ def test_both_frontends_emit_the_same_c_for_the_linux_text_engine(semantic_btrcc
     selfhost = subprocess.run(
         [str(semantic_btrcc), "--strict-imports", "--target", "linux-x86_64", str(source)],
         cwd=REPOSITORY,
-        env=os.environ,
+        env=native,
         capture_output=True,
         text=True,
         timeout=300,
