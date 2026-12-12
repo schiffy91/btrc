@@ -52,6 +52,19 @@ enum BtrcWaylandPixelLayout { BTRC_WL_RGBA, BTRC_WL_DRM_XRGB, BTRC_WL_DRM_ARGB }
 void btrcWaylandPictureStorage(BtrcShimControl *picture, unsigned char *pixels, size_t stride,
                                int width, int height, enum BtrcWaylandPixelLayout layout,
                                void *owner, void (*release)(void *));
+/* A picture whose pixels the scene does not hold, because the compositor
+ * shows them on a child surface (SharedFrame.c), names a source that reads
+ * them for a capture. The capture draws them where the scene would have, in
+ * the scene's order; on screen the child surface is over the window. */
+typedef struct {
+    unsigned char *pixels; /* malloc'd rows of `layout` texels; the scene frees them */
+    size_t stride;
+    int width, height;
+    enum BtrcWaylandPixelLayout layout;
+} BtrcWaylandCapturedPicture;
+enum BtrcWaylandCaptureResult { BTRC_WL_CAPTURE_NOTHING, BTRC_WL_CAPTURE_PIXELS, BTRC_WL_CAPTURE_FAILED };
+typedef enum BtrcWaylandCaptureResult (*BtrcWaylandPictureCapture)(void *owner, BtrcWaylandCapturedPicture *picture);
+void btrcWaylandPictureCaptureSource(BtrcShimControl *picture, BtrcWaylandPictureCapture capture, void *owner);
 BtrcShimWindow *btrcWaylandPlatformWindows(void);
 /* The open connection, or NULL. Application thread. */
 BtrcWaylandDisplay *btrcWaylandPlatformDisplay(void);

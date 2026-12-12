@@ -626,6 +626,33 @@ typedef struct BtrcGpuSamplerDescriptor {
     uint32_t reserved;
 } BtrcGpuSamplerDescriptor;
 
+/* One memory plane of a Linux DMA-BUF image. The descriptor is borrowed:
+ * the backend duplicates what it keeps, and the caller closes its own. */
+typedef struct BtrcGpuDmaBufPlane {
+    int32_t fd;
+    uint32_t offset; /* bytes from the start of the buffer */
+    uint32_t stride; /* bytes per row */
+    uint32_t reserved;
+} BtrcGpuDmaBufPlane;
+
+/* A Linux DMA-BUF image another process or device rendered, imported as a
+ * 2D texture without copying it. The format is a DRM fourcc of four 8-bit
+ * channels: XRGB8888 and ARGB8888 become BGRA8_UNORM, XBGR8888 and ABGR8888
+ * RGBA8_UNORM. An X format's fourth channel is undefined. `planeCount` is
+ * the number of memory planes the modifier has, and planes may lie in one
+ * buffer or in several. */
+typedef struct BtrcGpuDmaBufDescriptor {
+    uint32_t width;
+    uint32_t height;
+    uint32_t fourcc;     /* DRM_FORMAT_* */
+    uint32_t planeCount; /* 1 to 4 */
+    uint64_t modifier;   /* DRM_FORMAT_MOD_*; zero is linear */
+    uint32_t usage;      /* BTRC_GPU_TEXTURE_SAMPLED and BTRC_GPU_TEXTURE_COPY_SOURCE only */
+    uint32_t reserved;
+    BtrcGpuDmaBufPlane planes[4];
+    const char* label;
+} BtrcGpuDmaBufDescriptor;
+
 typedef struct BtrcGpuStencilFace {
     uint32_t compare;     /* BtrcGpuCompare */
     uint32_t fail;        /* BtrcGpuStencilOperation */
@@ -881,6 +908,15 @@ typedef struct BtrcGpuDriver {
      * `capabilities` for the display the surface is on now. Cheap; the answer
      * can change when the window moves to another display. */
     bool (*surface_capabilities)(BtrcGpuSurface* surface, BtrcGpuSurfaceCapabilities* capabilities, BtrcGpuError* error);
+
+    /* Optional, after ABI v4: NULL means the backend imports no DMA-BUF.
+     * Wraps the planes in a texture of the front's `texture` description
+     * (2D, one mip level, one sample). The first batch that uses the
+     * texture takes it over from the image's producer, so that batch sees the
+     * contents the producer left; to see what the producer writes after that,
+     * import the image again. Fails with BTRC_GPU_UNSUPPORTED when the device
+     * cannot import this format and modifier for the usage asked. */
+    BtrcGpuTexture* (*texture_import_dmabuf)(BtrcGpuDevice* device, const BtrcGpuTextureDescriptor* texture, const BtrcGpuDmaBufDescriptor* image, BtrcGpuError* error);
 } BtrcGpuDriver;
 
 /* Each backend's one exported symbol. A build links exactly the tables its
@@ -923,6 +959,12 @@ void btrc_gpu_buffer_did_modify(BtrcGpuBuffer* buffer, uint64_t offset, uint64_t
 BtrcGpuTexture* btrc_gpu_texture_create(BtrcGpuDevice* device, const BtrcGpuTextureDescriptor* descriptor, BtrcGpuError* error);
 void btrc_gpu_texture_destroy(BtrcGpuTexture* texture);
 void btrc_gpu_texture_describe(BtrcGpuTexture* texture, BtrcGpuTextureDescriptor* descriptor);
+/* Imports a Linux DMA-BUF image as a texture (BtrcGpuDmaBufDescriptor).
+ * Fails with BTRC_GPU_UNSUPPORTED on a backend or device that cannot, which
+ * today is every backend but Vulkan on Linux. Before a batch reads the
+ * texture, the caller makes sure the producer has finished writing it, for
+ * example by polling a plane's descriptor for reading. */
+BtrcGpuTexture* btrc_gpu_texture_import_dmabuf(BtrcGpuDevice* device, const BtrcGpuDmaBufDescriptor* descriptor, BtrcGpuError* error);
 BtrcGpuSampler* btrc_gpu_sampler_create(BtrcGpuDevice* device, const BtrcGpuSamplerDescriptor* descriptor, BtrcGpuError* error);
 void btrc_gpu_sampler_destroy(BtrcGpuSampler* sampler);
 /* Bytes per texel of a format; zero for UNDEFINED. Any thread. */

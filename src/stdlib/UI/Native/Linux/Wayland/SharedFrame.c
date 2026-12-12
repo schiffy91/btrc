@@ -6,6 +6,7 @@
 #include "WirePrivate.h"
 #include "../SharedFrame.h"
 #include "../DmaBufReceiver.h"
+#include "SharedFrameCapture.h"
 #include "../../EmbeddedWebHost/BtrcEmbeddedWebHost.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -31,6 +32,10 @@
  * needs the compositor to offer the frame's format with its modifier, and
  * wp_viewporter and wl_subcompositor to place it. Without any of those the
  * frame is refused, which is what happened to every such frame before.
+ *
+ * A capture cannot read the child surface back from the compositor, so it
+ * reads the frame itself through the view's reader (SharedFrameCapture.c)
+ * and draws it where the scene places the view.
  *
  * Application thread throughout. */
 
@@ -262,6 +267,7 @@ struct BtrcLinuxFrameView {
     bool placed;
     int x, y, wide, high;
     int32_t sourceX, sourceY, sourceWide, sourceHigh;
+    BtrcLinuxFrameReader reader;
 };
 
 static BtrcLinuxFrameView *views;
@@ -684,6 +690,16 @@ static int pump(void *context) {
     return -1;
 }
 
+/* The scene asks for the pixels of a direct frame while it draws a capture. */
+static enum BtrcWaylandCaptureResult capturePicture(void *owner, BtrcWaylandCapturedPicture *picture) {
+    BtrcLinuxFrameView *view = owner;
+    if (!view->direct) { return BTRC_WL_CAPTURE_NOTHING; }
+    if (!view->reader) { return BTRC_WL_CAPTURE_FAILED; }
+    return view->reader(&view->current, picture) ? BTRC_WL_CAPTURE_PIXELS : BTRC_WL_CAPTURE_FAILED;
+}
+
+void btrcLinuxFrameSetReader(BtrcLinuxFrameView *view, BtrcLinuxFrameReader reader) { view->reader = reader; }
+
 bool btrcLinuxSupportsSharedFrames(void) { return true; }
 
 BtrcLinuxFrameView *btrcLinuxFrameCreate(unsigned id) {
@@ -692,6 +708,7 @@ BtrcLinuxFrameView *btrcLinuxFrameCreate(unsigned id) {
     view->picture = btrcShimPictureCreate(id);
     if (!view->picture) { free(view); return NULL; }
     view->id = id;
+    btrcWaylandPictureCaptureSource(view->picture, capturePicture, view);
     view->next = views;
     views = view;
     if (!pumping) { btrcExternalControlRegisterPoller(pump, NULL); pumping = true; }
