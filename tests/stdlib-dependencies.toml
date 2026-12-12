@@ -128,7 +128,7 @@ headers = [
 	"aclapi.h", "afunix.h", "audioclient.h", "avrt.h", "bluetoothapis.h", "functiondiscoverykeys_devpkey.h",
 	"hidpi.h", "hidsdi.h", "initguid.h", "ks.h", "ksmedia.h", "mmdeviceapi.h", "projectedfslib.h",
 	"sddl.h", "setupapi.h", "wincodec.h", "winusb.h", "ws2bth.h",
-	"bcrypt.h", "commctrl.h", "commdlg.h", "d3d11_1.h", "direct.h", "dwmapi.h", "dxgi1_2.h", "io.h", "objbase.h", "objidl.h", "ole2.h",
+	"bcrypt.h", "commctrl.h", "commdlg.h", "d3d11_1.h", "d3d12.h", "direct.h", "dwmapi.h", "dxgi1_2.h", "dxgi1_6.h", "io.h", "objbase.h", "objidl.h", "ole2.h",
 	"oleauto.h", "process.h", "shellapi.h", "shlobj.h", "shlwapi.h", "shobjidl.h", "tlhelp32.h",
 	"uxtheme.h", "winbase.h", "wincrypt.h", "windef.h", "windows.h", "windowsx.h", "winhttp.h",
 	"winioctl.h", "winnls.h", "winsock2.h", "winternl.h", "ws2tcpip.h", "xinput.h",
@@ -137,7 +137,7 @@ headers = [
 	"pwd.h", "regex.h", "sched.h", "sys/*", "termios.h", "unistd.h",
 ]
 loads = [
-	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
+	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "d3d12.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
 	"ole32.dll", "oleaut32.dll", "powrprof.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
 	"winsqlite3.dll", "ws2_32.dll",
 ]

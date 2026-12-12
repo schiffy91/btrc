@@ -196,7 +196,7 @@ class GpuManifest:
     _STEP = re.compile(r"[a-z_]+ = [a-z_]+( [a-z_0-9]+)+\Z")
     _BACKENDS = ("wgsl", "msl", "spirv", "ptx")
     # The order an entry's payloads are embedded in (section 4.2).
-    _TARGET_ORDER = ("msl", "spirv", "ptx", "wgsl")
+    _TARGET_ORDER = ("msl", "spirv", "ptx", "wgsl", "dxbc")
     _PLATFORMS = ("macos", "ios", "linux", "windows", "android")
 
     @classmethod
@@ -713,6 +713,7 @@ class GpuCatalogGenerator:
         "metal": "METAL",
         "vulkan": "VULKAN",
         "cuda": "CUDA",
+        "d3d12": "D3D12",
     }
     _BTRC_ROWS_PER_METHOD = 8
 

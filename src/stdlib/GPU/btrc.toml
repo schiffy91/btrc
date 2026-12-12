@@ -64,6 +64,14 @@ name = "dl"
 modules = ["Driver"]
 os = ["linux", "android"]
 
+# Direct3D 12 and DXGI, loaded at run time: the backend links kernel32 only.
+[[native.sources]]
+path = "D3D12/D3D12Driver.c"
+language = "c"
+standard = "c11"
+modules = ["Driver"]
+os = ["windows"]
+
 # A browser's navigator.gpu, bound with EM_JS. The link plan adds Asyncify so
 # fence waits can block on the page's promises.
 [[native.sources]]

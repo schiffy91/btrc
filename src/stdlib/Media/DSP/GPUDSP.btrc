@@ -147,6 +147,8 @@ class GPUDSP implements IDSP {
 			driverLabel = "CUDA";
 		} else if (kind == GPU_BACKEND_WEBGPU) {
 			driverLabel = "WebGPU";
+		} else if (kind == GPU_BACKEND_D3D12) {
+			driverLabel = "Direct3D 12";
 		}
 		self._backendName = f"GPUDSP ({device.name()}, {driverLabel})";
 		self.preparePipelines(device);

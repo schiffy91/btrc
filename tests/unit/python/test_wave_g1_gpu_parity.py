@@ -20,6 +20,7 @@ VULKAN_DIR = STDLIB_GPU / "Vulkan"
 VULKAN_DRIVER = VULKAN_DIR / "VulkanDriver.c"
 VULKAN_SURFACE = VULKAN_DIR / "VulkanSurface.h"
 CUDA_DRIVER = CUDA_BACKEND / "CudaDriver.c"
+D3D12_DRIVER = ROOT / "src/stdlib/GPU/D3D12/D3D12Driver.c"
 CUDA_API = CUDA_BACKEND / "CudaApi.h"
 METAL_DRIVER = STDLIB_GPU / "Metal" / "MetalDriver.m"
 STRICT_C11 = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror")
@@ -1357,12 +1358,17 @@ bool tu_b_active(void) {
         cu_obj = tmp_path / f"cu_{label}.o"
         gpu_obj = tmp_path / f"gpu_{label}.o"
         fuse_obj = tmp_path / f"fuse_{label}.o"
-        for src, out in [
+        d3d_obj = tmp_path / f"d3d12_{label}.o"
+        sources = [
             (VULKAN_DRIVER, vk_obj),
             (CUDA_DRIVER, cu_obj),
             (GPU_RUNTIME / "btrc_gpu.c", gpu_obj),
             (GPU_RUNTIME / "btrc_gpu_spirv_fuse.c", fuse_obj),
-        ]:
+        ]
+        # Windows lists Direct3D 12 first in its backend table.
+        if label == "windows":
+            sources.append((D3D12_DRIVER, d3d_obj))
+        for src, out in sources:
             res = _run_cc(
                 [
                     zig,
@@ -1396,6 +1402,7 @@ bool tu_b_active(void) {
                 str(fuse_obj),
                 str(vk_obj),
                 str(cu_obj),
+                *([str(d3d_obj)] if label == "windows" else []),
                 *(["-pthread", "-ldl", "-lm"] if label == "linux" else ["-lm"]),
                 "-o",
                 str(tmp_path / (f"multitu_{label}.exe" if label == "windows" else f"multitu_{label}")),

@@ -74,6 +74,7 @@ Each emitter prints an `IRGpuModule` and performs no lowering.
 | `SpirvEmitter` | `backend/spirv_emitter.py` | `ir/gpu/Spirv.btrc` | SPIR-V 1.5 or 1.6 as 32-bit words |
 | `PtxEmitter` | `backend/ptx_emitter.py` | `ir/gpu/Ptx.btrc` | PTX for compute entry points |
 | `WgslEmitter` | `backend/wgsl_emitter.py` | `ir/gpu/Wgsl.btrc` | WGSL, behind `--gpu-target wgsl` |
+| `DxbcEmitter` | `backend/dxbc_emitter.py` | `ir/gpu/Dxbc.btrc` | DXBC shader model 5.0 containers as 32-bit words, for Direct3D 12 |
 
 Backend details stay inside each emitter's output format:
 

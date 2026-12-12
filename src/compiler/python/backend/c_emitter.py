@@ -1119,6 +1119,7 @@ class CEmitter:
         3: "BTRC_GPU_PAYLOAD_SPIRV",
         4: "BTRC_GPU_PAYLOAD_PTX",
         5: "BTRC_GPU_PAYLOAD_WGSL",
+        6: "BTRC_GPU_PAYLOAD_DXBC",
     }
     _DIMENSIONS: ClassVar[dict[int, str]] = {
         1: "BTRC_GPU_TEXTURE_2D",

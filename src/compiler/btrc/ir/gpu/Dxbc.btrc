@@ -1,0 +1,3005 @@
+/* Stage 6: a DXBC container (shader model 5.0) for one entry point of an
+ * IRGpuModule.
+ *
+ * Direct3D 12 takes DXBC for shader models up to 5.1 as well as DXIL, and
+ * checks only the container's checksum on DXBC, which this emitter computes,
+ * so no Windows tool takes part (docs/design/gpu-d3d12.md). The emitter
+ * formats and decides nothing (docs/design/gpu-native.md, section 4): every
+ * value of the IR becomes temporary registers, every reference becomes an
+ * address in a raw buffer, a register range or an indexable temporary, and
+ * every structured region becomes the DXBC region of the same shape.
+ *
+ * Resources follow the binding slots: slot `s` of a stage is `t{s}` for the
+ * uniform block, a read-only buffer and a texture, `u{s}` for a writable
+ * buffer and a storage texture, and `s{s}` for a sampler; a sampled texture at
+ * `s` has its sampler at `s{s + 1}`. Buffers and the uniform block are raw
+ * (byte-addressed) views. `cb0` holds the driver's root constants: the vertex
+ * and instance bases in `cb0[0].xy` and specialization value `i` in
+ * `cb0[1 + i / 4]`, component `i % 4`. The vertex output and the pixel input
+ * put the position in register 0 and the varying at location `n` in register
+ * `n + 1`, semantic `TEXCOORD{n}`; color target `n` is `o{n}`.
+ *
+ * DxbcEmitter in src/compiler/python/backend/dxbc_emitter.py is the same
+ * emitter, function for function; the two must produce identical words. */
+
+import Library.Core.Text.Strings;
+
+import ../Model.btrc;
+import ./Catalog.btrc;
+
+/* Opcode types (d3d11TokenizedProgramFormat.hpp). */
+enum DxbcOpcode {
+	DXBC_OP_ADD = 0,
+	DXBC_OP_AND = 1,
+	DXBC_OP_BREAK = 2,
+	DXBC_OP_CALL = 4,
+	DXBC_OP_CASE = 6,
+	DXBC_OP_CONTINUE = 7,
+	DXBC_OP_DEFAULT = 10,
+	DXBC_OP_DISCARD = 13,
+	DXBC_OP_DIV = 14,
+	DXBC_OP_ELSE = 18,
+	DXBC_OP_ENDIF = 21,
+	DXBC_OP_ENDLOOP = 22,
+	DXBC_OP_ENDSWITCH = 23,
+	DXBC_OP_EQ = 24,
+	DXBC_OP_EXP = 25,
+	DXBC_OP_FRC = 26,
+	DXBC_OP_FTOI = 27,
+	DXBC_OP_FTOU = 28,
+	DXBC_OP_GE = 29,
+	DXBC_OP_IADD = 30,
+	DXBC_OP_IF = 31,
+	DXBC_OP_IEQ = 32,
+	DXBC_OP_IGE = 33,
+	DXBC_OP_ILT = 34,
+	DXBC_OP_IMAD = 35,
+	DXBC_OP_IMAX = 36,
+	DXBC_OP_IMIN = 37,
+	DXBC_OP_IMUL = 38,
+	DXBC_OP_INE = 39,
+	DXBC_OP_INEG = 40,
+	DXBC_OP_ISHL = 41,
+	DXBC_OP_ISHR = 42,
+	DXBC_OP_ITOF = 43,
+	DXBC_OP_LABEL = 44,
+	DXBC_OP_LD = 45,
+	DXBC_OP_LOG = 47,
+	DXBC_OP_LOOP = 48,
+	DXBC_OP_LT = 49,
+	DXBC_OP_MAD = 50,
+	DXBC_OP_MIN = 51,
+	DXBC_OP_MAX = 52,
+	DXBC_OP_MOV = 54,
+	DXBC_OP_MOVC = 55,
+	DXBC_OP_MUL = 56,
+	DXBC_OP_NE = 57,
+	DXBC_OP_NOT = 59,
+	DXBC_OP_OR = 60,
+	DXBC_OP_RESINFO = 61,
+	DXBC_OP_RET = 62,
+	DXBC_OP_ROUND_NE = 64,
+	DXBC_OP_ROUND_NI = 65,
+	DXBC_OP_ROUND_PI = 66,
+	DXBC_OP_ROUND_Z = 67,
+	DXBC_OP_RSQ = 68,
+	DXBC_OP_SAMPLE = 69,
+	DXBC_OP_SAMPLE_L = 72,
+	DXBC_OP_SQRT = 75,
+	DXBC_OP_SWITCH = 76,
+	DXBC_OP_SINCOS = 77,
+	DXBC_OP_UDIV = 78,
+	DXBC_OP_ULT = 79,
+	DXBC_OP_UGE = 80,
+	DXBC_OP_UMAX = 83,
+	DXBC_OP_UMIN = 84,
+	DXBC_OP_USHR = 85,
+	DXBC_OP_UTOF = 86,
+	DXBC_OP_XOR = 87,
+	DXBC_OP_DCL_RESOURCE = 88,
+	DXBC_OP_DCL_CONSTANT_BUFFER = 89,
+	DXBC_OP_DCL_SAMPLER = 90,
+	DXBC_OP_DCL_INPUT = 95,
+	DXBC_OP_DCL_INPUT_SGV = 96,
+	DXBC_OP_DCL_INPUT_PS = 98,
+	DXBC_OP_DCL_INPUT_PS_SIV = 100,
+	DXBC_OP_DCL_OUTPUT = 101,
+	DXBC_OP_DCL_OUTPUT_SIV = 103,
+	DXBC_OP_DCL_TEMPS = 104,
+	DXBC_OP_DCL_INDEXABLE_TEMP = 105,
+	DXBC_OP_COUNTBITS = 134,
+	DXBC_OP_UBFE = 138,
+	DXBC_OP_BFREV = 141,
+	DXBC_OP_DCL_THREAD_GROUP = 155,
+	DXBC_OP_DCL_UAV_TYPED = 156,
+	DXBC_OP_DCL_UAV_RAW = 157,
+	DXBC_OP_DCL_TGSM_RAW = 159,
+	DXBC_OP_DCL_RESOURCE_RAW = 161,
+	DXBC_OP_LD_UAV_TYPED = 163,
+	DXBC_OP_STORE_UAV_TYPED = 164,
+	DXBC_OP_LD_RAW = 165,
+	DXBC_OP_STORE_RAW = 166,
+	DXBC_OP_IMM_ATOMIC_IADD = 180,
+	DXBC_OP_IMM_ATOMIC_AND = 181,
+	DXBC_OP_IMM_ATOMIC_OR = 182,
+	DXBC_OP_IMM_ATOMIC_XOR = 183,
+	DXBC_OP_IMM_ATOMIC_EXCH = 184,
+	DXBC_OP_IMM_ATOMIC_IMAX = 186,
+	DXBC_OP_IMM_ATOMIC_IMIN = 187,
+	DXBC_OP_IMM_ATOMIC_UMAX = 188,
+	DXBC_OP_IMM_ATOMIC_UMIN = 189,
+	DXBC_OP_SYNC = 190,
+};
+
+/* Operand types. */
+enum DxbcOperandType {
+	DXBC_OPERAND_TEMP = 0,
+	DXBC_OPERAND_INPUT = 1,
+	DXBC_OPERAND_OUTPUT = 2,
+	DXBC_OPERAND_INDEXABLE_TEMP = 3,
+	DXBC_OPERAND_IMMEDIATE = 4,
+	DXBC_OPERAND_SAMPLER = 6,
+	DXBC_OPERAND_RESOURCE = 7,
+	DXBC_OPERAND_CONSTANT_BUFFER = 8,
+	DXBC_OPERAND_LABEL = 10,
+	DXBC_OPERAND_NULL = 13,
+	DXBC_OPERAND_UAV = 30,
+	DXBC_OPERAND_SHARED = 31,
+	DXBC_OPERAND_THREAD_ID = 32,
+	DXBC_OPERAND_GROUP_ID = 33,
+	DXBC_OPERAND_THREAD_ID_IN_GROUP = 34,
+};
+
+/* Control bits of the opcode token; resource dimensions, return types,
+ * interpolation modes and system values of declarations; program types of
+ * the version token; and the swizzle xyzw. */
+enum DxbcToken {
+	DXBC_SATURATE = 0x2000,
+	DXBC_TEST_NONZERO = 0x40000,
+	DXBC_PRECISE_SHIFT = 19,
+	DXBC_RESINFO_UINT = 0x1000,
+	DXBC_SYNC_GROUP_SHARED = 0x1800,
+	DXBC_DIMENSION_TEXTURE2D = 3,
+	DXBC_DIMENSION_TEXTURE3D = 5,
+	DXBC_DIMENSION_TEXTURE2DARRAY = 8,
+	DXBC_RETURN_SINT = 3,
+	DXBC_RETURN_UINT = 4,
+	DXBC_RETURN_FLOAT = 5,
+	DXBC_INTERPOLATION_CONSTANT = 1,
+	DXBC_INTERPOLATION_LINEAR = 2,
+	DXBC_INTERPOLATION_LINEAR_NOPERSPECTIVE = 4,
+	DXBC_NAME_POSITION = 1,
+	DXBC_NAME_VERTEX_ID = 6,
+	DXBC_NAME_INSTANCE_ID = 8,
+	DXBC_NAME_TARGET = 64,
+	DXBC_PROGRAM_PIXEL = 0,
+	DXBC_PROGRAM_VERTEX = 1,
+	DXBC_PROGRAM_COMPUTE = 5,
+	DXBC_IDENTITY = 0xE4,
+};
+
+/* The binary32 bits of the constants the built-in expansions use. */
+enum DxbcFloatBits {
+	DXBC_FLOAT_ONE = 0x3F800000,
+	DXBC_FLOAT_LOG2E = 0x3FB8AA3B,
+	DXBC_FLOAT_LN2 = 0x3F317218,
+	DXBC_FLOAT_HALF = 0x3F000000,
+	DXBC_FLOAT_TWO = 0x40000000,
+	DXBC_FLOAT_THREE = 0x40400000,
+	DXBC_FLOAT_PI = 0x40490FDB,
+	DXBC_FLOAT_HALF_PI = 0x3FC90FDB,
+	DXBC_FLOAT_QUARTER_PI = 0x3F490FDB,
+	DXBC_FLOAT_INFINITY = 0x7F800000,
+	DXBC_FLOAT_BYTE_MAX = 0x437F0000,
+	DXBC_FLOAT_TAN_3PI_8 = 0x401A827A,
+	DXBC_FLOAT_TAN_PI_8 = 0x3ED413CD,
+	DXBC_FLOAT_TANH_SPLIT = 0x3F200000,
+	DXBC_FLOAT_TWO_LOG2E = 0x4038AA3B,
+};
+
+/* One operand of one DXBC instruction, before it is encoded. `components`
+ * is 0, 1 or 4; `mode` is 0 for a mask, 1 for a swizzle and 2 for one
+ * selected component, which `bits` holds. `modifier` is 1 to negate, 2 for
+ * the absolute value and 3 for both. A `fixed` temporary register is
+ * numbered for the whole program, not the function. */
+class DxbcOperand {
+	public int kind;
+	public int components;
+	public int mode;
+	public int bits;
+	public Vector<long long> indices;
+	public Vector<DxbcOperand?> relative;
+	public int modifier;
+	public Vector<unsigned int> values;
+	public bool fixed;
+
+	public DxbcOperand(int kind, int components = 0, int mode = 0, int bits = 0) {
+		self.kind = kind;
+		self.components = components;
+		self.mode = mode;
+		self.bits = bits;
+		self.indices = [];
+		self.relative = [];
+		self.modifier = 0;
+		self.values = [];
+		self.fixed = false;
+	}
+
+	/* Appends one index dimension, added to `relative`'s `.x` at run time when given. */
+	public DxbcOperand index(long long value, DxbcOperand? relative = null) {
+		self.indices.push(value);
+		self.relative.push(relative);
+		return self;
+	}
+
+	/* An operand equal to this one that can be changed without changing it. */
+	public DxbcOperand copy() {
+		DxbcOperand twin = DxbcOperand(self.kind, self.components, self.mode, self.bits);
+		for value in self.indices { twin.indices.push(value); }
+		for relative in self.relative { twin.relative.push(relative); }
+		twin.modifier = self.modifier;
+		for value in self.values { twin.values.push(value); }
+		twin.fixed = self.fixed;
+		return twin;
+	}
+}
+
+/* One instruction: its opcode token's type and control bits, its operands
+ * and any literal words. */
+class DxbcInstruction {
+	public int opcode;
+	public int controls;
+	public Vector<DxbcOperand> operands;
+	public Vector<unsigned int> words;
+
+	public DxbcInstruction(int opcode, int controls, Vector<DxbcOperand> operands, Vector<unsigned int> words) {
+		self.opcode = opcode;
+		self.controls = controls;
+		self.operands = operands;
+		self.words = words;
+	}
+}
+
+/* One temporary register of a value and the components it uses. */
+class DxbcRegister {
+	public int index;
+	public int width;
+
+	public DxbcRegister(int index, int width) {
+		self.index = index;
+		self.width = width;
+	}
+}
+
+/* One register of a type in memory: its byte offset and components. */
+class DxbcLeaf {
+	public int offset;
+	public int width;
+
+	public DxbcLeaf(int offset, int width) {
+		self.offset = offset;
+		self.width = width;
+	}
+}
+
+/* The registers of one IR value, or the literal of a scalar constant.
+ * `parts` holds one register per register the value spans, in the register
+ * layout of its type. `owned` is what the value frees when its last use is
+ * past. `literal` is the 32 bits of a scalar constant, else -1. */
+class DxbcValue {
+	public IRGpuType? type;
+	public Vector<DxbcRegister> parts;
+	public Vector<int> owned;
+	public long long literal;
+
+	public DxbcValue(IRGpuType? type) {
+		self.type = type;
+		self.parts = [];
+		self.owned = [];
+		self.literal = -1LL;
+	}
+}
+
+/* Storage a `ref.*` value denotes. `space` is "local" (temporary
+ * registers), "indexed" (an indexable temporary), "buffer", "uniform" or
+ * "shared". A local has its registers in `parts`; an indexed local has its
+ * `array` number and a register offset; memory has a byte offset. `dynamic`
+ * is a register whose `.x` adds to the offset, -1 when none. `component`
+ * selects one scalar of a vector, -1 for the whole value;
+ * `dynamicComponent` a register that selects it at run time. */
+class DxbcReference {
+	public string space;
+	public IRGpuType? type;
+	public Vector<DxbcRegister> parts;
+	public int array;
+	public int slot;
+	public long long offset;
+	public int dynamic;
+	public int component;
+	public int dynamicComponent;
+	public Vector<int> owned;
+
+	public DxbcReference(string space, IRGpuType? type) {
+		self.space = space;
+		self.type = type;
+		self.parts = [];
+		self.array = 0;
+		self.slot = 0;
+		self.offset = 0LL;
+		self.dynamic = -1;
+		self.component = -1;
+		self.dynamicComponent = -1;
+		self.owned = [];
+	}
+}
+
+/* One element of an input or output signature: semantic, semantic index,
+ * system value, component type (1 uint, 2 sint, 3 float), register and
+ * components. */
+class DxbcSignatureElement {
+	public string semantic;
+	public int semanticIndex;
+	public int system;
+	public int scalar;
+	public int registerIndex;
+	public int width;
+
+	public DxbcSignatureElement(string semantic, int semanticIndex, int system, int scalar, int registerIndex, int width) {
+		self.semantic = semantic;
+		self.semanticIndex = semanticIndex;
+		self.system = system;
+		self.scalar = scalar;
+		self.registerIndex = registerIndex;
+		self.width = width;
+	}
+}
+
+/* The DXBC container hash: MD5 over the bytes after the hash field, with its
+ * own final block. The container is whole 32-bit words, so the hash reads
+ * them as MD5's little-endian message words directly. */
+class DxbcChecksum {
+	private Vector<int> shifts;
+	/* floor(|sin(index + 1)| * 2^32), the MD5 table, from its fixed bit patterns. */
+	private Vector<unsigned int> table;
+
+	public DxbcChecksum() {
+		self.shifts = [
+			7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+			5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+			4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+			6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+		];
+		self.table = [
+			0xD76AA478u, 0xE8C7B756u, 0x242070DBu, 0xC1BDCEEEu, 0xF57C0FAFu, 0x4787C62Au, 0xA8304613u, 0xFD469501u,
+			0x698098D8u, 0x8B44F7AFu, 0xFFFF5BB1u, 0x895CD7BEu, 0x6B901122u, 0xFD987193u, 0xA679438Eu, 0x49B40821u,
+			0xF61E2562u, 0xC040B340u, 0x265E5A51u, 0xE9B6C7AAu, 0xD62F105Du, 0x02441453u, 0xD8A1E681u, 0xE7D3FBC8u,
+			0x21E1CDE6u, 0xC33707D6u, 0xF4D50D87u, 0x455A14EDu, 0xA9E3E905u, 0xFCEFA3F8u, 0x676F02D9u, 0x8D2A4C8Au,
+			0xFFFA3942u, 0x8771F681u, 0x6D9D6122u, 0xFDE5380Cu, 0xA4BEEA44u, 0x4BDECFA9u, 0xF6BB4B60u, 0xBEBFBC70u,
+			0x289B7EC6u, 0xEAA127FAu, 0xD4EF3085u, 0x04881D05u, 0xD9D4D039u, 0xE6DB99E5u, 0x1FA27CF8u, 0xC4AC5665u,
+			0xF4292244u, 0x432AFF97u, 0xAB9423A7u, 0xFC93A039u, 0x655B59C3u, 0x8F0CCC92u, 0xFFEFF47Du, 0x85845DD1u,
+			0x6FA87E4Fu, 0xFE2CE6E0u, 0xA3014314u, 0x4E0811A1u, 0xF7537E82u, 0xBD3AF235u, 0x2AD7D2BBu, 0xEB86D391u
+		];
+	}
+
+	private void transform(Vector<unsigned int> state, Vector<unsigned int> block) {
+		unsigned int a = state.get(0);
+		unsigned int b = state.get(1);
+		unsigned int c = state.get(2);
+		unsigned int d = state.get(3);
+		for (int index = 0; index < 64; index++) {
+			unsigned int f = 0u;
+			int g = 0;
+			if (index < 16) {
+				f = (b & c) | (~b & d);
+				g = index;
+			} else if (index < 32) {
+				f = (d & b) | (~d & c);
+				g = (5 * index + 1) % 16;
+			} else if (index < 48) {
+				f = b ^ c ^ d;
+				g = (3 * index + 5) % 16;
+			} else {
+				f = c ^ (b | ~d);
+				g = (7 * index) % 16;
+			}
+			f = f + a + self.table.get(index) + block.get(g);
+			a = d;
+			d = c;
+			c = b;
+			int shift = self.shifts.get(index);
+			b = b + ((f << shift) | (f >> (32 - shift)));
+		}
+		state.set(0, state.get(0) + a);
+		state.set(1, state.get(1) + b);
+		state.set(2, state.get(2) + c);
+		state.set(3, state.get(3) + d);
+	}
+
+	/* The four hash words of a container whose hash field is to be filled.
+	 * The hashed bytes start at word 5 (byte 20). */
+	public Vector<unsigned int> compute(Vector<unsigned int> container) {
+		Vector<unsigned int> data = container.slice(5, container.length);
+		int length = 4 * data.length;
+		Vector<unsigned int> state = [0x67452301u, 0xEFCDAB89u, 0x98BADCFEu, 0x10325476u];
+		int full = length / 64 * 64;
+		for (int start = 0; start < full; start += 64) { self.transform(state, data.slice(start / 4, start / 4 + 16)); }
+		Vector<unsigned int> tail = data.slice(full / 4, data.length);
+		unsigned int bits = (unsigned int)length * 8u;
+		int count = 4 * tail.length;
+		Vector<unsigned int> last = [];
+		if (count >= 56) {
+			Vector<unsigned int> block = tail.copy();
+			block.push(0x80u);
+			while (block.length < 16) { block.push(0u); }
+			self.transform(state, block);
+			/* The final block holds only the two bit counts. */
+			while (last.length < 16) { last.push(0u); }
+		} else {
+			/* The bit count leads the final block and the tail follows it. */
+			last.push(0u);
+			last.extend(tail);
+			last.push(0x80u);
+			while (last.length < 16) { last.push(0u); }
+		}
+		last.set(0, bits);
+		last.set(15, (unsigned int)length * 2u | 1u);
+		self.transform(state, last);
+		return state;
+	}
+}
+
+/* Formats one IRGpuEntry as a DXBC container of 32-bit words. */
+class GpuDxbcEmitter {
+	private IRGpuModule module;
+	private IRGpuEntry entry;
+	private GpuCatalog catalog;
+	private IRGpuType untyped;
+	private Map<string, IRGpuStruct> structs;
+	private Map<int, int> labels;
+	private Map<int, Vector<DxbcValue>> parameters;
+	private Map<int, DxbcValue> returns;
+	private Map<int, int> bases;
+	/* The register count of each indexable temporary. */
+	private Vector<int> arrays;
+	/* Per function. */
+	private IRGpuFunction body;
+	private int functionIndex;
+	private bool isEntry;
+	private Vector<DxbcInstruction> code;
+	private Vector<int> freeRegisters;
+	private int next;
+	/* Each value number holds a value, a reference or neither. */
+	private Vector<DxbcValue?> values;
+	private Vector<DxbcReference?> references;
+	private Vector<int> last;
+	private Vector<DxbcReference> locals;
+	/* The opcode of the instruction before the current one, -1 for none. */
+	private int previous;
+	private Map<string, bool> inputs;
+	private bool usesSystem;
+	/* Cephes single-precision minimax coefficients, highest power first. */
+	private Vector<unsigned int> atanCoefficients;
+	private Vector<unsigned int> asinCoefficients;
+	private Vector<unsigned int> sinhCoefficients;
+	private Vector<unsigned int> tanhCoefficients;
+
+	public GpuDxbcEmitter() {
+		self.untyped = IRGpuType(IRGPU_TYPE_VOID, IRGPU_SCALAR_NONE);
+		self.module = IRGpuModule();
+		self.entry = IRGpuEntry("", IRGPU_STAGE_COMPUTE);
+		self.catalog = GpuCatalog.shared();
+		self.structs = {};
+		self.labels = {};
+		self.parameters = {};
+		self.returns = {};
+		self.bases = {};
+		self.arrays = [];
+		self.body = IRGpuFunction("", self.untyped);
+		self.functionIndex = 0;
+		self.isEntry = false;
+		self.code = [];
+		self.freeRegisters = [];
+		self.next = 0;
+		self.values = [];
+		self.references = [];
+		self.last = [];
+		self.locals = [];
+		self.previous = -1;
+		self.inputs = {};
+		self.usesSystem = false;
+		self.atanCoefficients = [0x3DA4F0D1u, 0xBE0E1B85u, 0x3E4C925Fu, 0xBEAAAA2Au];
+		self.asinCoefficients = [0x3D2CB352u, 0x3CC617E3u, 0x3D3A3EC7u, 0x3D9980F6u, 0x3E2AAAE4u];
+		self.sinhCoefficients = [0x39559E2Fu, 0x3C087BBEu, 0x3E2AAACCu];
+		self.tanhCoefficients = [0xBBBAF0EAu, 0x3CA9134Eu, 0xBD5C1E2Du, 0x3E088393u, 0xBEAAAA99u];
+	}
+
+	/* The container words of one entry. */
+	public Vector<unsigned int> emit(IRGpuModule module, IRGpuEntry entry) {
+		self.module = module;
+		self.entry = entry;
+		self.structs = {};
+		for declared in module.structs { self.structs.put(declared.name, declared); }
+		self.labels = {};
+		self.parameters = {};
+		self.returns = {};
+		self.bases = {};
+		self.arrays = [];
+		self.body = module.functions.get(entry.functionIndex);
+		self.functionIndex = entry.functionIndex;
+		self.isEntry = false;
+		self.inputs = {};
+		self.usesSystem = false;
+		return self.emitEntry();
+	}
+
+	/* Why DXBC cannot carry an entry, or "" when it can. */
+	class string rejection(IRGpuModule module, IRGpuEntry entry) {
+		GpuCatalog catalog = GpuCatalog.shared();
+		for slot in entry.specializations {
+			int scalar = slot.type.scalar;
+			if (scalar != IRGPU_SCALAR_BOOL && scalar != IRGPU_SCALAR_INT && scalar != IRGPU_SCALAR_UINT && scalar != IRGPU_SCALAR_FLOAT) {
+				return f"specialization parameter '{slot.name}' of '{entry.name}' is not a 32-bit scalar";
+			}
+		}
+		/* The features DXBC shader model 5.0 cannot express, in the order a rejection names them. */
+		Vector<string> unsupported = ["STORAGE_8BIT", "INT64", "FLOAT16", "BFLOAT16", "STORAGE_16BIT"];
+		for name in unsupported {
+			if ((entry.requiredFeatures & catalog.featureBit(name)) != 0) { return f"'{entry.name}' needs {name}, which shader model 5.0 does not have"; }
+		}
+		return "";
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Failures and types                                                */
+	/* ---------------------------------------------------------------- */
+
+	/* An IRGpuModule that breaks an invariant of section 3.3: Stage 4 and
+	 * Stage 5 establish them, so this is an internal compiler error. */
+	private void fail(string message) {
+		string detail = "DXBC emitter: " + self.entry.name + ": " + message;
+		fprintf(stderr, "error: internal GPU emitter error: %s\n", detail);
+		exit(1);
+	}
+
+	private IRGpuStruct structNamed(string name) {
+		if (!self.structs.has(name)) { self.fail("no struct named '" + name + "'"); }
+		return self.structs.get(name);
+	}
+
+	private IRGpuType scalarType(int scalar) { return IRGpuType(IRGPU_TYPE_SCALAR, scalar); }
+
+	/* The type one index into an array, a matrix or a vector denotes. */
+	private IRGpuType? element(IRGpuType? type) {
+		if (type == null) {
+			self.fail("an index has no base type");
+			return self.untyped;
+		}
+		if (type.kind == IRGPU_TYPE_ARRAY) { return type.element; }
+		if (type.kind == IRGPU_TYPE_MATRIX) {
+			IRGpuType column = IRGpuType(IRGPU_TYPE_VECTOR, type.scalar);
+			column.rows = type.rows;
+			return column;
+		}
+		return self.scalarType(type.scalar);
+	}
+
+	private int registerCount(IRGpuType? type) {
+		if (type == null || type.kind == IRGPU_TYPE_VOID) { return 0; }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return type.columns; }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return type.length * self.registerCount(type.element); }
+		if (type.kind == IRGPU_TYPE_STRUCT) {
+			int count = 0;
+			for field in self.structNamed(type.structName).fields { count += self.registerCount(field.type); }
+			return count;
+		}
+		return 1;
+	}
+
+	/* Appends the component count of each register of a type, in register order. */
+	private void widths(IRGpuType? type, Vector<int> widths) {
+		if (type == null || type.kind == IRGPU_TYPE_VOID) { return; }
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			widths.push(type.rows);
+		} else if (type.kind == IRGPU_TYPE_MATRIX) {
+			for (int column = 0; column < type.columns; column++) { widths.push(type.rows); }
+		} else if (type.kind == IRGPU_TYPE_ARRAY) {
+			for (int index = 0; index < type.length; index++) { self.widths(type.element, widths); }
+		} else if (type.kind == IRGPU_TYPE_STRUCT) {
+			for field in self.structNamed(type.structName).fields { self.widths(field.type, widths); }
+		} else {
+			widths.push(1);
+		}
+	}
+
+	/* The C layout size of a type, which is also its array stride. */
+	private int byteSize(IRGpuType? type) {
+		if (type == null) { return 0; }
+		if (type.kind == IRGPU_TYPE_SCALAR || type.kind == IRGPU_TYPE_ATOMIC) { return self.catalog.scalarRow(IRGpuModuleRenderer.scalarText(type.scalar)).size; }
+		if (type.kind == IRGPU_TYPE_VECTOR) { return type.rows == 2 ? 8 : 16; }
+		if (type.kind == IRGPU_TYPE_MATRIX) { return 16 * type.columns; }
+		if (type.kind == IRGPU_TYPE_ARRAY) { return type.length * self.byteSize(type.element); }
+		if (type.kind == IRGPU_TYPE_STRUCT) { return self.structNamed(type.structName).size; }
+		return 0;
+	}
+
+	/* Appends a leaf for each register of a type stored at `offset`. */
+	private void leaves(IRGpuType? type, int offset, Vector<DxbcLeaf> leaves) {
+		if (type == null) { return; }
+		if (type.kind == IRGPU_TYPE_VECTOR) {
+			leaves.push(DxbcLeaf(offset, type.rows));
+		} else if (type.kind == IRGPU_TYPE_MATRIX) {
+			for (int column = 0; column < type.columns; column++) { leaves.push(DxbcLeaf(offset + 16 * column, type.rows)); }
+		} else if (type.kind == IRGPU_TYPE_ARRAY) {
+			int stride = self.byteSize(type.element);
+			for (int index = 0; index < type.length; index++) { self.leaves(type.element, offset + index * stride, leaves); }
+		} else if (type.kind == IRGPU_TYPE_STRUCT) {
+			for field in self.structNamed(type.structName).fields { self.leaves(field.type, offset + field.offset, leaves); }
+		} else {
+			if (self.byteSize(type) != 4) { self.fail("a " + IRGpuModuleRenderer.scalarText(type.scalar) + " is stored in memory, which DXBC addresses in 32-bit words"); }
+			leaves.push(DxbcLeaf(offset, 1));
+		}
+	}
+
+	private bool isFloat(IRGpuType? type) { return type != null && type.scalar == IRGPU_SCALAR_FLOAT; }
+
+	private bool isSigned(IRGpuType? type) { return type != null && type.scalar == IRGPU_SCALAR_INT; }
+
+	/* Components of a scalar or vector. */
+	private int width(IRGpuType? type) {
+		if (type != null && type.kind == IRGPU_TYPE_VECTOR) { return type.rows; }
+		return 1;
+	}
+
+	/* The scalar of a type, IRGPU_SCALAR_NONE for no type. */
+	private int scalarOf(IRGpuType? type) {
+		if (type == null) { return IRGPU_SCALAR_NONE; }
+		return type.scalar;
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Operands                                                          */
+	/* ---------------------------------------------------------------- */
+
+	private int mask(int components) { return (1 << components) - 1; }
+
+	private DxbcOperand destination(int target, int mask) { return DxbcOperand(DXBC_OPERAND_TEMP, 4, 0, mask).index((long long)target); }
+
+	private DxbcOperand swizzle(int target, int swizzle) { return DxbcOperand(DXBC_OPERAND_TEMP, 4, 1, swizzle).index((long long)target); }
+
+	private DxbcOperand select(int target, int component) { return DxbcOperand(DXBC_OPERAND_TEMP, 4, 2, component).index((long long)target); }
+
+	private DxbcOperand immediate(Vector<unsigned int> values) {
+		DxbcOperand operand = DxbcOperand(DXBC_OPERAND_IMMEDIATE, values.length == 1 ? 1 : 4);
+		operand.values = values.copy();
+		return operand;
+	}
+
+	/* `bits` once, or in all four components. */
+	private Vector<unsigned int> repeated(unsigned int bits, int count) {
+		Vector<unsigned int> values = [];
+		for (int index = 0; index < count; index++) { values.push(bits); }
+		return values;
+	}
+
+	private DxbcOperand nullOperand() { return DxbcOperand(DXBC_OPERAND_NULL); }
+
+	private int broadcast(int component) { return component * 0x55; }
+
+	/* One register of a value as a source for an operation on `components`
+	 * components. A scalar is replicated; a literal becomes an immediate. */
+	private DxbcOperand source(DxbcValue value, int part, int components) {
+		if (value.literal >= 0LL) { return self.immediate(self.repeated((unsigned int)value.literal, components == 1 ? 1 : 4)); }
+		DxbcRegister held = value.parts.get(part);
+		if (held.width == 1 && components > 1) { return self.swizzle(held.index, 0); }
+		return self.swizzle(held.index, DXBC_IDENTITY);
+	}
+
+	private DxbcOperand scalarSource(DxbcValue value) {
+		if (value.literal >= 0LL) { return self.immediate([(unsigned int)value.literal]); }
+		return self.select(value.parts.get(0).index, 0);
+	}
+
+	/* A copy of the operand with a source modifier; the operand itself is used elsewhere unchanged. */
+	private DxbcOperand modified(DxbcOperand operand, int modifier) {
+		DxbcOperand twin = operand.copy();
+		twin.modifier = modifier;
+		return twin;
+	}
+
+	private void emitInstruction(int opcode, Vector<DxbcOperand> operands, int controls = 0) {
+		Vector<unsigned int> words = [];
+		self.code.push(DxbcInstruction(opcode, controls, operands, words));
+	}
+
+	private int precise(int components) { return self.mask(components) << DXBC_PRECISE_SHIFT; }
+
+	/* ---------------------------------------------------------------- */
+	/* Registers                                                         */
+	/* ---------------------------------------------------------------- */
+
+	private int allocate() {
+		if (self.freeRegisters.length > 0) {
+			int reused = self.freeRegisters.get(0);
+			self.freeRegisters.remove(0);
+			return reused;
+		}
+		int allocated = self.next;
+		self.next += 1;
+		return allocated;
+	}
+
+	/* Returns registers to the free list, which stays sorted lowest first. */
+	private void releaseRegisters(Vector<int> registers) {
+		for released in registers {
+			int position = 0;
+			while (position < self.freeRegisters.length && self.freeRegisters.get(position) < released) { position += 1; }
+			self.freeRegisters.insert(position, released);
+		}
+	}
+
+	private DxbcValue newValue(IRGpuType? type) {
+		DxbcValue value = DxbcValue(type);
+		Vector<int> widths = [];
+		self.widths(type, widths);
+		for width in widths {
+			int allocated = self.allocate();
+			value.parts.push(DxbcRegister(allocated, width));
+			value.owned.push(allocated);
+		}
+		return value;
+	}
+
+	private DxbcValue literalValue(IRGpuType? type, unsigned int bits) {
+		DxbcValue value = DxbcValue(type);
+		value.literal = (long long)bits;
+		return value;
+	}
+
+	/* Frees a value made inside one instruction's expansion. */
+	private void drop(DxbcValue value) {
+		self.releaseRegisters(value.owned);
+		value.owned = [];
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Entry                                                             */
+	/* ---------------------------------------------------------------- */
+
+	private Vector<unsigned int> emitEntry() {
+		IRGpuEntry entry = self.entry;
+		if (entry.stage != IRGPU_STAGE_COMPUTE && entry.stage != IRGPU_STAGE_VERTEX && entry.stage != IRGPU_STAGE_PIXEL) {
+			self.fail("DXBC carries compute, vertex and pixel entries only");
+		}
+		Vector<int> helpers = [];
+		for index in entry.functions {
+			if (index != entry.functionIndex) { helpers.push(index); }
+		}
+		for (int number = 0; number < helpers.length; number++) { self.labels.put(helpers.get(number), number); }
+		Vector<Vector<DxbcInstruction>> bodies = [];
+		Vector<int> bodyBases = [];
+		int base = 0;
+		for index in helpers {
+			self.bases.put(index, base);
+			int count = self.functionBody(index, false);
+			bodies.push(self.code);
+			bodyBases.push(base);
+			base += count;
+		}
+		int count = self.functionBody(entry.functionIndex, true);
+		Vector<DxbcInstruction> mainCode = self.code;
+		int mainBase = base;
+		base += count;
+		Vector<unsigned int> program = [];
+		self.declarations(program, base);
+		self.encodeAll(program, mainCode, mainBase);
+		for (int position = 0; position < helpers.length; position++) {
+			DxbcOperand label = DxbcOperand(DXBC_OPERAND_LABEL).index((long long)self.labels.get(helpers.get(position)));
+			Vector<unsigned int> noWords = [];
+			self.encode(program, DxbcInstruction(DXBC_OP_LABEL, 0, [label], noWords), 0);
+			self.encodeAll(program, bodies.get(position), bodyBases.get(position));
+		}
+		return self.container(program);
+	}
+
+	private int programType() {
+		if (self.entry.stage == IRGPU_STAGE_VERTEX) { return DXBC_PROGRAM_VERTEX; }
+		if (self.entry.stage == IRGPU_STAGE_PIXEL) { return DXBC_PROGRAM_PIXEL; }
+		return DXBC_PROGRAM_COMPUTE;
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Declarations                                                      */
+	/* ---------------------------------------------------------------- */
+
+	private void declare(Vector<unsigned int> program, int opcode, int controls, Vector<DxbcOperand> operands, Vector<unsigned int> words) { self.encode(program, DxbcInstruction(opcode, controls, operands, words), 0); }
+
+	private unsigned int returnType(int scalar) {
+		int kind = DXBC_RETURN_FLOAT;
+		if (scalar == IRGPU_SCALAR_INT) {
+			kind = DXBC_RETURN_SINT;
+		} else if (scalar == IRGPU_SCALAR_UINT) {
+			kind = DXBC_RETURN_UINT;
+		}
+		return (unsigned int)(kind | kind << 4 | kind << 8 | kind << 12);
+	}
+
+	private int dimension(IRGpuResource resource) {
+		if (resource.dimension == 2) { return DXBC_DIMENSION_TEXTURE2DARRAY; }
+		if (resource.dimension == 3) { return DXBC_DIMENSION_TEXTURE3D; }
+		return DXBC_DIMENSION_TEXTURE2D;
+	}
+
+	/* The IRGpuScalar a scalar's IR spelling names, IRGPU_SCALAR_NONE for none. */
+	private int scalarNamed(string text) {
+		for (int scalar = IRGPU_SCALAR_BOOL; scalar <= IRGPU_SCALAR_BFLOAT16; scalar++) {
+			if (IRGpuModuleRenderer.scalarText(scalar) == text) { return scalar; }
+		}
+		return IRGPU_SCALAR_NONE;
+	}
+
+	/* The component type a storage texture's format holds; float when the format is unstated. */
+	private int formatScalar(IRGpuResource resource) {
+		Vector<string> names = self.catalog.builtinTypeNames().keys();
+		names.sort();
+		for name in names {
+			GeneratedGpuFormatRow? row = self.catalog.format(name);
+			if (row != null && row.value == resource.format) { return self.scalarNamed(row.sample); }
+		}
+		return resource.sampleType;
+	}
+
+	private int systemRows() { return 1 + (self.entry.specializations.length + 3) / 4; }
+
+	private void declarations(Vector<unsigned int> program, int temps) {
+		IRGpuEntry entry = self.entry;
+		Vector<unsigned int> noWords = [];
+		Vector<DxbcOperand> noOperands = [];
+		if (self.usesSystem || entry.specializations.length > 0) {
+			DxbcOperand operand = DxbcOperand(DXBC_OPERAND_CONSTANT_BUFFER, 4, 1, DXBC_IDENTITY).index(0LL).index((long long)self.systemRows());
+			self.declare(program, DXBC_OP_DCL_CONSTANT_BUFFER, 0, [operand], noWords);
+		}
+		for resource in entry.resources {
+			int kind = resource.kind;
+			if (kind == IRGPU_RESOURCE_SAMPLER) {
+				self.declare(program, DXBC_OP_DCL_SAMPLER, 0, [DxbcOperand(DXBC_OPERAND_SAMPLER).index((long long)resource.slot)], noWords);
+			} else if (kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+				self.declare(program, DXBC_OP_DCL_SAMPLER, 0, [DxbcOperand(DXBC_OPERAND_SAMPLER).index((long long)(resource.slot + 1))], noWords);
+			}
+		}
+		for resource in entry.resources {
+			int kind = resource.kind;
+			if (kind == IRGPU_RESOURCE_UNIFORM_BLOCK || (kind == IRGPU_RESOURCE_BUFFER && resource.access == IRGPU_ACCESS_READ)) {
+				self.declare(program, DXBC_OP_DCL_RESOURCE_RAW, 0, [DxbcOperand(DXBC_OPERAND_RESOURCE).index((long long)resource.slot)], noWords);
+			} else if (kind == IRGPU_RESOURCE_TEXTURE || kind == IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+				DxbcOperand operand = DxbcOperand(DXBC_OPERAND_RESOURCE).index((long long)resource.slot);
+				int controls = self.dimension(resource) << 11;
+				self.declare(program, DXBC_OP_DCL_RESOURCE, controls, [operand], [self.returnType(resource.sampleType)]);
+			}
+		}
+		for resource in entry.resources {
+			int kind = resource.kind;
+			if (kind == IRGPU_RESOURCE_BUFFER && resource.access != IRGPU_ACCESS_READ) {
+				self.declare(program, DXBC_OP_DCL_UAV_RAW, 0, [DxbcOperand(DXBC_OPERAND_UAV).index((long long)resource.slot)], noWords);
+			} else if (kind == IRGPU_RESOURCE_STORAGE_TEXTURE) {
+				DxbcOperand operand = DxbcOperand(DXBC_OPERAND_UAV).index((long long)resource.slot);
+				int controls = self.dimension(resource) << 11;
+				self.declare(program, DXBC_OP_DCL_UAV_TYPED, controls, [operand], [self.returnType(self.formatScalar(resource))]);
+			}
+		}
+		self.declareInputs(program);
+		self.declareOutputs(program);
+		if (temps > 0) { self.declare(program, DXBC_OP_DCL_TEMPS, 0, noOperands, [(unsigned int)temps]); }
+		for (int number = 0; number < self.arrays.length; number++) {
+			self.declare(program, DXBC_OP_DCL_INDEXABLE_TEMP, 0, noOperands, [(unsigned int)number, (unsigned int)self.arrays.get(number), 4u]);
+		}
+		if (entry.stage == IRGPU_STAGE_COMPUTE) {
+			self.declare(program, DXBC_OP_DCL_THREAD_GROUP, 0, noOperands, [(unsigned int)entry.workgroupX, (unsigned int)entry.workgroupY, (unsigned int)entry.workgroupZ]);
+		}
+		for (int number = 0; number < entry.shared.length; number++) {
+			IRGpuSharedMemory shared = entry.shared.get(number);
+			int size = shared.length * self.byteSize(shared.element);
+			DxbcOperand operand = DxbcOperand(DXBC_OPERAND_SHARED).index((long long)number);
+			self.declare(program, DXBC_OP_DCL_TGSM_RAW, 0, [operand], [(unsigned int)((size + 3) / 4 * 4)]);
+		}
+	}
+
+	private void declareInputs(Vector<unsigned int> program) {
+		IRGpuEntry entry = self.entry;
+		Vector<unsigned int> noWords = [];
+		if (entry.stage == IRGPU_STAGE_COMPUTE) {
+			Vector<string> names = ["global_id", "group_id", "local_id"];
+			Vector<int> kinds = [DXBC_OPERAND_THREAD_ID, DXBC_OPERAND_GROUP_ID, DXBC_OPERAND_THREAD_ID_IN_GROUP];
+			for (int position = 0; position < names.length; position++) {
+				if (self.inputs.has(names.get(position))) {
+					self.declare(program, DXBC_OP_DCL_INPUT, 0, [DxbcOperand(kinds.get(position), 4, 0, 0x7)], noWords);
+				}
+			}
+			return;
+		}
+		for element in self.inputSignature() {
+			DxbcOperand operand = DxbcOperand(DXBC_OPERAND_INPUT, 4, 0, self.mask(element.width)).index((long long)element.registerIndex);
+			if (entry.stage == IRGPU_STAGE_VERTEX) {
+				if (element.system == 0) {
+					self.declare(program, DXBC_OP_DCL_INPUT, 0, [operand], noWords);
+				} else {
+					self.declare(program, DXBC_OP_DCL_INPUT_SGV, 0, [operand], [(unsigned int)element.system]);
+				}
+			} else if (element.system == DXBC_NAME_POSITION) {
+				int controls = DXBC_INTERPOLATION_LINEAR_NOPERSPECTIVE << 11;
+				self.declare(program, DXBC_OP_DCL_INPUT_PS_SIV, controls, [operand], [(unsigned int)element.system]);
+			} else {
+				int mode = element.scalar == 3 && !element.semantic.startsWith("F") ? DXBC_INTERPOLATION_LINEAR : DXBC_INTERPOLATION_CONSTANT;
+				self.declare(program, DXBC_OP_DCL_INPUT_PS, mode << 11, [operand], noWords);
+			}
+		}
+	}
+
+	private void declareOutputs(Vector<unsigned int> program) {
+		Vector<unsigned int> noWords = [];
+		for element in self.outputSignature() {
+			DxbcOperand operand = DxbcOperand(DXBC_OPERAND_OUTPUT, 4, 0, self.mask(element.width)).index((long long)element.registerIndex);
+			if (element.system == DXBC_NAME_POSITION) {
+				self.declare(program, DXBC_OP_DCL_OUTPUT_SIV, 0, [operand], [(unsigned int)element.system]);
+			} else {
+				self.declare(program, DXBC_OP_DCL_OUTPUT, 0, [operand], noWords);
+			}
+		}
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Signatures                                                        */
+	/* ---------------------------------------------------------------- */
+
+	/* The signature's component type: 1 uint, 2 sint, 3 float. */
+	private int componentType(IRGpuType? type) {
+		if (type != null && type.scalar == IRGPU_SCALAR_UINT) { return 1; }
+		if (type != null && (type.scalar == IRGPU_SCALAR_INT || type.scalar == IRGPU_SCALAR_BOOL)) { return 2; }
+		return 3;
+	}
+
+	private int interfaceRegister(IRGpuInterfaceField field) {
+		if (field.role == IRGPU_ROLE_POSITION) { return 0; }
+		if (field.role == IRGPU_ROLE_COLOR || field.role == IRGPU_ROLE_ATTRIBUTE) { return field.location; }
+		return field.location + 1;
+	}
+
+	private DxbcSignatureElement interfaceElement(IRGpuInterfaceField field) {
+		int width = self.width(field.type);
+		int scalar = self.componentType(field.type);
+		int target = self.interfaceRegister(field);
+		if (field.role == IRGPU_ROLE_POSITION) { return DxbcSignatureElement("SV_Position", 0, DXBC_NAME_POSITION, 3, 0, 4); }
+		if (field.role == IRGPU_ROLE_COLOR) { return DxbcSignatureElement("SV_Target", field.location, DXBC_NAME_TARGET, scalar, target, width); }
+		/* A flat varying is spelled FLAT so the pixel stage declares it constant. */
+		string semantic = field.role == IRGPU_ROLE_FLAT ? "FLAT" : "TEXCOORD";
+		return DxbcSignatureElement(semantic, field.location, 0, scalar, target, width);
+	}
+
+	/* Sorts elements by register, keeping the order of equal registers. */
+	private Vector<DxbcSignatureElement> byRegister(Vector<DxbcSignatureElement> elements) {
+		Vector<DxbcSignatureElement> sorted = [];
+		for element in elements {
+			int position = sorted.length;
+			while (position > 0 && sorted.get(position - 1).registerIndex > element.registerIndex) { position -= 1; }
+			sorted.insert(position, element);
+		}
+		return sorted;
+	}
+
+	private Vector<DxbcSignatureElement> inputSignature() {
+		IRGpuEntry entry = self.entry;
+		Vector<DxbcSignatureElement> elements = [];
+		if (entry.stage == IRGPU_STAGE_COMPUTE) { return elements; }
+		for field in entry.inputs { elements.push(self.interfaceElement(field)); }
+		if (entry.stage == IRGPU_STAGE_VERTEX) {
+			int target = 0;
+			for field in entry.inputs {
+				if (field.location + 1 > target) { target = field.location + 1; }
+			}
+			if (self.inputs.has("vertex_index")) {
+				elements.push(DxbcSignatureElement("SV_VertexID", 0, DXBC_NAME_VERTEX_ID, 1, target, 1));
+				target += 1;
+			}
+			if (self.inputs.has("instance_index")) {
+				elements.push(DxbcSignatureElement("SV_InstanceID", 0, DXBC_NAME_INSTANCE_ID, 1, target, 1));
+				target += 1;
+			}
+		}
+		return self.byRegister(elements);
+	}
+
+	private Vector<DxbcSignatureElement> outputSignature() {
+		Vector<DxbcSignatureElement> elements = [];
+		for field in self.entry.outputs { elements.push(self.interfaceElement(field)); }
+		return self.byRegister(elements);
+	}
+
+	/* The input register of SV_VertexID or SV_InstanceID. */
+	private int inputRegister(string name) {
+		for element in self.inputSignature() {
+			if ((name == "vertex_index" && element.system == DXBC_NAME_VERTEX_ID) || (name == "instance_index" && element.system == DXBC_NAME_INSTANCE_ID)) {
+				return element.registerIndex;
+			}
+		}
+		self.fail("input '" + name + "' has no register");
+		return 0;
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Functions                                                         */
+	/* ---------------------------------------------------------------- */
+
+	private bool isStageOp(int op) { return op == IRGPU_OP_BREAK || op == IRGPU_OP_CONTINUE || op == IRGPU_OP_SWITCH_BREAK || op == IRGPU_OP_RETURN || op == IRGPU_OP_DISCARD; }
+
+	/* Emits one function into `code` and returns the number of temporary
+	 * registers it uses, from register 0. */
+	private int functionBody(int index, bool isEntry) {
+		IRGpuFunction gpuFunction = self.module.functions.get(index);
+		self.body = gpuFunction;
+		self.functionIndex = index;
+		self.isEntry = isEntry;
+		self.code = [];
+		self.freeRegisters = [];
+		self.next = 0;
+		self.values = [];
+		self.references = [];
+		for (int number = 0; number <= gpuFunction.valueCount; number++) {
+			self.values.push(null);
+			self.references.push(null);
+		}
+		self.previous = -1;
+		self.liveness(gpuFunction);
+		if (!isEntry) {
+			Vector<DxbcValue> parameters = [];
+			for slot in gpuFunction.params { parameters.push(self.newValue(slot.type)); }
+			self.parameters.put(index, parameters);
+			if (gpuFunction.returnType.kind != IRGPU_TYPE_VOID) { self.returns.put(index, self.newValue(gpuFunction.returnType)); }
+		}
+		if (isEntry) {
+			for instruction in gpuFunction.instructions {
+				if (instruction.op == IRGPU_OP_INPUT) { self.inputs.put(instruction.text, true); }
+			}
+		}
+		Map<int, bool> dynamic = self.dynamicLocals(gpuFunction);
+		self.locals = [];
+		for (int number = 0; number < gpuFunction.locals.length; number++) {
+			IRGpuSlot slot = gpuFunction.locals.get(number);
+			if (dynamic.has(number)) {
+				DxbcReference indexed = DxbcReference("indexed", slot.type);
+				indexed.array = self.arrays.length;
+				self.arrays.push(self.registerCount(slot.type));
+				self.locals.push(indexed);
+			} else {
+				DxbcReference local = DxbcReference("local", slot.type);
+				DxbcValue value = self.newValue(slot.type);
+				local.parts = value.parts;
+				self.locals.push(local);
+			}
+		}
+		for (int position = 0; position < gpuFunction.instructions.length; position++) {
+			IRGpuInstruction instruction = gpuFunction.instructions.get(position);
+			self.instruction(instruction);
+			self.previous = instruction.op;
+			for operand in instruction.operands { self.expire(operand, position); }
+			if (instruction.result > 0) { self.expire(instruction.result, position); }
+		}
+		if (!self.isStageOp(self.previous)) { self.emitReturnTail(); }
+		return self.next;
+	}
+
+	private void expire(int number, int position) {
+		if (number <= 0 || number >= self.values.length) { return; }
+		if (self.last.get(number) > position) { return; }
+		DxbcValue? value = self.values.get(number);
+		if (value != null) {
+			self.releaseRegisters(value.owned);
+			value.owned = [];
+			return;
+		}
+		DxbcReference? reference = self.references.get(number);
+		if (reference != null) {
+			self.releaseRegisters(reference.owned);
+			reference.owned = [];
+		}
+	}
+
+	/* The position of each value's last use, held to the end of every loop
+	 * it is used in but defined outside. */
+	private void liveness(IRGpuFunction gpuFunction) {
+		Vector<int> last = [];
+		Vector<int> defined = [];
+		for (int number = 0; number <= gpuFunction.valueCount; number++) {
+			last.push(-1);
+			defined.push(-1);
+		}
+		Vector<int> opened = [];
+		Vector<int> loopStarts = [];
+		Vector<int> loopEnds = [];
+		for (int position = 0; position < gpuFunction.instructions.length; position++) {
+			IRGpuInstruction instruction = gpuFunction.instructions.get(position);
+			Vector<int> numbers = [instruction.result];
+			numbers.extend(instruction.operands);
+			for number in numbers {
+				if (number < 0 || number > gpuFunction.valueCount) {
+					self.fail("value %" + f"{number}" + " is outside the function's value count");
+				}
+			}
+			if (instruction.result > 0) {
+				defined.set(instruction.result, position);
+				if (position > last.get(instruction.result)) { last.set(instruction.result, position); }
+			}
+			for operand in instruction.operands {
+				if (position > last.get(operand)) { last.set(operand, position); }
+			}
+			if (instruction.op == IRGPU_OP_LOOP) {
+				opened.push(position);
+			} else if (instruction.op == IRGPU_OP_END_LOOP) {
+				loopStarts.push(opened.pop());
+				loopEnds.push(position);
+			}
+		}
+		/* Loops close inner first, so a later outer loop may extend a value
+		 * again; two passes reach every nesting the IR builds. */
+		for (int pass = 0; pass < 2; pass++) {
+			for (int number = 1; number <= gpuFunction.valueCount; number++) {
+				for (int loop = 0; loop < loopStarts.length; loop++) {
+					int start = loopStarts.get(loop);
+					int end = loopEnds.get(loop);
+					if (defined.get(number) < start && start < last.get(number) && last.get(number) < end) { last.set(number, end); }
+				}
+			}
+		}
+		self.last = last;
+	}
+
+	/* Locals indexed at run time inside an array or a matrix, which live in
+	 * indexable temporaries. */
+	private Map<int, bool> dynamicLocals(IRGpuFunction gpuFunction) {
+		Map<int, int> roots = {};
+		Map<int, bool> constants = {};
+		Map<int, IRGpuType> types = {};
+		Map<int, bool> dynamic = {};
+		for instruction in gpuFunction.instructions {
+			int op = instruction.op;
+			if (op == IRGPU_OP_CONST) {
+				constants.put(instruction.result, true);
+			} else if (op == IRGPU_OP_REF_LOCAL) {
+				roots.put(instruction.result, instruction.index);
+				types.put(instruction.result, gpuFunction.locals.get(instruction.index).type);
+			} else if (op == IRGPU_OP_REF_FIELD || op == IRGPU_OP_REF_INDEX || op == IRGPU_OP_REF_COMPONENT) {
+				int base = instruction.operands.get(0);
+				if (!roots.has(base)) { continue; }
+				roots.put(instruction.result, roots.get(base));
+				IRGpuType baseType = types.get(base);
+				if (op == IRGPU_OP_REF_FIELD) {
+					types.put(instruction.result, self.structNamed(baseType.structName).fields.get(instruction.index).type);
+				} else if (op == IRGPU_OP_REF_INDEX) {
+					types.put(instruction.result, self.element(baseType) ?? self.untyped);
+					bool container = baseType.kind == IRGPU_TYPE_ARRAY || baseType.kind == IRGPU_TYPE_MATRIX;
+					if (container && !constants.has(instruction.operands.get(1))) { dynamic.put(roots.get(base), true); }
+				} else {
+					types.put(instruction.result, self.scalarType(baseType.scalar));
+				}
+			}
+		}
+		return dynamic;
+	}
+
+	private void emitReturnTail() {
+		Vector<DxbcOperand> none = [];
+		self.emitInstruction(DXBC_OP_RET, none);
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Values                                                            */
+	/* ---------------------------------------------------------------- */
+
+	private void checkFree(int number) {
+		if (number <= 0 || number >= self.values.length) { self.fail("value %" + f"{number}" + " is outside the function's value count"); }
+		if (self.values.get(number) != null || self.references.get(number) != null) { self.fail("value %" + f"{number}" + " is defined twice"); }
+	}
+
+	private void bindValue(int number, DxbcValue value) {
+		self.checkFree(number);
+		self.values.set(number, value);
+	}
+
+	private void bindReference(int number, DxbcReference reference) {
+		self.checkFree(number);
+		self.references.set(number, reference);
+	}
+
+	private bool isDefined(int number) { return number > 0 && number < self.values.length && (self.values.get(number) != null || self.references.get(number) != null); }
+
+	private DxbcValue value(int number) {
+		if (!self.isDefined(number)) { self.fail("value %" + f"{number}" + " is used before it is defined"); }
+		DxbcValue? value = self.values.get(number);
+		if (value == null) {
+			self.fail("reference %" + f"{number}" + " is used as a value");
+			return DxbcValue(null);
+		}
+		return value;
+	}
+
+	private DxbcReference reference(int number) {
+		if (!self.isDefined(number)) { self.fail("reference %" + f"{number}" + " is used before it is defined"); }
+		DxbcReference? reference = self.references.get(number);
+		if (reference == null) {
+			self.fail("value %" + f"{number}" + " is used as a reference");
+			return DxbcReference("local", null);
+		}
+		return reference;
+	}
+
+	private DxbcValue operand(IRGpuInstruction instruction, int position) {
+		if (position >= instruction.operands.length) { self.fail(IRGpuModuleRenderer.opText(instruction.op) + " has no operand " + f"{position}"); }
+		return self.value(instruction.operands.get(position));
+	}
+
+	/* The 32 bits of a decimal integer literal, `u` suffix allowed, wrapped as two's complement. */
+	private unsigned int integerBits(string text) {
+		string digits = text.endsWith("u") ? text.substring(0, text.length - 1) : text;
+		int index = 0;
+		bool negative = false;
+		if (index < digits.length && digits[index] == '-') {
+			negative = true;
+			index = index + 1;
+		}
+		unsigned int value = 0u;
+		while (index < digits.length && digits[index] >= '0' && digits[index] <= '9') {
+			value = value * 10u + (unsigned int)((int)digits[index] - (int)'0');
+			index = index + 1;
+		}
+		if (negative) { value = 0u - value; }
+		return value;
+	}
+
+	private int hexDigit(char character) {
+		if (character >= '0' && character <= '9') { return (int)character - (int)'0'; }
+		if (character >= 'a' && character <= 'f') { return (int)character - (int)'a' + 10; }
+		if (character >= 'A' && character <= 'F') { return (int)character - (int)'A' + 10; }
+		return -1;
+	}
+
+	/* The binary32 bits of a C99 hexadecimal float literal, rounded to
+	 * nearest even, or of `inf`, `-inf` or `nan` (as GpuSpirvEmitter reads them). */
+	private unsigned int floatLiteralBits(string text) {
+		if (text == "nan") { return 0x7FC00000u; }
+		if (text == "inf") { return 0x7F800000u; }
+		if (text == "-inf") { return 0xFF800000u; }
+		int index = 0;
+		bool negative = false;
+		if (index < text.length && text[index] == '-') {
+			negative = true;
+			index = index + 1;
+		}
+		if (index + 1 >= text.length || text[index] != '0' || (text[index + 1] != 'x' && text[index + 1] != 'X')) {
+			self.fail("float literal " + text + " is not hexadecimal");
+		}
+		index = index + 2;
+		unsigned long long mantissa = 0ULL;
+		int exponent = 0;
+		bool afterPoint = false;
+		while (index < text.length && text[index] != 'p' && text[index] != 'P') {
+			if (text[index] == '.') {
+				afterPoint = true;
+			} else {
+				int digit = self.hexDigit(text[index]);
+				if (digit < 0) { self.fail("float literal " + text + " has a bad digit"); }
+				if (mantissa < (1ULL << 56)) {
+					mantissa = mantissa * 16ULL + (unsigned long long)digit;
+					if (afterPoint) { exponent = exponent - 4; }
+				} else if (!afterPoint) {
+					exponent = exponent + 4;
+				}
+			}
+			index = index + 1;
+		}
+		if (index < text.length) {
+			index = index + 1;
+			bool exponentNegative = false;
+			if (index < text.length && (text[index] == '+' || text[index] == '-')) {
+				exponentNegative = text[index] == '-';
+				index = index + 1;
+			}
+			int written = 0;
+			while (index < text.length && text[index] >= '0' && text[index] <= '9') {
+				if (written < 100000) { written = written * 10 + ((int)text[index] - (int)'0'); }
+				index = index + 1;
+			}
+			if (exponentNegative) {
+				exponent = exponent - written;
+			} else {
+				exponent = exponent + written;
+			}
+		}
+		return self.floatBits(negative, mantissa, exponent);
+	}
+
+	/* `value >> count`, rounded to nearest with ties to even. */
+	private unsigned long long shiftRightRounding(unsigned long long value, int count) {
+		if (count <= 0) { return value; }
+		if (count >= 64) { return 0ULL; }
+		unsigned long long quotient = value >> count;
+		unsigned long long remainder = value & ((1ULL << count) - 1ULL);
+		unsigned long long half = 1ULL << (count - 1);
+		if (remainder > half || (remainder == half && (quotient & 1ULL) == 1ULL)) { quotient = quotient + 1ULL; }
+		return quotient;
+	}
+
+	/* The binary32 bits of `mantissa * 2^exponent`, rounded to nearest even.
+	 * `mantissa` is below 2^60. */
+	private unsigned int floatBits(bool negative, unsigned long long mantissa, int exponent) {
+		unsigned int sign = negative ? 0x80000000u : 0u;
+		if (mantissa == 0ULL) { return sign; }
+		int top = 0;
+		while ((mantissa >> (top + 1)) != 0ULL) { top = top + 1; }
+		int scale = top + exponent;
+		if (scale > 127) { return sign | 0x7F800000u; }
+		if (scale >= -126) {
+			unsigned long long significand = mantissa;
+			if (top > 23) {
+				significand = self.shiftRightRounding(mantissa, top - 23);
+			} else {
+				significand = mantissa << (23 - top);
+			}
+			if (significand == (1ULL << 24)) {
+				significand = significand >> 1;
+				scale = scale + 1;
+				if (scale > 127) { return sign | 0x7F800000u; }
+			}
+			return sign | ((unsigned int)(scale + 127) << 23) | (unsigned int)(significand & 0x7FFFFFULL);
+		}
+		/* Subnormal: the value in units of 2^-149. */
+		int count = -149 - exponent;
+		if (count <= 0) { return sign | (unsigned int)(mantissa << (0 - count)); }
+		return sign | (unsigned int)self.shiftRightRounding(mantissa, count);
+	}
+
+	private unsigned int constantBits(IRGpuInstruction instruction) {
+		IRGpuType? type = instruction.type;
+		string text = instruction.text;
+		if (type == null || type.kind != IRGPU_TYPE_SCALAR) {
+			self.fail("a constant is not a scalar");
+			return 0u;
+		}
+		if (type.scalar == IRGPU_SCALAR_BOOL) { return text == "true" ? 0xFFFFFFFFu : 0u; }
+		if (type.scalar == IRGPU_SCALAR_FLOAT) { return self.floatLiteralBits(text); }
+		if (type.scalar == IRGPU_SCALAR_INT || type.scalar == IRGPU_SCALAR_UINT) { return self.integerBits(text); }
+		self.fail("DXBC has no constant of type '" + IRGpuModuleRenderer.scalarText(type.scalar) + "'");
+		return 0u;
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Instructions                                                      */
+	/* ---------------------------------------------------------------- */
+
+	private void instruction(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_CONST) {
+			self.bindValue(instruction.result, self.literalValue(instruction.type, self.constantBits(instruction)));
+		} else if (op == IRGPU_OP_SPECIALIZATION) {
+			self.specialization(instruction);
+		} else if (op == IRGPU_OP_PARAM) {
+			self.param(instruction);
+		} else if (op == IRGPU_OP_INPUT) {
+			self.input(instruction);
+		} else if (op == IRGPU_OP_REF_LOCAL || op == IRGPU_OP_REF_UNIFORM || op == IRGPU_OP_REF_BUFFER || op == IRGPU_OP_REF_SHARED || op == IRGPU_OP_REF_FIELD || op == IRGPU_OP_REF_INDEX || op == IRGPU_OP_REF_COMPONENT) {
+			self.bindReference(instruction.result, self.makeReference(instruction));
+		} else if (op == IRGPU_OP_LOAD) {
+			self.bindValue(instruction.result, self.load(self.reference(instruction.operands.get(0))));
+		} else if (op == IRGPU_OP_STORE) {
+			self.store(self.reference(instruction.operands.get(0)), self.operand(instruction, 1));
+		} else if (op == IRGPU_OP_NEG || op == IRGPU_OP_NOT || op == IRGPU_OP_BIT_NOT) {
+			self.unary(instruction);
+		} else if (op == IRGPU_OP_MAT_MUL) {
+			self.bindValue(instruction.result, self.matrixMultiply(instruction));
+		} else if (op == IRGPU_OP_ADD || op == IRGPU_OP_SUB || op == IRGPU_OP_MUL || op == IRGPU_OP_DIV || op == IRGPU_OP_REM || op == IRGPU_OP_BIT_AND || op == IRGPU_OP_BIT_OR || op == IRGPU_OP_BIT_XOR || op == IRGPU_OP_SHL || op == IRGPU_OP_SHR || op == IRGPU_OP_LOGICAL_AND || op == IRGPU_OP_LOGICAL_OR) {
+			self.binary(instruction);
+		} else if (op == IRGPU_OP_EQ || op == IRGPU_OP_NE || op == IRGPU_OP_LT || op == IRGPU_OP_LE || op == IRGPU_OP_GT || op == IRGPU_OP_GE) {
+			self.comparison(instruction);
+		} else if (op == IRGPU_OP_SELECT) {
+			self.selectValue(instruction);
+		} else if (op == IRGPU_OP_CONVERT) {
+			self.convert(instruction);
+		} else if (op == IRGPU_OP_BITCAST) {
+			self.bindValue(instruction.result, self.copyAs(self.operand(instruction, 0), instruction.type));
+		} else if (op == IRGPU_OP_SPLAT) {
+			self.splat(instruction);
+		} else if (op == IRGPU_OP_CONSTRUCT) {
+			self.construct(instruction);
+		} else if (op == IRGPU_OP_EXTRACT) {
+			self.extract(instruction);
+		} else if (op == IRGPU_OP_SWIZZLE) {
+			self.swizzleValue(instruction);
+		} else if (op == IRGPU_OP_CALL) {
+			self.call(instruction);
+		} else if (op == IRGPU_OP_BUILTIN) {
+			self.builtin(instruction);
+		} else if (op == IRGPU_OP_TEXTURE_SIZE || op == IRGPU_OP_TEXTURE_LOAD || op == IRGPU_OP_TEXTURE_STORE || op == IRGPU_OP_TEXTURE_SAMPLE || op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+			self.texture(instruction);
+		} else if (op == IRGPU_OP_ATOMIC_LOAD || op == IRGPU_OP_ATOMIC_STORE || op == IRGPU_OP_ATOMIC_UPDATE) {
+			self.atomic(instruction);
+		} else if (op == IRGPU_OP_BARRIER) {
+			Vector<DxbcOperand> none = [];
+			self.emitInstruction(DXBC_OP_SYNC, none, DXBC_SYNC_GROUP_SHARED);
+		} else {
+			self.control(instruction);
+		}
+	}
+
+	private void specialization(IRGpuInstruction instruction) {
+		int slot = instruction.index;
+		if (slot < 0 || slot >= self.entry.specializations.length) { self.fail("specialization #" + f"{slot}" + " does not exist"); }
+		DxbcOperand source = DxbcOperand(DXBC_OPERAND_CONSTANT_BUFFER, 4, 2, slot % 4).index(0LL).index((long long)(1 + slot / 4));
+		DxbcValue result = self.newValue(instruction.type);
+		if (self.scalarOf(instruction.type) == IRGPU_SCALAR_BOOL) {
+			self.emitInstruction(DXBC_OP_INE, [self.destination(result.parts.get(0).index, 1), source, self.immediate([0u])]);
+		} else {
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(result.parts.get(0).index, 1), source]);
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void param(IRGpuInstruction instruction) {
+		IRGpuFunction gpuFunction = self.body;
+		if (instruction.index < 0 || instruction.index >= gpuFunction.params.length) { self.fail("param #" + f"{instruction.index}" + " is not a parameter"); }
+		IRGpuSlot slot = gpuFunction.params.get(instruction.index);
+		if (!self.isEntry) {
+			DxbcValue source = self.parameters.get(self.functionIndex).get(instruction.index);
+			DxbcValue value = DxbcValue(slot.type);
+			value.parts = source.parts;
+			self.bindValue(instruction.result, value);
+			return;
+		}
+		if (slot.type.kind != IRGPU_TYPE_STRUCT) { self.fail("stage input " + f"{instruction.index}" + " is not an interface struct"); }
+		IRGpuStruct structType = self.structNamed(slot.type.structName);
+		DxbcValue result = self.newValue(slot.type);
+		int part = 0;
+		for (int fieldIndex = 0; fieldIndex < structType.fields.length; fieldIndex++) {
+			IRGpuField field = structType.fields.get(fieldIndex);
+			IRGpuInterfaceField stageField = self.stageInput(instruction.index, fieldIndex);
+			int inputIndex = self.interfaceRegister(stageField);
+			int count = self.registerCount(field.type);
+			for (int step = 0; step < count; step++) {
+				DxbcRegister target = result.parts.get(part);
+				DxbcOperand source = DxbcOperand(DXBC_OPERAND_INPUT, 4, 1, DXBC_IDENTITY).index((long long)inputIndex);
+				self.emitInstruction(DXBC_OP_MOV, [self.destination(target.index, self.mask(target.width)), source]);
+				part += 1;
+			}
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private IRGpuInterfaceField stageInput(int parameter, int fieldIndex) {
+		for field in self.entry.inputs {
+			if (field.fieldIndex != fieldIndex) { continue; }
+			if (field.role != IRGPU_ROLE_ATTRIBUTE || field.buffer == parameter) { return field; }
+		}
+		self.fail("field " + f"{fieldIndex}" + " of stage input " + f"{parameter}" + " has no interface entry");
+		return self.entry.inputs.get(0);
+	}
+
+	private void input(IRGpuInstruction instruction) {
+		string name = instruction.text;
+		if (!self.isEntry) { self.fail("input '" + name + "' is read outside the entry function"); }
+		DxbcValue result = self.newValue(instruction.type);
+		int target = result.parts.get(0).index;
+		if (name == "global_id" || name == "local_id" || name == "group_id") {
+			if (self.entry.stage != IRGPU_STAGE_COMPUTE) { self.fail("input '" + name + "' is not available in a " + IRGpuModuleRenderer.stageText(self.entry.stage) + " entry"); }
+			int kind = DXBC_OPERAND_THREAD_ID;
+			if (name == "local_id") {
+				kind = DXBC_OPERAND_THREAD_ID_IN_GROUP;
+			} else if (name == "group_id") {
+				kind = DXBC_OPERAND_GROUP_ID;
+			}
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(target, 0x7), DxbcOperand(kind, 4, 1, DXBC_IDENTITY)]);
+		} else if (name == "vertex_index" || name == "instance_index") {
+			if (self.entry.stage != IRGPU_STAGE_VERTEX) { self.fail("input '" + name + "' is not available in a " + IRGpuModuleRenderer.stageText(self.entry.stage) + " entry"); }
+			self.usesSystem = true;
+			int inputIndex = self.inputRegister(name);
+			DxbcOperand base = DxbcOperand(DXBC_OPERAND_CONSTANT_BUFFER, 4, 2, name == "vertex_index" ? 0 : 1).index(0LL).index(0LL);
+			DxbcOperand source = DxbcOperand(DXBC_OPERAND_INPUT, 4, 2, 0).index((long long)inputIndex);
+			self.emitInstruction(DXBC_OP_IADD, [self.destination(target, 1), source, base]);
+		} else {
+			self.fail("unknown input '" + name + "'");
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Small sequences                                                   */
+	/* ---------------------------------------------------------------- */
+
+	private int scratch() { return self.allocate(); }
+
+	private void alu(int opcode, int target, int width, Vector<DxbcOperand> sources, bool precise = false, int controls = 0) {
+		int bits = controls;
+		if (precise) { bits = bits | self.precise(width); }
+		Vector<DxbcOperand> operands = [self.destination(target, self.mask(width))];
+		operands.extend(sources);
+		self.emitInstruction(opcode, operands, bits);
+	}
+
+	private DxbcOperand whole(int target) { return self.swizzle(target, DXBC_IDENTITY); }
+
+	/* One component of a register replicated, as a source. */
+	private DxbcOperand component(int target, int component) { return self.swizzle(target, self.broadcast(component)); }
+
+	private DxbcOperand bits(unsigned int bits, int width) { return self.immediate(self.repeated(bits, width == 1 ? 1 : 4)); }
+
+	/* The operand negated: an immediate is folded, a register gets the modifier. */
+	private DxbcOperand negated(DxbcOperand operand, bool floating = true) {
+		if (operand.kind == DXBC_OPERAND_IMMEDIATE) {
+			DxbcOperand twin = operand.copy();
+			Vector<unsigned int> values = [];
+			for value in operand.values { values.push(floating ? value ^ 0x80000000u : 0u - value); }
+			twin.values = values;
+			return twin;
+		}
+		return self.modified(operand, 1);
+	}
+
+	/* The absolute value of a float operand, folded for an immediate. */
+	private DxbcOperand absolute(DxbcOperand operand) {
+		if (operand.kind == DXBC_OPERAND_IMMEDIATE) {
+			DxbcOperand twin = operand.copy();
+			Vector<unsigned int> values = [];
+			for value in operand.values { values.push(value & 0x7FFFFFFFu); }
+			twin.values = values;
+			return twin;
+		}
+		return self.modified(operand, 2);
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* References                                                        */
+	/* ---------------------------------------------------------------- */
+
+	/* A reference into `base` with its own copy of any run-time offset. */
+	private DxbcReference derived(DxbcReference base, IRGpuType? type) {
+		DxbcReference reference = DxbcReference(base.space, type);
+		reference.parts = base.parts;
+		reference.array = base.array;
+		reference.slot = base.slot;
+		reference.offset = base.offset;
+		reference.component = base.component;
+		if (base.dynamic >= 0) {
+			reference.dynamic = self.scratch();
+			reference.owned.push(reference.dynamic);
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(reference.dynamic, 1), self.select(base.dynamic, 0)]);
+		}
+		if (base.dynamicComponent >= 0) {
+			reference.dynamicComponent = self.scratch();
+			reference.owned.push(reference.dynamicComponent);
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(reference.dynamicComponent, 1), self.select(base.dynamicComponent, 0)]);
+		}
+		return reference;
+	}
+
+	/* Adds `index * stride` to a reference's offset, at run time when the index is not a constant. */
+	private void addScaled(DxbcReference reference, DxbcValue index, int stride) {
+		if (index.literal >= 0LL) {
+			long long signedIndex = index.literal < 0x80000000LL ? index.literal : index.literal - 0x100000000LL;
+			reference.offset += signedIndex * (long long)stride;
+			return;
+		}
+		if (reference.dynamic < 0) {
+			reference.dynamic = self.scratch();
+			reference.owned.push(reference.dynamic);
+			self.emitInstruction(DXBC_OP_IMUL, [self.nullOperand(), self.destination(reference.dynamic, 1), self.scalarSource(index), self.immediate([(unsigned int)stride])]);
+			return;
+		}
+		self.emitInstruction(DXBC_OP_IMAD, [self.destination(reference.dynamic, 1), self.scalarSource(index), self.immediate([(unsigned int)stride]), self.select(reference.dynamic, 0)]);
+	}
+
+	/* Registers `start` up to `end` of a local, clamped as a slice is. */
+	private Vector<DxbcRegister> partRange(Vector<DxbcRegister> parts, long long start, long long end) {
+		long long first = start > (long long)parts.length ? (long long)parts.length : start;
+		long long stop = end > (long long)parts.length ? (long long)parts.length : end;
+		return parts.slice((int)first, (int)stop);
+	}
+
+	private DxbcReference makeReference(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		if (op == IRGPU_OP_REF_LOCAL) {
+			if (instruction.index < 0 || instruction.index >= self.locals.length) { self.fail("ref.local #" + f"{instruction.index}" + " is not a local"); }
+			DxbcReference local = self.locals.get(instruction.index);
+			return self.derived(local, local.type);
+		}
+		if (op == IRGPU_OP_REF_UNIFORM) {
+			Vector<IRGpuField> fields = self.structNamed(self.entry.uniformStruct).fields;
+			if (instruction.index < 0 || instruction.index >= fields.length) { self.fail("ref.uniform #" + f"{instruction.index}" + " is not a uniform field"); }
+			DxbcReference uniform = DxbcReference("uniform", fields.get(instruction.index).type);
+			uniform.slot = self.uniformSlot();
+			uniform.offset = (long long)fields.get(instruction.index).offset;
+			return uniform;
+		}
+		if (op == IRGPU_OP_REF_BUFFER) {
+			IRGpuResource resource = self.resource(instruction.index);
+			if (resource.kind != IRGPU_RESOURCE_BUFFER) { self.fail("ref.buffer #" + f"{instruction.index}" + " is not a buffer"); }
+			DxbcReference buffer = DxbcReference("buffer", resource.element);
+			buffer.slot = resource.slot;
+			self.addScaled(buffer, self.operand(instruction, 0), self.byteSize(resource.element));
+			return buffer;
+		}
+		if (op == IRGPU_OP_REF_SHARED) {
+			if (instruction.index < 0 || instruction.index >= self.entry.shared.length) { self.fail("ref.shared #" + f"{instruction.index}" + " is not a workgroup array"); }
+			IRGpuSharedMemory shared = self.entry.shared.get(instruction.index);
+			DxbcReference workgroup = DxbcReference("shared", shared.element);
+			workgroup.array = instruction.index;
+			self.addScaled(workgroup, self.operand(instruction, 0), self.byteSize(shared.element));
+			return workgroup;
+		}
+		DxbcReference base = self.reference(instruction.operands.get(0));
+		IRGpuType? baseType = base.type;
+		if (baseType == null) {
+			self.fail(IRGpuModuleRenderer.opText(op) + " has an untyped base");
+			return base;
+		}
+		if (op == IRGPU_OP_REF_FIELD) {
+			if (baseType.kind != IRGPU_TYPE_STRUCT) { self.fail("ref.field needs a struct reference"); }
+			Vector<IRGpuField> fields = self.structNamed(baseType.structName).fields;
+			IRGpuField field = fields.get(instruction.index);
+			DxbcReference reference = self.derived(base, field.type);
+			int before = 0;
+			for (int earlier = 0; earlier < instruction.index; earlier++) { before += self.registerCount(fields.get(earlier).type); }
+			if (base.space == "local") {
+				reference.parts = self.partRange(base.parts, (long long)before, (long long)(before + self.registerCount(field.type)));
+			} else if (base.space == "indexed") {
+				reference.offset += (long long)before;
+			} else {
+				reference.offset += (long long)field.offset;
+			}
+			return reference;
+		}
+		if (op == IRGPU_OP_REF_COMPONENT) {
+			DxbcReference reference = self.derived(base, self.scalarType(baseType.scalar));
+			self.pickComponent(reference, self.literalValue(null, (unsigned int)instruction.index));
+			return reference;
+		}
+		DxbcValue index = self.operand(instruction, 1);
+		IRGpuType? element = self.element(baseType);
+		DxbcReference reference = self.derived(base, element);
+		if (baseType.kind == IRGPU_TYPE_VECTOR) {
+			self.pickComponent(reference, index);
+		} else if (base.space == "local") {
+			if (index.literal < 0LL) { self.fail("a local indexed at run time is not an indexable temporary"); }
+			long long count = (long long)self.registerCount(element);
+			reference.parts = self.partRange(base.parts, index.literal * count, (index.literal + 1LL) * count);
+		} else if (base.space == "indexed") {
+			self.addScaled(reference, index, self.registerCount(element));
+		} else {
+			int stride = baseType.kind == IRGPU_TYPE_MATRIX ? 16 : self.byteSize(element);
+			self.addScaled(reference, index, stride);
+		}
+		return reference;
+	}
+
+	private void pickComponent(DxbcReference reference, DxbcValue index) {
+		if (reference.space == "local" || reference.space == "indexed") {
+			if (index.literal >= 0LL) {
+				reference.component = (int)index.literal;
+				return;
+			}
+			reference.dynamicComponent = self.scratch();
+			reference.owned.push(reference.dynamicComponent);
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(reference.dynamicComponent, 1), self.scalarSource(index)]);
+			return;
+		}
+		self.addScaled(reference, index, 4);
+	}
+
+	private int uniformSlot() {
+		for resource in self.entry.resources {
+			if (resource.kind == IRGPU_RESOURCE_UNIFORM_BLOCK) { return resource.slot; }
+		}
+		self.fail("a uniform is read but the entry has no uniform block");
+		return 0;
+	}
+
+	private IRGpuResource resource(int slot) {
+		for resource in self.entry.resources {
+			if (resource.slot == slot) { return resource; }
+		}
+		self.fail("no resource at slot " + f"{slot}");
+		return self.entry.resources.get(0);
+	}
+
+	/* The raw view a memory reference reads or writes. */
+	private DxbcOperand memory(DxbcReference reference, int swizzle, int mask, bool destination) {
+		int kind = DXBC_OPERAND_UAV;
+		int number = reference.slot;
+		if (reference.space == "shared") {
+			kind = DXBC_OPERAND_SHARED;
+			number = reference.array;
+		} else if (reference.space == "uniform") {
+			kind = DXBC_OPERAND_RESOURCE;
+		} else if (self.resource(reference.slot).access == IRGPU_ACCESS_READ) {
+			kind = DXBC_OPERAND_RESOURCE;
+		}
+		if (destination) { return DxbcOperand(kind, 4, 0, mask).index((long long)number); }
+		return DxbcOperand(kind, 4, 1, swizzle).index((long long)number);
+	}
+
+	/* The byte address of `offset` past a memory reference; `scratch` gets a
+	 * register to free, or stays -1. */
+	private DxbcOperand address(DxbcReference reference, int offset, Vector<int> scratch) {
+		long long byteOffset = reference.offset + (long long)offset;
+		if (reference.dynamic < 0) { return self.immediate([(unsigned int)(byteOffset & 0xFFFFFFFFLL)]); }
+		if (byteOffset == 0LL) { return self.select(reference.dynamic, 0); }
+		int target = self.scratch();
+		self.emitInstruction(DXBC_OP_IADD, [self.destination(target, 1), self.select(reference.dynamic, 0), self.immediate([(unsigned int)(byteOffset & 0xFFFFFFFFLL)])]);
+		scratch.push(target);
+		return self.select(target, 0);
+	}
+
+	private DxbcOperand indexed(DxbcReference reference, int part, int swizzle, int mask, bool destination) {
+		DxbcOperand? relative = reference.dynamic < 0 ? null : self.select(reference.dynamic, 0);
+		DxbcOperand operand = destination ? DxbcOperand(DXBC_OPERAND_INDEXABLE_TEMP, 4, 0, mask) : DxbcOperand(DXBC_OPERAND_INDEXABLE_TEMP, 4, 1, swizzle);
+		return operand.index((long long)reference.array).index(reference.offset + (long long)part, relative);
+	}
+
+	/* Register `part` of a local or indexed reference as a source. */
+	private DxbcOperand registerSource(DxbcReference reference, int part, int swizzle) {
+		if (reference.space == "local") { return self.swizzle(reference.parts.get(part).index, swizzle); }
+		return self.indexed(reference, part, swizzle, 0, false);
+	}
+
+	private DxbcOperand registerDestination(DxbcReference reference, int part, int mask) {
+		if (reference.space == "local") { return self.destination(reference.parts.get(part).index, mask); }
+		return self.indexed(reference, part, 0, mask, true);
+	}
+
+	private DxbcValue load(DxbcReference reference) {
+		IRGpuType? type = reference.type;
+		if (type != null && type.kind == IRGPU_TYPE_ATOMIC) { self.fail("an atomic is read without atomic.load"); }
+		DxbcValue result = self.newValue(type);
+		if (reference.space == "local" || reference.space == "indexed") {
+			if (reference.dynamicComponent >= 0) {
+				int target = result.parts.get(0).index;
+				self.emitInstruction(DXBC_OP_MOV, [self.destination(target, 1), self.registerSource(reference, 0, self.broadcast(0))]);
+				int test = self.scratch();
+				for (int component = 1; component < 4; component++) {
+					self.emitInstruction(DXBC_OP_IEQ, [self.destination(test, 1), self.select(reference.dynamicComponent, 0), self.immediate([(unsigned int)component])]);
+					self.emitInstruction(DXBC_OP_MOVC, [self.destination(target, 1), self.select(test, 0), self.registerSource(reference, 0, self.broadcast(component)), self.select(target, 0)]);
+				}
+				self.releaseRegisters([test]);
+			} else if (reference.component >= 0) {
+				self.emitInstruction(DXBC_OP_MOV, [self.destination(result.parts.get(0).index, 1), self.registerSource(reference, 0, self.broadcast(reference.component))]);
+			} else {
+				for (int part = 0; part < result.parts.length; part++) {
+					DxbcRegister held = result.parts.get(part);
+					self.emitInstruction(DXBC_OP_MOV, [self.destination(held.index, self.mask(held.width)), self.registerSource(reference, part, DXBC_IDENTITY)]);
+				}
+			}
+			return result;
+		}
+		Vector<DxbcLeaf> leaves = [];
+		self.leaves(type, 0, leaves);
+		for (int part = 0; part < leaves.length; part++) {
+			DxbcLeaf leaf = leaves.get(part);
+			Vector<int> scratch = [];
+			DxbcOperand address = self.address(reference, leaf.offset, scratch);
+			int target = result.parts.get(part).index;
+			DxbcOperand source = self.memory(reference, DXBC_IDENTITY, 0, false);
+			self.emitInstruction(DXBC_OP_LD_RAW, [self.destination(target, self.mask(leaf.width)), address, source]);
+			self.releaseRegisters(scratch);
+		}
+		return result;
+	}
+
+	private void store(DxbcReference reference, DxbcValue value) {
+		IRGpuType? type = reference.type;
+		if (type != null && type.kind == IRGPU_TYPE_ATOMIC) { self.fail("an atomic is written without atomic.store"); }
+		if (reference.space == "local" || reference.space == "indexed") {
+			if (reference.dynamicComponent >= 0) {
+				int test = self.scratch();
+				for (int component = 0; component < 4; component++) {
+					self.emitInstruction(DXBC_OP_IEQ, [self.destination(test, 1), self.select(reference.dynamicComponent, 0), self.immediate([(unsigned int)component])]);
+					self.emitInstruction(DXBC_OP_MOVC, [self.registerDestination(reference, 0, 1 << component), self.component(test, 0), self.source(value, 0, 4), self.registerSource(reference, 0, DXBC_IDENTITY)]);
+				}
+				self.releaseRegisters([test]);
+			} else if (reference.component >= 0) {
+				self.emitInstruction(DXBC_OP_MOV, [self.registerDestination(reference, 0, 1 << reference.component), self.source(value, 0, 4)]);
+			} else {
+				Vector<int> widths = [];
+				self.widths(type, widths);
+				for (int part = 0; part < widths.length; part++) {
+					int width = widths.get(part);
+					self.emitInstruction(DXBC_OP_MOV, [self.registerDestination(reference, part, self.mask(width)), self.source(value, part, width)]);
+				}
+			}
+			return;
+		}
+		if (reference.space == "uniform") { self.fail("a uniform is written"); }
+		Vector<DxbcLeaf> leaves = [];
+		self.leaves(type, 0, leaves);
+		for (int part = 0; part < leaves.length; part++) {
+			DxbcLeaf leaf = leaves.get(part);
+			Vector<int> scratch = [];
+			DxbcOperand address = self.address(reference, leaf.offset, scratch);
+			DxbcOperand target = self.memory(reference, 0, self.mask(leaf.width), true);
+			self.emitInstruction(DXBC_OP_STORE_RAW, [target, address, self.source(value, part, leaf.width)]);
+			self.releaseRegisters(scratch);
+		}
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Operators                                                         */
+	/* ---------------------------------------------------------------- */
+
+	private void unary(IRGpuInstruction instruction) {
+		DxbcValue operand = self.operand(instruction, 0);
+		IRGpuType? type = instruction.type;
+		DxbcValue result = self.newValue(type);
+		for (int part = 0; part < result.parts.length; part++) {
+			DxbcRegister held = result.parts.get(part);
+			DxbcOperand source = self.source(operand, part, held.width);
+			if (instruction.op == IRGPU_OP_NEG) {
+				if (self.isFloat(type)) {
+					self.alu(DXBC_OP_MOV, held.index, held.width, [self.negated(source)]);
+				} else {
+					self.alu(DXBC_OP_INEG, held.index, held.width, [source]);
+				}
+			} else {
+				self.alu(DXBC_OP_NOT, held.index, held.width, [source]);
+			}
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void binary(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		DxbcValue left = self.operand(instruction, 0);
+		DxbcValue right = self.operand(instruction, 1);
+		IRGpuType? type = left.type;
+		DxbcValue result = self.newValue(instruction.type);
+		bool floating = self.isFloat(type);
+		for (int part = 0; part < result.parts.length; part++) {
+			DxbcRegister held = result.parts.get(part);
+			int target = held.index;
+			int width = held.width;
+			DxbcOperand a = self.source(left, part, width);
+			DxbcOperand b = self.source(right, part, width);
+			if (op == IRGPU_OP_ADD) {
+				self.alu(floating ? DXBC_OP_ADD : DXBC_OP_IADD, target, width, [a, b], floating);
+			} else if (op == IRGPU_OP_SUB) {
+				self.alu(floating ? DXBC_OP_ADD : DXBC_OP_IADD, target, width, [a, self.negated(b, floating)], floating);
+			} else if (op == IRGPU_OP_MUL) {
+				if (floating) {
+					self.alu(DXBC_OP_MUL, target, width, [a, b], true);
+				} else {
+					self.emitInstruction(DXBC_OP_IMUL, [self.nullOperand(), self.destination(target, self.mask(width)), a, b]);
+				}
+			} else if (op == IRGPU_OP_DIV || op == IRGPU_OP_REM) {
+				if (floating) {
+					self.floatDivide(op, target, width, left, right, part);
+				} else if (self.isSigned(type)) {
+					self.signedDivide(op, target, width, left, right, part);
+				} else if (op == IRGPU_OP_DIV) {
+					self.emitInstruction(DXBC_OP_UDIV, [self.destination(target, self.mask(width)), self.nullOperand(), a, b]);
+				} else {
+					self.emitInstruction(DXBC_OP_UDIV, [self.nullOperand(), self.destination(target, self.mask(width)), a, b]);
+				}
+			} else if (op == IRGPU_OP_BIT_AND || op == IRGPU_OP_LOGICAL_AND) {
+				self.alu(DXBC_OP_AND, target, width, [a, b]);
+			} else if (op == IRGPU_OP_BIT_OR || op == IRGPU_OP_LOGICAL_OR) {
+				self.alu(DXBC_OP_OR, target, width, [a, b]);
+			} else if (op == IRGPU_OP_BIT_XOR) {
+				self.alu(DXBC_OP_XOR, target, width, [a, b]);
+			} else if (op == IRGPU_OP_SHL) {
+				self.alu(DXBC_OP_ISHL, target, width, [a, b]);
+			} else {
+				self.alu(self.isSigned(type) ? DXBC_OP_ISHR : DXBC_OP_USHR, target, width, [a, b]);
+			}
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void floatDivide(int op, int target, int width, DxbcValue left, DxbcValue right, int part) {
+		DxbcOperand a = self.source(left, part, width);
+		DxbcOperand b = self.source(right, part, width);
+		if (op == IRGPU_OP_DIV) {
+			self.alu(DXBC_OP_DIV, target, width, [a, b], true);
+			return;
+		}
+		/* x - y * trunc(x / y), each step rounded on its own. */
+		int quotient = self.scratch();
+		self.alu(DXBC_OP_DIV, quotient, width, [a, b], true);
+		self.alu(DXBC_OP_ROUND_Z, quotient, width, [self.whole(quotient)]);
+		self.alu(DXBC_OP_MUL, quotient, width, [self.whole(quotient), self.source(right, part, width)], true);
+		self.alu(DXBC_OP_ADD, target, width, [self.source(left, part, width), self.negated(self.whole(quotient))], true);
+		self.releaseRegisters([quotient]);
+	}
+
+	/* Truncating signed division and remainder on magnitudes; shader model
+	 * 5.0 divides unsigned only. */
+	private void signedDivide(int op, int target, int width, DxbcValue left, DxbcValue right, int part) {
+		int magnitudeA = self.scratch();
+		int magnitudeB = self.scratch();
+		int sign = self.scratch();
+		self.alu(DXBC_OP_INEG, magnitudeA, width, [self.source(left, part, width)]);
+		self.alu(DXBC_OP_IMAX, magnitudeA, width, [self.source(left, part, width), self.whole(magnitudeA)]);
+		self.alu(DXBC_OP_INEG, magnitudeB, width, [self.source(right, part, width)]);
+		self.alu(DXBC_OP_IMAX, magnitudeB, width, [self.source(right, part, width), self.whole(magnitudeB)]);
+		if (op == IRGPU_OP_DIV) {
+			self.emitInstruction(DXBC_OP_UDIV, [self.destination(magnitudeA, self.mask(width)), self.nullOperand(), self.whole(magnitudeA), self.whole(magnitudeB)]);
+			self.alu(DXBC_OP_XOR, sign, width, [self.source(left, part, width), self.source(right, part, width)]);
+		} else {
+			self.emitInstruction(DXBC_OP_UDIV, [self.nullOperand(), self.destination(magnitudeA, self.mask(width)), self.whole(magnitudeA), self.whole(magnitudeB)]);
+			self.alu(DXBC_OP_MOV, sign, width, [self.source(left, part, width)]);
+		}
+		self.alu(DXBC_OP_ILT, sign, width, [self.whole(sign), self.bits(0u, width)]);
+		self.alu(DXBC_OP_INEG, magnitudeB, width, [self.whole(magnitudeA)]);
+		self.alu(DXBC_OP_MOVC, target, width, [self.whole(sign), self.whole(magnitudeB), self.whole(magnitudeA)]);
+		self.releaseRegisters([magnitudeA, magnitudeB, sign]);
+	}
+
+	/* The opcode of one comparison; GT and LE swap their sources. */
+	private int comparisonOpcode(int op, bool floating, bool isSigned) {
+		if (op == IRGPU_OP_EQ) { return floating ? DXBC_OP_EQ : DXBC_OP_IEQ; }
+		if (op == IRGPU_OP_NE) { return floating ? DXBC_OP_NE : DXBC_OP_INE; }
+		if (op == IRGPU_OP_LT || op == IRGPU_OP_GT) {
+			if (floating) { return DXBC_OP_LT; }
+			return isSigned ? DXBC_OP_ILT : DXBC_OP_ULT;
+		}
+		if (floating) { return DXBC_OP_GE; }
+		return isSigned ? DXBC_OP_IGE : DXBC_OP_UGE;
+	}
+
+	private void comparison(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		DxbcValue left = self.operand(instruction, 0);
+		DxbcValue right = self.operand(instruction, 1);
+		IRGpuType? type = left.type;
+		int width = self.width(type);
+		DxbcValue result = self.newValue(instruction.type);
+		int target = result.parts.get(0).index;
+		DxbcOperand a = self.source(left, 0, width);
+		DxbcOperand b = self.source(right, 0, width);
+		int opcode = self.comparisonOpcode(op, self.isFloat(type), self.isSigned(type));
+		Vector<DxbcOperand> sources = op == IRGPU_OP_GT || op == IRGPU_OP_LE ? [b, a] : [a, b];
+		if (width == 1) {
+			self.alu(opcode, target, 1, sources);
+		} else {
+			/* A vector compares equal when every component does, unequal when any does not. */
+			self.alu(opcode, target, width, sources);
+			int combine = op == IRGPU_OP_EQ ? DXBC_OP_AND : DXBC_OP_OR;
+			for (int component = 1; component < width; component++) { self.alu(combine, target, 1, [self.select(target, 0), self.select(target, component)]); }
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void selectValue(IRGpuInstruction instruction) {
+		DxbcValue condition = self.operand(instruction, 0);
+		DxbcValue chosen = self.operand(instruction, 1);
+		DxbcValue otherwise = self.operand(instruction, 2);
+		DxbcValue result = self.newValue(instruction.type);
+		IRGpuType? conditionType = condition.type;
+		bool vectorCondition = conditionType != null && conditionType.kind == IRGPU_TYPE_VECTOR;
+		for (int part = 0; part < result.parts.length; part++) {
+			DxbcRegister held = result.parts.get(part);
+			DxbcOperand test = self.source(condition, 0, vectorCondition ? held.width : 4);
+			if (!vectorCondition && condition.literal < 0LL) { test = self.component(condition.parts.get(0).index, 0); }
+			self.alu(DXBC_OP_MOVC, held.index, held.width, [test, self.source(chosen, part, held.width), self.source(otherwise, part, held.width)]);
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private bool isInteger(int scalar) { return scalar == IRGPU_SCALAR_INT || scalar == IRGPU_SCALAR_UINT; }
+
+	private void convert(IRGpuInstruction instruction) {
+		DxbcValue operand = self.operand(instruction, 0);
+		IRGpuType? source = operand.type;
+		IRGpuType? target = instruction.type;
+		DxbcValue result = self.newValue(target);
+		if (source != null && source.kind == IRGPU_TYPE_MATRIX) {
+			/* A smaller matrix is the upper-left block, column by column. */
+			for (int column = 0; column < result.parts.length; column++) {
+				DxbcRegister held = result.parts.get(column);
+				self.alu(DXBC_OP_MOV, held.index, held.width, [self.source(operand, column, held.width)]);
+			}
+			self.bindValue(instruction.result, result);
+			return;
+		}
+		DxbcRegister held = result.parts.get(0);
+		int output = held.index;
+		int width = held.width;
+		DxbcOperand value = self.source(operand, 0, width);
+		int fromScalar = self.scalarOf(source);
+		int toScalar = self.scalarOf(target);
+		if (fromScalar == toScalar || (self.isInteger(fromScalar) && self.isInteger(toScalar))) {
+			self.alu(DXBC_OP_MOV, output, width, [value]);
+		} else if (fromScalar == IRGPU_SCALAR_FLOAT && toScalar == IRGPU_SCALAR_INT) {
+			self.alu(DXBC_OP_FTOI, output, width, [value]);
+		} else if (fromScalar == IRGPU_SCALAR_FLOAT && toScalar == IRGPU_SCALAR_UINT) {
+			self.alu(DXBC_OP_FTOU, output, width, [value]);
+		} else if (fromScalar == IRGPU_SCALAR_INT && toScalar == IRGPU_SCALAR_FLOAT) {
+			self.alu(DXBC_OP_ITOF, output, width, [value]);
+		} else if (fromScalar == IRGPU_SCALAR_UINT && toScalar == IRGPU_SCALAR_FLOAT) {
+			self.alu(DXBC_OP_UTOF, output, width, [value]);
+		} else if (fromScalar == IRGPU_SCALAR_BOOL && self.isInteger(toScalar)) {
+			self.alu(DXBC_OP_AND, output, width, [value, self.bits(1u, width)]);
+		} else if (fromScalar == IRGPU_SCALAR_BOOL && toScalar == IRGPU_SCALAR_FLOAT) {
+			self.alu(DXBC_OP_AND, output, width, [value, self.bits((unsigned int)DXBC_FLOAT_ONE, width)]);
+		} else if (self.isInteger(fromScalar) && toScalar == IRGPU_SCALAR_BOOL) {
+			self.alu(DXBC_OP_INE, output, width, [value, self.bits(0u, width)]);
+		} else if (fromScalar == IRGPU_SCALAR_FLOAT && toScalar == IRGPU_SCALAR_BOOL) {
+			self.alu(DXBC_OP_NE, output, width, [value, self.bits(0u, width)]);
+		} else {
+			self.fail("DXBC cannot convert " + IRGpuModuleRenderer.scalarText(fromScalar) + " to " + IRGpuModuleRenderer.scalarText(toScalar));
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private DxbcValue copyAs(DxbcValue value, IRGpuType? type) {
+		if (value.literal >= 0LL) { return self.literalValue(type, (unsigned int)value.literal); }
+		DxbcValue result = self.newValue(type);
+		for (int part = 0; part < result.parts.length; part++) {
+			DxbcRegister held = result.parts.get(part);
+			self.alu(DXBC_OP_MOV, held.index, held.width, [self.source(value, part, held.width)]);
+		}
+		return result;
+	}
+
+	private void splat(IRGpuInstruction instruction) {
+		DxbcValue operand = self.operand(instruction, 0);
+		DxbcValue result = self.newValue(instruction.type);
+		DxbcRegister held = result.parts.get(0);
+		self.alu(DXBC_OP_MOV, held.index, held.width, [self.source(operand, 0, 4)]);
+		self.bindValue(instruction.result, result);
+	}
+
+	private void construct(IRGpuInstruction instruction) {
+		IRGpuType? type = instruction.type;
+		DxbcValue result = self.newValue(type);
+		if (type != null && type.kind == IRGPU_TYPE_VECTOR) {
+			int target = result.parts.get(0).index;
+			for (int component = 0; component < instruction.operands.length; component++) {
+				DxbcValue value = self.value(instruction.operands.get(component));
+				self.emitInstruction(DXBC_OP_MOV, [self.destination(target, 1 << component), self.source(value, 0, 4)]);
+			}
+		} else {
+			int part = 0;
+			for number in instruction.operands {
+				DxbcValue value = self.value(number);
+				Vector<int> widths = [];
+				self.widths(value.type, widths);
+				for (int index = 0; index < widths.length; index++) {
+					int width = widths.get(index);
+					self.alu(DXBC_OP_MOV, result.parts.get(part).index, width, [self.source(value, index, width)]);
+					part += 1;
+				}
+			}
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void extract(IRGpuInstruction instruction) {
+		DxbcValue operand = self.operand(instruction, 0);
+		IRGpuType? source = operand.type;
+		if (source == null) {
+			self.fail("extract needs a typed aggregate");
+			return;
+		}
+		DxbcValue result = self.newValue(instruction.type);
+		if (source.kind == IRGPU_TYPE_VECTOR) {
+			self.alu(DXBC_OP_MOV, result.parts.get(0).index, 1, [self.component(operand.parts.get(0).index, instruction.index)]);
+			self.bindValue(instruction.result, result);
+			return;
+		}
+		int first = 0;
+		if (source.kind == IRGPU_TYPE_STRUCT) {
+			Vector<IRGpuField> fields = self.structNamed(source.structName).fields;
+			for (int earlier = 0; earlier < instruction.index && earlier < fields.length; earlier++) { first += self.registerCount(fields.get(earlier).type); }
+		} else if (source.kind == IRGPU_TYPE_ARRAY) {
+			first = instruction.index * self.registerCount(source.element);
+		} else {
+			first = instruction.index;
+		}
+		for (int part = 0; part < result.parts.length; part++) {
+			DxbcRegister held = result.parts.get(part);
+			self.alu(DXBC_OP_MOV, held.index, held.width, [self.source(operand, first + part, held.width)]);
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private void swizzleValue(IRGpuInstruction instruction) {
+		DxbcValue operand = self.operand(instruction, 0);
+		DxbcValue result = self.newValue(instruction.type);
+		int pattern = 0;
+		string letters = instruction.text;
+		for (int position = 0; position < 4; position++) {
+			char letter = position < letters.length ? letters[position] : letters[letters.length - 1];
+			int component = 0;
+			if (letter == 'y') {
+				component = 1;
+			} else if (letter == 'z') {
+				component = 2;
+			} else if (letter == 'w') {
+				component = 3;
+			}
+			pattern = pattern | (component << (2 * position));
+		}
+		DxbcRegister held = result.parts.get(0);
+		self.alu(DXBC_OP_MOV, held.index, held.width, [self.swizzle(operand.parts.get(0).index, pattern)]);
+		self.bindValue(instruction.result, result);
+	}
+
+	private DxbcValue matrixMultiply(IRGpuInstruction instruction) {
+		DxbcValue left = self.operand(instruction, 0);
+		DxbcValue right = self.operand(instruction, 1);
+		DxbcValue result = self.newValue(instruction.type);
+		IRGpuType leftType = left.type ?? self.untyped;
+		IRGpuType rightType = right.type ?? self.untyped;
+		bool leftMatrix = leftType.kind == IRGPU_TYPE_MATRIX;
+		bool rightMatrix = rightType.kind == IRGPU_TYPE_MATRIX;
+		if (leftMatrix && rightMatrix) {
+			for (int column = 0; column < result.parts.length; column++) {
+				DxbcRegister held = result.parts.get(column);
+				self.matrixVector(held.index, held.width, left, right.parts.get(column).index, leftType.columns);
+			}
+		} else if (leftMatrix) {
+			DxbcRegister held = result.parts.get(0);
+			self.matrixVector(held.index, held.width, left, right.parts.get(0).index, leftType.columns);
+		} else {
+			/* A row vector times a matrix: one dot product per column. */
+			int target = result.parts.get(0).index;
+			int product = self.scratch();
+			for (int column = 0; column < rightType.columns; column++) {
+				for (int row = 0; row < rightType.rows; row++) {
+					DxbcOperand a = self.component(left.parts.get(0).index, row);
+					DxbcOperand b = self.component(right.parts.get(column).index, row);
+					if (row == 0) {
+						self.emitInstruction(DXBC_OP_MUL, [self.destination(target, 1 << column), a, b], self.precise(1) << column);
+					} else {
+						self.emitInstruction(DXBC_OP_MUL, [self.destination(product, 1), a, b], self.precise(1));
+						self.emitInstruction(DXBC_OP_ADD, [self.destination(target, 1 << column), self.component(target, column), self.component(product, 0)], self.precise(1) << column);
+					}
+				}
+			}
+			self.releaseRegisters([product]);
+		}
+		return result;
+	}
+
+	/* The matrix's columns weighted by components 0 to `count - 1` of
+	 * `scalars`, summed in column order. */
+	private void matrixVector(int target, int width, DxbcValue matrix, int scalars, int count) {
+		int product = self.scratch();
+		for (int column = 0; column < count; column++) {
+			DxbcOperand weight = self.component(scalars, column);
+			DxbcOperand columnSource = self.whole(matrix.parts.get(column).index);
+			if (column == 0) {
+				self.alu(DXBC_OP_MUL, target, width, [columnSource, weight], true);
+			} else {
+				self.alu(DXBC_OP_MUL, product, width, [columnSource, weight], true);
+				self.alu(DXBC_OP_ADD, target, width, [self.whole(target), self.whole(product)], true);
+			}
+		}
+		self.releaseRegisters([product]);
+	}
+
+	private void call(IRGpuInstruction instruction) {
+		int callee = instruction.index;
+		if (!self.labels.has(callee)) { self.fail("call #" + f"{callee}" + " is not one of the entry's helpers"); }
+		int base = self.bases.get(callee);
+		Vector<DxbcValue> parameters = self.parameters.get(callee);
+		for (int position = 0; position < instruction.operands.length && position < parameters.length; position++) {
+			DxbcValue value = self.value(instruction.operands.get(position));
+			DxbcValue parameter = parameters.get(position);
+			for (int part = 0; part < parameter.parts.length; part++) {
+				DxbcRegister held = parameter.parts.get(part);
+				DxbcOperand target = self.destination(base + held.index, self.mask(held.width));
+				target.fixed = true;
+				self.emitInstruction(DXBC_OP_MOV, [target, self.source(value, part, held.width)]);
+			}
+		}
+		self.emitInstruction(DXBC_OP_CALL, [DxbcOperand(DXBC_OPERAND_LABEL).index((long long)self.labels.get(callee))]);
+		if (instruction.result > 0) {
+			DxbcValue returned = self.returns.get(callee);
+			DxbcValue result = self.newValue(instruction.type);
+			for (int part = 0; part < result.parts.length; part++) {
+				DxbcRegister held = result.parts.get(part);
+				DxbcOperand source = self.whole(base + returned.parts.get(part).index);
+				source.fixed = true;
+				self.alu(DXBC_OP_MOV, held.index, held.width, [source]);
+			}
+			self.bindValue(instruction.result, result);
+		}
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Control flow                                                      */
+	/* ---------------------------------------------------------------- */
+
+	/* Ends a case that control can leave by its bottom; DXBC cases never fall through here. */
+	private void endCase() {
+		if (self.previous != IRGPU_OP_SWITCH && !self.isStageOp(self.previous)) {
+			Vector<DxbcOperand> none = [];
+			self.emitInstruction(DXBC_OP_BREAK, none);
+		}
+	}
+
+	private void control(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		Vector<DxbcOperand> none = [];
+		if (op == IRGPU_OP_IF) {
+			self.emitInstruction(DXBC_OP_IF, [self.scalarSource(self.operand(instruction, 0))], DXBC_TEST_NONZERO);
+		} else if (op == IRGPU_OP_ELSE) {
+			self.emitInstruction(DXBC_OP_ELSE, none);
+		} else if (op == IRGPU_OP_END_IF) {
+			self.emitInstruction(DXBC_OP_ENDIF, none);
+		} else if (op == IRGPU_OP_LOOP) {
+			self.emitInstruction(DXBC_OP_LOOP, none);
+		} else if (op == IRGPU_OP_END_LOOP) {
+			self.emitInstruction(DXBC_OP_ENDLOOP, none);
+		} else if (op == IRGPU_OP_BREAK || op == IRGPU_OP_SWITCH_BREAK) {
+			self.emitInstruction(DXBC_OP_BREAK, none);
+		} else if (op == IRGPU_OP_CONTINUE) {
+			self.emitInstruction(DXBC_OP_CONTINUE, none);
+		} else if (op == IRGPU_OP_SWITCH) {
+			self.emitInstruction(DXBC_OP_SWITCH, [self.scalarSource(self.operand(instruction, 0))]);
+		} else if (op == IRGPU_OP_CASE) {
+			self.endCase();
+			for label in Strings.split(instruction.text, ",") { self.emitInstruction(DXBC_OP_CASE, [self.immediate([self.integerBits(label.trim())])]); }
+		} else if (op == IRGPU_OP_DEFAULT) {
+			self.endCase();
+			self.emitInstruction(DXBC_OP_DEFAULT, none);
+		} else if (op == IRGPU_OP_END_SWITCH) {
+			self.endCase();
+			self.emitInstruction(DXBC_OP_ENDSWITCH, none);
+		} else if (op == IRGPU_OP_RETURN) {
+			self.returnValue(instruction);
+		} else if (op == IRGPU_OP_DISCARD) {
+			self.emitInstruction(DXBC_OP_DISCARD, [self.immediate([0xFFFFFFFFu])], DXBC_TEST_NONZERO);
+			self.emitInstruction(DXBC_OP_RET, none);
+		} else {
+			self.fail("unknown instruction '" + IRGpuModuleRenderer.opText(op) + "'");
+		}
+	}
+
+	private void returnValue(IRGpuInstruction instruction) {
+		Vector<DxbcOperand> none = [];
+		if (instruction.operands.length == 0) {
+			self.emitInstruction(DXBC_OP_RET, none);
+			return;
+		}
+		DxbcValue value = self.operand(instruction, 0);
+		if (!self.isEntry) {
+			DxbcValue returned = self.returns.get(self.functionIndex);
+			for (int part = 0; part < returned.parts.length; part++) {
+				DxbcRegister held = returned.parts.get(part);
+				self.alu(DXBC_OP_MOV, held.index, held.width, [self.source(value, part, held.width)]);
+			}
+			self.emitInstruction(DXBC_OP_RET, none);
+			return;
+		}
+		if (self.entry.stage == IRGPU_STAGE_COMPUTE) { self.fail("a compute entry returns a value"); }
+		IRGpuType? type = value.type;
+		for field in self.entry.outputs {
+			int part = 0;
+			if (type != null && type.kind == IRGPU_TYPE_STRUCT) {
+				Vector<IRGpuField> fields = self.structNamed(type.structName).fields;
+				for (int earlier = 0; earlier < field.fieldIndex && earlier < fields.length; earlier++) { part += self.registerCount(fields.get(earlier).type); }
+			}
+			int width = self.width(field.type);
+			DxbcOperand target = DxbcOperand(DXBC_OPERAND_OUTPUT, 4, 0, self.mask(width)).index((long long)self.interfaceRegister(field));
+			self.emitInstruction(DXBC_OP_MOV, [target, self.source(value, part, width)]);
+		}
+		self.emitInstruction(DXBC_OP_RET, none);
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Built-in functions                                                */
+	/* ---------------------------------------------------------------- */
+
+	private void builtin(IRGpuInstruction instruction) {
+		string name = instruction.text;
+		if (name == "workgroupBarrier") {
+			Vector<DxbcOperand> none = [];
+			self.emitInstruction(DXBC_OP_SYNC, none, DXBC_SYNC_GROUP_SHARED);
+			return;
+		}
+		if (name == "discardPixel") {
+			self.emitInstruction(DXBC_OP_DISCARD, [self.immediate([0xFFFFFFFFu])], DXBC_TEST_NONZERO);
+			return;
+		}
+		Vector<DxbcValue> arguments = [];
+		for number in instruction.operands { arguments.push(self.value(number)); }
+		if (arguments.length == 0) { self.fail("built-in '" + name + "' has no arguments"); }
+		DxbcValue first = arguments.get(0);
+		DxbcValue result = self.newValue(instruction.type);
+		if (name == "transpose") {
+			int size = (first.type ?? self.untyped).rows;
+			for (int column = 0; column < size; column++) {
+				for (int row = 0; row < size; row++) {
+					self.emitInstruction(DXBC_OP_MOV, [self.destination(result.parts.get(column).index, 1 << row), self.component(first.parts.get(row).index, column)]);
+				}
+			}
+		} else if (name == "determinant") {
+			self.determinant(result.parts.get(0).index, first);
+		} else if (name == "dot" || name == "length" || name == "distance" || name == "normalize" || name == "reflect" || name == "cross" || name == "pack4x8unorm" || name == "unpack4x8unorm") {
+			self.geometric(name, result, arguments);
+		} else {
+			DxbcRegister held = result.parts.get(0);
+			self.componentwise(name, held.index, held.width, self.scalarOf(first.type), arguments);
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	private int componentwiseOpcode(string name) {
+		if (name == "floor") { return DXBC_OP_ROUND_NI; }
+		if (name == "ceil") { return DXBC_OP_ROUND_PI; }
+		if (name == "trunc") { return DXBC_OP_ROUND_Z; }
+		if (name == "fract") { return DXBC_OP_FRC; }
+		if (name == "sqrt") { return DXBC_OP_SQRT; }
+		if (name == "inverseSqrt") { return DXBC_OP_RSQ; }
+		if (name == "exp2") { return DXBC_OP_EXP; }
+		if (name == "log2") { return DXBC_OP_LOG; }
+		if (name == "saturate") { return DXBC_OP_MOV; }
+		if (name == "countOneBits") { return DXBC_OP_COUNTBITS; }
+		if (name == "reverseBits") { return DXBC_OP_BFREV; }
+		return -1;
+	}
+
+	private void componentwise(string name, int target, int width, int scalar, Vector<DxbcValue> arguments) {
+		bool floating = scalar == IRGPU_SCALAR_FLOAT;
+		bool isSigned = scalar == IRGPU_SCALAR_INT;
+		int opcode = self.componentwiseOpcode(name);
+		if (name == "abs") {
+			if (floating) {
+				self.alu(DXBC_OP_MOV, target, width, [self.absolute(self.source(arguments.get(0), 0, width))]);
+			} else if (isSigned) {
+				self.alu(DXBC_OP_INEG, target, width, [self.source(arguments.get(0), 0, width)]);
+				self.alu(DXBC_OP_IMAX, target, width, [self.source(arguments.get(0), 0, width), self.whole(target)]);
+			} else {
+				self.alu(DXBC_OP_MOV, target, width, [self.source(arguments.get(0), 0, width)]);
+			}
+		} else if (name == "min" || name == "max" || name == "clamp") {
+			int low = floating ? DXBC_OP_MIN : (isSigned ? DXBC_OP_IMIN : DXBC_OP_UMIN);
+			int high = floating ? DXBC_OP_MAX : (isSigned ? DXBC_OP_IMAX : DXBC_OP_UMAX);
+			if (name == "min") {
+				self.alu(low, target, width, [self.source(arguments.get(0), 0, width), self.source(arguments.get(1), 0, width)]);
+			} else if (name == "max") {
+				self.alu(high, target, width, [self.source(arguments.get(0), 0, width), self.source(arguments.get(1), 0, width)]);
+			} else {
+				self.alu(high, target, width, [self.source(arguments.get(0), 0, width), self.source(arguments.get(1), 0, width)]);
+				self.alu(low, target, width, [self.whole(target), self.source(arguments.get(2), 0, width)]);
+			}
+		} else if (name == "sign") {
+			self.sign(target, width, self.source(arguments.get(0), 0, width), floating);
+		} else if (opcode >= 0) {
+			self.alu(opcode, target, width, [self.source(arguments.get(0), 0, width)], false, name == "saturate" ? DXBC_SATURATE : 0);
+		} else if (name == "round") {
+			/* sign(x) * floor(|x| + 0.5) */
+			int magnitude = self.scratch();
+			self.alu(DXBC_OP_ADD, magnitude, width, [self.absolute(self.source(arguments.get(0), 0, width)), self.bits((unsigned int)DXBC_FLOAT_HALF, width)], true);
+			self.alu(DXBC_OP_ROUND_NI, magnitude, width, [self.whole(magnitude)]);
+			self.sign(target, width, self.source(arguments.get(0), 0, width), true);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(magnitude)], true);
+			self.releaseRegisters([magnitude]);
+		} else if (name == "exp") {
+			self.alu(DXBC_OP_MUL, target, width, [self.source(arguments.get(0), 0, width), self.bits((unsigned int)DXBC_FLOAT_LOG2E, width)], true);
+			self.alu(DXBC_OP_EXP, target, width, [self.whole(target)]);
+		} else if (name == "log") {
+			self.alu(DXBC_OP_LOG, target, width, [self.source(arguments.get(0), 0, width)]);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.bits((unsigned int)DXBC_FLOAT_LN2, width)], true);
+		} else if (name == "pow") {
+			self.alu(DXBC_OP_LOG, target, width, [self.source(arguments.get(0), 0, width)]);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.source(arguments.get(1), 0, width)], true);
+			self.alu(DXBC_OP_EXP, target, width, [self.whole(target)]);
+		} else if (name == "sin") {
+			self.emitInstruction(DXBC_OP_SINCOS, [self.destination(target, self.mask(width)), self.nullOperand(), self.source(arguments.get(0), 0, width)]);
+		} else if (name == "cos") {
+			self.emitInstruction(DXBC_OP_SINCOS, [self.nullOperand(), self.destination(target, self.mask(width)), self.source(arguments.get(0), 0, width)]);
+		} else if (name == "tan") {
+			int cosine = self.scratch();
+			self.emitInstruction(DXBC_OP_SINCOS, [self.destination(target, self.mask(width)), self.destination(cosine, self.mask(width)), self.source(arguments.get(0), 0, width)]);
+			self.alu(DXBC_OP_DIV, target, width, [self.whole(target), self.whole(cosine)], true);
+			self.releaseRegisters([cosine]);
+		} else if (name == "atan") {
+			self.arctangent(target, width, self.source(arguments.get(0), 0, width));
+		} else if (name == "atan2") {
+			self.arctangent2(target, width, self.source(arguments.get(0), 0, width), self.source(arguments.get(1), 0, width));
+		} else if (name == "asin" || name == "acos") {
+			self.arcsine(target, width, self.source(arguments.get(0), 0, width), name == "acos");
+		} else if (name == "sinh" || name == "cosh" || name == "tanh") {
+			self.hyperbolic(name, target, width, self.source(arguments.get(0), 0, width));
+		} else if (name == "mix") {
+			self.alu(DXBC_OP_ADD, target, width, [self.source(arguments.get(1), 0, width), self.negated(self.source(arguments.get(0), 0, width))], true);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.source(arguments.get(2), 0, width)], true);
+			self.alu(DXBC_OP_ADD, target, width, [self.source(arguments.get(0), 0, width), self.whole(target)], true);
+		} else if (name == "step") {
+			self.alu(DXBC_OP_LT, target, width, [self.source(arguments.get(1), 0, width), self.source(arguments.get(0), 0, width)]);
+			self.alu(DXBC_OP_MOVC, target, width, [self.whole(target), self.bits(0u, width), self.bits((unsigned int)DXBC_FLOAT_ONE, width)]);
+		} else if (name == "smoothstep") {
+			int span = self.scratch();
+			self.alu(DXBC_OP_ADD, target, width, [self.source(arguments.get(2), 0, width), self.negated(self.source(arguments.get(0), 0, width))], true);
+			self.alu(DXBC_OP_ADD, span, width, [self.source(arguments.get(1), 0, width), self.negated(self.source(arguments.get(0), 0, width))], true);
+			self.alu(DXBC_OP_DIV, target, width, [self.whole(target), self.whole(span)], true, DXBC_SATURATE);
+			self.alu(DXBC_OP_MUL, span, width, [self.whole(target), self.bits((unsigned int)DXBC_FLOAT_TWO, width)], true);
+			self.alu(DXBC_OP_ADD, span, width, [self.bits((unsigned int)DXBC_FLOAT_THREE, width), self.negated(self.whole(span))], true);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(target)], true);
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(span)], true);
+			self.releaseRegisters([span]);
+		} else if (name == "fma") {
+			self.alu(DXBC_OP_MAD, target, width, [self.source(arguments.get(0), 0, width), self.source(arguments.get(1), 0, width), self.source(arguments.get(2), 0, width)]);
+		} else if (name == "uintBitsToFloat" || name == "floatBitsToUint") {
+			self.alu(DXBC_OP_MOV, target, width, [self.source(arguments.get(0), 0, width)]);
+		} else if (name == "isNan") {
+			self.alu(DXBC_OP_NE, target, width, [self.source(arguments.get(0), 0, width), self.source(arguments.get(0), 0, width)]);
+		} else if (name == "isInf") {
+			self.alu(DXBC_OP_EQ, target, width, [self.absolute(self.source(arguments.get(0), 0, width)), self.bits((unsigned int)DXBC_FLOAT_INFINITY, width)]);
+		} else {
+			self.fail("DXBC has no built-in '" + name + "'");
+		}
+	}
+
+	private void sign(int target, int width, DxbcOperand value, bool floating) {
+		int positive = self.scratch();
+		int less = floating ? DXBC_OP_LT : DXBC_OP_ILT;
+		self.alu(less, positive, width, [self.bits(0u, width), value]);
+		self.alu(less, target, width, [value, self.bits(0u, width)]);
+		self.alu(DXBC_OP_IADD, target, width, [self.whole(target), self.negated(self.whole(positive), false)]);
+		if (floating) { self.alu(DXBC_OP_ITOF, target, width, [self.whole(target)]); }
+		self.releaseRegisters([positive]);
+	}
+
+	/* Horner's rule, every step rounded on its own. */
+	private void polynomial(int target, int width, int variable, Vector<unsigned int> coefficients) {
+		self.alu(DXBC_OP_MOV, target, width, [self.bits(coefficients.get(0), width)]);
+		for (int index = 1; index < coefficients.length; index++) {
+			self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(variable)], true);
+			self.alu(DXBC_OP_ADD, target, width, [self.whole(target), self.bits(coefficients.get(index), width)], true);
+		}
+	}
+
+	/* Negates the result where `value` is negative. */
+	private void copySign(int target, int width, DxbcOperand value) {
+		int negative = self.scratch();
+		self.alu(DXBC_OP_LT, negative, width, [value, self.bits(0u, width)]);
+		self.alu(DXBC_OP_MOVC, target, width, [self.whole(negative), self.negated(self.whole(target)), self.whole(target)]);
+		self.releaseRegisters([negative]);
+	}
+
+	/* Cephes atanf: reduce |x| by tan(3pi/8) and tan(pi/8), then a degree-9 odd polynomial. */
+	private void arctangent(int target, int width, DxbcOperand value) {
+		int magnitude = self.scratch();
+		int reduced = self.scratch();
+		int other = self.scratch();
+		int test = self.scratch();
+		int offset = self.scratch();
+		self.alu(DXBC_OP_MOV, magnitude, width, [self.absolute(value)]);
+		/* (|x| - 1) / (|x| + 1) above tan(pi/8). */
+		self.alu(DXBC_OP_ADD, reduced, width, [self.whole(magnitude), self.bits(0xBF800000u, width)], true);
+		self.alu(DXBC_OP_ADD, other, width, [self.whole(magnitude), self.bits((unsigned int)DXBC_FLOAT_ONE, width)], true);
+		self.alu(DXBC_OP_DIV, reduced, width, [self.whole(reduced), self.whole(other)], true);
+		self.alu(DXBC_OP_LT, test, width, [self.bits((unsigned int)DXBC_FLOAT_TAN_PI_8, width), self.whole(magnitude)]);
+		self.alu(DXBC_OP_MOVC, reduced, width, [self.whole(test), self.whole(reduced), self.whole(magnitude)]);
+		self.alu(DXBC_OP_MOVC, offset, width, [self.whole(test), self.bits((unsigned int)DXBC_FLOAT_QUARTER_PI, width), self.bits(0u, width)]);
+		/* -1 / |x| above tan(3pi/8). */
+		self.alu(DXBC_OP_DIV, other, width, [self.bits(0xBF800000u, width), self.whole(magnitude)], true);
+		self.alu(DXBC_OP_LT, test, width, [self.bits((unsigned int)DXBC_FLOAT_TAN_3PI_8, width), self.whole(magnitude)]);
+		self.alu(DXBC_OP_MOVC, reduced, width, [self.whole(test), self.whole(other), self.whole(reduced)]);
+		self.alu(DXBC_OP_MOVC, offset, width, [self.whole(test), self.bits((unsigned int)DXBC_FLOAT_HALF_PI, width), self.whole(offset)]);
+		/* offset + (p(z) * z * x + x) with z = x * x. */
+		self.alu(DXBC_OP_MUL, other, width, [self.whole(reduced), self.whole(reduced)], true);
+		self.polynomial(target, width, other, self.atanCoefficients);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(other)], true);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(reduced)], true);
+		self.alu(DXBC_OP_ADD, target, width, [self.whole(target), self.whole(reduced)], true);
+		self.alu(DXBC_OP_ADD, target, width, [self.whole(offset), self.whole(target)], true);
+		self.copySign(target, width, value);
+		self.releaseRegisters([magnitude, reduced, other, test, offset]);
+	}
+
+	/* atan(y / x), moved by pi into the left half-plane. */
+	private void arctangent2(int target, int width, DxbcOperand y, DxbcOperand x) {
+		int quotient = self.scratch();
+		int turn = self.scratch();
+		int test = self.scratch();
+		self.alu(DXBC_OP_DIV, quotient, width, [y, x], true);
+		self.arctangent(target, width, self.whole(quotient));
+		self.alu(DXBC_OP_LT, test, width, [y, self.bits(0u, width)]);
+		self.alu(DXBC_OP_MOVC, turn, width, [self.whole(test), self.bits(0xC0490FDBu, width), self.bits((unsigned int)DXBC_FLOAT_PI, width)]);
+		self.alu(DXBC_OP_LT, test, width, [x, self.bits(0u, width)]);
+		self.alu(DXBC_OP_MOVC, turn, width, [self.whole(test), self.whole(turn), self.bits(0u, width)]);
+		self.alu(DXBC_OP_ADD, target, width, [self.whole(target), self.whole(turn)], true);
+		self.releaseRegisters([quotient, turn, test]);
+	}
+
+	/* Cephes asinf and acosf: a polynomial near zero, sqrt((1 - |x|) / 2) above one half. */
+	private void arcsine(int target, int width, DxbcOperand value, bool cosine) {
+		int magnitude = self.scratch();
+		int big = self.scratch();
+		int z = self.scratch();
+		int s = self.scratch();
+		int other = self.scratch();
+		self.alu(DXBC_OP_MOV, magnitude, width, [self.absolute(value)]);
+		self.alu(DXBC_OP_LT, big, width, [self.bits((unsigned int)DXBC_FLOAT_HALF, width), self.whole(magnitude)]);
+		self.alu(DXBC_OP_ADD, other, width, [self.bits((unsigned int)DXBC_FLOAT_ONE, width), self.negated(self.whole(magnitude))], true);
+		self.alu(DXBC_OP_MUL, other, width, [self.whole(other), self.bits((unsigned int)DXBC_FLOAT_HALF, width)], true);
+		self.alu(DXBC_OP_SQRT, s, width, [self.whole(other)]);
+		DxbcOperand smallArgument = cosine ? value : self.whole(magnitude);
+		self.alu(DXBC_OP_MUL, z, width, [smallArgument, smallArgument], true);
+		self.alu(DXBC_OP_MOVC, z, width, [self.whole(big), self.whole(other), self.whole(z)]);
+		self.alu(DXBC_OP_MOVC, s, width, [self.whole(big), self.whole(s), smallArgument]);
+		self.polynomial(target, width, z, self.asinCoefficients);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(z)], true);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(s)], true);
+		self.alu(DXBC_OP_ADD, target, width, [self.whole(target), self.whole(s)], true);
+		/* `other` is twice the core. */
+		self.alu(DXBC_OP_ADD, other, width, [self.whole(target), self.whole(target)], true);
+		if (cosine) {
+			self.alu(DXBC_OP_ADD, z, width, [self.bits((unsigned int)DXBC_FLOAT_PI, width), self.negated(self.whole(other))], true);
+			self.alu(DXBC_OP_LT, s, width, [self.bits(0u, width), value]);
+			self.alu(DXBC_OP_MOVC, z, width, [self.whole(s), self.whole(other), self.whole(z)]);
+			self.alu(DXBC_OP_ADD, target, width, [self.bits((unsigned int)DXBC_FLOAT_HALF_PI, width), self.negated(self.whole(target))], true);
+			self.alu(DXBC_OP_MOVC, target, width, [self.whole(big), self.whole(z), self.whole(target)]);
+		} else {
+			self.alu(DXBC_OP_ADD, other, width, [self.bits((unsigned int)DXBC_FLOAT_HALF_PI, width), self.negated(self.whole(other))], true);
+			self.alu(DXBC_OP_MOVC, target, width, [self.whole(big), self.whole(other), self.whole(target)]);
+			self.copySign(target, width, value);
+		}
+		self.releaseRegisters([magnitude, big, z, s, other]);
+	}
+
+	/* Cephes sinhf, coshf and tanhf: exponentials, and odd polynomials near zero. */
+	private void hyperbolic(string name, int target, int width, DxbcOperand value) {
+		int magnitude = self.scratch();
+		int exponential = self.scratch();
+		int other = self.scratch();
+		self.alu(DXBC_OP_MOV, magnitude, width, [self.absolute(value)]);
+		Vector<unsigned int> coefficients = self.sinhCoefficients;
+		unsigned int split = (unsigned int)DXBC_FLOAT_ONE;
+		if (name == "tanh") {
+			/* 1 - 2 / (e^(2|x|) + 1) */
+			self.alu(DXBC_OP_MUL, exponential, width, [self.whole(magnitude), self.bits((unsigned int)DXBC_FLOAT_TWO_LOG2E, width)], true);
+			self.alu(DXBC_OP_EXP, exponential, width, [self.whole(exponential)]);
+			self.alu(DXBC_OP_ADD, exponential, width, [self.whole(exponential), self.bits((unsigned int)DXBC_FLOAT_ONE, width)], true);
+			self.alu(DXBC_OP_DIV, exponential, width, [self.bits((unsigned int)DXBC_FLOAT_TWO, width), self.whole(exponential)], true);
+			self.alu(DXBC_OP_ADD, exponential, width, [self.bits((unsigned int)DXBC_FLOAT_ONE, width), self.negated(self.whole(exponential))], true);
+			self.copySign(exponential, width, value);
+			coefficients = self.tanhCoefficients;
+			split = (unsigned int)DXBC_FLOAT_TANH_SPLIT;
+		} else {
+			/* e^|x| / 2 -+ e^-|x| / 2 */
+			self.alu(DXBC_OP_MUL, exponential, width, [self.whole(magnitude), self.bits((unsigned int)DXBC_FLOAT_LOG2E, width)], true);
+			self.alu(DXBC_OP_EXP, exponential, width, [self.whole(exponential)]);
+			self.alu(DXBC_OP_DIV, other, width, [self.bits((unsigned int)DXBC_FLOAT_HALF, width), self.whole(exponential)], true);
+			self.alu(DXBC_OP_MUL, exponential, width, [self.whole(exponential), self.bits((unsigned int)DXBC_FLOAT_HALF, width)], true);
+			if (name == "cosh") {
+				self.alu(DXBC_OP_ADD, target, width, [self.whole(exponential), self.whole(other)], true);
+				self.releaseRegisters([magnitude, exponential, other]);
+				return;
+			}
+			self.alu(DXBC_OP_ADD, exponential, width, [self.whole(exponential), self.negated(self.whole(other))], true);
+			self.copySign(exponential, width, value);
+		}
+		self.alu(DXBC_OP_MUL, other, width, [value, value], true);
+		self.polynomial(target, width, other, coefficients);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), self.whole(other)], true);
+		self.alu(DXBC_OP_MUL, target, width, [self.whole(target), value], true);
+		self.alu(DXBC_OP_ADD, target, width, [self.whole(target), value], true);
+		self.alu(DXBC_OP_LT, other, width, [self.whole(magnitude), self.bits(split, width)]);
+		self.alu(DXBC_OP_MOVC, target, width, [self.whole(other), self.whole(target), self.whole(exponential)]);
+		self.releaseRegisters([magnitude, exponential, other]);
+	}
+
+	/* One component of a value for a dot product: a register component, or a literal. */
+	private DxbcOperand dotSource(DxbcValue value, int component) {
+		if (value.literal < 0LL) { return self.component(value.parts.get(0).index, component); }
+		return self.immediate([(unsigned int)value.literal]);
+	}
+
+	/* target.x = sum of products in component order, every operation rounded on its own. */
+	private void dot(int target, DxbcValue first, DxbcValue second, int count) {
+		int product = self.scratch();
+		for (int component = 0; component < count; component++) {
+			DxbcOperand a = self.dotSource(first, component);
+			DxbcOperand b = self.dotSource(second, component);
+			if (component == 0) {
+				self.alu(DXBC_OP_MUL, target, 1, [a, b], true);
+			} else {
+				self.alu(DXBC_OP_MUL, product, 1, [a, b], true);
+				self.alu(DXBC_OP_ADD, target, 1, [self.select(target, 0), self.select(product, 0)], true);
+			}
+		}
+		self.releaseRegisters([product]);
+	}
+
+	private void geometric(string name, DxbcValue result, Vector<DxbcValue> arguments) {
+		DxbcValue first = arguments.get(0);
+		int width = self.width(first.type);
+		int target = result.parts.get(0).index;
+		if (name == "dot") {
+			self.dot(target, first, arguments.get(1), width);
+		} else if (name == "length" || name == "distance") {
+			DxbcValue value = first;
+			DxbcValue? difference = null;
+			if (name == "distance") {
+				DxbcValue made = self.newValue(first.type);
+				self.alu(DXBC_OP_ADD, made.parts.get(0).index, width, [self.source(first, 0, width), self.negated(self.source(arguments.get(1), 0, width))], true);
+				value = made;
+				difference = made;
+			}
+			if (width == 1) {
+				self.alu(DXBC_OP_MOV, target, 1, [self.absolute(self.source(value, 0, 1))]);
+			} else {
+				self.dot(target, value, value, width);
+				self.alu(DXBC_OP_SQRT, target, 1, [self.select(target, 0)]);
+			}
+			if (difference != null) { self.drop(difference); }
+		} else if (name == "normalize") {
+			if (width == 1) {
+				self.sign(target, 1, self.source(first, 0, 1), true);
+				return;
+			}
+			int length = self.scratch();
+			self.dot(length, first, first, width);
+			self.alu(DXBC_OP_SQRT, length, 1, [self.select(length, 0)]);
+			self.alu(DXBC_OP_DIV, target, width, [self.source(first, 0, width), self.component(length, 0)], true);
+			self.releaseRegisters([length]);
+		} else if (name == "reflect") {
+			DxbcValue normal = arguments.get(1);
+			int twice = self.scratch();
+			if (width == 1) {
+				/* I - 2 * N * N * I */
+				self.alu(DXBC_OP_MUL, twice, 1, [self.bits((unsigned int)DXBC_FLOAT_TWO, 1), self.source(normal, 0, 1)], true);
+				self.alu(DXBC_OP_MUL, twice, 1, [self.select(twice, 0), self.source(normal, 0, 1)], true);
+				self.alu(DXBC_OP_MUL, twice, 1, [self.select(twice, 0), self.source(first, 0, 1)], true);
+				self.alu(DXBC_OP_ADD, target, 1, [self.source(first, 0, 1), self.negated(self.select(twice, 0))], true);
+			} else {
+				self.dot(twice, normal, first, width);
+				self.alu(DXBC_OP_MUL, twice, 1, [self.bits((unsigned int)DXBC_FLOAT_TWO, 1), self.select(twice, 0)], true);
+				self.alu(DXBC_OP_MUL, target, width, [self.component(twice, 0), self.source(normal, 0, width)], true);
+				self.alu(DXBC_OP_ADD, target, width, [self.source(first, 0, width), self.negated(self.whole(target))], true);
+			}
+			self.releaseRegisters([twice]);
+		} else if (name == "cross") {
+			int other = self.scratch();
+			int a = first.parts.get(0).index;
+			int b = arguments.get(1).parts.get(0).index;
+			int yzx = 1 | 2 << 2 | 0 << 4 | 1 << 6;
+			int zxy = 2 | 0 << 2 | 1 << 4 | 2 << 6;
+			self.alu(DXBC_OP_MUL, target, 3, [self.swizzle(a, yzx), self.swizzle(b, zxy)], true);
+			self.alu(DXBC_OP_MUL, other, 3, [self.swizzle(a, zxy), self.swizzle(b, yzx)], true);
+			self.alu(DXBC_OP_ADD, target, 3, [self.whole(target), self.negated(self.whole(other))], true);
+			self.releaseRegisters([other]);
+		} else if (name == "pack4x8unorm") {
+			int byteRegister = self.scratch();
+			self.alu(DXBC_OP_MOV, byteRegister, 4, [self.source(first, 0, 4)], false, DXBC_SATURATE);
+			self.alu(DXBC_OP_MUL, byteRegister, 4, [self.whole(byteRegister), self.bits((unsigned int)DXBC_FLOAT_BYTE_MAX, 4)], true);
+			self.alu(DXBC_OP_ROUND_NE, byteRegister, 4, [self.whole(byteRegister)]);
+			self.alu(DXBC_OP_FTOU, byteRegister, 4, [self.whole(byteRegister)]);
+			self.alu(DXBC_OP_ISHL, byteRegister, 4, [self.whole(byteRegister), self.immediate([0u, 8u, 16u, 24u])]);
+			self.alu(DXBC_OP_OR, target, 1, [self.select(byteRegister, 0), self.select(byteRegister, 1)]);
+			self.alu(DXBC_OP_OR, target, 1, [self.select(target, 0), self.select(byteRegister, 2)]);
+			self.alu(DXBC_OP_OR, target, 1, [self.select(target, 0), self.select(byteRegister, 3)]);
+			self.releaseRegisters([byteRegister]);
+		} else {
+			DxbcOperand word = self.source(first, 0, 4);
+			self.alu(DXBC_OP_UBFE, target, 4, [self.immediate([8u, 8u, 8u, 8u]), self.immediate([0u, 8u, 16u, 24u]), word]);
+			self.alu(DXBC_OP_UTOF, target, 4, [self.whole(target)]);
+			self.alu(DXBC_OP_DIV, target, 4, [self.whole(target), self.bits((unsigned int)DXBC_FLOAT_BYTE_MAX, 4)], true);
+		}
+	}
+
+	/* target.x = a * b - c * d, three rounded operations. */
+	private void twoByTwoMinor(int target, DxbcOperand a, DxbcOperand b, DxbcOperand c, DxbcOperand d) {
+		int other = self.scratch();
+		self.alu(DXBC_OP_MUL, target, 1, [a, b], true);
+		self.alu(DXBC_OP_MUL, other, 1, [c, d], true);
+		self.alu(DXBC_OP_ADD, target, 1, [self.select(target, 0), self.negated(self.select(other, 0))], true);
+		self.releaseRegisters([other]);
+	}
+
+	/* Element `index` of a matrix in column order, replicated. */
+	private DxbcOperand matrixElement(DxbcValue matrix, int size, int index) { return self.component(matrix.parts.get(index / size).index, index % size); }
+
+	private void determinant(int target, DxbcValue matrix) {
+		int size = (matrix.type ?? self.untyped).rows;
+		int product = self.scratch();
+		Vector<DxbcOperand> factors = [];
+		Vector<int> scratches = [];
+		Vector<int> signs = [];
+		Vector<int> minors = [];
+		if (size == 3) {
+			for (int index = 0; index < 3; index++) { minors.push(self.scratch()); }
+			self.twoByTwoMinor(minors.get(0), self.matrixElement(matrix, size, 4), self.matrixElement(matrix, size, 8), self.matrixElement(matrix, size, 5), self.matrixElement(matrix, size, 7));
+			self.twoByTwoMinor(minors.get(1), self.matrixElement(matrix, size, 3), self.matrixElement(matrix, size, 8), self.matrixElement(matrix, size, 5), self.matrixElement(matrix, size, 6));
+			self.twoByTwoMinor(minors.get(2), self.matrixElement(matrix, size, 3), self.matrixElement(matrix, size, 7), self.matrixElement(matrix, size, 4), self.matrixElement(matrix, size, 6));
+			for (int index = 0; index < 3; index++) {
+				factors.push(self.matrixElement(matrix, size, index));
+				scratches.push(minors.get(index));
+			}
+			signs = [1, -1, 1];
+		} else {
+			/* Six pairs of 2x2 minors, upper rows then lower rows, each four element indices, and their signs. */
+			Vector<int> upper = [0, 5, 1, 4, 0, 6, 2, 4, 0, 7, 3, 4, 1, 6, 2, 5, 1, 7, 3, 5, 2, 7, 3, 6];
+			Vector<int> lowerIndices = [10, 15, 11, 14, 9, 15, 11, 13, 9, 14, 10, 13, 8, 15, 11, 12, 8, 14, 10, 12, 8, 13, 9, 12];
+			signs = [1, -1, 1, 1, -1, 1];
+			Vector<int> lower = [];
+			for (int pair = 0; pair < 6; pair++) {
+				int made = self.scratch();
+				self.twoByTwoMinor(made, self.matrixElement(matrix, size, upper.get(4 * pair)), self.matrixElement(matrix, size, upper.get(4 * pair + 1)), self.matrixElement(matrix, size, upper.get(4 * pair + 2)), self.matrixElement(matrix, size, upper.get(4 * pair + 3)));
+				minors.push(made);
+			}
+			for (int pair = 5; pair >= 0; pair--) {
+				int made = self.scratch();
+				self.twoByTwoMinor(made, self.matrixElement(matrix, size, lowerIndices.get(4 * pair)), self.matrixElement(matrix, size, lowerIndices.get(4 * pair + 1)), self.matrixElement(matrix, size, lowerIndices.get(4 * pair + 2)), self.matrixElement(matrix, size, lowerIndices.get(4 * pair + 3)));
+				lower.insert(0, made);
+			}
+			for (int position = 0; position < 6; position++) {
+				factors.push(self.select(minors.get(position), 0));
+				scratches.push(lower.get(position));
+			}
+			minors.extend(lower);
+		}
+		for (int position = 0; position < factors.length; position++) {
+			DxbcOperand a = factors.get(position);
+			int scratch = scratches.get(position);
+			if (position == 0) {
+				self.alu(DXBC_OP_MUL, target, 1, [a, self.select(scratch, 0)], true);
+			} else {
+				self.alu(DXBC_OP_MUL, product, 1, [a, self.select(scratch, 0)], true);
+				DxbcOperand operand = signs.get(position) > 0 ? self.select(product, 0) : self.negated(self.select(product, 0));
+				self.alu(DXBC_OP_ADD, target, 1, [self.select(target, 0), operand], true);
+			}
+		}
+		Vector<int> released = [product];
+		released.extend(minors);
+		self.releaseRegisters(released);
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Textures and atomics                                              */
+	/* ---------------------------------------------------------------- */
+
+	private void texture(IRGpuInstruction instruction) {
+		int op = instruction.op;
+		IRGpuResource resource = self.resource(instruction.index);
+		bool storage = resource.kind == IRGPU_RESOURCE_STORAGE_TEXTURE;
+		if (resource.kind != IRGPU_RESOURCE_TEXTURE && resource.kind != IRGPU_RESOURCE_STORAGE_TEXTURE && resource.kind != IRGPU_RESOURCE_SAMPLED_TEXTURE) {
+			self.fail(IRGpuModuleRenderer.opText(op) + " #" + f"{instruction.index}" + " is not a texture");
+		}
+		DxbcOperand view = DxbcOperand(storage ? DXBC_OPERAND_UAV : DXBC_OPERAND_RESOURCE, 4, 1, DXBC_IDENTITY).index((long long)resource.slot);
+		if (op == IRGPU_OP_TEXTURE_SIZE) {
+			DxbcValue result = self.newValue(instruction.type);
+			DxbcRegister held = result.parts.get(0);
+			self.emitInstruction(DXBC_OP_RESINFO, [self.destination(held.index, self.mask(held.width)), self.immediate([0u]), view], DXBC_RESINFO_UINT);
+			self.bindValue(instruction.result, result);
+			return;
+		}
+		if (op == IRGPU_OP_TEXTURE_STORE) {
+			int address = self.coordinates(instruction, 2, false);
+			DxbcOperand target = DxbcOperand(DXBC_OPERAND_UAV, 4, 0, 0xF).index((long long)resource.slot);
+			self.emitInstruction(DXBC_OP_STORE_UAV_TYPED, [target, self.whole(address), self.source(self.operand(instruction, 2), 0, 4)]);
+			self.releaseRegisters([address]);
+			return;
+		}
+		DxbcValue result = self.newValue(instruction.type);
+		int target = result.parts.get(0).index;
+		if (op == IRGPU_OP_TEXTURE_LOAD) {
+			int count = resource.dimension == 2 || resource.dimension == 3 ? 3 : 2;
+			int address = self.coordinates(instruction, count, !storage);
+			self.emitInstruction(storage ? DXBC_OP_LD_UAV_TYPED : DXBC_OP_LD, [self.destination(target, 0xF), self.whole(address), view]);
+			self.releaseRegisters([address]);
+		} else {
+			DxbcOperand sampler = DxbcOperand(DXBC_OPERAND_SAMPLER).index((long long)Strings.toInt(instruction.text));
+			int coordinates = self.scratch();
+			DxbcValue uv = self.operand(instruction, 0);
+			/* A volume takes three coordinates, a 2D texture or array two. */
+			int width = resource.dimension == 3 ? 3 : 2;
+			self.alu(DXBC_OP_MOV, coordinates, width, [self.source(uv, 0, width)]);
+			int following = 1;
+			if (resource.dimension == 2) {
+				DxbcValue layer = self.operand(instruction, 1);
+				int layerScalar = self.scalarOf(layer.type);
+				if (layerScalar == IRGPU_SCALAR_INT) {
+					self.emitInstruction(DXBC_OP_ITOF, [self.destination(coordinates, 4), self.source(layer, 0, 1)]);
+				} else if (layerScalar == IRGPU_SCALAR_UINT) {
+					self.emitInstruction(DXBC_OP_UTOF, [self.destination(coordinates, 4), self.source(layer, 0, 1)]);
+				} else {
+					self.emitInstruction(DXBC_OP_MOV, [self.destination(coordinates, 4), self.source(layer, 0, 1)]);
+				}
+				following = 2;
+			}
+			if (op == IRGPU_OP_TEXTURE_SAMPLE_LEVEL) {
+				DxbcValue level = self.operand(instruction, following);
+				self.emitInstruction(DXBC_OP_SAMPLE_L, [self.destination(target, 0xF), self.whole(coordinates), view, sampler, self.scalarSource(level)]);
+			} else {
+				self.emitInstruction(DXBC_OP_SAMPLE, [self.destination(target, 0xF), self.whole(coordinates), view, sampler]);
+			}
+			self.releaseRegisters([coordinates]);
+		}
+		self.bindValue(instruction.result, result);
+	}
+
+	/* The first `count` integer operands in one register, and mip level 0 after them for `ld`. */
+	private int coordinates(IRGpuInstruction instruction, int count, bool level) {
+		int target = self.scratch();
+		for (int position = 0; position < count; position++) {
+			self.emitInstruction(DXBC_OP_MOV, [self.destination(target, 1 << position), self.source(self.operand(instruction, position), 0, 4)]);
+		}
+		if (level) { self.emitInstruction(DXBC_OP_MOV, [self.destination(target, 0xF & ~self.mask(count)), self.immediate([0u, 0u, 0u, 0u])]); }
+		return target;
+	}
+
+	/* The opcode of an atomic update other than min and max, -1 for none. */
+	private int atomicOpcode(string text) {
+		if (text == "add" || text == "sub") { return DXBC_OP_IMM_ATOMIC_IADD; }
+		if (text == "and") { return DXBC_OP_IMM_ATOMIC_AND; }
+		if (text == "or") { return DXBC_OP_IMM_ATOMIC_OR; }
+		if (text == "xor") { return DXBC_OP_IMM_ATOMIC_XOR; }
+		if (text == "exchange") { return DXBC_OP_IMM_ATOMIC_EXCH; }
+		return -1;
+	}
+
+	private void atomic(IRGpuInstruction instruction) {
+		DxbcReference reference = self.reference(instruction.operands.get(0));
+		IRGpuType? referenceType = reference.type;
+		if (referenceType == null || referenceType.kind != IRGPU_TYPE_ATOMIC) {
+			self.fail(IRGpuModuleRenderer.opText(instruction.op) + " needs an atomic reference");
+			return;
+		}
+		IRGpuType type = referenceType;
+		if (reference.space != "buffer" && reference.space != "shared") { self.fail(IRGpuModuleRenderer.opText(instruction.op) + " needs a buffer or workgroup atomic"); }
+		Vector<int> scratch = [];
+		DxbcOperand address = self.address(reference, 0, scratch);
+		DxbcValue? result = null;
+		if (instruction.op == IRGPU_OP_ATOMIC_LOAD) {
+			DxbcValue loaded = self.newValue(self.scalarType(type.scalar));
+			self.emitInstruction(DXBC_OP_LD_RAW, [self.destination(loaded.parts.get(0).index, 1), address, self.memory(reference, DXBC_IDENTITY, 0, false)]);
+			result = loaded;
+		} else {
+			DxbcValue value = self.operand(instruction, 1);
+			DxbcOperand operand = self.source(value, 0, 1);
+			int opcode = DXBC_OP_IMM_ATOMIC_EXCH;
+			if (instruction.op == IRGPU_OP_ATOMIC_STORE) {
+				opcode = DXBC_OP_IMM_ATOMIC_EXCH;
+			} else if (instruction.text == "min" || instruction.text == "max") {
+				bool isSigned = type.scalar == IRGPU_SCALAR_INT;
+				if (instruction.text == "min") {
+					opcode = isSigned ? DXBC_OP_IMM_ATOMIC_IMIN : DXBC_OP_IMM_ATOMIC_UMIN;
+				} else {
+					opcode = isSigned ? DXBC_OP_IMM_ATOMIC_IMAX : DXBC_OP_IMM_ATOMIC_UMAX;
+				}
+			} else if (self.atomicOpcode(instruction.text) >= 0) {
+				opcode = self.atomicOpcode(instruction.text);
+			} else {
+				self.fail("unknown atomic update '" + instruction.text + "'");
+				return;
+			}
+			int negated = -1;
+			if (instruction.text == "sub") {
+				negated = self.scratch();
+				self.emitInstruction(DXBC_OP_INEG, [self.destination(negated, 1), operand]);
+				operand = self.select(negated, 0);
+			}
+			DxbcValue updated = self.newValue(self.scalarType(type.scalar));
+			DxbcOperand target = self.memory(reference, 0, 0xF, true);
+			self.emitInstruction(opcode, [self.destination(updated.parts.get(0).index, 1), target, address, operand]);
+			if (negated >= 0) { self.releaseRegisters([negated]); }
+			if (instruction.op == IRGPU_OP_ATOMIC_STORE) {
+				self.drop(updated);
+			} else {
+				result = updated;
+			}
+		}
+		self.releaseRegisters(scratch);
+		if (result != null) { self.bindValue(instruction.result, result); }
+	}
+
+	/* ---------------------------------------------------------------- */
+	/* Encoding                                                          */
+	/* ---------------------------------------------------------------- */
+
+	private void operandWords(DxbcOperand operand, int base, Vector<unsigned int> words) {
+		unsigned int token = 0u;
+		if (operand.components == 1) {
+			token = 1u;
+		} else if (operand.components == 4) {
+			token = (unsigned int)(2 | operand.mode << 2 | operand.bits << 4);
+		}
+		token = token | (unsigned int)operand.kind << 12;
+		token = token | (unsigned int)operand.indices.length << 20;
+		for (int dimension = 0; dimension < operand.relative.length; dimension++) {
+			if (operand.relative.get(dimension) != null) {
+				unsigned int representation = operand.indices.get(dimension) != 0LL ? 3u : 2u;
+				token = token | representation << (22 + 3 * dimension);
+			}
+		}
+		if (operand.modifier != 0) { token = token | 0x80000000u; }
+		words.push(token);
+		if (operand.modifier != 0) { words.push((unsigned int)(1 | operand.modifier << 6)); }
+		for (int dimension = 0; dimension < operand.indices.length; dimension++) {
+			DxbcOperand? relative = operand.relative.get(dimension);
+			long long value = operand.indices.get(dimension);
+			if (operand.kind == DXBC_OPERAND_TEMP && !operand.fixed) { value += (long long)base; }
+			if (relative == null || value != 0LL) { words.push((unsigned int)(value & 0xFFFFFFFFLL)); }
+			if (relative != null) { self.operandWords(relative, base, words); }
+		}
+		words.extend(operand.values);
+	}
+
+	private void encode(Vector<unsigned int> program, DxbcInstruction instruction, int base) {
+		Vector<unsigned int> words = [];
+		for operand in instruction.operands { self.operandWords(operand, base, words); }
+		words.extend(instruction.words);
+		unsigned int length = 1u + (unsigned int)words.length;
+		program.push((unsigned int)instruction.opcode | (unsigned int)instruction.controls | length << 24);
+		program.extend(words);
+	}
+
+	private void encodeAll(Vector<unsigned int> program, Vector<DxbcInstruction> code, int base) {
+		for instruction in code { self.encode(program, instruction, base); }
+	}
+
+	/* Four ASCII characters as one little-endian word. */
+	private unsigned int fourCharacters(string tag) {
+		unsigned int word = 0u;
+		for (int index = 3; index >= 0; index--) { word = word << 8 | (unsigned int)(int)tag[index]; }
+		return word;
+	}
+
+	private Vector<unsigned int> signatureChunk(Vector<DxbcSignatureElement> elements, bool output) {
+		Vector<unsigned int> data = [(unsigned int)elements.length, 8u];
+		/* Each distinct semantic once, NUL-terminated, after the elements. */
+		Vector<int> strings = [];
+		Vector<string> names = [];
+		Vector<int> offsets = [];
+		int tableStart = 8 + 24 * elements.length;
+		for element in elements {
+			if (!names.contains(element.semantic)) {
+				names.push(element.semantic);
+				offsets.push(tableStart + strings.length);
+				string semantic = element.semantic;
+				for (int index = 0; index < semantic.length; index++) { strings.push((int)semantic[index]); }
+				strings.push(0);
+			}
+		}
+		for element in elements {
+			int mask = self.mask(element.width);
+			int used = output ? 0 : mask;
+			data.push((unsigned int)offsets.get(names.indexOf(element.semantic)));
+			data.push((unsigned int)element.semanticIndex);
+			data.push((unsigned int)element.system);
+			data.push((unsigned int)element.scalar);
+			data.push((unsigned int)element.registerIndex);
+			data.push((unsigned int)(mask | used << 8));
+		}
+		while (strings.length % 4 != 0) { strings.push(0); }
+		for (int index = 0; index < strings.length; index += 4) {
+			unsigned int word = (unsigned int)strings.get(index) | (unsigned int)strings.get(index + 1) << 8 | (unsigned int)strings.get(index + 2) << 16 | (unsigned int)strings.get(index + 3) << 24;
+			data.push(word);
+		}
+		return data;
+	}
+
+	private Vector<unsigned int> container(Vector<unsigned int> program) {
+		unsigned int version = (unsigned int)(self.programType() << 16 | 5 << 4);
+		Vector<unsigned int> shader = [version, (unsigned int)program.length + 2u];
+		shader.extend(program);
+		Vector<string> tags = ["ISGN", "OSGN", "SHEX"];
+		Vector<Vector<unsigned int>> chunks = [self.signatureChunk(self.inputSignature(), false), self.signatureChunk(self.outputSignature(), true), shader];
+		int offset = 32 + 4 * chunks.length;
+		Vector<unsigned int> offsets = [];
+		for chunk in chunks {
+			offsets.push((unsigned int)offset);
+			offset += 8 + 4 * chunk.length;
+		}
+		Vector<unsigned int> words = [self.fourCharacters("DXBC"), 0u, 0u, 0u, 0u, 1u, (unsigned int)offset, (unsigned int)chunks.length];
+		words.extend(offsets);
+		for (int index = 0; index < chunks.length; index++) {
+			Vector<unsigned int> chunk = chunks.get(index);
+			words.push(self.fourCharacters(tags.get(index)));
+			words.push(4u * (unsigned int)chunk.length);
+			words.extend(chunk);
+		}
+		Vector<unsigned int> checksum = DxbcChecksum().compute(words);
+		for (int index = 0; index < 4; index++) { words.set(1 + index, checksum.get(index)); }
+		return words;
+	}
+}

@@ -266,6 +266,7 @@ static const char* front_backend_name(uint32_t backend) {
     case BTRC_GPU_BACKEND_VULKAN: return "vulkan";
     case BTRC_GPU_BACKEND_CUDA: return "cuda";
     case BTRC_GPU_BACKEND_WEBGPU: return "webgpu";
+    case BTRC_GPU_BACKEND_D3D12: return "d3d12";
     default: return "auto";
     }
 }
@@ -277,6 +278,7 @@ static const char* front_backend_target(uint32_t backend) {
     case BTRC_GPU_BACKEND_VULKAN: return "spirv";
     case BTRC_GPU_BACKEND_CUDA: return "ptx";
     case BTRC_GPU_BACKEND_WEBGPU: return "wgsl";
+    case BTRC_GPU_BACKEND_D3D12: return "dxbc";
     default: return "auto";
     }
 }
@@ -287,6 +289,7 @@ static bool front_backend_accepts(uint32_t backend, uint32_t format) {
     case BTRC_GPU_BACKEND_VULKAN: return format == BTRC_GPU_PAYLOAD_SPIRV;
     case BTRC_GPU_BACKEND_CUDA: return format == BTRC_GPU_PAYLOAD_PTX;
     case BTRC_GPU_BACKEND_WEBGPU: return format == BTRC_GPU_PAYLOAD_WGSL;
+    case BTRC_GPU_BACKEND_D3D12: return format == BTRC_GPU_PAYLOAD_DXBC;
     default: return false;
     }
 }
@@ -421,6 +424,8 @@ static uint32_t front_environment_backend(bool* invalid) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_CUDA;
         } else if (strcmp(value, "webgpu") == 0) {
             state = 3u + (unsigned int)BTRC_GPU_BACKEND_WEBGPU;
+        } else if (strcmp(value, "d3d12") == 0) {
+            state = 3u + (unsigned int)BTRC_GPU_BACKEND_D3D12;
         } else {
             state = 2u;
         }
@@ -450,7 +455,7 @@ static const BtrcGpuDriver* front_select(const BtrcGpuDeviceDescriptor* descript
         bool invalid = false;
         requested = front_environment_backend(&invalid);
         if (invalid) {
-            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan, cuda and webgpu", front_text(getenv("BTRC_GPU_BACKEND"), ""));
+            front_fail(error, BTRC_GPU_UNAVAILABLE, "BTRC_GPU_BACKEND is '%.60s'; the accepted values are metal, vulkan, cuda, webgpu and d3d12", front_text(getenv("BTRC_GPU_BACKEND"), ""));
             return NULL;
         }
     }
@@ -549,7 +554,7 @@ BtrcGpuDevice* btrc_gpu_device_open(const BtrcGpuDeviceDescriptor* descriptor, B
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "opening a GPU device needs a descriptor");
         return NULL;
     }
-    if (descriptor->backend > BTRC_GPU_BACKEND_WEBGPU) {
+    if (descriptor->backend > BTRC_GPU_BACKEND_D3D12) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "GPU device descriptor names backend %u, which does not exist", (unsigned)descriptor->backend);
         return NULL;
     }
@@ -561,7 +566,7 @@ BtrcGpuDevice* btrc_gpu_device_open(const BtrcGpuDeviceDescriptor* descriptor, B
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "GPU device index %d is invalid; use -1 for the default adapter", (int)descriptor->deviceIndex);
         return NULL;
     }
-    if (descriptor->compatibleSurface != NULL && (!front_in_range(descriptor->compatibleSurface->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_WIN32) || descriptor->compatibleSurface->first == NULL)) {
+    if (descriptor->compatibleSurface != NULL && ((!front_in_range(descriptor->compatibleSurface->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_WIN32) && descriptor->compatibleSurface->kind != BTRC_GPU_SURFACE_COMPOSITION) || descriptor->compatibleSurface->first == NULL)) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "GPU device descriptor carries an invalid compatible surface source");
         return NULL;
     }
@@ -2282,7 +2287,7 @@ BtrcGpuSurface* btrc_gpu_surface_create(BtrcGpuDevice* handle, const BtrcGpuSurf
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "creating a GPU surface needs a device and a surface source");
         return NULL;
     }
-    if (!front_in_range(source->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_WEB_CANVAS) || source->first == NULL) {
+    if (!front_in_range(source->kind, BTRC_GPU_SURFACE_METAL_LAYER, BTRC_GPU_SURFACE_COMPOSITION) || source->first == NULL) {
         front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "a GPU surface source of kind %u without its native object cannot be presented to", (unsigned)source->kind);
         return NULL;
     }

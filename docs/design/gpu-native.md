@@ -877,6 +877,7 @@ in `entry.functions` and the structs in `entry.structs`, self-contained.
 | MSL | `src/compiler/python/backend/msl_emitter.py`: `MslEmitter.emit(module, entry) -> str` | `src/compiler/btrc/ir/gpu/Msl.btrc`: `GpuMslEmitter`, `public string emit(IRGpuModule module, IRGpuEntry entry)` | 3C |
 | SPIR-V | `src/compiler/python/backend/spirv_emitter.py`: `SpirvEmitter.emit(module, entry) -> list[int]` | `src/compiler/btrc/ir/gpu/Spirv.btrc`: `GpuSpirvEmitter`, `public Vector<unsigned int> emit(IRGpuModule module, IRGpuEntry entry)` | 3D |
 | PTX | `src/compiler/python/backend/ptx_emitter.py`: `PtxEmitter.emit(module, entry) -> str` | `src/compiler/btrc/ir/gpu/Ptx.btrc`: `GpuPtxEmitter`, `public string emit(IRGpuModule module, IRGpuEntry entry)` | 3E |
+| DXBC | `src/compiler/python/backend/dxbc_emitter.py`: `DxbcEmitter.emit(module, entry) -> list[int]` | `src/compiler/btrc/ir/gpu/Dxbc.btrc`: `GpuDxbcEmitter`, `public Vector<unsigned int> emit(IRGpuModule module, IRGpuEntry entry)` | docs/design/gpu-d3d12.md |
 
 The Python methods are `@classmethod`s. The btrc classes have a public
 constructor with no parameters; the caller makes one object per call. Text
@@ -931,19 +932,20 @@ CLI flags, identical in `btrcpy` and `btrcc`:
 
 | Flag | Meaning |
 | --- | --- |
-| `--gpu-target LIST` | Comma-separated subset of `msl`, `spirv`, `ptx`, `wgsl`, or the single word `auto` (default). Given once. `auto` is `msl` for a macOS or iOS target; `spirv` for Linux, Windows and Android; nothing for a freestanding target. |
+| `--gpu-target LIST` | Comma-separated subset of `msl`, `spirv`, `ptx`, `wgsl`, `dxbc`, or the single word `auto` (default). Given once. `auto` is `msl` for a macOS or iOS target; `spirv` for Linux and Android; `dxbc` plus `spirv` (for an explicit Vulkan choice) for Windows; nothing for a freestanding target. |
 | `--gpu-metallib` | With `msl`: compile each MSL payload with `xcrun metal` and `xcrun metallib` at build time and embed the `.metallib` instead of the source. Fails when the tools are missing. |
 | `--gpu-unchecked` | Stage 4 lowers no bounds guards (2.9). |
 | `--emit-gpu-ir` | Print the canonical dump (3.4) and stop. |
 
 Which payloads an entry gets, in this order: `msl` (or `metallib`), `spirv`,
-`ptx`, `wgsl`.
+`ptx`, `wgsl`, `dxbc`.
 
 | Target | Entry gets a payload when | Otherwise |
 | --- | --- | --- |
 | `msl`, `spirv` | always | |
 | `ptx` | the stage is compute and the entry has no texture or sampler resource | no PTX payload; error D34 only when `ptx` is the sole target |
 | `wgsl` | `required_features` has none of `FLOAT16`, `BFLOAT16`, `INT64`, `STORAGE_8BIT`, `STORAGE_16BIT`, `FORMATLESS_STORAGE` | error D33 |
+| `dxbc` | the stage is compute, vertex or pixel, `required_features` has none of `FLOAT16`, `BFLOAT16`, `INT64`, `STORAGE_8BIT`, `STORAGE_16BIT`, and every specialization is a 32-bit scalar | no DXBC payload; an error only when `dxbc` is the sole target |
 
 The flags do not change the `IRGpuModule` except `--gpu-unchecked`.
 
@@ -1043,29 +1045,29 @@ An emitter formats; it does not choose. This table is the complete list of
 target conventions an emitter (E) or a driver (D) applies. Nothing else may
 differ between backends.
 
-| Concern | WGSL | MSL | SPIR-V | PTX |
-| --- | --- | --- | --- | --- |
-| Clip-space Y (source: up) | native | native | E: every store to the position output negates y | not applicable |
-| Clip-space Z (source: 0 to 1) | native | native | native; D creates no `[-1, 1]` depth state | not applicable |
-| Texture and framebuffer origin (source: top-left) | native | native | native | not applicable |
-| Front face | D maps one to one | D maps one to one | D maps one to one; the y negation above keeps on-screen winding | not applicable |
-| Struct layout (2.6) | E: `@size(16)` on every three-component vector member; the rest is native | native: `float2/3/4`, `float3x3`, `float4x4`, `half`, `bfloat`, `bool`, `uchar` in field order | E: `Offset` per member, `ArrayStride`, `MatrixStride 16`, `ColMajor`, all from the IR | E: byte offsets from the IR |
-| Uniform block | `@group(g) @binding(0) var<storage, read>` | `constant T& [[buffer(0)]]`; D uses `setBytes` | `StorageBuffer` + `NonWritable` at binding 0; D sub-allocates from a per-batch ring | by-value kernel parameter `.param .align 16 .b8 name[size]` |
-| Buffer at slot s | `@binding(s) var<storage, read>` or `read_write` | `device T* [[buffer(s)]]` (`const` for read) | `StorageBuffer` block holding a runtime array, binding s, `NonWritable` for read | one `.param .u64` pointer per buffer, in slot order after the uniform block |
-| Texture at slot s | `@binding(s)` | `[[texture(s)]]` | binding s | no payload (4.2) |
-| Sampled texture at slots s, s+1 | texture at s, sampler at s+1 | `[[texture(s)]]`, `[[sampler(s + 1)]]` | one combined image sampler at binding s; s+1 unused | no payload |
-| Stage set or group g | compute 0, vertex 0, pixel 1 | separate argument tables per stage, native | descriptor set: compute 0, vertex 0, pixel 1 | not applicable |
-| Vertex buffer i | `@location` attributes | `[[stage_in]]` struct; D binds buffer i at index 30 - i | `Location` inputs; D binds at binding i | not applicable |
-| Workgroup size | `@workgroup_size` | none in the shader; D passes it to `dispatchThreadgroups` | `LocalSize` execution mode | D launches blocks of that size |
-| `SharedMemory` | module `var<workgroup>` | `threadgroup` local of the kernel | `Workgroup` storage class variable | `.shared` array |
-| `barrier` | `workgroupBarrier()` | `threadgroup_barrier(mem_flags::mem_threadgroup)` | `OpControlBarrier` (workgroup scope, workgroup memory) | `bar.sync 0` |
-| `f16` | rejected (D33) | `half` | `OpTypeFloat 16`; capabilities `Float16`, `StorageBuffer16BitAccess` | 16-bit load, `cvt.f32.f16` |
-| `bf16` | rejected | `bfloat` (MSL 3.1) | stored as `u16`; `convert` to `f32` is zero-extend, shift left 16, bitcast; from `f32` is the fixed round-to-nearest-even sequence in `gpu.toml`; capabilities `Int16`, `StorageBuffer16BitAccess` | the same two bit sequences |
-| `bool`, `u8` in storage | rejected | native | capabilities `Int8`, `StorageBuffer8BitAccess`; `bool` is loaded as `u8 != 0` and stored as `select(1, 0)` | 8-bit load and store |
-| `i64`, `u64` | rejected | `long`, `ulong` | capability `Int64` | native |
-| Format-less `WriteTexture2D` | rejected | native | image format `Unknown`; capability `StorageImageWriteWithoutFormat` | no payload |
-| Floating-point contraction and fast math (must be off, so `a * b + c` is two rounded operations everywhere and only `fma` fuses) | native: WGSL does not contract | D compiles the library with fast math disabled (`MTLCompileOptions.mathMode = MTLMathModeSafe`, or `fastMathEnabled = NO` before macOS 15); `--gpu-metallib` passes `-fno-fast-math` | E decorates every floating-point arithmetic result `NoContraction` | E never emits `fma` for separate multiply and add |
-| Language version | WGSL as accepted by `naga` 29 | MSL 3.0; 3.1 when the entry needs `BFLOAT16` | SPIR-V 1.5 for Vulkan 1.2 | PTX ISA 7.0, 64-bit addresses, target `sm_60` |
+| Concern | WGSL | MSL | SPIR-V | PTX | DXBC |
+| --- | --- | --- | --- | --- | --- |
+| Clip-space Y (source: up) | native | native | E: every store to the position output negates y | not applicable | native |
+| Clip-space Z (source: 0 to 1) | native | native | native; D creates no `[-1, 1]` depth state | not applicable | native |
+| Texture and framebuffer origin (source: top-left) | native | native | native | not applicable | native |
+| Front face | D maps one to one | D maps one to one | D maps one to one; the y negation above keeps on-screen winding | not applicable | D maps one to one |
+| Struct layout (2.6) | E: `@size(16)` on every three-component vector member; the rest is native | native: `float2/3/4`, `float3x3`, `float4x4`, `half`, `bfloat`, `bool`, `uchar` in field order | E: `Offset` per member, `ArrayStride`, `MatrixStride 16`, `ColMajor`, all from the IR | E: byte offsets from the IR | E: `ld_raw`/`store_raw` at the byte offsets of the IR |
+| Uniform block | `@group(g) @binding(0) var<storage, read>` | `constant T& [[buffer(0)]]`; D uses `setBytes` | `StorageBuffer` + `NonWritable` at binding 0; D sub-allocates from a per-batch ring | by-value kernel parameter `.param .align 16 .b8 name[size]` | raw SRV `t{s}`; D binds a root SRV in a per-batch upload ring |
+| Buffer at slot s | `@binding(s) var<storage, read>` or `read_write` | `device T* [[buffer(s)]]` (`const` for read) | `StorageBuffer` block holding a runtime array, binding s, `NonWritable` for read | one `.param .u64` pointer per buffer, in slot order after the uniform block | raw SRV `t{s}` for read, raw UAV `u{s}` otherwise; D binds root descriptors |
+| Texture at slot s | `@binding(s)` | `[[texture(s)]]` | binding s | no payload (4.2) | `t{s}` (storage: typed UAV `u{s}`) in a descriptor table |
+| Sampled texture at slots s, s+1 | texture at s, sampler at s+1 | `[[texture(s)]]`, `[[sampler(s + 1)]]` | one combined image sampler at binding s; s+1 unused | no payload | `t{s}` and sampler `s{s + 1}` |
+| Stage set or group g | compute 0, vertex 0, pixel 1 | separate argument tables per stage, native | descriptor set: compute 0, vertex 0, pixel 1 | not applicable | one root signature; vertex then pixel parameters by visibility |
+| Vertex buffer i | `@location` attributes | `[[stage_in]]` struct; D binds buffer i at index 30 - i | `Location` inputs; D binds at binding i | not applicable | `TEXCOORD{location}` inputs; D's input layout slot i |
+| Workgroup size | `@workgroup_size` | none in the shader; D passes it to `dispatchThreadgroups` | `LocalSize` execution mode | D launches blocks of that size | `dcl_thread_group` |
+| `SharedMemory` | module `var<workgroup>` | `threadgroup` local of the kernel | `Workgroup` storage class variable | `.shared` array | `dcl_tgsm_raw g#` |
+| `barrier` | `workgroupBarrier()` | `threadgroup_barrier(mem_flags::mem_threadgroup)` | `OpControlBarrier` (workgroup scope, workgroup memory) | `bar.sync 0` | `sync_g_t` |
+| `f16` | rejected (D33) | `half` | `OpTypeFloat 16`; capabilities `Float16`, `StorageBuffer16BitAccess` | 16-bit load, `cvt.f32.f16` | rejected |
+| `bf16` | rejected | `bfloat` (MSL 3.1) | stored as `u16`; `convert` to `f32` is zero-extend, shift left 16, bitcast; from `f32` is the fixed round-to-nearest-even sequence in `gpu.toml`; capabilities `Int16`, `StorageBuffer16BitAccess` | the same two bit sequences | rejected |
+| `bool`, `u8` in storage | rejected | native | capabilities `Int8`, `StorageBuffer8BitAccess`; `bool` is loaded as `u8 != 0` and stored as `select(1, 0)` | 8-bit load and store | rejected |
+| `i64`, `u64` | rejected | `long`, `ulong` | capability `Int64` | native | rejected |
+| Format-less `WriteTexture2D` | rejected | native | image format `Unknown`; capability `StorageImageWriteWithoutFormat` | no payload | typed UAV declared with the sample type; D supplies the view format |
+| Floating-point contraction and fast math (must be off, so `a * b + c` is two rounded operations everywhere and only `fma` fuses) | native: WGSL does not contract | D compiles the library with fast math disabled (`MTLCompileOptions.mathMode = MTLMathModeSafe`, or `fastMathEnabled = NO` before macOS 15); `--gpu-metallib` passes `-fno-fast-math` | E decorates every floating-point arithmetic result `NoContraction` | E never emits `fma` for separate multiply and add | E sets the `precise` mask on every float `add`, `mul`, `div` |
+| Language version | WGSL as accepted by `naga` 29 | MSL 3.0; 3.1 when the entry needs `BFLOAT16` | SPIR-V 1.5 for Vulkan 1.2 | PTX ISA 7.0, 64-bit addresses, target `sm_60` | DXBC shader model 5.0 (docs/design/gpu-d3d12.md) |
 
 The `bf16` conversions and the reserved-word list are data in `gpu.toml`, so
 the two emitters that need them format the same sequence.
@@ -1110,14 +1112,18 @@ static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_metal
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_vulkan_driver};
 #elif defined(__EMSCRIPTEN__)
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_webgpu_driver};
-#else /* Linux, Windows */
+#elif defined(_WIN32)
+static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_d3d12_driver, btrc_gpu_vulkan_driver, btrc_gpu_cuda_driver};
+#else /* Linux */
 static const BtrcGpuDriver* (*const btrc_gpu_backends[])(void) = {btrc_gpu_vulkan_driver, btrc_gpu_cuda_driver};
 #endif
 ```
 
 Vulkan and CUDA load their vendor library at run time (`libvulkan.so.1`,
 `vulkan-1.dll`, `libvulkan.so`; `libcuda.so.1`, `nvcuda.dll`), so linking both
-on Linux and Windows adds no load-time dependency. `available()` reports
+on Linux and Windows adds no load-time dependency. Direct3D 12 likewise loads
+`d3d12.dll` and `dxgi.dll` at run time; it is Windows' default and opens WARP
+when no hardware adapter has a driver (docs/design/gpu-d3d12.md). `available()` reports
 whether the library loads and a device exists. WebGPU links nothing but
 Emscripten's runtime: `available()` asks the page for an adapter.
 
@@ -1125,7 +1131,7 @@ Emscripten's runtime: `available()` asks the page for an adapter.
 
 1. `descriptor.backend` names a backend: use it, or fail with
    `BTRC_GPU_UNAVAILABLE`. No fallback.
-2. Otherwise the environment variable `BTRC_GPU_BACKEND` (`metal`, `vulkan`,
+2. Otherwise the environment variable `BTRC_GPU_BACKEND` (`metal`, `vulkan`, `d3d12`,
    `cuda`, `webgpu`), read once per process: as rule 1.
 3. Otherwise `AUTO`: with `preferCompute` set and no `compatibleSurface`, CUDA
    when it is in the table and available; then the first available backend in
@@ -1233,7 +1239,8 @@ the swapchain.
 | AppKit, UIKit | `METAL_LAYER` | `CAMetalLayer*`, NULL | `MacOS/MacOSGPUSurface.btrc`, `IOS/UIKitSurface.c` | Metal: sets the layer's device, pixel format and drawable size; `extendedRange` selects `RGBA16Float` with an extended-range colour space and leaves `wantsExtendedDynamicRangeContent` to the UI layer |
 | Wayland | `WAYLAND` | `wl_display*`, `wl_surface*` | `Linux/Wayland/Surface.c` | Vulkan: `VK_KHR_wayland_surface` |
 | Android | `ANDROID_WINDOW` | `ANativeWindow*`, NULL | `Android/AndroidSurface.c` | Vulkan: `VK_KHR_android_surface` |
-| Win32 | `WIN32` | `HINSTANCE`, `HWND` | `Windows/Win32Surface.c` | Vulkan: `VK_KHR_win32_surface` |
+| Win32 | `WIN32` | `HINSTANCE`, `HWND` | `Windows/Win32Surface.c` | Direct3D 12: a flip-model swap chain (`CreateSwapChainForHwnd`); Vulkan: `VK_KHR_win32_surface` |
+| DirectComposition, WinUI `SwapChainPanel` | `COMPOSITION` | `BtrcGpuCompositionTarget*`, NULL | the Windows toolkits | Direct3D 12: `CreateSwapChainForComposition`, handed to the target's `attach` callback after every (re)creation and NULL on destroy |
 | Web | `WEB_CANVAS` | `const char*` CSS selector of a `<canvas>`, NULL | `GPU/Web/WebCanvasSurface.c` (`WebCanvasSurface.source`) | WebGPU: the canvas's `webgpu` context, configured with the device |
 
 The handles are borrowed: the window system object must outlive the

@@ -36,6 +36,7 @@ BACKEND_SOURCES = {
     "VULKAN": "Vulkan/VulkanDriver.c",
     "CUDA": "Cuda/CudaDriver.c",
     "WEBGPU": "Web/WebGPUDriver.c",
+    "D3D12": "D3D12/D3D12Driver.c",
 }
 
 
@@ -121,6 +122,7 @@ def test_front_defines_every_declared_function() -> None:
         "btrc_gpu_vulkan_driver",
         "btrc_gpu_cuda_driver",
         "btrc_gpu_webgpu_driver",
+        "btrc_gpu_d3d12_driver",
     }
     declared: set[str] = set()
     for header in ("btrc_gpu_driver.h", "btrc_gpu_backend_access.h"):
@@ -150,7 +152,7 @@ def test_front_never_polls_a_fixed_number_of_times() -> None:
 def test_backend_switches_name_translation_units_that_exist() -> None:
     """A presence switch is 1 exactly when its backend's translation unit is in the tree."""
     table = (GPU / "btrc_gpu_backends.h").read_text(encoding="utf-8")
-    switches = dict(re.findall(r"^#define BTRC_GPU_HAVE_([A-Z]+) ([01])$", table, re.MULTILINE))
+    switches = dict(re.findall(r"^#define BTRC_GPU_HAVE_([A-Z0-9]+) ([01])$", table, re.MULTILINE))
     assert set(switches) == set(BACKEND_SOURCES)
     for backend, source in BACKEND_SOURCES.items():
         assert (switches[backend] == "1") == (STDLIB_GPU / source).is_file(), backend
@@ -172,8 +174,11 @@ def test_auto_selection_reads_the_platform_default_from_the_gpu_spec() -> None:
 def test_auto_embeds_the_native_platform_payload_and_wgsl_is_explicit() -> None:
     for platform in ("macos", "ios"):
         assert GpuShaderEmitters.selection("auto", platform, False) == (("msl",), ())
-    for platform in ("linux", "windows", "android"):
+    for platform in ("linux", "android"):
         assert GpuShaderEmitters.selection("auto", platform, False) == (("spirv",), ())
+    # Windows runs Direct3D 12 by default and keeps SPIR-V for an explicit Vulkan choice.
+    assert GpuShaderEmitters.selection("auto", "windows", False) == (("dxbc",), ("spirv",))
+    for platform in ("linux", "windows", "android"):
         assert GpuShaderEmitters.selection("wgsl", platform, False) == (("wgsl",), ())
         assert GpuShaderEmitters.selection("spirv,ptx", platform, False) == (("spirv", "ptx"), ())
 
