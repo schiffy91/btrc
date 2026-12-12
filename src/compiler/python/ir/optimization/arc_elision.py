@@ -61,7 +61,7 @@ from ..nodes import (
     IRVarDecl,
     IRWhile,
 )
-from .loops import ElementAccessor, ElementAccessors, is_pure_scalar_call
+from .loops import ElementAccessor, ElementAccessors, PureScalarCalls
 
 _ARC_RETAIN_HELPERS = frozenset({"__btrc_arc_retain", "__btrc_arc_retain_nonnull", "__btrc_arc_retain_local"})
 _STRING_RETAIN_HELPERS = frozenset({"__btrc_string_retain"})
@@ -236,7 +236,7 @@ class FieldModSummary:
             return True
         if callee in _ARC_RELEASE_HELPERS:
             return cls._arc_release_is_hook_free(call, ui_destroy_fns)
-        if callee in _PURE_BTRC_HELPERS or is_pure_scalar_call(callee):
+        if callee in _PURE_BTRC_HELPERS or PureScalarCalls.contains(callee):
             return True
         return callee.startswith(("__btrc_div", "__btrc_mod"))
 

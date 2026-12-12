@@ -139,10 +139,14 @@ _PURE_MATH = frozenset(
 )
 
 
-def is_pure_scalar_call(name: str) -> bool:
-    """A libm function or scalar GPU builtin helper: it reads only its value arguments and writes no object."""
+class PureScalarCalls:
+    """Calls that read only their value arguments and write no object."""
 
-    return name in _PURE_MATH or (name.startswith("__btrc_gpu_") and name.endswith(("_float", "_int", "_uint")))
+    @staticmethod
+    def contains(name: str) -> bool:
+        """A libm function or scalar GPU builtin helper."""
+
+        return name in _PURE_MATH or (name.startswith("__btrc_gpu_") and name.endswith(("_float", "_int", "_uint")))
 
 
 _ALLOCATORS = frozenset({"__btrc_safe_calloc", "__btrc_safe_malloc", "calloc", "malloc"})
@@ -877,7 +881,7 @@ class BoundsCheckVersioning:
                 types.setdefault(node.name, set()).add(node.c_type.text)
         for node in IRNode.walk_value(fast):
             if isinstance(node, IRCall):
-                if not (isinstance(node.callee, str) and is_pure_scalar_call(node.callee)):
+                if not (isinstance(node.callee, str) and PureScalarCalls.contains(node.callee)):
                     return None
             elif isinstance(node, IRIndex):
                 if not (isinstance(node.obj, IRVar) and node.obj.name in names):
