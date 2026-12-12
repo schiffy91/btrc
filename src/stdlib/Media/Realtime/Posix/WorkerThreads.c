@@ -99,52 +99,6 @@ void btrcRealtimePlatformSleep(long long nanoseconds) {
 
 static int currentThreadId(void) { return (int)syscall(SYS_gettid); }
 
-int btrcRealtimePlatformPromoteCurrent(long long periodNanoseconds) {
-    (void)periodNanoseconds;
-    struct sched_param parameters;
-    memset(&parameters, 0, sizeof parameters);
-    int maximum = sched_get_priority_max(SCHED_FIFO);
-    parameters.sched_priority = maximum > WORKER_PRIORITY ? WORKER_PRIORITY : maximum;
-    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &parameters) == 0) { return 1; }
-#if defined(__ANDROID__)
-    return setpriority(PRIO_PROCESS, (id_t)currentThreadId(), ANDROID_URGENT_AUDIO) == 0 ? 1 : 0;
-#else
-    guardCpuLimit();
-    int threadId = currentThreadId();
-    int promoted = 0;
-    int granted = btrcRealtimeKitPromote(&threadId, 1, WORKER_PRIORITY, &promoted) == 1 ? 1 : 0;
-    guardCpuLimit();
-    return granted;
-#endif
-}
-
-/* The CPUs with the highest maximum clock: the big cores of a big.LITTLE or
- * hybrid processor, every online CPU otherwise. */
-int btrcRealtimePlatformPerformanceCores(void) {
-    long online = sysconf(_SC_NPROCESSORS_ONLN);
-    if (online <= 0) { return 1; }
-    long fastest = 0;
-    int fast = 0;
-    for (long cpu = 0; cpu < online && cpu < 4096; cpu++) {
-        char path[96];
-        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%ld/cpufreq/cpuinfo_max_freq", cpu);
-        FILE *file = fopen(path, "r");
-        if (file == NULL) { return (int)online; }
-        long frequency = 0;
-        int read = fscanf(file, "%ld", &frequency);
-        fclose(file);
-        if (read != 1 || frequency <= 0) { return (int)online; }
-        if (frequency > fastest) {
-            fastest = frequency;
-            fast = 1;
-        } else if (frequency == fastest) {
-            fast++;
-        }
-    }
-    return fast > 0 ? fast : (int)online;
-}
-
-/* When this thread last blocked, for the RLIMIT_RTTIME guard. */
 static _Thread_local long long lastBlocked;
 
 #if !defined(__ANDROID__)
@@ -204,6 +158,53 @@ static void guardCpuLimit(void) {
     atomic_store_explicit(&guardedSoftLimit, (long long)limit.rlim_cur, memory_order_relaxed);
 }
 #endif
+
+int btrcRealtimePlatformPromoteCurrent(long long periodNanoseconds) {
+    (void)periodNanoseconds;
+    struct sched_param parameters;
+    memset(&parameters, 0, sizeof parameters);
+    int maximum = sched_get_priority_max(SCHED_FIFO);
+    parameters.sched_priority = maximum > WORKER_PRIORITY ? WORKER_PRIORITY : maximum;
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &parameters) == 0) { return 1; }
+#if defined(__ANDROID__)
+    return setpriority(PRIO_PROCESS, (id_t)currentThreadId(), ANDROID_URGENT_AUDIO) == 0 ? 1 : 0;
+#else
+    guardCpuLimit();
+    int threadId = currentThreadId();
+    int promoted = 0;
+    int granted = btrcRealtimeKitPromote(&threadId, 1, WORKER_PRIORITY, &promoted) == 1 ? 1 : 0;
+    guardCpuLimit();
+    return granted;
+#endif
+}
+
+/* The CPUs with the highest maximum clock: the big cores of a big.LITTLE or
+ * hybrid processor, every online CPU otherwise. */
+int btrcRealtimePlatformPerformanceCores(void) {
+    long online = sysconf(_SC_NPROCESSORS_ONLN);
+    if (online <= 0) { return 1; }
+    long fastest = 0;
+    int fast = 0;
+    for (long cpu = 0; cpu < online && cpu < 4096; cpu++) {
+        char path[96];
+        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%ld/cpufreq/cpuinfo_max_freq", cpu);
+        FILE *file = fopen(path, "r");
+        if (file == NULL) { return (int)online; }
+        long frequency = 0;
+        int read = fscanf(file, "%ld", &frequency);
+        fclose(file);
+        if (read != 1 || frequency <= 0) { return (int)online; }
+        if (frequency > fastest) {
+            fastest = frequency;
+            fast = 1;
+        } else if (frequency == fastest) {
+            fast++;
+        }
+    }
+    return fast > 0 ? fast : (int)online;
+}
+
+/* When this thread last blocked, for the RLIMIT_RTTIME guard. */
 
 BtrcRealtimePlatform *btrcRealtimePlatformOpen(int workers, long long periodNanoseconds) {
 #if !defined(__ANDROID__)
