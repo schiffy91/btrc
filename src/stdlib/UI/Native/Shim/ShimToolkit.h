@@ -37,6 +37,8 @@
  * every member past it as an absent optional family. A family record grows
  * the same way, and a present family must be at least as long as this
  * program's record for it.
+ * A module's table may also set `connect`, through which the program hands
+ * it the services it offers modules (BtrcShimHostServices).
  *
  * Each list is an X-macro: F(return type, function, member, parameters,
  * arguments) for a function that returns a value and V(function, member,
@@ -53,6 +55,7 @@
 #include "ShimAccessibility.h"
 #include "ShimExternal.h"
 #include "ShimPortal.h"
+#include "ShimViews.h"
 
 #define BTRC_SHIM_TOOLKIT_ABI 1u
 
@@ -301,6 +304,100 @@
 	F(const char*, btrcShimPortalIdentifier, portalIdentifier, (BtrcShimWindowExport* exported), (exported)) \
 	V(btrcShimPortalRelease, portalRelease, (BtrcShimWindowExport* exported), (exported))
 
+/* Hosts: controls BTRC places others in, as in a window (ShimViews.h).
+ * Optional; appended to ABI 1, as are the families after it. */
+#define BTRC_SHIM_HOST(F, V) \
+	V(btrcShimHostBeginPlacement, hostBeginPlacement, (BtrcShimControl* host), (host)) \
+	V(btrcShimHostPlace, hostPlace, (BtrcShimControl* host, BtrcShimControl* control, double x, double y, double width, double height, double clipX, double clipY, double clipWidth, double clipHeight), (host, control, x, y, width, height, clipX, clipY, clipWidth, clipHeight)) \
+	V(btrcShimHostPlaceHole, hostPlaceHole, (BtrcShimControl* host, double x, double y, double width, double height, double clipX, double clipY, double clipWidth, double clipHeight), (host, x, y, width, height, clipX, clipY, clipWidth, clipHeight)) \
+	V(btrcShimHostEndPlacement, hostEndPlacement, (BtrcShimControl* host), (host)) \
+	F(double, btrcShimHostWidth, hostWidth, (BtrcShimControl* host), (host)) \
+	F(double, btrcShimHostHeight, hostHeight, (BtrcShimControl* host), (host))
+
+/* A window's toolbar (ShimViews.h). Optional. */
+#define BTRC_SHIM_TOOLBAR(F, V) \
+	F(BtrcShimControl*, btrcShimToolbarCreate, toolbarCreate, (BtrcShimWindow* window, unsigned int id), (window, id)) \
+	V(btrcShimToolbarAddButton, toolbarAddButton, (BtrcShimControl* toolbar, int item, const char* label, const char* symbol, const char* toolTip), (toolbar, item, label, symbol, toolTip)) \
+	V(btrcShimToolbarAddToggle, toolbarAddToggle, (BtrcShimControl* toolbar, int item, const char* label, const char* symbol, bool checked), (toolbar, item, label, symbol, checked)) \
+	V(btrcShimToolbarAddMenu, toolbarAddMenu, (BtrcShimControl* toolbar, int item, const char* label, const char* symbol, BtrcShimMenu* menu), (toolbar, item, label, symbol, menu)) \
+	V(btrcShimToolbarAddSearch, toolbarAddSearch, (BtrcShimControl* toolbar, int item, const char* placeholder), (toolbar, item, placeholder)) \
+	V(btrcShimToolbarAddSpace, toolbarAddSpace, (BtrcShimControl* toolbar, bool flexible), (toolbar, flexible)) \
+	V(btrcShimToolbarAddSeparator, toolbarAddSeparator, (BtrcShimControl* toolbar), (toolbar)) \
+	V(btrcShimToolbarSetItemEnabled, toolbarSetItemEnabled, (BtrcShimControl* toolbar, int item, bool enabled), (toolbar, item, enabled)) \
+	V(btrcShimToolbarSetItemChecked, toolbarSetItemChecked, (BtrcShimControl* toolbar, int item, bool checked), (toolbar, item, checked)) \
+	V(btrcShimToolbarSetItemLabel, toolbarSetItemLabel, (BtrcShimControl* toolbar, int item, const char* label), (toolbar, item, label)) \
+	F(double, btrcShimToolbarContentInset, toolbarContentInset, (BtrcShimControl* toolbar), (toolbar))
+
+/* Split and navigation views (ShimViews.h). Optional. */
+#define BTRC_SHIM_SPLIT(F, V) \
+	F(BtrcShimControl*, btrcShimSplitCreate, splitCreate, (BtrcShimWindow* window, unsigned int id, int panes), (window, id, panes)) \
+	F(BtrcShimControl*, btrcShimSplitPane, splitPane, (BtrcShimControl* split, int pane), (split, pane)) \
+	V(btrcShimSplitSetWidths, splitSetWidths, (BtrcShimControl* split, int pane, double minimum, double preferred, double maximum), (split, pane, minimum, preferred, maximum)) \
+	V(btrcShimSplitSetCollapsed, splitSetCollapsed, (BtrcShimControl* split, int pane, bool collapsed), (split, pane, collapsed)) \
+	F(bool, btrcShimSplitCollapsed, splitCollapsed, (BtrcShimControl* split, int pane), (split, pane)) \
+	F(double, btrcShimSplitWidth, splitWidth, (BtrcShimControl* split, int pane), (split, pane)) \
+	V(btrcShimSplitAddItem, splitAddItem, (BtrcShimControl* split, int item, int parent, const char* label, const char* symbol), (split, item, parent, label, symbol)) \
+	V(btrcShimSplitSelectItem, splitSelectItem, (BtrcShimControl* split, int item), (split, item))
+
+/* Tables, lists and outlines whose rows BTRC keeps (ShimViews.h).
+ * Optional. */
+#define BTRC_SHIM_TABLE(F, V) \
+	F(BtrcShimControl*, btrcShimTableCreate, tableCreate, (unsigned int id, bool outline), (id, outline)) \
+	V(btrcShimTableAddColumn, tableAddColumn, (BtrcShimControl* table, int column, const char* title, double width, unsigned int flags), (table, column, title, width, flags)) \
+	V(btrcShimTableSetRowCount, tableSetRowCount, (BtrcShimControl* table, int rows), (table, rows)) \
+	V(btrcShimTableSetCell, tableSetCell, (BtrcShimControl* table, int row, int column, const char* text, const char* symbol, bool checked), (table, row, column, text, symbol, checked)) \
+	V(btrcShimTableReloadRows, tableReloadRows, (BtrcShimControl* table, int first, int count), (table, first, count)) \
+	V(btrcShimTableSetOutline, tableSetOutline, (BtrcShimControl* table, int row, int depth, bool expandable, bool expanded), (table, row, depth, expandable, expanded)) \
+	V(btrcShimTableSetSelection, tableSetSelection, (BtrcShimControl* table, int first, int count, bool extend), (table, first, count, extend)) \
+	F(int, btrcShimTableSelectedCount, tableSelectedCount, (BtrcShimControl* table), (table)) \
+	F(int, btrcShimTableSelected, tableSelected, (BtrcShimControl* table, int index), (table, index)) \
+	V(btrcShimTableScrollToRow, tableScrollToRow, (BtrcShimControl* table, int row), (table, row)) \
+	V(btrcShimTableSetSort, tableSetSort, (BtrcShimControl* table, int column, bool ascending), (table, column, ascending))
+
+/* Popovers (ShimViews.h). Optional. */
+#define BTRC_SHIM_POPOVER(F, V) \
+	F(BtrcShimControl*, btrcShimPopoverCreate, popoverCreate, (unsigned int id), (id)) \
+	V(btrcShimPopoverSetSize, popoverSetSize, (BtrcShimControl* popover, double width, double height), (popover, width, height)) \
+	F(bool, btrcShimPopoverShow, popoverShow, (BtrcShimControl* popover, BtrcShimControl* anchor, BtrcShimWindow* window, double x, double y, double width, double height, int edge), (popover, anchor, window, x, y, width, height, edge)) \
+	V(btrcShimPopoverClose, popoverClose, (BtrcShimControl* popover), (popover))
+
+/* Content dialogs, modal without a nested loop (ShimViews.h). Optional. */
+#define BTRC_SHIM_DIALOG(F, V) \
+	F(BtrcShimControl*, btrcShimDialogCreate, dialogCreate, (BtrcShimWindow* window, unsigned int id, const char* title), (window, id, title)) \
+	V(btrcShimDialogSetButtons, dialogSetButtons, (BtrcShimControl* dialog, const char* primary, const char* secondary, const char* close, int defaultButton), (dialog, primary, secondary, close, defaultButton)) \
+	F(BtrcShimControl*, btrcShimDialogContent, dialogContent, (BtrcShimControl* dialog), (dialog)) \
+	F(bool, btrcShimDialogShow, dialogShow, (BtrcShimControl* dialog), (dialog)) \
+	V(btrcShimDialogClose, dialogClose, (BtrcShimControl* dialog), (dialog))
+
+/* Tab views (ShimViews.h). Optional. */
+#define BTRC_SHIM_TABS(F, V) \
+	F(BtrcShimControl*, btrcShimTabsCreate, tabsCreate, (unsigned int id, int style), (id, style)) \
+	F(BtrcShimControl*, btrcShimTabsInsert, tabsInsert, (BtrcShimControl* tabs, int index, int tab, const char* label, const char* symbol, bool closable), (tabs, index, tab, label, symbol, closable)) \
+	V(btrcShimTabsRemove, tabsRemove, (BtrcShimControl* tabs, int tab), (tabs, tab)) \
+	V(btrcShimTabsSelect, tabsSelect, (BtrcShimControl* tabs, int tab), (tabs, tab)) \
+	V(btrcShimTabsSetLabel, tabsSetLabel, (BtrcShimControl* tabs, int tab, const char* label), (tabs, tab, label)) \
+	V(btrcShimTabsSetAddButton, tabsSetAddButton, (BtrcShimControl* tabs, bool shown), (tabs, shown))
+
+/* Window backdrops (ShimViews.h). Optional. */
+#define BTRC_SHIM_BACKDROP(F, V) \
+	F(bool, btrcShimWindowSetBackdrop, windowSetBackdrop, (BtrcShimWindow* window, int kind), (window, kind)) \
+	F(const char*, btrcShimBackdropLimitation, backdropLimitation, (void), ())
+
+/* The publishing hooks of the element store (ShimAccessibility.h). The
+ * store keeps what BTRC hands over and calls these to publish it to the
+ * platform, read it back and push assistive actions. A toolkit module that
+ * publishes drawn content through the program's store, which the host
+ * services below hand it, sets this family; the linked-in toolkits set it
+ * for the store they are built with. Optional. */
+#define BTRC_SHIM_ACCESSIBILITY_HOOKS(F, V) \
+	V(btrcShimAccessibilityPublished, accessibilityPublished, (BtrcShimWindow* window, BtrcShimAccessibleView* view, bool removed), (window, view, removed)) \
+	V(btrcShimAccessibilitySpeak, accessibilitySpeak, (BtrcShimWindow* window, const char* text, bool assertive), (window, text, assertive)) \
+	F(bool, btrcShimAccessibilityPushAction, accessibilityPushAction, (BtrcShimWindow* window, unsigned int view, long long key, int action), (window, view, key, action)) \
+	F(int, btrcShimAccessibilityPlatformCount, accessibilityPlatformCount, (BtrcShimWindow* window, BtrcShimAccessibleView* view), (window, view)) \
+	F(bool, btrcShimAccessibilityPlatformRead, accessibilityPlatformRead, (BtrcShimWindow* window, BtrcShimAccessibleView* view, int index, BtrcShimExposed* out), (window, view, index, out)) \
+	F(bool, btrcShimAccessibilityPlatformPerform, accessibilityPlatformPerform, (BtrcShimWindow* window, BtrcShimAccessibleView* view, int index, int action), (window, view, index, action)) \
+	F(long long, btrcShimAccessibilityPlatformKeyAt, accessibilityPlatformKeyAt, (BtrcShimWindow* window, BtrcShimAccessibleView* view, double x, double y), (window, view, x, y))
+
 #define BTRC_SHIM_MEMBER(type, function, member, parameters, arguments) type (*member) parameters;
 #define BTRC_SHIM_VOID_MEMBER(function, member, parameters, arguments) void (*member) parameters;
 
@@ -349,6 +446,78 @@ typedef struct BtrcShimPortalFamily {
 	BTRC_SHIM_PORTAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
 } BtrcShimPortalFamily;
 
+typedef struct BtrcShimHostFamily {
+	unsigned int size;
+	BTRC_SHIM_HOST(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimHostFamily;
+
+typedef struct BtrcShimToolbarFamily {
+	unsigned int size;
+	BTRC_SHIM_TOOLBAR(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimToolbarFamily;
+
+typedef struct BtrcShimSplitFamily {
+	unsigned int size;
+	BTRC_SHIM_SPLIT(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimSplitFamily;
+
+typedef struct BtrcShimTableFamily {
+	unsigned int size;
+	BTRC_SHIM_TABLE(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimTableFamily;
+
+typedef struct BtrcShimPopoverFamily {
+	unsigned int size;
+	BTRC_SHIM_POPOVER(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimPopoverFamily;
+
+typedef struct BtrcShimDialogFamily {
+	unsigned int size;
+	BTRC_SHIM_DIALOG(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimDialogFamily;
+
+typedef struct BtrcShimTabsFamily {
+	unsigned int size;
+	BTRC_SHIM_TABS(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimTabsFamily;
+
+typedef struct BtrcShimBackdropFamily {
+	unsigned int size;
+	BTRC_SHIM_BACKDROP(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimBackdropFamily;
+
+typedef struct BtrcShimAccessibilityHooksFamily {
+	unsigned int size;
+	BTRC_SHIM_ACCESSIBILITY_HOOKS(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimAccessibilityHooksFamily;
+
+/* What the program offers a toolkit module, handed to the module's
+ * `connect` before its table is checked and before init: the program's
+ * element store (ShimAccessibility.c), so that a module answering the
+ * platform's accessibility and input-method requests in its own window
+ * procedure reads the elements BTRC handed over, without a store of its
+ * own. Such a module points its accessibility family's store members
+ * (begin, add, commit, announce, remove, exposedCount, read and the read
+ * getters, perform, keyAt) at `store`'s, keeps its own platform name and
+ * text input members, and sets the accessibilityHooks family, which the
+ * store then calls. Later versions only append members. */
+typedef struct BtrcShimHostServices {
+	/* sizeof(BtrcShimHostServices) as the program was built. */
+	unsigned int size;
+	/* The store as an accessibility family whose platform name and text
+	 * input members answer "none" and false; null where the program has no
+	 * store. */
+	const BtrcShimAccessibilityFamily* store;
+	BtrcShimAccessibleView* (*accessibleViews)(BtrcShimWindow* window);
+	BtrcShimAccessibleView* (*accessibleViewOf)(BtrcShimWindow* window, unsigned int view);
+	BtrcShimAccessible* (*accessibleNode)(BtrcShimAccessibleView* view, long long key);
+	BtrcShimAccessible* (*accessibleHit)(BtrcShimAccessibleView* view, double x, double y);
+	bool (*accessibleTakes)(const BtrcShimAccessible* node, int action);
+	void (*accessibilityForget)(BtrcShimWindow* window);
+	int (*textBytes)(const char* text, int characters);
+	int (*textCharacters)(const char* text, int bytes);
+} BtrcShimHostServices;
+
 /* One toolkit. */
 typedef struct BtrcShimToolkit {
 	/* sizeof(BtrcShimToolkit) as the provider was built. */
@@ -376,6 +545,18 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimAccessibilityFamily* accessibility;
 	const BtrcShimExternalFamily* external;
 	const BtrcShimPortalFamily* portal;
+	const BtrcShimHostFamily* host;
+	const BtrcShimToolbarFamily* toolbar;
+	const BtrcShimSplitFamily* split;
+	const BtrcShimTableFamily* table;
+	const BtrcShimPopoverFamily* popover;
+	const BtrcShimDialogFamily* dialog;
+	const BtrcShimTabsFamily* tabs;
+	const BtrcShimBackdropFamily* backdrop;
+	const BtrcShimAccessibilityHooksFamily* accessibilityHooks;
+	/* Called once on a module's table with the program's services, before
+	 * the table is checked; may be null. The services outlive the module. */
+	void (*connect)(const BtrcShimHostServices* services);
 } BtrcShimToolkit;
 
 /* The size of ABI 1's first table, which ended at sharedFrame: the

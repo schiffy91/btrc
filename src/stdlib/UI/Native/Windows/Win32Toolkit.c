@@ -14,6 +14,7 @@ static const BtrcShimSurfaceFamily surface = {.size = sizeof(BtrcShimSurfaceFami
 static const BtrcShimCanvasFamily canvas = {.size = sizeof(BtrcShimCanvasFamily), BTRC_SHIM_CANVAS(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
 static const BtrcShimSharedFrameFamily sharedFrame = {.size = sizeof(BtrcShimSharedFrameFamily), BTRC_SHIM_SHARED_FRAME(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
 static const BtrcShimAccessibilityFamily accessibility = {.size = sizeof(BtrcShimAccessibilityFamily), BTRC_SHIM_ACCESSIBILITY(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
+static const BtrcShimAccessibilityHooksFamily accessibilityHooks = {.size = sizeof(BtrcShimAccessibilityHooksFamily), BTRC_SHIM_ACCESSIBILITY_HOOKS(BTRC_SHIM_ENTRY, BTRC_SHIM_ENTRY_VOID)};
 
 /* Win32 is part of every Windows installation. */
 static bool probe(char* reason, unsigned int reasonSize) {
@@ -34,4 +35,5 @@ const BtrcShimToolkit btrcShimBuiltinToolkit = {
 	.material = NULL,
 	.sharedFrame = &sharedFrame,
 	.accessibility = &accessibility,
+	.accessibilityHooks = &accessibilityHooks,
 };

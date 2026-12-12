@@ -462,6 +462,16 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimAccessibilityFamily* accessibility; /* ShimAccessibility.h */
 	const BtrcShimExternalFamily* external;           /* ShimExternal.h */
 	const BtrcShimPortalFamily* portal;               /* ShimPortal.h */
+	const BtrcShimHostFamily* host;                   /* ShimViews.h */
+	const BtrcShimToolbarFamily* toolbar;
+	const BtrcShimSplitFamily* split;
+	const BtrcShimTableFamily* table;
+	const BtrcShimPopoverFamily* popover;
+	const BtrcShimDialogFamily* dialog;
+	const BtrcShimTabsFamily* tabs;
+	const BtrcShimBackdropFamily* backdrop;
+	const BtrcShimAccessibilityHooksFamily* accessibilityHooks; /* the element store's hooks */
+	void (*connect)(const BtrcShimHostServices* services);   /* the program's services, for modules */
 } BtrcShimToolkit;
 ```
 
@@ -495,8 +505,10 @@ the rest), or implement the family itself. Without the family,
 "none"; drawn text input still works, since it runs on core events, and
 only the drivers refuse.
 
-The families below come later, appended after `accessibility`, each
-optional, as the toolkits and the prefab components need them.
+Hosts, toolbars, split views, tables, popovers, content dialogs, tab views
+and backdrops are now families of their own (8.7). The families below
+come later, each optional, as the toolkits and the prefab components need
+them; the first five items record the mappings 8.7 started from.
 
 - **Hosts.** A host is a native area in which BTRC places controls
   absolutely, with the placement calls that today take a window
@@ -611,9 +623,9 @@ for that reason.
 
 `gtk` is C11 against GTK 4 and libadwaita. A window is an `AdwWindow`
 with an `AdwHeaderBar` over an `AdwToastOverlay` holding the content, a
-fixed-position canvas in which BTRC places controls. ABI version 1 has no
-toast, sidebar or navigation calls, so the overlay waits for a toast family
-and `AdwNavigationSplitView` for the split family of 8.3. `qt` is C++20 against
+fixed-position canvas in which BTRC places controls. ABI 1 has no toast
+calls, so the overlay waits for a toast family, and `AdwNavigationSplitView`
+waits for the module to fill the `split` family of 8.7. `qt` is C++20 against
 Qt 6 Widgets with no moc: a window is a `QMainWindow` whose central widget
 is the content. Neither restyles a control: GTK's controls take
 libadwaita's stylesheet and Qt's take the desktop's style (Breeze under
@@ -638,9 +650,11 @@ for one.
 | Tray | the toolkit-independent StatusNotifierItem (`Tray/Linux`) | the same |
 
 Neither module has `material`: GTK and Qt Widgets cannot blur what lies
-behind a widget. Toolbars, split views, tables and tabs are not in ABI
-version 1 (8.3 lists them as later families), so neither module builds
-them yet; the mappings in 8.3 name the widgets they will use. Qt has no
+behind a widget. Toolbars, split views, tables and tabs are the families
+of 8.7, which neither module fills yet; the mappings in 8.3 name the
+widgets they will use. Neither sets `accessibility` either: GTK and Qt
+publish their own widgets through their AT-SPI bridges, and drawn views
+wait for the module to answer through the program's element store (8.7). Qt has no
 web engine of its own that is not a large new dependency (QtWebEngine
 brings Chromium), so the Qt module shows WebKitGTK through `external`.
 
@@ -657,3 +671,63 @@ select opens its list on a click rather than on the press, as GTK's does,
 since Qt closes a list opened by a press when a held button comes up
 outside it. And a control keeps the keyboard, as far as BTRC hears, while
 its own popup has it.
+
+### 8.7 Composite view families
+
+The proposal for version 2 families, written on the Windows toolkit track
+(its section 8.6), is implemented as families appended to ABI 1 under the
+rule of 8.3: `BTRC_SHIM_TOOLKIT_ABI` stays 1, a provider built before them
+keeps loading, and the dispatcher reads the families past a table's end as
+absent. `Shim/ShimViews.h` declares the functions and their contracts, and
+`Shim.h` appends their events after `BTRC_SHIM_EVENT_TEXT_COMMAND`.
+
+| Family | Functions | Events |
+| --- | --- | --- |
+| `host` | `hostBeginPlacement`, `hostPlace`, `hostPlaceHole`, `hostEndPlacement`, `hostWidth`, `hostHeight` | `HOST_RESIZED` |
+| `toolbar` | `toolbarCreate(window, id)`, `toolbarAddButton`, `toolbarAddToggle`, `toolbarAddMenu`, `toolbarAddSearch`, `toolbarAddSpace`, `toolbarAddSeparator`, `toolbarSetItemEnabled`, `toolbarSetItemChecked`, `toolbarSetItemLabel`, `toolbarContentInset` | `TOOLBAR_ITEM`, `TOOLBAR_TOGGLE`, `TOOLBAR_SEARCH` |
+| `split` | `splitCreate(window, id, panes)`, `splitPane`, `splitSetWidths`, `splitSetCollapsed`, `splitCollapsed`, `splitWidth`, `splitAddItem`, `splitSelectItem` | `SPLIT_RESIZED`, `SPLIT_COLLAPSED`, `SPLIT_ITEM` |
+| `table` | `tableCreate(id, outline)`, `tableAddColumn`, `tableSetRowCount`, `tableSetCell`, `tableReloadRows`, `tableSetOutline`, `tableSetSelection`, `tableSelectedCount`, `tableSelected`, `tableScrollToRow`, `tableSetSort` | `TABLE_VISIBLE`, `TABLE_SELECTION`, `TABLE_ACTIVATED`, `TABLE_SORT`, `TABLE_EXPANDED`, `TABLE_EDITED`, `TABLE_TOGGLED` |
+| `popover` | `popoverCreate(id)` (a host), `popoverSetSize`, `popoverShow`, `popoverClose` | `POPOVER_CLOSED` |
+| `dialog` | `dialogCreate(window, id, title)`, `dialogSetButtons`, `dialogContent` (a host), `dialogShow`, `dialogClose` | `DIALOG_CLOSED` |
+| `tabs` | `tabsCreate(id, style)`, `tabsInsert` (a host per tab), `tabsRemove`, `tabsSelect`, `tabsSetLabel`, `tabsSetAddButton` | `TAB_SELECTED`, `TAB_CLOSE_REQUESTED`, `TAB_MOVED`, `TAB_ADD_REQUESTED` |
+| `backdrop` | `windowSetBackdrop(window, kind)`, `backdropLimitation` | none |
+| `accessibilityHooks` | the element store's seven publishing hooks | none |
+
+Three choices differ from the proposal. The backdrop is a family of its
+own, not members appended to `material`, because families never gain
+members. A table that sets `split`, `popover`, `dialog` or `tabs` must set
+`host`, since each of them hands out hosts; the dispatcher refuses it
+otherwise. And `HOST_RESIZED` names the view a host belongs to in
+`control` and the pane or tab in `data1`, since a host has no id of its
+own. Without a family, its creators answer null, its queries zero or
+false, `btrcShimBackdropLimitation` names the toolkit that lacks it, and
+`btrcShimToolkitHas` answers false for its name.
+
+**Accessibility from a module.** The element store
+(`ShimAccessibility.c`) is built into the program with the linked-in
+toolkit. It now calls its publishing hooks (`btrcShimAccessibilityPublished`,
+`...Speak`, `...PushAction`, `...PlatformCount`, `...PlatformRead`,
+`...PlatformPerform`, `...PlatformKeyAt`) by their own names, which the
+dispatcher forwards to the chosen toolkit's `accessibilityHooks`; the
+linked-in toolkits set that family for their own hooks. Before it checks
+a module's table, the dispatcher calls the module's `connect` with
+`BtrcShimHostServices`: the store as an accessibility family, and its
+helpers (`accessibleViewOf`, `accessibleNode`, `accessibleHit`,
+`accessibleTakes` and the rest). A module whose window procedure answers
+UI Automation or the input method then points its `accessibility`
+family's store members at the services' store, keeps its own platform
+name and text input members, and sets `accessibilityHooks`; it reads the
+elements BTRC handed over through the helpers and keeps no store of its
+own. A module may still build `ShimAccessibility.c` in instead. Linked-in
+sources include `Shim/ShimBuiltinNames.h` first, as before, which now also
+renames the hooks; `Win32Accessibility.c` does.
+
+`win32` and `wayland` set `accessibilityHooks` and leave the composite
+families null for now, which makes those views unavailable there; the
+toolkit agents fill them in for `win32`, `winui`, `qt` and `gtk`. iOS and
+Android link one toolkit without the dispatcher; they gain these functions
+with the BTRC views that call them. `test_shim_toolkit.py` holds the lists
+to `ShimViews.h` and the hooks, and `ToolkitDispatch.c` adds three runs: a
+module's composite families serve calls, a table from before them lacks
+only them, and a module publishes drawn content through the program's
+store, which calls the module's hooks with the elements it kept.

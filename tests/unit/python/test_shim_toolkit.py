@@ -33,13 +33,36 @@ FAMILIES = {
     "ACCESSIBILITY": ("ShimAccessibility.h",),
     "EXTERNAL": ("ShimExternal.h",),
     "PORTAL": ("ShimPortal.h",),
+    "HOST": ("ShimViews.h",),
+    "TOOLBAR": ("ShimViews.h",),
+    "SPLIT": ("ShimViews.h",),
+    "TABLE": ("ShimViews.h",),
+    "POPOVER": ("ShimViews.h",),
+    "DIALOG": ("ShimViews.h",),
+    "TABS": ("ShimViews.h",),
+    "BACKDROP": ("ShimViews.h",),
+    "ACCESSIBILITY_HOOKS": ("ShimAccessibility.h",),
 }
-OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY", "EXTERNAL", "PORTAL")
+# ShimViews.h's families, each the functions of one view; the backdrop's
+# are the rest.
+VIEWS = {"HOST": "Host", "TOOLBAR": "Toolbar", "SPLIT": "Split", "TABLE": "Table", "POPOVER": "Popover", "DIALOG": "Dialog", "TABS": "Tabs"}
+OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY", "EXTERNAL", "PORTAL", *VIEWS, "BACKDROP", "ACCESSIBILITY_HOOKS")
 # Shim/Menu.c builds menus the same way for every toolkit.
 GENERIC = {"btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuDestroy"}
+# The hooks the element store calls in the toolkit that publishes for it.
+HOOKS = (
+    "btrcShimAccessibilityPublished",
+    "btrcShimAccessibilitySpeak",
+    "btrcShimAccessibilityPushAction",
+    "btrcShimAccessibilityPlatformCount",
+    "btrcShimAccessibilityPlatformRead",
+    "btrcShimAccessibilityPlatformPerform",
+    "btrcShimAccessibilityPlatformKeyAt",
+)
 # ShimAccessibility.h's helpers, which no toolkit table carries: the element
-# store's own functions and the hooks it calls in the toolkit it is built into.
+# store's own functions, and its hooks, which have a list of their own.
 ACCESSIBILITY_HELPERS = {
+    *HOOKS,
     "btrcShimAccessibleViews",
     "btrcShimAccessibleViewOf",
     "btrcShimAccessibleNode",
@@ -50,13 +73,6 @@ ACCESSIBILITY_HELPERS = {
     "btrcShimTextBytes",
     "btrcShimTextCharacters",
     "btrcShimAccessibleTakes",
-    "btrcShimAccessibilityPublished",
-    "btrcShimAccessibilitySpeak",
-    "btrcShimAccessibilityPushAction",
-    "btrcShimAccessibilityPlatformCount",
-    "btrcShimAccessibilityPlatformRead",
-    "btrcShimAccessibilityPlatformPerform",
-    "btrcShimAccessibilityPlatformKeyAt",
 }
 # The directories whose sources make up a linked-in toolkit.
 LINKED_IN = (NATIVE / "Linux/Wayland", NATIVE / "Windows")
@@ -95,14 +111,21 @@ def listed(family: str) -> list[tuple[str, str]]:
     return re.findall(r"\b[FV]\((?:[^,]+, )?(btrcShim\w+), (\w+),", body.group(1))
 
 
+def carried(family: str, name: str) -> bool:
+    """Whether a function of the family's headers belongs to the family."""
+    if family == "ACCESSIBILITY_HOOKS":
+        return name in HOOKS
+    if family in VIEWS:
+        return name.startswith("btrcShim" + VIEWS[family])
+    if family == "BACKDROP":
+        return not any(name.startswith("btrcShim" + view) for view in VIEWS.values())
+    return name not in GENERIC and name not in ACCESSIBILITY_HELPERS
+
+
 def test_lists_name_every_toolkit_function_of_the_headers():
     for family, headers in FAMILIES.items():
-        expected = [
-            name
-            for header in headers
-            for name in declared(SHIM / header)
-            if name not in GENERIC and name not in ACCESSIBILITY_HELPERS
-        ]
+        expected = [name for header in headers for name in declared(SHIM / header) if carried(family, name)]
+        assert expected, family
         assert [function for function, _ in listed(family)] == expected, family
 
 
@@ -130,6 +153,9 @@ def test_linked_in_toolkit_sources_include_the_rename_header_first():
 def test_dispatcher_defines_every_optional_function():
     text = (SHIM / "ShimDispatch.c").read_text(encoding="utf-8")
     for family in OPTIONAL:
+        if family in VIEWS:
+            assert f"BTRC_SHIM_{family}(BTRC_SHIM_FORWARD_{family}, BTRC_SHIM_FORWARD_{family}_VOID)" in text, family
+            continue
         for function, member in listed(family):
             assert re.search(rf"^[\w* ]+\b{function}\(", text, flags=re.M), function
             assert f"->{member}(" in text, member
@@ -172,6 +198,10 @@ def dispatcher(tmp_path_factory):
         ("short", "short", 5),
         ("first", "first", 6),
         ("renamed", "good", 0),
+        ("views", "views", 7),
+        ("nohost", "nohost", 8),
+        ("accessible", "accessible", 9),
+        ("store", "store", 10),
     )
     for file, name, variant in variants:
         subprocess.run(
@@ -192,8 +222,10 @@ def dispatcher(tmp_path_factory):
         )
     program = directory / "ToolkitDispatch"
     libraries = ["-ldl"] if sys.platform.startswith("linux") else []
+    # With the element store as a linked-in toolkit builds it, for the module that publishes through it.
+    store = ["-DBTRC_SHIM_DISPATCHED=1", SHIM / "ShimAccessibility.c"]
     subprocess.run(
-        [*compiler, *flags, FIXTURES / "ToolkitDispatch.c", SHIM / "ShimDispatch.c", "-o", program, *libraries],
+        [*compiler, *flags, FIXTURES / "ToolkitDispatch.c", SHIM / "ShimDispatch.c", *store, "-o", program, *libraries],
         check=True,
         timeout=C_COMPILE_TIMEOUT,
     )
@@ -216,6 +248,24 @@ def test_dispatcher_loads_checks_and_chooses_modules(dispatcher):
         "PASS: a module is loaded, chosen once, and serves every call",
         "PASS: absent optional families answer null, false or empty",
     ]
+
+
+def test_dispatcher_forwards_the_composite_view_families(dispatcher):
+    result = run(dispatcher, "views", str(dispatcher.parent))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PASS: composite view families forward to the module"]
+
+
+def test_dispatcher_takes_a_table_from_before_the_composite_views(dispatcher):
+    result = run(dispatcher, "accessible", str(dispatcher.parent))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PASS: a table from before the composite views lacks only them"]
+
+
+def test_a_module_publishes_through_the_programs_element_store(dispatcher):
+    result = run(dispatcher, "store", str(dispatcher.parent))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["PASS: a module publishes drawn content through the program's element store"]
 
 
 def test_dispatcher_takes_a_table_from_before_a_family_was_appended(dispatcher):

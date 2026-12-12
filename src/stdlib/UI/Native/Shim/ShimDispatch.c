@@ -29,6 +29,8 @@
 
 /* The linked-in toolkit (Linux/Wayland/Toolkit.c, Windows/Win32Toolkit.c). */
 extern const BtrcShimToolkit btrcShimBuiltinToolkit;
+/* What the program offers modules (Shim/ShimAccessibility.c). */
+extern const BtrcShimHostServices btrcShimHostServices;
 
 static _Atomic(const BtrcShimToolkit*) chosenToolkit;
 /* Big enough for any module path the loader builds, plus the reason. */
@@ -62,6 +64,15 @@ BTRC_SHIM_FAMILY_CHECKER(ShimSharedFrameFamily, BTRC_SHIM_SHARED_FRAME)
 BTRC_SHIM_FAMILY_CHECKER(ShimAccessibilityFamily, BTRC_SHIM_ACCESSIBILITY)
 BTRC_SHIM_FAMILY_CHECKER(ShimExternalFamily, BTRC_SHIM_EXTERNAL)
 BTRC_SHIM_FAMILY_CHECKER(ShimPortalFamily, BTRC_SHIM_PORTAL)
+BTRC_SHIM_FAMILY_CHECKER(ShimHostFamily, BTRC_SHIM_HOST)
+BTRC_SHIM_FAMILY_CHECKER(ShimToolbarFamily, BTRC_SHIM_TOOLBAR)
+BTRC_SHIM_FAMILY_CHECKER(ShimSplitFamily, BTRC_SHIM_SPLIT)
+BTRC_SHIM_FAMILY_CHECKER(ShimTableFamily, BTRC_SHIM_TABLE)
+BTRC_SHIM_FAMILY_CHECKER(ShimPopoverFamily, BTRC_SHIM_POPOVER)
+BTRC_SHIM_FAMILY_CHECKER(ShimDialogFamily, BTRC_SHIM_DIALOG)
+BTRC_SHIM_FAMILY_CHECKER(ShimTabsFamily, BTRC_SHIM_TABS)
+BTRC_SHIM_FAMILY_CHECKER(ShimBackdropFamily, BTRC_SHIM_BACKDROP)
+BTRC_SHIM_FAMILY_CHECKER(ShimAccessibilityHooksFamily, BTRC_SHIM_ACCESSIBILITY_HOOKS)
 
 static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->size < BTRC_SHIM_TOOLKIT_FIRST_SIZE) { return fail("the %s table is older than this program's ABI%s", name, ""); }
@@ -75,6 +86,17 @@ static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->accessibility != NULL && !checkShimAccessibilityFamily(toolkit->accessibility, "accessibility")) { return false; }
 	if (toolkit->external != NULL && !checkShimExternalFamily(toolkit->external, "external")) { return false; }
 	if (toolkit->portal != NULL && !checkShimPortalFamily(toolkit->portal, "portal")) { return false; }
+	if (toolkit->host != NULL && !checkShimHostFamily(toolkit->host, "host")) { return false; }
+	if (toolkit->toolbar != NULL && !checkShimToolbarFamily(toolkit->toolbar, "toolbar")) { return false; }
+	if (toolkit->split != NULL && !checkShimSplitFamily(toolkit->split, "split")) { return false; }
+	if (toolkit->table != NULL && !checkShimTableFamily(toolkit->table, "table")) { return false; }
+	if (toolkit->popover != NULL && !checkShimPopoverFamily(toolkit->popover, "popover")) { return false; }
+	if (toolkit->dialog != NULL && !checkShimDialogFamily(toolkit->dialog, "dialog")) { return false; }
+	if (toolkit->tabs != NULL && !checkShimTabsFamily(toolkit->tabs, "tabs")) { return false; }
+	if (toolkit->backdrop != NULL && !checkShimBackdropFamily(toolkit->backdrop, "backdrop")) { return false; }
+	if (toolkit->accessibilityHooks != NULL && !checkShimAccessibilityHooksFamily(toolkit->accessibilityHooks, "accessibilityHooks")) { return false; }
+	/* The composite views place controls in hosts. */
+	if ((toolkit->split != NULL || toolkit->popover != NULL || toolkit->dialog != NULL || toolkit->tabs != NULL) && toolkit->host == NULL) { return fail("the %s table has views with hosts but no host family%s", name, ""); }
 	return true;
 }
 
@@ -192,6 +214,7 @@ static const BtrcShimToolkit* moduleIn(const char* directory, const char* name, 
 		(void)fail("%s cannot serve this program's ABI%s", path, "");
 		return NULL;
 	}
+	if (toolkit->size >= offsetof(BtrcShimToolkit, connect) + sizeof toolkit->connect && toolkit->connect != NULL) { toolkit->connect(&btrcShimHostServices); }
 	return widened(toolkit, name);
 }
 
@@ -264,6 +287,15 @@ bool btrcShimToolkitHas(const char* family) {
 	if (strcmp(family, "accessibility") == 0) { return chosen->accessibility != NULL; }
 	if (strcmp(family, "external") == 0) { return chosen->external != NULL; }
 	if (strcmp(family, "portal") == 0) { return chosen->portal != NULL; }
+	if (strcmp(family, "host") == 0) { return chosen->host != NULL; }
+	if (strcmp(family, "toolbar") == 0) { return chosen->toolbar != NULL; }
+	if (strcmp(family, "split") == 0) { return chosen->split != NULL; }
+	if (strcmp(family, "table") == 0) { return chosen->table != NULL; }
+	if (strcmp(family, "popover") == 0) { return chosen->popover != NULL; }
+	if (strcmp(family, "dialog") == 0) { return chosen->dialog != NULL; }
+	if (strcmp(family, "tabs") == 0) { return chosen->tabs != NULL; }
+	if (strcmp(family, "backdrop") == 0) { return chosen->backdrop != NULL; }
+	if (strcmp(family, "accessibilityHooks") == 0) { return chosen->accessibilityHooks != NULL; }
 	return false;
 }
 
@@ -539,4 +571,84 @@ const char* btrcShimPortalIdentifier(BtrcShimWindowExport* exported) {
 void btrcShimPortalRelease(BtrcShimWindowExport* exported) {
 	const BtrcShimPortalFamily* family = portalFamily();
 	if (family != NULL) { family->portalRelease(exported); }
+}
+
+/* The store's publishing hooks (ShimAccessibility.c calls them by these
+ * names): without the family, nothing is published or exposed and no
+ * action is pushed. */
+#define USE_HOOKS const BtrcShimAccessibilityHooksFamily* family = btrcShimActive()->accessibilityHooks
+void btrcShimAccessibilityPublished(BtrcShimWindow* window, BtrcShimAccessibleView* view, bool removed) {
+	USE_HOOKS;
+	if (family != NULL) { family->accessibilityPublished(window, view, removed); }
+}
+void btrcShimAccessibilitySpeak(BtrcShimWindow* window, const char* text, bool assertive) {
+	USE_HOOKS;
+	if (family != NULL) { family->accessibilitySpeak(window, text, assertive); }
+}
+bool btrcShimAccessibilityPushAction(BtrcShimWindow* window, unsigned int view, long long key, int action) {
+	USE_HOOKS;
+	return family != NULL && family->accessibilityPushAction(window, view, key, action);
+}
+int btrcShimAccessibilityPlatformCount(BtrcShimWindow* window, BtrcShimAccessibleView* view) {
+	USE_HOOKS;
+	return family == NULL ? 0 : family->accessibilityPlatformCount(window, view);
+}
+bool btrcShimAccessibilityPlatformRead(BtrcShimWindow* window, BtrcShimAccessibleView* view, int index, BtrcShimExposed* out) {
+	USE_HOOKS;
+	return family != NULL && family->accessibilityPlatformRead(window, view, index, out);
+}
+bool btrcShimAccessibilityPlatformPerform(BtrcShimWindow* window, BtrcShimAccessibleView* view, int index, int action) {
+	USE_HOOKS;
+	return family != NULL && family->accessibilityPlatformPerform(window, view, index, action);
+}
+long long btrcShimAccessibilityPlatformKeyAt(BtrcShimWindow* window, BtrcShimAccessibleView* view, double x, double y) {
+	USE_HOOKS;
+	return family == NULL ? -1LL : family->accessibilityPlatformKeyAt(window, view, x, y);
+}
+#undef USE_HOOKS
+
+/* The composite view families (ShimViews.h): without one, its creators
+ * answer null, its queries zero or false, and its setters do nothing. */
+#define BTRC_SHIM_OPTIONAL(Type, field, type, function, member, parameters, arguments) \
+	type function parameters { \
+		const BtrcShim##Type##Family* present = btrcShimActive()->field; \
+		return present == NULL ? (type)0 : present->member arguments; \
+	}
+#define BTRC_SHIM_OPTIONAL_VOID(Type, field, function, member, parameters, arguments) \
+	void function parameters { \
+		const BtrcShim##Type##Family* present = btrcShimActive()->field; \
+		if (present != NULL) { present->member arguments; } \
+	}
+#define BTRC_SHIM_FORWARD_HOST(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Host, host, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_HOST_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Host, host, function, member, parameters, arguments)
+BTRC_SHIM_HOST(BTRC_SHIM_FORWARD_HOST, BTRC_SHIM_FORWARD_HOST_VOID)
+#define BTRC_SHIM_FORWARD_TOOLBAR(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Toolbar, toolbar, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_TOOLBAR_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Toolbar, toolbar, function, member, parameters, arguments)
+BTRC_SHIM_TOOLBAR(BTRC_SHIM_FORWARD_TOOLBAR, BTRC_SHIM_FORWARD_TOOLBAR_VOID)
+#define BTRC_SHIM_FORWARD_SPLIT(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Split, split, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_SPLIT_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Split, split, function, member, parameters, arguments)
+BTRC_SHIM_SPLIT(BTRC_SHIM_FORWARD_SPLIT, BTRC_SHIM_FORWARD_SPLIT_VOID)
+#define BTRC_SHIM_FORWARD_TABLE(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Table, table, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_TABLE_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Table, table, function, member, parameters, arguments)
+BTRC_SHIM_TABLE(BTRC_SHIM_FORWARD_TABLE, BTRC_SHIM_FORWARD_TABLE_VOID)
+#define BTRC_SHIM_FORWARD_POPOVER(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Popover, popover, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_POPOVER_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Popover, popover, function, member, parameters, arguments)
+BTRC_SHIM_POPOVER(BTRC_SHIM_FORWARD_POPOVER, BTRC_SHIM_FORWARD_POPOVER_VOID)
+#define BTRC_SHIM_FORWARD_DIALOG(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Dialog, dialog, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_DIALOG_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Dialog, dialog, function, member, parameters, arguments)
+BTRC_SHIM_DIALOG(BTRC_SHIM_FORWARD_DIALOG, BTRC_SHIM_FORWARD_DIALOG_VOID)
+#define BTRC_SHIM_FORWARD_TABS(type, function, member, parameters, arguments) BTRC_SHIM_OPTIONAL(Tabs, tabs, type, function, member, parameters, arguments)
+#define BTRC_SHIM_FORWARD_TABS_VOID(function, member, parameters, arguments) BTRC_SHIM_OPTIONAL_VOID(Tabs, tabs, function, member, parameters, arguments)
+BTRC_SHIM_TABS(BTRC_SHIM_FORWARD_TABS, BTRC_SHIM_FORWARD_TABS_VOID)
+
+bool btrcShimWindowSetBackdrop(BtrcShimWindow* window, int kind) {
+	const BtrcShimBackdropFamily* family = btrcShimActive()->backdrop;
+	return family != NULL && family->windowSetBackdrop(window, kind);
+}
+const char* btrcShimBackdropLimitation(void) {
+	const BtrcShimBackdropFamily* family = btrcShimActive()->backdrop;
+	if (family != NULL) { return family->backdropLimitation(); }
+	static char text[160];
+	snprintf(text, sizeof text, "the %s toolkit has no window backdrops", btrcShimActive()->name);
+	return text;
 }
