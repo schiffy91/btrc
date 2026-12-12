@@ -164,6 +164,9 @@ def test_disk_cache_atomic_failure_preserves_previous_entry(tmp_path, monkeypatc
     monkeypatch.setenv("BTRC_CACHE_DIR", str(tmp_path))
     cache = CompilerCache()
     cache.store_artifacts("source", "old output", link_plan="{}")
+    # The eviction lease persists between writes. A failed publication must
+    # leave the same directory entries, including the original lock inode.
+    before = {path.name: path.stat().st_ino for path in tmp_path.iterdir()}
 
     def interrupted(_source, _target):
         raise OSError("simulated crash before replace")
@@ -173,7 +176,7 @@ def test_disk_cache_atomic_failure_preserves_previous_entry(tmp_path, monkeypatc
         cache.store_artifacts("source", "partial new output", link_plan="{}")
 
     assert cache.load_artifacts("source").c_source == "old output"
-    assert not list(tmp_path.glob(".btrc-cache-*"))
+    assert {path.name: path.stat().st_ino for path in tmp_path.iterdir()} == before
 
 
 def test_atomic_text_writes_disable_platform_newline_translation(tmp_path, monkeypatch):

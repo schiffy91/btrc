@@ -43,9 +43,10 @@ def _repo_python_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env["BTRC_HOME"] = str(REPO / "src")
     env["BTRC_PYTHON"] = sys.executable
     env["NO_COLOR"] = "1"
-    if (REPO / "bin" / "btrcc").is_file():
+    if compiler := env.get("BTRC_TEST_BTRCC"):
+        env["BTRCC"] = compiler
+    elif (REPO / "bin" / "btrcc").is_file():
         env.setdefault("BTRCC", str(REPO / "bin" / "btrcc"))
-    env.setdefault("BTRCPY", str(REPO / "bin" / "btrcpy"))
     fmt = shutil.which("btrc-format")
     if fmt:
         env["BTRC_FORMAT"] = fmt
@@ -110,6 +111,14 @@ def _compile_btrc_build(output_dir: Path) -> tuple[Path, subprocess.CompletedPro
     )
     assert link.returncode == 0, f"btrc-native-plan failed:\n{link.stdout}\n{link.stderr}"
     assert binary.is_file()
+    # A standalone pytest run has no shard compiler or make-built bin/btrcpy.
+    # Give btrc-build its normal sibling launcher in the fixture's own bin.
+    if os.name == "posix":
+        wrapper = output_dir / "btrcpy"
+        wrapper.write_text(
+            "#!/usr/bin/env python3\nfrom src.compiler.python.main import main\nraise SystemExit(main())\n"
+        )
+        wrapper.chmod(0o755)
     return binary, link
 
 
