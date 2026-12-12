@@ -558,6 +558,28 @@ def test_macos_gui_loadgroup_keeps_one_worker_and_cross_session_exclusion(tmp_pa
         processes.close()
 
 
+def test_cross_platform_gui_journey_uses_the_host_group(tmp_path):
+    platform = "darwin" if sys.platform == "darwin" else "linux"
+    group = "macos_gui" if platform == "darwin" else "linux_gui"
+    processes = GuiProcesses(tmp_path, marker=group, platform=platform)
+    (tmp_path / "test_journey.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.macos_gui\n"
+        "@pytest.mark.linux_gui\n"
+        "def test_journey(request):\n"
+        f"    assert request.node.nodeid.endswith('@{group}')\n"
+    )
+    try:
+        processes.start(
+            "journey", selection="test_journey.py", arguments=("-p", "xdist.plugin", "-n", "2", "--dist=loadgroup")
+        )
+        processes.finish("journey")
+        report = json.loads((tmp_path / "journey-skip-report.json").read_text())
+        assert report["tests"] == {"test_journey.py::test_journey": "passed"}
+    finally:
+        processes.close()
+
+
 def test_macos_gui_loadgroup_rejects_a_combined_resource_group(tmp_path):
     processes = GuiProcesses(tmp_path)
     (tmp_path / "test_conflict.py").write_text(

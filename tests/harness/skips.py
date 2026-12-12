@@ -911,7 +911,13 @@ class TestReportForwarder:
             }
             if not groups:
                 continue
-            if item.get_closest_marker("macos_gui") is not None and groups != {"macos_gui"}:
+            # A journey can claim both GUI leases. Only Darwin schedules
+            # such a test in the AppKit group (see tests/conftest.py).
+            if (
+                sys.platform == "darwin"
+                and item.get_closest_marker("macos_gui") is not None
+                and groups != {"macos_gui"}
+            ):
                 raise pytest.UsageError(f"{original}: inconsistent AppKit scheduling identity")
             suffix = "@" + "_".join(sorted(groups))
             if item.nodeid != original + suffix:

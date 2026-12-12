@@ -87,7 +87,11 @@ def _run_on_terminal(executable: Path) -> tuple[int, str]:
 
     pid, master = pty.fork()
     if pid == 0:
-        os.execv(str(executable), [str(executable)])
+        # Never unwind into the parent's pytest worker if exec fails.
+        try:
+            os.execv(str(executable), [str(executable)])
+        finally:
+            os._exit(127)
     os.write(master, b"hello\nafter\n")
     output = bytearray()
     deadline = time.monotonic() + 60
@@ -107,6 +111,12 @@ def _run_on_terminal(executable: Path) -> tuple[int, str]:
     _, status = os.waitpid(pid, 0)
     os.close(master)
     return os.waitstatus_to_exitcode(status), output.decode("utf-8", "replace")
+
+
+@pytest.mark.skipif(not sys.platform.startswith(("linux", "darwin")), reason="requires POSIX pseudo-terminals")
+def test_foreground_exec_failure_exits_the_child(tmp_path: Path) -> None:
+    code, _ = _run_on_terminal(tmp_path / "missing")
+    assert code == 127
 
 
 @pytest.mark.skipif(not sys.platform.startswith(("linux", "darwin")), reason="requires POSIX pseudo-terminals")
