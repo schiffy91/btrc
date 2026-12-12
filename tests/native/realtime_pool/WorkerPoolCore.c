@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(COUNT_ALLOCATIONS)
 #if !defined(__GLIBC__)
@@ -279,48 +280,55 @@ static long long checkGraphs(BtrcRealtimePool pool, int runs, long *allocationsS
     return checked;
 }
 
-/* Tasks a pool worker runs hold it until released (or 200 ms pass); tasks the
- * calling thread runs take 20 microseconds, so the workers have time to wake
- * and take some. */
+/* One worker and the caller take one task each. Keep the worker in its
+ * callback across the deadline and the following run, regardless of which
+ * thread starts first. Sleep so a promoted worker cannot exhaust RTTIME. */
 typedef struct Straggler {
+    _Atomic int held;
     _Atomic int release;
-    _Atomic int ran;
+    int completed;
 } Straggler;
 
 static void straggle(void *context, int task, int worker) {
-    (void)task;
-    Straggler *straggler = context;
-    long long now = btrcRealtimeNowNanoseconds();
-    long long until = now + (worker != 0 ? 200000000LL : 20000LL);
-    while (now < until && (worker == 0 || atomic_load_explicit(&straggler->release, memory_order_acquire) == 0)) {
-        now = btrcRealtimeNowNanoseconds();
+    Straggler *state = context;
+    const struct timespec pause = {0, 1000000L};
+    long long deadline = btrcRealtimeNowNanoseconds() + 5000000000LL;
+    if (worker != 0) {
+        atomic_store(&state->held, task);
+        while (!atomic_load(&state->release)) {
+            CHECK(btrcRealtimeNowNanoseconds() < deadline);
+            nanosleep(&pause, NULL);
+        }
+    } else {
+        while (atomic_load(&state->held) < 0) {
+            CHECK(btrcRealtimeNowNanoseconds() < deadline);
+            nanosleep(&pause, NULL);
+        }
     }
-    atomic_fetch_add_explicit(&straggler->ran, 1, memory_order_relaxed);
+}
+
+static void finishFreeTask(void *context, int task, int worker) {
+    Straggler *state = context;
+    CHECK(worker == 0);
+    CHECK(task != atomic_load(&state->held));
+    state->completed++;
 }
 
 static void checkTimeout(void) {
-    BtrcRealtimePool pool = btrcRealtimePoolOpen(2, 2666667LL);
+    BtrcRealtimePool pool = btrcRealtimePoolOpen(1, 2666667LL);
     CHECK(pool != NULL);
-    BtrcRealtimeGraph graph = btrcRealtimeGraphOpen(64);
+    BtrcRealtimeGraph graph = btrcRealtimeGraphOpen(2);
     CHECK(graph != NULL && btrcRealtimeGraphSeal(graph) == BTRC_REALTIME_GRAPH_OK);
-    Straggler straggler;
-    atomic_init(&straggler.release, 0);
-    atomic_init(&straggler.ran, 0);
-    int timedOut = 0;
-    for (int attempt = 0; attempt < 50 && !timedOut; attempt++) {
-        atomic_store(&straggler.release, 0);
-        if (btrcRealtimePoolRun(pool, graph, -1, straggle, &straggler, 2000000LL) == BTRC_REALTIME_RUN_TIMED_OUT) {
-            timedOut = 1;
-            CHECK(btrcRealtimePoolTimeouts(pool) == 1);
-            /* The workers still hold tasks of the run that timed out: the next
-             * run leaves those out and completes on the calling thread. */
-            CHECK(btrcRealtimePoolRun(pool, graph, -1, straggle, &straggler, 2000000LL) == BTRC_REALTIME_RUN_COMPLETE);
-            CHECK(btrcRealtimePoolSkippedTasks(pool) >= 1);
-        }
-        atomic_store(&straggler.release, 1);
-        CHECK(btrcRealtimePoolWaitIdle(pool, 2000) == 1);
-    }
-    CHECK(timedOut);
+    Straggler state;
+    atomic_init(&state.held, -1);
+    atomic_init(&state.release, 0);
+    state.completed = 0;
+    CHECK(btrcRealtimePoolRun(pool, graph, -1, straggle, &state, 2000000LL) == BTRC_REALTIME_RUN_TIMED_OUT);
+    CHECK(btrcRealtimePoolRun(pool, graph, -1, finishFreeTask, &state, 2000000LL) == BTRC_REALTIME_RUN_COMPLETE);
+    CHECK(btrcRealtimePoolTimeouts(pool) == 1);
+    CHECK(state.completed == 1 && btrcRealtimePoolSkippedTasks(pool) == 1);
+    atomic_store(&state.release, 1);
+    CHECK(btrcRealtimePoolWaitIdle(pool, 2000) == 1);
     btrcRealtimeGraphClose(graph);
     btrcRealtimePoolClose(pool);
 }
