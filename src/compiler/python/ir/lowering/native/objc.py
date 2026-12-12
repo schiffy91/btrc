@@ -1041,11 +1041,13 @@ class ObjcNativeLowerer:
                 IRReturn(IRLiteral("true")),
             ]
         )
+        token_parameters = [IRParam(token_c, token.name)]
+        module.function_decls.append(IRFunctionDecl(unregister, CType("bool"), token_parameters, is_static=True))
         module.function_defs.append(
             IRFunctionDef(
                 name=unregister,
                 return_type=CType("bool"),
-                params=[IRParam(token_c, token.name)],
+                params=token_parameters,
                 is_static=True,
                 body=IRBlock(unregister_body),
             )

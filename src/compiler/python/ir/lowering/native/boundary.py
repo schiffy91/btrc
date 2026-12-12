@@ -653,11 +653,15 @@ class NativeBoundaryLowerer:
                     IRExprStmt(action),
                 ]
             )
+            parameters = [IRParam(CType("void*"), raw.name)]
+            self._session.module.function_decls.append(
+                IRFunctionDecl(f"{prefix}_{operation}", CType("void"), parameters, is_static=True)
+            )
             self._session.module.function_defs.append(
                 IRFunctionDef(
                     name=f"{prefix}_{operation}",
                     return_type=CType("void"),
-                    params=[IRParam(CType("void*"), raw.name)],
+                    params=parameters,
                     is_static=True,
                     body=self._exceptions.native_callback_boundary(body),
                 )
@@ -829,6 +833,7 @@ class NativeBoundaryLowerer:
         if returns_value:
             body.append(IRReturn(IRVar("result")))
         name = prefix + "_invoke"
+        self._session.module.function_decls.append(IRFunctionDecl(name, result_type, parameters, is_static=True))
         self._session.module.function_defs.append(
             IRFunctionDef(
                 name=name,
