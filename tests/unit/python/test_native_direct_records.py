@@ -401,11 +401,12 @@ def test_computed_include_names_its_macro():
 
 
 @pytest.fixture
-def private_directory():
+def private_directory(tmp_path):
     """A directory with no group- or world-writable ancestor, which the
     header reader needs before it keeps receipts (unlike /tmp)."""
     if sys.platform != "darwin":
-        pytest.skip("preprocessing receipts are a macOS provider")
+        yield tmp_path
+        return
     private = subprocess.run(
         ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True, check=False, timeout=TOOL_TIMEOUT
     ).stdout.strip()
@@ -420,6 +421,8 @@ def private_directory():
 
 def test_receipt_provider_records_and_invalidates(private_directory, monkeypatch):
     monkeypatch.chdir(private_directory)
+    # Exercise the platform preprocessing path even when observed builds are available.
+    monkeypatch.setenv("BTRC_NATIVE_OBSERVED_COMPILES", "0")
     monkeypatch.delenv("CPATH", raising=False)
     plan = private_directory / "program.link.json"
     plan.write_text(NativeLinkPlan(PackageTarget.parse(None)).canonical_json())
@@ -443,7 +446,9 @@ def test_receipt_provider_records_and_invalidates(private_directory, monkeypatch
         return result.stdout, report
 
     first, report = build()
-    if report.preprocessing_provider != "reader-receipts":
+    if sys.platform != "darwin":
+        assert report.preprocessing_provider == "dependency-scan: host has no receipt provider"
+    elif report.preprocessing_provider != "reader-receipts":
         pytest.skip(f"receipts are unavailable here: {report.preprocessing_provider}")
     assert first == "41\n" and report.direct_records == 1
     second, report = build()
@@ -480,8 +485,7 @@ def test_search_list_probe_keeps_the_source_language(tmp_path):
 
 
 def _observed_program(program):
-    if not program.observed:
-        pytest.skip("observed compiles only")
+    assert program.observed
     header = program.tmp / "value.h"
     header.write_text("#define VALUE 41\n")
     program.source.write_text('#include <stdio.h>\n#include "value.h"\nint main(void) { printf("%d\\n", VALUE); }\n')
@@ -500,6 +504,7 @@ def _changing_during_compile(program, path: Path, text: str):
     return run
 
 
+@pytest.mark.parametrize("program", ["observed"], indirect=True)
 def test_observed_compile_names_its_object_by_the_files_it_read(program):
     _observed_program(program)
     output, report = program.build()
@@ -515,6 +520,7 @@ def test_observed_compile_names_its_object_by_the_files_it_read(program):
 
 
 @pytest.mark.parametrize("changed", ["source", "header"])
+@pytest.mark.parametrize("program", ["observed"], indirect=True)
 def test_an_input_changed_during_an_observed_compile_sends_it_to_the_preprocessing_path(program, changed):
     header = _observed_program(program)
     path, text = (
@@ -535,6 +541,7 @@ def test_an_input_changed_during_an_observed_compile_sends_it_to_the_preprocessi
     assert output == ("42\n" if changed == "source" else "52\n")
 
 
+@pytest.mark.parametrize("program", ["observed"], indirect=True)
 def test_observed_compile_falls_back_when_the_compiler_cannot_report(program, monkeypatch):
     _observed_program(program)
     monkeypatch.setattr(_ObjectCache, "observable", lambda self, command: False)
@@ -542,6 +549,7 @@ def test_observed_compile_falls_back_when_the_compiler_cannot_report(program, mo
     assert output == "41\n" and report.units[0].preprocessing_status == "ordinary" and program.preprocessed() == 2
 
 
+@pytest.mark.parametrize("program", ["observed"], indirect=True)
 def test_failed_observed_compile_reports_the_units_own_command(program):
     _observed_program(program)
     program.source.write_text("int main(void) { return missing; }\n")
