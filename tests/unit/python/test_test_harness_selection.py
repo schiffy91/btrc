@@ -346,3 +346,28 @@ def test_every_other_tier_keeps_the_whole_selection(tmp_path: Path) -> None:
     result = _run_tiered_suite(tmp_path, "--collect-only")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "9 tests collected" in result.stdout and "deselected" not in result.stdout
+
+
+def test_unit_partitions_keep_modules_whole_and_cover_each_test_once(tmp_path: Path) -> None:
+    files = [f"test_module_{i}.py" for i in range(24)]
+    for name in files:
+        (tmp_path / name).write_text("def test_one(): pass\ndef test_two(): pass\n")
+
+    def selection(*options):
+        result = _run_tiered_suite(tmp_path, "--collect-only", *files, *options)
+        assert result.returncode == 0, result.stdout + result.stderr
+        return [line for line in result.stdout.splitlines() if line.startswith("test_") and "::" in line]
+
+    full = selection()
+    assert len(full) == 9 + 2 * len(files)
+    parts = [selection(f"--unit-partition={index}-of-3") for index in (1, 2, 3)]
+    assert sorted(test for part in parts for test in part) == sorted(full)
+    for name in [*files, "test_tiers.py"]:
+        assert sum(any(test.startswith(name + "::") for test in part) for part in parts) == 1
+
+
+@pytest.mark.parametrize("part", ["0-of-3", "4-of-3", "1", "1-of-0", "one-of-3"])
+def test_invalid_unit_partition_stops_collection(tmp_path: Path, part: str) -> None:
+    result = _run_tiered_suite(tmp_path, "--collect-only", f"--unit-partition={part}")
+    assert result.returncode == pytest.ExitCode.USAGE_ERROR
+    assert "--unit-partition" in result.stderr

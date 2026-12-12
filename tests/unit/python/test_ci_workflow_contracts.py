@@ -818,6 +818,9 @@ def test_a_pr_tier_corpus_row_reaches_pytest_through_pytest_addopts() -> None:
             "|| matrix.pytest_addopts }}"
         )
         expected = {"PYTEST_ADDOPTS": options}
+        if workflow == "macos.yml":
+            expected["UNIT_PARTITION"] = "${{ matrix.unit_partition }}"
+            expected["PYTEST_ADDOPTS"] = options.replace("matrix.shard == 'unit'", "matrix.unit_partition")
         expected["UNIT_GUI_DELEGATED"] = "${{ matrix.unit_gui_delegated }}"
         assert suite["env"] == expected, workflow
     linux = next(step for step in _parsed("ci.yml")["jobs"]["tests"]["steps"] if "matrix.target" in step.get("run", ""))
@@ -1532,6 +1535,8 @@ def test_macos_test_shards_run_the_native_suite_with_clang() -> None:
     shards = _tier_shards("macos.yml", "main")
     assert [shard for shard, _ in shards] == [
         "unit",
+        "unit-2",
+        "unit-3",
         "btrc",
         "corpus-python",
         "corpus-btrc",
@@ -1556,6 +1561,8 @@ def test_macos_test_shards_run_the_native_suite_with_clang() -> None:
             assert target == f"{linux[shard]} BTRC_CC=clang"
         elif shard.startswith("c11-"):
             assert target == f"test-c11-one C11_CC=clang C11_OPT={shard.rsplit('-', 1)[1]}", shard
+        elif shard.startswith("unit-"):
+            assert target == linux["unit"]
         else:
             assert target == linux[shard], shard
     # The unit shard is where tests/unit/debug runs, so it alone needs lldb.
@@ -1570,7 +1577,7 @@ def test_macos_test_shards_run_the_native_suite_with_clang() -> None:
     clang = _step_containing(job, "from tests.harness.runner import default_c_compiler")
     assert 'test "$selected" = clang' in clang
     debugger = _step_containing(job, "sudo /usr/sbin/DevToolsSecurity -enable")
-    assert "if: matrix.shard == 'unit'" in debugger
+    assert "if: matrix.unit_partition" in debugger
     assert _code(debugger).rstrip().endswith('/usr/sbin/DevToolsSecurity -status | grep -q "currently enabled"')
     default_shell = _step_containing(job, "if pkg-config --exists btrc-jni")
     assert "if: matrix.shard == 'unit'" in default_shell and "without_jdk and reference" in default_shell
@@ -1578,12 +1585,13 @@ def test_macos_test_shards_run_the_native_suite_with_clang() -> None:
     assert _code(suite).strip() == (
         "- run: |\n"
         "          shell=.\n"
-        '          if [ "${{ matrix.shard }}" = unit ]; then shell=.#jni; fi\n'
+        '          if [ -n "$UNIT_PARTITION" ]; then shell=.#jni; fi\n'
         '          nix develop "$shell" --command make NIX= PYTEST_WORKERS=3 '
         "BTRC_TEST_TRANSPILE_TIMEOUT=600 BTRC_TEST_RUN_TIMEOUT=60 ${{ matrix.target }}\n"
         "        env:\n"
         "          UNIT_GUI_DELEGATED: ${{ matrix.unit_gui_delegated }}\n"
-        "          PYTEST_ADDOPTS: ${{ matrix.shard == 'unit' && "
+        "          UNIT_PARTITION: ${{ matrix.unit_partition }}\n"
+        "          PYTEST_ADDOPTS: ${{ matrix.unit_partition && "
         "format('--dist=loadgroup --failure-report=build/failure-report-unit.jsonl {0}', "
         "matrix.pytest_addopts) || matrix.pytest_addopts }}"
     )
@@ -1594,10 +1602,12 @@ def test_unit_shards_preserve_partial_failures_before_final_reports() -> None:
     for workflow in ("ci", "macos"):
         steps = _parsed(f"{workflow}.yml")["jobs"]["tests"]["steps"]
         upload = next(step for step in steps if step.get("name") == "Retain partial unit failures")
-        assert upload["if"] == "always() && matrix.shard == 'unit'"
+        condition = "matrix.unit_partition" if workflow == "macos" else "matrix.shard == 'unit'"
+        shard = "${{ matrix.shard }}" if workflow == "macos" else "unit"
+        assert upload["if"] == f"always() && {condition}"
         assert upload["uses"] == UPLOAD_ARTIFACT
         assert upload["with"] == {
-            "name": f"failure-report-{workflow}-tests-unit",
+            "name": f"failure-report-{workflow}-tests-{shard}",
             "path": "build/failure-report-unit.jsonl\nbuild/failure-report-unit.progress.json\n",
             "if-no-files-found": "ignore",
             "retention-days": "14",
@@ -3141,9 +3151,9 @@ def test_each_local_job_is_its_workflow_jobs_unconditional_steps() -> None:
         expected = {"BTRC_TEST_RUNNER": "macos"} if entry.platform == "macos-arm64" else {}
         for step in steps:
             for name, value in step.get("env", {}).items():
-                if value == UNIT_ADDOPTS:
+                if value in (UNIT_ADDOPTS, UNIT_ADDOPTS.replace("matrix.shard == 'unit'", "matrix.unit_partition")):
                     addopts = "--dist=loadgroup --failure-report=build/failure-report-unit.jsonl "
-                    expected[name] = addopts if row["shard"] == "unit" else ""
+                    expected[name] = addopts if row["target"] == "test-shard-unit" else ""
                 elif match := re.fullmatch(r"\$\{\{ matrix\.([a-z_]+) \}\}", value):
                     expected[name] = row.get(match.group(1), "")
                 else:

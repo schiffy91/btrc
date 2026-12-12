@@ -12,6 +12,7 @@ classified against the runner's expected-skip manifest under
 """
 
 import contextlib
+import hashlib
 import json
 import os
 import sys
@@ -40,6 +41,10 @@ def pytest_addoption(parser):
         action="store_true",
         default=False,
         help="the fast tier: only tests that need neither the self-hosted compiler nor a display (make test-fast)",
+    )
+    parser.addoption(
+        "--unit-partition",
+        help="run one partition I-of-N of the unit suite, with 1 <= I <= N",
     )
     SkipLedger.add_options(parser)
 
@@ -99,6 +104,25 @@ def pytest_runtest_makereport(item, call):
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
     """Select the fast tier; schedule one AppKit/Linux GUI owner per worker pool (the kernel lease spans pools)."""
+    if partition := config.getoption("--unit-partition"):
+        try:
+            index, count = map(int, partition.split("-of-"))
+        except ValueError as exc:
+            raise pytest.UsageError("expected --unit-partition=I-of-N") from exc
+        if not 1 <= index <= count:
+            raise pytest.UsageError("expected 1 <= I <= N for --unit-partition=I-of-N")
+
+        # Use the repository-relative module name. Adding tests or changing a
+        # parameter cannot move a fixture or split it across workers' hosts.
+        def selected(item):
+            module = item.nodeid.partition("::")[0]
+            return int.from_bytes(hashlib.sha256(module.encode()).digest(), "big") % count == index - 1
+
+        keep, other = [], []
+        for item in items:
+            (keep if selected(item) else other).append(item)
+        items[:] = keep
+        config.hook.pytest_deselected(items=other)
     if config.getoption("--fast"):
         left_out = [item for item in items if not _in_fast_tier(item)]
         if left_out:

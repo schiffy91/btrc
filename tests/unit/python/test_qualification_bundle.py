@@ -209,6 +209,8 @@ def test_the_main_tier_is_the_full_matrix_and_extended_and_release_contain_it() 
     ]
     assert list(_rows(macos, "tests")) == [
         "unit",
+        "unit-2",
+        "unit-3",
         "btrc",
         "corpus-python",
         "corpus-btrc",
@@ -309,7 +311,7 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
     macos = manifest.plan("macos.yml", "pr", ["src/stdlib/UI/Native/MacOS/MacOSWindow.btrc"])
     assert macos["jobs"] == ["native-bundle", "tests", "macos-e40"]
     assert list(_rows(macos, "native-bundle")) == ["macos-arm64"]
-    assert list(_rows(macos, "tests")) == ["unit"]
+    assert list(_rows(macos, "tests")) == ["unit", "unit-2", "unit-3"]
 
     windows = manifest.plan("windows.yml", "pr", ["src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc"])
     # A Windows provider also runs its native cases and corpus bundle
@@ -353,7 +355,7 @@ def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() 
     assert manifest.plan("windows.yml", "lane", ["src/devex/vscode/package.json"])["jobs"] == ["windows"]
     # A platform's expected-skip manifest is read only by that platform's skip gate.
     skips = [".github/ci/expected-skips/macos-hosted.json"]
-    assert list(_rows(manifest.plan("macos.yml", "pr", skips), "tests")) == ["unit"]
+    assert list(_rows(manifest.plan("macos.yml", "pr", skips), "tests")) == ["unit", "unit-2", "unit-3"]
     skips = [".github/ci/expected-skips/windows.json"]
     assert manifest.plan("windows.yml", "pr", skips)["jobs"] == ["windows"]
     # A push or dispatch has no change list: changed-path entries stay out.
@@ -526,7 +528,7 @@ def test_expected_reports_name_every_artifact_a_tier_leaves() -> None:
     assert "boundary-report-macos-tests-bootstrap" in expected["macos.yml/tests"]
     # Five shards and four C11 rows, each row's artifact holding its two cells' reports.
     assert len([name for name in expected["ci.yml/tests"] if name.startswith("skip-report-")]) == 9
-    assert len([name for name in expected["macos.yml/tests"] if name.startswith("skip-report-")]) == 9
+    assert len([name for name in expected["macos.yml/tests"] if name.startswith("skip-report-")]) == 11
     assert expected["ci.yml/gpu-vulkan"] == ["skip-report-ci-gpu-vulkan", "junit-ci-gpu-vulkan"]
     for workflow, lane in (("ci", "gpu-spirv"), ("macos", "gpu-metal")):
         assert expected[f"{workflow}.yml/{lane}"] == [f"skip-report-{workflow}-{lane}"]
@@ -547,6 +549,25 @@ def test_the_tiers_command_prints_one_line_of_json(tmp_path: Path, capsys: pytes
     assert "ci.yml main: 10 job(s), 18 matrix row(s)" in capsys.readouterr().out
     assert tiers_main(["--workflow", "ci.yml"]) == 2
     assert tiers_main(["--workflow", "ci.yml", "--tier", "nightly"]) == 2
+
+
+@pytest.mark.parametrize("damage", ["missing", "duplicate", "wrong-count"])
+def test_macos_unit_partitions_must_cover_the_suite(damage):
+    manifest = _manifest()
+    tests = _rows(manifest.plan("macos.yml", "main"), "tests")
+    units = [row for row in tests.values() if row["target"] == "test-shard-unit"]
+    assert [row["unit_partition"] for row in units] == ["1-of-3", "2-of-3", "3-of-3"]
+    assert all(row["unit_gui_delegated"] == "1" for row in units)
+    broken = []
+    for shard in manifest.shards:
+        if shard.job == "macos.yml/tests" and shard.row.get("unit_partition") == "2-of-3":
+            if damage == "missing":
+                continue
+            part = "1-of-3" if damage == "duplicate" else "2-of-4"
+            shard = replace(shard, row={**shard.row, "unit_partition": part})
+        broken.append(shard)
+    with pytest.raises(TierManifestError, match="macOS unit partitions"):
+        replace(manifest, shards=tuple(broken)).plan("macos.yml", "main")
 
 
 @pytest.mark.parametrize(

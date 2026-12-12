@@ -296,8 +296,8 @@ jobs:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'tests')
     runs-on: macos-15
-    # Hosted macOS runners have three cores, and the unit shard carries the
-    # native-interop cases Linux skips.
+    # Three module partitions share the suite, including the native interop
+    # tests Linux skips. Each hosted runner has three cores.
     timeout-minutes: 240
     strategy:
       fail-fast: false
@@ -344,7 +344,7 @@ jobs:
       # The unit shard runs tests/unit/debug, whose DAP session launches an
       # inferior under lldb. macOS refuses that without developer mode.
       - name: Allow lldb to debug test inferiors
-        if: matrix.shard == 'unit'
+        if: matrix.unit_partition
         run: |
           if ! /usr/sbin/DevToolsSecurity -status | grep -q "currently enabled"; then
             sudo /usr/sbin/DevToolsSecurity -enable
@@ -363,11 +363,12 @@ jobs:
           '
       - run: |
           shell=.
-          if [ "${{ matrix.shard }}" = unit ]; then shell=.#jni; fi
+          if [ -n "$UNIT_PARTITION" ]; then shell=.#jni; fi
           nix develop "$shell" --command make NIX= PYTEST_WORKERS=3 BTRC_TEST_TRANSPILE_TIMEOUT=600 BTRC_TEST_RUN_TIMEOUT=60 ${{ matrix.target }}
         env:
           UNIT_GUI_DELEGATED: ${{ matrix.unit_gui_delegated }}
-          PYTEST_ADDOPTS: ${{ matrix.shard == 'unit' && format('--dist=loadgroup --failure-report=build/failure-report-unit.jsonl {0}', matrix.pytest_addopts) || matrix.pytest_addopts }}
+          UNIT_PARTITION: ${{ matrix.unit_partition }}
+          PYTEST_ADDOPTS: ${{ matrix.unit_partition && format('--dist=loadgroup --failure-report=build/failure-report-unit.jsonl {0}', matrix.pytest_addopts) || matrix.pytest_addopts }}
 
       - name: Recheck native reader prerequisites
         if: always()
@@ -386,10 +387,10 @@ jobs:
 
       # Keep failures even when pytest never reaches its final summary.
       - name: Retain partial unit failures
-        if: always() && matrix.shard == 'unit'
+        if: always() && matrix.unit_partition
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: failure-report-macos-tests-unit
+          name: failure-report-macos-tests-${{ matrix.shard }}
           path: |
             build/failure-report-unit.jsonl
             build/failure-report-unit.progress.json

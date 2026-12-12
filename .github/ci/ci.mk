@@ -202,7 +202,7 @@ SHARD_BTRCC := env BTRC_TEST_BTRCC="$(abspath $(TEST_BTRCC))"
 
 test-shard-unit: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) $(PYTEST) tests/ \
-		--ignore=tests/unit/btrc --ignore=tests/harness/runner.py --ignore=tests/targets --skip-report=build/skip-report-unit.json $(UNIT_GUI_ARGS) $(PYTEST_ARGS) -m "not e40_qualification"
+		--ignore=tests/unit/btrc --ignore=tests/harness/runner.py --ignore=tests/targets --skip-report=build/skip-report-unit.json $(UNIT_GUI_ARGS) $(if $(UNIT_PARTITION),--unit-partition=$(UNIT_PARTITION)) $(PYTEST_ARGS) -m "not e40_qualification"
 	$(NIX) $(SKIP_GATE) build/skip-report-unit.json
 
 # The planner delegates only to complete required platform partitions and

@@ -223,7 +223,7 @@ def test_the_tier_model_names_a_local_jobs_platform():
 
 def test_local_jobs_are_named_as_github_shows_them_and_run_through_the_clone():
     entries = LOCAL.entries()
-    assert len(entries) == len({entry.context for entry in entries}) == 23
+    assert len(entries) == len({entry.context for entry in entries}) == 25
     by_name = {entry.name: entry for entry in entries}
     # A job without a matrix is one local job, named as the job is.
     check = by_name["CI / vm-test"]

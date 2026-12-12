@@ -548,9 +548,30 @@ job = "macos.yml/native-bundle"
 target = "macos-x64"
 tiers = ["main", "extended", "release"]
 
+# Keep each module and its fixtures on one runner. The planner checks the
+# whole set before any unit partition can run.
 [[shards]]
 job = "macos.yml/tests"
 shard = "unit"
+unit_partition = "1-of-3"
+target = "test-shard-unit"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr"]
+changed_paths = ["**/MacOS/**", "**/*.m", "src/compiler/native_readers/NativeHeaderReader.cpp", "tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
+
+[[shards]]
+job = "macos.yml/tests"
+shard = "unit-2"
+unit_partition = "2-of-3"
+target = "test-shard-unit"
+tiers = ["main", "extended", "release"]
+changed_tiers = ["pr"]
+changed_paths = ["**/MacOS/**", "**/*.m", "src/compiler/native_readers/NativeHeaderReader.cpp", "tests/native/**", ".github/ci/expected-skips/macos-hosted.json"]
+
+[[shards]]
+job = "macos.yml/tests"
+shard = "unit-3"
+unit_partition = "3-of-3"
 target = "test-shard-unit"
 tiers = ["main", "extended", "release"]
 changed_tiers = ["pr"]
