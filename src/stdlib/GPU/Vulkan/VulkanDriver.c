@@ -1557,7 +1557,17 @@ static bool bvk_import_plane(BtrcGpuTexture* texture, int fd, VkImageAspectFlagB
         bvk_fail(error, BTRC_GPU_UNSUPPORTED, "Vulkan: no memory type of device '%s' holds this DMA-BUF", device->info.name);
         return false;
     }
+    /* A unit that fixed its feature macros before this file (strict C11
+     * includes first) lacks the POSIX 2008 F_DUPFD_CLOEXEC. */
+#if defined(F_DUPFD_CLOEXEC)
     int copy = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+#else
+    int copy = fcntl(fd, F_DUPFD, 0);
+    if (copy >= 0 && fcntl(copy, F_SETFD, FD_CLOEXEC) != 0) {
+        close(copy);
+        copy = -1;
+    }
+#endif
     if (copy < 0) {
         bvk_fail(error, BTRC_GPU_INTERNAL, "Vulkan: cannot duplicate a DMA-BUF descriptor");
         return false;
