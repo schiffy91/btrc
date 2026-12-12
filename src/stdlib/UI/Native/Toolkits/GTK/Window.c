@@ -1090,15 +1090,27 @@ int btrcShimAutomationTextFocused(unsigned int window) {
 	return focus != NULL && (GTK_IS_TEXT(focus) || GTK_IS_TEXT_VIEW(focus) || gtk_widget_get_ancestor(focus, GTK_TYPE_ENTRY) != NULL) ? 1 : 0;
 }
 
-/* Input a driver injects is queued as the shim's own events: it reaches
- * BTRC's views, not GTK's widgets. */
+/* Queue input for the views BTRC draws. Native buttons handle their own
+ * activation, just as they do when a user presses them. */
 static bool injected(void* context, const BtrcShimEvent* event, const char* text) {
 	(void)context;
 	return btrcGtkPush(event, text);
 }
 
 bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
-	return btrcGtkWindowWithId(windowId) != NULL && btrcShimEmitClickEvents(injected, NULL, windowId, x, y, button, clickCount);
+	BtrcShimWindow* window = btrcGtkWindowWithId(windowId);
+	if (window == NULL) { return false; }
+	if (btrcShimMapDriverButton(button) == 1u) {
+		btrcGtkCanvasSettle(window->content);
+		GtkWidget* hit = gtk_widget_pick(window->content, x, y, GTK_PICK_INSENSITIVE);
+		for (; hit != NULL && hit != window->content; hit = gtk_widget_get_parent(hit)) {
+			if (GTK_IS_BUTTON(hit)) {
+				if (gtk_widget_is_sensitive(hit)) { gtk_widget_activate(hit); }
+				return true;
+			}
+		}
+	}
+	return btrcShimEmitClickEvents(injected, NULL, windowId, x, y, button, clickCount);
 }
 
 bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {

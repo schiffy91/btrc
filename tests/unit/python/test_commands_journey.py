@@ -147,8 +147,20 @@ def _calls(journal: dict) -> list[tuple[str, dict, str, str]]:
     return [(entry["name"], entry["args"], entry["source"], entry["outcome"]) for entry in journal["entries"]]
 
 
-def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None:  # noqa: F811
-    by_command = App(notes)
+def test_notes_journey_matches_through_commands_and_input(notes: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    if sys.platform != "linux":
+        _notes_journey(notes)
+        return
+    # A native button handles its own activation. Exercise each toolkit
+    # built alongside this program as well as the linked-in Wayland views.
+    for toolkit in ("wayland", "gtk", "qt"):
+        if toolkit == "wayland" or notes.with_name(f"libbtrc-toolkit-{toolkit}.so").is_file():
+            monkeypatch.setenv("BTRC_UI_TOOLKIT", toolkit)
+            _notes_journey(notes)
+
+
+def _notes_journey(executable: Path) -> None:
+    by_command = App(executable)
     try:
         channel = by_command.channel
         refused = channel.call("revision", token=None)
@@ -184,7 +196,7 @@ def test_notes_journey_matches_through_commands_and_input(notes: Path) -> None: 
         if by_command.process.poll() is None:
             by_command.process.kill()
 
-    by_input = App(notes)
+    by_input = App(executable)
     try:
         channel = by_input.channel
         button = _button(channel.call("inspect")["windows"], "Add Note")

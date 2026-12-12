@@ -24,6 +24,7 @@
 #include <QtGui/QScreen>
 #include <QtGui/QStyleHints>
 #include <QtGui/QWindow>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QAbstractSpinBox>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
@@ -986,15 +987,26 @@ int btrcShimAutomationTextFocused(unsigned int window) {
 	return qobject_cast<QLineEdit*>(focus) != nullptr || qobject_cast<QTextEdit*>(focus) != nullptr || qobject_cast<QPlainTextEdit*>(focus) != nullptr || qobject_cast<QAbstractSpinBox*>(focus) != nullptr ? 1 : 0;
 }
 
-/* Input a driver injects is queued as the shim's own events: it reaches
- * BTRC's views, not Qt's widgets. */
+/* Queue input for the views BTRC draws. Native buttons handle their own
+ * activation, just as they do when a user presses them. */
 static bool injected(void* context, const BtrcShimEvent* event, const char* text) {
 	(void)context;
 	return btrcQtPush(*event, text);
 }
 
 bool btrcShimInjectClick(unsigned int windowId, double x, double y, int button, int clickCount) {
-	return btrcQtWindowWithId(windowId) != nullptr && btrcShimEmitClickEvents(injected, nullptr, windowId, x, y, button, clickCount);
+	BtrcShimWindow* window = btrcQtWindowWithId(windowId);
+	if (window == nullptr) { return false; }
+	if (btrcShimMapDriverButton(button) == 1u && QRectF(window->content->rect()).contains(x, y)) {
+		QWidget* hit = window->content->childAt((int)x, (int)y);
+		for (; hit != nullptr && hit != window->content; hit = hit->parentWidget()) {
+			if (auto* target = qobject_cast<QAbstractButton*>(hit)) {
+				target->click();
+				return true;
+			}
+		}
+	}
+	return btrcShimEmitClickEvents(injected, nullptr, windowId, x, y, button, clickCount);
 }
 
 bool btrcShimInjectDrag(unsigned int windowId, double fromX, double fromY, double toX, double toY, int steps) {
