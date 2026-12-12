@@ -1523,6 +1523,19 @@ the package defaults. A cross build supplies the target's triple and sysroot
 the same way; a binding whose header includes no SDK header reads identically
 from an empty sysroot directory, which is how the native-package example's
 macOS and Windows plans are proven from any host. A raw standalone compiler still requires configuration.
+
+Without `BTRC_NATIVE_HEADER_READER`, both compilers answer each read from the
+owning package's `btrc.headers`, a generated file beside its `btrc.toml` (the
+reader's semantics per binding, target triple and reader arguments, with paths
+spelled relative to the package and the sysroot as `${sysroot}`). An entry
+applies only while the header's text (line endings aside) has the recorded
+SHA-256 and the compile passes the recorded arguments, so the target, sysroot
+and triple variables are not needed then. `make native-headers` rewrites the
+stdlib's files with a reader for the targets whose pinned sysroots the host has
+(`linux-x86_64`, `windows-aarch64`, `windows-x86_64`); `make generated-check`
+runs `native-headers-check`, which recomputes every entry's key and, where the
+host has the sysroot, compares the reader's answer. A target without an entry
+still needs a reader.
 `btrcc` also requires `--target OS-ARCH` when a reached stdlib module imports
 native headers, even without a project manifest. Omitting it is an error, not
 permission to drop target-scoped bindings and use approximate hosted declarations.

@@ -735,17 +735,12 @@ class NativeLinkPlan:
             if binding.selected_for(self.target)
         )
 
-    def require_resolved_bindings(self) -> None:
-        if self.bindings:
-            binding = self.bindings[0]
-            raise IncludeResolutionError(
-                f"native binding for module {binding.module!r} requires BTRC_NATIVE_HEADER_READER for typed header imports"
-            )
-
     def input_paths(self) -> tuple[str, ...]:
         """Known package/native inputs that generated output must not replace."""
         paths = {
-            os.path.join(package.root, filename) for package in self.packages for filename in ("btrc.toml", "btrc.lock")
+            os.path.join(package.root, filename)
+            for package in self.packages
+            for filename in ("btrc.toml", "btrc.lock", "btrc.headers")
         }
         paths.update(
             item.value

@@ -440,6 +440,93 @@ class NativeHeaderSession:
             return None
 
 
+class NativeHeaderDescriptions:
+    """The header reader's committed answers, for compiles without a reader.
+
+    Each package keeps btrc.headers beside its btrc.toml: one entry per typed
+    header binding, target triple and reader argument list, holding the
+    reader's semantics document. An entry answers a read only while its header
+    text (line endings aside) hashes the same and the compile would pass the
+    same arguments, spelled relative to the package root with the sysroot as
+    ${sysroot}. `python3 -m src.compiler.codegen.main native-headers` writes the
+    files on a host with a reader; `native-headers-check` regenerates and diffs
+    them. The self-hosted compiler's FeNativeHeaderDescriptions reads them
+    the same way.
+    """
+
+    FILENAME: ClassVar[str] = "btrc.headers"
+    SCHEMA: ClassVar[str] = "btrc.native-headers.v1"
+    SYSROOT: ClassVar[str] = "${sysroot}"
+
+    def __init__(self):
+        self._files: dict[str, list[dict]] = {}
+
+    @staticmethod
+    def slashes(path: str) -> str:
+        return path.replace("\\", "/")
+
+    @classmethod
+    def relative(cls, path: str, root: str) -> str:
+        return cls.slashes(path).replace(cls.slashes(root).rstrip("/") + "/", "")
+
+    @classmethod
+    def arguments(cls, arguments, root: str, sysroot: str) -> list[str]:
+        """The reader's arguments after its own path, independent of the checkout and sysroot."""
+        result = []
+        for argument in arguments:
+            text = cls.slashes(argument)
+            if sysroot:
+                text = text.replace(cls.slashes(sysroot), cls.SYSROOT)
+            result.append(cls.relative(text, root))
+        return result
+
+    @staticmethod
+    def header_digest(path: str) -> str:
+        with open(path, "rb") as stream:
+            text = stream.read().decode("utf-8", errors="surrogateescape").replace("\r\n", "\n")
+        return hashlib.sha256(text.encode("utf-8", errors="surrogateescape")).hexdigest()
+
+    def entries(self, root: str) -> list[dict]:
+        if root not in self._files:
+            path = os.path.join(root, self.FILENAME)
+            entries = []
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as stream:
+                    document = json.load(stream)
+                if not isinstance(document, dict) or document.get("schema") != self.SCHEMA:
+                    raise NativeImportError(f"{path}: expected a {self.SCHEMA} document")
+                entries = document.get("entries")
+                if not isinstance(entries, list):
+                    raise NativeImportError(f"{path}: entries must be a list")
+            self._files[root] = entries
+        return self._files[root]
+
+    @classmethod
+    def missing(cls, target: str) -> str:
+        return (
+            f"typed header imports for {target} need BTRC_NATIVE_HEADER_READER or a {cls.FILENAME} entry "
+            "(make native-headers)"
+        )
+
+    def semantics(self, binding, root: str, target: str, arguments: list[str]) -> str | None:
+        """The recorded answer; None when no entry names this module and target."""
+        module = self.relative(binding.module, root)
+        digest = self.header_digest(binding.header)
+        stale = False
+        for entry in self.entries(root):
+            if entry.get("module") != module or entry.get("target") != target:
+                continue
+            if entry.get("header") == digest and entry.get("arguments") == arguments:
+                return entry["semantics"]
+            stale = True
+        if stale:
+            raise NativeImportError(
+                f"{self.FILENAME} does not match this header or its arguments for {target}; "
+                "regenerate it with a header reader (make native-headers) or set BTRC_NATIVE_HEADER_READER"
+            )
+        return None
+
+
 @dataclass(frozen=True)
 class NativeImportResolution:
     """Validated declarations and identity of the native inputs actually consumed."""
@@ -522,9 +609,14 @@ class NativeDeclarationImporter:
             for candidate in plan.bindings
         )
         reader = os.environ.get("BTRC_NATIVE_HEADER_READER")
-        if not reader:
-            plan.require_resolved_bindings()
-        reader_identity = self._reader_identity(reader)
+        row = plan.target.row
+        # The reader reads for the row BTRC_NATIVE_TARGET names (or one of its
+        # aliases; it always receives the row's canonical cc1 triple). Without
+        # a reader for this row, each package's btrc.headers answers the reads.
+        configured = bool(reader) and os.environ.get("BTRC_NATIVE_TARGET", "") in (row.triple, *row.triple_aliases)
+        reader_identity = (
+            self._reader_identity(reader) if configured else ("described", NativeHeaderDescriptions.SCHEMA)
+        )
         environment = {name: value for name, value in os.environ.items() if name not in self.SCRATCH_ENVIRONMENT}
         fingerprint = hashlib.sha256(b"btrc-native-resolution-v3\0")
         fingerprint.update(
@@ -534,20 +626,18 @@ class NativeDeclarationImporter:
                 separators=(",", ":"),
             ).encode("utf-8", errors="surrogatepass")
         )
-        # The row names the triple; BTRC_NATIVE_TARGET must spell it or one of
-        # its aliases. The reader always receives, and reports, the row's
-        # canonical cc1 triple.
-        row = plan.target.row
         self._state.pointer_bits = row.sizeof_pointer * 8
-        if os.environ.get("BTRC_NATIVE_TARGET", "") not in (row.triple, *row.triple_aliases):
-            raise IncludeResolutionError(f"native imports for {row.label} require BTRC_NATIVE_TARGET {row.triple}")
         target = row.triple
-        sysroot = os.environ.get("BTRC_NATIVE_SYSROOT", "")
-        sysroot_identity = NativeSysroot(row, sysroot).validate()
+        if configured:
+            sysroot = os.environ.get("BTRC_NATIVE_SYSROOT", "")
+            sysroot_identity = NativeSysroot(row, sysroot).validate()
+            reads = self._read_headers(plan, reader, target, sysroot, environment, use_cache=use_cache)
+        else:
+            sysroot_identity = ""
+            missing = f"native imports for {row.label} require BTRC_NATIVE_TARGET {row.triple}" if reader else None
+            reads = self._described_headers(plan, target, missing)
         fingerprint.update(f"sysroot\0{sysroot_identity}\0".encode())
-        for binding, arguments, semantics in self._read_headers(
-            plan, reader, target, sysroot, environment, use_cache=use_cache
-        ):
+        for binding, arguments, semantics in reads:
             self._state.borrows = set(binding.read_only_borrows)
             self._state.realtime = set(binding.realtime_safe)
             self._state.callbacks = {callback.parameter: callback for callback in binding.callbacks}
@@ -687,7 +777,7 @@ class NativeDeclarationImporter:
         identity = (
             fingerprint.hexdigest()
             if reader_identity is not None
-            and self._reader_identity(reader) == reader_identity
+            and (not configured or self._reader_identity(reader) == reader_identity)
             and (
                 not java_bindings
                 or (
@@ -805,6 +895,29 @@ class NativeDeclarationImporter:
             except (OSError, UnicodeError, subprocess.TimeoutExpired, NativeImportError) as error:
                 raise IncludeResolutionError(f"{binding.module}: {error}") from error
             yield binding, arguments, source
+
+    def _described_headers(self, plan, target, missing):
+        """Answer each header read from the owning package's btrc.headers, in binding order.
+
+        `missing` is the error for a read no entry answers when a reader is
+        set for another target; without one, the error names the file."""
+        descriptions = NativeHeaderDescriptions()
+        roots = {package.name: package.root for package in plan.packages}
+        for binding in plan.bindings:
+            if binding.language == "java":
+                continue
+            root = roots[binding.package]
+            try:
+                command = self._reader_arguments(binding, plan, "", target, NativeHeaderDescriptions.SYSROOT)
+                arguments = NativeHeaderDescriptions.arguments(command[1:], root, "")
+                semantics = descriptions.semantics(binding, root, target, arguments)
+            except (OSError, ValueError, NativeImportError) as error:
+                raise IncludeResolutionError(f"{binding.module}: {error}") from error
+            if semantics is None:
+                if missing:
+                    raise IncludeResolutionError(missing)
+                raise IncludeResolutionError(f"{binding.module}: {NativeHeaderDescriptions.missing(target)}")
+            yield binding, arguments, semantics
 
     def _reader_arguments(self, binding, plan, reader, target, sysroot):
         if binding.language not in ("c", "objective-c", "c++"):

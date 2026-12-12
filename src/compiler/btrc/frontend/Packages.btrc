@@ -3277,6 +3277,7 @@ class FeNativeLinkPlan {
 		for package in self.packages {
 			paths.put(PathTools.join(package.root, "btrc.toml"), true);
 			paths.put(PathTools.join(package.root, "btrc.lock"), true);
+			paths.put(PathTools.join(package.root, "btrc.headers"), true);
 			for binding in package.bindings {
 				/* A Java binding reads class files through the Java class reader, not a header. */
 				if (binding.selectedFor(self.target) && binding.language != "java") { paths.put(binding.header, true); }
@@ -3315,11 +3316,6 @@ class FeNativeLinkPlan {
 		}
 		bindings.sortBy((FeNativeBinding left, FeNativeBinding right) => Strings.lessThan(left.sortKey(), right.sortKey()));
 		return bindings;
-	}
-
-	public void requireResolvedBindings() {
-		Vector<FeNativeBinding> bindings = self.bindingImports();
-		if (bindings.length > 0) { FePackageFailure.fail(f"native binding for module '{bindings.get(0).module}' requires BTRC_NATIVE_HEADER_READER for typed header imports"); }
 	}
 
 	/* The packages whose root owns one of the program's sources: the deepest

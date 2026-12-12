@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from .builtins import BuiltinCatalogGenerator
 from .gpu import GpuCatalogGenerator, GpuManifest
 from .hosted_abi import HostedAbiCatalogGenerator, HostedAbiManifest, HostedAbiPlatformSection, TargetManifest
 from .intrinsic_effects import IntrinsicEffectManifest
+from .native_headers import NativeHeaderDescriptionSet
 from .runtime import RuntimeCatalogGenerator, RuntimeManifest
 from .stdlib_symbols import StdlibSymbolIndexGenerator
 from .textmate import TextMateGrammarGenerator
@@ -45,6 +47,8 @@ class CompilerCodegenCommand:
                 "boundary-capture",
                 "boundary-check",
                 "fold-platform",
+                "native-headers",
+                "native-headers-check",
             ),
         )
         parser.add_argument("source", nargs="?")
@@ -165,6 +169,8 @@ class CompilerCodegenCommand:
                 parser.error(f"{arguments.operation} does not accept boundary gate options")
             if arguments.source is not None:
                 parser.error(f"{arguments.operation} does not accept SOURCE")
+            if arguments.operation in {"native-headers", "native-headers-check"}:
+                return self._native_headers(arguments.operation == "native-headers")
             if arguments.operation == "fold-platform":
                 self._fold_platform(
                     arguments.fragment, placements["family"], placements["parent"], tuple(arguments.remove)
@@ -179,6 +185,24 @@ class CompilerCodegenCommand:
             sys.stderr.write(f"compiler-codegen: {error}\n")
             return 1
         return 0
+
+    def _native_headers(self, write: bool) -> int:
+        """Write or check each stdlib package's btrc.headers (src/compiler/codegen/native_headers.py)."""
+        reader = os.environ.get("BTRC_NATIVE_HEADER_READER") or None
+        descriptions = NativeHeaderDescriptionSet(self._repository_root)
+        if write:
+            if reader is None:
+                sys.stderr.write("compiler-codegen: native-headers needs BTRC_NATIVE_HEADER_READER\n")
+                return 1
+            for path in descriptions.generate(reader):
+                print(f"wrote {os.path.relpath(path, self._repository_root)}")
+            return 0
+        problems = descriptions.check(reader)
+        for problem in problems:
+            sys.stderr.write(f"compiler-codegen: {problem}\n")
+        if problems:
+            sys.stderr.write("compiler-codegen: run `make native-headers` with a header reader\n")
+        return 1 if problems else 0
 
     def _fold_platform(
         self,

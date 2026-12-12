@@ -1,6 +1,6 @@
 .PHONY: all help build btrcc btrcc-dist package gpu btrcc-test \
         test test-suite test-fast test-nightly test-e40 test-boundaries test-c11 bootstrap \
-        lint format format-check generate generated-check compiler-codegen-check \
+        lint format format-check generate generated-check compiler-codegen-check native-headers native-headers-check \
         bench docs lsp-catalog extension linux-ci devcontainer clean
 
 # The targets `make help` lists are the canonical ones, and each is defined in
@@ -341,7 +341,13 @@ generate: ## Regenerate compiler and devex data from the shared specs
 compiler-codegen-check:
 	$(NIX) python3 -m src.compiler.codegen.main check
 
-generated-check: compiler-codegen-check ## Check every committed generated source without modifying it
+native-headers: ## Rewrite each stdlib package's btrc.headers with the header reader
+	$(NIX) python3 -m src.compiler.codegen.main native-headers
+
+native-headers-check:
+	$(NIX) python3 -m src.compiler.codegen.main native-headers-check
+
+generated-check: compiler-codegen-check native-headers-check ## Check every committed generated source without modifying it
 
 lint: generated-check stdlib-dependencies ## Run generated-policy checks, the stdlib dependency rule and ruff linter
 	$(NIX) ruff check --config $(PYPROJECT) $(PYTHON_PATHS)
