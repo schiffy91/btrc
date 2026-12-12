@@ -1,4 +1,4 @@
-btrc-symbols 1 c425d2e9-5993838-405
+btrc-symbols 1 23d4bb3f-6016729-406
 ACCESSIBLE_ACTION_CANCEL	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_DECREMENT	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_FOCUS	UI/Native/AccessibilityTree.btrc
@@ -2044,6 +2044,12 @@ REALTIME_CLIP_TRANSPORT_NOT_FOUND	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OK	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_OUT_OF_MEMORY	Media/Transport/RealtimeClipTransport.btrc
 REALTIME_CLIP_TRANSPORT_WRONG_STATE	Media/Transport/RealtimeClipTransport.btrc
+REALTIME_RUN_COMPLETE	Media/Realtime/RealtimeWorkerPool.btrc
+REALTIME_RUN_INVALID	Media/Realtime/RealtimeWorkerPool.btrc
+REALTIME_RUN_TIMED_OUT	Media/Realtime/RealtimeWorkerPool.btrc
+REALTIME_WORKGROUP_DEVICE	Media/Realtime/RealtimeWorkerPool.btrc
+REALTIME_WORKGROUP_INTERVAL	Media/Realtime/RealtimeWorkerPool.btrc
+REALTIME_WORKGROUP_NONE	Media/Realtime/RealtimeWorkerPool.btrc
 RENAME_NO_REPLACE_DESTINATION_EXISTS	System/FileSystem/FileSystem.btrc
 RENAME_NO_REPLACE_DIFFERENT_FILE_SYSTEMS	System/FileSystem/FileSystem.btrc
 RENAME_NO_REPLACE_RENAMED	System/FileSystem/FileSystem.btrc
@@ -2111,6 +2117,15 @@ RealtimeFrameRate	Media/Realtime/RealtimeClock.btrc
 RealtimePlaybackLoop	Media/Transport/RealtimeClipTransport.btrc
 RealtimePlaybackSpeed	Media/Realtime/RealtimeClock.btrc
 RealtimePlaybackVolume	Media/Transport/RealtimeClipTransport.btrc
+RealtimeRunStatus	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeTask	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeTaskGraph	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeTaskGraphView	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeThreads	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeWorkerPool	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeWorkerPoolView	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeWorkers	Media/Realtime/RealtimeWorkerPool.btrc
+RealtimeWorkgroup	Media/Realtime/RealtimeWorkerPool.btrc
 ReduceSettings	ML/Kernels.btrc
 Regex	Core/Text/Regex.btrc
 RegularFileSnapshot	System/FileSystem/FileSystemHandles.btrc
