@@ -77,7 +77,7 @@ class ShellJourney implements IApplicationWork {
 	}
 
 	public void run() {
-		Expect.isTrue(self._stepClock.elapsed() < 20.0f);
+		if (self._stepClock.elapsed() >= 20.0f) { throw f"Native shell stalled at step {self._step}"; }
 		if (self._restore) {
 			if (self._step < 2) {
 				if (self._step == 0) { shellProbeObserve(); }
@@ -105,7 +105,7 @@ class ShellJourney implements IApplicationWork {
 			shellProbeClick(70.0, 30.0);
 		} else if (self._step == 1) {
 			if (self.pending(shellProbeFocus() == 1)) { return; }
-			Expect.isTrue(shellProbeFocus() == 1);
+			Expect.isTrue(shellProbeFocus() == 1, "First click did not focus the draft field");
 #if defined(__APPLE__)
 			if (self._caretPhase == 0) {
 				bool ready = shellProbeCaretBegin() == 1;
@@ -125,22 +125,22 @@ class ShellJourney implements IApplicationWork {
 			shellProbeClick(70.0, 30.0);
 		} else if (self._step == 3) {
 			if (self.pending(shellProbeFocus() == 1)) { return; }
-			Expect.isTrue(shellProbeFocus() == 1);
+			Expect.isTrue(shellProbeFocus() == 1, "Draft field did not regain focus after Tab");
 			shellProbeText();
 			shellProbeEnter();
 		} else if (self._step == 4) {
 			if (self.pending(self._field.text() == "draft")) { return; }
-			Expect.isTrue(self._field.text() == "draft");
+			Expect.isTrue(self._field.text() == "draft", "Typed draft did not reach the text field");
 			shellProbeClick(320.0, 30.0);
 		} else if (self._step == 5) {
 			/* Wait for the click, then require exactly one action. */
 			if (self.pending(self._action.count >= 1)) { return; }
-			Expect.isTrue(self._action.count == 1);
+			if (self._action.count != 1) { throw f"Commit click delivered {self._action.count} actions"; }
 			if (getenv("BTRC_UI_SHELL_NO_SCROLL") != null) { self._scroll.scrollTo(120.0); }
 			else { shellProbeScroll(); }
 		} else if (self._step == 6) {
 			if (self.pending(self._scroll.scrollOffset() > 0.0)) { return; }
-			Expect.isTrue(self._scroll.scrollOffset() > 0.0);
+			Expect.isTrue(self._scroll.scrollOffset() > 0.0, "Wheel did not move the viewport");
 			self.anchor = self._scroll.scrollOffset();
 			self.draft = self._field.text();
 		} else if (self._step == 7) {
@@ -156,7 +156,7 @@ class ShellJourney implements IApplicationWork {
 				if (self._readback == null) {
 					self._readback = self._gpu.readback();
 					var submitted = self._readback;
-					Expect.isTrue(submitted != null && submitted.submit());
+					Expect.isTrue(submitted != null && submitted.submit(), "GPU readback submission failed");
 				}
 				var readback = self._readback;
 				if (readback == null) { throw "Missing GPU readback"; }
@@ -166,7 +166,9 @@ class ShellJourney implements IApplicationWork {
 				} else {
 					var pixels = readback.takeImage();
 					var pixel = pixels.pixel(0, 0);
-					Expect.isTrue(pixel.red == 0 && pixel.green >= 127 && pixel.green <= 128 && pixel.blue == 255);
+					if (pixel.red != 0 || pixel.green < 127 || pixel.green > 128 || pixel.blue != 255) {
+						throw f"Unexpected GPU pixel {(int)pixel.red}, {(int)pixel.green}, {(int)pixel.blue}";
+					}
 					self.frame = true;
 				}
 			}
@@ -177,13 +179,13 @@ class ShellJourney implements IApplicationWork {
 			}
 		} else if (self._step == 8) {
 			/* Dirty draft remains present when the native close arrives. */
-			Expect.isTrue(self._field.text() == "draft");
+			Expect.isTrue(self._field.text() == "draft", "Draft changed before the close request");
 			shellProbeClose();
 		} else {
 			/* The native close, like injected input, can land after the next
 			 * tick (a Wayland session under the sanitizers); wait within the budget. */
 			if (self.pending(!self._window.isOpen())) { return; }
-			Expect.isTrue(!self._window.isOpen());
+			Expect.isTrue(!self._window.isOpen(), "Native close did not close the window");
 			self.done = true;
 			GUI.requestQuit();
 			return;
@@ -235,13 +237,14 @@ int main(int argc, char** argv) {
 		var journey = ShellJourney(window, field, scroll, gpu, action, restore);
 		GUI.post(journey);
 		GUI.run();
-		Expect.isTrue(journey.done && !window.isOpen() && !root.isOpen() && !field.isOpen() && !gpu.isOpen());
-		for label in labels { Expect.isTrue(!label.isOpen()); }
-		Expect.isTrue(!button.isOpen() && !scroll.isOpen());
+		Expect.isTrue(journey.done, "Application exited before the native shell journey finished");
+		Expect.isTrue(!window.isOpen() && !root.isOpen() && !field.isOpen() && !gpu.isOpen(), "A window or view survived close");
+		for label in labels { Expect.isTrue(!label.isOpen(), "Scroll label survived close"); }
+		Expect.isTrue(!button.isOpen() && !scroll.isOpen(), "Button or scroll view survived close");
 		liveRegistrations = registration.isOpen() ? 1 : 0;
-		Expect.isTrue(liveRegistrations == 0);
-		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(liveRegistrations == 0, "Button registration survived close");
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE, "Callback scope failed to close");
+		Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE, "GUI failed to close");
 		shellProbeDrain();
 		nativeHandles = shellProbeNativeCount();
 		privateHandles = shellProbePrivateCount();
