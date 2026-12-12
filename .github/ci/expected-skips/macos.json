@@ -5,6 +5,34 @@
   "description": "The acceptance Mac (the owner's M1 Max): `make test` inside `nix develop`. Hosted CI runners use macos-hosted.json instead. The Mac's `make test` inside `nix develop`, classified from the 1cadaf4 record (172 skips) on 2026-09-30. naga has no rule: the dev shell provides it from stage2/nix (e74a3cc), so a naga skip is unexpected again. lldb has no rule either: the debug adapter resolves Apple's lldb without the shell's DEVELOPER_DIR and SDKROOT (stage2/lldbenv), so on a developer-mode Mac a DAP session skip is unexpected; only developer mode being off is expected. pugixml, sqlite3 and the native compiler provider have no rule since stage4/tools-ci (88a5c36) gave the Darwin dev shells pugixml, sqlite.dev and BTRC_NATIVE_PROVIDER_CC/CXX: macOS run 36934014516 ran every C++ owner, SQLite, compiler-context, receipt and consumer case, so their skips are unexpected again.",
   "rules": [
     {
+      "id": "realtime-glibc-count",
+      "files": [
+        "tests/unit/python/test_native_realtime_pool.py"
+      ],
+      "nodes": [
+        "*::test_pool_core_allocates_nothing_while_running"
+      ],
+      "reason": "^the allocation counter replaces glibc's allocator$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "The allocation counter uses glibc hooks on Linux."
+    },
+    {
+      "id": "realtime-linux-overrun",
+      "files": [
+        "tests/unit/python/test_native_realtime_pool.py"
+      ],
+      "nodes": [
+        "*::test_pool_survives_saturated_cpus_under_a_tight_rttime"
+      ],
+      "reason": "^RLIMIT_RTTIME and SIGXCPU demotion are Linux's$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "A physical Linux host grants workers realtime priority and exercises kernel demotion. The CI container lacks that privilege."
+    },
+    {
       "id": "linux-appdir-ldd",
       "files": [
         "tests/unit/python/test_btrc_build_packaging.py"

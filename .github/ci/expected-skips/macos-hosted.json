@@ -5,6 +5,34 @@
   "description": "GitHub's hosted macos-15 runners: every macos.yml job sets BTRC_TEST_RUNNER=macos-hosted (Stage 38, CL-R-36). A hosted runner expects only platform skips (tests for another OS or toolchain) and hardware skips (a device the image lacks, covered by the acceptance Mac); tests/harness/skips.py enforces both. Classified from macOS runs 37110991739 (main, 5b57618) and 37099829848 (stage30/ci-codex-lanes, 379ab93): unit 86 and btrc 3 skips, the corpus, bootstrap and strict-C11 shards none, all of them platform. Unlike the acceptance Mac, a hosted runner has no capability or runtime-probe rule: macos.yml enables developer mode, so a DAP session skip is a defect, ThreadSanitizer starts there, and clang's ASan+UBSan runtime runs. The two hardware rules matched nothing in those runs.",
   "rules": [
     {
+      "id": "realtime-glibc-count",
+      "files": [
+        "tests/unit/python/test_native_realtime_pool.py"
+      ],
+      "nodes": [
+        "*::test_pool_core_allocates_nothing_while_running"
+      ],
+      "reason": "^the allocation counter replaces glibc's allocator$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "The allocation counter uses glibc hooks on Linux."
+    },
+    {
+      "id": "realtime-linux-overrun",
+      "files": [
+        "tests/unit/python/test_native_realtime_pool.py"
+      ],
+      "nodes": [
+        "*::test_pool_survives_saturated_cpus_under_a_tight_rttime"
+      ],
+      "reason": "^RLIMIT_RTTIME and SIGXCPU demotion are Linux's$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "A physical Linux host grants workers realtime priority and exercises kernel demotion. The CI container lacks that privilege."
+    },
+    {
       "id": "linux-appdir-ldd",
       "files": [
         "tests/unit/python/test_btrc_build_packaging.py"

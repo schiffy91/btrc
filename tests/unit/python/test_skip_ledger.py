@@ -635,7 +635,13 @@ def test_the_native_linux_manifest_qualifies_the_headless_gate_and_leaves_the_de
     native = ExpectedSkipManifest.load(MANIFEST_ROOT / "linux.json")
     container = ExpectedSkipManifest.load(MANIFEST_ROOT / "linux-devcontainer.json")
     rules = {rule.id: rule for rule in native.rules}
-    shared = {rule.id: rule for rule in container.rules if rule.id != "linux-real-desktop-session"}
+    container_only = {"linux-real-desktop-session", "realtime-scheduling"}
+    shared = {rule.id: rule for rule in container.rules if rule.id not in container_only}
+    overrun = "tests/unit/python/test_native_realtime_pool.py::test_pool_survives_saturated_cpus_under_a_tight_rttime"
+    unprivileged = "the system gave the workers no realtime scheduling, so nothing could overrun"
+    assert container.classify(overrun, unprivileged).id == "realtime-scheduling"
+    assert container.classify(overrun, "worker was not demoted") is None
+    assert native.classify(overrun, unprivileged) is None
     # The same platform, SDK and provider facts hold in and out of the container, rule for rule.
     for name, rule in shared.items():
         assert (
@@ -738,6 +744,7 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "gpu-nccl-multi-nvidia",
         "ios-simulator-bound",
         "linux-snd-aloop",
+        "realtime-scheduling",
         "linux-pulse-monitor",
         "linux-dmabuf-device",
         "linux-gpu-render-node",
