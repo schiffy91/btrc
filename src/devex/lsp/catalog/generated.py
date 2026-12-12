@@ -1348,6 +1348,17 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("tryCopyBetween", "bool", "method", (("struct OwnedBufferStorage*", "destination"), ("size_t", "expectedValueSize"), ("size_t", "destinationIndex"), ("struct OwnedBufferStorage*", "source"), ("size_t", "sourceIndex"), ("size_t", "elementCount"),), "Copies elements from one buffer to another, or within one buffer."),
         BuiltinMemberSpec("close", "void", "method", (("struct OwnedBufferStorage**", "owner"),), "Frees a buffer and sets the caller's token to null."),
     )),
+    ("RealtimeWorkers", (
+        BuiltinMemberSpec("run", "RealtimeRunStatus", "method", (("struct RealtimeWorkerPoolView", "pool"), ("struct RealtimeTaskGraphView", "graph"), ("RealtimeTask", "task"), ("void*", "context"), ("long long", "timeoutNanoseconds"),), "Runs every task of a sealed graph, each after the tasks it waits for."),
+        BuiltinMemberSpec("runLevel", "RealtimeRunStatus", "method", (("struct RealtimeWorkerPoolView", "pool"), ("struct RealtimeTaskGraphView", "graph"), ("int", "level"), ("RealtimeTask", "task"), ("void*", "context"), ("long long", "timeoutNanoseconds"),), "Runs the tasks of one level of a sealed graph, side by side."),
+        BuiltinMemberSpec("beginPeriod", "void", "method", (("struct RealtimeWorkerPoolView", "pool"),), "Marks the start of one device period on the thread that makes the runs."),
+        BuiltinMemberSpec("endPeriod", "void", "method", (("struct RealtimeWorkerPoolView", "pool"),), "Marks the end of the period `beginPeriod` started."),
+        BuiltinMemberSpec("nowNanoseconds", "long long", "method", (), "A monotonic clock for timing callbacks, in nanoseconds."),
+    )),
+    ("RealtimeThreads", (
+        BuiltinMemberSpec("promoteCurrentThread", "bool", "method", (("long long", "periodNanoseconds"),), "Gives the calling thread realtime scheduling, as the pool gives its workers: for a thread that makes runs and is not a device's own."),
+        BuiltinMemberSpec("performanceCores", "int", "method", (), "The machine's performance cores: Apple silicon's P-cores, the cores of the highest efficiency class on Windows, the CPUs with the highest maximum clock on Linux and Android, and 1 on the web."),
+    )),
     ("SPSCQueues", (
         BuiltinMemberSpec("nextCursor", "uint", "method", (("uint", "cursor"), ("uint", "slotCount"),), "The ring position after `cursor`, wrapping to 0 at `slotCount`."),
         BuiltinMemberSpec("copyBytes", "void", "method", (("unsigned char*", "destination"), ("unsigned char*", "source"), ("size_t", "count"),), "Copies `count` bytes with a plain loop, so a realtime thread never calls into the C library."),

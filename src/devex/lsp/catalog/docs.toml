@@ -23207,6 +23207,171 @@ name = "unity"
 doc = "The clip's own level."
 
 [[members]]
+type = "RealtimeTaskGraph"
+name = "close"
+doc = "Frees the graph; later calls do nothing."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "dependencyCount"
+doc = "The number of dependencies added, repeats included, or 0 after `close`."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "dependsOn"
+doc = "Makes `task` wait for `prerequisite` in every run."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "levelCount"
+doc = "The number of levels of a sealed graph: one more than the longest chain of dependencies, and 0 for no tasks or an unsealed graph."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "levelOf"
+doc = "The level of a task in a sealed graph."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "levelSize"
+doc = "The number of tasks in one level of a sealed graph."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "seal"
+doc = "Orders the tasks into levels and makes the graph ready to run."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "sealed"
+doc = "Whether the graph is sealed and open."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "taskAt"
+doc = "One task of a level, in task order."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "taskCount"
+doc = "The number of tasks, or 0 after `close`."
+
+[[members]]
+type = "RealtimeTaskGraph"
+name = "view"
+doc = "The graph as realtime code holds it."
+
+[[members]]
+type = "RealtimeThreads"
+name = "performanceCores"
+doc = "The machine's performance cores: Apple silicon's P-cores, the cores of the highest efficiency class on Windows, the CPUs with the highest maximum clock on Linux and Android, and 1 on the web."
+
+[[members]]
+type = "RealtimeThreads"
+name = "promoteCurrentThread"
+doc = "Gives the calling thread realtime scheduling, as the pool gives its workers: for a thread that makes runs and is not a device's own."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "close"
+doc = "Stops and joins the workers and frees the pool; later calls do nothing."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "defaultWorkerCount"
+doc = "A worker count that suits this machine: one fewer than its performance cores, since the thread calling the runs is the last one, and at most 15."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "joinDeviceWorkgroup"
+doc = "Makes the workers join an audio device's IO workgroup, so the system schedules them with the device's thread (macOS)."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "joinNewWorkInterval"
+doc = "Makes a new audio work interval that the calling thread and the workers join, for a thread that is not a device's (macOS, iOS)."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "leaveWorkgroup"
+doc = "Makes the workers leave their workgroup at their next idle moment, and the calling thread leave the work interval it joined."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "periodNanoseconds"
+doc = "The period the pool was made with, in nanoseconds."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "promotedWorkers"
+doc = "How many workers the system gave realtime scheduling (on Android, the urgent-audio priority)."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "runs"
+doc = "Runs made through the pool."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "skippedTasks"
+doc = "Tasks left out of a run because they were still running from a run that timed out."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "timeouts"
+doc = "Runs that returned `REALTIME_RUN_TIMED_OUT`."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "view"
+doc = "The pool as realtime code holds it."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "waitIdle"
+doc = "Waits until no worker is inside a run."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "workerTasks"
+doc = "Tasks the workers ran, as opposed to the threads calling the runs. Each worker adds its count when it leaves a run."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "workers"
+doc = "The number of worker threads running, or 0 after `close`."
+
+[[members]]
+type = "RealtimeWorkerPool"
+name = "workgroup"
+doc = "The workgroup the workers join."
+
+[[members]]
+type = "RealtimeWorkers"
+name = "beginPeriod"
+doc = "Marks the start of one device period on the thread that makes the runs."
+
+[[members]]
+type = "RealtimeWorkers"
+name = "endPeriod"
+doc = "Marks the end of the period `beginPeriod` started."
+
+[[members]]
+type = "RealtimeWorkers"
+name = "nowNanoseconds"
+doc = "A monotonic clock for timing callbacks, in nanoseconds."
+
+[[members]]
+type = "RealtimeWorkers"
+name = "run"
+doc = "Runs every task of a sealed graph, each after the tasks it waits for."
+
+[[members]]
+type = "RealtimeWorkers"
+name = "runLevel"
+doc = "Runs the tasks of one level of a sealed graph, side by side."
+
+[[members]]
 type = "Regex"
 name = "compileError"
 doc = "The engine's reason that `pattern` does not compile."
