@@ -5563,7 +5563,10 @@ class _ObjectCache:
                 }
             return self._direct.lookup(
                 {
-                    "provider": self.preprocessing_provider,
+                    # A dependency scan identifies the same inputs regardless
+                    # of why receipts are unavailable. Keep that explanation
+                    # in the build report, outside the cache key.
+                    "provider": "reader-receipts" if self._receipts.reader is not None else "dependency-scan",
                     "driver": command[0],
                     "compiler": compiler,
                     "arguments": arguments,
