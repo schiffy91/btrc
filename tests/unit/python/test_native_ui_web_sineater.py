@@ -698,7 +698,7 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
         "WebDomFrame.h",
         "WebDomMaterial.h",
     ]
-    assert len(web_bindings) == 7
+    assert len(web_bindings) == 8
     for binding in web_bindings:
         header_text = (ui_root / binding.header).read_text(encoding="utf-8")
         for sym in binding.symbols:
@@ -798,6 +798,7 @@ def test_ui_native_web_sineater_end_to_end_execution(tmp_path: Path, monkeypatch
             text = text.replace(f'implementation = "{host}.{bridge}"', f'implementation = "DomHost.Web{bridge}"')
     text = text.replace("Web.Web", "DomHost.Web")
     text = text.replace("Web/WebDom", "DomHost/WebDom")
+    text = text.replace("Web/WebAccessibility", "DomHost/WebAccessibility")
     # Also expose host test/mock helpers inside the overlay test package so BTRC test code can drive events/mocks.
     text = text.replace(
         '"btrcWebDomDownloadFile",',

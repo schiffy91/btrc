@@ -1,4 +1,4 @@
-import Library.UI.Fonts.Fonts;
+import Library.UI.Fonts;
 import Library.UI.Fonts.Linux.Fonts.SystemTextFont;
 
 // args: the primary font, which has only "x", and a CFF1 face covering "A"
