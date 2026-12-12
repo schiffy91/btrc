@@ -297,8 +297,11 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
 
     One viewer receives every kind of frame the GPU producer makes (ProducerLinux.c): a
     layout Vulkan imports, the driver's own default layout (compressed on NVIDIA, which only
-    EGL imports), a frame sent before it is drawn behind a DRM syncobj acquire point, YUV in
-    BT.709 and BT.601, and the four 10-bit RGB formats.
+    EGL imports), a frame sent before it is drawn behind a DRM syncobj acquire point whose
+    release point must signal once a later frame replaces it, YUV in BT.709, BT.601 and
+    BT.2020 and in limited and full range, and the four 10-bit RGB formats. The view's
+    telemetry must name the route each capture took and how the acquire point was waited
+    for, and the syncobj render node must be closed once the stream stops using syncobjs.
 
     The viewer runs in a private labwc session rendering on the machine's GPU, so any Linux
     machine with a render node runs this, display or not."""
@@ -318,7 +321,21 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
     sender = tmp_path / "egl-producer"
     compile_gpu_producer(source, sender)
     socket_path = tmp_path / "driver.sock"
-    modes = ["1", "default", "explicit", "NV12", "NV12-601", "P010", "XR30", "AR30", "XB30", "AB30"]
+    modes = [
+        "1",
+        "default",
+        "explicit",
+        "NV12",
+        "NV12-601",
+        "NV12-2020",
+        "NV12-full",
+        "P010",
+        "P010-2020",
+        "XR30",
+        "AR30",
+        "XB30",
+        "AB30",
+    ]
     refused = []
     with contextlib.ExitStack() as stack:
         session = stack.enter_context(gpu_wayland_session(tmp_path / "session"))
@@ -354,6 +371,9 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
             if mode == "explicit":
                 # The producer signals the acquire point half a second after sending.
                 assert time.monotonic() - sent >= 0.4, "the explicit-sync frame was shown before its acquire point"
+            if modes[step - 1 : step] == ["explicit"] and "explicit" not in refused:
+                # A newer frame replaced it, so nothing reads the explicit frame's buffer.
+                assert send(producer, lines, "-", 640, "released") == "released", "the release point never signaled"
             if step == 0:
                 client = AppDriverClient(socket_path, timeout=30)
                 stack.callback(client.close)
@@ -365,14 +385,17 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
                 scale = width // 640
                 assert scale >= 1 and height == 400 * scale, (width, height)
                 for x, y, color in (
-                    (64, 64, (255, 0, 0)),
-                    (560, 64, (255, 0, 0)),
-                    (64, 256, (0, 0, 255)),
-                    (560, 280, (0, 0, 255)),
+                    (64, 64, (204, 102, 51)),
+                    (560, 64, (204, 102, 51)),
+                    (64, 256, (51, 102, 204)),
+                    (560, 280, (51, 102, 204)),
                     (560, 360, (0, 255, 0)),
                 ):
                     offset = (y * scale * width + x * scale) * 4
                     assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
+        reply = client.call("telemetry", {})
+        assert reply.get("ok"), reply
+        check_frame_telemetry(reply["telemetry"]["shared_frames"], nodes[0], refused)
         (tmp_path / "finish").touch()
         assert app.wait(timeout=10) == 0, app.stderr.read()
     if os.environ.get("BTRC_WAYLAND_RENDERER") == "vulkan":
@@ -380,6 +403,39 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
         # compressed default layout, as the capture's own Vulkan route does.
         refused = [mode for mode in refused if mode != "default"]
     assert not refused, f"the compositor did not show these frames: {refused}"
+
+
+def nvidia_compressed(modifier):
+    """DRM_FORMAT_MOD_NVIDIA_BLOCK_LINEAR_2D with a nonzero compression field."""
+    return modifier >> 56 == 0x03 and (modifier >> 23) & 0x7 != 0
+
+
+def check_frame_telemetry(shared, node, refused):
+    """The direct test's frames as the view's telemetry recorded them."""
+    eight_bit = {"XR24", "AR24", "XB24", "AB24"}
+    nvidia = Path(f"/sys/class/drm/{node.name}/device/driver").resolve().name == "nvidia"
+    routes = shared["capture"]["routes"]
+    assert routes, shared
+    for entry in routes:
+        modifier = int(entry["modifier"], 16)
+        if entry["fourcc"] not in eight_bit or nvidia_compressed(modifier):
+            assert entry["route"] == "egl", entry
+        elif nvidia:
+            assert entry["route"] == "vulkan", entry
+    if nvidia and "default" not in refused:
+        # The driver's default layout for XRGB8888 is a compressed one Vulkan does not import.
+        assert any(e["fourcc"] == "XR24" and nvidia_compressed(int(e["modifier"], 16)) for e in routes), routes
+    assert shared["capture"]["failed"] == 0, shared
+    if "explicit" not in refused:
+        acquire = shared["acquire"]
+        assert acquire["unacquired"] == 0, acquire
+        # The syncobj eventfd arrived in Linux 6.6; earlier kernels block briefly instead.
+        release = tuple(int(part) for part in re.findall(r"\d+", os.uname().release)[:2])
+        expected = "eventfd" if release >= (6, 6) else "blocking"
+        assert acquire[expected] == 1, acquire
+        assert shared["release"]["signaled"] >= 1, shared
+    # Every later frame is implicitly synchronized, and the explicit one was released.
+    assert shared["sync_device_open"] is False, shared
 
 
 @contextlib.contextmanager

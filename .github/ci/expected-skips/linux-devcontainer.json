@@ -684,16 +684,18 @@
       "id": "linux-gpu-render-node",
       "files": [
         "tests/unit/python/test_gui_shared_frame_view.py",
-        "tests/unit/python/test_headless_session.py"
+        "tests/unit/python/test_headless_session.py",
+        "tests/unit/python/test_linux_dmabuf_receiver.py"
       ],
       "nodes": [
         "*::test_wayland_direct_shared_frame_capture*",
-        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*"
+        "*::test_a_gpu_rendered_wayland_session_keeps_the_machines_drivers*",
+        "*::test_refused_frames_signal_their_release_point*"
       ],
       "reason": "^requires a GPU render node$",
       "category": "capability",
       "covered_by": [],
-      "note": "A GPU-rendered Wayland session (.github/ci/headless-session.sh --renderer=gles2 or vulkan) and a frame the compositor shows directly need a GPU render node, which the container has none of. The Linux desktop's headless gate (linux.json) has one and runs these cases, each in a private session of its own; it writes no CI report, so no runner this manifest can confirm covers them."
+      "note": "A GPU-rendered Wayland session (.github/ci/headless-session.sh --renderer=gles2 or vulkan) a frame the compositor shows directly, and the DRM syncobj a release point is signaled on need a GPU render node, which the container has none of. The Linux desktop's headless gate (linux.json) has one and runs these cases, each in a private session of its own; it writes no CI report, so no runner this manifest can confirm covers them."
     },
     {
       "id": "gpu-metal-device",
