@@ -1,0 +1,16 @@
+/* Counts calls into the C allocator while armed; see AllocationProbe.h. */
+
+class AllocationProbe {
+	/// Whether this system lets the probe count (glibc).
+	class bool available() { return allocationProbeAvailable() != 0; }
+
+	/// Starts counting from zero.
+	@realtime
+	class void arm() { allocationProbeArm(); }
+
+	/// Stops counting.
+	///
+	/// @returns the calls counted since `arm`
+	@realtime
+	class long disarm() { return allocationProbeDisarm(); }
+}

@@ -1,0 +1,237 @@
+/* Library.Media.Realtime.RealtimeWorkerPool from btrc: random dependency
+ * graphs on 0, 1, 3 and 7 workers against the single-thread result, one level
+ * at a time, from a @realtime callback between period brackets, and with the
+ * C allocator counted around the steady-state runs where the system allows
+ * it. Every task reads its prerequisites' outputs, so a task run early, twice
+ * or not at all changes the result. */
+
+import Library.Media.Realtime.OwnedBuffer;
+import Library.Media.Realtime.RealtimeWorkerPool;
+
+import ./AllocationProbe.btrc;
+
+/* The tasks' shared state: plain data a @realtime task may use. */
+struct GraphModel {
+	int count;
+	int* prerequisiteStart;
+	int* prerequisites;
+	unsigned long long* values;
+	unsigned long long* expected;
+	int* runs;
+	int spin;
+};
+
+@realtime void evaluate(void* context, int task, int worker) {
+	struct GraphModel* model = (struct GraphModel*)context;
+	unsigned long long sum = (unsigned long long)task * 0x9e3779b97f4a7c15ULL;
+	int first = model->prerequisiteStart[task];
+	int span = model->prerequisiteStart[task + 1] - first;
+	for (int i = 0; i < span; i++) { sum = sum + model->values[model->prerequisites[first + i]]; }
+	int spin = model->spin;
+	for (int round = 0; round < spin; round++) { sum = sum * 6364136223846793005ULL + 1442695040888963407ULL; }
+	model->values[task] = sum;
+	model->runs[task] = model->runs[task] + 1;
+}
+
+/* Whether the last run matched the expected values, each task once; then
+ * clears the outputs for the next run. */
+@realtime bool matchedAndReset(struct GraphModel* model) {
+	bool matched = true;
+	int count = model->count;
+	for (int t = 0; t < count; t++) {
+		if (model->runs[t] != 1 || model->values[t] != model->expected[t]) { matched = false; }
+		model->values[t] = 0ULL;
+		model->runs[t] = 0;
+	}
+	return matched;
+}
+
+/* One graph and the buffers behind its model. The model itself lives on the
+ * stack of whoever runs the graph: see `describe`. */
+class GraphCase {
+	public RealtimeTaskGraph graph;
+	public OwnedBuffer<int> prerequisiteStart;
+	public OwnedBuffer<int> prerequisites;
+	public OwnedBuffer<unsigned long long> values;
+	public OwnedBuffer<unsigned long long> expected;
+	public OwnedBuffer<int> runs;
+	private int _spin;
+
+	/// A random acyclic graph: each task waits for up to `fanIn` tasks of
+	/// lower rank, and the ranks are a random permutation of the tasks.
+	public GraphCase(int count, int fanIn, int spin, Random random) {
+		Vector<int> rank = [];
+		for (int i = 0; i < count; i++) { rank.push(i); }
+		for (int i = count - 1; i > 0; i--) {
+			int j = random.below(i + 1);
+			int swap = rank[i];
+			rank[i] = rank[j];
+			rank[j] = swap;
+		}
+		Vector<int> from = [];
+		Vector<int> to = [];
+		for (int r = 1; r < count; r++) {
+			int wanted = random.below(fanIn + 1);
+			for (int k = 0; k < wanted; k++) {
+				from.push(rank[random.below(r)]);
+				to.push(rank[r]);
+			}
+		}
+		self.graph = RealtimeTaskGraph(count);
+		for (int e = 0; e < from.length; e++) { self.graph.dependsOn(to[e], from[e]); }
+		if (!self.graph.seal()) { throw "a random acyclic graph did not seal"; }
+		self.prerequisiteStart = OwnedBuffer((size_t)(count + 1));
+		self.prerequisites = OwnedBuffer((size_t)(from.length + 1));
+		self.values = OwnedBuffer((size_t)(count + 1));
+		self.expected = OwnedBuffer((size_t)(count + 1));
+		self.runs = OwnedBuffer((size_t)(count + 1));
+		Vector<int> starts = [];
+		for (int t = 0; t <= count; t++) { starts.push(0); }
+		for (int e = 0; e < to.length; e++) { starts[to[e] + 1] = starts[to[e] + 1] + 1; }
+		for (int t = 0; t < count; t++) { starts[t + 1] = starts[t + 1] + starts[t]; }
+		for (int t = 0; t <= count; t++) { self.prerequisiteStart.set((size_t)t, starts[t]); }
+		for (int e = 0; e < to.length; e++) {
+			self.prerequisites.set((size_t)starts[to[e]], from[e]);
+			starts[to[e]] = starts[to[e]] + 1;
+		}
+		self._spin = spin;
+		/* One thread: a run with no pool executes every task in level order. */
+		struct GraphModel model = self.describe();
+		struct RealtimeWorkerPoolView noPool = {null};
+		if (RealtimeWorkers.run(noPool, self.graph.view(), evaluate, (void*)&model, 0LL) != REALTIME_RUN_COMPLETE) { throw "the single-thread run failed"; }
+		for (int t = 0; t < count; t++) {
+			if (self.runs.get((size_t)t) != 1) { throw f"the single-thread run ran task {t} {self.runs.get((size_t)t)} times"; }
+			self.expected.set((size_t)t, self.values.get((size_t)t));
+			self.values.set((size_t)t, 0ULL);
+			self.runs.set((size_t)t, 0);
+		}
+	}
+
+	/// The tasks' view of the buffers, which stay owned by this case.
+	public struct GraphModel describe() {
+		struct GraphModel model;
+		model.count = self.graph.taskCount();
+		model.prerequisiteStart = self.prerequisiteStart.borrow();
+		model.prerequisites = self.prerequisites.borrow();
+		model.values = self.values.borrow();
+		model.expected = self.expected.borrow();
+		model.runs = self.runs.borrow();
+		model.spin = self._spin;
+		return model;
+	}
+}
+
+/* A small seeded generator, so every system checks the same graphs. */
+class Random {
+	private unsigned long long _state;
+
+	public Random(unsigned long long seed) { self._state = seed; }
+
+	public int below(int bound) {
+		self._state = self._state ^ (self._state << 13);
+		self._state = self._state ^ (self._state >> 7);
+		self._state = self._state ^ (self._state << 17);
+		return (int)(self._state % (unsigned long long)bound);
+	}
+}
+
+/* What an audio callback holds. */
+struct Engine {
+	struct RealtimeWorkerPoolView pool;
+	struct RealtimeTaskGraphView graph;
+	struct GraphModel* model;
+	int periods;
+	int matched;
+};
+
+/* A callback's body: one period, two runs of the graph, checked in place. */
+@realtime void processPeriod(struct Engine* engine) {
+	RealtimeWorkers.beginPeriod(engine->pool);
+	for (int pass = 0; pass < 2; pass++) {
+		var status = RealtimeWorkers.run(engine->pool, engine->graph, evaluate, (void*)engine->model, 0LL);
+		if (status == REALTIME_RUN_COMPLETE && matchedAndReset(engine->model)) { engine->matched = engine->matched + 1; }
+	}
+	RealtimeWorkers.endPeriod(engine->pool);
+	engine->periods = engine->periods + 1;
+}
+
+int checkPool(int workers, Random random, long* allocations) {
+	var pool = RealtimeWorkerPool(workers, 2666667LL);
+	if (pool.workers() != workers) { throw f"asked for {workers} workers, got {pool.workers()}"; }
+	int checked = 0;
+	int sizes[5] = {1, 7, 64, 300, 1025};
+	for (int s = 0; s < 5; s++) {
+		for (int fanIn = 0; fanIn <= 2; fanIn += 2) {
+			var item = GraphCase(sizes[s], fanIn, sizes[s] > 300 ? 8 : 40, random);
+			struct GraphModel described = item.describe();
+			struct GraphModel* model = &described;
+			var graphView = item.graph.view();
+			/* Whole runs, with the allocator counted. */
+			if (AllocationProbe.available()) { AllocationProbe.arm(); }
+			int matched = 0;
+			for (int i = 0; i < 40; i++) {
+				if (RealtimeWorkers.run(pool.view(), graphView, evaluate, (void*)model, 0LL) == REALTIME_RUN_COMPLETE && matchedAndReset(model)) { matched++; }
+			}
+			if (AllocationProbe.available()) { allocations[0] = allocations[0] + AllocationProbe.disarm(); }
+			if (matched != 40) { throw f"{workers} workers, {sizes[s]} tasks: {40 - matched} of 40 runs differed from one thread"; }
+			/* One level at a time, in order. */
+			for (int level = 0; level < item.graph.levelCount(); level++) {
+				if (RealtimeWorkers.runLevel(pool.view(), graphView, level, evaluate, (void*)model, 0LL) != REALTIME_RUN_COMPLETE) { throw "a level run failed"; }
+			}
+			if (!matchedAndReset(model)) { throw f"{workers} workers, {sizes[s]} tasks: the level runs differed from one thread"; }
+			/* From a callback, between period brackets. */
+			struct Engine engine = {pool.view(), graphView, model, 0, 0};
+			for (int period = 0; period < 20; period++) { processPeriod(&engine); }
+			if (engine.matched != 40) { throw f"{workers} workers, {sizes[s]} tasks: {40 - engine.matched} callback runs differed"; }
+			if (!pool.waitIdle(2000)) { throw "the workers did not go idle"; }
+			item.graph.close();
+			checked += 102;
+		}
+	}
+	if (pool.timeouts() != 0LL || pool.skippedTasks() != 0LL) { throw "a run without a timeout timed out or skipped a task"; }
+	if (workers > 0 && pool.workerTasks() == 0LL) { throw f"{workers} workers ran no task"; }
+	pool.close();
+	return checked;
+}
+
+void checkArguments() {
+	var cycle = RealtimeTaskGraph(3);
+	cycle.dependsOn(1, 0);
+	cycle.dependsOn(2, 1);
+	cycle.dependsOn(0, 2);
+	if (cycle.seal() || cycle.sealed()) { throw "a cycle sealed"; }
+	bool refused = false;
+	try { cycle.dependsOn(3, 0); } catch (string message) { refused = message.contains("cannot wait"); }
+	if (!refused) { throw "an out-of-range dependency was accepted"; }
+	refused = false;
+	try { var pool = RealtimeWorkerPool(65, 0LL); } catch (string message) { refused = message.contains("out of range"); }
+	if (!refused) { throw "65 workers were accepted"; }
+	var sealed = RealtimeTaskGraph(2);
+	if (!sealed.seal() || !sealed.seal()) { throw "sealing twice failed"; }
+	refused = false;
+	try { sealed.dependsOn(1, 0); } catch (string message) { refused = message.contains("sealed"); }
+	if (!refused) { throw "a sealed graph took a dependency"; }
+	struct RealtimeWorkerPoolView noPool = {null};
+	struct GraphModel model;
+	if (RealtimeWorkers.run(noPool, cycle.view(), evaluate, (void*)&model, 0LL) != REALTIME_RUN_INVALID) { throw "an unsealed graph ran"; }
+	if (RealtimeWorkers.runLevel(noPool, sealed.view(), 1, evaluate, (void*)&model, 0LL) != REALTIME_RUN_INVALID) { throw "a missing level ran"; }
+	sealed.close();
+	if (RealtimeWorkers.run(noPool, sealed.view(), evaluate, (void*)&model, 0LL) != REALTIME_RUN_INVALID) { throw "a closed graph ran"; }
+}
+
+int main() {
+	checkArguments();
+	var random = Random(0x9e3779b97f4a7c15ULL);
+	long allocations[1] = {0L};
+	int checked = 0;
+	int counts[4] = {0, 1, 3, 7};
+	for (int i = 0; i < 4; i++) { checked += checkPool(counts[i], random, allocations); }
+	print(f"PASS: {checked} runs matched one thread on 0, 1, 3 and 7 workers");
+	if (AllocationProbe.available()) {
+		print(f"allocations during the counted runs: {allocations[0]}");
+		if (allocations[0] != 0L) { return 1; }
+	} else {
+		print("allocations: not counted on this system");
+	}
+	return 0;
+}

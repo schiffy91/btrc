@@ -1516,7 +1516,21 @@ class IRVerifier:
             if isinstance(node, IRLiteral) and node.text.startswith(('"', 'L"', 'u"', 'U"', 'u8"')):
                 raise ValueError(f"IR realtime backstop rejected string literal via {' -> '.join(path)}")
             if isinstance(node, IRFunctionRef):
-                raise ValueError(f"IR realtime backstop rejected function value {node.name!r} via {' -> '.join(path)}")
+                # A function value in realtime code is a RealtimeFunction the
+                # source analysis proved; it runs on the realtime thread, so
+                # its body is proven here as a direct call's would be.
+                referenced = self._functions.get(node.name)
+                if referenced is not None:
+                    self._validate_realtime_function(referenced, path, visiting)
+                elif node.name in self.module.realtime_safe_externals:
+                    pass
+                elif self._pending is not None:
+                    self._pending.append((self._pending_start, node.name, path))
+                else:
+                    raise ValueError(
+                        f"IR realtime backstop rejected function value {node.name!r} via {' -> '.join(path)}"
+                    )
+                continue
             if not isinstance(node, IRCall):
                 continue
             if not isinstance(node.realtime_provenance, str):

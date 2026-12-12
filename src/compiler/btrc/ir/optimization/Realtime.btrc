@@ -105,8 +105,22 @@ class RealtimeIRVerifier {
 		if (node.kind == IRK_LITERAL && (node.text.startsWith("\"") || node.text.startsWith("L\"") || node.text.startsWith("u\"") || node.text.startsWith("U\"") || node.text.startsWith("u8\""))) {
 			self.fail("string literal", path);
 		}
+		/* A function value in realtime code is a RealtimeFunction the source
+		 * analysis proved; it runs on the realtime thread, so its body is
+		 * proven here as a direct call's would be. */
 		if (node.kind == IRK_FUNCTION_REF) {
-			self.fail("function value '" + node.name + "'", path);
+			RealtimeUnitProof? referencing = self.pending;
+			if (self.functions.has(node.name)) {
+				IRFunction referenced = self.functions.get(node.name);
+				self.validateFunction(referenced, path + " -> " + referenced.name, visiting);
+			} else if (self.safeExternals.has(node.name)) {
+			} else if (referencing != null) {
+				referencing.starts.push(self.pendingStart);
+				referencing.callees.push(node.name);
+				referencing.paths.push(path);
+			} else {
+				self.fail("function value '" + node.name + "'", path);
+			}
 		}
 		if (node.kind == IRK_CALL) {
 			if (((IRCallPayload)node.payload).callee == "") {

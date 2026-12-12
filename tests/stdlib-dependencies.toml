@@ -45,7 +45,7 @@ headers = [
 	"jni.h", "linux/*", "net/*", "netdb.h", "netinet/*", "poll.h", "pthread.h", "pty.h", "pwd.h",
 	"regex.h", "sched.h", "semaphore.h", "sound/*", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
 ]
-loads = ["libaaudio.so", "libjnigraphics.so"]
+loads = ["libaaudio.so", "libandroid.so", "libjnigraphics.so"]
 programs = ["/system/bin/sh"]
 classes = ["android.*", "dalvik.*", "java.*", "javax.*", "org.json.*", "org.w3c.*", "org.xml.*"]
 binaries = ["libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libaaudio.so", "libamidi.so", "libjnigraphics.so", "libnativewindow.so", "libmediandk.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so", "libvulkan.so"]
@@ -63,7 +63,7 @@ frameworks = [
 ]
 headers = [
 	"IOSurface/IOSurface.h", "IOSurface/IOSurfaceRef.h", "FSKit/*", "IOUSBHost/*", "bsm/libbsm.h", "crt_externs.h", "servers/bootstrap.h", "uuid/uuid.h",
-	"TargetConditionals.h", "dispatch/dispatch.h",
+	"TargetConditionals.h", "dispatch/dispatch.h", "os/workgroup.h",
 	"AppKit/*", "AudioToolbox/*", "AVFoundation/*", "Carbon/*", "CFNetwork/*", "CommonCrypto/*",
 	"CoreAudio/*", "CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreHaptics/*", "CoreMIDI/*",
 	"CoreServices/*", "CoreText/*", "CoreVideo/*", "Foundation/*", "GameController/*", "ImageIO/*",
@@ -94,7 +94,7 @@ frameworks = [
 	"UIKit", "UniformTypeIdentifiers", "Vision", "WebKit",
 ]
 headers = [
-	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h",
+	"TargetConditionals.h", "crt_externs.h", "dispatch/dispatch.h", "os/workgroup.h",
 	"AudioToolbox/*", "AVFAudio/*", "AVFoundation/*", "CFNetwork/*", "CommonCrypto/*", "CoreAudio/*",
 	"CoreBluetooth/*", "CoreFoundation/*", "CoreGraphics/*", "CoreHaptics/*", "CoreMIDI/*", "CoreText/*",
 	"CoreVideo/*", "Foundation/*", "GameController/*", "ImageIO/*",
@@ -122,7 +122,7 @@ libraries = [
 	"advapi32", "avrt", "bcrypt", "bthprops", "comctl32", "comdlg32", "crypt32", "d2d1", "d3d11",
 	"d3d12", "dwmapi", "dwrite", "dxgi", "dxguid", "gdi32", "hid", "imm32", "iphlpapi", "kernel32", "mfplat",
 	"ncrypt", "ntdll", "ole32", "oleaut32", "propsys", "secur32", "setupapi", "shell32", "shlwapi",
-	"user32", "userenv", "uuid", "uxtheme", "version", "windowscodecs", "winhttp", "winmm", "winusb", "ws2_32", "xinput1_4",
+	"synchronization", "user32", "userenv", "uuid", "uxtheme", "version", "windowscodecs", "winhttp", "winmm", "winusb", "ws2_32", "xinput1_4",
 ]
 headers = [
 	"aclapi.h", "afunix.h", "audioclient.h", "avrt.h", "bluetoothapis.h", "functiondiscoverykeys_devpkey.h",
