@@ -499,7 +499,10 @@ static inline void __btrc_string_release(const char* value) {
     for (;;) {
         __btrc_fast_large_slot* entry = &__btrc_fast_str.large[hole];
         if (!entry->value) return;
-        if (entry->value == value) {
+        /* Compared as addresses: equal pointers would let GCC, inlining a
+         * caller that releases a literal, treat the slot's string as that
+         * literal and reject the free below (-Wfree-nonheap-object). */
+        if ((uintptr_t)(const void*)entry->value == addr) {
             if (entry->rc > 1u) {
                 entry->rc--;
                 return;
@@ -595,10 +598,15 @@ static inline int __btrc_string_length(const char* s) {
     size_t length = 0;
     while (length < 64 && s[length] != '\0') length++;
     if (length >= 64) {
+        /* The tail is read through an integer address for the reason given
+         * at __btrc_fast_str_header: for a literal shorter than 64 bytes GCC
+         * keeps this branch and reports `s + 64` as past the literal
+         * (-Warray-bounds). */
+        const char* tail = (const char*)((uintptr_t)(const void*)s + (uintptr_t)64u);
         __btrc_fast_large_slot* entry = __btrc_fast_large_find(s);
         if (entry) {
             if (entry->length == 0xFFFFFFFFu) {
-                size_t full = 64 + strlen(s + 64);
+                size_t full = 64 + strlen(tail);
                 if (full > (size_t)INT_MAX) {
                     fprintf(stderr, "btrc: string length overflow\n"); exit(1);
                 }
@@ -606,7 +614,7 @@ static inline int __btrc_string_length(const char* s) {
             }
             return (int)entry->length;
         }
-        length = 64 + strlen(s + 64);
+        length = 64 + strlen(tail);
     }
     if (length > (size_t)INT_MAX) {
         fprintf(stderr, "btrc: string length overflow\n"); exit(1);
@@ -712,7 +720,10 @@ static inline char* __btrc_trim(const char* s) {
     while (end > start && __btrc_ascii_space(s[end - 1])) end--;
     int length = end - start;
     char* result = __btrc_string_alloc(length);
-    memcpy(result, s + start, (size_t)length);
+    /* An integer address, as in __btrc_substring: GCC 16 otherwise reports
+     * the copy as reading past a literal (-Warray-bounds). */
+    const char* from = (const char*)((uintptr_t)(const void*)s + (uintptr_t)start);
+    memcpy(result, from, (size_t)length);
     return result;
 }
 /* btrc-runtime-helper:end __btrc_trim */
