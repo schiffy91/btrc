@@ -375,6 +375,10 @@ def test_wayland_direct_shared_frame_capture(tmp_path, request, frontend):
                     assert tuple(rgba[offset : offset + 4]) == (*color, 255), (x, y, tuple(rgba[offset : offset + 4]))
         (tmp_path / "finish").touch()
         assert app.wait(timeout=10) == 0, app.stderr.read()
+    if os.environ.get("BTRC_WAYLAND_RENDERER") == "vulkan":
+        # wlroots' Vulkan renderer imports through Vulkan too, so it refuses the driver's
+        # compressed default layout, as the capture's own Vulkan route does.
+        refused = [mode for mode in refused if mode != "default"]
     assert not refused, f"the compositor did not show these frames: {refused}"
 
 
