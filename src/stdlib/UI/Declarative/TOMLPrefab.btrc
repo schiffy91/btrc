@@ -1,0 +1,572 @@
+//! Prefabs written as `.prefab.toml` files: a `[prefab]` name, typed
+//! `[props]` with defaults, named `[slots]`, the `[theme.tokens]` the
+//! prefab reads, and a `[body]` in the `.ui.toml` widget language.
+//!
+//!     [prefab]
+//!     name = "TransportBar"
+//!
+//!     [props.playing]
+//!     type = "bool"
+//!     default = false
+//!
+//!     [props.position]
+//!     type = "string"
+//!     default = "1.1.1"
+//!
+//!     [props.play]
+//!     type = "command"
+//!     default = "transport.play"
+//!
+//!     [slots.trailing]
+//!     required = false
+//!
+//!     [body]
+//!     preset = "row"
+//!     items = [
+//!     	{ preset = "toggle", label = "Play", command = "play" },
+//!     	{ preset = "label", text = "{position}", mono_digits = true },
+//!     	{ preset = "slot", slot = "trailing" },
+//!     ]
+//!
+//! Inside the body, `{name}` in text and `bind = "name"` read a prop, and
+//! `command = "name"` runs the command a command prop names, or the
+//! command `name` itself. A control with a command is enabled while the
+//! command can run, and a toggle shows whether it is checked. A body may
+//! use other prefabs by name; one that uses itself fails as it mounts.
+//!
+//! Every mistake names its file and line: an unknown key, prop or slot, a
+//! value of the wrong type, a binding to a prop that does not exist.
+//! `write` gives the file back in a canonical form that parses to the same
+//! prefab, which is what an editor saves.
+//!
+//! @example
+//!     import Library.UI.Declarative.TOMLPrefab;
+//!
+//!     int main() {
+//!     	var prefab = TOMLPrefab.parse("[prefab]\nname = \"Badge\"\n\n[props.text]\ntype = \"string\"\ndefault = \"New\"\n\n[body]\npreset = \"label\"\ntext = \"{text}\"\n", "Badge.prefab.toml");
+//!     	string error = "";
+//!     	try { TOMLPrefab.parse("[prefab]\nname = \"Badge\"\n\n[body]\npreset = \"label\"\ntext = \"{missing}\"\n", "Bad.prefab.toml"); } catch (string message) { error = message; }
+//!     	bool reparsed = TOMLPrefab.parse(prefab.write(), "again").write() == prefab.write();
+//!     	return prefab.schema().find("text") != null && reparsed && error == "Bad.prefab.toml:4: body: Badge has no prop missing for {missing}" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Data.TOML;
+import Library.Core.Math;
+import Library.Core.Reactive.StateCell;
+import Library.Core.Text.StringBuilder;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UITemplate;
+import Library.UI.Declarative.UITOMLTemplate;
+import Library.UI.Native;
+import Library.UI.Native.ContinuousGesture;
+import Library.UI.Native.ContextInteraction;
+
+/// A prefab read from a `.prefab.toml` file.
+class TOMLPrefab implements IUIPrefab {
+	/// The file it was read from, or the name it was parsed under.
+	public string source;
+	private PrefabSchema _schema;
+	private TOMLTable _body;
+	private UITOMLWidgetSpec _bodySpec;
+
+	private TOMLPrefab(string source, PrefabSchema schema, TOMLTable body) {
+		self.source = source;
+		self._schema = schema;
+		self._body = body;
+		self._bodySpec = UITOMLDocument.widget(body, "body");
+	}
+
+	/// Reads a prefab from text.
+	///
+	/// @param text the file's text
+	/// @param source the name messages give the file
+	/// @returns the prefab
+	/// @throws `source:line: ...` for malformed TOML, an unknown key, a bad
+	/// prop, slot or token, or a body that names a prop or slot the prefab lacks
+	class TOMLPrefab parse(string text, string source = "<string>") { return TOMLPrefab.fromTable(TOMLDocument.parse(text, source), source); }
+
+	/// Reads a `.prefab.toml` file.
+	///
+	/// @param path the file
+	/// @returns the prefab
+	/// @throws as `parse` does, or when the file cannot be read
+	class TOMLPrefab load(string path) { return TOMLPrefab.fromTable(TOMLDocument.load(path), path); }
+
+	private class TOMLPrefab fromTable(TOMLTable root, string source) {
+		for key in root.keys() {
+			if (key != "prefab" && key != "props" && key != "slots" && key != "theme" && key != "body") {
+				throw f"{TOMLPrefab.at(root, key).location()}: a prefab file has [prefab], [props], [slots], [theme] and [body], not {key}";
+			}
+		}
+		TOMLTable head = root.requireTable("prefab");
+		TOMLPrefab.only(head, ["name", "summary"]);
+		TOMLValue nameValue = head.require("name");
+		string prefabName = nameValue.asString();
+		if (!PrefabSchema.validPrefabName(prefabName)) { throw f"{nameValue.location()}: '{prefabName}' is not a prefab name: use PascalCase letters and digits"; }
+		var schema = PrefabSchema(prefabName);
+		schema.summary = head.optionalString("summary", "");
+		TOMLTable? props = root.optionalTable("props");
+		if (props != null) {
+			for name in props.keys() { TOMLPrefab.readProp(schema, name, TOMLPrefab.at(props, name)); }
+		}
+		TOMLTable? slots = root.optionalTable("slots");
+		if (slots != null) {
+			for name in slots.keys() {
+				TOMLValue value = TOMLPrefab.at(slots, name);
+				TOMLTable slot = value.asTable();
+				TOMLPrefab.only(slot, ["required"]);
+				bool required = slot.optionalBool("required", false);
+				try {
+					schema.slot(name, required);
+				} catch (string message) {
+					throw f"{value.location()}: {message}";
+				}
+			}
+		}
+		TOMLTable? theme = root.optionalTable("theme");
+		if (theme != null) {
+			TOMLPrefab.only(theme, ["tokens"]);
+			TOMLTable? tokens = theme.optionalTable("tokens");
+			if (tokens != null) {
+				for name in tokens.keys() { schema.token(name, TOMLPrefab.at(tokens, name).asString()); }
+			}
+		}
+		TOMLTable body = root.requireTable("body");
+		var prefab = TOMLPrefab(source, schema, body);
+		prefab.check(prefab._bodySpec);
+		return prefab;
+	}
+
+	/// The value of one key of `table` itself; a key may hold dots, as
+	/// `"transport.record"` does, so it is not read as a path.
+	///
+	/// @param table the table
+	/// @param key one of its keys
+	/// @returns the value
+	/// @throws when the table has no such key
+	class TOMLValue at(TOMLTable table, string key) {
+		TOMLValue? value = table.entry(key);
+		if (value == null) { throw f"{TOMLKeys.where(table.source, table.line, table.path)}: no key {key}"; }
+		return value;
+	}
+
+	private class void only(TOMLTable table, Vector<string> allowed) {
+		for key in table.keys() {
+			if (!allowed.contains(key)) { throw f"{TOMLPrefab.at(table, key).location()}: unknown key {key}; use {allowed.join(", ")}"; }
+		}
+	}
+
+	private class PrefabPropSpec readProp(PrefabSchema schema, string name, TOMLValue value) {
+		TOMLTable table = value.asTable();
+		TOMLPrefab.only(table, ["type", "default", "values", "required", "summary"]);
+		TOMLValue typeValue = table.require("type");
+		string typeName = typeValue.asString();
+		if (!PrefabPropTypes.known(typeName)) { throw f"{typeValue.location()}: '{typeName}' is not a prop type: use bool, int, number, string, choice, command, token or symbol"; }
+		PrefabPropType type = PrefabPropTypes.parse(typeName);
+		if (type != PROP_CHOICE && table.has("values")) { throw f"{table.require("values").location()}: only a choice prop has values"; }
+		Vector<string> values = [];
+		if (type == PROP_CHOICE) {
+			for item in table.requireArray("values") { values.push(item.asString()); }
+		}
+		bool flag = type == PROP_BOOL ? table.optionalBool("default", false) : false;
+		int integer = type == PROP_INT ? table.optionalInt("default", 0) : 0;
+		double number = type == PROP_NUMBER ? table.optionalDouble("default", 0.0) : 0.0;
+		string text = PrefabPropTypes.isText(type) ? table.optionalString("default", values.isEmpty() ? "" : values.get(0)) : "";
+		bool required = table.optionalBool("required", false);
+		string summary = table.optionalString("summary", "");
+		try {
+			PrefabPropSpec spec = PrefabPropSpec(name, type);
+			if (type == PROP_CHOICE) { spec = PrefabPropSpec.choice(name, values, text); }
+			spec.defaultFlag = flag;
+			spec.defaultInteger = integer;
+			spec.defaultNumber = number;
+			spec.defaultText = text;
+			if (required) { spec.require(); }
+			spec.summary = summary;
+			schema.prop(spec);
+			return spec;
+		} catch (string message) {
+			throw f"{value.location()}: {message}";
+		}
+	}
+
+	private void check(UITOMLWidgetSpec spec) {
+		string where = spec.location();
+		if (spec.preset == "slot" && self._schema.findSlot(spec.slot) == null) {
+			throw f"{where}: {self._schema.name} has no slot {spec.slot}";
+		}
+		if (!spec.bind.isEmpty()) {
+			PrefabPropSpec? prop = self._schema.find(spec.bind);
+			if (prop == null) { throw f"{where}: {self._schema.name} has no prop {spec.bind} to bind"; }
+			string wanted = TOMLPrefab.bindType(spec.preset);
+			if (!wanted.isEmpty() && wanted != PrefabPropTypes.name(prop.type) && !(wanted == "string" && PrefabPropTypes.isText(prop.type))) {
+				throw f"{where}: a {spec.preset} binds a {wanted} prop, and {spec.bind} is a {PrefabPropTypes.name(prop.type)}";
+			}
+		}
+		if (!spec.actionName.isEmpty()) {
+			PrefabPropSpec? prop = self._schema.find(spec.actionName);
+			if (prop != null && prop.type != PROP_COMMAND) { throw f"{where}: {spec.actionName} is a {PrefabPropTypes.name(prop.type)} prop, not a command"; }
+		}
+		for text in [spec.text, spec.title, spec.label] {
+			for name in TOMLPrefab.references(text) {
+				if (self._schema.find(name) == null) { throw f"{where}: {self._schema.name} has no prop {name} for {{{name}}}"; }
+			}
+		}
+		var child = spec.child;
+		if (child != null) { self.check(child); }
+		for item in spec.children { self.check(item); }
+	}
+
+	private class string bindType(string preset) {
+		if (preset == "slider") { return "number"; }
+		if (preset == "toggle") { return "bool"; }
+		if (preset == "select" || preset == "segmented") { return "int"; }
+		if (preset == "text_field") { return "string"; }
+		return "";
+	}
+
+	/// The names a text reads with `{name}` or `{name:%}`.
+	///
+	/// @param text the text
+	/// @returns the names, in order
+	class Vector<string> references(string text) {
+		Vector<string> names = [];
+		int start = text.indexOf("{");
+		while (start >= 0) {
+			int end = text.find("}", start + 1);
+			if (end < 0) { break; }
+			if (end > start + 1) {
+				string inner = text.substring(start + 1, end - start - 1);
+				int colon = inner.indexOf(":");
+				string name = (colon > 0 ? inner.substring(0, colon) : inner).trim();
+				if (!name.isEmpty() && !names.contains(name)) { names.push(name); }
+			}
+			start = text.find("{", end + 1);
+		}
+		return names;
+	}
+
+	/// The prefab's name, props, slots and tokens.
+	///
+	/// @returns the schema
+	public PrefabSchema schema() { return self._schema; }
+
+	/// Builds the body from native views, its text and bindings reading
+	/// `props` and its commands running through `bindings`.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	/// @param context the mount's lifetime
+	/// @returns the body's root view
+	public IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context) {
+		var scope = PrefabScope(props, bindings.commands);
+		context.track(scope);
+		IUINode node = UITOMLDocument.fragment(bindings.commands).buildWidget(self._bodySpec, scope, bindings);
+		return node.mount(context);
+	}
+
+	/// A file prefab has no engine renderer of its own; a themed window
+	/// places its native views at its element.
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	/// @returns null
+	public IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings) { return null; }
+
+	/// Reports every command the body runs that is not registered.
+	///
+	/// @param props the use's props, which name the commands of command props
+	/// @param audit where findings go
+	public void audit(PrefabProps props, PrefabAudit audit) { self.auditSpec(self._bodySpec, props, audit); }
+
+	private void auditSpec(UITOMLWidgetSpec spec, PrefabProps props, PrefabAudit audit) {
+		if (!spec.actionName.isEmpty()) {
+			PrefabPropSpec? prop = self._schema.find(spec.actionName);
+			audit.command(f"{self._schema.name} at {spec.location()}", prop != null ? props.prop(spec.actionName).texts().peek() : spec.actionName);
+		}
+		var child = spec.child;
+		if (child != null) { self.auditSpec(child, props, audit); }
+		for item in spec.children { self.auditSpec(item, props, audit); }
+	}
+
+	/// The prefab as `.prefab.toml` text in canonical form: `[prefab]`, one
+	/// table per prop and slot, `[theme.tokens]`, then `[body]` with its keys
+	/// in their original order. Parsing the text gives the same prefab.
+	///
+	/// @returns the text
+	public string write() {
+		var out = StringBuilder();
+		out.append(f"[prefab]\nname = {TOMLPrefab.quote(self._schema.name)}\n");
+		if (!self._schema.summary.isEmpty()) { out.append(f"summary = {TOMLPrefab.quote(self._schema.summary)}\n"); }
+		for prop in self._schema.props {
+			out.append(f"\n[props.{TOMLKeys.render(prop.name)}]\ntype = {TOMLPrefab.quote(PrefabPropTypes.name(prop.type))}\n");
+			if (prop.type == PROP_CHOICE) {
+				Vector<string> quoted = [];
+				for value in prop.values { quoted.push(TOMLPrefab.quote(value)); }
+				out.append(f"values = [{quoted.join(", ")}]\n");
+			}
+			if (prop.type == PROP_BOOL) { out.append(f"default = {prop.defaultFlag ? "true" : "false"}\n"); }
+			else if (prop.type == PROP_INT) { out.append(f"default = {prop.defaultInteger}\n"); }
+			else if (prop.type == PROP_NUMBER) { out.append(f"default = {TOMLPrefab.number(prop.defaultNumber)}\n"); }
+			else { out.append(f"default = {TOMLPrefab.quote(prop.defaultText)}\n"); }
+			if (prop.required) { out.append("required = true\n"); }
+			if (!prop.summary.isEmpty()) { out.append(f"summary = {TOMLPrefab.quote(prop.summary)}\n"); }
+		}
+		for slot in self._schema.slots {
+			out.append(f"\n[slots.{TOMLKeys.render(slot.name)}]\nrequired = {slot.required ? "true" : "false"}\n");
+		}
+		if (!self._schema.tokenNames.isEmpty()) {
+			out.append("\n[theme.tokens]\n");
+			for name in self._schema.tokenNames { out.append(f"{TOMLKeys.render(name)} = {TOMLPrefab.quote(self._schema.tokens.get(name))}\n"); }
+		}
+		out.append("\n[body]\n");
+		for key in self._body.keys() { out.append(f"{TOMLKeys.render(key)} = {TOMLPrefab.value(TOMLPrefab.at(self._body, key), 0)}\n"); }
+		return out.toString();
+	}
+
+	private class string quote(string text) { return f"\"{JSONValue.encodeString(text)}\""; }
+
+	/// A number as TOML writes it: the shortest decimal that reads back as
+	/// the same double, always with a point, or `inf`, `-inf` or `nan`.
+	///
+	/// @param value the number
+	/// @returns the text, such as `0.1`, `12.0` or `-2.5e-20`
+	class string number(double value) {
+		if (value != value) { return "nan"; }
+		if (!Math.isFinite(value)) { return value > 0.0 ? "inf" : "-inf"; }
+		double scale = 1.0;
+		for (int places = 1; places <= 15; places++) {
+			scale = scale * 10.0;
+			double scaled = value * scale;
+			if (scaled > 9.0e15 || scaled < -9.0e15) { break; }
+			long long whole = (long long)(scaled + (scaled >= 0.0 ? 0.5 : -0.5));
+			string text = TOMLPrefab.decimal(whole, places);
+			if (text.toDouble() == value) { return text; }
+		}
+		string text = JSONNum.format(value, false);
+		if (text.indexOf(".") < 0 && text.indexOf("e") < 0) { return f"{text}.0"; }
+		return text;
+	}
+
+	private class string decimal(long long whole, int places) {
+		bool negative = whole < 0LL;
+		long long magnitude = negative ? -whole : whole;
+		string digits = f"{magnitude}";
+		while (digits.length <= places) { digits = f"0{digits}"; }
+		string integer = digits.substring(0, digits.length - places);
+		string fraction = digits.substring(digits.length - places, places);
+		while (fraction.length > 1 && fraction.endsWith("0")) { fraction = fraction.substring(0, fraction.length - 1); }
+		return f"{negative ? "-" : ""}{integer}.{fraction}";
+	}
+
+	private class string value(TOMLValue value, int depth) {
+		TOMLKind kind = value.kind();
+		if (kind == TOMLKind.TOML_STRING) { return TOMLPrefab.quote(value.asString()); }
+		if (kind == TOMLKind.TOML_INTEGER) { return f"{value.asLong()}"; }
+		if (kind == TOMLKind.TOML_FLOAT) { return TOMLPrefab.number(value.asDouble()); }
+		if (kind == TOMLKind.TOML_BOOLEAN) { return value.asBool() ? "true" : "false"; }
+		if (kind == TOMLKind.TOML_DATETIME) { return value.asDateTime(); }
+		if (kind == TOMLKind.TOML_TABLE) {
+			TOMLTable table = value.asTable();
+			Vector<string> entries = [];
+			for key in table.keys() { entries.push(f"{TOMLKeys.render(key)} = {TOMLPrefab.value(TOMLPrefab.at(table, key), depth + 1)}"); }
+			return entries.isEmpty() ? "{}" : f"{{ {entries.join(", ")} }}";
+		}
+		TOMLArray array = value.asArray();
+		bool tables = array.length > 0;
+		Vector<string> items = [];
+		for item in array {
+			if (item.kind() != TOMLKind.TOML_TABLE) { tables = false; }
+			items.push(TOMLPrefab.value(item, depth + 1));
+		}
+		if (!tables) { return f"[{items.join(", ")}]"; }
+		string inner = "\t".repeat(depth + 1);
+		string outer = "\t".repeat(depth);
+		var out = StringBuilder();
+		out.append("[\n");
+		for item in items { out.append(f"{inner}{item},\n"); }
+		out.append(f"{outer}]");
+		return out.toString();
+	}
+}
+
+/// The cells and commands a file prefab's body reads: its props by name,
+/// `enabled:<command>` and `checked:<command>` following the commands its
+/// actions name.
+class PrefabScope implements IUITemplateBindingSource, ICommandObserver, IUIDisposable {
+	/// The use's props.
+	public PrefabProps props;
+	/// What the body's actions run, or null.
+	public PrefabCommands? commands;
+	private Map<string, StateCell<bool>> _flags = {};
+	private int _observer = 0;
+
+	/// A scope over `props`.
+	///
+	/// @param props the use's props
+	/// @param commands what actions run, or null; actions then do nothing and their controls show disabled
+	public PrefabScope(PrefabProps props, PrefabCommands? commands) {
+		self.props = props;
+		self.commands = commands;
+		if (commands != null) { self._observer = commands.listen(self); }
+	}
+
+	/// The command an action runs: the value of a command prop of that
+	/// name, or the name itself.
+	///
+	/// @param name what the body wrote
+	/// @returns the command
+	public string command(string name) {
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		if (spec != null && spec.type == PROP_COMMAND) { return self.props.prop(name).texts().peek(); }
+		return name;
+	}
+
+	/// The action that runs the command `name` resolves to when invoked.
+	///
+	/// @param name the command or command prop
+	/// @returns the action, or null without commands
+	public IUIAction? action(string name) {
+		var commands = self.commands;
+		if (commands == null) { return null; }
+		return PrefabScopeAction(self, commands, name);
+	}
+
+	/// A bool prop's cell, or a cell for `enabled:<command>` or
+	/// `checked:<command>`.
+	///
+	/// @param name the prop or flag
+	/// @returns the cell, or null
+	public StateCell<bool>? boolCell(string name) {
+		if (self._flags.has(name)) { return self._flags.get(name); }
+		if (name.startsWith("enabled:") || name.startsWith("checked:")) {
+			StateCell<bool> cell = StateCell(self.flag(name));
+			self._flags.put(name, cell);
+			return cell;
+		}
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		return spec != null && spec.type == PROP_BOOL ? self.props.prop(name).flags() : null;
+	}
+
+	private bool flag(string name) {
+		var commands = self.commands;
+		string command = self.command(name.substring(8, name.length - 8));
+		if (commands == null || command.isEmpty() || !commands.has(command)) { return false; }
+		var state = commands.commands.registry.state(command);
+		return name.startsWith("enabled:") ? state.enabled : state.checked;
+	}
+
+	/// Rereads every command flag the body showed.
+	public void refresh() {
+		for name in self._flags.keys() {
+			var cell = self._flags.get(name);
+			bool value = self.flag(name);
+			if (cell.peek() != value) { cell.set(value); }
+		}
+	}
+
+	/// Rereads the flags after any command event.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) { self.refresh(); }
+
+	/// A number prop's cell.
+	///
+	/// @param name the prop
+	/// @returns the cell, or null
+	public StateCell<double>? doubleCell(string name) {
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		return spec != null && spec.type == PROP_NUMBER ? self.props.prop(name).numbers() : null;
+	}
+
+	/// A text prop's cell.
+	///
+	/// @param name the prop
+	/// @returns the cell, or null
+	public StateCell<string>? stringCell(string name) {
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		return spec != null && PrefabPropTypes.isText(spec.type) ? self.props.prop(name).texts() : null;
+	}
+
+	/// An int prop's cell.
+	///
+	/// @param name the prop
+	/// @returns the cell, or null
+	public StateCell<int>? intCell(string name) {
+		PrefabPropSpec? spec = self.props.schema.find(name);
+		return spec != null && spec.type == PROP_INT ? self.props.prop(name).integers() : null;
+	}
+
+	/// Props hold no lists.
+	///
+	/// @param name the name
+	/// @returns null
+	public StateCell<Vector<string>>? stringListCell(string name) { return null; }
+
+	/// Props hold no gesture handlers.
+	///
+	/// @param name the name
+	/// @returns null
+	public IContinuousTransformHandler? transformHandler(string name) { return null; }
+
+	/// Props hold no context menu handlers.
+	///
+	/// @param name the name
+	/// @returns null
+	public IViewContextActionHandler? contextActionHandler(string name) { return null; }
+
+	/// Text with `{prop}` and `{prop:%}` read reactively.
+	///
+	/// @param templateText the text
+	/// @returns the provider
+	public IStringProvider makeTextProvider(string templateText) {
+		var node = UITemplateNode("label");
+		UITemplate.parseTextSegmentsPublic(templateText, node);
+		return UITemplateTextProvider(node.textSegments, self);
+	}
+
+	/// Text with `{prop}` read once.
+	///
+	/// @param templateText the text
+	/// @returns the text
+	public string evaluateTextOnce(string templateText) { return self.makeTextProvider(templateText).get(); }
+
+	/// Stops hearing the commands.
+	public void dispose() {
+		var commands = self.commands;
+		if (commands != null && self._observer > 0) { commands.forget(self._observer); }
+		self._observer = 0;
+	}
+}
+
+/// Runs the command a body's action resolves to at the moment it fires,
+/// so a command prop that changes takes effect at once.
+class PrefabScopeAction implements IUIAction {
+	private PrefabScope _scope;
+	private PrefabCommands _commands;
+	private string _name;
+
+	/// The action for `name`.
+	///
+	/// @param scope the body's scope
+	/// @param commands what it runs
+	/// @param name the command or command prop
+	public PrefabScopeAction(PrefabScope scope, PrefabCommands commands, string name) {
+		self._scope = scope;
+		self._commands = commands;
+		self._name = name;
+	}
+
+	/// Invokes the command when it is registered.
+	public void invoke() {
+		string command = self._scope.command(self._name);
+		if (command.isEmpty() || !self._commands.has(command)) { return; }
+		self._commands.commands.invoke(command, null, COMMAND_SOURCE_BUTTON);
+	}
+}

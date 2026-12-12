@@ -1,0 +1,5 @@
+PASS: schemas refuse malformed and duplicate names
+PASS: props follow their types, bind cells and patch only what changed
+PASS: .prefab.toml files parse, refuse mistakes with file and line, and write back the same
+PASS: the registry replaces and notifies, and .ui.toml uses read props and slots
+PASS: command flags follow the dispatcher and the audit names unregistered commands

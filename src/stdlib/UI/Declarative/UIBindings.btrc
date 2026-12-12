@@ -22,6 +22,24 @@ interface IBoolProvider {
 	bool get();
 }
 
+/// Reads a bound `StateCell<bool>` inside `ReactiveScope` for template visibility, progress or enabled flags.
+class UITemplateBoolCellProvider implements IBoolProvider {
+	private StateCell<bool> _cell;
+	private bool _invert;
+
+	/// Creates a boolean provider tracking `cell`, optionally negated.
+	public UITemplateBoolCellProvider(StateCell<bool> cell, bool invert = false) {
+		self._cell = cell;
+		self._invert = invert;
+	}
+
+	/// Reads the bound boolean cell and tracks it in any active `ReactiveScope`.
+	public bool get() {
+		bool value = self._cell.get();
+		return self._invert ? !value : value;
+	}
+}
+
 /// Supplies a reactive floating-point value evaluated inside a `ReactiveScope`.
 interface IDoubleProvider {
 	/// Evaluates and returns the current floating-point value.

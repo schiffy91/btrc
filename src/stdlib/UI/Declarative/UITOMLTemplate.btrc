@@ -7,6 +7,7 @@
 
 import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
+import Library.Core.Commands;
 import Library.Core.Data.TOML;
 import Library.Core.Math;
 import Library.Core.Reactive.StateCell;
@@ -16,6 +17,8 @@ import Library.UI.Declarative.AdaptivePresets;
 import Library.UI.Declarative.UI;
 import Library.UI.Declarative.UIBindings;
 import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPrefabRegistry;
 import Library.UI.Declarative.UIWindow;
 import Library.UI.Native;
 import Library.UI.Theme.SystemAppearance;
@@ -94,9 +97,32 @@ class UITOMLWidgetSpec {
 	public Vector<UITOMLWidgetSpec> children = [];
 	/// Optional nested inspector sections when inline `preset = "inspector_form"`.
 	public Vector<UITOMLSectionSpec> sections = [];
+	/// The preset as written, before lowercasing; a prefab's PascalCase name.
+	public string name = "";
+	/// The table the widget was parsed from, which a prefab reads its props from.
+	public TOMLTable? source = null;
+	/// The prefab slot this widget fills, inside a prefab use's `items`, or
+	/// the slot a `preset = "slot"` widget shows, inside a prefab's body.
+	public string slot = "";
+	/// Space between the children of a `row` or `column`.
+	public double gap = 8.0;
+	/// Padding around the children of a `row` or `column`.
+	public double pad = 0.0;
 
 	/// Creates a parsed inline widget specification.
-	public UITOMLWidgetSpec(string preset) { self.preset = preset; }
+	public UITOMLWidgetSpec(string preset) {
+		self.preset = preset;
+		self.name = preset;
+	}
+
+	/// Where the widget was written, for messages.
+	///
+	/// @returns `file:line: path`, or the widget's id when it was not parsed from a file
+	public string location() {
+		var table = self.source;
+		if (table == null) { return self.id; }
+		return TOMLKeys.where(table.source, table.line, table.path);
+	}
 }
 
 /// One parsed `[modals.*]` or `inspector_form` field specification.
@@ -247,8 +273,51 @@ class UITOMLDocument {
 	private Vector<string> _slotNames = [];
 	private Map<string, UITOMLModalSpec> _modals = {};
 	private Vector<string> _modalNames = [];
+	private PrefabCommands? _commands = null;
+	private PrefabBindings? _fills = null;
 
 	private UITOMLDocument() {}
+
+	/// A document with no window or layout, for building widgets on their
+	/// own, as a prefab builds its body.
+	///
+	/// @param commands what the widgets' prefabs run, or null
+	/// @returns the document
+	class UITOMLDocument fragment(PrefabCommands? commands = null) {
+		var doc = UITOMLDocument();
+		doc._commands = commands;
+		return doc;
+	}
+
+	/// Parses one widget table, such as a prefab's `[body]`.
+	///
+	/// @param table the widget's table
+	/// @param fallbackId the id when the table gives none
+	/// @returns the widget
+	class UITOMLWidgetSpec widget(TOMLTable table, string fallbackId) { return UITOMLDocument.parseWidget(table, fallbackId); }
+
+	/// Gives the prefabs this document uses the commands their actions run.
+	///
+	/// @param commands the application's commands
+	/// @returns this document
+	public UITOMLDocument useCommands(Commands commands) {
+		self._commands = PrefabCommands(commands);
+		return self;
+	}
+
+	/// Builds one widget. A `preset = "slot"` widget shows what `fills`
+	/// holds for its slot.
+	///
+	/// @param spec the widget
+	/// @param bindings the cells and actions it binds, or null
+	/// @param fills the slot content of the prefab whose body this is, or null
+	/// @returns the node
+	/// @throws `file:line: ...` for a prefab use with a wrong prop or a missing
+	/// slot, or an unregistered PascalCase preset
+	public IUINode buildWidget(UITOMLWidgetSpec spec, IUITemplateBindingSource? bindings, PrefabBindings? fills = null) {
+		self._fills = fills;
+		return self.buildWidgetNode(spec, bindings);
+	}
 
 	/// Parses a `.ui.toml` document string into a validated `UITOMLDocument`.
 	///
@@ -408,7 +477,22 @@ class UITOMLDocument {
 	// ------------------------------------------------------------------------
 
 	private IUINode buildWidgetNode(UITOMLWidgetSpec spec, IUITemplateBindingSource? bindings) {
+		IUIPrefab? prefab = UIPrefabRegistry.find(spec.name);
+		if (prefab != null) { return self.buildPrefabUse(prefab, spec, bindings); }
 		string kind = spec.preset;
+		if (kind == "row" || kind == "column") {
+			Vector<IUINode> nodes = [];
+			for child in spec.children { nodes.push(self.buildWidgetNode(child, bindings)); }
+			UIStack stack = kind == "row" ? UI.row(nodes, spec.gap, spec.pad) : UI.column(nodes, spec.gap, spec.pad);
+			if (!spec.id.isEmpty()) { stack.id(spec.id); }
+			return stack;
+		}
+		if (kind == "slot") {
+			var fills = self._fills;
+			IUINode? content = fills != null ? fills.slot(spec.slot) : null;
+			if (content != null) { return content; }
+			return UI.column([], 0.0, 0.0);
+		}
 		if (kind == "label") {
 			UILabel lbl = UI.text(spec.text);
 			if (bindings != null && spec.text.indexOf("{") >= 0) {
@@ -426,6 +510,8 @@ class UITOMLDocument {
 			IUIAction? act = bindings != null && !spec.actionName.isEmpty() ? bindings.action(spec.actionName) : null;
 			string title = !spec.title.isEmpty() ? spec.title : (!spec.label.isEmpty() ? spec.label : spec.icon);
 			UIButton btn = UI.button(title, act);
+			StateCell<bool>? enabled = bindings != null && !spec.actionName.isEmpty() ? bindings.boolCell(f"enabled:{spec.actionName}") : null;
+			if (enabled != null) { btn.enabled(UITemplateBoolCellProvider(enabled)); }
 			if (!spec.icon.isEmpty()) { btn.symbol(spec.icon); }
 			if (spec.primary || spec.role == "primary") { btn.primary(); }
 			else if (spec.role == "destructive") { btn.destructive(); }
@@ -456,8 +542,11 @@ class UITOMLDocument {
 		if (kind == "toggle") {
 			StateCell<bool>? cell = bindings != null && !spec.bind.isEmpty() ? bindings.boolCell(spec.bind) : null;
 			IUIAction? act = bindings != null && !spec.actionName.isEmpty() ? bindings.action(spec.actionName) : null;
+			if (cell == null && bindings != null && !spec.actionName.isEmpty()) { cell = bindings.boolCell(f"checked:{spec.actionName}"); }
 			string lbl = !spec.label.isEmpty() ? spec.label : spec.title;
 			UIToggle tog = UI.toggle(lbl, cell, spec.initialBool, act);
+			StateCell<bool>? enabled = bindings != null && !spec.actionName.isEmpty() ? bindings.boolCell(f"enabled:{spec.actionName}") : null;
+			if (enabled != null) { tog.enabled(UITemplateBoolCellProvider(enabled)); }
 			if (!spec.id.isEmpty()) { tog.id(spec.id); }
 			return tog;
 		}
@@ -519,7 +608,34 @@ class UITOMLDocument {
 			if (!spec.id.isEmpty()) { dock.id(spec.id); }
 			return dock;
 		}
+		if (PrefabSchema.validPrefabName(spec.name)) { throw f"{spec.location()}: no prefab is registered as {spec.name}"; }
 		return UI.panel(UI.text(spec.title.isEmpty() ? spec.id : spec.title), self.themeTokens().surfacePanel, self.themeTokens().radiusMd, 8.0).id(spec.id);
+	}
+
+	private IUINode buildPrefabUse(IUIPrefab prefab, UITOMLWidgetSpec spec, IUITemplateBindingSource? bindings) {
+		PrefabSchema schema = prefab.schema();
+		var fills = PrefabBindings(self._commands);
+		Vector<string> order = [];
+		Map<string, Vector<IUINode>> grouped = {};
+		for child in spec.children {
+			string slotName = child.slot.isEmpty() ? "content" : child.slot;
+			if (schema.findSlot(slotName) == null) { throw f"{child.location()}: {schema.name} has no slot {slotName}"; }
+			if (!grouped.has(slotName)) {
+				grouped.put(slotName, []);
+				order.push(slotName);
+			}
+			grouped.get(slotName).push(self.buildWidgetNode(child, bindings));
+		}
+		for slotName in order {
+			Vector<IUINode> nodes = grouped.get(slotName);
+			fills.fill(slotName, nodes.length == 1 ? nodes.get(0) : UI.row(nodes, 8.0, 0.0));
+		}
+		for slot in schema.slots {
+			if (slot.required && fills.slot(slot.name) == null) { throw f"{spec.location()}: {schema.name} needs content in its {slot.name} slot"; }
+		}
+		var table = spec.source;
+		if (table == null) { return UIPrefabNode(spec.name, PrefabProps(schema), fills); }
+		return UIPrefabNode.use(spec.name, table, bindings, fills);
 	}
 
 	private UIFlowBar buildFlowBar(Vector<UITOMLWidgetSpec> items, AdaptiveDouble heightMap, double gap, double padX, UIThemeTokens tokens, IUITemplateBindingSource? bindings) {
@@ -877,8 +993,13 @@ class UITOMLDocument {
 	}
 
 	private class UITOMLWidgetSpec parseWidget(TOMLTable tbl, string fallbackId) {
-		string preset = tbl.optionalString("preset", tbl.optionalString("kind", "button")).trim().toLower();
-		var spec = UITOMLWidgetSpec(preset);
+		string written = tbl.optionalString("preset", tbl.optionalString("kind", "button")).trim();
+		var spec = UITOMLWidgetSpec(written.toLower());
+		spec.name = written;
+		spec.source = tbl;
+		spec.slot = tbl.optionalString("slot", "");
+		spec.gap = tbl.optionalDouble("gap", 8.0);
+		spec.pad = tbl.optionalDouble("pad", 0.0);
 		spec.id = tbl.optionalString("id", fallbackId);
 		spec.title = tbl.optionalString("title", "");
 		spec.text = tbl.optionalString("text", "");
@@ -886,7 +1007,7 @@ class UITOMLDocument {
 		spec.icon = tbl.optionalString("icon", tbl.optionalString("symbol", ""));
 		spec.placeholder = tbl.optionalString("placeholder", "");
 		spec.bind = tbl.optionalString("bind", "");
-		spec.actionName = tbl.optionalString("action", tbl.optionalString("on_click", ""));
+		spec.actionName = tbl.optionalString("action", tbl.optionalString("command", tbl.optionalString("on_click", "")));
 		spec.role = tbl.optionalString("role", "").trim().toLower();
 		spec.priority = tbl.optionalInt("priority", 1);
 		spec.minWidth = tbl.optionalDouble("min_width", tbl.optionalDouble("minWidth", 0.0));

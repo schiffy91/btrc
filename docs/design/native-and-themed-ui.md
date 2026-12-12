@@ -42,12 +42,10 @@ In BTRC (names agreed with the `ui-prefab-authoring` brief):
 
 ```btrc
 interface IUIPrefab {
-	string name();
-	PrefabSchema schema();
+	PrefabSchema schema();                                                             // name, props, slots, tokens
 	IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context);  // native
-	void patch(PrefabProps props, PrefabBindings bindings);                            // both
-	IThemedPrefab themed(PrefabProps props, PrefabBindings bindings);                 // themed
-	void audit(PrefabAudit audit);
+	IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings);                // themed; null places the native views
+	void audit(PrefabProps props, PrefabAudit audit);
 }
 interface IThemedPrefab {
 	void measure(UILayoutArena layout, UIId id);         // constraints down, sizes up
@@ -59,9 +57,20 @@ interface IThemedPrefab {
 }
 ```
 
-`UIPrefabRegistry.register(prefab)` makes a name available to `.ui.toml`,
+Every prop is a `StateCell` of its type: one the user bound
+(`playing = "{playing}"`) or one holding a constant. Controls read those
+cells, so a changed prop patches the one control it feeds in O(1) in both
+modes, and there is no separate `patch` method. `PrefabProps.patch(next)`
+sets the cells of a new set of props and reports when a prop now binds a
+different cell, which needs a remount.
+
+`UIPrefabRegistry.add(prefab)` makes a name available to `.ui.toml`,
 `.prefab.toml` and BTRC. The standard library's prefabs register through the
-same registry as client prefabs.
+same registry as client prefabs. Adding a prefab under a name already taken
+replaces it, and every mounted `UIPrefabNode` of that name rebuilds in
+place from the new prefab; if the new one fails to mount, the old views stay
+and `lastError()` says why. That is the hot-reload path: reload the file
+with `TOMLPrefab.load` and add it again.
 
 ## 2. Describing a UI once for both modes
 
@@ -84,34 +93,51 @@ stdlib prefabs works in both modes without extra code:
 [prefab]
 name = "TransportBar"
 
-[props]
-playing = { type = "bool", default = false }
-position = { type = "string", default = "1.1.1" }
+[props.playing]
+type = "bool"
+default = false
 
-[slots]
-trailing = { required = false }
+[props.position]
+type = "string"
+default = "1.1.1"
+
+[props.play]
+type = "command"
+default = "transport.play"
+
+[slots.trailing]
+required = false
 
 [theme.tokens]
 "transport.record" = "accent.red"
 
-[[body]]
-kind = "Toolbar"
+[body]
+preset = "Toolbar"
 id = "transport"
 items = [
-	{ kind = "Button", symbol = "backward.end", command = "transport.locate-start", label = "Go to Start" },
-	{ kind = "Toggle", symbol = "play", checked = "{playing}", command = "transport.play", label = "Play" },
-	{ kind = "Button", symbol = "record.circle", command = "transport.record", label = "Record", tint = "transport.record" },
-	{ kind = "Label", text = "{position}", monospaced_digits = true },
-	{ slot = "trailing" },
+	{ preset = "Button", symbol = "backward.end", command = "transport.locate-start", label = "Go to Start" },
+	{ preset = "toggle", label = "Play", command = "play" },
+	{ preset = "label", text = "{position}", mono_digits = true },
+	{ preset = "slot", slot = "trailing" },
 ]
 ```
 
-Errors (unknown prop, wrong type, missing required slot, recursive prefab,
-unknown kind, unknown token) carry the file and line from
-`TOMLDocument`'s positions. Files load through `UITemplateCache`, which
-already re-parses when the file's identity token changes; the hot-reload
-path re-validates and patches mounted instances. Writing a parsed document
-back out gives the same document (round trip), which the tests check.
+Prop types are `bool`, `int`, `number`, `string`, `choice` (with
+`values`), `command`, `token` and `symbol`. The body is one widget in the
+`.ui.toml` widget language, which gains `row`, `column` and `slot` presets.
+Inside it, `{name}` and `bind = "name"` read props, and `command = "name"`
+runs the command a command prop names, or the command `name` itself. A
+control with a command is enabled while the command can run, and a toggle
+shows whether it is checked. A PascalCase preset names a registered
+prefab; a use passes props as keys and fills slots with `items` that carry
+`slot = "<name>"` (no `slot` means the slot `content`).
+
+Errors (unknown key, prop or slot, wrong type, a binding to a missing prop
+or cell, a missing required prop or slot, an unregistered prefab, a
+recursive prefab) carry `file:line: path` from `TOMLDocument`'s positions;
+a recursive prefab fails as it mounts with `recursive prefab: A > B > A`.
+`TOMLPrefab.write()` gives a canonical file that parses back to the same
+prefab and writes the same text again, which the tests check.
 
 **Tokens in native mode.** Native controls take the system's colours. Only
 the tokens a platform lets an app set reach a native control: an accent or
@@ -231,10 +257,16 @@ accessibility tree cover everything, on one GPU view per window.
 ## 6. Commands
 
 A prefab action names a command, never a callback:
-`command = "clip.split"` with optional `args`. Both renderers call one
-binding, `IUICommands`, shaped after `stdlib-commands-design.md`:
+`command = "clip.split"` with optional `args`. Prefabs take the
+application's `Library.Core.Commands` dispatcher directly
+(`UITOMLDocument.useCommands(commands)`, or `PrefabBindings(PrefabCommands(commands))`
+in code); there is no separate interface, because Core cannot implement one
+defined in a UI package. `PrefabCommands` only relays the dispatcher's
+events to listeners a mounted prefab can remove again, since
+`Commands.observe` keeps an observer for good. Shortcut text comes from
+`CommandKeymap.shortcut(name)` in `Library.UI.Interaction`.
 
-- `state(name)`: enabled, checked, title and shortcut. Native mode applies
+- `registry.state(name)`: enabled, checked and title. Native mode applies
   it to the control and to `NSToolbarItem`/`NSMenuItem` validation; themed
   mode reads it when recording.
 - `invoke(name, args, source)` for presses, menu choices and shortcuts.
@@ -244,9 +276,9 @@ binding, `IUICommands`, shaped after `stdlib-commands-design.md`:
   session from pointer and key input. A drag is one history step in both
   modes.
 
-The interface lives in `Library.UI.Declarative` until `Library.Core.Commands`
-lands; then `Commands` implements it, and the binding source resolves
-`action` names in `.ui.toml` the same way. The template audit fails on an
+`CommandBindingSource` in `Library.UI.Interaction` resolves `action` names
+in `.ui.toml` the same way, and buttons and toggles there now follow its
+`enabled:<command>` and `checked:<command>` cells. `PrefabAudit` reports an
 action that names no registered command.
 
 ## 7. Order of work
@@ -257,7 +289,7 @@ action that names no registered command.
    four toolkit agents start from this commit.
 2. `Library.UI.Declarative`: `IUIPrefab`, `UIPrefabRegistry`,
    `.prefab.toml` loading, validation, round trip and hot reload, the
-   `presentation` setting, `IUICommands`.
+   `presentation` setting, command binding through `Library.Core.Commands`.
 3. `Library.UI.Native` on macOS and the web: `IToolbar`, `ISplitLayout`,
    `ITableView`/`IOutlineView`, native `Popover`, `ISegmentedControl`,
    `ISwitch`, `IStepper`, native `SearchField`, GPU views that report safe

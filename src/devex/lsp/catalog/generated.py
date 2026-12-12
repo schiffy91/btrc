@@ -665,7 +665,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("binary16", "float", "method", (("uint", "word"),), "Reads the low 16 bits of a word as an IEEE half-precision float."),
     )),
     ("CommandSources", (
-        BuiltinMemberSpec("name", "string", "method", (("CommandSource", "source"),), "The source's name."),
+        BuiltinMemberSpec("name", "string", "method", (("CommandSource", "source"),), "The source's name, as the design and `btrc-drive` spell it."),
         BuiltinMemberSpec("parse", "CommandSource", "method", (("string", "name"),), "The source a name spells."),
     )),
     ("Gzip", (
@@ -1901,6 +1901,27 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("mount", "MountedWindow", "method", (("UIWindowSpec", "spec"), ("bool", "showWindow"),), "Mounts a declarative window once onto native controls without entering `GUI.run()`."),
         BuiltinMemberSpec("run", "void", "method", (("UIWindowSpec", "spec"),), "Initializes `GUI`, mounts `spec` once, shows the window, runs the native event loop and cleans up on exit."),
     )),
+    ("PrefabPropTypes", (
+        BuiltinMemberSpec("name", "string", "method", (("PrefabPropType", "type"),), "The type's name."),
+        BuiltinMemberSpec("known", "bool", "method", (("string", "name"),), "Whether `name` spells a prop type."),
+        BuiltinMemberSpec("parse", "PrefabPropType", "method", (("string", "name"),), "The type a name spells."),
+        BuiltinMemberSpec("isText", "bool", "method", (("PrefabPropType", "type"),), "Whether props of `type` hold text."),
+    )),
+    ("UIPrefabRegistry", (
+        BuiltinMemberSpec("add", "void", "method", (("IUIPrefab", "prefab"),), "Registers a prefab under its schema's name, replacing any prefab of that name; mounted uses of a replaced prefab rebuild."),
+        BuiltinMemberSpec("find", "IUIPrefab?", "method", (("string", "name"),), "The prefab registered as `name`."),
+        BuiltinMemberSpec("names", "Vector<string>", "method", (), "The registered names, in the order they were first registered."),
+        BuiltinMemberSpec("revision", "int", "method", (("string", "name"),), "How many times `name` was registered: 1 at first, one more for each replacement."),
+        BuiltinMemberSpec("remove", "void", "method", (("string", "name"),), "Unregisters `name`. Mounted uses keep the views they built."),
+        BuiltinMemberSpec("listen", "int", "method", (("IUIPrefabListener", "listener"),), "Tells `listener` whenever a registered prefab is replaced."),
+        BuiltinMemberSpec("forget", "void", "method", (("int", "id"),), "Stops telling a listener."),
+        BuiltinMemberSpec("listenerCount", "int", "method", (), "The number of listeners `listen` added and `forget` has not removed."),
+    )),
+    ("UIPrefabMounting", (
+        BuiltinMemberSpec("enter", "void", "method", (("string", "name"),), "Records that `name` starts mounting."),
+        BuiltinMemberSpec("leave", "void", "method", (), "Records that the innermost prefab finished mounting."),
+        BuiltinMemberSpec("depth", "int", "method", (), "How deep mounting is now."),
+    )),
     ("Fonts", (
         BuiltinMemberSpec("load", "Font", "method", (("string", "path"), ("int", "pixelSize"),), "Loads a scalable font face from the requested file and size."),
         BuiltinMemberSpec("unpack", "Bytes", "method", (("Bytes", "file"),), "A font file's bytes in the form `loadBytes` reads: gzip compression and the WOFF and WOFF2 containers undone, other files unchanged."),
@@ -2103,8 +2124,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
     )),
     ("UIAppDriver", (
-        BuiltinMemberSpec("attachCommands", "void", "method", (("Commands?", "commands"),), "attachCommands"),
-        BuiltinMemberSpec("requireToken", "void", "method", (("string", "token"),), "requireToken"),
+        BuiltinMemberSpec("attachCommands", "void", "method", (("Commands?", "commands"),), "Answers `btrc-drive`'s command channel (`commands`, `command`, `query`, `undo`, `redo`, `history`, `digest`, `revision`, `journal`) from `commands`, with source `DRIVER`, replacing any attached before. The journal starts recording here."),
+        BuiltinMemberSpec("requireToken", "void", "method", (("string", "token"),), "Requires every request to carry `token` as its top-level `token` field. `start` reads it from `BTRC_DRIVER_TOKEN`, which `btrc-drive` sets for each run."),
         BuiltinMemberSpec("attachMethods", "void", "method", (("IUIAppDriverMethods?", "methods"),), "Adds methods to the driver socket, replacing any added before."),
         BuiltinMemberSpec("start", "bool", "method", (("string", "socketPath"), ("IUIAppDriverHost", "host"),), "Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`."),
         BuiltinMemberSpec("configureFromEnvironment", "bool", "method", (("IUIAppDriverHost", "host"),), "Reads `BTRC_DRIVER_SOCK` from the process environment and starts the driver when set."),

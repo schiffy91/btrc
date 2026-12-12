@@ -6,9 +6,12 @@ exports = [
 	"AdaptiveLayout",
 	"AdaptivePresets",
 	"Declarative",
+	"TOMLPrefab",
 	"UI",
 	"UIBindings",
 	"UINode",
+	"UIPrefab",
+	"UIPrefabRegistry",
 	"UITemplate",
 	"UITOMLTemplate",
 	"UIWindow",
@@ -19,7 +22,9 @@ core = { path = "../../Core" }
 interop_callback = { path = "../../Interop/Callback" }
 media_image = { path = "../../Media/Image" }
 system_filesystem = { path = "../../System/FileSystem" }
+ui_layout = { path = "../Layout" }
 ui_native = { path = "../Native" }
+ui_render = { path = "../Render" }
 ui_theme = { path = "../Theme" }
 
 [[package.providers]]

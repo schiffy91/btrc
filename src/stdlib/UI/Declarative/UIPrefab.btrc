@@ -1,0 +1,967 @@
+//! A prefab is a semantic component (a toolbar, a transport bar, a table)
+//! described once and drawn two ways: from the platform's native controls,
+//! or by the engine from theme tokens. `IUIPrefab` is that description:
+//! its schema (typed props with defaults, named slots, the tokens it
+//! reads), how it mounts native views, how it draws itself in themed mode,
+//! and what it checks in an audit.
+//!
+//! Props are reactive: each one is a `StateCell` of its type, either one
+//! the prefab's user bound (`playing = "{transport.playing}"` in a
+//! template) or one holding a constant. A mounted prefab therefore patches
+//! the one control a changed prop feeds, in O(1), in both modes.
+//!
+//! Actions name commands of `Library.Core.Commands`, never callbacks.
+//!
+//! @example
+//!     import Library.UI.Declarative.UIPrefab;
+//!
+//!     int main() {
+//!     	var schema = PrefabSchema("TransportBar")
+//!     		.prop(PrefabPropSpec.flag("playing", false))
+//!     		.prop(PrefabPropSpec.text("position", "1.1.1"))
+//!     		.prop(PrefabPropSpec.choice("mode", ["Auto", "Off", "On"], "Auto"))
+//!     		.slot("trailing", false);
+//!     	var props = PrefabProps(schema).setBool("playing", true);
+//!     	string error = "";
+//!     	try { props.setText("mode", "Sometimes"); } catch (string message) { error = message; }
+//!     	return props.flag("playing") && props.text("position") == "1.1.1" && error == "TransportBar.mode must be one of Auto, Off, On, not Sometimes" ? 0 : 1;
+//!     }
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Data.TOML;
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Layout.UIId;
+import Library.UI.Layout.UILayoutArena;
+import Library.UI.Native.AccessibilityTree;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Render.UIRenderCommandBuffer;
+import Library.UI.Theme.ThemeTokens;
+
+/// What a prop holds.
+enum PrefabPropType {
+	/// true or false.
+	PROP_BOOL = 0,
+	/// A whole number.
+	PROP_INT = 1,
+	/// A number.
+	PROP_NUMBER = 2,
+	/// Text.
+	PROP_STRING = 3,
+	/// One of a fixed set of strings.
+	PROP_CHOICE = 4,
+	/// The name of a command; the audit checks it is registered.
+	PROP_COMMAND = 5,
+	/// The name of a theme token.
+	PROP_TOKEN = 6,
+	/// The name of a system symbol, such as "play.fill".
+	PROP_SYMBOL = 7
+};
+
+/// Names for prop types, as `.prefab.toml` spells them.
+class PrefabPropTypes {
+	/// The type's name.
+	///
+	/// @param type the type
+	/// @returns "bool", "int", "number", "string", "choice", "command", "token" or "symbol"
+	class string name(PrefabPropType type) {
+		if (type == PROP_BOOL) { return "bool"; }
+		if (type == PROP_INT) { return "int"; }
+		if (type == PROP_NUMBER) { return "number"; }
+		if (type == PROP_STRING) { return "string"; }
+		if (type == PROP_CHOICE) { return "choice"; }
+		if (type == PROP_COMMAND) { return "command"; }
+		if (type == PROP_TOKEN) { return "token"; }
+		return "symbol";
+	}
+
+	/// Whether `name` spells a prop type.
+	///
+	/// @param name the name
+	/// @returns true for a name `name` returns
+	class bool known(string name) { return name == "bool" || name == "int" || name == "number" || name == "string" || name == "choice" || name == "command" || name == "token" || name == "symbol"; }
+
+	/// The type a name spells.
+	///
+	/// @param name a name `name` returns
+	/// @returns the type
+	/// @throws when `known` refuses the name
+	class PrefabPropType parse(string name) {
+		if (name == "bool") { return PROP_BOOL; }
+		if (name == "int") { return PROP_INT; }
+		if (name == "number") { return PROP_NUMBER; }
+		if (name == "string") { return PROP_STRING; }
+		if (name == "choice") { return PROP_CHOICE; }
+		if (name == "command") { return PROP_COMMAND; }
+		if (name == "token") { return PROP_TOKEN; }
+		if (name == "symbol") { return PROP_SYMBOL; }
+		throw f"'{name}' is not a prop type: use bool, int, number, string, choice, command, token or symbol";
+	}
+
+	/// Whether props of `type` hold text.
+	///
+	/// @param type the type
+	/// @returns true for string, choice, command, token and symbol
+	class bool isText(PrefabPropType type) { return type != PROP_BOOL && type != PROP_INT && type != PROP_NUMBER; }
+}
+
+/// One prop a prefab takes: its name, type and default.
+class PrefabPropSpec {
+	/// The name, lowercase letters, digits and `_`, starting with a letter.
+	public string name;
+	/// What it holds.
+	public PrefabPropType type;
+	/// Whether a user must give it; a prop with a default need not be given.
+	public bool required = false;
+	/// The default of a bool prop.
+	public bool defaultFlag = false;
+	/// The default of an int prop.
+	public int defaultInteger = 0;
+	/// The default of a number prop.
+	public double defaultNumber = 0.0;
+	/// The default of a text prop.
+	public string defaultText = "";
+	/// The values a choice prop may take, in order.
+	public Vector<string> values = [];
+	/// One sentence for documentation and tools, or "".
+	public string summary = "";
+
+	/// A prop; the named factories read better.
+	///
+	/// @param name the name
+	/// @param type what it holds
+	/// @throws when the name is malformed
+	public PrefabPropSpec(string name, PrefabPropType type) {
+		if (!PrefabSchema.validName(name)) { throw f"'{name}' is not a prop name: use lowercase letters, digits and _, starting with a letter"; }
+		self.name = name;
+		self.type = type;
+	}
+
+	/// A bool prop.
+	///
+	/// @param name the name
+	/// @param fallback its default
+	/// @returns the prop
+	class PrefabPropSpec flag(string name, bool fallback) {
+		var spec = PrefabPropSpec(name, PROP_BOOL);
+		spec.defaultFlag = fallback;
+		return spec;
+	}
+
+	/// An int prop.
+	///
+	/// @param name the name
+	/// @param fallback its default
+	/// @returns the prop
+	class PrefabPropSpec integer(string name, int fallback) {
+		var spec = PrefabPropSpec(name, PROP_INT);
+		spec.defaultInteger = fallback;
+		return spec;
+	}
+
+	/// A number prop.
+	///
+	/// @param name the name
+	/// @param fallback its default
+	/// @returns the prop
+	class PrefabPropSpec number(string name, double fallback) {
+		var spec = PrefabPropSpec(name, PROP_NUMBER);
+		spec.defaultNumber = fallback;
+		return spec;
+	}
+
+	/// A string prop.
+	///
+	/// @param name the name
+	/// @param fallback its default
+	/// @returns the prop
+	class PrefabPropSpec text(string name, string fallback) { return PrefabPropSpec.typed(name, PROP_STRING, fallback); }
+
+	/// A prop that holds one of `values`.
+	///
+	/// @param name the name
+	/// @param values the values it may take
+	/// @param fallback its default, one of `values`
+	/// @returns the prop
+	/// @throws when `values` is empty or does not hold `fallback`
+	class PrefabPropSpec choice(string name, Vector<string> values, string fallback) {
+		if (values.isEmpty()) { throw f"choice prop {name} needs values"; }
+		if (!values.contains(fallback)) { throw f"choice prop {name} defaults to {fallback}, which is not one of its values"; }
+		var spec = PrefabPropSpec.typed(name, PROP_CHOICE, fallback);
+		spec.values = values;
+		return spec;
+	}
+
+	/// A prop that names a command.
+	///
+	/// @param name the name
+	/// @param fallback the command it names by default, or ""
+	/// @returns the prop
+	class PrefabPropSpec command(string name, string fallback) { return PrefabPropSpec.typed(name, PROP_COMMAND, fallback); }
+
+	/// A prop that names a theme token.
+	///
+	/// @param name the name
+	/// @param fallback the token it names by default
+	/// @returns the prop
+	class PrefabPropSpec token(string name, string fallback) { return PrefabPropSpec.typed(name, PROP_TOKEN, fallback); }
+
+	/// A prop that names a system symbol.
+	///
+	/// @param name the name
+	/// @param fallback the symbol it names by default, or ""
+	/// @returns the prop
+	class PrefabPropSpec symbol(string name, string fallback) { return PrefabPropSpec.typed(name, PROP_SYMBOL, fallback); }
+
+	private class PrefabPropSpec typed(string name, PrefabPropType type, string fallback) {
+		var spec = PrefabPropSpec(name, type);
+		spec.defaultText = fallback;
+		return spec;
+	}
+
+	/// Makes the prop one a user must give; its default then goes unused.
+	///
+	/// @returns this prop
+	public PrefabPropSpec require() {
+		self.required = true;
+		return self;
+	}
+
+	/// Describes the prop.
+	///
+	/// @param text one sentence
+	/// @returns this prop
+	public PrefabPropSpec describe(string text) {
+		self.summary = text;
+		return self;
+	}
+}
+
+/// A named place in a prefab where its user puts content of their own.
+class PrefabSlotSpec {
+	/// The name.
+	public string name;
+	/// Whether every use must fill it.
+	public bool required;
+
+	/// A slot.
+	///
+	/// @param name the name
+	/// @param required whether every use must fill it
+	public PrefabSlotSpec(string name, bool required) {
+		self.name = name;
+		self.required = required;
+	}
+}
+
+/// A prefab's interface: its name, props, slots and the theme tokens it
+/// reads, each token with the token it falls back to.
+class PrefabSchema {
+	/// The name templates use, PascalCase, such as "TransportBar".
+	public string name;
+	/// One sentence for documentation and tools, or "".
+	public string summary = "";
+	/// The props, in declaration order.
+	public Vector<PrefabPropSpec> props = [];
+	/// The slots, in declaration order.
+	public Vector<PrefabSlotSpec> slots = [];
+	/// The tokens it reads, each mapped to the token it falls back to.
+	public Map<string, string> tokens = {};
+	/// The token names, in declaration order.
+	public Vector<string> tokenNames = [];
+
+	/// A schema with no props, slots or tokens.
+	///
+	/// @param name the prefab's name
+	/// @throws when the name is not PascalCase
+	public PrefabSchema(string name) {
+		if (!PrefabSchema.validPrefabName(name)) { throw f"'{name}' is not a prefab name: use PascalCase letters and digits"; }
+		self.name = name;
+	}
+
+	/// Whether `name` is a prefab name: an uppercase letter, then letters and digits.
+	///
+	/// @param name the name
+	/// @returns true when well formed
+	class bool validPrefabName(string name) {
+		if (name.isEmpty() || name.length > 64) { return false; }
+		char first = name.charAt(0);
+		if (first < 'A' || first > 'Z') { return false; }
+		for (int i = 1; i < name.length; i++) {
+			char c = name.charAt(i);
+			if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) { return false; }
+		}
+		return true;
+	}
+
+	/// Whether `name` is a prop or slot name: a lowercase letter, then
+	/// lowercase letters, digits and `_`.
+	///
+	/// @param name the name
+	/// @returns true when well formed
+	class bool validName(string name) {
+		if (name.isEmpty() || name.length > 64) { return false; }
+		char first = name.charAt(0);
+		if (first < 'a' || first > 'z') { return false; }
+		for (int i = 1; i < name.length; i++) {
+			char c = name.charAt(i);
+			if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) { return false; }
+		}
+		return true;
+	}
+
+	/// Adds a prop.
+	///
+	/// @param spec the prop
+	/// @returns this schema
+	/// @throws when the name is taken by a prop or a slot
+	public PrefabSchema prop(PrefabPropSpec spec) {
+		if (self.find(spec.name) != null || self.findSlot(spec.name) != null) { throw f"{self.name} already has {spec.name}"; }
+		self.props.push(spec);
+		return self;
+	}
+
+	/// Adds a slot.
+	///
+	/// @param name the slot's name
+	/// @param required whether every use must fill it
+	/// @returns this schema
+	/// @throws when the name is malformed or taken
+	public PrefabSchema slot(string name, bool required) {
+		if (!PrefabSchema.validName(name)) { throw f"'{name}' is not a slot name: use lowercase letters, digits and _, starting with a letter"; }
+		if (self.find(name) != null || self.findSlot(name) != null) { throw f"{self.name} already has {name}"; }
+		self.slots.push(PrefabSlotSpec(name, required));
+		return self;
+	}
+
+	/// Declares a token the prefab reads.
+	///
+	/// @param name the prefab's own token, such as "transport.record"
+	/// @param fallback the theme token it takes when the theme does not set it, such as "accent.red"
+	/// @returns this schema
+	public PrefabSchema token(string name, string fallback) {
+		if (!self.tokens.has(name)) { self.tokenNames.push(name); }
+		self.tokens.put(name, fallback);
+		return self;
+	}
+
+	/// The prop named `name`.
+	///
+	/// @param name the prop
+	/// @returns it, or null
+	public PrefabPropSpec? find(string name) {
+		for spec in self.props {
+			if (spec.name == name) { return spec; }
+		}
+		return null;
+	}
+
+	/// The slot named `name`.
+	///
+	/// @param name the slot
+	/// @returns it, or null
+	public PrefabSlotSpec? findSlot(string name) {
+		for slot in self.slots {
+			if (slot.name == name) { return slot; }
+		}
+		return null;
+	}
+}
+
+/// One prop's live value: the cell of its type that controls read.
+class PrefabProp {
+	/// The prop.
+	public PrefabPropSpec spec;
+	/// The cell of a bool prop.
+	public StateCell<bool>? flagCell = null;
+	/// The cell of an int prop.
+	public StateCell<int>? integerCell = null;
+	/// The cell of a number prop.
+	public StateCell<double>? numberCell = null;
+	/// The cell of a text prop.
+	public StateCell<string>? textCell = null;
+	/// Whether a user gave it, as a value or a binding.
+	public bool given = false;
+	/// Whether a user bound it to a cell of theirs.
+	public bool bound = false;
+
+	/// The prop at its default.
+	///
+	/// @param spec the prop
+	public PrefabProp(PrefabPropSpec spec) {
+		self.spec = spec;
+		if (spec.type == PROP_BOOL) { self.flagCell = new StateCell<bool>(spec.defaultFlag); }
+		else if (spec.type == PROP_INT) { self.integerCell = new StateCell<int>(spec.defaultInteger); }
+		else if (spec.type == PROP_NUMBER) { self.numberCell = new StateCell<double>(spec.defaultNumber); }
+		else { self.textCell = new StateCell<string>(spec.defaultText); }
+	}
+
+	/// The cell of a bool prop.
+	///
+	/// @returns it
+	/// @throws when the prop is not a bool
+	public StateCell<bool> flags() {
+		var cell = self.flagCell;
+		if (cell == null) { throw f"{self.spec.name} is not a bool"; }
+		return cell;
+	}
+
+	/// The cell of an int prop.
+	///
+	/// @returns it
+	/// @throws when the prop is not an int
+	public StateCell<int> integers() {
+		var cell = self.integerCell;
+		if (cell == null) { throw f"{self.spec.name} is not an int"; }
+		return cell;
+	}
+
+	/// The cell of a number prop.
+	///
+	/// @returns it
+	/// @throws when the prop is not a number
+	public StateCell<double> numbers() {
+		var cell = self.numberCell;
+		if (cell == null) { throw f"{self.spec.name} is not a number"; }
+		return cell;
+	}
+
+	/// The cell of a text prop.
+	///
+	/// @returns it
+	/// @throws when the prop holds no text
+	public StateCell<string> texts() {
+		var cell = self.textCell;
+		if (cell == null) { throw f"{self.spec.name} holds no text"; }
+		return cell;
+	}
+}
+
+/// A prefab's props for one use, validated against its schema.
+class PrefabProps {
+	/// The schema the props follow.
+	public PrefabSchema schema;
+	private Map<string, PrefabProp> _props = {};
+
+	/// Every prop at its default.
+	///
+	/// @param schema the prefab's schema
+	public PrefabProps(PrefabSchema schema) {
+		self.schema = schema;
+		for spec in schema.props { self._props.put(spec.name, PrefabProp(spec)); }
+	}
+
+	/// The live value of `name`.
+	///
+	/// @param name the prop
+	/// @returns it
+	/// @throws when the schema has no such prop
+	public PrefabProp prop(string name) {
+		if (!self._props.has(name)) { throw f"{self.schema.name} has no prop {name}"; }
+		return self._props.get(name);
+	}
+
+	private PrefabProp typed(string name, PrefabPropType type, string given) {
+		var prop = self.prop(name);
+		bool fits = prop.spec.type == type || (type == PROP_STRING && PrefabPropTypes.isText(prop.spec.type));
+		if (!fits) { throw f"{self.schema.name}.{name} is a {PrefabPropTypes.name(prop.spec.type)}, not a {given}"; }
+		return prop;
+	}
+
+	private void admitText(PrefabProp prop, string value) {
+		if (prop.spec.type == PROP_CHOICE && !prop.spec.values.contains(value)) {
+			throw f"{self.schema.name}.{prop.spec.name} must be one of {prop.spec.values.join(", ")}, not {value}";
+		}
+	}
+
+	/// Gives a bool prop a value.
+	///
+	/// @param name the prop
+	/// @param value the value
+	/// @returns these props
+	/// @throws when the prop is unknown or not a bool
+	public PrefabProps setBool(string name, bool value) {
+		var prop = self.typed(name, PROP_BOOL, "bool");
+		prop.given = true;
+		prop.flags().set(value);
+		return self;
+	}
+
+	/// Gives an int prop a value.
+	///
+	/// @param name the prop
+	/// @param value the value
+	/// @returns these props
+	/// @throws when the prop is unknown or not an int
+	public PrefabProps setInt(string name, int value) {
+		var prop = self.typed(name, PROP_INT, "int");
+		prop.given = true;
+		prop.integers().set(value);
+		return self;
+	}
+
+	/// Gives a number prop a value.
+	///
+	/// @param name the prop
+	/// @param value the value
+	/// @returns these props
+	/// @throws when the prop is unknown or not a number
+	public PrefabProps setNumber(string name, double value) {
+		var prop = self.typed(name, PROP_NUMBER, "number");
+		prop.given = true;
+		prop.numbers().set(value);
+		return self;
+	}
+
+	/// Gives a text prop (string, choice, command, token or symbol) a value.
+	///
+	/// @param name the prop
+	/// @param value the value; a choice prop's must be one of its values
+	/// @returns these props
+	/// @throws when the prop is unknown, holds no text, or the choice is not allowed
+	public PrefabProps setText(string name, string value) {
+		var prop = self.typed(name, PROP_STRING, "string");
+		self.admitText(prop, value);
+		prop.given = true;
+		prop.texts().set(value);
+		return self;
+	}
+
+	/// Binds a bool prop to a cell of the user's.
+	///
+	/// @param name the prop
+	/// @param cell the cell
+	/// @returns these props
+	/// @throws when the prop is unknown or not a bool
+	public PrefabProps bindBool(string name, StateCell<bool> cell) {
+		var prop = self.typed(name, PROP_BOOL, "bool");
+		prop.flagCell = cell;
+		prop.given = true;
+		prop.bound = true;
+		return self;
+	}
+
+	/// Binds an int prop to a cell of the user's.
+	///
+	/// @param name the prop
+	/// @param cell the cell
+	/// @returns these props
+	/// @throws when the prop is unknown or not an int
+	public PrefabProps bindInt(string name, StateCell<int> cell) {
+		var prop = self.typed(name, PROP_INT, "int");
+		prop.integerCell = cell;
+		prop.given = true;
+		prop.bound = true;
+		return self;
+	}
+
+	/// Binds a number prop to a cell of the user's.
+	///
+	/// @param name the prop
+	/// @param cell the cell
+	/// @returns these props
+	/// @throws when the prop is unknown or not a number
+	public PrefabProps bindNumber(string name, StateCell<double> cell) {
+		var prop = self.typed(name, PROP_NUMBER, "number");
+		prop.numberCell = cell;
+		prop.given = true;
+		prop.bound = true;
+		return self;
+	}
+
+	/// Binds a text prop to a cell of the user's.
+	///
+	/// @param name the prop
+	/// @param cell the cell
+	/// @returns these props
+	/// @throws when the prop is unknown or holds no text
+	public PrefabProps bindText(string name, StateCell<string> cell) {
+		var prop = self.typed(name, PROP_STRING, "string");
+		prop.textCell = cell;
+		prop.given = true;
+		prop.bound = true;
+		return self;
+	}
+
+	/// The value of a bool prop; read inside a reactive scope, it tracks the prop.
+	///
+	/// @param name the prop
+	/// @returns the value
+	public bool flag(string name) { return self.typed(name, PROP_BOOL, "bool").flags().get(); }
+
+	/// The value of an int prop.
+	///
+	/// @param name the prop
+	/// @returns the value
+	public int integer(string name) { return self.typed(name, PROP_INT, "int").integers().get(); }
+
+	/// The value of a number prop.
+	///
+	/// @param name the prop
+	/// @returns the value
+	public double number(string name) { return self.typed(name, PROP_NUMBER, "number").numbers().get(); }
+
+	/// The value of a text prop.
+	///
+	/// @param name the prop
+	/// @returns the value
+	public string text(string name) { return self.typed(name, PROP_STRING, "string").texts().get(); }
+
+	/// Gives props from one use in a template: every key of `use` that
+	/// `reserved` does not name is a prop. A value of the prop's type is a
+	/// constant; a string `"{name}"` binds the cell `name` of `scope`.
+	///
+	/// @param use the use's table, such as `{ preset = "TransportBar", playing = "{playing}" }`
+	/// @param scope the cells the use may bind, or null
+	/// @param reserved the keys that are not props, such as `preset` and `id`
+	/// @returns these props
+	/// @throws `file:line: ...` for an unknown prop, a value of the wrong type,
+	/// a cell `scope` lacks, or a required prop the use leaves out
+	public PrefabProps read(TOMLTable use, IUITemplateBindingSource? scope, Vector<string> reserved) {
+		for key in use.keys() {
+			if (reserved.contains(key)) { continue; }
+			TOMLValue? found = use.entry(key);
+			if (found == null) { continue; }
+			TOMLValue value = found;
+			if (!self._props.has(key)) { throw f"{value.location()}: {self.schema.name} has no prop {key}"; }
+			try {
+				self.readOne(self._props.get(key), value, scope);
+			} catch (string message) {
+				throw f"{value.location()}: {message}";
+			}
+		}
+		Vector<string> absent = self.missing();
+		if (!absent.isEmpty()) {
+			throw f"{TOMLKeys.where(use.source, use.line, use.path)}: {self.schema.name} needs {absent.join(", ")}";
+		}
+		return self;
+	}
+
+	private void readOne(PrefabProp prop, TOMLValue value, IUITemplateBindingSource? scope) {
+		string name = prop.spec.name;
+		PrefabPropType type = prop.spec.type;
+		string cell = PrefabProps.cellName(value);
+		if (!cell.isEmpty()) {
+			if (scope == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, but this template has no cells"; }
+			if (type == PROP_BOOL) {
+				StateCell<bool>? found = scope.boolCell(cell);
+				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a bool cell"; }
+				self.bindBool(name, found);
+			} else if (type == PROP_INT) {
+				StateCell<int>? found = scope.intCell(cell);
+				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not an int cell"; }
+				self.bindInt(name, found);
+			} else if (type == PROP_NUMBER) {
+				StateCell<double>? found = scope.doubleCell(cell);
+				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a number cell"; }
+				self.bindNumber(name, found);
+			} else {
+				StateCell<string>? found = scope.stringCell(cell);
+				if (found == null) { throw f"{self.schema.name}.{name} binds {{{cell}}}, which is not a string cell"; }
+				self.bindText(name, found);
+			}
+			return;
+		}
+		TOMLKind kind = value.kind();
+		if (type == PROP_BOOL && kind == TOMLKind.TOML_BOOLEAN) { self.setBool(name, value.asBool()); }
+		else if (type == PROP_INT && kind == TOMLKind.TOML_INTEGER) { self.setInt(name, value.asInt()); }
+		else if (type == PROP_NUMBER && (kind == TOMLKind.TOML_INTEGER || kind == TOMLKind.TOML_FLOAT)) { self.setNumber(name, value.asDouble()); }
+		else if (PrefabPropTypes.isText(type) && kind == TOMLKind.TOML_STRING) { self.setText(name, value.asString()); }
+		else { throw f"{self.schema.name}.{name} is a {PrefabPropTypes.name(type)}, not {value.describe()}"; }
+	}
+
+	/// The cell a value binds: `name` for the string `"{name}"`, else "".
+	///
+	/// @param value a template value
+	/// @returns the cell's name, or ""
+	class string cellName(TOMLValue value) {
+		if (value.kind() != TOMLKind.TOML_STRING) { return ""; }
+		string text = value.asString();
+		if (text.length < 3 || !text.startsWith("{") || !text.endsWith("}")) { return ""; }
+		string inner = text.substring(1, text.length - 2).trim();
+		if (inner.isEmpty() || inner.indexOf("{") >= 0 || inner.indexOf("}") >= 0) { return ""; }
+		return inner;
+	}
+
+	/// The required props no one gave, in declaration order.
+	///
+	/// @returns their names
+	public Vector<string> missing() {
+		Vector<string> names = [];
+		for spec in self.schema.props {
+			if (spec.required && !self._props.get(spec.name).given) { names.push(spec.name); }
+		}
+		return names;
+	}
+
+	/// These props for a new version of the prefab: each prop given here
+	/// that `next` still has with the same type keeps its value or cell;
+	/// the rest start at their defaults.
+	///
+	/// @param next the new schema
+	/// @returns new props
+	public PrefabProps carriedTo(PrefabSchema next) {
+		var carried = PrefabProps(next);
+		for spec in next.props {
+			if (!self._props.has(spec.name)) { continue; }
+			var mine = self._props.get(spec.name);
+			if (!mine.given || mine.spec.type != spec.type) { continue; }
+			var theirs = carried.prop(spec.name);
+			theirs.flagCell = mine.flagCell;
+			theirs.integerCell = mine.integerCell;
+			theirs.numberCell = mine.numberCell;
+			theirs.textCell = mine.textCell;
+			theirs.given = true;
+			theirs.bound = mine.bound;
+		}
+		return carried;
+	}
+
+	/// Patches these props from `next`: every prop `next` gives a value
+	/// takes it, so only the controls fed by a changed prop update. A prop
+	/// `next` binds takes that cell; controls hold the cell they mounted
+	/// with, so a caller remounts when this returns true.
+	///
+	/// @param next the new props, of the same schema
+	/// @returns true when a prop now binds a different cell
+	/// @throws when `next` follows another schema
+	public bool patch(PrefabProps next) {
+		bool rebound = false;
+		if (next.schema.name != self.schema.name) { throw f"cannot patch {self.schema.name} with {next.schema.name} props"; }
+		for spec in self.schema.props {
+			var mine = self._props.get(spec.name);
+			var theirs = next.prop(spec.name);
+			if (!theirs.given) { continue; }
+			if (theirs.bound) {
+				rebound = true;
+				mine.flagCell = theirs.flagCell;
+				mine.integerCell = theirs.integerCell;
+				mine.numberCell = theirs.numberCell;
+				mine.textCell = theirs.textCell;
+				mine.bound = true;
+			} else if (spec.type == PROP_BOOL) {
+				bool value = theirs.flags().peek();
+				if (mine.flags().peek() != value) { mine.flags().set(value); }
+			} else if (spec.type == PROP_INT) {
+				int value = theirs.integers().peek();
+				if (mine.integers().peek() != value) { mine.integers().set(value); }
+			} else if (spec.type == PROP_NUMBER) {
+				double value = theirs.numbers().peek();
+				if (mine.numbers().peek() != value) { mine.numbers().set(value); }
+			} else {
+				string value = theirs.texts().peek();
+				if (mine.texts().peek() != value) { mine.texts().set(value); }
+			}
+			mine.given = true;
+		}
+		return rebound;
+	}
+}
+
+/// The commands prefab actions run: an application's `Commands`, with
+/// observers a mounted prefab removes again when it unmounts.
+/// `Commands.observe` keeps an observer for good, so this relay observes
+/// once and passes events on to whoever listens now.
+class PrefabCommands implements ICommandObserver {
+	/// The dispatcher.
+	public Commands commands;
+	private Vector<int> _ids = [];
+	private Vector<ICommandObserver> _listeners = [];
+	private int _next = 1;
+
+	/// The relay over `commands`.
+	///
+	/// @param commands the application's dispatcher
+	public PrefabCommands(Commands commands) {
+		self.commands = commands;
+		commands.observe(self);
+	}
+
+	/// Whether `name` is registered.
+	///
+	/// @param name the command
+	/// @returns true when registered
+	public bool has(string name) { return self.commands.registry.entry(name) != null; }
+
+	/// Tells `listener` of every invocation, undo and redo until `forget`.
+	///
+	/// @param listener who hears them
+	/// @returns the id `forget` takes
+	public int listen(ICommandObserver listener) {
+		int id = self._next;
+		self._next++;
+		self._ids.push(id);
+		self._listeners.push(listener);
+		return id;
+	}
+
+	/// Stops telling a listener.
+	///
+	/// @param id what `listen` returned; an unknown id is ignored
+	public void forget(int id) {
+		int index = self._ids.indexOf(id);
+		if (index < 0) { return; }
+		self._ids.remove(index);
+		self._listeners.remove(index);
+	}
+
+	/// The number of listeners `listen` added and `forget` has not removed.
+	///
+	/// @returns the count
+	public int listenerCount() { return self._listeners.length; }
+
+	/// Passes a dispatcher event to every listener, in the order they came.
+	///
+	/// @param event what happened
+	public void commandEvent(CommandEvent event) {
+		Vector<ICommandObserver> snapshot = [];
+		for listener in self._listeners { snapshot.push(listener); }
+		for listener in snapshot { listener.commandEvent(event); }
+	}
+}
+
+/// What one use of a prefab gets besides its props: the commands its
+/// actions run and the content its user put in its slots.
+class PrefabBindings {
+	/// The commands, or null where none are bound (a preview); a control
+	/// whose command cannot run then shows disabled.
+	public PrefabCommands? commands;
+	private Map<string, IUINode> _slots = {};
+
+	/// Bindings with `commands` and empty slots.
+	///
+	/// @param commands the commands, or null
+	public PrefabBindings(PrefabCommands? commands = null) { self.commands = commands; }
+
+	/// Puts content in a slot.
+	///
+	/// @param name the slot
+	/// @param content what goes there
+	/// @returns these bindings
+	public PrefabBindings fill(string name, IUINode content) {
+		self._slots.put(name, content);
+		return self;
+	}
+
+	/// The content of a slot.
+	///
+	/// @param name the slot
+	/// @returns it, or null when the slot is empty
+	public IUINode? slot(string name) { return self._slots.has(name) ? self._slots.get(name) : null; }
+
+	/// The names of the filled slots.
+	///
+	/// @returns them
+	public Vector<string> filled() {
+		Vector<string> names = [];
+		for name, content in self._slots { names.push(name); }
+		return names;
+	}
+}
+
+/// What an audit found in one prefab use.
+class PrefabAudit {
+	/// The commands actions are checked against, or null to skip that check.
+	public Commands? commands;
+	/// Each problem, as "where: what".
+	public Vector<string> problems = [];
+
+	/// An empty audit.
+	///
+	/// @param commands the commands to check against, or null
+	public PrefabAudit(Commands? commands = null) { self.commands = commands; }
+
+	/// Records a problem.
+	///
+	/// @param where the prefab use, such as "TransportBar#transport"
+	/// @param problem what is wrong
+	public void report(string where, string problem) { self.problems.push(f"{where}: {problem}"); }
+
+	/// Records a problem when `name` is not a registered command.
+	///
+	/// @param where the prefab use
+	/// @param name the command an action names
+	public void command(string where, string name) {
+		var commands = self.commands;
+		if (name.isEmpty() || commands == null || commands.registry.entry(name) != null) { return; }
+		self.report(where, f"names the command {name}, which is not registered");
+	}
+
+	/// Whether nothing was found.
+	///
+	/// @returns true when clean
+	public bool clean() { return self.problems.isEmpty(); }
+}
+
+/// A prefab drawn by the engine (themed mode): it declares its elements in
+/// the layout arena, records render commands from the solved layout,
+/// describes itself to assistive technology, and takes input.
+interface IThemedPrefab {
+	/// Declares the prefab's elements under `id`; constraints come down
+	/// from the arena's open element and sizes go up.
+	///
+	/// @param layout the frame's arena
+	/// @param id the element the prefab occupies
+	void measure(UILayoutArena layout, UIId id);
+	/// Records the prefab's draw commands from the solved layout.
+	///
+	/// @param layout the solved arena
+	/// @param commands the frame's command buffer
+	/// @param tokens the theme's tokens
+	void emitCommands(UILayoutArena layout, UIRenderCommandBuffer commands, ThemeTokens tokens);
+	/// Adds the prefab's accessible elements.
+	///
+	/// @param tree the frame's accessibility description
+	/// @param layout the solved arena
+	void describe(AccessibilityTree tree, UILayoutArena layout);
+	/// A pointer event over one of the prefab's elements.
+	///
+	/// @param target the element under the pointer
+	/// @param event the event
+	/// @returns true when handled
+	bool pointer(UIId target, AppPointerEvent event);
+	/// A key event while the prefab has focus.
+	///
+	/// @param event the event
+	/// @returns true when handled
+	bool key(AppKeyboardEvent event);
+	/// An assistive action on one of the prefab's accessible elements.
+	///
+	/// @param key the element's key
+	/// @param action the action
+	/// @returns true when performed
+	bool perform(long long key, AccessibleAction action);
+}
+
+/// A semantic component with a native and a themed renderer.
+interface IUIPrefab {
+	/// The prefab's name, props, slots and tokens.
+	///
+	/// @returns the schema
+	PrefabSchema schema();
+	/// Builds the prefab from native views (native mode).
+	///
+	/// @param props the use's props, already validated
+	/// @param bindings its commands and slot content
+	/// @param context the mount's lifetime, statistics and registry
+	/// @returns the root view
+	IView mount(PrefabProps props, PrefabBindings bindings, UIMountContext context);
+	/// The prefab drawn by the engine (themed mode).
+	///
+	/// @param props the use's props
+	/// @param bindings its commands and slot content
+	/// @returns the themed renderer, or null where the prefab has none yet;
+	/// a themed window then places the native rendering at its element
+	IThemedPrefab? themed(PrefabProps props, PrefabBindings bindings);
+	/// Adds what is wrong with one use: commands that are not registered,
+	/// text that cannot fit, targets too small to touch.
+	///
+	/// @param props the use's props
+	/// @param audit where findings go
+	void audit(PrefabProps props, PrefabAudit audit);
+}

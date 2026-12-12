@@ -6037,6 +6037,11 @@ name = "toString"
 doc = "The command as one POSIX shell line; the same as `render`."
 
 [[members]]
+type = "CommandAction"
+name = "invoke"
+doc = "Invokes the command with no arguments, from a button."
+
+[[members]]
 type = "CommandArguments"
 name = "encoded"
 doc = "The arguments as compact JSON, with keys in the order the call gave them."
@@ -6197,6 +6202,36 @@ name = "unresolved"
 doc = "The action names a template asked for that neither the application nor the registry knows, for an audit that every control does something."
 
 [[members]]
+type = "CommandChannel"
+name = "answer"
+doc = "The reply fields for one request, to set beside `ok`. A JSON object with an `error` string means the request itself was wrong, and the driver answers `ok: false` with it."
+
+[[members]]
+type = "CommandChannel"
+name = "commands"
+doc = "The dispatcher."
+
+[[members]]
+type = "CommandChannel"
+name = "handles"
+doc = "Whether `method` is one of the channel's."
+
+[[members]]
+type = "CommandChannel"
+name = "journal"
+doc = "The journal `journal` reads; it records from the channel's creation."
+
+[[members]]
+type = "CommandChannel"
+name = "kindName"
+doc = "The kind as the channel spells it."
+
+[[members]]
+type = "CommandChannel"
+name = "outcome"
+doc = "An outcome as the channel's reply fields: `outcome` and the case's own."
+
+[[members]]
 type = "CommandConfirmation"
 name = "args"
 doc = "The arguments, as compact JSON."
@@ -6289,7 +6324,7 @@ doc = "Where the call came from."
 [[members]]
 type = "CommandJournal"
 name = "commandEvent"
-doc = "Records one event: commands that ran, undos and redos. Commands inside a transaction are held until it ends and dropped when it rolls back."
+doc = "Records one event. Commands inside a transaction are held until it ends and dropped when it rolls back."
 
 [[members]]
 type = "CommandJournal"
@@ -6299,17 +6334,27 @@ doc = "Whether queries are recorded too; off by default because they change noth
 [[members]]
 type = "CommandJournal"
 name = "lines"
-doc = "The lines so far."
+doc = "The entries so far as compact JSON, one per line."
+
+[[members]]
+type = "CommandJournal"
+name = "next"
+doc = "The sequence number the next entry gets; entries count from 0."
 
 [[members]]
 type = "CommandJournal"
 name = "replay"
-doc = "Replays journal lines into `commands`, as a script; a transaction replays as one transaction."
+doc = "Replays journal lines into `commands`, as a script. Entries that did not run the first time are skipped; a transaction replays as one."
 
 [[members]]
 type = "CommandJournal"
 name = "run"
 doc = "Runs one journaled command, confirming it when it is destructive."
+
+[[members]]
+type = "CommandJournal"
+name = "since"
+doc = "The entries from sequence number `since` on."
 
 [[members]]
 type = "CommandJournal"
@@ -6355,6 +6400,11 @@ doc = "Binds each `\"chord\" = \"command\"` entry of a TOML table, such as an ap
 type = "CommandKeymap"
 name = "redoShortcut"
 doc = "The redo shortcut of the platform the program runs on."
+
+[[members]]
+type = "CommandKeymap"
+name = "shortcut"
+doc = "The chord bound to a command, as it was bound, for a menu item or tooltip to show. A chord rebound to another command no longer counts."
 
 [[members]]
 type = "CommandMenus"
@@ -6614,7 +6664,7 @@ doc = "Routes one slider event."
 [[members]]
 type = "CommandSources"
 name = "name"
-doc = "The source's name."
+doc = "The source's name, as the design and `btrc-drive` spell it."
 
 [[members]]
 type = "CommandSources"
@@ -23772,6 +23822,506 @@ name = "whitespace"
 doc = "Whether a byte is PPM whitespace: a space, tab, line feed, vertical tab, form feed or carriage return."
 
 [[members]]
+type = "PrefabAudit"
+name = "clean"
+doc = "Whether nothing was found."
+
+[[members]]
+type = "PrefabAudit"
+name = "command"
+doc = "Records a problem when `name` is not a registered command."
+
+[[members]]
+type = "PrefabAudit"
+name = "commands"
+doc = "The commands actions are checked against, or null to skip that check."
+
+[[members]]
+type = "PrefabAudit"
+name = "problems"
+doc = "Each problem, as \"where: what\"."
+
+[[members]]
+type = "PrefabAudit"
+name = "report"
+doc = "Records a problem."
+
+[[members]]
+type = "PrefabBindings"
+name = "commands"
+doc = "The commands, or null where none are bound (a preview); a control whose command cannot run then shows disabled."
+
+[[members]]
+type = "PrefabBindings"
+name = "fill"
+doc = "Puts content in a slot."
+
+[[members]]
+type = "PrefabBindings"
+name = "filled"
+doc = "The names of the filled slots."
+
+[[members]]
+type = "PrefabBindings"
+name = "slot"
+doc = "The content of a slot."
+
+[[members]]
+type = "PrefabCommands"
+name = "commandEvent"
+doc = "Passes a dispatcher event to every listener, in the order they came."
+
+[[members]]
+type = "PrefabCommands"
+name = "commands"
+doc = "The dispatcher."
+
+[[members]]
+type = "PrefabCommands"
+name = "forget"
+doc = "Stops telling a listener."
+
+[[members]]
+type = "PrefabCommands"
+name = "has"
+doc = "Whether `name` is registered."
+
+[[members]]
+type = "PrefabCommands"
+name = "listen"
+doc = "Tells `listener` of every invocation, undo and redo until `forget`."
+
+[[members]]
+type = "PrefabCommands"
+name = "listenerCount"
+doc = "The number of listeners `listen` added and `forget` has not removed."
+
+[[members]]
+type = "PrefabProp"
+name = "bound"
+doc = "Whether a user bound it to a cell of theirs."
+
+[[members]]
+type = "PrefabProp"
+name = "flagCell"
+doc = "The cell of a bool prop."
+
+[[members]]
+type = "PrefabProp"
+name = "flags"
+doc = "The cell of a bool prop."
+
+[[members]]
+type = "PrefabProp"
+name = "given"
+doc = "Whether a user gave it, as a value or a binding."
+
+[[members]]
+type = "PrefabProp"
+name = "integerCell"
+doc = "The cell of an int prop."
+
+[[members]]
+type = "PrefabProp"
+name = "integers"
+doc = "The cell of an int prop."
+
+[[members]]
+type = "PrefabProp"
+name = "numberCell"
+doc = "The cell of a number prop."
+
+[[members]]
+type = "PrefabProp"
+name = "numbers"
+doc = "The cell of a number prop."
+
+[[members]]
+type = "PrefabProp"
+name = "spec"
+doc = "The prop."
+
+[[members]]
+type = "PrefabProp"
+name = "textCell"
+doc = "The cell of a text prop."
+
+[[members]]
+type = "PrefabProp"
+name = "texts"
+doc = "The cell of a text prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "choice"
+doc = "A prop that holds one of `values`."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "command"
+doc = "A prop that names a command."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultFlag"
+doc = "The default of a bool prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultInteger"
+doc = "The default of an int prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultNumber"
+doc = "The default of a number prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "defaultText"
+doc = "The default of a text prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "describe"
+doc = "Describes the prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "flag"
+doc = "A bool prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "integer"
+doc = "An int prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "name"
+doc = "The name, lowercase letters, digits and `_`, starting with a letter."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "number"
+doc = "A number prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "require"
+doc = "Makes the prop one a user must give; its default then goes unused."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "required"
+doc = "Whether a user must give it; a prop with a default need not be given."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "summary"
+doc = "One sentence for documentation and tools, or \"\"."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "symbol"
+doc = "A prop that names a system symbol."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "text"
+doc = "A string prop."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "token"
+doc = "A prop that names a theme token."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "type"
+doc = "What it holds."
+
+[[members]]
+type = "PrefabPropSpec"
+name = "values"
+doc = "The values a choice prop may take, in order."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "isText"
+doc = "Whether props of `type` hold text."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "known"
+doc = "Whether `name` spells a prop type."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "name"
+doc = "The type's name."
+
+[[members]]
+type = "PrefabPropTypes"
+name = "parse"
+doc = "The type a name spells."
+
+[[members]]
+type = "PrefabProps"
+name = "bindBool"
+doc = "Binds a bool prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindInt"
+doc = "Binds an int prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindNumber"
+doc = "Binds a number prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "bindText"
+doc = "Binds a text prop to a cell of the user's."
+
+[[members]]
+type = "PrefabProps"
+name = "carriedTo"
+doc = "These props for a new version of the prefab: each prop given here that `next` still has with the same type keeps its value or cell; the rest start at their defaults."
+
+[[members]]
+type = "PrefabProps"
+name = "cellName"
+doc = "The cell a value binds: `name` for the string `\"{name}\"`, else \"\"."
+
+[[members]]
+type = "PrefabProps"
+name = "flag"
+doc = "The value of a bool prop; read inside a reactive scope, it tracks the prop."
+
+[[members]]
+type = "PrefabProps"
+name = "integer"
+doc = "The value of an int prop."
+
+[[members]]
+type = "PrefabProps"
+name = "missing"
+doc = "The required props no one gave, in declaration order."
+
+[[members]]
+type = "PrefabProps"
+name = "number"
+doc = "The value of a number prop."
+
+[[members]]
+type = "PrefabProps"
+name = "patch"
+doc = "Patches these props from `next`: every prop `next` gives a value takes it, so only the controls fed by a changed prop update. A prop `next` binds takes that cell; controls hold the cell they mounted with, so a caller remounts when this returns true."
+
+[[members]]
+type = "PrefabProps"
+name = "prop"
+doc = "The live value of `name`."
+
+[[members]]
+type = "PrefabProps"
+name = "read"
+doc = "Gives props from one use in a template: every key of `use` that `reserved` does not name is a prop. A value of the prop's type is a constant; a string `\"{name}\"` binds the cell `name` of `scope`."
+
+[[members]]
+type = "PrefabProps"
+name = "schema"
+doc = "The schema the props follow."
+
+[[members]]
+type = "PrefabProps"
+name = "setBool"
+doc = "Gives a bool prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setInt"
+doc = "Gives an int prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setNumber"
+doc = "Gives a number prop a value."
+
+[[members]]
+type = "PrefabProps"
+name = "setText"
+doc = "Gives a text prop (string, choice, command, token or symbol) a value."
+
+[[members]]
+type = "PrefabProps"
+name = "text"
+doc = "The value of a text prop."
+
+[[members]]
+type = "PrefabSchema"
+name = "find"
+doc = "The prop named `name`."
+
+[[members]]
+type = "PrefabSchema"
+name = "findSlot"
+doc = "The slot named `name`."
+
+[[members]]
+type = "PrefabSchema"
+name = "name"
+doc = "The name templates use, PascalCase, such as \"TransportBar\"."
+
+[[members]]
+type = "PrefabSchema"
+name = "prop"
+doc = "Adds a prop."
+
+[[members]]
+type = "PrefabSchema"
+name = "props"
+doc = "The props, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "slot"
+doc = "Adds a slot."
+
+[[members]]
+type = "PrefabSchema"
+name = "slots"
+doc = "The slots, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "summary"
+doc = "One sentence for documentation and tools, or \"\"."
+
+[[members]]
+type = "PrefabSchema"
+name = "token"
+doc = "Declares a token the prefab reads."
+
+[[members]]
+type = "PrefabSchema"
+name = "tokenNames"
+doc = "The token names, in declaration order."
+
+[[members]]
+type = "PrefabSchema"
+name = "tokens"
+doc = "The tokens it reads, each mapped to the token it falls back to."
+
+[[members]]
+type = "PrefabSchema"
+name = "validName"
+doc = "Whether `name` is a prop or slot name: a lowercase letter, then lowercase letters, digits and `_`."
+
+[[members]]
+type = "PrefabSchema"
+name = "validPrefabName"
+doc = "Whether `name` is a prefab name: an uppercase letter, then letters and digits."
+
+[[members]]
+type = "PrefabScope"
+name = "action"
+doc = "The action that runs the command `name` resolves to when invoked."
+
+[[members]]
+type = "PrefabScope"
+name = "boolCell"
+doc = "A bool prop's cell, or a cell for `enabled:<command>` or `checked:<command>`."
+
+[[members]]
+type = "PrefabScope"
+name = "command"
+doc = "The command an action runs: the value of a command prop of that name, or the name itself."
+
+[[members]]
+type = "PrefabScope"
+name = "commandEvent"
+doc = "Rereads the flags after any command event."
+
+[[members]]
+type = "PrefabScope"
+name = "commands"
+doc = "What the body's actions run, or null."
+
+[[members]]
+type = "PrefabScope"
+name = "contextActionHandler"
+doc = "Props hold no context menu handlers."
+
+[[members]]
+type = "PrefabScope"
+name = "dispose"
+doc = "Stops hearing the commands."
+
+[[members]]
+type = "PrefabScope"
+name = "doubleCell"
+doc = "A number prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "evaluateTextOnce"
+doc = "Text with `{prop}` read once."
+
+[[members]]
+type = "PrefabScope"
+name = "intCell"
+doc = "An int prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "makeTextProvider"
+doc = "Text with `{prop}` and `{prop:%}` read reactively."
+
+[[members]]
+type = "PrefabScope"
+name = "props"
+doc = "The use's props."
+
+[[members]]
+type = "PrefabScope"
+name = "refresh"
+doc = "Rereads every command flag the body showed."
+
+[[members]]
+type = "PrefabScope"
+name = "stringCell"
+doc = "A text prop's cell."
+
+[[members]]
+type = "PrefabScope"
+name = "stringListCell"
+doc = "Props hold no lists."
+
+[[members]]
+type = "PrefabScope"
+name = "transformHandler"
+doc = "Props hold no gesture handlers."
+
+[[members]]
+type = "PrefabScopeAction"
+name = "invoke"
+doc = "Invokes the command when it is registered."
+
+[[members]]
+type = "PrefabSlotSpec"
+name = "name"
+doc = "The name."
+
+[[members]]
+type = "PrefabSlotSpec"
+name = "required"
+doc = "Whether every use must fill it."
+
+[[members]]
 type = "PrivateDirectory"
 name = "acquireExclusiveLease"
 doc = "Takes the exclusive lock on a lock file in this directory, creating the file if it is missing."
@@ -31897,6 +32447,61 @@ name = "skipSpaces"
 doc = "Moves the cursor past spaces and tabs. Internal."
 
 [[members]]
+type = "TOMLPrefab"
+name = "at"
+doc = "The value of one key of `table` itself; a key may hold dots, as `\"transport.record\"` does, so it is not read as a path."
+
+[[members]]
+type = "TOMLPrefab"
+name = "audit"
+doc = "Reports every command the body runs that is not registered."
+
+[[members]]
+type = "TOMLPrefab"
+name = "load"
+doc = "Reads a `.prefab.toml` file."
+
+[[members]]
+type = "TOMLPrefab"
+name = "mount"
+doc = "Builds the body from native views, its text and bindings reading `props` and its commands running through `bindings`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "number"
+doc = "A number as TOML writes it: the shortest decimal that reads back as the same double, always with a point, or `inf`, `-inf` or `nan`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "parse"
+doc = "Reads a prefab from text."
+
+[[members]]
+type = "TOMLPrefab"
+name = "references"
+doc = "The names a text reads with `{name}` or `{name:%}`."
+
+[[members]]
+type = "TOMLPrefab"
+name = "schema"
+doc = "The prefab's name, props, slots and tokens."
+
+[[members]]
+type = "TOMLPrefab"
+name = "source"
+doc = "The file it was read from, or the name it was parsed under."
+
+[[members]]
+type = "TOMLPrefab"
+name = "themed"
+doc = "A file prefab has no engine renderer of its own; a themed window places its native views at its element."
+
+[[members]]
+type = "TOMLPrefab"
+name = "write"
+doc = "The prefab as `.prefab.toml` text in canonical form: `[prefab]`, one table per prop and slot, `[theme.tokens]`, then `[body]` with its keys in their original order. Parsing the text gives the same prefab."
+
+[[members]]
 type = "TOMLTable"
 name = "defineAt"
 doc = "Marks a table as defined by its own header at `line`. Internal to the parser, which calls it only on an implicit table."
@@ -34233,6 +34838,11 @@ doc = "Creates a 5-slot adaptive pro-app shell (`top_bar`, `primary_canvas`, `le
 
 [[members]]
 type = "UIAppDriver"
+name = "attachCommands"
+doc = "Answers `btrc-drive`'s command channel (`commands`, `command`, `query`, `undo`, `redo`, `history`, `digest`, `revision`, `journal`) from `commands`, with source `DRIVER`, replacing any attached before. The journal starts recording here."
+
+[[members]]
+type = "UIAppDriver"
 name = "attachMethods"
 doc = "Adds methods to the driver socket, replacing any added before."
 
@@ -34290,6 +34900,11 @@ doc = "Formats a failing JSON-RPC response string with optional `id` and error d
 type = "UIAppDriver"
 name = "makeOkReply"
 doc = "Builds a passing JSON-RPC response object with optional `id`."
+
+[[members]]
+type = "UIAppDriver"
+name = "requireToken"
+doc = "Requires every request to carry `token` as its top-level `token` field. `start` reads it from `BTRC_DRIVER_TOKEN`, which `btrc-drive` sets for each run."
 
 [[members]]
 type = "UIAppDriver"
@@ -37447,6 +38062,116 @@ name = "extent"
 doc = "Extent of the control along the adjustment axis."
 
 [[members]]
+type = "UIPrefabMounting"
+name = "depth"
+doc = "How deep mounting is now."
+
+[[members]]
+type = "UIPrefabMounting"
+name = "enter"
+doc = "Records that `name` starts mounting."
+
+[[members]]
+type = "UIPrefabMounting"
+name = "leave"
+doc = "Records that the innermost prefab finished mounting."
+
+[[members]]
+type = "UIPrefabNode"
+name = "bindings"
+doc = "The commands and slot content this use gives."
+
+[[members]]
+type = "UIPrefabNode"
+name = "dispose"
+doc = "Stops following the registry and releases the prefab's bindings."
+
+[[members]]
+type = "UIPrefabNode"
+name = "id"
+doc = "Gives the mounted column an id `MountedWindow.viewById` finds."
+
+[[members]]
+type = "UIPrefabNode"
+name = "lastError"
+doc = "Why the last rebuild failed."
+
+[[members]]
+type = "UIPrefabNode"
+name = "mount"
+doc = "Mounts the prefab and starts following its registration."
+
+[[members]]
+type = "UIPrefabNode"
+name = "name"
+doc = "The prefab's name."
+
+[[members]]
+type = "UIPrefabNode"
+name = "prefabChanged"
+doc = "Rebuilds this use when its prefab is registered anew. When the new prefab fails to mount, the old views stay and `lastError` says why."
+
+[[members]]
+type = "UIPrefabNode"
+name = "props"
+doc = "The props this use gives."
+
+[[members]]
+type = "UIPrefabNode"
+name = "rebuilds"
+doc = "How many times the use rebuilt after its prefab was registered anew."
+
+[[members]]
+type = "UIPrefabNode"
+name = "reserved"
+doc = "The keys of a template use that are not props."
+
+[[members]]
+type = "UIPrefabNode"
+name = "use"
+doc = "A use written in a template, its props read from `use` now, so a wrong prop fails as the template is built, and again from `use` each time the prefab is registered anew."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "add"
+doc = "Registers a prefab under its schema's name, replacing any prefab of that name; mounted uses of a replaced prefab rebuild."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "find"
+doc = "The prefab registered as `name`."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "forget"
+doc = "Stops telling a listener."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "listen"
+doc = "Tells `listener` whenever a registered prefab is replaced."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "listenerCount"
+doc = "The number of listeners `listen` added and `forget` has not removed."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "names"
+doc = "The registered names, in the order they were first registered."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "remove"
+doc = "Unregisters `name`. Mounted uses keep the views they built."
+
+[[members]]
+type = "UIPrefabRegistry"
+name = "revision"
+doc = "How many times `name` was registered: 1 at first, one more for each replacement."
+
+[[members]]
 type = "UIProgress"
 name = "accessibilityLabel"
 doc = "Sets accessibility label text."
@@ -39283,8 +40008,18 @@ doc = "Builds the root `IAdaptiveUINode` for this `.ui.toml` document with optio
 
 [[members]]
 type = "UITOMLDocument"
+name = "buildWidget"
+doc = "Builds one widget. A `preset = \"slot\"` widget shows what `fills` holds for its slot."
+
+[[members]]
+type = "UITOMLDocument"
 name = "buildWindowSpec"
 doc = "Builds a complete ready-to-mount `UIWindowSpec` with reactive state/action/gesture bindings and live resize support."
+
+[[members]]
+type = "UITOMLDocument"
+name = "fragment"
+doc = "A document with no window or layout, for building widgets on their own, as a prefab builds its body."
 
 [[members]]
 type = "UITOMLDocument"
@@ -39355,6 +40090,16 @@ doc = "The document's theme: the `[theme]` table over the built-in theme `[windo
 type = "UITOMLDocument"
 name = "themeTokens"
 doc = "The tokens of the document's theme."
+
+[[members]]
+type = "UITOMLDocument"
+name = "useCommands"
+doc = "Gives the prefabs this document uses the commands their actions run."
+
+[[members]]
+type = "UITOMLDocument"
+name = "widget"
+doc = "Parses one widget table, such as a prefab's `[body]`."
 
 [[members]]
 type = "UITOMLDocument"
@@ -39588,6 +40333,11 @@ doc = "Font size in points (`0.0` = default)."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "gap"
+doc = "Space between the children of a `row` or `column`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "gestures"
 doc = "Declared portable gestures (for example `[\"pan_2d\", \"pinch_zoom\", \"context_action\"]`)."
 
@@ -39638,6 +40388,11 @@ doc = "Short label for form fields, sliders, or toggles."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "location"
+doc = "Where the widget was written, for messages."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "maxValue"
 doc = "Slider maximum bound."
 
@@ -39658,8 +40413,18 @@ doc = "Monospaced digits flag (`mono_digits = true`)."
 
 [[members]]
 type = "UITOMLWidgetSpec"
+name = "name"
+doc = "The preset as written, before lowercasing; a prefab's PascalCase name."
+
+[[members]]
+type = "UITOMLWidgetSpec"
 name = "options"
 doc = "Option titles for `segmented` or `select` or `tabbed_dock`."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "pad"
+doc = "Padding around the children of a `row` or `column`."
 
 [[members]]
 type = "UITOMLWidgetSpec"
@@ -39700,6 +40465,16 @@ doc = "Optional nested inspector sections when inline `preset = \"inspector_form
 type = "UITOMLWidgetSpec"
 name = "selectedIndex"
 doc = "Optional static initial selection index."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "slot"
+doc = "The prefab slot this widget fills, inside a prefab use's `items`, or the slot a `preset = \"slot\"` widget shows, inside a prefab's body."
+
+[[members]]
+type = "UITOMLWidgetSpec"
+name = "source"
+doc = "The table the widget was parsed from, which a prefab reads its props from."
 
 [[members]]
 type = "UITOMLWidgetSpec"

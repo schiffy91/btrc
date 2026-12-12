@@ -1,0 +1,193 @@
+// Prefabs without a window: schemas refuse malformed names, props follow
+// their types and choices, a patch updates only the props it gives, a bound
+// prop shares the user's cell, a .prefab.toml file parses, refuses mistakes
+// with file and line and writes back the same, the registry replaces and
+// notifies, a .ui.toml use reads its props and slots, and command flags
+// follow the dispatcher.
+import Library.Core.Commands.Command;
+import Library.Core.Commands;
+import Library.Core.Reactive.StateCell;
+import Library.UI.Declarative.TOMLPrefab;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UIPrefab;
+import Library.UI.Declarative.UIPrefabRegistry;
+import Library.UI.Declarative.UITOMLTemplate;
+import Library.UI.Declarative.UITemplate;
+
+class Play implements ICommand {
+	public int count = 0;
+	public bool on = false;
+	public CommandAvailability availability(CommandArguments? args) { return CommandAvailability.enabled(); }
+
+	public CommandResult perform(CommandArguments args, CommandContext context) {
+		self.count++;
+		self.on = !self.on;
+		return CommandResult.done();
+	}
+}
+
+class PlayState implements ICheckedState {
+	private Play _play;
+	public PlayState(Play play) { self._play = play; }
+
+	public bool checked() { return self._play.on; }
+}
+
+class Counter implements IReactiveObserver {
+	public int count = 0;
+	public void onStateChanged() { self.count++; }
+}
+
+class Changes implements IUIPrefabListener {
+	public Vector<string> names = [];
+	public void prefabChanged(string name) { self.names.push(name); }
+}
+
+string transportText() {
+	Vector<string> lines = [
+		"[prefab]", "name = \"TransportBar\"", "summary = \"Play and the song position.\"", "",
+		"[props.playing]", "type = \"bool\"", "default = false", "",
+		"[props.position]", "type = \"string\"", "default = \"1.1.1\"", "",
+		"[props.tempo]", "type = \"number\"", "default = 0.1", "",
+		"[props.mode]", "type = \"choice\"", "values = [\"Auto\", \"Off\"]", "default = \"Auto\"", "",
+		"[props.play]", "type = \"command\"", "default = \"transport.play\"", "",
+		"[slots.trailing]", "required = false", "",
+		"[theme.tokens]", "\"transport.record\" = \"accent.red\"", "",
+		"[body]", "preset = \"row\"", "gap = 6.0", "items = [",
+		"\t{ preset = \"toggle\", label = \"Play\", command = \"play\" },",
+		"\t{ preset = \"label\", text = \"{position} at {tempo}\", mono_digits = true },",
+		"\t{ preset = \"slot\", slot = \"trailing\" },",
+		"]", "",
+	];
+	return lines.join("\n");
+}
+
+string refusal(string text, string source) {
+	try { TOMLPrefab.parse(text, source); } catch (string message) { return message; }
+	return "";
+}
+
+string buildFailure(string items, string source, UITemplateBindings cells) {
+	try {
+		UITOMLDocument.parse(f"schema = 1\n[layout]\npreset = \"flow_bar\"\nitems = [\n{items}\n]\n", source).buildRootNode(cells);
+	} catch (string message) {
+		return message;
+	}
+	return "";
+}
+
+bool schemas() {
+	string error = "";
+	try { PrefabSchema("transportBar"); } catch (string message) { error = message; }
+	if (error != "'transportBar' is not a prefab name: use PascalCase letters and digits") { return false; }
+	error = "";
+	try { PrefabPropSpec.flag("Playing", false); } catch (string message) { error = message; }
+	if (error != "'Playing' is not a prop name: use lowercase letters, digits and _, starting with a letter") { return false; }
+	var schema = PrefabSchema("TransportBar").prop(PrefabPropSpec.flag("playing", false)).slot("trailing", false).token("transport.record", "accent.red");
+	error = "";
+	try { schema.slot("playing", true); } catch (string message) { error = message; }
+	return error == "TransportBar already has playing" && schema.findSlot("trailing") != null && schema.tokens.get("transport.record") == "accent.red";
+}
+
+bool props() {
+	var schema = PrefabSchema("TransportBar").prop(PrefabPropSpec.flag("playing", false)).prop(PrefabPropSpec.text("position", "1.1.1")).prop(PrefabPropSpec.number("tempo", 120.0)).prop(PrefabPropSpec.integer("bars", 4)).prop(PrefabPropSpec.choice("mode", ["Auto", "Off", "On"], "Auto")).prop(PrefabPropSpec.text("title", "").require());
+	var given = PrefabProps(schema);
+	if (given.missing().join(",") != "title" || given.flag("playing") || given.number("tempo") != 120.0 || given.integer("bars") != 4) { return false; }
+	string error = "";
+	try { given.setText("playing", "yes"); } catch (string message) { error = message; }
+	if (error != "TransportBar.playing is a bool, not a string") { return false; }
+	error = "";
+	try { given.setText("mode", "Sometimes"); } catch (string message) { error = message; }
+	if (error != "TransportBar.mode must be one of Auto, Off, On, not Sometimes") { return false; }
+	error = "";
+	try { given.setBool("volume", true); } catch (string message) { error = message; }
+	if (error != "TransportBar has no prop volume") { return false; }
+
+	var playing = new StateCell<bool>(true);
+	given.bindBool("playing", playing).setText("title", "Song").setText("mode", "On");
+	if (!given.missing().isEmpty() || !given.flag("playing")) { return false; }
+	playing.set(false);
+	if (given.flag("playing")) { return false; }
+
+	var watcher = Counter();
+	given.prop("position").texts().subscribe(watcher);
+	var next = PrefabProps(schema).setText("position", "2.1.1").setText("mode", "On");
+	if (given.patch(next) || given.text("position") != "2.1.1" || watcher.count != 1 || given.text("title") != "Song") { return false; }
+	given.patch(next);
+	return watcher.count == 1 && given.patch(PrefabProps(schema).bindBool("playing", playing));
+}
+
+bool files() {
+	var prefab = TOMLPrefab.parse(transportText(), "TransportBar.prefab.toml");
+	var schema = prefab.schema();
+	if (schema.name != "TransportBar" || schema.props.length != 5 || schema.findSlot("trailing") == null || schema.tokens.get("transport.record") != "accent.red") { return false; }
+	string written = prefab.write();
+	if (TOMLPrefab.parse(written, "again").write() != written) { return false; }
+	if (written.indexOf("default = 0.1\n") < 0 || written.indexOf("gap = 6.0\n") < 0 || written.indexOf("items = [\n\t{ preset = \"toggle\"") < 0) { return false; }
+	if (TOMLPrefab.number(12.0) != "12.0" || TOMLPrefab.number(-2.5) != "-2.5" || TOMLPrefab.number(1.0e300).isEmpty()) { return false; }
+
+	string head = "[prefab]\nname = \"Badge\"\n\n";
+	if (refusal(f"{head}[props.text]\ntype = \"text\"\n\n[body]\npreset = \"label\"\n", "a.prefab.toml") != "a.prefab.toml:5: props.text.type: 'text' is not a prop type: use bool, int, number, string, choice, command, token or symbol") { return false; }
+	if (refusal(f"{head}[props.count]\ntype = \"int\"\ndefault = \"three\"\n\n[body]\npreset = \"label\"\n", "b.prefab.toml") != "b.prefab.toml:6: props.count.default: expected an integer, found a string") { return false; }
+	if (refusal(f"{head}[body]\npreset = \"label\"\ntext = \"{{missing}}\"\n", "c.prefab.toml") != "c.prefab.toml:4: body: Badge has no prop missing for {missing}") { return false; }
+	if (refusal(f"{head}[body]\npreset = \"slot\"\nslot = \"icon\"\n", "d.prefab.toml") != "d.prefab.toml:4: body: Badge has no slot icon") { return false; }
+	if (refusal(f"{head}[styles]\nx = 1\n\n[body]\npreset = \"label\"\n", "e.prefab.toml") != "e.prefab.toml:4: styles: a prefab file has [prefab], [props], [slots], [theme] and [body], not styles") { return false; }
+	if (refusal("[prefab]\nname = \"badge\"\n\n[body]\npreset = \"label\"\n", "f.prefab.toml") != "f.prefab.toml:2: prefab.name: 'badge' is not a prefab name: use PascalCase letters and digits") { return false; }
+	return TOMLPrefab.references("{a} and {b:%} and {a}").join(",") == "a,b";
+}
+
+bool registry() {
+	var changes = Changes();
+	int id = UIPrefabRegistry.listen(changes);
+	UIPrefabRegistry.add(TOMLPrefab.parse(transportText(), "TransportBar.prefab.toml"));
+	UIPrefabRegistry.add(TOMLPrefab.parse(transportText(), "TransportBar.prefab.toml"));
+	bool replaced = UIPrefabRegistry.revision("TransportBar") == 2 && changes.names.join(",") == "TransportBar" && UIPrefabRegistry.names().join(",") == "TransportBar";
+	UIPrefabRegistry.forget(id);
+	if (!replaced || UIPrefabRegistry.listenerCount() != 0) { return false; }
+
+	var playing = new StateCell<bool>(true);
+	var cells = UITemplateBindings().bindBool("playing", playing);
+	string good = "\t{ preset = \"TransportBar\", playing = \"{playing}\", mode = \"Off\", items = [{ preset = \"label\", text = \"End\", slot = \"trailing\" }] },";
+	if (!buildFailure(good, "app.ui.toml", cells).isEmpty()) { return false; }
+	if (buildFailure("\t{ preset = \"TransportBar\", volume = 3 },", "bad.ui.toml", cells) != "bad.ui.toml:5: layout.items[0].volume: TransportBar has no prop volume") { return false; }
+	if (buildFailure("\t{ preset = \"TransportBar\", playing = \"yes\" },", "type.ui.toml", cells) != "type.ui.toml:5: layout.items[0].playing: TransportBar.playing is a bool, not a string") { return false; }
+	if (buildFailure("\t{ preset = \"TransportBar\", playing = \"{absent}\" },", "cell.ui.toml", cells) != "cell.ui.toml:5: layout.items[0].playing: TransportBar.playing binds {absent}, which is not a bool cell") { return false; }
+	if (buildFailure("\t{ preset = \"TransportBar\", items = [{ preset = \"label\", slot = \"leading\" }] },", "slot.ui.toml", cells) != "slot.ui.toml:5: layout.items[0].items[0]: TransportBar has no slot leading") { return false; }
+	if (buildFailure("\t{ preset = \"Missing\" },", "missing.ui.toml", cells) != "missing.ui.toml:5: layout.items[0]: no prefab is registered as Missing") { return false; }
+	UIPrefabRegistry.remove("TransportBar");
+	return UIPrefabRegistry.find("TransportBar") == null && UIPrefabRegistry.names().isEmpty() && UIPrefabMounting.depth() == 0;
+}
+
+bool commands() {
+	var commands = Commands();
+	var play = Play();
+	commands.registry.add(CommandSpec.action("transport.play", "Play"), play, PlayState(play));
+	var relay = PrefabCommands(commands);
+	var props = PrefabProps(TOMLPrefab.parse(transportText(), "TransportBar.prefab.toml").schema());
+	var scope = PrefabScope(props, relay);
+	StateCell<bool>? checked = scope.boolCell("checked:play");
+	StateCell<bool>? enabled = scope.boolCell("enabled:play");
+	IUIAction? action = scope.action("play");
+	if (checked == null || enabled == null || action == null || checked.get() || !enabled.get()) { return false; }
+	action.invoke();
+	if (play.count != 1 || !checked.get() || relay.listenerCount() != 1) { return false; }
+	props.setText("play", "transport.stop");
+	scope.refresh();
+	if (enabled.get() || scope.command("play") != "transport.stop" || scope.stringCell("position") == null || scope.doubleCell("tempo") == null) { return false; }
+	scope.dispose();
+	if (relay.listenerCount() != 0) { return false; }
+	var audit = PrefabAudit(commands);
+	audit.command("TransportBar#transport", "transport.play");
+	audit.command("TransportBar#transport", "transport.stop");
+	return audit.problems.join("|") == "TransportBar#transport: names the command transport.stop, which is not registered";
+}
+
+int main() {
+	bool ok = true;
+	if (schemas()) { print("PASS: schemas refuse malformed and duplicate names"); } else { print("FAIL: schemas"); ok = false; }
+	if (props()) { print("PASS: props follow their types, bind cells and patch only what changed"); } else { print("FAIL: props"); ok = false; }
+	if (files()) { print("PASS: .prefab.toml files parse, refuse mistakes with file and line, and write back the same"); } else { print("FAIL: files"); ok = false; }
+	if (registry()) { print("PASS: the registry replaces and notifies, and .ui.toml uses read props and slots"); } else { print("FAIL: registry"); ok = false; }
+	if (commands()) { print("PASS: command flags follow the dispatcher and the audit names unregistered commands"); } else { print("FAIL: commands"); ok = false; }
+	return ok ? 0 : 1;
+}

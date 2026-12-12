@@ -1,4 +1,4 @@
-btrc-symbols 1 91355895-5896117-404
+btrc-symbols 1 88a5483f-5971175-407
 ACCESSIBLE_ACTION_CANCEL	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_DECREMENT	UI/Native/AccessibilityTree.btrc
 ACCESSIBLE_ACTION_FOCUS	UI/Native/AccessibilityTree.btrc
@@ -1401,6 +1401,7 @@ ITextControlEventHandler	UI/Native/ITextField.btrc
 ITextField	UI/Native/ITextField.btrc
 ITextInputClient	UI/Native/TextInputBridge.btrc
 ITextInputHost	UI/Native/TextInputBridge.btrc
+IThemedPrefab	UI/Declarative/UIPrefab.btrc
 ITouchGestureRecognizer	UI/Native/TouchGestures.btrc
 ITransactionBody	Core/Commands/Commands.btrc
 ITray	UI/Native/Tray/ITray.btrc
@@ -1416,6 +1417,8 @@ IUIAppDriverMethods	UI/Native/UIAppDriver.btrc
 IUICustomDraw	UI/Render/UIGPURenderer.btrc
 IUIDisposable	UI/Declarative/UIBindings.btrc
 IUINode	UI/Declarative/UINode.btrc
+IUIPrefab	UI/Declarative/UIPrefab.btrc
+IUIPrefabListener	UI/Declarative/UIPrefabRegistry.btrc
 IUIStringItemBuilder	UI/Declarative/UINode.btrc
 IUISurfaceChild	UI/Render/UISurface.btrc
 IUISurfaceContent	UI/Render/UISurface.btrc
@@ -1878,6 +1881,14 @@ POWER_SOURCE_UNKNOWN	System/Power/Power.btrc
 PRIVATE_FILE_DATA	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_FAILED	System/FileSystem/FileSystemTypes.btrc
 PRIVATE_FILE_MISSING	System/FileSystem/FileSystemTypes.btrc
+PROP_BOOL	UI/Declarative/UIPrefab.btrc
+PROP_CHOICE	UI/Declarative/UIPrefab.btrc
+PROP_COMMAND	UI/Declarative/UIPrefab.btrc
+PROP_INT	UI/Declarative/UIPrefab.btrc
+PROP_NUMBER	UI/Declarative/UIPrefab.btrc
+PROP_STRING	UI/Declarative/UIPrefab.btrc
+PROP_SYMBOL	UI/Declarative/UIPrefab.btrc
+PROP_TOKEN	UI/Declarative/UIPrefab.btrc
 PTYProcess	System/Terminal/PTYProcess.btrc
 PUBLISH_ACCEPTED	UI/Native/IApplication.btrc
 PUBLISH_CANCELLED	UI/Native/IApplication.btrc
@@ -1932,6 +1943,18 @@ PowerEventKind	System/Power/Power.btrc
 PowerSource	System/Power/Power.btrc
 PowerSubscription	System/Power/Power.btrc
 PpmCursor	Media/Image/Pixels.btrc
+PrefabAudit	UI/Declarative/UIPrefab.btrc
+PrefabBindings	UI/Declarative/UIPrefab.btrc
+PrefabCommands	UI/Declarative/UIPrefab.btrc
+PrefabProp	UI/Declarative/UIPrefab.btrc
+PrefabPropSpec	UI/Declarative/UIPrefab.btrc
+PrefabPropType	UI/Declarative/UIPrefab.btrc
+PrefabPropTypes	UI/Declarative/UIPrefab.btrc
+PrefabProps	UI/Declarative/UIPrefab.btrc
+PrefabSchema	UI/Declarative/UIPrefab.btrc
+PrefabScope	UI/Declarative/TOMLPrefab.btrc
+PrefabScopeAction	UI/Declarative/TOMLPrefab.btrc
+PrefabSlotSpec	UI/Declarative/UIPrefab.btrc
 PrivateDirectory	System/FileSystem/FileSystemHandles.btrc
 PrivateDirectoryOpen	System/FileSystem/FileSystemHandles.btrc
 PrivateFileRead	System/FileSystem/FileSystemTypes.btrc
@@ -2555,6 +2578,7 @@ TOMLDocument	Core/Data/TOML.btrc
 TOMLKeys	Core/Data/TOML.btrc
 TOMLKind	Core/Data/TOML.btrc
 TOMLParser	Core/Data/TOML.btrc
+TOMLPrefab	UI/Declarative/TOMLPrefab.btrc
 TOMLTable	Core/Data/TOML.btrc
 TOMLTableOrigin	Core/Data/TOML.btrc
 TOMLValue	Core/Data/TOML.btrc
@@ -2707,6 +2731,9 @@ UIPanel	UI/Declarative/UINode.btrc
 UIPendingArrange	UI/Declarative/UIBindings.btrc
 UIPointerBurst	UI/Native/UIMonkey.btrc
 UIPointerSample	UI/Canvas/Element.btrc
+UIPrefabMounting	UI/Declarative/UIPrefabRegistry.btrc
+UIPrefabNode	UI/Declarative/UIPrefabRegistry.btrc
+UIPrefabRegistry	UI/Declarative/UIPrefabRegistry.btrc
 UIProgress	UI/Declarative/UINode.btrc
 UIProgressRunningEffect	UI/Declarative/UIBindings.btrc
 UIRangeAdjustment	UI/Canvas/Element.btrc
@@ -2760,7 +2787,7 @@ UITOMLWidgetSpec	UI/Declarative/UITOMLTemplate.btrc
 UITelemetry	UI/Native/UITelemetry.btrc
 UITemplate	UI/Declarative/UITemplate.btrc
 UITemplateBindings	UI/Declarative/UITemplate.btrc
-UITemplateBoolCellProvider	UI/Declarative/UITemplate.btrc
+UITemplateBoolCellProvider	UI/Declarative/UIBindings.btrc
 UITemplateCache	UI/Declarative/UITemplate.btrc
 UITemplateCacheEntry	UI/Declarative/UITemplate.btrc
 UITemplateNode	UI/Declarative/UITemplate.btrc
