@@ -102,7 +102,6 @@ struct BtrcRealtimePoolStorage {
     BtrcRealtimePlatform *platform;
     WorkerRecord *workers;
     int workerCount;
-    int promotedCount;
     long long periodNanoseconds;
     long long spinNanoseconds;
     char graphLine[64];
@@ -638,6 +637,7 @@ static void workRun(BtrcRealtimePool pool, WorkerRecord *self, const RunJob *job
             runTask(pool, job, task, self->index, position < length);
             finished++;
             ran++;
+            if ((ran & 63) == 0) { btrcRealtimePlatformWorkerYield(pool->platform, btrcRealtimePlatformNow()); }
             continue;
         }
         if (finished > 0) {
@@ -656,6 +656,7 @@ static void workRun(BtrcRealtimePool pool, WorkerRecord *self, const RunJob *job
         if (runFinished(job->graph, job->sequence, job->target)) { break; }
         if ((spins++ & 63u) == 0u) {
             long long now = btrcRealtimePlatformNow();
+            btrcRealtimePlatformWorkerYield(pool->platform, now);
             if (spinStart == 0) {
                 spinStart = now;
             } else if (now - spinStart >= pool->spinNanoseconds) {
@@ -689,10 +690,20 @@ static void *workerMain(void *argument) {
             spins = 0u;
             continue;
         }
-        if (atomic_load_explicit(&pool->periodActive, memory_order_acquire) != 0 &&
-            ((++spins & 63u) != 0u || btrcRealtimePlatformNow() - idleSince < pool->spinNanoseconds)) {
-            cpuRelax();
-            continue;
+        if (atomic_load_explicit(&pool->periodActive, memory_order_acquire) != 0) {
+            if ((++spins & 63u) != 0u) {
+                cpuRelax();
+                continue;
+            }
+            long long now = btrcRealtimePlatformNow();
+            btrcRealtimePlatformWorkerYield(pool->platform, now);
+            if (now - idleSince < pool->spinNanoseconds) {
+                cpuRelax();
+                continue;
+            }
+        }
+        if (atomic_load_explicit(&self->promoted, memory_order_relaxed) != 0 && !btrcRealtimePlatformWorkerRealtime(pool->platform)) {
+            atomic_store_explicit(&self->promoted, 0, memory_order_relaxed);
         }
         btrcRealtimePlatformWorkerIdle(pool->platform, self->index);
         idleSleep(pool, self);
@@ -759,14 +770,19 @@ BtrcRealtimePool btrcRealtimePoolOpen(int workers, long long periodNanoseconds) 
     btrcRealtimePlatformAfterStart(pool->platform, started, promoted);
     for (int i = 0; i < started; i++) {
         atomic_store_explicit(&pool->workers[i].promoted, promoted[i], memory_order_relaxed);
-        if (promoted[i]) { pool->promotedCount++; }
     }
     return pool;
 }
 
 int btrcRealtimePoolWorkers(BtrcRealtimePool pool) { return pool != NULL ? pool->workerCount : 0; }
 
-int btrcRealtimePoolPromotedWorkers(BtrcRealtimePool pool) { return pool != NULL ? pool->promotedCount : 0; }
+int btrcRealtimePoolPromotedWorkers(BtrcRealtimePool pool) {
+    if (pool == NULL) { return 0; }
+    /* A worker the system later demoted clears its flag when it next idles. */
+    int promoted = 0;
+    for (int i = 0; i < pool->workerCount; i++) { promoted += atomic_load_explicit(&pool->workers[i].promoted, memory_order_relaxed); }
+    return promoted;
+}
 
 long long btrcRealtimePoolPeriodNanoseconds(BtrcRealtimePool pool) { return pool != NULL ? pool->periodNanoseconds : 0; }
 

@@ -6,7 +6,9 @@ brackets, and compares every run with the single-thread result; on glibc it
 also counts the C allocator's calls around the steady-state runs and requires
 none. The C harness drives the pool's core directly: under ThreadSanitizer,
 AddressSanitizer and the allocation counter, and through a run that times out
-while a worker still holds a task. The jitter benchmark runs in a short mode,
+while a worker still holds a task. On Linux a load test saturates every CPU
+under a 100 ms RLIMIT_RTTIME and checks that no worker is killed and that an
+overrunning one is demoted. The jitter benchmark runs in a short mode,
 which checks its renders but not its timing.
 """
 
@@ -42,7 +44,7 @@ def _plain_environment() -> dict[str, str]:
 def _platform_sources() -> list[Path]:
     if sys.platform == "darwin":
         return [PACKAGE / "Apple" / "WorkerThreads.c"]
-    return [PACKAGE / "Linux" / "WorkerThreads.c", PACKAGE / "Linux" / "RealtimeKit.c"]
+    return [PACKAGE / "Posix" / "WorkerThreads.c", PACKAGE / "Linux" / "RealtimeKit.c"]
 
 
 def _platform_libraries() -> list[str]:
@@ -133,6 +135,22 @@ def test_pool_core_allocates_nothing_while_running(tmp_path: Path) -> None:
     ran = subprocess.run([str(executable), "40"], capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.endswith("allocations while armed: 0\n"), ran.stdout
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="RLIMIT_RTTIME and SIGXCPU demotion are Linux's")
+def test_pool_survives_saturated_cpus_under_a_tight_rttime(tmp_path: Path) -> None:
+    """Every CPU busy and RLIMIT_RTTIME at 100 ms: no worker is killed, and an overrun demotes one."""
+    executable = tmp_path / "pool-load"
+    _build_c(executable, "WorkerPoolLoad.c")
+    ran = subprocess.run([str(executable), "2"], capture_output=True, text=True, timeout=RUN_TIMEOUT)
+    assert ran.returncode == 0, f"exit {ran.returncode}: {ran.stdout}{ran.stderr}"
+    summary = re.fullmatch(r"PASS runs=(\d+) promoted=(\d+) demoted=(\d+) soft=(\d+) hard=(\d+) busy=\d+\n", ran.stdout)
+    assert summary is not None, ran.stdout
+    runs, promoted, demoted, soft, hard = map(int, summary.groups())
+    assert runs > 0 and soft <= hard // 2
+    if promoted == 0:
+        pytest.skip("the system gave the workers no realtime scheduling, so nothing could overrun")
+    assert demoted >= 1
 
 
 def test_jitter_benchmark_renders_what_one_thread_renders(tmp_path: Path) -> None:

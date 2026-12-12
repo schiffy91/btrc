@@ -40,8 +40,16 @@
 //! - Linux: `SCHED_FIFO` at priority 70 when `RLIMIT_RTPRIO` allows it, else
 //!   through RealtimeKit when the system runs it and polkit lets the process
 //!   ask (usually only a process of the active local session). RealtimeKit
-//!   requires a finite `RLIMIT_RTTIME`, so asking it lowers the process's limit
-//!   to the service's maximum for good. Linux has no audio workgroup.
+//!   requires a finite `RLIMIT_RTTIME`, so asking it lowers the process's hard
+//!   limit to the service's maximum for good; the pool asks only for workers
+//!   that `SCHED_FIFO` refused. Linux kills a realtime thread that runs past
+//!   the hard limit without blocking, so each worker blocks for 50 µs after
+//!   10 ms without sleeping, however busy the pool is. Opening a pool also
+//!   handles `SIGXCPU` when the signal has its default action and keeps the
+//!   soft limit finite and below the hard one: a realtime thread that overruns
+//!   is moved to ordinary scheduling instead of killing the process, and
+//!   `promotedWorkers` stops counting a demoted worker. Linux has no audio
+//!   workgroup.
 //! - Windows: MMCSS "Pro Audio" at critical priority, the workers sharing one
 //!   MMCSS task; time-critical thread priority when MMCSS refuses. No workgroup.
 //! - Android: the urgent-audio nice level, since apps may not use `SCHED_FIFO`,
@@ -302,8 +310,9 @@ class RealtimeWorkerPool {
 	/// the web it is always 0.
 	public int workers() { return btrcRealtimePoolWorkers(self._pool); }
 
-	/// How many workers the system gave realtime scheduling (on Android, the
-	/// urgent-audio priority).
+	/// How many workers have realtime scheduling (on Android, the urgent-audio
+	/// priority). On Linux the count drops when the system demotes a worker
+	/// that overran `RLIMIT_RTTIME`'s soft limit.
 	public int promotedWorkers() { return btrcRealtimePoolPromotedWorkers(self._pool); }
 
 	/// The period the pool was made with, in nanoseconds.
