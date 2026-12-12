@@ -21,7 +21,7 @@ from src.runtime.link_plan.native_plan import (
     _HeaderNames,
     _ObjectCache,
 )
-from tests.harness.toolchains import RUN_TIMEOUT, host_c_compiler
+from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT, host_c_compiler
 
 
 @pytest.fixture(params=["preprocessed", "observed"])
@@ -407,7 +407,7 @@ def private_directory():
     if sys.platform != "darwin":
         pytest.skip("preprocessing receipts are a macOS provider")
     private = subprocess.run(
-        ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True, check=False
+        ["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True, check=False, timeout=TOOL_TIMEOUT
     ).stdout.strip()
     if not private:
         pytest.skip("the per-user temporary directory is unavailable")

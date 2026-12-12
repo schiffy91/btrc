@@ -14,6 +14,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from tests.harness.toolchains import TOOL_TIMEOUT
+
 ROOT = Path(__file__).resolve().parents[3]
 NATIVE = ROOT / "src/stdlib/UI/Native"
 LITERAL = re.compile(r"""["']([\w./-]*?([\w-]+\.(?:c|cpp|m|mm)))["']""")
@@ -66,7 +68,7 @@ def _named(text: str, provider: set[str]) -> int:
 def test_no_test_lists_provider_sources_by_hand() -> None:
     provider = _provider_files()
     tracked = subprocess.run(
-        ["git", "ls-files", "tests/*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "tests/*.py"], cwd=ROOT, capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
     ).stdout.split()
     counts = {
         relative: count

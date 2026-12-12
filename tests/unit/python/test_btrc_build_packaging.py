@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 from tests.unit.python.test_btrc_build_cli import _compile_btrc_build, _repo_python_env, _write_text
 
 MAC = sys.platform == "darwin"
@@ -155,6 +156,7 @@ def _dylib_workspace(root: Path) -> Path:
             str(lib / "libinner.dylib"),
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     subprocess.run(
         [
@@ -171,6 +173,7 @@ def _dylib_workspace(root: Path) -> Path:
             str(lib / "libgreet.1.dylib"),
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     (lib / "libgreet.dylib").symlink_to("libgreet.1.dylib")
     _write_text(
@@ -259,20 +262,31 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     assert (contents / "Resources" / "note.txt").read_text() == "note\n"
     assert (contents / "Resources" / "data" / "nested.txt").read_text() == "nested\n"
     linked = subprocess.run(
-        ["otool", "-L", str(contents / "MacOS" / "GreetApp")], capture_output=True, text=True, check=True
+        ["otool", "-L", str(contents / "MacOS" / "GreetApp")],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=TOOL_TIMEOUT,
     ).stdout
     assert "@executable_path/../Frameworks/libgreet.1.dylib" in linked
     assert str(workspace) not in linked
     for library in (contents / "Frameworks").iterdir():
-        commands = subprocess.run(["otool", "-l", str(library)], capture_output=True, text=True, check=True).stdout
+        commands = subprocess.run(
+            ["otool", "-l", str(library)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+        ).stdout
         assert str(workspace) not in commands
-    verify = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True)
+    verify = subprocess.run(
+        ["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+    )
     assert verify.returncode == 0, verify.stderr
-    details = subprocess.run(["codesign", "-dvv", str(app)], capture_output=True, text=True)
+    details = subprocess.run(["codesign", "-dvv", str(app)], capture_output=True, text=True, timeout=TOOL_TIMEOUT)
     assert "Signature=adhoc" in details.stderr and "runtime" in details.stderr
     # Ad hoc signatures have no Team ID: without this, library validation refuses Frameworks.
     entitlements = subprocess.run(
-        ["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True, text=True
+        ["codesign", "-d", "--entitlements", "-", "--xml", str(app)],
+        capture_output=True,
+        text=True,
+        timeout=TOOL_TIMEOUT,
     )
     assert "com.apple.security.cs.disable-library-validation" in entitlements.stdout
     # The vendored libraries move away: only the bundle's copies can satisfy the loads.
@@ -284,7 +298,10 @@ def test_macos_bundle_relinks_signs_verifies_and_launches(btrc_build, tmp_path):
     assert launched.returncode == 0, launched.stderr
     assert launched.stdout.strip() == "greet 42"
     helper_details = subprocess.run(
-        ["codesign", "-dvv", str(contents / "MacOS" / "greet-helper")], capture_output=True, text=True
+        ["codesign", "-dvv", str(contents / "MacOS" / "greet-helper")],
+        capture_output=True,
+        text=True,
+        timeout=TOOL_TIMEOUT,
     )
     assert "Identifier=dev.btrc.greet-app.greet-helper" in helper_details.stderr
     helper = subprocess.run(
@@ -337,6 +354,7 @@ def _shared_library_workspace(root: Path) -> Path:
             str(lib / "libinner.so"),
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     subprocess.run(
         [
@@ -353,6 +371,7 @@ def _shared_library_workspace(root: Path) -> Path:
             str(lib / "libgreet.so.1"),
         ],
         check=True,
+        timeout=C_COMPILE_TIMEOUT,
     )
     (lib / "libgreet.so").symlink_to("libgreet.so.1")
     _write_text(
@@ -436,7 +455,9 @@ def test_linux_appdir_bundles_libraries_in_an_fhs_tree(btrc_build, tmp_path):
     assert os.access(appdir / "AppRun", os.X_OK)
 
     def patchelf(*args: str) -> str:
-        return subprocess.run(["patchelf", *args], capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(
+            ["patchelf", *args], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+        ).stdout.strip()
 
     for program in (usr / "bin").iterdir():
         assert patchelf("--print-interpreter", str(program)) in {
@@ -500,10 +521,20 @@ def test_windows_msix_layout_from_a_cross_build(btrc_build, tmp_path):
         source / "main.c", "__declspec(dllimport) int foo(void);\nint main(void) { return foo() == 7 ? 0 : 1; }\n"
     )
     zig = ["zig", "cc", "-target", "x86_64-windows-gnu"]
-    subprocess.run([*zig, "-shared", "foo.c", "-o", "foo.dll"], cwd=source, check=True, capture_output=True)
+    subprocess.run(
+        [*zig, "-shared", "foo.c", "-o", "foo.dll"],
+        cwd=source,
+        check=True,
+        capture_output=True,
+        timeout=ZIG_CROSS_COMPILE_TIMEOUT,
+    )
     bin_dir = workspace / "build" / "bin"
     subprocess.run(
-        [*zig, "main.c", "foo.dll", "-o", str(bin_dir / "app.exe")], cwd=source, check=True, capture_output=True
+        [*zig, "main.c", "foo.dll", "-o", str(bin_dir / "app.exe")],
+        cwd=source,
+        check=True,
+        capture_output=True,
+        timeout=ZIG_CROSS_COMPILE_TIMEOUT,
     )
     out = tmp_path / "with-dll"
     missing = _run(btrc_build, ["bundle", "--target", "windows-x86_64", "--no-build", "--out", str(out)], workspace)
@@ -577,14 +608,20 @@ def test_watch_rebuilds_debounces_and_survives_a_failed_build(btrc_build, tmp_pa
     try:
         watch.wait_for("Initial build in")
         watch.wait_for("Watching")
-        assert subprocess.run([str(binary)], capture_output=True, text=True).stdout.strip() == "value 1"
+        assert (
+            subprocess.run([str(binary)], capture_output=True, text=True, timeout=RUN_TIMEOUT).stdout.strip()
+            == "value 1"
+        )
 
         # A burst of saves becomes one rebuild.
         for value in (2, 3, 4, 5):
             (workspace / "Value.btrc").write_text(f"class Value {{\n\tclass int get() {{ return {value}; }}\n}}\n")
             time.sleep(0.01)
         watch.wait_for("Rebuilt in")
-        assert subprocess.run([str(binary)], capture_output=True, text=True).stdout.strip() == "value 5"
+        assert (
+            subprocess.run([str(binary)], capture_output=True, text=True, timeout=RUN_TIMEOUT).stdout.strip()
+            == "value 5"
+        )
 
         # A failed build prints its diagnostics and the session keeps watching.
         (workspace / "Value.btrc").write_text("class Value {\n\tclass int get() { return ; }\n")
@@ -598,7 +635,9 @@ def test_watch_rebuilds_debounces_and_survives_a_failed_build(btrc_build, tmp_pa
     output = "".join(watch.lines)
     assert output.count("Changed ") == 3
     assert "Value.btrc" in output
-    assert subprocess.run([str(binary)], capture_output=True, text=True).stdout.strip() == "value 6"
+    assert (
+        subprocess.run([str(binary)], capture_output=True, text=True, timeout=RUN_TIMEOUT).stdout.strip() == "value 6"
+    )
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -612,7 +651,7 @@ def _git(repo: Path, *args: str) -> str:
         "GIT_CONFIG_NOSYSTEM": "1",
     }
     return subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env, timeout=TOOL_TIMEOUT
     ).stdout.strip()
 
 
@@ -625,6 +664,7 @@ def _flake(directory: Path, url: str) -> None:
         check=True,
         capture_output=True,
         text=True,
+        timeout=TOOL_TIMEOUT,
     )
 
 
