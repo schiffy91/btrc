@@ -21,9 +21,11 @@ import hashlib
 import json
 import os
 import plistlib
+import queue
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -534,12 +536,24 @@ class WatchProcess:
             stderr=subprocess.STDOUT,
             text=True,
         )
+        # A reader thread, so a watch that goes quiet fails wait_for at its
+        # deadline instead of blocking the test in readline forever.
+        self.pending: queue.Queue[str | None] = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        for line in self.process.stdout:
+            self.pending.put(line)
+        self.pending.put(None)
 
     def wait_for(self, text: str, timeout: float = 240) -> str:
         deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            line = self.process.stdout.readline()
-            if not line:
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                line = self.pending.get(timeout=remaining)
+            except queue.Empty:
+                break
+            if line is None:
                 break
             self.lines.append(line)
             if text in line:
