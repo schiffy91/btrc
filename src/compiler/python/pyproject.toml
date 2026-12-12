@@ -48,6 +48,7 @@ namespaces = true
 # lock files and its symbol table are named exactly; `make wheel` checks them.
 [tool.setuptools.package-data]
 "*" = [
+    "btrc.headers",
     "btrc.lock",
     "btrc.symbols",
     "*.asdl",
