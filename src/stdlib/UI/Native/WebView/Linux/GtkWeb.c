@@ -1,4 +1,6 @@
-/* Linux WebKitGTK adapter for the native Wayland external-control host. */
+/* Linux WebKitGTK adapter for the shim toolkit's external controls
+ * (Shim/ShimExternal.h): a widget of a GTK toolkit, or a picture the engine
+ * paints for any other toolkit. */
 #include "../Backend.h"
 #include <limits.h>
 #include <stdint.h>
@@ -62,7 +64,7 @@ static void btrcGtkWebUnref(BtrcGtkWeb* web) {
 }
 
 static BtrcGtkWeb* btrcGtkWebOf(BtrcShimControl* control) {
-	return (BtrcGtkWeb*)btrcExternalControlState(control);
+	return (BtrcGtkWeb*)btrcShimExternalState(control);
 }
 
 static void btrcGtkWebClearInputRegion(GtkWidget* window) {
@@ -132,7 +134,7 @@ static void btrcGtkWebOnSnapshot(GObject* source, GAsyncResult* result, gpointer
 				web->pixels = raw;
 				web->pixelWidth = width;
 				web->pixelHeight = height;
-				btrcExternalControlMarkDirty(web->control);
+				btrcShimExternalMarkDirty(web->control);
 			}
 		}
 	}
@@ -263,7 +265,7 @@ static gboolean btrcGtkOnWebDecide(WebKitWebView* view, WebKitPolicyDecision* de
 			outcome = BTRC_SHIM_WEB_NAVIGATION_HANDED_TO_SYSTEM;
 		}
 	}
-	btrcExternalControlPushText(web->control, BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION, outcome, uri);
+	btrcShimExternalPushText(web->control, BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION, outcome, uri);
 	return TRUE;
 }
 
@@ -296,7 +298,7 @@ static void btrcGtkOnWebMessage(WebKitUserContentManager* manager, JSCValue* val
 	(void)manager;
 	if (web->destroyed) { return; }
 	char* json = jsc_value_to_string(value);
-	btrcExternalControlPushText(web->control, BTRC_SHIM_EVENT_CONTROL_WEB_MESSAGE, 0, json);
+	btrcShimExternalPushText(web->control, BTRC_SHIM_EVENT_CONTROL_WEB_MESSAGE, 0, json);
 	g_free(json);
 }
 
@@ -313,8 +315,9 @@ static void btrcGtkWebHostDestroy(void* state) {
 		g_signal_handlers_disconnect_by_data(web->window, web);
 		gtk_window_destroy(GTK_WINDOW(web->window));
 		web->window = NULL;
-		web->view = NULL;
 	}
+	/* An adopted view belongs to the toolkit, which lets go of it next. */
+	web->view = NULL;
 	btrcGtkWebUnref(web);
 }
 
@@ -509,7 +512,7 @@ static void btrcGtkWebHostFocus(void* state, bool focused) {
 	if (focused && web->loaded) { btrcGtkWebRequestSnapshot(web); }
 }
 
-static const BtrcExternalControlMethods btrcGtkWebMethods = {
+static const BtrcShimExternalMethods btrcGtkWebMethods = {
 	.destroy = btrcGtkWebHostDestroy,
 	.place = btrcGtkWebHostPlace,
 	.paint = btrcGtkWebHostPaint,
@@ -523,7 +526,7 @@ static const BtrcExternalControlMethods btrcGtkWebMethods = {
 static BtrcShimControl* btrcEmbeddedWebCreate(unsigned int id) {
 	if (!btrcGtkWebInitialized) {
 		if (!gtk_init_check()) { return NULL; }
-		btrcExternalControlRegisterPoller(btrcGtkWebPoll, NULL);
+		btrcShimExternalRegisterPoller(btrcGtkWebPoll, NULL);
 		btrcGtkWebInitialized = true;
 	}
 	BtrcGtkWeb* web = g_new0(BtrcGtkWeb, 1);
@@ -550,32 +553,38 @@ static BtrcShimControl* btrcEmbeddedWebCreate(unsigned int id) {
 	web->manager = manager;
 	g_object_unref(session);
 	g_object_unref(context);
-	/* Host the WebKitWebView in a click-through backing GtkWindow at minimal
-	 * non-zero opacity (user_alpha = 1/255) so GTK4 does not short-circuit
-	 * gtk_widget_create_render_node() and skip WebKitWebView::snapshot(),
-	 * keeping WebKit's frame clock and requestAnimationFrame ticks active
-	 * while the native Wayland window owns visible stacking, focus, and
-	 * pointer z-order. */
-	GtkWidget* host = gtk_window_new();
-	gtk_window_set_decorated(GTK_WINDOW(host), FALSE);
-	gtk_window_set_resizable(GTK_WINDOW(host), TRUE);
-	gtk_window_set_default_size(GTK_WINDOW(host), 320, 240);
-	gtk_widget_set_opacity(host, 0.005);
-	gtk_widget_set_can_target(host, FALSE);
-	gtk_widget_set_focusable(host, FALSE);
-	gtk_window_set_child(GTK_WINDOW(host), view);
-	g_signal_connect(host, "realize", G_CALLBACK(btrcGtkWebOnRealize), web);
-	gtk_widget_set_visible(host, TRUE);
-	btrcGtkWebClearInputRegion(host);
-	web->window = host;
 	web->view = view;
 	web->placedWidth = 320;
 	web->placedHeight = 240;
-	web->control = btrcExternalControlCreate(id, web, &btrcGtkWebMethods);
+	web->control = btrcShimExternalCreate(id, web, &btrcGtkWebMethods);
 	if (web->control == NULL) {
 		btrcGtkWebActiveCount++;
+		g_object_ref_sink(view);
+		g_object_unref(view);
+		web->view = NULL;
 		btrcGtkWebHostDestroy(web);
 		return NULL;
+	}
+	/* A GTK toolkit shows the web view itself, as one of its widgets. */
+	if (!btrcShimExternalAdoptWidget(web->control, view)) {
+		/* Otherwise host the WebKitWebView in a click-through backing
+		 * GtkWindow at minimal non-zero opacity (user_alpha = 1/255) so GTK4
+		 * does not short-circuit gtk_widget_create_render_node() and skip
+		 * WebKitWebView::snapshot(), keeping WebKit's frame clock and
+		 * requestAnimationFrame ticks active while the toolkit's window owns
+		 * visible stacking, focus, and pointer z-order. */
+		GtkWidget* host = gtk_window_new();
+		gtk_window_set_decorated(GTK_WINDOW(host), FALSE);
+		gtk_window_set_resizable(GTK_WINDOW(host), TRUE);
+		gtk_window_set_default_size(GTK_WINDOW(host), 320, 240);
+		gtk_widget_set_opacity(host, 0.005);
+		gtk_widget_set_can_target(host, FALSE);
+		gtk_widget_set_focusable(host, FALSE);
+		gtk_window_set_child(GTK_WINDOW(host), view);
+		g_signal_connect(host, "realize", G_CALLBACK(btrcGtkWebOnRealize), web);
+		gtk_widget_set_visible(host, TRUE);
+		btrcGtkWebClearInputRegion(host);
+		web->window = host;
 	}
 	btrcGtkWebActiveCount++;
 	g_signal_connect(view, "decide-policy", G_CALLBACK(btrcGtkOnWebDecide), web);

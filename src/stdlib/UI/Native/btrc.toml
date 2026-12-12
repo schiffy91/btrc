@@ -243,6 +243,13 @@ modules = ["Shim.Shim"]
 os = ["linux"]
 
 [[native.sources]]
+path = "Linux/PortalParent.c"
+language = "c"
+standard = "c11"
+modules = ["Linux.PortalDirectoryPickerProvider"]
+os = ["linux"]
+
+[[native.sources]]
 path = "Linux/Wayland/Scene.c"
 language = "c"
 standard = "c11"
@@ -1574,7 +1581,7 @@ header = "Shim/SharedFrame.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcShimFrameTransport", "btrcShimFrameCreate", "btrcShimFrameListen", "btrcShimFrameDisconnect", "btrcShimFramePresent", "btrcShimFrameWidth", "btrcShimFrameHeight", "btrcShimFrameAnnounce", "btrcShimFrameTakeAnnouncement"]
-os = ["ios", "android", "windows"]
+os = ["ios", "android", "windows", "linux"]
 
 [[native.sources]]
 path = "Windows/Win32SharedFrame.c"
@@ -2543,3 +2550,33 @@ path = "MacOS/AppKitMaterial.m"
 language = "objective-c"
 standard = "c11"
 os = ["macos"]
+
+# The Linux toolkit modules (docs/design/native-and-themed-ui.md, section 8):
+# shared libraries the link plan builds beside the program, which the shim's
+# dispatcher loads at run time. A host without a module's packages builds
+# the program without that module.
+[[native.toolkits]]
+name = "gtk"
+os = ["linux"]
+modules = ["Shim.Shim"]
+language = "c"
+standard = "c11"
+sources = [
+	"Toolkits/GTK/Toolkit.c", "Toolkits/GTK/Window.c", "Toolkits/GTK/Canvas.c", "Toolkits/GTK/Controls.c", "Toolkits/GTK/Surface.c",
+	"Toolkits/GTK/Menus.c", "Toolkits/GTK/Dialogs.c", "Toolkits/GTK/Drawing.c", "Toolkits/GTK/SharedFrame.c", "Toolkits/GTK/External.c",
+	"Toolkits/GTK/Portal.c",
+]
+pkg-config = ["gtk4", "libadwaita-1", "wayland-client"]
+libraries = ["m"]
+
+[[native.toolkits]]
+name = "qt"
+os = ["linux"]
+modules = ["Shim.Shim"]
+language = "c++"
+standard = "c++20"
+sources = [
+	"Toolkits/Qt/Toolkit.cpp", "Toolkits/Qt/Window.cpp", "Toolkits/Qt/Controls.cpp", "Toolkits/Qt/Menus.cpp", "Toolkits/Qt/Dialogs.cpp",
+	"Toolkits/Qt/Wayland.cpp", "Toolkits/Qt/Drawing.cpp", "Toolkits/Qt/SharedFrame.cpp", "Toolkits/Qt/External.cpp",
+]
+pkg-config = ["Qt6Widgets", "wayland-client"]

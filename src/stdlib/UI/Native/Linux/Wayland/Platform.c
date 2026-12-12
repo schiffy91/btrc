@@ -34,7 +34,7 @@ enum { EXTERNAL_POLLER_CAPACITY = 8 };
 static ExternalPoller externalPollers[EXTERNAL_POLLER_CAPACITY];
 static size_t externalPollerCount;
 
-void btrcExternalControlRegisterPoller(int (*poll)(void *context), void *context) {
+void btrcShimExternalRegisterPoller(int (*poll)(void *context), void *context) {
     if (!poll) { return; }
     for (size_t i = 0; i < externalPollerCount; i++) {
         if (externalPollers[i].poll == poll && externalPollers[i].context == context) { return; }

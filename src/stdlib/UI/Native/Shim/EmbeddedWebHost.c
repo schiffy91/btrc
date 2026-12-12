@@ -1,4 +1,7 @@
+/* The web view on Linux: the embedded engine registers here, and its view is
+ * an external control of whichever toolkit runs (ShimExternal.h). */
 #include "../EmbeddedWebHost/BtrcEmbeddedWebHost.h"
+#include "ShimSelection.h"
 #include <stddef.h>
 #include <stdatomic.h>
 
@@ -9,7 +12,7 @@ void btrcShimRegisterWebBackend(const BtrcEmbeddedWebBackend* backend) {
 	atomic_compare_exchange_strong(&btrcWebBackend, &unset, backend);
 }
 
-bool btrcShimWebInstalled(void) { return atomic_load(&btrcWebBackend) != NULL; }
+bool btrcShimWebInstalled(void) { return atomic_load(&btrcWebBackend) != NULL && btrcShimToolkitHas("external"); }
 BtrcShimControl* btrcShimWebCreate(unsigned int id) {
 	const BtrcEmbeddedWebBackend* backend = atomic_load(&btrcWebBackend);
 	return backend != NULL ? backend->create(id) : NULL;

@@ -9,7 +9,6 @@ import Library.UI.Native.Linux.PortalDirectoryPicker;
 import Library.UI.Native.Linux.PortalFilePicker;
 import Library.Core.Text.Strings;
 import Library.Core.Time.Timer;
-import Library.UI.Native.Shim.ShimToolkits;
 
 class PortalDirectoryParentHandle implements ICallbackRegistration, IApplicationWork, IDirectoryPickerHandler {
 	private ShimWindow _parent;
@@ -191,7 +190,7 @@ class PortalFileParentHandle implements ICallbackRegistration, IApplicationWork,
 
 class DirectoryPickerProvider {
 	class string? choose(ShimWindow? parent, IShimDialogPump pump, DirectoryPickerRequest request, IDirectoryPicker? nativePicker = null) {
-		if (parent == null || !ShimToolkits.firstParty()) { return PortalDirectoryPicker("", pump, nativePicker).chooseDirectory(request); }
+		if (parent == null) { return PortalDirectoryPicker("", pump, nativePicker).chooseDirectory(request); }
 		var exported = btrcDialogParentOpen(parent.nativeWindow());
 		if (exported == null) { return DirectoryPickerProvider.withoutParent(pump, request, nativePicker); }
 		try {
@@ -212,7 +211,7 @@ class DirectoryPickerProvider {
 		if (owner == null) { throw "directory picker requires a callback scope"; }
 		owner.requireExecutor();
 		if (!owner.isOpen()) { throw "directory picker callback scope is closing"; }
-		if (parent == null || !parent.isOpen() || !ShimToolkits.firstParty()) { return PortalDirectoryPicker("", pump, nativePicker, application).chooseDirectoryAsync(request, handler, owner); }
+		if (parent == null || !parent.isOpen()) { return PortalDirectoryPicker("", pump, nativePicker, application).chooseDirectoryAsync(request, handler, owner); }
 		var exported = btrcDialogParentOpen(parent.nativeWindow());
 		if (exported == null) { return PortalDirectoryPicker("", pump, nativePicker, application).chooseDirectoryAsync(request, handler, owner); }
 		var registration = PortalDirectoryParentHandle(parent, pump, application, request, handler, owner, nativePicker, exported);
@@ -232,7 +231,7 @@ class DirectoryPickerProvider {
 	}
 
 	class Vector<string>? chooseFile(ShimWindow? parent, IShimDialogPump pump, FilePickerRequest request, IFilePicker? nativePicker = null) {
-		if (parent == null || !ShimToolkits.firstParty()) { return PortalFilePicker("", pump, nativePicker).chooseFile(request); }
+		if (parent == null) { return PortalFilePicker("", pump, nativePicker).chooseFile(request); }
 		var exported = btrcDialogParentOpen(parent.nativeWindow());
 		if (exported == null) { return DirectoryPickerProvider.fileWithoutParent(pump, request, nativePicker); }
 		try {
@@ -256,7 +255,7 @@ class DirectoryPickerProvider {
 		if (request.mode == FILE_PICKER_OPEN_FILES_AND_DIRECTORIES) {
 			throw "the Linux desktop file portal cannot select files and directories together";
 		}
-		if (parent == null || !parent.isOpen() || !ShimToolkits.firstParty()) { return PortalFilePicker("", pump, nativePicker, application).chooseFileAsync(request, handler, owner); }
+		if (parent == null || !parent.isOpen()) { return PortalFilePicker("", pump, nativePicker, application).chooseFileAsync(request, handler, owner); }
 		var exported = btrcDialogParentOpen(parent.nativeWindow());
 		if (exported == null) { return PortalFilePicker("", pump, nativePicker, application).chooseFileAsync(request, handler, owner); }
 		var registration = PortalFileParentHandle(parent, pump, application, request, handler, owner, nativePicker, exported);

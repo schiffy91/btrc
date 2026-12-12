@@ -60,6 +60,8 @@ BTRC_SHIM_FAMILY_CHECKER(ShimCanvasFamily, BTRC_SHIM_CANVAS)
 BTRC_SHIM_FAMILY_CHECKER(ShimMaterialFamily, BTRC_SHIM_MATERIAL)
 BTRC_SHIM_FAMILY_CHECKER(ShimSharedFrameFamily, BTRC_SHIM_SHARED_FRAME)
 BTRC_SHIM_FAMILY_CHECKER(ShimAccessibilityFamily, BTRC_SHIM_ACCESSIBILITY)
+BTRC_SHIM_FAMILY_CHECKER(ShimExternalFamily, BTRC_SHIM_EXTERNAL)
+BTRC_SHIM_FAMILY_CHECKER(ShimPortalFamily, BTRC_SHIM_PORTAL)
 
 static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->size < BTRC_SHIM_TOOLKIT_FIRST_SIZE) { return fail("the %s table is older than this program's ABI%s", name, ""); }
@@ -71,6 +73,8 @@ static bool validTable(const BtrcShimToolkit* toolkit, const char* name) {
 	if (toolkit->material != NULL && !checkShimMaterialFamily(toolkit->material, "material")) { return false; }
 	if (toolkit->sharedFrame != NULL && !checkShimSharedFrameFamily(toolkit->sharedFrame, "sharedFrame")) { return false; }
 	if (toolkit->accessibility != NULL && !checkShimAccessibilityFamily(toolkit->accessibility, "accessibility")) { return false; }
+	if (toolkit->external != NULL && !checkShimExternalFamily(toolkit->external, "external")) { return false; }
+	if (toolkit->portal != NULL && !checkShimPortalFamily(toolkit->portal, "portal")) { return false; }
 	return true;
 }
 
@@ -258,6 +262,8 @@ bool btrcShimToolkitHas(const char* family) {
 	if (strcmp(family, "material") == 0) { return chosen->material != NULL; }
 	if (strcmp(family, "sharedFrame") == 0) { return chosen->sharedFrame != NULL; }
 	if (strcmp(family, "accessibility") == 0) { return chosen->accessibility != NULL; }
+	if (strcmp(family, "external") == 0) { return chosen->external != NULL; }
+	if (strcmp(family, "portal") == 0) { return chosen->portal != NULL; }
 	return false;
 }
 
@@ -490,3 +496,47 @@ const char* btrcShimTextInputPlatformName(void) {
 	return family == NULL ? "none" : family->textInputPlatformName();
 }
 #undef USE_ACCESSIBILITY
+
+/* External controls (ShimExternal.h). */
+static const BtrcShimExternalFamily* externalFamily(void) { return btrcShimActive()->external; }
+
+BtrcShimControl* btrcShimExternalCreate(unsigned int id, void* state, const BtrcShimExternalMethods* methods) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family == NULL ? NULL : family->externalCreate(id, state, methods);
+}
+void* btrcShimExternalState(BtrcShimControl* control) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family == NULL ? NULL : family->externalState(control);
+}
+void btrcShimExternalMarkDirty(BtrcShimControl* control) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalMarkDirty(control); }
+}
+void btrcShimExternalPushText(BtrcShimControl* control, unsigned int type, int data, const char* text) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalPushText(control, type, data, text); }
+}
+void btrcShimExternalRegisterPoller(int (*poll)(void* context), void* context) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	if (family != NULL) { family->externalRegisterPoller(poll, context); }
+}
+bool btrcShimExternalAdoptWidget(BtrcShimControl* control, void* widget) {
+	const BtrcShimExternalFamily* family = externalFamily();
+	return family != NULL && family->externalAdoptWidget(control, widget);
+}
+
+/* The desktop portal's parent window (ShimPortal.h). */
+static const BtrcShimPortalFamily* portalFamily(void) { return btrcShimActive()->portal; }
+
+BtrcShimWindowExport* btrcShimPortalExport(BtrcShimWindow* window) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	return family == NULL ? NULL : family->portalExport(window);
+}
+const char* btrcShimPortalIdentifier(BtrcShimWindowExport* exported) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	return family == NULL ? NULL : family->portalIdentifier(exported);
+}
+void btrcShimPortalRelease(BtrcShimWindowExport* exported) {
+	const BtrcShimPortalFamily* family = portalFamily();
+	if (family != NULL) { family->portalRelease(exported); }
+}

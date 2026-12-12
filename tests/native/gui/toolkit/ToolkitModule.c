@@ -10,6 +10,13 @@ static unsigned int moduleWindowId(BtrcShimWindow* window) {
 	return 42u;
 }
 
+static int externalMark;
+
+static void* moduleExternalState(BtrcShimControl* control) {
+	(void)control;
+	return &externalMark;
+}
+
 static bool probe(char* reason, unsigned int reasonSize) {
 	if (MODULE_VARIANT == MODULE_REFUSES) {
 		snprintf(reason, reasonSize, "no display here");
@@ -30,6 +37,8 @@ static BtrcShimToolkit table = {
 	.material = &fakeMaterial,
 	.sharedFrame = NULL,
 	.accessibility = &fakeAccessibility,
+	.external = &fakeExternal,
+	.portal = NULL,
 };
 
 BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion);
@@ -37,11 +46,14 @@ BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned in
 BTRC_SHIM_TOOLKIT_EXPORT const BtrcShimToolkit* btrcShimToolkitEntry(unsigned int abiVersion) {
 	if (abiVersion != BTRC_SHIM_TOOLKIT_ABI || MODULE_VARIANT == MODULE_NO_TABLE) { return NULL; }
 	fakeCore.windowId = moduleWindowId;
+	fakeExternal.externalState = moduleExternalState;
 	if (MODULE_VARIANT == MODULE_UNSET_MEMBER) { fakeControls.buttonSetTitle = NULL; }
 	if (MODULE_VARIANT == MODULE_OLD_ABI) { table.abiVersion = BTRC_SHIM_TOOLKIT_ABI + 1u; }
 	if (MODULE_VARIANT == MODULE_SHORT_FAMILY) { fakeMaterial.size = sizeof(unsigned int); }
 	/* A provider built before accessibility was appended: its table ends
-	 * there, and what lies past its end is not its own. */
+	 * there, and what lies past its end (accessibility, external, portal)
+	 * is not its own. */
 	if (MODULE_VARIANT == MODULE_FIRST_TABLE) { table.size = (unsigned int)BTRC_SHIM_TOOLKIT_FIRST_SIZE; }
+	(void)fakePortal;
 	return &table;
 }

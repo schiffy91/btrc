@@ -20,6 +20,8 @@ const BtrcShimToolkit btrcShimBuiltinToolkit = {
 	.material = NULL,
 	.sharedFrame = &fakeSharedFrame,
 	.accessibility = NULL,
+	.external = NULL,
+	.portal = &fakePortal,
 };
 
 static int failures = 0;
@@ -66,6 +68,10 @@ static int choose(void) {
 	btrcShimCanvasBegin(NULL);
 	expect(btrcShimFrameCreate(1u) == NULL && strcmp(btrcShimFrameTransport(), "") == 0, "an absent shared frame family creates nothing");
 	expect(btrcShimMaterialLimitation() == NULL, "a present family forwards");
+	expect(btrcShimToolkitHas("external") && !btrcShimToolkitHas("portal"), "appended families are reported");
+	expect(btrcShimPortalExport(NULL) == NULL && btrcShimPortalIdentifier(NULL) == NULL, "an absent portal family names no window");
+	btrcShimPortalRelease(NULL);
+	expect(btrcShimExternalState(NULL) != NULL, "a present appended family forwards");
 	puts("PASS: absent optional families answer null, false or empty");
 	expect(btrcShimToolkitHas("accessibility") && btrcShimAccessibilityPlatformName() == NULL, "the good module's accessibility forwards");
 	return failures == 0 ? 0 : 1;
@@ -74,8 +80,10 @@ static int choose(void) {
 static int first(void) {
 	expect(btrcShimToolkitUse("first"), "a table from the first ABI 1 release is chosen");
 	expect(btrcShimWindowId(NULL) == 42u && btrcShimToolkitHas("material"), "its families serve calls");
-	expect(!btrcShimToolkitHas("accessibility"), "a family appended after it is absent");
+	expect(!btrcShimToolkitHas("accessibility") && !btrcShimToolkitHas("external") && !btrcShimToolkitHas("portal"), "the families appended after it are absent");
 	expect(strcmp(btrcShimAccessibilityPlatformName(), "none") == 0 && !btrcShimAccessibilityCommit(NULL, 1u) && btrcShimAccessibilityKeyAt(NULL, 1u, 0.0, 0.0) == -1LL && !btrcShimWindowDeliverText(NULL, "a"), "absent accessibility publishes nothing and refuses input");
+	int before = fakeCalls;
+	expect(btrcShimExternalCreate(1u, NULL, NULL) == NULL && !btrcShimExternalAdoptWidget(NULL, NULL) && btrcShimPortalExport(NULL) == NULL && fakeCalls == before, "absent external and portal families create nothing");
 	puts("PASS: a table from before a family was appended lacks only that family");
 	return failures == 0 ? 0 : 1;
 }

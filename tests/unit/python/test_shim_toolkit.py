@@ -31,8 +31,10 @@ FAMILIES = {
     "MATERIAL": ("Material.h",),
     "SHARED_FRAME": ("SharedFrame.h",),
     "ACCESSIBILITY": ("ShimAccessibility.h",),
+    "EXTERNAL": ("ShimExternal.h",),
+    "PORTAL": ("ShimPortal.h",),
 }
-OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY")
+OPTIONAL = ("CANVAS", "MATERIAL", "SHARED_FRAME", "ACCESSIBILITY", "EXTERNAL", "PORTAL")
 # Shim/Menu.c builds menus the same way for every toolkit.
 GENERIC = {"btrcShimMenuCreate", "btrcShimMenuAdd", "btrcShimMenuDestroy"}
 # ShimAccessibility.h's helpers, which no toolkit table carries: the element
@@ -226,3 +228,4 @@ def test_dispatcher_init_takes_the_linked_in_toolkit(dispatcher):
     result = run(dispatcher, "init")
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["PASS: init without a choice takes the linked-in toolkit"]
+

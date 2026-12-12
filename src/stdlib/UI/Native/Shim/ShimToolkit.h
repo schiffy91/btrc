@@ -32,6 +32,12 @@
  * dispatcher reads those as absent. A provider sets `size` to
  * sizeof(BtrcShimToolkit) as its header had it.
  *
+ * The table grows only at its end. A toolkit built before a member was
+ * appended has a shorter table; the dispatcher reads its size and treats
+ * every member past it as an absent optional family. A family record grows
+ * the same way, and a present family must be at least as long as this
+ * program's record for it.
+ *
  * Each list is an X-macro: F(return type, function, member, parameters,
  * arguments) for a function that returns a value and V(function, member,
  * parameters, arguments) for one that returns nothing. */
@@ -45,6 +51,8 @@
 #include "SharedFrame.h"
 #include "Menu.h"
 #include "ShimAccessibility.h"
+#include "ShimExternal.h"
+#include "ShimPortal.h"
 
 #define BTRC_SHIM_TOOLKIT_ABI 1u
 
@@ -276,6 +284,23 @@
 	F(double, btrcShimWindowTextInputCaret, windowTextInputCaret, (BtrcShimWindow* window, int component), (window, component)) \
 	F(const char*, btrcShimTextInputPlatformName, textInputPlatformName, (void), ())
 
+/* Controls another library draws, such as the embedded web engine
+ * (ShimExternal.h). Optional; appended to ABI 1. */
+#define BTRC_SHIM_EXTERNAL(F, V) \
+	F(BtrcShimControl*, btrcShimExternalCreate, externalCreate, (unsigned int id, void* state, const BtrcShimExternalMethods* methods), (id, state, methods)) \
+	F(void*, btrcShimExternalState, externalState, (BtrcShimControl* control), (control)) \
+	V(btrcShimExternalMarkDirty, externalMarkDirty, (BtrcShimControl* control), (control)) \
+	V(btrcShimExternalPushText, externalPushText, (BtrcShimControl* control, unsigned int type, int data, const char* text), (control, type, data, text)) \
+	V(btrcShimExternalRegisterPoller, externalRegisterPoller, (int (*poll)(void* context), void* context), (poll, context)) \
+	F(bool, btrcShimExternalAdoptWidget, externalAdoptWidget, (BtrcShimControl* control, void* widget), (control, widget))
+
+/* A window named for the desktop portal's dialogs (ShimPortal.h). Optional;
+ * appended to ABI 1. */
+#define BTRC_SHIM_PORTAL(F, V) \
+	F(BtrcShimWindowExport*, btrcShimPortalExport, portalExport, (BtrcShimWindow* window), (window)) \
+	F(const char*, btrcShimPortalIdentifier, portalIdentifier, (BtrcShimWindowExport* exported), (exported)) \
+	V(btrcShimPortalRelease, portalRelease, (BtrcShimWindowExport* exported), (exported))
+
 #define BTRC_SHIM_MEMBER(type, function, member, parameters, arguments) type (*member) parameters;
 #define BTRC_SHIM_VOID_MEMBER(function, member, parameters, arguments) void (*member) parameters;
 
@@ -314,6 +339,16 @@ typedef struct BtrcShimAccessibilityFamily {
 	BTRC_SHIM_ACCESSIBILITY(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
 } BtrcShimAccessibilityFamily;
 
+typedef struct BtrcShimExternalFamily {
+	unsigned int size;
+	BTRC_SHIM_EXTERNAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimExternalFamily;
+
+typedef struct BtrcShimPortalFamily {
+	unsigned int size;
+	BTRC_SHIM_PORTAL(BTRC_SHIM_MEMBER, BTRC_SHIM_VOID_MEMBER)
+} BtrcShimPortalFamily;
+
 /* One toolkit. */
 typedef struct BtrcShimToolkit {
 	/* sizeof(BtrcShimToolkit) as the provider was built. */
@@ -336,12 +371,16 @@ typedef struct BtrcShimToolkit {
 	const BtrcShimCanvasFamily* canvas;
 	const BtrcShimMaterialFamily* material;
 	const BtrcShimSharedFrameFamily* sharedFrame;
-	/* Appended to ABI 1: absent from a table that ends before it. */
+	/* Optional, appended to ABI 1: a table whose size ends before one of
+	 * these was built without it, and the family counts as absent. */
 	const BtrcShimAccessibilityFamily* accessibility;
+	const BtrcShimExternalFamily* external;
+	const BtrcShimPortalFamily* portal;
 } BtrcShimToolkit;
 
-/* The size of the first ABI 1 table, the smallest the dispatcher takes. */
-#define BTRC_SHIM_TOOLKIT_FIRST_SIZE offsetof(BtrcShimToolkit, accessibility)
+/* The size of ABI 1's first table, which ended at sharedFrame: the
+ * smallest the dispatcher takes. Members past a table's size are absent. */
+#define BTRC_SHIM_TOOLKIT_FIRST_SIZE ((unsigned int)offsetof(BtrcShimToolkit, accessibility))
 
 /* What a toolkit module exports. */
 typedef const BtrcShimToolkit* (*BtrcShimToolkitEntryFn)(unsigned int abiVersion);
